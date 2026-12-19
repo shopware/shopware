@@ -1,0 +1,118 @@
+{% block sw_experience_studio_overview_nav_group %}
+<section
+    class="sw-experience-studio-overview-nav-group"
+    :aria-labelledby="title ? titleId : undefined"
+>
+    <div
+        v-if="title"
+        class="sw-experience-studio-overview-nav-group__header"
+    >
+        <h3
+            :id="titleId"
+            class="sw-experience-studio-overview-nav-group__title"
+        >
+            <button
+                v-if="isFoldable"
+                type="button"
+                class="sw-experience-studio-overview-nav-group__toggle"
+                :aria-expanded="isExpanded"
+                @click="toggleExpanded"
+            >
+                <mt-icon
+                    class="sw-experience-studio-overview-nav-group__chevron"
+                    :name="isExpanded ? 'regular-chevron-down-s' : 'regular-chevron-right-s'"
+                    size="8"
+                    aria-hidden="true"
+                />
+                <span class="sw-experience-studio-overview-nav-group__title-text">{{ title }}</span>
+            </button>
+            <span
+                v-else
+                class="sw-experience-studio-overview-nav-group__title-only"
+            >{{ title }}</span>
+        </h3>
+
+        <mt-button
+            v-if="createLabel"
+            class="sw-experience-studio-overview-nav-group__create"
+            variant="tertiary"
+            size="x-small"
+            square
+            :aria-label="createLabel"
+            :title="createLabel"
+            @click="$emit('create')"
+        >
+            <mt-icon
+                name="regular-plus-xs"
+                size="10"
+                aria-hidden="true"
+            />
+        </mt-button>
+    </div>
+
+    <ul
+        v-if="showsItems"
+        class="sw-experience-studio-overview-nav-group__items"
+    >
+        <li
+            v-for="item in items"
+            :key="item.id"
+            class="sw-experience-studio-overview-nav-group__item"
+            :class="{ 'is--active': item.id === activeId }"
+        >
+            <button
+                type="button"
+                class="sw-experience-studio-overview-nav-group__row"
+                :aria-current="item.id === activeId ? 'page' : undefined"
+                :data-nav-item="item.id"
+                :title="item.name"
+                @click="$emit('select', item.id)"
+            >
+                <slot
+                    name="icon"
+                    :item="item"
+                ></slot>
+                <span class="sw-experience-studio-overview-nav-group__name">{{ item.name }}</span>
+                <slot
+                    name="meta"
+                    :item="item"
+                >
+                    <span
+                        v-if="item.count !== undefined"
+                        class="sw-experience-studio-overview-nav-group__count"
+                    >{{ item.count }}</span>
+                </slot>
+            </button>
+
+            <mt-dropdown-menu-root v-if="menuLabel(item)">
+                <mt-dropdown-menu-trigger as-child>
+                    <mt-button
+                        class="sw-experience-studio-overview-nav-group__menu"
+                        variant="tertiary"
+                        size="x-small"
+                        square
+                        :aria-label="menuLabel(item)"
+                    >
+                        <mt-icon
+                            name="solid-ellipsis-h-s"
+                            size="12"
+                            aria-hidden="true"
+                        />
+                    </mt-button>
+                </mt-dropdown-menu-trigger>
+
+                <mt-dropdown-menu-portal>
+                    <mt-action-menu>
+                        <slot
+                            name="actions"
+                            :item="item"
+                        ></slot>
+                    </mt-action-menu>
+                </mt-dropdown-menu-portal>
+            </mt-dropdown-menu-root>
+        </li>
+    </ul>
+
+    <slot></slot>
+</section>
+{% endblock %}

@@ -1,0 +1,261 @@
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
+
+@each $breakpoint, $value in $grid-breakpoints {
+    @property --sw-grid-container-padding-#{$breakpoint} {
+        syntax: '*';
+        inherits: false;
+    }
+
+    @property --sw-grid-container-margin-#{$breakpoint} {
+        syntax: '*';
+        inherits: false;
+    }
+
+    // WHY: A container without placement rules must not pass the span of its own grid item to its children.
+    @property --sw-grid-item-column-#{$breakpoint} {
+        syntax: '*';
+        inherits: false;
+    }
+
+    @property --sw-grid-item-row-#{$breakpoint} {
+        syntax: '*';
+        inherits: false;
+    }
+}
+
+@property --sw-grid-container-max-width {
+    syntax: '*';
+    inherits: true;
+    initial-value: 1400px;
+}
+
+@property --sw-grid-container-outer-spacing {
+    syntax: '*';
+    inherits: true;
+    initial-value: 20px;
+}
+
+.sw-grid-container,
+/* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */
+.sw-grid-container__inner {
+    &.has-grid-background-color {
+        background-color: color-mix(
+            in srgb,
+            var(--sw-grid-container-background-color) var(--sw-grid-container-background-opacity),
+            transparent
+        );
+    }
+
+    &.has-grid-background-image {
+        background-image: var(--sw-grid-container-background-image);
+    }
+
+    &.grid-background-cover,
+    &.grid-background-contain {
+        background-position: center;
+        background-repeat: no-repeat;
+    }
+
+    &.grid-background-cover {
+        background-size: cover;
+    }
+
+    &.grid-background-contain {
+        background-size: contain;
+    }
+}
+
+.sw-grid-container {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    padding-left: var(--sw-grid-container-outer-spacing);
+    padding-right: var(--sw-grid-container-outer-spacing);
+
+    &.full-width {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    &:not(.border-full-width) {
+        border: none !important;
+    }
+
+    &.border-full-width {
+        /* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */
+        & > .sw-grid-container__inner {
+            border: none !important;
+        }
+    }
+
+    @each $breakpoint, $value in $grid-breakpoints {
+        @include media-breakpoint-only($breakpoint) {
+            margin: var(--sw-grid-container-margin-#{$breakpoint}, var(--sw-grid-container-margin));
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+        }
+    }
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */
+.sw-grid-container__inner {
+    --sw-grid-container-gap: normal;
+
+    display: grid;
+    width: 100%;
+    // WHY: Like the Bootstrap `.container`, the max-width includes the outer spacing of the wrapper.
+    max-width: calc(
+        var(--sw-grid-container-max-width) - 2 * var(--sw-grid-container-outer-spacing)
+    );
+    gap: var(--sw-grid-container-gap);
+
+    &.auto-fit {
+        grid-template-columns: repeat(
+            auto-fit,
+            minmax(min(var(--sw-grid-container-item-min-width), 100%), 1fr)
+        );
+    }
+
+    &.max-content {
+        grid-auto-flow: column;
+        grid-auto-columns: max-content;
+    }
+
+    &.repeated-pattern {
+        grid-template-columns: var(--sw-grid-columns);
+        grid-auto-flow: row dense;
+        justify-content: start;
+
+        --sw-grid-columns: var(--sw-grid-columns-xs);
+
+        :where(& > *) {
+            --sw-grid-item-column: var(--sw-grid-item-column-xs);
+            --sw-grid-item-row: var(--sw-grid-item-row-xs);
+
+            grid-column: var(--sw-grid-item-column, auto);
+            grid-row: var(--sw-grid-item-row, auto);
+        }
+
+        @each $breakpoint in (sm, md, lg, xl, xxl) {
+            @include media-breakpoint-up($breakpoint) {
+                --sw-grid-columns: var(--sw-grid-columns-#{$breakpoint});
+
+                :where(& > *) {
+                    --sw-grid-item-column: var(--sw-grid-item-column-#{$breakpoint});
+                    --sw-grid-item-row: var(--sw-grid-item-row-#{$breakpoint});
+                }
+            }
+        }
+    }
+
+    &.has-grid-radius {
+        border-radius: var(--sw-grid-container-border-radius);
+    }
+
+    &.has-grid-shadow {
+        box-shadow: var(--sw-grid-container-shadow-offsets)
+            color-mix(
+                in srgb,
+                var(--sw-grid-container-shadow-color) var(--sw-grid-container-shadow-opacity),
+                transparent
+            );
+    }
+
+    &.full-width {
+        max-width: none;
+    }
+
+    @each $position in (start, end, center, stretch) {
+        &.align-#{$position} {
+            align-items: $position;
+        }
+
+        &.justify-#{$position} {
+            justify-items: $position;
+        }
+    }
+
+    @each $position in (start, end, center, stretch, space-around, space-between, space-evenly) {
+        &.align-content-#{$position} {
+            align-content: $position;
+        }
+
+        &.justify-content-#{$position} {
+            justify-content: $position;
+        }
+    }
+
+    @each $breakpoint, $value in $grid-breakpoints {
+        @include media-breakpoint-only($breakpoint) {
+            padding: var(
+                --sw-grid-container-padding-#{$breakpoint},
+                var(--sw-grid-container-padding)
+            );
+            margin: var(--sw-grid-container-margin-#{$breakpoint}, var(--sw-grid-container-margin));
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+        }
+    }
+}
+
+// WHY: Only the outermost container keeps the outer spacing, nested ones fill their parent.
+.sw-grid-container .sw-grid-container {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+// WHY: Without outer spacing, nothing may be subtracted from the max-width of a nested container.
+// This must come after the base `.sw-grid-container__inner` rule to override its calculation.
+// `:where()` keeps the specificity low, so the `.full-width` modifier still wins.
+/* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */
+:where(.sw-grid-container .sw-grid-container) > .sw-grid-container__inner {
+    max-width: var(--sw-grid-container-max-width);
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- Existing grid BEM class. */
+.sw-grid-container__item {
+    display: grid;
+    // Without a fixed column, the wrapper grows as wide as its content.
+    // A wide element, such as a product slider, would then stick out of the grid.
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    // Aligns the element instead of the wrapper, so percentage widths keep the width of the grid area.
+    justify-self: stretch;
+    justify-items: inherit;
+
+    // Prevent aligned elements from overflowing the grid.
+    :where(& > *) {
+        max-width: 100%;
+    }
+
+    // `justify-items` has no `auto`, so it inherits the container alignment instead.
+    @each $value in (auto, start, center, end, stretch, baseline) {
+        &.align-self-#{$value} {
+            align-self: if($value == auto, inherit, $value);
+        }
+    }
+
+    @each $value in (auto, start, center, end, stretch) {
+        &.justify-self-#{$value} {
+            justify-self: $value;
+        }
+    }
+
+    @each $breakpoint, $width in $grid-breakpoints {
+        @include media-breakpoint-only($breakpoint) {
+            @each $value in (auto, start, center, end, stretch, baseline) {
+                &.align-self-#{$breakpoint}-#{$value} {
+                    align-self: $value;
+                }
+            }
+
+            @each $value in (auto, start, center, end, stretch) {
+                &.justify-self-#{$breakpoint}-#{$value} {
+                    justify-self: if($value == auto, inherit, $value);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shopware Spec Discovery"
+  short_description: "Draft and sharpen behaviour specs under specs/."
+  default_prompt: "Help me draft the behaviour spec for this capability."

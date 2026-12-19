@@ -1,0 +1,133 @@
+.sw-experience-studio-sidebar-tree {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--color-elevation-surface-default);
+
+    &__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px var(--scale-size-20);
+        border-bottom: 1px solid var(--color-border-primary-default);
+
+        h3 {
+            flex: 1;
+            min-width: 0;
+            margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: var(--font-size-s);
+            font-weight: var(--font-weight-semibold);
+        }
+    }
+
+    &__back-button,
+    &__add-button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--color-icon-secondary-default);
+        cursor: pointer;
+
+        &:hover:not(:disabled) {
+            color: var(--color-text-brand-default);
+            background: var(--color-background-tertiary-default);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--color-border-brand-default);
+            outline-offset: 1px;
+        }
+
+        &:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+    }
+
+    &__back-button {
+        flex: 0 0 24px;
+        width: 24px;
+        height: 24px;
+    }
+
+    &__content {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        overflow: auto;
+        padding: 8px var(--scale-size-20) 12px;
+    }
+
+    &__root-divider {
+        flex: 0 0 1px;
+        margin: var(--scale-size-8) var(--scale-size-4);
+        background: var(--color-border-secondary-default);
+    }
+
+    // Stands in for a moved root element at its target until the page applies the move.
+    &__pending-row {
+        flex: 0 0 var(--scale-size-32);
+    }
+
+    // Scoped to the tree, so it outranks the size of mt-skeleton-bar.
+    & &__pending-bar {
+        height: 100%;
+        margin: 0;
+    }
+
+    // Appends at the end. It fills the space below the tree as hit area, but draws its states on its top edge
+    // like the slim drop zones: the insert line, or the forbidden strip with its icon.
+    // Must not contain other drop zones: the drag directive clears the highlight only of the zone being left.
+    &__root-drop-zone {
+        position: relative;
+        flex: 1 0 var(--scale-size-32);
+
+        &.is--valid-drop::before {
+            content: "";
+            position: absolute;
+            top: -1px;
+            right: 0;
+            left: 0;
+            height: 2px;
+            background: var(--color-border-brand-default);
+            pointer-events: none;
+        }
+    }
+
+    // A target that would leave the dragged element where it is rejects the drop, but is not forbidden.
+    &:not(.is--drop-without-effect) &__root-drop-zone.is--invalid-drop::after {
+        content: "";
+        position: absolute;
+        top: calc(var(--scale-size-4) * -1);
+        right: 0;
+        left: 0;
+        height: var(--scale-size-8);
+        border-radius: var(--border-radius-xs);
+        background: var(--color-background-critical-default);
+        box-shadow: inset 0 0 0 1px var(--color-border-critical-default);
+        pointer-events: none;
+    }
+
+    // Scoped to the tree, so it outranks the display rule of mt-icon.
+    & &__drop-blocked-icon {
+        display: none;
+        position: absolute;
+        top: calc(var(--scale-size-8) * -1);
+        right: var(--scale-size-4);
+        z-index: 1;
+        color: var(--color-icon-critical-default);
+        pointer-events: none;
+    }
+
+    &:not(.is--drop-without-effect) &__root-drop-zone.is--invalid-drop > &__drop-blocked-icon {
+        display: flex;
+    }
+}

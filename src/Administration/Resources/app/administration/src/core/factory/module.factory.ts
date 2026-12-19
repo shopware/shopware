@@ -57,6 +57,11 @@ interface Navigation {
     id: string;
     path?: string;
     link?: string;
+    /**
+     * The browsing context of the link of an entry without children, also of an external link, for example `_blank`
+     * to open it in a new browser tab. An entry with children ignores it.
+     */
+    target?: string;
     label?: string;
     position?: number;
     privilege?: string;

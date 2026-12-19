@@ -1,0 +1,14 @@
+.sw-experience-studio-overview-item-labels {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--scale-size-4);
+
+    &__none {
+        color: var(--color-text-tertiary-default);
+    }
+
+    &__error {
+        flex: 1 0 100%;
+    }
+}

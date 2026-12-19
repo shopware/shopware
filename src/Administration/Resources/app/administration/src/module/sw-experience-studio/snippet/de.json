@@ -1,0 +1,1661 @@
+{
+  "sw-experience-studio": {
+    "general": {
+      "mainMenuItemGeneral": "Experience Studio",
+      "descriptionTextModule": "Verwalte Inhaltslayouts für das neue Content-System.",
+      "placeholderSearchBar": "Layouts durchsuchen ...",
+      "moduleTitle": "Experience Studio",
+      "createNewLayout": "Neues Layout erstellen"
+    },
+    "workspace": {
+      "saveAll": "Alle Layouts speichern",
+      "saved": "Alle geöffneten Layouts wurden gespeichert.",
+      "savePartialFailure": "Einige Layouts konnten nicht gespeichert werden: {layouts}",
+      "layoutPicker": {
+        "title": "Layout öffnen",
+        "searchLabel": "Layouts suchen",
+        "searchPlaceholder": "Layoutnamen eingeben...",
+        "emptyTitle": "Keine Layouts gefunden",
+        "emptyDescription": "Erstelle ein Layout, um mit der Bearbeitung zu beginnen.",
+        "loadError": "Die Layoutliste konnte nicht geladen werden.",
+        "open": "Layout öffnen",
+        "deleteTitle": "Layout löschen?",
+        "deleteDescription": "Möchtest Du „{name}“ dauerhaft löschen? Ungespeicherte Änderungen an diesem Layout gehen verloren.",
+        "deleteError": "Das Layout konnte nicht gelöscht werden."
+      },
+      "layouts": {
+        "title": "Layouts",
+        "expandPreviews": "Vorschauen von {name} anzeigen",
+        "collapsePreviews": "Vorschauen von {name} ausblenden",
+        "emptyTitle": "Keine Layouts geöffnet",
+        "emptyDescription": "Öffne ein vorhandenes Layout oder erstelle ein neues, um mit der Bearbeitung zu beginnen.",
+        "create": "Erstellen",
+        "unsaved": "Ungespeicherte Änderungen",
+        "assignments": "Zuweisungen für {name} verwalten",
+        "close": "{name} schließen"
+      },
+      "closeDirty": {
+        "title": "Änderungen speichern?",
+        "description": "Änderungen an {name} vor dem Schließen speichern?"
+      },
+      "manager": {
+        "title": "Arbeitsbereich öffnen",
+        "search": "Arbeitsbereiche durchsuchen",
+        "create": "Neuer Arbeitsbereich",
+        "manage": "Arbeitsbereiche verwalten",
+        "rename": "Arbeitsbereich umbenennen",
+        "name": "Name des Arbeitsbereichs",
+        "createdBy": "Erstellt von {name}",
+        "unknownCreator": "Unbekannter Benutzer",
+        "empty": "Noch keine Arbeitsbereiche vorhanden. Erstelle einen, um Layouts anzuordnen.",
+        "loadError": "Die Arbeitsbereiche konnten nicht geladen werden.",
+        "saveError": "Die Canvas-Konfiguration konnte nicht gespeichert werden. Versuche es erneut, bevor Du den Arbeitsbereich wechselst.",
+        "actionError": "Der Arbeitsbereich konnte nicht geändert werden. Bitte versuche es erneut.",
+        "retry": "Erneut versuchen",
+        "missingReferences": "Einige gespeicherte Layouts oder Vorschauauswahlen sind nicht mehr verfügbar. Verfügbare Layouts wurden mit gültigen Vorschauwerten geöffnet.",
+        "deleteTitle": "Arbeitsbereich löschen?",
+        "deleteDescription": "„{name}“ löschen? Die Layouts bleiben verfügbar.",
+        "switchDirtyDescription": "Einige geöffnete Layouts haben ungespeicherte Änderungen. Speichere oder verwerfe diese Layout-Änderungen, bevor Du fortfährst. Die Canvas-Konfiguration wird automatisch gespeichert.",
+        "workspaceMissing": "Dieser Arbeitsbereich wurde gelöscht. Öffne oder erstelle einen anderen Arbeitsbereich. Ungespeicherte Layout-Änderungen bleiben in dieser Sitzung verfügbar."
+      }
+    },
+    "mapping": {
+      "category": {
+        "name": {
+          "label": "Kategoriename",
+          "description": "Der Name der Kategorie, die die Seite zeigt."
+        },
+        "description": {
+          "label": "Kategoriebeschreibung",
+          "description": "Der Beschreibungstext der Kategorie."
+        },
+        "metaTitle": {
+          "label": "Meta-Titel",
+          "description": "Der SEO-Titel der Kategorie."
+        },
+        "metaDescription": {
+          "label": "Meta-Beschreibung",
+          "description": "Die SEO-Beschreibung der Kategorie."
+        },
+        "keywords": {
+          "label": "Schlagwörter",
+          "description": "Die SEO-Schlagwörter der Kategorie."
+        },
+        "media": {
+          "label": "Kategoriebild",
+          "description": "Das der Kategorie zugewiesene Bild."
+        }
+      },
+      "product": {
+        "entity": {
+          "label": "Produktentität",
+          "description": "Das vollständige Produkt, das auf der Seite angezeigt wird."
+        },
+        "name": {
+          "label": "Produktname",
+          "description": "Der Name des Produkts, das die Seite zeigt."
+        },
+        "description": {
+          "label": "Produktbeschreibung",
+          "description": "Der Beschreibungstext des Produkts."
+        },
+        "productNumber": {
+          "label": "Produktnummer",
+          "description": "Die Bestellnummer des Produkts."
+        },
+        "metaTitle": {
+          "label": "Meta-Titel",
+          "description": "Der SEO-Titel des Produkts."
+        },
+        "metaDescription": {
+          "label": "Meta-Beschreibung",
+          "description": "Die SEO-Beschreibung des Produkts."
+        },
+        "keywords": {
+          "label": "Schlagwörter",
+          "description": "Die SEO-Schlagwörter des Produkts."
+        },
+        "cover": {
+          "label": "Titelbild",
+          "description": "Das Hauptbild des Produkts."
+        },
+        "media": {
+          "label": "Produktbilder",
+          "description": "Alle Bilder des Produkts, in der am Produkt festgelegten Reihenfolge."
+        }
+      },
+      "landingPage": {
+        "name": {
+          "label": "Landingpage-Name",
+          "description": "Der Name der angezeigten Landingpage."
+        },
+        "url": {
+          "label": "Landingpage-URL",
+          "description": "Der für die Landingpage konfigurierte URL-Pfad."
+        },
+        "metaTitle": {
+          "label": "Meta-Titel",
+          "description": "Der SEO-Titel der Landingpage."
+        },
+        "metaDescription": {
+          "label": "Meta-Beschreibung",
+          "description": "Die SEO-Beschreibung der Landingpage."
+        },
+        "keywords": {
+          "label": "Schlagwörter",
+          "description": "Die SEO-Schlagwörter der Landingpage."
+        }
+      }
+    },
+    "elements": {
+      "sw-grid-container": {
+        "panels": {
+          "general": "Allgemein",
+          "spacing": "Abstände",
+          "alignment": "Ausrichtung",
+          "border": "Rahmen",
+          "corners": "Ecken",
+          "shadow": "Schatten",
+          "background": "Hintergrund"
+        }
+      },
+      "sw-media-gallery": {
+        "panels": {
+          "general": "Allgemein",
+          "thumbnails": "Vorschaunavigation",
+          "behaviour": "Verhalten"
+        }
+      },
+      "sw-product-listing": {
+        "panels": {
+          "sorting": "Sortierung"
+        }
+      },
+      "sw-tabs-panel": {
+        "panels": {
+          "general": "Allgemein"
+        }
+      },
+      "sw-tabs-tab": {
+        "panels": {
+          "general": "Allgemein"
+        }
+      },
+      "content-text": {
+        "label": "Text",
+        "text": {
+          "title": "Text"
+        }
+      },
+      "filter-panel": {
+        "label": "Filterbereich",
+        "productListing": {
+          "title": "Produktliste"
+        },
+        "displayType": {
+          "title": "Anzeigeart",
+          "helpText": "Verwende die vertikale Ausrichtung in einer schmalen Spalte. Die Filter stehen dann untereinander und werden direkt aufgeklappt, statt schwebende Menüs zu öffnen.",
+          "options": {
+            "inline": {
+              "label": "Nebeneinander"
+            },
+            "vertical": {
+              "label": "Untereinander"
+            }
+          }
+        },
+        "showFiltersInOffcanvas": {
+          "title": "Filter im Off-Canvas anzeigen",
+          "helpText": "Unterhalb des gewählten Breakpoints werden die Filter als Filter-Button angezeigt, der alle Filter in einem Off-Canvas-Menü öffnet. Ab dem Breakpoint werden die Filter direkt angezeigt.",
+          "options": {
+            "never": {
+              "label": "Nie"
+            },
+            "sm": {
+              "label": "Unterhalb SM"
+            },
+            "md": {
+              "label": "Unterhalb MD"
+            },
+            "lg": {
+              "label": "Unterhalb LG"
+            },
+            "xl": {
+              "label": "Unterhalb XL"
+            },
+            "xxl": {
+              "label": "Unterhalb XXL"
+            },
+            "always": {
+              "label": "Immer"
+            }
+          }
+        },
+        "visibleFilterCount": {
+          "title": "Anzahl sichtbarer Filter"
+        },
+        "showPriceFilter": {
+          "title": "Nach Preis filtern"
+        },
+        "showRatingFilter": {
+          "title": "Nach Bewertung filtern"
+        },
+        "showManufacturerFilter": {
+          "title": "Nach Hersteller filtern"
+        },
+        "showShippingFreeFilter": {
+          "title": "Nach kostenlosem Versand filtern"
+        },
+        "showPropertyFilter": {
+          "title": "Nach Eigenschaften filtern"
+        },
+        "propertyAllowList": {
+          "title": "Filterbare Eigenschaften",
+          "helpText": "Beschränke die Eigenschaftsfilter auf die Gruppen, die für diese Seite wichtig sind, zum Beispiel Farbe und Größe."
+        }
+      },
+      "grid-container": {
+        "label": "Grid-Container",
+        "mode": {
+          "title": "Modus",
+          "options": {
+            "explicit": {
+              "label": "Eigenes Raster",
+              "description": "Lege fest, wie viele Spalten es gibt, wie breit sie sind und wo die Inhalte erscheinen."
+            },
+            "auto-fit": {
+              "label": "Automatisch",
+              "description": "Passt so viele Spalten ein, wie die Mindestbreite der Elemente zulässt."
+            },
+            "max-content": {
+              "label": "Max-content",
+              "description": "Richtet jede Spalte nach der maximalen Breite ihres Inhalts aus."
+            }
+          }
+        },
+        "itemMinWidth": {
+          "title": "Mindestbreite der Elemente"
+        },
+        "gridLayout": {
+          "title": "Raster",
+          "xs": {
+            "title": "Raster (XS)"
+          },
+          "sm": {
+            "title": "Raster (SM)"
+          },
+          "md": {
+            "title": "Raster (MD)"
+          },
+          "lg": {
+            "title": "Raster (LG)"
+          },
+          "xl": {
+            "title": "Raster (XL)"
+          },
+          "xxl": {
+            "title": "Raster (XXL)"
+          },
+          "columns": {
+            "title": "Spalten"
+          },
+          "areas": {
+            "title": "Rasterbereiche"
+          }
+        },
+        "fullWidth": {
+          "title": "Volle Breite"
+        },
+        "gap": {
+          "title": "Abstand"
+        },
+        "maxWidth": {
+          "title": "Maximale Breite"
+        },
+        "padding": {
+          "title": "Innenabstand",
+          "xs": {
+            "title": "Innenabstand (XS)"
+          },
+          "sm": {
+            "title": "Innenabstand (SM)"
+          },
+          "md": {
+            "title": "Innenabstand (MD)"
+          },
+          "lg": {
+            "title": "Innenabstand (LG)"
+          },
+          "xl": {
+            "title": "Innenabstand (XL)"
+          },
+          "xxl": {
+            "title": "Innenabstand (XXL)"
+          }
+        },
+        "margin": {
+          "title": "Außenabstand",
+          "xs": {
+            "title": "Außenabstand (XS)"
+          },
+          "sm": {
+            "title": "Außenabstand (SM)"
+          },
+          "md": {
+            "title": "Außenabstand (MD)"
+          },
+          "lg": {
+            "title": "Außenabstand (LG)"
+          },
+          "xl": {
+            "title": "Außenabstand (XL)"
+          },
+          "xxl": {
+            "title": "Außenabstand (XXL)"
+          }
+        },
+        "align": {
+          "title": "Elemente ausrichten",
+          "options": {
+            "normal": {
+              "label": "Normal"
+            },
+            "start": {
+              "label": "Anfang"
+            },
+            "center": {
+              "label": "Mitte"
+            },
+            "end": {
+              "label": "Ende"
+            },
+            "stretch": {
+              "label": "Strecken"
+            }
+          }
+        },
+        "alignContent": {
+          "title": "Inhalt ausrichten",
+          "options": {
+            "normal": {
+              "label": "Normal"
+            },
+            "start": {
+              "label": "Anfang"
+            },
+            "center": {
+              "label": "Mitte"
+            },
+            "end": {
+              "label": "Ende"
+            },
+            "stretch": {
+              "label": "Strecken"
+            },
+            "spaceAround": {
+              "label": "Abstand um Elemente"
+            },
+            "spaceBetween": {
+              "label": "Abstand zwischen Elementen"
+            },
+            "spaceEvenly": {
+              "label": "Gleichmäßige Abstände"
+            }
+          }
+        },
+        "justify": {
+          "title": "Elemente verteilen",
+          "options": {
+            "normal": {
+              "label": "Normal"
+            },
+            "start": {
+              "label": "Anfang"
+            },
+            "center": {
+              "label": "Mitte"
+            },
+            "end": {
+              "label": "Ende"
+            },
+            "stretch": {
+              "label": "Strecken"
+            }
+          }
+        },
+        "justifyContent": {
+          "title": "Inhalt verteilen",
+          "options": {
+            "normal": {
+              "label": "Normal"
+            },
+            "start": {
+              "label": "Anfang"
+            },
+            "center": {
+              "label": "Mitte"
+            },
+            "end": {
+              "label": "Ende"
+            },
+            "stretch": {
+              "label": "Strecken"
+            },
+            "spaceAround": {
+              "label": "Abstand um Elemente"
+            },
+            "spaceBetween": {
+              "label": "Abstand zwischen Elementen"
+            },
+            "spaceEvenly": {
+              "label": "Gleichmäßige Abstände"
+            }
+          }
+        },
+        "border": {
+          "title": "Rahmen",
+          "options": {
+            "all": {
+              "label": "Alle Seiten"
+            },
+            "top": {
+              "label": "Oben"
+            },
+            "end": {
+              "label": "Ende"
+            },
+            "bottom": {
+              "label": "Unten"
+            },
+            "start": {
+              "label": "Anfang"
+            }
+          }
+        },
+        "borderVariant": {
+          "title": "Rahmenvariante",
+          "options": {
+            "primary": {
+              "label": "Primär"
+            },
+            "secondary": {
+              "label": "Sekundär"
+            },
+            "secondarySubtle": {
+              "label": "Sekundär dezent"
+            }
+          }
+        },
+        "borderFullWidth": {
+          "title": "Rahmen über volle Breite"
+        },
+        "borderRadius": {
+          "title": "Abgerundete Ecken",
+          "options": {
+            "0": {
+              "label": "Quadratisch"
+            },
+            "4px": {
+              "label": "Klein"
+            },
+            "8px": {
+              "label": "Mittel"
+            },
+            "16px": {
+              "label": "Groß"
+            },
+            "50": {
+              "label": "Rund"
+            }
+          }
+        },
+        "backgroundColor": {
+          "title": "Hintergrundfarbe"
+        },
+        "backgroundOpacity": {
+          "title": "Hintergrunddeckkraft"
+        },
+        "backgroundImage": {
+          "title": "Hintergrundbild"
+        },
+        "backgroundImageMode": {
+          "title": "Hintergrundbildmodus",
+          "options": {
+            "auto": {
+              "label": "Automatisch"
+            },
+            "cover": {
+              "label": "Ausfüllen"
+            },
+            "contain": {
+              "label": "Einpassen"
+            }
+          }
+        },
+        "backgroundFullWidth": {
+          "title": "Hintergrund über volle Breite"
+        },
+        "shadowOffsetX": {
+          "title": "Nach rechts verschieben"
+        },
+        "shadowOffsetY": {
+          "title": "Nach unten verschieben"
+        },
+        "shadowSpread": {
+          "title": "Ausdehnung"
+        },
+        "shadowBlur": {
+          "title": "Unschärfe"
+        },
+        "shadowOpacity": {
+          "title": "Deckkraft"
+        },
+        "shadowInset": {
+          "title": "Innenliegend"
+        },
+        "shadowColor": {
+          "title": "Farbe"
+        },
+        "slots": {
+          "content": {
+            "title": "Inhalt",
+            "description": "Enthält die Elemente, die in diesem Raster angeordnet werden."
+          }
+        }
+      },
+      "media-gallery": {
+        "label": "Galerie",
+        "mediaItems": {
+          "title": "Medien"
+        },
+        "displayMode": {
+          "title": "Anzeigemodus",
+          "options": {
+            "auto": {
+              "label": "Automatisch"
+            },
+            "fixedHeight": {
+              "label": "Feste Höhe"
+            }
+          }
+        },
+        "maxHeight": {
+          "title": "Maximale Höhe"
+        },
+        "showThumbnailNav": {
+          "title": "Vorschaubildnavigation anzeigen"
+        },
+        "thumbnailSize": {
+          "title": "Größe der Vorschaubilder"
+        },
+        "thumbnailNavigationPosition": {
+          "title": "Position",
+          "options": {
+            "left": {
+              "label": "Links"
+            },
+            "bottom": {
+              "label": "Unten"
+            }
+          }
+        },
+        "thumbnailNavShowsMediaOnHover": {
+          "title": "Beim Darüberfahren navigieren",
+          "helpText": "Barrierefreiheit: Ist diese Option aktiv, wechselt die Galerie bereits beim Darüberfahren das Medium, ohne Klick. Dies kann versehentlich ausgelöst werden."
+        },
+        "showNavigationArrows": {
+          "title": "Navigationspfeile anzeigen"
+        },
+        "showMagnifier": {
+          "title": "Lupe anzeigen"
+        },
+        "showFullScreenGallery": {
+          "title": "Vollbildgalerie anzeigen"
+        },
+        "autoplayVideos": {
+          "title": "Videos automatisch abspielen"
+        }
+      },
+      "media-image": {
+        "label": "Bild",
+        "media": {
+          "title": "Medien"
+        },
+        "height": {
+          "title": "Höhe"
+        },
+        "maxImageWidth": {
+          "title": "Maximale Bildbreite"
+        },
+        "loading": {
+          "title": "Laden",
+          "options": {
+            "lazy": {
+              "label": "Verzögert"
+            },
+            "eager": {
+              "label": "Sofort"
+            }
+          }
+        },
+        "fetchpriority": {
+          "title": "Abrufpriorität",
+          "options": {
+            "auto": {
+              "label": "Automatisch"
+            },
+            "high": {
+              "label": "Hoch"
+            },
+            "low": {
+              "label": "Niedrig"
+            }
+          }
+        }
+      },
+      "media-vimeo": {
+        "label": "Vimeo-Video",
+        "videoId": {
+          "title": "Video-ID oder URL"
+        },
+        "videoTitle": {
+          "title": "Videotitel"
+        },
+        "autoplay": {
+          "title": "Automatische Wiedergabe"
+        },
+        "loop": {
+          "title": "Wiederholen"
+        },
+        "showControls": {
+          "title": "Steuerelemente anzeigen"
+        },
+        "doNotTrack": {
+          "title": "Do Not Track"
+        },
+        "needsConfirmation": {
+          "title": "Nach Bestätigung laden"
+        },
+        "showByline": {
+          "title": "Autorenzeile anzeigen"
+        },
+        "showTitle": {
+          "title": "Titel anzeigen"
+        },
+        "showPortrait": {
+          "title": "Porträt anzeigen"
+        },
+        "color": {
+          "title": "Akzentfarbe"
+        },
+        "previewMedia": {
+          "title": "Vorschaubild"
+        }
+      },
+      "media-youtube": {
+        "label": "YouTube-Video",
+        "videoId": {
+          "title": "Video-ID oder URL"
+        },
+        "videoTitle": {
+          "title": "Videotitel"
+        },
+        "autoplay": {
+          "title": "Automatische Wiedergabe"
+        },
+        "loop": {
+          "title": "Wiederholen"
+        },
+        "showControls": {
+          "title": "Steuerelemente anzeigen"
+        },
+        "advancedPrivacyMode": {
+          "title": "Erweiterter Datenschutzmodus"
+        },
+        "needsConfirmation": {
+          "title": "Nach Bestätigung laden"
+        },
+        "start": {
+          "title": "Startzeit"
+        },
+        "end": {
+          "title": "Endzeit"
+        },
+        "previewMedia": {
+          "title": "Vorschaubild"
+        }
+      },
+      "navigation-breadcrumb": {
+        "label": "Brotkrumen-Navigation",
+        "breadcrumb": {
+          "title": "Brotkrumen-Navigation"
+        },
+        "showHome": {
+          "title": "Startseitenlink anzeigen"
+        }
+      },
+      "navigation-tree": {
+        "label": "Navigationsbaum",
+        "navigationTree": {
+          "title": "Navigationsbaum"
+        },
+        "activeId": {
+          "title": "ID der aktiven Kategorie",
+          "helpText": "Wird auf einer Kategorieseite automatisch ausgefüllt. Lass diesen Wert unverändert."
+        },
+        "displayType": {
+          "title": "Anzeigeart",
+          "helpText": "„Statisch“ zeigt den Baum unverändert an. „Einklappen“ ergänzt bei jeder Kategorie mit angezeigten Unterkategorien eine Plus-Schaltfläche, über die Kunden sie öffnen können. Dieser Modus zeigt den gesamten Baum bis zur Navigationstiefe des Verkaufskanals an und erhöht bei tiefen Katalogen die Ladezeit jeder Seite mit diesem Element.",
+          "options": {
+            "static": {
+              "label": "Statisch"
+            },
+            "collapse": {
+              "label": "Aufklappbar"
+            }
+          }
+        },
+        "expandAll": {
+          "title": "Alle aufklappen",
+          "helpText": "Ist diese Option deaktiviert, wird nur der Pfad zur aktuellen Kategorie aufgeklappt. Ist sie aktiviert, wird der Baum bis zur Navigationstiefe des Verkaufskanals aufgeklappt. Im Einklappmodus legt sie fest, welche Zweige anfangs geöffnet sind."
+        },
+        "ariaLabel": {
+          "title": "Barrierefreie Beschriftung",
+          "helpText": "Hilft Nutzern von Screenreadern, diese Navigation von anderen auf der Seite zu unterscheiden."
+        }
+      },
+      "product-buy-button": {
+        "label": "Kaufen-Button",
+        "product": {
+          "title": "Produkt"
+        }
+      },
+      "product-cross-selling": {
+        "label": "Cross-Selling",
+        "crossSellings": {
+          "title": "Cross-Selling-Gruppen"
+        },
+        "variant": {
+          "title": "Tab-Stil",
+          "options": {
+            "tabs": {
+              "label": "Tabs"
+            },
+            "pills": {
+              "label": "Pillen"
+            },
+            "underline": {
+              "label": "Unterstrichen"
+            }
+          }
+        },
+        "itemSizing": {
+          "title": "Elementgröße",
+          "helpText": "„Fest“ verwendet eine feste Breite für Produktkarten und erlaubt überlappende Karten. „Anpassen“ passt die Karten so an, dass eine ganze Anzahl von Spalten die verfügbare Breite ausfüllt.",
+          "options": {
+            "fixed": {
+              "label": "Fest"
+            },
+            "fit": {
+              "label": "Anpassen"
+            }
+          }
+        },
+        "showNavigationArrows": {
+          "title": "Navigationspfeile anzeigen"
+        }
+      },
+      "product-delivery": {
+        "label": "Lieferinformationen",
+        "product": {
+          "title": "Produkt"
+        }
+      },
+      "product-listing": {
+        "label": "Produktliste",
+        "listing": {
+          "title": "Produktliste"
+        },
+        "limit": {
+          "title": "Begrenzung"
+        },
+        "page": {
+          "title": "Seite"
+        },
+        "showSorting": {
+          "title": "Sortierung anzeigen"
+        },
+        "showLayoutSwitch": {
+          "title": "Layoutwechsel anzeigen"
+        },
+        "slots": {
+          "filters-panel": {
+            "title": "Filterbereich",
+            "description": "Platziere hier einen Filterbereich, um Filter neben der Sortierung anzuzeigen."
+          },
+          "product-grid": {
+            "title": "Produktraster",
+            "description": "Ersetzt das Standard-Produktraster durch Deine eigenen Elemente."
+          },
+          "pagination": {
+            "title": "Seitennavigation",
+            "description": "Ersetzt die Standard-Seitennavigation durch Deine eigenen Elemente."
+          }
+        }
+      },
+      "product-manufacturer": {
+        "label": "Produkthersteller",
+        "product": {
+          "title": "Produkt"
+        },
+        "newTab": {
+          "title": "Link in neuem Tab öffnen"
+        }
+      },
+      "product-price-display": {
+        "label": "Preis",
+        "product": {
+          "title": "Produkt"
+        },
+        "showTaxInfo": {
+          "title": "Steuerinformationen anzeigen"
+        },
+        "large": {
+          "title": "Großer Preis"
+        },
+        "showListPriceBadge": {
+          "title": "Listenpreis-Badge anzeigen"
+        }
+      },
+      "product-properties": {
+        "label": "Produkteigenschaften",
+        "product": {
+          "title": "Produkt"
+        }
+      },
+      "product-quantity-selector": {
+        "label": "Mengenauswahl",
+        "product": {
+          "title": "Produkt"
+        }
+      },
+      "product-review-filters": {
+        "label": "Bewertungsfilter",
+        "reviews": {
+          "title": "Bewertungen"
+        }
+      },
+      "product-review-form": {
+        "label": "Bewertungsformular",
+        "reviews": {
+          "title": "Bewertungen"
+        }
+      },
+      "product-review-indicator": {
+        "label": "Bewertungsanzeige",
+        "reviews": {
+          "title": "Bewertungen"
+        }
+      },
+      "product-review-summary": {
+        "label": "Bewertungsübersicht",
+        "reviews": {
+          "title": "Bewertungen"
+        }
+      },
+      "product-reviews": {
+        "label": "Produktbewertungen",
+        "reviews": {
+          "title": "Bewertungen"
+        },
+        "slots": {
+          "list": {
+            "title": "Bewertungsliste",
+            "description": "Ersetzt die Standard-Bewertungsliste durch Deine eigenen Elemente."
+          },
+          "pagination": {
+            "title": "Seitennavigation",
+            "description": "Ersetzt die Standard-Seitennavigation der Bewertungen durch Deine eigenen Elemente."
+          }
+        }
+      },
+      "product-slider": {
+        "label": "Produkt-Slider",
+        "products": {
+          "title": "Produkte"
+        },
+        "title": {
+          "title": "Titel"
+        },
+        "itemSizing": {
+          "title": "Elementgröße",
+          "helpText": "„Fest“ verwendet eine feste Breite für Produktkarten und erlaubt überlappende Karten. „Einpassen“ passt die Karten so an, dass eine ganze Anzahl von Spalten die verfügbare Breite ausfüllt.",
+          "options": {
+            "fixed": {
+              "label": "Fest"
+            },
+            "fit": {
+              "label": "Anpassen"
+            }
+          }
+        },
+        "scrollBehaviour": {
+          "title": "Scrollverhalten",
+          "helpText": "„Einrasten“ richtet den Slider am Anfang einer Produktkarte aus. „Natürlich“ stoppt den Slider dort, wo das Scrollen endet.",
+          "options": {
+            "snap": {
+              "label": "Einrasten"
+            },
+            "natural": {
+              "label": "Natürlich"
+            }
+          }
+        },
+        "showNavigationArrows": {
+          "title": "Navigationspfeile anzeigen"
+        },
+        "showScrollbar": {
+          "title": "Scrollleiste anzeigen"
+        }
+      },
+      "product-variant-selection": {
+        "label": "Variantenauswahl",
+        "product": {
+          "title": "Produkt"
+        },
+        "configuratorSettings": {
+          "title": "Konfiguratorgruppen"
+        }
+      },
+      "tabs-panel": {
+        "label": "Tab-Bereich",
+        "variant": {
+          "title": "Variante",
+          "options": {
+            "tabs": {
+              "label": "Tabs"
+            },
+            "pills": {
+              "label": "Pillen"
+            },
+            "underline": {
+              "label": "Unterstrichen"
+            }
+          }
+        },
+        "alignment": {
+          "title": "Ausrichtung",
+          "helpText": "„Ausfüllen“ gibt jedem Tab den Platz, den sein Titel benötigt. „Gleichmäßig“ gibt allen Tabs dieselbe Breite.",
+          "options": {
+            "start": {
+              "label": "Anfang"
+            },
+            "center": {
+              "label": "Mitte"
+            },
+            "end": {
+              "label": "Ende"
+            },
+            "fill": {
+              "label": "Ausfüllen"
+            },
+            "justified": {
+              "label": "Gleichmäßig"
+            }
+          }
+        },
+        "slots": {
+          "tabs": {
+            "title": "Tabs",
+            "description": "Füge für jeden Tab, den Du anzeigen möchtest, ein Tab-Element hinzu."
+          }
+        }
+      },
+      "tabs-tab": {
+        "label": "Tab",
+        "title": {
+          "title": "Titel"
+        },
+        "slots": {
+          "content": {
+            "title": "Inhalt",
+            "description": "Enthält die Inhalte, die angezeigt werden, solange dieser Tab ausgewählt ist."
+          }
+        }
+      }
+    },
+    "list": {
+      "columnName": "Name",
+      "columnVersion": "Version",
+      "columnCreatedAt": "Erstellt am",
+      "columnUpdatedAt": "Aktualisiert am",
+      "emptyStateTitle": "Noch keine Inhaltslayouts",
+      "emptyStateSubline": "Erstelle Dein erstes Inhaltslayout, um loszulegen."
+    },
+    "createWizard": {
+      "title": "Inhaltslayout erstellen",
+      "description": "Wähle zuerst einen Namen und den Layout-Typ, bevor Du mit der Bearbeitung startest.",
+      "nameLabel": "Layout-Name",
+      "namePlaceholder": "Layout-Namen eingeben...",
+      "typeLabel": "Layout-Typ",
+      "typePlaceholder": "Layout-Typ auswählen...",
+      "loadingTypes": "Layout-Typen werden geladen...",
+      "typeLoadError": "Layout-Typen konnten nicht geladen werden.",
+      "noTypes": "Es sind keine Layout-Typen verfügbar.",
+      "start": "Bearbeitung starten",
+      "missingFields": "Bitte gib einen Layout-Namen und einen Layout-Typ an, bevor Du speicherst.",
+      "layoutTypes": {
+        "product": "Produkt",
+        "category": "Kategorie",
+        "landing_page": "Landingpage"
+      }
+    },
+    "detail": {
+      "toolbar": {
+        "reviewChanges": "Änderungen prüfen",
+        "discardLayout": "Änderungen an {name} verwerfen",
+        "undo": "Rückgängig",
+        "redo": "Wiederholen",
+        "viewportMobile": "Mobil",
+        "viewportTablet": "Tablet",
+        "viewportDesktop": "Desktop",
+        "previewEntity": "Entität",
+        "previewLanguage": "Sprache",
+        "previewLanguageLoadError": "Die verfügbaren Sprachen für diesen Vorschau-Verkaufskanal konnten nicht geladen werden.",
+        "previewEntityTypesLoadError": "Die Entitätstypen für Vorschauen konnten nicht geladen werden. Wechsle den Arbeitsbereich oder lade die Seite neu, um es erneut zu versuchen.",
+        "previewEntityPlaceholder": "Entität für die Vorschau auswählen",
+        "previewSalesChannel": "Verkaufskanal",
+        "previewSalesChannelPlaceholder": "Verkaufskanal für die Vorschau auswählen",
+        "save": "Layout speichern"
+      },
+      "canvas": {
+        "previewLabel": "{name} · {viewport} · Vorschau {number}",
+        "previewActions": "Aktionen für {name}",
+        "openAnotherPreview": "Weitere Vorschau öffnen",
+        "customViewport": "Benutzerdefiniert",
+        "viewportToolbar": "Vorschau-Viewport",
+        "moveFrame": "Vorschau verschieben. Mit den Pfeiltasten positionieren.",
+        "closeFrame": "Vorschau {name} schließen",
+        "panelsToolbar": "Canvas-Bereiche",
+        "structure": "Struktur",
+        "settings": "Einstellungen",
+        "closePanel": "Bereich schließen",
+        "contextMenu": "Canvas-Aktionen",
+        "zoomToolbar": "Canvas-Zoomsteuerung",
+        "zoomOut": "Verkleinern",
+        "zoomIn": "Vergrößern",
+        "zoomTo100": "Auf 100 % zoomen",
+        "resetZoom": "Zoom auf 100 % zurücksetzen",
+        "fit": "Alle Layouts einpassen",
+        "resizeEast": "Vorschau am rechten Rand skalieren",
+        "resizeSouth": "Vorschau am unteren Rand skalieren",
+        "resizeWest": "Vorschau am linken Rand skalieren",
+        "resizeSidebar": "Breite der Seitenleiste anpassen"
+      },
+      "assignmentModal": {
+        "title": "Layout-Zuweisungen",
+        "description": "Experience-Studio-Zuweisungen haben Vorrang vor Erlebniswelten-Layouts. Entitäten ohne Zuweisung verwenden das Standard-Layout ihres Typs oder, falls keines festgelegt ist, ihr Erlebniswelten-Layout.",
+        "defaultLabel": {
+          "product": "Standard-Layout für Produkte",
+          "category": "Standard-Layout für Kategorien"
+        },
+        "entitiesLabel": {
+          "product": "Produkte",
+          "category": "Kategorien",
+          "landing_page": "Landingpages"
+        },
+        "entitiesHelpText": "Eine Entität, die bereits einem anderen Layout zugewiesen ist, wird diesem Layout zugewiesen.",
+        "messageSaved": "Layout-Zuweisungen gespeichert.",
+        "messageLoadError": "Die Layout-Zuweisungen konnten nicht geladen werden.",
+        "messageSaveError": "Die Layout-Zuweisungen konnten nicht gespeichert werden."
+      },
+      "sidebarTree": {
+        "title": "Struktur",
+        "emptyState": "Dieses Layout enthält noch keine Elemente.",
+        "addElement": "Element hinzufügen",
+        "addElementToSlot": "Element zu {slot} hinzufügen",
+        "addElementNoTypeAvailable": "Es ist kein registrierter Elementtyp zum Einfügen verfügbar.",
+        "addElementSlotFull": "In diesen Slot passt höchstens {count} Element. | In diesen Slot passen höchstens {count} Elemente.",
+        "addElementNotAllowed": "Dieses Element kann nicht in den ausgewählten Slot eingefügt werden.",
+        "childElementCount": "1 Element | {count} Elemente",
+        "configureElement": "Element konfigurieren",
+        "duplicateElement": "Element duplizieren",
+        "deleteElement": "Element löschen"
+      },
+      "preview": {
+        "title": "Vorschau",
+        "placeholder": "Die Storefront-Vorschau wird hier angezeigt.",
+        "missingSalesChannel": "Wähle einen Verkaufskanal aus, um die Vorschau zu laden.",
+        "missingEntityContext": "Dieses Layout ist noch keinem Produkt, keiner Kategorie und keiner Landingpage zugewiesen.",
+        "noElements": "Die Vorschau wurde geladen, aber es wurden keine Root-Elemente zurückgegeben.",
+        "emptySlot": "Dieser Slot enthält keine Elemente.",
+        "errorLoad": "Die Vorschau konnte nicht geladen werden.",
+        "errorUpdate": "Die Vorschau konnte nicht aktualisiert werden. Sie zeigt noch einen älteren Stand.",
+        "retry": "Erneut versuchen"
+      },
+      "translationSettings": {
+        "title": "Übersetzungen",
+        "openAction": "Layout übersetzen",
+        "showMore": "Weitere Felder anzeigen",
+        "emptyState": "Dieses Layout hat keine übersetzbaren Felder."
+      },
+      "elementSettings": {
+        "title": "Element-Einstellungen",
+        "tabElement": "Element",
+        "tabLayout": "Layout",
+        "emptyState": "Wähle ein Element aus, um dessen Einstellungen zu bearbeiten.",
+        "loading": "Element-Einstellungen werden geladen ...",
+        "typeLoadError": "Element-Einstellungen konnten nicht geladen werden.",
+        "styleLoadError": "Layout-Einstellungen konnten nicht geladen werden.",
+        "typeMissing": "Für diese Komponente wurde noch kein registrierter Elementtyp gefunden.",
+        "noEditableProperties": "Dieses Element besitzt keine bearbeitbaren primitiven Eigenschaften.",
+        "noEditableStyleOptions": "Es sind keine Layout-Stiloptionen verfügbar.",
+        "panelGeneral": "Allgemein",
+        "editingLanguage": "Bearbeitung auf {language}",
+        "boxSpacingTop": "Oben",
+        "boxSpacingRight": "Rechts",
+        "boxSpacingBottom": "Unten",
+        "boxSpacingLeft": "Links",
+        "boxSpacingLinkSides": "Alle Seiten gemeinsam bearbeiten",
+        "boxSpacingUnlinkSides": "Seiten einzeln bearbeiten",
+        "mapping": {
+          "mapAction": "Dynamische Daten",
+          "insertAction": "Dynamische Daten einfügen",
+          "unmapAction": "Dynamische Daten entfernen",
+          "modalTitle": "Dynamische Daten auswählen",
+          "modalIntro": "Wähle die Daten, die „{property}“ beim Anzeigen der Seite füllen.",
+          "sourceIntro": "Wähle eine Eigenschaft für dieses Feld aus.",
+          "searchLabel": "Suche",
+          "searchPlaceholder": "Datenfelder suchen",
+          "noCandidates": "Für dieses Feld sind keine dynamischen Daten verfügbar.",
+          "noSearchResults": "Kein Datenfeld entspricht Deiner Suche.",
+          "loadingCandidates": "Dynamische Daten werden geladen ...",
+          "loadError": "Dynamische Daten konnten nicht geladen werden.",
+          "loadingText": "Text wird für die Bearbeitung vorbereitet...",
+          "parseError": "Platzhalter für dynamische Daten konnten nicht geprüft werden. Dein Text wurde beibehalten. Versuche erneut, die Platzhalter zu prüfen.",
+          "retryAction": "Erneut versuchen",
+          "groups": {
+            "basic": "Basisinformationen",
+            "seo": "SEO",
+            "media": "Medien",
+            "customFields": "Zusatzfelder"
+          },
+          "sources": {
+            "rootEntity": "Stammentität",
+            "navigationLabel": "Datenquellen"
+          }
+        }
+      },
+      "elementPicker": {
+        "title": "Element hinzufügen",
+        "tabElements": "Elemente",
+        "tabPresets": "Vorlagen",
+        "searchElementsPlaceholder": "Elemente suchen",
+        "searchPresetsPlaceholder": "Vorlagen suchen",
+        "noSearchResults": "Keine Ergebnisse gefunden. Versuche einen anderen Suchbegriff.",
+        "noElements": "Für diese Position sind keine Elementtypen verfügbar.",
+        "noPresets": "Für diese Position sind keine Vorlagen verfügbar.",
+        "categoryHeadlines": {
+          "content": "Inhalt",
+          "commerce": "Commerce",
+          "layout": "Layout",
+          "presets": "Vorlagen",
+          "other": "Sonstige"
+        }
+      },
+      "mappingMutationErrors": {
+        "propertyNotMappable": "Für diese Eigenschaft ist keine Datenzuordnung möglich. Wähle eine Eigenschaft, die Zuordnungen unterstützt.",
+        "unknownMappingPath": "Diese Datenquelle ist nicht mehr verfügbar. Wähle eine andere Quelle für diese Eigenschaft.",
+        "mappingTypeMismatch": "Diese Datenquelle ist mit der Eigenschaft nicht kompatibel. Wähle eine kompatible Quelle.",
+        "propertyAliasCollision": "Diese Eigenschaft erhält bereits Daten aus einer anderen Bindung. Wähle eine andere Eigenschaft oder passe die bestehende Bindung an.",
+        "invalidMappingSource": "Die gewählte Zuordnungsquelle ist ungültig. Wähle eine Quelle aus der verfügbaren Liste.",
+        "missingRootSource": "Dieses Layout hat keine Datenquelle, daher können keine dynamischen Daten hinzugefügt werden."
+      },
+      "mutationErrors": {
+        "unknownRootSource": "Die Datenquelle des Layouts ist nicht verfügbar.",
+        "targetNotFound": "Das gewählte Element ist nicht mehr verfügbar. Wähle ein vorhandenes Element, bevor Du es bearbeitest.",
+        "unknownElementType": "Dieser Elementtyp ist nicht mehr verfügbar. Wähle einen verfügbaren Elementtyp.",
+        "invalidStructure": "Diese Änderung ist für die aktuelle Layout-Struktur nicht gültig. Prüfe die gewählten Elemente und ihre Positionen.",
+        "bindingRootSourceNotScoped": "Dieses Element ist für diesen Layout-Typ nicht verfügbar. Wähle ein anderes Element oder eine andere Vorlage.",
+        "generic": "Die Layout-Änderung konnte nicht angewendet werden. Prüfe Deine Änderungen oder wende Dich an Deine Administration."
+      },
+      "messageSaved": "Inhaltslayout erfolgreich gespeichert.",
+      "messageSaveError": "Das Inhaltslayout konnte nicht gespeichert werden.",
+      "messageSaveErrorDetail": "Das Inhaltslayout konnte nicht gespeichert werden: {detail}",
+      "messageReloadError": "Das Inhaltslayout wurde gespeichert, konnte aber nicht neu geladen werden.",
+      "messageSaveConflict": "Dieses Layout wurde an anderer Stelle geändert. Verwirf Deine Änderungen, um die aktuelle Version zu laden, und wende sie danach erneut an.",
+      "messageLoadCurrentError": "Die aktuelle Version des Inhaltslayouts konnte nicht geladen werden.",
+      "messageDiagnoseError": "Das Layout konnte nicht überprüft werden. Diagnoseergebnisse sind nicht verfügbar."
+    },
+    "presets": {
+      "buy-box": {
+        "name": "Buybox",
+        "description": "Preis, Bewertung, Lieferinformationen, Variantenauswahl, Mengenauswahl und Kaufen-Button für ein Produkt, untereinander in einem Rastercontainer."
+      },
+      "category-page": {
+        "name": "Kategorieseite - mit Seitenleiste",
+        "description": "Kategorieseite mit Produktliste und Filtern in einer Seitenleiste mit zusätzlicher Navigation."
+      },
+      "category-page-full-width": {
+        "name": "Kategorieseite - volle Breite",
+        "description": "Kategorieseite in voller Breite mit Produktliste und Filtern."
+      },
+      "image-slider": {
+        "name": "Bild-Slider",
+        "description": "Eine Mediengalerie als Bild-Slider ohne Vorschaubilder, Lupe oder Vollbildansicht."
+      },
+      "media-and-text": {
+        "name": "Medien & Text",
+        "description": "Ein Bild neben einem Textblock in einem Rastercontainer."
+      },
+      "product-detail-page": {
+        "name": "Produktdetailseite",
+        "description": "Zusammenstellung der Komponenten einer Produktdetailseite."
+      },
+      "product-reviews": {
+        "name": "Produktbewertungen",
+        "description": "Bewertungsübersicht, Bewertungsliste, Sortier- und Sprachfilter sowie das Bewertungsformular für ein Produkt, in einem Raster angeordnet."
+      },
+      "tab-panel": {
+        "name": "Tab-Bereich",
+        "description": "Ein Tab-Bereich mit zwei vorbereiteten Tabs, die jeweils einen Textblock enthalten."
+      }
+    },
+    "styles": {
+      "align-self": {
+        "label": "Element ausrichten",
+        "description": "Ausrichtung des Elements an der Querachse innerhalb seines übergeordneten Elements.",
+        "options": {
+          "auto": {
+            "label": "Automatisch"
+          },
+          "start": {
+            "label": "Anfang"
+          },
+          "center": {
+            "label": "Mitte"
+          },
+          "end": {
+            "label": "Ende"
+          },
+          "stretch": {
+            "label": "Strecken"
+          },
+          "baseline": {
+            "label": "Grundlinie"
+          }
+        }
+      },
+      "display": {
+        "label": "Anzeige",
+        "description": "Legt fest, ob das Element bei diesem Breakpoint angezeigt wird."
+      },
+      "justify-self": {
+        "label": "Element verteilen",
+        "description": "Ausrichtung des Elements an der Hauptachse innerhalb seines übergeordneten Elements.",
+        "options": {
+          "auto": {
+            "label": "Automatisch"
+          },
+          "start": {
+            "label": "Anfang"
+          },
+          "center": {
+            "label": "Mitte"
+          },
+          "end": {
+            "label": "Ende"
+          },
+          "stretch": {
+            "label": "Strecken"
+          }
+        }
+      }
+    },
+    "breakpointSelect": {
+      "label": "Bildschirmgröße",
+      "extraSmall": "Extra klein",
+      "extraLarge": "Extra groß",
+      "ultrawide": "Ultrawide",
+      "base": "Basis",
+      "reset": "Zurücksetzen",
+      "override": "Eigener Wert",
+      "singleOverride": "{size}: eigener Wert",
+      "overrideCount": "{count} eigene Werte",
+      "more": "{count} weitere Größe anzeigen | {count} weitere Größen anzeigen",
+      "fewer": "Weniger Größen anzeigen"
+    },
+    "gridEditor": {
+      "invalidPercentWidth": "Gib eine ganze Zahl von 1 bis 100 ein.",
+      "invalidPixelWidth": "Gib eine ganze Zahl größer als 0 ein.",
+      "tooMuch": "Die Summe der relativen Spaltenbreiten überschreitet 100 %.",
+      "noAutoSpace": "Für Spalten mit automatischer Breite bleibt kein Platz.",
+      "width": "Breite",
+      "type": "Breitentyp",
+      "typeAuto": "Auto",
+      "columnActions": "Spaltenaktionen",
+      "move": "Spalte verschieben",
+      "moveUp": "Nach oben verschieben",
+      "moveDown": "Nach unten verschieben",
+      "addColumn": "Spalte hinzufügen",
+      "pattern": "Anordnung der Inhalte",
+      "patternHelp": "Wähle Bereiche aus, um die Anordnung anzupassen.",
+      "areaLabel": "Bereich {number}, Zeile {row}, Spalte {column}, Größe {columns} mal {rows}",
+      "removeRow": "Zeile {number} entfernen",
+      "addRow": "Zeile hinzufügen",
+      "split": "Teilen",
+      "splitColumns": "Nur Spalten teilen",
+      "splitRows": "Nur Zeilen teilen",
+      "merge": "Zusammenführen"
+    },
+    "shell": {
+      "toolbarLabel": "Experience Studio",
+      "overview": "Übersicht",
+      "editor": "Editor"
+    },
+    "overview": {
+      "emptyValue": {
+        "sign": "–",
+        "text": "Keine"
+      },
+      "title": "Übersicht",
+      "viewsLabel": "Ansichten",
+      "searchPlaceholder": "Nach Namen suchen",
+      "view": {
+        "all": "Alle",
+        "product": "Produkt-Templates",
+        "category": "Kategorie-Templates",
+        "landingPage": "Seiten",
+        "unused": "Ungenutzt"
+      },
+      "kind": {
+        "product": "Produkt-Template",
+        "category": "Kategorie-Template",
+        "landingPage": "Seite"
+      },
+      "status": {
+        "published": "Veröffentlicht",
+        "unpublishedChanges": "Unveröffentlichte Änderungen"
+      },
+      "usage": {
+        "notUsed": "Nicht verwendet",
+        "default": "Standard",
+        "product": "{count} Produkt | {count} Produkte",
+        "category": "{count} Kategorie | {count} Kategorien"
+      },
+      "assigned": {
+        "label": "Zugewiesen",
+        "product": "{count} Produkt | {count} Produkte",
+        "category": "{count} Kategorie | {count} Kategorien"
+      },
+      "default": {
+        "label": "Standard",
+        "chip": "Standard",
+        "all": "Standard für alle Verkaufskanäle",
+        "salesChannels": "Standard in {salesChannels}",
+        "hiddenSalesChannels": "Standard in Verkaufskanälen, die Du nicht sehen kannst",
+        "none": "Nicht der Standard",
+        "makeDefault": "Zum Standard machen",
+        "locked": "Um den Standard zu ändern, brauchst Du die Berechtigung Bearbeiten für das Experience Studio und die zusätzliche Berechtigung Grundlegende Einstellungen.",
+        "replaceHint": "Um den Standard zu ändern, mache ein anderes Template zum Standard."
+      },
+      "sort": {
+        "label": "Sortieren nach",
+        "reverse": "Sortierung umkehren",
+        "name": "Name",
+        "kind": "Art",
+        "status": "Status",
+        "lastEdit": "Zuletzt bearbeitet",
+        "usage": "Verwendet von"
+      },
+      "displayMode": {
+        "label": "Darstellung",
+        "grid": "Raster",
+        "table": "Tabelle"
+      },
+      "details": {
+        "label": "Details zu {name}",
+        "close": "Details schließen",
+        "editDesign": "Layout bearbeiten",
+        "created": "Erstellt",
+        "activity": "Aktivität"
+      },
+      "nothingFound": {
+        "headline": "Nichts gefunden",
+        "description": "Keine Seite und kein Template in „{view}“ passt zu „{search}“.",
+        "searchAll": "Alle Einträge durchsuchen"
+      },
+      "empty": {
+        "headline": "Noch keine Seiten oder Templates",
+        "description": "Seiten und Templates, die Du erstellst, werden hier aufgelistet.",
+        "workspace": {
+          "headline": "Noch keine Einträge in diesem Arbeitsbereich",
+          "description": "Wähle Seiten und Templates in einer anderen Ansicht aus und füge sie diesem Arbeitsbereich hinzu."
+        },
+        "label": {
+          "headline": "Noch keine Einträge mit diesem Label",
+          "description": "Wähle Seiten und Templates in einer anderen Ansicht aus und füge ihnen dieses Label hinzu."
+        }
+      },
+      "loadError": {
+        "headline": "Übersicht konnte nicht geladen werden",
+        "description": "Versuche es erneut. Wenn das Problem weiterhin besteht, prüfe das Systemprotokoll.",
+        "retry": "Erneut versuchen"
+      },
+      "edited": "Bearbeitet {date}",
+      "create": {
+        "action": {
+          "any": "Erstellen",
+          "landingPage": "Seite erstellen",
+          "product": "Produkt-Template erstellen",
+          "category": "Kategorie-Template erstellen"
+        },
+        "urlLabel": "URL",
+        "urlHelpText": "Die URL in der Standardsprache Deines Shops, zum Beispiel „winter-sale“.",
+        "salesChannelsLabel": "Verkaufskanäle",
+        "salesChannelsPlaceholder": "Verkaufskanäle auswählen",
+        "pageHint": "Die Landingpage bleibt inaktiv. Aktiviere sie unter Produkte > Kategorien > Landingpages.",
+        "created": "„{name}“ wurde erstellt.",
+        "nameTooLong": "Gib einen Namen mit höchstens 255 Zeichen ein.",
+        "urlTooLong": "Gib eine URL mit höchstens 255 Zeichen ein.",
+        "error": {
+          "failed": "„{name}“ konnte nicht erstellt werden. Versuche es erneut. Wenn das Problem weiterhin besteht, prüfe das Systemprotokoll.",
+          "notAllowed": "„{name}“ konnte nicht erstellt werden, weil Deine Rolle das Erstellen nicht erlaubt. Es wurde nichts geändert.",
+          "nameNotUnique": "Ein Eintrag mit diesem Namen existiert bereits. Gib einen anderen Namen ein.",
+          "salesChannelsFailed": "Die Verkaufskanäle konnten nicht geladen werden."
+        }
+      },
+      "filter": {
+        "label": "Filter",
+        "kind": "Art",
+        "status": "Status",
+        "recent": "In den letzten 7 Tagen bearbeitet",
+        "unused": "Ungenutzt",
+        "remove": "Filter {name} entfernen",
+        "reset": "Zurücksetzen",
+        "empty": {
+          "headline": "Keine Einträge passen zu den Filtern",
+          "description": "Entferne einen Filter oder setze die Ansicht zurück, um mehr Einträge zu sehen.",
+          "descriptionSavedView": "Entferne einen Filter, um mehr Einträge zu sehen."
+        }
+      },
+      "columns": {
+        "label": "Spalten"
+      },
+      "savedView": {
+        "title": "Gespeicherte Ansichten",
+        "shared": "Mit allen Benutzern geteilt",
+        "menu": "Aktionen für {name}",
+        "edit": "Umbenennen oder teilen",
+        "save": "Ansicht speichern",
+        "delete": {
+          "title": "„{name}“ löschen?",
+          "text": "Die gespeicherte Ansicht wird gelöscht. Die Einträge, die sie auflistet, bleiben erhalten.",
+          "textShared": "Die gespeicherte Ansicht wird für alle Benutzer gelöscht. Die Einträge, die sie auflistet, bleiben erhalten.",
+          "failed": "Die Ansicht „{name}“ konnte nicht gelöscht werden."
+        },
+        "modal": {
+          "titleCreate": "Ansicht speichern",
+          "titleEdit": "Ansicht umbenennen oder teilen",
+          "nameLabel": "Name",
+          "namePlaceholder": "Herbstkampagne",
+          "nameTooLong": "Gib einen Namen mit höchstens 255 Zeichen ein.",
+          "sharedLabel": "Mit allen Benutzern teilen",
+          "personalHint": "Nur Du siehst diese Ansicht.",
+          "sharedHint": "Alle Benutzer sehen diese Ansicht. Nur Du kannst sie umbenennen, teilen oder löschen.",
+          "saveCreate": "Ansicht speichern",
+          "error": {
+            "failed": "Die Ansicht „{name}“ konnte nicht gespeichert werden.",
+            "limitReached": "Du hast die maximale Anzahl gespeicherter Ansichten erreicht. Lösche eine Ansicht, um „{name}“ zu speichern."
+          }
+        }
+      },
+      "bulk": {
+        "label": "Aktionen für die ausgewählten Einträge",
+        "count": "{count} ausgewählt",
+        "selectAll": "Alle Einträge auswählen",
+        "selectItem": "{name} auswählen",
+        "addToWorkspace": "Zu einem Arbeitsbereich hinzufügen",
+        "newWorkspace": "Neuer Arbeitsbereich mit diesem Eintrag … | Neuer Arbeitsbereich mit {count} Einträgen …",
+        "deselect": "Auswahl aufheben",
+        "labelMenu": "Label",
+        "labelAdded": "Das Label „{name}“ wurde {count} Eintrag hinzugefügt. | Das Label „{name}“ wurde {count} Einträgen hinzugefügt.",
+        "labelNotAdded": "{count} Eintrag hat das Label nicht bekommen, weil er nicht mehr existiert. | {count} Einträge haben das Label nicht bekommen, weil sie nicht mehr existieren.",
+        "labelRemoved": "Das Label „{name}“ wurde von {count} Eintrag entfernt. | Das Label „{name}“ wurde von {count} Einträgen entfernt.",
+        "itemsMissing": "{count} Eintrag existiert nicht mehr. | {count} Einträge existieren nicht mehr.",
+        "addedToWorkspace": "{count} Eintrag wurde zu „{workspace}“ hinzugefügt. | {count} Einträge wurden zu „{workspace}“ hinzugefügt.",
+        "alreadyInWorkspace": "„{workspace}“ enthält „{name}“ bereits.",
+        "alreadyInWorkspaceCount": "„{workspace}“ enthält {count} der Einträge bereits.",
+        "addToWorkspaceFailed": "Die Einträge konnten nicht zu „{workspace}“ hinzugefügt werden.",
+        "limitReached": "Du kannst bis zu {count} Einträge auswählen."
+      },
+      "itemMenu": {
+        "column": "Aktionen",
+        "label": "Aktionen für {name}",
+        "delete": "Löschen …",
+        "deleteDefault": "Ein Standard-Template kann nicht gelöscht werden. Mache zuerst ein anderes Template zum Standard.",
+        "deleteDefaultInSalesChannels": "Dieses Template ist der Standard in {salesChannels}. Mache dort zuerst ein anderes Template zum Standard.",
+        "deleteDefaultInHiddenSalesChannels": "Dieses Template ist der Standard in Verkaufskanälen, die Du nicht sehen kannst. Mache dort zuerst ein anderes Template zum Standard.",
+        "addedToWorkspace": "„{name}“ wurde zu „{workspace}“ hinzugefügt.",
+        "addToWorkspaceFailed": "„{name}“ konnte nicht zu „{workspace}“ hinzugefügt werden.",
+        "copied": "Die Kopie „{name}“ wurde hinzugefügt.",
+        "copiedWithoutChanges": "Sie hat den veröffentlichten Inhalt von „{name}“, ohne die unveröffentlichten Änderungen.",
+        "copiedWithoutLandingPage": "Keine Landingpage zeigt die Kopie, daher bleibt sie offline.",
+        "copyFailed": "„{name}“ konnte nicht dupliziert werden.",
+        "notFound": "„{name}“ existiert nicht mehr. Ein anderer Benutzer hat es gelöscht."
+      },
+      "deleteModal": {
+        "title": "„{name}“ löschen?",
+        "text": "Dadurch wird „{name}“ aus allen Verkaufskanälen entfernt. Du kannst das nicht rückgängig machen.",
+        "unpublishedChanges": "Die unveröffentlichten Änderungen von „{name}“ werden ebenfalls gelöscht.",
+        "workspaces": "„{name}“ wird außerdem mit den Änderungen aus diesen Arbeitsbereichen entfernt: {workspaces}.",
+        "useDefaultProducts": "{count} Produkt ist „{name}“ zugewiesen, in allen Verkaufskanälen oder in einem einzelnen. Das Löschen entfernt diese Zuweisung, und das Produkt verwendet danach das Standard-Template. | {count} Produkte sind „{name}“ zugewiesen, in allen Verkaufskanälen oder in einzelnen. Das Löschen entfernt diese Zuweisungen, und die Produkte verwenden danach das Standard-Template.",
+        "noDefaultProducts": "{count} Produkt ist „{name}“ zugewiesen, in allen Verkaufskanälen oder in einem einzelnen. Das Löschen entfernt diese Zuweisung. Es gibt kein Standard-Template für Produkte, daher verwendet das Produkt danach kein Template, und die Storefront zeigt es wie vor seinem ersten Template. | {count} Produkte sind „{name}“ zugewiesen, in allen Verkaufskanälen oder in einzelnen. Das Löschen entfernt diese Zuweisungen. Es gibt kein Standard-Template für Produkte, daher verwenden diese Produkte danach kein Template, und die Storefront zeigt sie wie vor ihrem ersten Template.",
+        "useDefaultCategories": "{count} Kategorie ist „{name}“ zugewiesen, in allen Verkaufskanälen oder in einem einzelnen. Das Löschen entfernt diese Zuweisung, und die Kategorie verwendet danach das Standard-Template. | {count} Kategorien sind „{name}“ zugewiesen, in allen Verkaufskanälen oder in einzelnen. Das Löschen entfernt diese Zuweisungen, und die Kategorien verwenden danach das Standard-Template.",
+        "noDefaultCategories": "{count} Kategorie ist „{name}“ zugewiesen, in allen Verkaufskanälen oder in einem einzelnen. Das Löschen entfernt diese Zuweisung. Es gibt kein Standard-Template für Kategorien, daher verwendet die Kategorie danach kein Template, und die Storefront zeigt sie wie vor ihrem ersten Template. | {count} Kategorien sind „{name}“ zugewiesen, in allen Verkaufskanälen oder in einzelnen. Das Löschen entfernt diese Zuweisungen. Es gibt kein Standard-Template für Kategorien, daher verwenden diese Kategorien danach kein Template, und die Storefront zeigt sie wie vor ihrem ersten Template.",
+        "landingPages": "{count} Landingpage zeigt „{name}“. Das Löschen löscht auch diese Landingpage. | {count} Landingpages zeigen „{name}“. Das Löschen löscht auch diese Landingpages.",
+        "keptLandingPages": "{count} Landingpage bleibt bestehen, weil sie außerdem eine andere Seite oder ein Erlebniswelten-Layout hat. Sie zeigt „{name}“ danach nicht mehr. | {count} Landingpages bleiben bestehen, weil sie außerdem eine andere Seite oder ein Erlebniswelten-Layout haben. Sie zeigen „{name}“ danach nicht mehr.",
+        "confirmWithLandingPages": "Seite und {count} Landingpage löschen | Seite und {count} Landingpages löschen",
+        "deleted": "„{name}“ wurde gelöscht.",
+        "isDefault": "„{name}“ ist jetzt ein Standard-Template und kann nicht gelöscht werden. Mache zuerst ein anderes Template zum Standard.",
+        "landingPagesChanged": "Die Landingpages von „{name}“ haben sich in der Zwischenzeit geändert, daher wurde nichts gelöscht. Prüfe die Landingpages und lösche die Seite erneut.",
+        "failed": "„{name}“ konnte nicht gelöscht werden. Es wurde nichts geändert.",
+        "notAllowed": "„{name}“ konnte nicht gelöscht werden, weil Deine Rolle nicht erlaubt, alles zu löschen, was dabei entfernt wird. Es wurde nichts geändert."
+      },
+      "defaultModal": {
+        "title": "„{name}“ zum Standard machen?",
+        "textProducts": "Jedes Produkt ohne eigenes Template wechselt zu „{name}“.",
+        "textCategories": "Jede Kategorie ohne eigenes Template wechselt zu „{name}“.",
+        "keptDefaults": "Diese Verkaufskanäle behalten ihren eigenen Standard:",
+        "keptDefault": "{salesChannel} behält „{layout}“",
+        "keptDefaultHidden": "Ein Verkaufskanal, den Du nicht sehen kannst, behält „{layout}“",
+        "loadFailed": "Die Verkaufskanäle mit eigenem Standard konnten nicht geladen werden. Versuche es später erneut.",
+        "changedProducts": "„{name}“ ist jetzt der Standard für Produkte.",
+        "changedCategories": "„{name}“ ist jetzt der Standard für Kategorien.",
+        "failed": "„{name}“ konnte nicht zum Standard gemacht werden. Es wurde nichts geändert."
+      },
+      "assignment": {
+        "edit": "Zuweisungen",
+        "titleProducts": "Produkte zuweisen",
+        "titleCategories": "Kategorien zuweisen",
+        "descriptionProducts": "Die Produkte, die Du auswählst, nutzen dieses Template in allen Verkaufskanälen. Ein Produkt mit einem anderen Template wechselt zu diesem.",
+        "descriptionCategories": "Die Kategorien, die Du auswählst, nutzen dieses Template in allen Verkaufskanälen. Eine Kategorie mit einem anderen Template wechselt zu diesem.",
+        "labelProducts": "Produkte",
+        "labelCategories": "Kategorien",
+        "saved": "Die Zuweisungen von „{name}“ wurden gespeichert.",
+        "failed": "Die Zuweisungen von „{name}“ konnten nicht gespeichert werden. Es wurde nichts geändert.",
+        "notAllowed": "Die Zuweisungen von „{name}“ konnten nicht gespeichert werden, weil Deine Rolle nicht erlaubt, sie zu ändern. Es wurde nichts geändert.",
+        "loadFailed": "Die Zuweisungen von „{name}“ konnten nicht geladen werden.",
+        "otherTemplatesProducts": "Diese Produkte behalten in einzelnen Verkaufskanälen ein anderes Template:",
+        "otherTemplatesCategories": "Diese Kategorien behalten in einzelnen Verkaufskanälen ein anderes Template:",
+        "otherTemplate": "„{name}“ verwendet „{layout}“ in {salesChannel}",
+        "otherTemplatesMore": "Und {count} weitere"
+      },
+      "label": {
+        "title": "Labels",
+        "menuLabel": "Aktionen für {name}",
+        "changeFailed": "Die Labels konnten nicht geändert werden.",
+        "menu": {
+          "searchPlaceholder": "Suchen oder erstellen",
+          "create": "Erstellen",
+          "empty": "Noch keine Labels. Gib einen Namen ein, um ein Label zu erstellen.",
+          "noResult": "Keine Labels gefunden."
+        },
+        "modal": {
+          "titleCreate": "Neues Label",
+          "titleEdit": "Label bearbeiten",
+          "titleDelete": "Label löschen",
+          "nameLabel": "Name",
+          "colorLabel": "Farbe",
+          "previewPlaceholder": "Label",
+          "nameTooLong": "Gib einen Namen mit höchstens 255 Zeichen ein.",
+          "create": "Label erstellen",
+          "delete": "Label löschen",
+          "deleteText": "Label „{name}“ löschen? Kein Eintrag hat es. | Label „{name}“ löschen? Es wird von {count} Eintrag entfernt. | Label „{name}“ löschen? Es wird von allen {count} Einträgen entfernt.",
+          "error": {
+            "nameNotUnique": "Ein Label mit diesem Namen existiert bereits.",
+            "notFound": "Dieses Label gibt es nicht mehr. Ein anderer Benutzer hat es gelöscht.",
+            "saveFailed": "Das Label „{name}“ konnte nicht gespeichert werden.",
+            "deleteFailed": "Das Label konnte nicht gelöscht werden."
+          }
+        },
+        "colors": {
+          "grey": "Grau",
+          "orange": "Orange",
+          "amber": "Bernstein",
+          "yellow": "Gelb",
+          "green": "Grün",
+          "teal": "Türkis",
+          "purple": "Violett",
+          "pink": "Pink",
+          "red": "Rot"
+        }
+      },
+      "workspace": {
+        "title": "Arbeitsbereiche",
+        "modal": {
+          "title": "Neuer Arbeitsbereich",
+          "namePlaceholder": "Frühjahrskollektion 2027",
+          "nameTooLong": "Gib einen Namen mit höchstens 255 Zeichen ein.",
+          "create": "Arbeitsbereich erstellen",
+          "failed": "Der Arbeitsbereich „{name}“ konnte nicht erstellt werden.",
+          "titleRename": "Arbeitsbereich umbenennen",
+          "renameFailed": "Der Arbeitsbereich „{name}“ konnte nicht umbenannt werden."
+        },
+        "menu": "Aktionen für {name}",
+        "rename": "Umbenennen",
+        "delete": {
+          "title": "„{name}“ löschen?",
+          "text": "Der Arbeitsbereich wird für alle Benutzer gelöscht. Die Einträge, die er zeigt, bleiben erhalten.",
+          "failed": "Der Arbeitsbereich „{name}“ konnte nicht gelöscht werden."
+        },
+        "filter": "In einem Arbeitsbereich",
+        "column": "Arbeitsbereiche",
+        "createdBy": "Erstellt von {name}",
+        "open": "Arbeitsbereich öffnen",
+        "noteChanged": "Änderungen in {name}",
+        "noteNew": "Neu in {name}"
+      }
+    }
+  }
+}

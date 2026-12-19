@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import emitCancelableInterception, { awaitCancelableInterception } from '../src/component-system/cancelable-interception';
 
 export class ShopwareComponent {
     static options: Record<string, unknown> = {};
@@ -20,17 +21,27 @@ export class ShopwareComponent {
     }
 
     /** In tests, debounce is a no-op passthrough so handlers fire synchronously. */
-    debounce<T extends (...args: unknown[]) => unknown>(fn: T, _delay?: number): T {
+    debounce<T extends (...args: unknown[]) => unknown>(fn: T): T {
         return fn;
     }
 }
+
+const emitInterception = vi.fn().mockImplementation((_event: string, payload: unknown) => payload);
 
 export const Shopware = {
     emit: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
-    emitInterception: vi.fn().mockImplementation((_event: string, payload: unknown) => payload),
+    emitInterception,
+    // The real implementations on top of the `emitInterception` mock, so tests intercept through that one mock.
+    emitCancelableInterception: vi.fn().mockImplementation((eventName: string, payload: Record<string, unknown>) => (
+        emitCancelableInterception(emitInterception, eventName, payload)
+    )),
+    awaitCancelableInterception: vi.fn().mockImplementation((eventName: string, payload: Record<string, unknown>) => (
+        awaitCancelableInterception(emitInterception, eventName, payload)
+    )),
     intercept: vi.fn(),
+    removeInterceptor: vi.fn(),
     emitQueued: vi.fn(),
     serializeForm: vi.fn().mockReturnValue({}),
 };

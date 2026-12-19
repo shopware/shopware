@@ -1,0 +1,42 @@
+{% block sw_experience_studio_shell %}
+<div class="sw-experience-studio-shell">
+    <nav
+        class="sw-experience-studio-shell__toolbar"
+        :aria-label="$t('sw-experience-studio.shell.toolbarLabel')"
+    >
+        <ul class="sw-experience-studio-shell__toolbar-list">
+            <li
+                v-for="item in toolbarItems"
+                :key="item.area"
+            >
+                <mt-tooltip
+                    :content="item.label"
+                    placement="right"
+                >
+                    <template #default="tooltipProps">
+                        <router-link
+                            v-bind="tooltipProps"
+                            class="sw-experience-studio-shell__toolbar-item"
+                            :class="{ 'is--active': item.area === area }"
+                            :to="item.to"
+                            :aria-label="item.label"
+                            :aria-current="item.area === area ? 'page' : undefined"
+                            :data-area="item.area"
+                        >
+                            <mt-icon
+                                :name="item.icon"
+                                size="18"
+                                aria-hidden="true"
+                            />
+                        </router-link>
+                    </template>
+                </mt-tooltip>
+            </li>
+        </ul>
+    </nav>
+
+    <div class="sw-experience-studio-shell__content">
+        <slot></slot>
+    </div>
+</div>
+{% endblock %}

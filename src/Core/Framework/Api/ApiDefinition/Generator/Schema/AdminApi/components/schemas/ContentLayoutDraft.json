@@ -1,0 +1,123 @@
+{
+    "openapi": "3.1.0",
+    "info": [],
+    "paths": [],
+    "components": {
+        "schemas": {
+            "ContentLayoutDraft": {
+                "title": "Content layout draft",
+                "type": "object",
+                "description": "A named pointer into the revision graph of a stored layout.",
+                "required": ["id", "name", "baseRevisionId", "headRevisionId", "liveAtOpenRevisionId", "createdAt", "createdById", "updatedAt"],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Id of the draft.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3c"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Display name of the draft.",
+                        "example": "Summer campaign"
+                    },
+                    "baseRevisionId": {
+                        "type": "string",
+                        "description": "Id of the revision the draft was opened from: the live revision, equal to `liveAtOpenRevisionId`, or `fromRevisionId` for a rollback or a draft branched from another draft's head.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                    },
+                    "headRevisionId": {
+                        "type": "string",
+                        "description": "Id of the latest revision saved on the draft; the `expectedHeadRevisionId` of the next draft mutation and of `publish-draft`.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3d"
+                    },
+                    "liveAtOpenRevisionId": {
+                        "type": "string",
+                        "description": "Id of the revision that was live when the draft was opened. While it is still live, publishing cannot conflict with live; once live moved, publishing succeeds only if live moved forward into the draft, otherwise it answers `409` `LAYOUT_PUBLISH_CONFLICT`. Comparing it with the live entry of `published-revisions` is a hint only, since a system-scope write of the `layout` field, such as a clone or a migration, moves live only once the next layout or draft write adopts it.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-06-22T10:00:00+00:00"
+                    },
+                    "createdById": {
+                        "type": ["string", "null"],
+                        "description": "Id of the admin user who created the draft, `null` when an integration or the system created it, or the user was deleted.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3f"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-06-22T10:05:00+00:00"
+                    }
+                }
+            },
+            "ContentLayoutPublishedRevision": {
+                "title": "Content layout published revision",
+                "type": "object",
+                "description": "A revision of a stored layout that has been live; a draft opened from it rolls the layout back.",
+                "required": ["id", "live", "createdAt", "createdById", "publishedAt", "publishedById", "lastLiveAt"],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Id of the revision; the `fromRevisionId` of `create-draft`.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                    },
+                    "live": {
+                        "type": "boolean",
+                        "description": "Whether the live pointer is on this revision. A system-scope write of the `layout` field, such as a clone or a migration, moves the pointer only when the next layout or draft write adopts it."
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-06-22T10:00:00+00:00"
+                    },
+                    "createdById": {
+                        "type": ["string", "null"],
+                        "description": "Id of the admin user who saved the revision, `null` when an integration or the system, such as a clone or a migration, created it, or the user was deleted.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3f"
+                    },
+                    "publishedAt": {
+                        "type": ["string", "null"],
+                        "format": "date-time",
+                        "description": "The first time a draft publication put the revision live, `null` when it was only ever live through a layout write or a live mutation, never through a draft publication.",
+                        "example": "2026-06-22T10:05:00+00:00"
+                    },
+                    "publishedById": {
+                        "type": ["string", "null"],
+                        "description": "Id of the admin user whose draft publication first put the revision live, `null` when it was never published through a draft, an integration or the system published it, or the user was deleted.",
+                        "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3f"
+                    },
+                    "lastLiveAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The latest time the revision went live, later than `publishedAt` after a rollback to it.",
+                        "example": "2026-06-23T09:00:00+00:00"
+                    }
+                }
+            },
+            "ContentLayoutPersistedMutationResponse": {
+                "title": "Content layout persisted mutation response",
+                "description": "The mutation response of a persisted mutation route. A live mutation also returns the revision it made live, a draft mutation the draft it moved.",
+                "allOf": [
+                    { "$ref": "#/components/schemas/ContentLayoutMutationResponse" },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "liveRevisionId": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{32}$",
+                                "description": "Present only for a live mutation: the revision the mutation made live, the `expectedHeadRevisionId` of the next live mutation.",
+                                "example": "0188fa1b2c3d4e5f6a7b8c9d0e1f2a3e"
+                            },
+                            "draft": {
+                                "allOf": [{ "$ref": "#/components/schemas/ContentLayoutDraft" }],
+                                "description": "Present only for a draft mutation (`draftId` in the body). Its `headRevisionId` is the revision the mutation appended."
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}

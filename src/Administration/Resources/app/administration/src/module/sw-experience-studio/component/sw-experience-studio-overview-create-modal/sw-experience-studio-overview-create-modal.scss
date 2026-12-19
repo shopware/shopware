@@ -1,0 +1,16 @@
+.sw-experience-studio-overview-create-modal {
+    &__page {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-16);
+        margin-top: var(--scale-size-24);
+    }
+
+    &__hint {
+        color: var(--color-text-secondary-default);
+    }
+
+    &__create-error {
+        margin-top: var(--scale-size-24);
+    }
+}

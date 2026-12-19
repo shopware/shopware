@@ -1,0 +1,52 @@
+{# ludtwig-ignore-file #}
+{# @sw-package framework #}
+{# @internal #}
+
+{% props
+    animation = null,
+    loadingIndicator = false,
+%}
+
+{% set placeholderCVA = cva({
+    base: 'sw-product-card-placeholder d-flex flex-column pt-3',
+    variants: {
+        loadingIndicator: {
+            true: 'is--loading-indicator',
+            false: null,
+        },
+    },
+}) %}
+
+{% set animationCVA = cva({
+    variants: {
+        animation: {
+            wave: 'placeholder-wave',
+            glow: 'placeholder-glow',
+        },
+    },
+}) %}
+
+{% set attributeDefaults = {
+    class: placeholderCVA.apply({ loadingIndicator }),
+    'aria-hidden': true,
+} %}
+
+<div {{ attributes.defaults(attributeDefaults) }}>
+    <h5 {{ attributes.nested('title').defaults({
+        class: animationCVA.apply({ animation }, 'sw-product-card-placeholder__title'),
+    }) }}>
+        <span class="placeholder placeholder-lg col-11"></span>
+    </h5>
+    <p {{ attributes.nested('text').defaults({
+        class: animationCVA.apply({ animation }, 'sw-product-card-placeholder__text card-text'),
+    }) }}>
+        <span class="placeholder placeholder-sm col-4"></span>
+        <span class="placeholder placeholder-sm col-6"></span>
+    </p>
+
+    <a {{ attributes.nested('cta').defaults({
+        class: 'sw-product-card-placeholder__cta btn btn-light bg-secondary-subtle disabled placeholder col-12',
+        'aria-disabled': 'true',
+    }) }}>
+    </a>
+</div>

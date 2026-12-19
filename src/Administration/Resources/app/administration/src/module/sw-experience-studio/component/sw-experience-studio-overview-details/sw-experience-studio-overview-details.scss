@@ -1,0 +1,179 @@
+// The details lie over the list like an offcanvas and slide in from the right.
+.sw-experience-studio-overview-details {
+    // Widths that the scale of Meteor has no token for.
+    --sw-experience-studio-overview-details-width: 420px;
+    --sw-experience-studio-overview-details-term-width: 120px;
+
+    display: flex;
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    flex-direction: column;
+    width: var(--sw-experience-studio-overview-details-width);
+    max-width: 100%;
+    border-left: var(--scale-size-1) solid var(--color-border-primary-default);
+    background: var(--color-elevation-surface-default);
+    box-shadow: calc(-1 * var(--scale-size-8)) 0 var(--scale-size-24) var(--color-elevation-shadow-default);
+    overflow-y: auto;
+
+    // Just opened: the second click of a double click on the item beneath goes to the item, see the component.
+    &--opening {
+        pointer-events: none;
+    }
+
+    &__header {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--scale-size-8);
+        box-sizing: border-box;
+
+        // The same height as the header of the list, so the two lines below them meet.
+        height: var(--scale-size-80);
+        padding: var(--scale-size-16) var(--scale-size-16) 0 var(--scale-size-24);
+        border-bottom: var(--scale-size-1) solid var(--color-border-primary-default);
+    }
+
+    // The menu of the item and the close button, side by side at the right.
+    &__header-actions {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: var(--scale-size-4);
+    }
+
+    &__title {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-4);
+        min-width: 0;
+    }
+
+    &__name {
+        display: flex;
+        align-items: center;
+        gap: var(--scale-size-8);
+        min-width: 0;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    &__name-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    &__default {
+        flex: 0 0 auto;
+    }
+
+    // One line of facts, separated by dots: kind · status
+    &__facts {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-2xs);
+        font-weight: var(--font-weight-regular);
+        white-space: nowrap;
+
+        > * + *::before {
+            margin: 0 var(--scale-size-4);
+            content: "·";
+        }
+
+        > :last-child {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    }
+
+    &__picture {
+        flex: 0 0 auto;
+        padding: var(--scale-size-24);
+        border-bottom: var(--scale-size-1) solid var(--color-border-primary-default);
+        background: var(--color-elevation-surface-sunken);
+    }
+
+    &__picture-frame {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        border: var(--scale-size-1) solid var(--color-border-primary-default);
+        border-radius: var(--border-radius-card);
+        background: var(--color-background-tertiary-default);
+        color: var(--color-icon-secondary-default);
+    }
+
+    &__actions {
+        display: flex;
+        flex: 0 0 auto;
+        gap: var(--scale-size-8);
+        padding: var(--scale-size-16) var(--scale-size-24);
+        border-bottom: var(--scale-size-1) solid var(--color-border-primary-default);
+    }
+
+    &__section {
+        margin: var(--scale-size-16) var(--scale-size-24) 0;
+        padding-top: var(--scale-size-16);
+        border-top: var(--scale-size-1) solid var(--color-border-primary-default);
+    }
+
+    &__list {
+        display: flex;
+        flex: 0 0 auto;
+        flex-direction: column;
+        gap: var(--scale-size-12);
+        margin: 0;
+        padding: var(--scale-size-16) var(--scale-size-24);
+
+        > div {
+            display: grid;
+            grid-template-columns: var(--sw-experience-studio-overview-details-term-width) minmax(0, 1fr);
+            align-items: baseline;
+            gap: var(--scale-size-12);
+        }
+
+        dt {
+            color: var(--color-text-secondary-default);
+        }
+
+        dd {
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+    }
+}
+
+// The transition of the details, see the template of the Overview.
+.sw-experience-studio-overview-details-enter-active,
+.sw-experience-studio-overview-details-leave-active {
+    transition:
+        transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.24s ease;
+}
+
+.sw-experience-studio-overview-details-enter-from,
+.sw-experience-studio-overview-details-leave-to {
+    transform: translateX(100%);
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sw-experience-studio-overview-details-enter-active,
+    .sw-experience-studio-overview-details-leave-active {
+        transition: opacity 0.12s ease;
+    }
+
+    .sw-experience-studio-overview-details-enter-from,
+    .sw-experience-studio-overview-details-leave-to {
+        transform: none;
+    }
+}

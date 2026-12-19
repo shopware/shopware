@@ -1,0 +1,24 @@
+.sw-experience-studio-overview-assignment-row__value {
+    display: flex;
+    align-items: center;
+    gap: var(--scale-size-4);
+    min-width: 0;
+}
+
+.sw-experience-studio-overview-assignment-row__label {
+    min-width: 0;
+}
+
+// A quiet button, as in the design: Meteor's secondary button with a light grey fill and no border. It is higher than
+// a line of text, so it reaches into the gap of the rows instead of making its row higher.
+.sw-experience-studio-overview-assignment-row__edit.mt-button.mt-button--secondary {
+    flex: none;
+    margin-block: calc(var(--scale-size-4) * -1);
+    border-color: transparent;
+    background: var(--color-background-tertiary-default);
+
+    &:is(:hover, :active),
+    &[aria-expanded="true"] {
+        background: var(--color-interaction-secondary-pressed);
+    }
+}

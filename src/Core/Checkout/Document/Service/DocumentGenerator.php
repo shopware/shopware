@@ -21,6 +21,8 @@ use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerator as DocumentV2
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileResolver;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderedDocument;
 use Shopware\Core\Checkout\DocumentV2\Struct\ResolvedDocumentFile;
+use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Defaults;
@@ -52,6 +54,7 @@ class DocumentGenerator
      * @internal
      *
      * @param EntityRepository<DocumentCollection> $documentRepository
+     * @param EntityRepository<OrderCollection> $orderRepository
      */
     public function __construct(
         private readonly DocumentRendererRegistry $rendererRegistry,
@@ -62,6 +65,8 @@ class DocumentGenerator
         private readonly ClockInterface $clock,
         private readonly DocumentFileResolver $documentFileResolver,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly EntityRepository $orderRepository,
+        private readonly TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator,
         private readonly Filesystem $filesystem = new Filesystem(),
     ) {
     }
@@ -138,6 +143,8 @@ class DocumentGenerator
             $operation->setReferencedDocumentId($this->getReferenceId($operation->getOrderId(), $invoiceNumber));
         }
 
+        $this->assignTestOrderDocumentNumbers([$operation], $context);
+
         $rendered = $this->rendererRegistry->render($documentType, [$operation->getOrderId() => $operation], $context, $config);
         $document = $rendered->getOrderSuccess($operation->getOrderId());
 
@@ -158,6 +165,8 @@ class DocumentGenerator
         if ($documentTypeId === null) {
             throw DocumentException::invalidDocumentRenderer($documentType);
         }
+
+        $this->assignTestOrderDocumentNumbers($operations, $context);
 
         $rendered = $this->rendererRegistry->render($documentType, $operations, $context, new DocumentRendererConfig());
 
@@ -301,6 +310,41 @@ class DocumentGenerator
     }
 
     /**
+     * Gives each operation of a test order that has no document number the order's TEST number,
+     * which the renderers take instead of drawing one from a number range.
+     *
+     * @param array<array-key, DocumentGenerateOperation> $operations
+     */
+    private function assignTestOrderDocumentNumbers(array $operations, Context $context): void
+    {
+        $operations = array_filter(
+            $operations,
+            static fn (DocumentGenerateOperation $operation): bool => ($operation->getConfig()['documentNumber'] ?? '') === '',
+        );
+
+        if ($operations === []) {
+            return;
+        }
+
+        $orderIds = array_values(array_map(static fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations));
+        $testOrders = $this->orderRepository
+            ->search((new Criteria($orderIds))->addFilter(new EqualsFilter('isTest', true)), $context)
+            ->getEntities();
+
+        foreach ($operations as $operation) {
+            $order = $testOrders->get($operation->getOrderId());
+
+            if ($order === null) {
+                continue;
+            }
+
+            $config = $operation->getConfig();
+            $config['documentNumber'] = $this->testOrderDocumentNumberGenerator->generate($order, $context);
+            $operation->assign(['config' => $config]);
+        }
+    }
+
+    /**
      * @param array<mixed> $records
      */
     private function writeRecords(array $records, Context $context): void
@@ -391,9 +435,7 @@ class DocumentGenerator
         $criteria = (new Criteria([$documentId]))
             ->addAssociations(['documentMediaFile', 'documentA11yMediaFile', 'documentType']);
 
-        $document = $this->documentRepository->search($criteria, $context)->getEntities()->first();
-
-        return $document;
+        return $this->documentRepository->search($criteria, $context)->getEntities()->first();
     }
 
     private function loadStoredDocument(DocumentGenerateOperation $operation, Context $context): ?DocumentEntity

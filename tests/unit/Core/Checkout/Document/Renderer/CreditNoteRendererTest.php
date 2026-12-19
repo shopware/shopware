@@ -22,15 +22,12 @@ use Shopware\Core\Checkout\Document\Service\DocumentConfigLoader;
 use Shopware\Core\Checkout\Document\Service\DocumentFileRendererRegistry;
 use Shopware\Core\Checkout\Document\Service\HtmlRenderer;
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
-use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
-use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\DocumentV2\Service\ReferenceInvoiceLoader;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
-use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -41,7 +38,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\Locale\LocaleEntity;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
-use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -319,48 +315,6 @@ class CreditNoteRendererTest extends TestCase
         ];
     }
 
-    public function testTestOrderClaimsNoNumberRangeValue(): void
-    {
-        $context = Context::createDefaultContext();
-        $order = $this->addCreditItemsToOrder($this->createOrder(), ['01995c65601a705fbf9309e7554fdc95']);
-        $order->setOrderNumber('10001');
-        $order->setIsTest(true);
-
-        $invoice = new DocumentEntity();
-        $invoice->setId(Uuid::randomHex());
-        $invoice->setDocumentNumber('TEST-10001');
-
-        $numberRangeValueGenerator = $this->createMock(NumberRangeValueGeneratorInterface::class);
-        $numberRangeValueGenerator->expects($this->never())->method('getValue');
-
-        $renderer = $this->createCreditNoteRenderer(
-            new EntitySearchResult(OrderDefinition::ENTITY_NAME, 1, new OrderCollection([$order]), null, new Criteria(), $context),
-            [[
-                'id' => $invoice->getId(),
-                'orderId' => $order->getId(),
-                'orderVersionId' => Defaults::LIVE_VERSION,
-                'versionId' => Defaults::LIVE_VERSION,
-                'deepLinkCode' => 'deep-link-code',
-                'config' => '{"documentNumber": "TEST-10001"}',
-                'documentNumber' => 'TEST-10001',
-            ]],
-            invoiceCreditIds: [],
-            creditNoteCreditIds: [],
-            numberRangeValueGenerator: $numberRangeValueGenerator,
-            testOrderDocumentNumberGenerator: new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection([$invoice])])),
-        );
-
-        $result = $renderer->render(
-            [$order->getId() => new DocumentGenerateOperation($order->getId(), HtmlRenderer::FILE_EXTENSION, [], $invoice->getId())],
-            $context,
-            new DocumentRendererConfig()
-        );
-
-        static::assertSame([], $result->getErrors());
-        // the invoice of the test order took the order number already
-        static::assertSame('TEST-10001-2', $result->getOrderSuccess($order->getId())?->getNumber());
-    }
-
     public function testRenderThrowErrorWhenNoInvoiceExists(): void
     {
         $context = Context::createDefaultContext();
@@ -602,8 +556,6 @@ class CreditNoteRendererTest extends TestCase
         array $creditNoteCreditIds,
         string $generatedNumber = '',
         array $orderLanguages = [['language_id' => 'language-test-id', 'ids' => self::ORDER_ID]],
-        ?NumberRangeValueGeneratorInterface $numberRangeValueGenerator = null,
-        ?TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator = null,
     ): CreditNoteRenderer {
         $orderRepository = static::createStub(EntityRepository::class);
         $orderRepository->method('search')->willReturnCallback(function (Criteria $criteria, Context $context) use ($orderSearchResult): EntitySearchResult {
@@ -648,10 +600,8 @@ class CreditNoteRendererTest extends TestCase
                 return array_map(static fn (string $hexIds): string => Uuid::fromHexToBytes($hexIds), $invoiceCreditIds);
             });
 
-        if ($numberRangeValueGenerator === null) {
-            $numberRangeValueGenerator = static::createStub(NumberRangeValueGeneratorInterface::class);
-            $numberRangeValueGenerator->method('getValue')->willReturn($generatedNumber);
-        }
+        $numberRangeValueGenerator = static::createStub(NumberRangeValueGeneratorInterface::class);
+        $numberRangeValueGenerator->method('getValue')->willReturn($generatedNumber);
 
         return new CreditNoteRenderer(
             $orderRepository,
@@ -667,8 +617,7 @@ class CreditNoteRendererTest extends TestCase
             $connection,
             static::createStub(DocumentFileRendererRegistry::class),
             new NativeClock(),
-            static::createStub(IntraCommunityTaxResolver::class),
-            $testOrderDocumentNumberGenerator ?? static::createStub(TestOrderDocumentNumberGenerator::class),
+            static::createStub(IntraCommunityTaxResolver::class)
         );
     }
 }

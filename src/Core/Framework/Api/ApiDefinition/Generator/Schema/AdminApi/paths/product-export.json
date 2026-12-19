@@ -63,6 +63,9 @@
                   "includeVariants": {
                     "type": "boolean"
                   },
+                  "includeInactiveProducts": {
+                    "type": "boolean"
+                  },
                   "encoding": {
                     "type": "string"
                   },

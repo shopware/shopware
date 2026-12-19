@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentFkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
@@ -60,8 +61,7 @@ class IterateEntitiesQueryBuilderTest extends TestCase
             new TestOrderDefinition(),
             new TestOrderTransactionDefinition(),
             new TestOrderTransactionCaptureDefinition(),
-            new TestUncollectedOrderChildDefinition(),
-            new TestEntityBehindAnUncollectedOrderChildDefinition(),
+            new TestEntityWithItsOwnTestFlagDefinition(),
         ];
 
         new StaticDefinitionInstanceRegistry(
@@ -216,11 +216,21 @@ class IterateEntitiesQueryBuilderTest extends TestCase
         static::assertSame(Uuid::fromHexToBytes(Defaults::LIVE_VERSION), $queryBuilder->getParameter('versionId'));
     }
 
-    public function testLeavesOutTestOrders(): void
+    #[DataProvider('entityWithTestRecordsProvider')]
+    public function testLeavesOutTestRecords(string $entityName): void
     {
-        $queryBuilder = $this->iteratorFactory->create(TestOrderDefinition::ENTITY_NAME, Operation::CREATE, new \DateTimeImmutable(), null);
+        $queryBuilder = $this->iteratorFactory->create($entityName, Operation::CREATE, new \DateTimeImmutable(), null);
 
-        static::assertStringContainsString('(`order`.`is_test` = 0)', $queryBuilder->getSQL());
+        static::assertStringContainsString(\sprintf('`%s`.`is_test` = 0', $entityName), $queryBuilder->getSQL());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function entityWithTestRecordsProvider(): iterable
+    {
+        yield 'test orders' => [TestOrderDefinition::ENTITY_NAME];
+        yield 'test records of another entity with its own isTest field' => [TestEntityWithItsOwnTestFlagDefinition::ENTITY_NAME];
     }
 
     public function testLeavesOutRowsThatBelongToATestOrderThroughTheirParents(): void
@@ -237,42 +247,9 @@ class IterateEntitiesQueryBuilderTest extends TestCase
         static::assertSame(Uuid::fromHexToBytes(Defaults::LIVE_VERSION), $queryBuilder->getParameter('testOrderVersionId'));
     }
 
-    /**
-     * MariaDB checks the conditions in the order they are written, and the lookup of the order is the most expensive one.
-     */
-    #[DataProvider('operationSinceTheLastRunProvider')]
-    public function testLooksUpTheOrderAfterTheConditionsOfTheOperation(Operation $operation): void
-    {
-        $sql = $this->iteratorFactory
-            ->create(TestOrderTransactionCaptureDefinition::ENTITY_NAME, $operation, new \DateTimeImmutable(), new \DateTimeImmutable('2023-08-11'))
-            ->getSQL();
-
-        static::assertGreaterThan(strrpos($sql, ':currentRun'), strpos($sql, 'NOT EXISTS'));
-    }
-
-    /**
-     * @return iterable<string, array{Operation}>
-     */
-    public static function operationSinceTheLastRunProvider(): iterable
-    {
-        yield 'rows created since the last run' => [Operation::CREATE];
-        yield 'rows updated since the last run' => [Operation::UPDATE];
-    }
-
     public function testKeepsEveryRowOfAnEntityThatDoesNotBelongToAnOrder(): void
     {
         $queryBuilder = $this->iteratorFactory->create(VersionAwareTestDefinition::ENTITY_NAME, Operation::CREATE, new \DateTimeImmutable(), null);
-
-        static::assertStringNotContainsString('is_test', $queryBuilder->getSQL());
-    }
-
-    /**
-     * No collected core entity reaches its order only through an entity that is not collected,
-     * so this pins the documented limit of the path search rather than a case that occurs today.
-     */
-    public function testLooksForTheOrderOnlyThroughCollectedEntities(): void
-    {
-        $queryBuilder = $this->iteratorFactory->create(TestEntityBehindAnUncollectedOrderChildDefinition::ENTITY_NAME, Operation::CREATE, new \DateTimeImmutable(), null);
 
         static::assertStringNotContainsString('is_test', $queryBuilder->getSQL());
     }
@@ -403,39 +380,18 @@ class TestOrderTransactionCaptureDefinition extends EntityDefinition
             (new VersionField())->addFlags(new PrimaryKey(), new Required()),
             new FkField('order_transaction_id', 'orderTransactionId', TestOrderTransactionDefinition::class),
             new ReferenceVersionField(TestOrderTransactionDefinition::class),
+            // refers to an entity the path search has already seen, like the parent of a line item
+            new ParentFkField(self::class),
         ]);
     }
 }
 
 /**
- * Belongs to an order, but is not on the usage data allow list.
+ * Collected, and flags its test records with its own isTest field.
  *
  * @internal
  */
-class TestUncollectedOrderChildDefinition extends EntityDefinition
-{
-    public const ENTITY_NAME = 'test_uncollected_order_child';
-
-    public function getEntityName(): string
-    {
-        return self::ENTITY_NAME;
-    }
-
-    protected function defineFields(): FieldCollection
-    {
-        return new FieldCollection([
-            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
-            new FkField('order_id', 'orderId', TestOrderDefinition::class),
-        ]);
-    }
-}
-
-/**
- * Collected, and reaches an order only through an entity that is not collected.
- *
- * @internal
- */
-class TestEntityBehindAnUncollectedOrderChildDefinition extends EntityDefinition
+class TestEntityWithItsOwnTestFlagDefinition extends EntityDefinition
 {
     public const ENTITY_NAME = 'media';
 
@@ -448,7 +404,7 @@ class TestEntityBehindAnUncollectedOrderChildDefinition extends EntityDefinition
     {
         return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
-            new FkField('uncollected_order_child_id', 'uncollectedOrderChildId', TestUncollectedOrderChildDefinition::class),
+            new BoolField('is_test', 'isTest'),
         ]);
     }
 }

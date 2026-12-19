@@ -50,6 +50,10 @@ use Shopware\Core\Framework\Log\Package;
  *   a call that leaves it out gets its default otherwise. Any other value needs every operation.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
  *
+ * The attribute goes on the class. A class that puts #[McpTool] on several methods declares the privileges of each of
+ * those tools with it. The argument that `whenArgument` or `recordsArgument` names, and `dryRun` for `exceptDryRun`,
+ * must be a parameter of the tool method, or the container build fails, as a misspelled argument would never be set.
+ *
  * Always pass the arguments by name, as in the examples. The position of a parameter is not stable, as further
  * conditions may be added, so a positional call can break.
  *

@@ -737,6 +737,10 @@ Symfony's own `http_cache` service is no longer available, even if `framework.ht
 HTTP caching is handled by Shopware's own cache layer.
 Remove references to the `http_cache` service from your project.
 
+## `event_dispatcher` is no longer a `TraceableEventDispatcher` in debug mode
+
+If your tests used the `event_dispatcher` service as a `TraceableEventDispatcher`, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
+
 ## Customer group price fields are required
 
 `customer_group.display_gross` and `customer_group.price_basis` are required fields now. Both carry entity defaults (`displayGross: true`, `priceBasis: "gross"`), so create payloads that omit them keep working, and an explicit `null` is rejected. A create that omits `priceBasis` gets `gross` regardless of `displayGross`, it is no longer derived from the display mode: send `'net'` explicitly for net-display groups whose net prices should stay fixed. Accordingly, `CustomerGroupEntity::$priceBasis`, `getPriceBasis()` and `setPriceBasis()` are narrowed to non-nullable `string`.
@@ -1864,10 +1868,12 @@ A privilege that not every call needs is declared on the attribute:
 #[McpToolRequires('product:update', whenArgument: 'productId')]
 #[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
 #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
 ```
 
 A condition reads an argument the call leaves out with the PHP default of the `__invoke()` parameter, as the tool receives it.
 So `exceptDryRun` skips the privilege by default only for `bool $dryRun = true`.
+A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build.
 
 App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
 An integration whose role lacks one of them can no longer call the tool.

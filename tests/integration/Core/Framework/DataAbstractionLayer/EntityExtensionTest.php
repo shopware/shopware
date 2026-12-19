@@ -638,7 +638,7 @@ class EntityExtensionTest extends TestCase
             Context::createDefaultContext()
         );
 
-        $data = [
+        return [
             'id' => $id,
             'productNumber' => Uuid::randomHex(),
             'stock' => 1,
@@ -664,8 +664,6 @@ class EntityExtensionTest extends TestCase
                 ],
             ],
         ];
-
-        return $data;
     }
 
     /**
@@ -684,7 +682,7 @@ class EntityExtensionTest extends TestCase
             Context::createDefaultContext()
         );
 
-        $data = [
+        return [
             'id' => $id,
             'productNumber' => Uuid::randomHex(),
             'stock' => 1,
@@ -702,7 +700,5 @@ class EntityExtensionTest extends TestCase
                 ],
             ],
         ];
-
-        return $data;
     }
 }

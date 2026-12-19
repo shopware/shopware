@@ -1,5 +1,7 @@
 // review widget
+// sticks below the test session bar while it shows, see test-session-bar.plugin
 .product-detail-review-widget {
+    top: var(--test-session-bar-height, 0);
     margin-bottom: $spacer;
     z-index: 1;
 }

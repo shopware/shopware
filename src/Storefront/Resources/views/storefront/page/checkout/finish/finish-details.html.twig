@@ -22,7 +22,7 @@
                 {% endblock %}
 
                 {% block page_checkout_finish_enhanced_conversions %}
-                    {% if storefrontAnalytics and storefrontAnalytics.isActive() and storefrontAnalytics.isTrackOrders() and storefrontAnalytics.isEnhancedConversions() %}
+                    {% if storefrontAnalytics and storefrontAnalytics.isActive() and storefrontAnalytics.isTrackOrders() and storefrontAnalytics.isEnhancedConversions() and not page.order.isTest %}
                         {# Google Enhanced Conversions requires email normalization before hashing:
                            https://support.google.com/google-ads/answer/13258081 #}
                         {% set email = page.order.orderCustomer.email|lower|trim %}

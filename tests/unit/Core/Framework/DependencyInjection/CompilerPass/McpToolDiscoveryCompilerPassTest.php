@@ -212,6 +212,8 @@ class McpToolDiscoveryCompilerPassTest extends TestCase
 
         static::assertTrue($container->hasParameter('shopware.mcp.tool_privileges'));
         static::assertSame([], $container->getParameter('shopware.mcp.tool_privileges'));
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_names'));
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_argument_defaults'));
     }
 
     public function testAdvertisedToolsParameterIsAlwaysInitialized(): void

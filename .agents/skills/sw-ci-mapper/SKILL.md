@@ -236,37 +236,38 @@ Publish yourself only when the user asks for it and the session can write to Con
    Writing needs two permissions: the session may call the write operations, and the connection to Confluence was granted write access.
    When a write is refused for a missing scope, the user has to connect the connector again and accept the write access, changing the setting of the session is not enough.
    Never delete a page, an attachment or any other content, report what is left over instead.
-3. Write only under the two parent pages, "CI pipeline inventory" and "CI pipeline audit" unless the owners name others.
-   The inventory tree has three levels, the audit tree has two, and only the parent pages say "inventory" and "audit":
+3. Write only under the root page "CI pipeline documentation" unless the owners name another.
+   It holds three pages: "About sw-ci-mapper" and the two section pages, "CI pipeline inventory" and "CI pipeline audit".
 
    ```text
-   CI pipeline audit
+   CI pipeline documentation
    ├── About sw-ci-mapper
-   ├── shopware/shopware, trunk: Audit results
-   ├── shopware/shopware, 6.7.x: Audit results
-   └── shopware/SwagCommercial, trunk: Audit results
-   CI pipeline inventory
-   ├── shopware/shopware, trunk: Overview
-   │   ├── shopware/shopware, trunk: Actions
-   │   ├── shopware/shopware, trunk: Jobs
-   │   └── shopware/shopware, trunk: Workflows
-   ├── shopware/shopware, 6.7.x: Overview
-   └── shopware/SwagCommercial, trunk: Overview
+   ├── CI pipeline inventory
+   │   ├── Overview (shopware/trunk)
+   │   │   ├── Actions (shopware/trunk)
+   │   │   ├── Jobs (shopware/trunk)
+   │   │   └── Workflows (shopware/trunk)
+   │   ├── Overview (shopware/6.7.x)
+   │   └── Overview (SwagCommercial/trunk)
+   └── CI pipeline audit
+       ├── Audit results (shopware/trunk)
+       ├── Audit results (shopware/6.7.x)
+       └── Audit results (SwagCommercial/trunk)
    ```
 
    One overview page per target, a target being one branch of a repository, with its actions, jobs and workflows pages as sub-pages.
-   The audit results page of a target sits directly under "CI pipeline audit".
-   "About sw-ci-mapper" is the first page there and tells a reader what the agent is, how it works and how to read the audit results.
+   The audit results page of a target sits directly under "CI pipeline audit", apart from the inventory: the overview links to it.
+   "About sw-ci-mapper" is the first page under the root and tells a reader what the agent is, how it works and how to read the audit results.
    It is written by hand, not rendered: keep it, and update it when a change to this skill or to the script makes it wrong.
-   Order the targets under each parent page by repository, core first, then the downstream repositories in the order core starts them, and within a repository trunk before the maintenance branches.
+   Order the targets under each section page by repository, core first, then the downstream repositories in the order core starts them, and within a repository trunk before the maintenance branches.
    Keep the sub-pages of an overview page in alphabetical order.
    Confluence puts a new page last, so move it to its place after creating it.
    There is no page per repository: the order keeps the targets of one repository together.
-   The title of a page is the first line of its Markdown file, which comes from `title` in the notes: write it as `<owner>/<repository>, <branch>`.
-   The script adds `: Overview`, `: Audit results`, `: Workflows`, `: Jobs` and `: Actions`.
-   A sub-page repeats the title of its target because Confluence allows a title only once per space.
+   The title of a page is the first line of its Markdown file.
+   The script builds it from `title` in the notes, which you write as `<owner>/<repository>, <branch>`: the kind of page first, then the repository without its owner and the branch, as in `Jobs (shopware/trunk)`.
+   Every page names its target because Confluence allows a title only once per space.
    Update a page that exists, create it otherwise, and keep the titles stable so the next run finds them.
-   Never create, move or edit a page outside those two trees.
+   Never create, move or edit a page outside that tree.
 4. Put the commit and the date at the top of each page.
 5. Publish each page in three moves, the script writes the body Confluence accepts:
    - Create the page with its title and a one-line body, or find the existing one, and note its content id.

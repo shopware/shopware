@@ -273,7 +273,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
 
     /**
      * A condition that names an argument the tool does not have would never apply, and the privilege would silently
-     * not be enforced for `whenArgument` or `recordsArgument`, so the container build fails instead. `exceptDryRun`
+     * not be enforced for `whenArgument`, `recordsArgument` or `operationsArgument`, so the container build fails
+     * instead. A misspelled `modeArgument` would silently fall back to the record lookup, so it fails the build too. `exceptDryRun`
      * reads the `dryRun` argument.
      *
      * The `entityParam` is not checked: it was declared before the privileges were enforced and only shown to
@@ -292,6 +293,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
             $arguments = [
                 $instance->whenArgument,
                 $instance->recordsArgument,
+                $instance->operationsArgument,
+                $instance->modeArgument,
                 $instance->exceptDryRun ? McpToolPrivilegeEnforcer::DRY_RUN_ARGUMENT : null,
             ];
 

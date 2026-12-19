@@ -13,7 +13,7 @@
                 {{ lineItem.price.unitPrice|currency }}
             {% endif %}
             {# Setting aria-hidden="true" because for screen reader it is already labelled by "line-item-unit-price-label" #}
-            <span class="line-item-unit-price-value-descriptor" aria-hidden="true"> / {{ 'checkout.lineItemUnitPriceDescriptor'|trans|sw_sanitize }}</span>
+            <span class="line-item-unit-price-value-descriptor" aria-hidden="true"> / {{ lineItem.payload.packUnit ?: 'checkout.lineItemUnitPriceDescriptor'|trans|sw_sanitize }}</span>
         </div>
      {% endblock %}
 {% endblock %}

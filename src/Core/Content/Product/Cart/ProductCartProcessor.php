@@ -406,6 +406,7 @@ class ProductCartProcessor implements CartProcessorInterface, CartDataCollectorI
             'productNumber' => $product->getProductNumber(),
             'uneceCode' => $product->getUnit()?->getUneceCode(),
             'purchaseUnit' => $product->getPurchaseUnit(),
+            'packUnit' => $product->getTranslation('packUnit'),
             'manufacturerId' => $product->getManufacturerId(),
             'taxId' => $product->getTaxId(),
             'tagIds' => $product->getTagIds(),

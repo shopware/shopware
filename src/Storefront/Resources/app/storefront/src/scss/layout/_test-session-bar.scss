@@ -7,26 +7,10 @@ Tells a visitor in a test session that their orders become test orders.
 */
 
 // the background is fixed, so text and button are too: theme colours could lose contrast on it
-// it stays in view while the page scrolls, like the staging banner
 .test-session-bar {
-    position: sticky;
-    top: 0;
-    z-index: $zindex-sticky;
     background-color: $test-session-bar-bg;
     color: $test-session-bar-color;
     padding: 0.8125rem 0;
-}
-
-.test-session-bar-container {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: $spacer-sm;
-}
-
-.test-session-bar-message {
-    margin: 0;
 }
 
 .test-session-bar-form .btn {

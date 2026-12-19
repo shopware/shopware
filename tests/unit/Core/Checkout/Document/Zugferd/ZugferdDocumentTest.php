@@ -8,6 +8,7 @@ use horstoeko\zugferd\ZugferdProfiles;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
@@ -340,6 +341,51 @@ class ZugferdDocumentTest extends TestCase
             [],
             ['78.31', '0.00', '0.00', '78.31', '0.00', '83.80'],
         ];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[TestWith([11.03, 11.05, ['9.27', '1.76', '11.03', '0.02', '11.05']])]
+    #[TestWith([-11.03, -11.05, ['-9.27', '-1.76', '-11.03', '-0.02', '-11.05']])]
+    #[TestWith([11.07, 11.05, ['9.30', '1.77', '11.07', '-0.02', '11.05']])]
+    #[TestWith([11.03, 11.05, ['9.27', '1.76', '11.03', '0.02', '0.00'], 11.05])]
+    public function testCashRoundingDifferenceIsWrittenAsRoundingAmount(float $gross, float $total, array $expected, float $paid = 0.0): void
+    {
+        $itemRounding = new CashRoundingConfig(2, .01, true);
+        $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
+        $document = $this->createDocument(isGross: true);
+        $document->allowNegativeProductLineItems();
+
+        $document->withPaidAmount($paid);
+
+        $lineItem = $this->createOrderLineItem($gross, 19.0, true, 1);
+        $document->withProductLineItem($lineItem, '');
+        $price = $lineItem->getPrice();
+        static::assertNotNull($price);
+
+        $taxes = $calculator->calculateTaxes(new PriceCollection([$price]), SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL, CartPrice::TAX_STATE_GROSS, $itemRounding);
+        $net = round($gross - $taxes->getAmount(), 2);
+        $document->withTaxes(new CartPrice($net, $total, $gross, $taxes, new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS, $gross));
+
+        $order = new OrderEntity();
+        $order->setTaxCalculationType(SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL);
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setItemRounding($itemRounding);
+        $order->setTotalRounding(new CashRoundingConfig(2, .05, true));
+        $order->setAmountTotal($total);
+        $order->setAmountNet($net);
+
+        $dom = $document->getDomContent($order, $calculator);
+        $summation = $dom->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+
+        static::assertSame($expected, [
+            self::nodeValue($summation, 'TaxBasisTotalAmount'),
+            self::nodeValue($summation, 'TaxTotalAmount'),
+            self::nodeValue($summation, 'GrandTotalAmount'),
+            self::nodeValue($summation, 'RoundingAmount'),
+            self::nodeValue($summation, 'DuePayableAmount'),
+        ]);
     }
 
     public function testWithDocumentInformation(): void

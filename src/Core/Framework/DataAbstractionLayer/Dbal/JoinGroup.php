@@ -19,7 +19,8 @@ class JoinGroup extends Filter
         private readonly array $queries,
         private readonly string $path,
         private readonly string $suffix,
-        private string $operator
+        private string $operator,
+        private readonly bool $empty = false
     ) {
     }
 
@@ -48,6 +49,11 @@ class JoinGroup extends Filter
     public function getOperator(): string
     {
         return $this->operator;
+    }
+
+    public function isEmpty(): bool
+    {
+        return $this->empty;
     }
 
     public function setOperator(string $operator): void

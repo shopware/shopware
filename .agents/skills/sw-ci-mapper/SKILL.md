@@ -36,7 +36,7 @@ The script renders the pages from both, so two runs give the same layout.
 - `/sw-ci-mapper review <earlier target.json> <earlier notes.json>` re-evaluates an existing inventory.
 
 Both accept a list of targets.
-The default targets are `trunk`, the oldest supported maintenance branch, the private mirror, and the downstream repositories.
+The default targets are derived from the repository, see "Which branches are mapped", plus the private mirror and the downstream repositories.
 
 A downstream repository is one whose workflows this pipeline starts and waits for.
 The snapshot names them: every job with `dispatches` lists the repository and the workflow it starts.
@@ -152,6 +152,33 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    Build one table with a row per workflow and a column per target: runs, present without runs, or absent.
    List the differences in jobs for workflows that exist on several targets.
    The script does not render this page yet, write it by hand from the snapshots.
+
+## Which branches are mapped
+
+The inventory covers 3 majors at most: the major in flight and the 2 latest released ones.
+Read them from the feature registry of trunk, `src/Core/Framework/Resources/config/packages/feature.yaml`:
+a flag named `v6.<n>.0.0` with `default: false` is the major in flight, the ones with `default: true` are released.
+
+- The major in flight is `trunk`.
+- A released major in the window is its maintenance branch `6.<n>.x` when that branch exists.
+  The latest released major has none while its minors are still released from trunk, it is then covered by `trunk`.
+- A major outside the window is not mapped, even when its branch still exists.
+
+Say at the top of the trunk overview which major trunk is heading to.
+
+In a review, derive the window again and compare it with the targets that have pages.
+The window moves when a major is released: its flag turns to `default: true` and the flag of the next major appears.
+
+- A branch that entered the window is a new target, map it from scratch.
+  Just after it is cut it may still mirror trunk, see the next section.
+- A target that left the window is retired, in two reviews:
+  1. Do a last review of it, and put a line at the top of each of its pages: retired, the date, and the last commit mapped.
+     Close its audit results as moot, and move one that also holds on a mapped branch to the page of that branch.
+     Tell the user which target was retired and why.
+  2. In the next review, archive its pages after the user confirmed.
+     The snapshot and the notes stay attached to the archived overview.
+
+The mirror and the downstream repositories follow the branches of the window: map of each the branch that belongs to a mapped core branch, and retire it with that branch.
 
 ## A target that mirrors another
 

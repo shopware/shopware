@@ -4,20 +4,15 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import type { TestSession } from '../../service/test-session.api.service';
 
-const FIFTEEN_MINUTES = 15 * 60_000;
-
-function testSession(token: string, expiresAt: number): TestSession {
-    return {
-        token,
-        expiresAt: new Date(expiresAt).toISOString(),
-        salesChannelId: 'sales-channel-id',
-        domains: [{ id: 'domain-id', url: 'https://shop.test', startUrl: 'https://shop.test/test-session/start' }],
-    };
-}
+const TEST_SESSION: TestSession = {
+    token: 'test-session-token',
+    expiresAt: '2026-12-01T12:15:00+00:00',
+    domains: [{ id: 'domain-id', url: 'https://shop.test', startUrl: 'https://shop.test/test-session/start' }],
+};
 
 async function createWrapper({
     privileges = ['orders.create_test_orders'],
-    create = jest.fn().mockResolvedValue(testSession('test-session-token', Date.now() + FIFTEEN_MINUTES)),
+    create = jest.fn().mockResolvedValue(TEST_SESSION),
     // the domains as edited in the detail page, the saved sales channel always has one
     domains = [{ id: 'domain-id' }],
 } = {}) {
@@ -34,7 +29,7 @@ async function createWrapper({
             stubs: {
                 'mt-card': {
                     props: ['title'],
-                    template: '<div class="mt-card"><slot name="avatar" /><slot /></div>',
+                    template: '<div class="mt-card"><slot /></div>',
                 },
                 'sw-sales-channel-test-mode-modal': await wrapTestComponent('sw-sales-channel-test-mode-modal', {
                     sync: true,
@@ -60,16 +55,6 @@ async function createWrapper({
     await flushPromises();
 
     return { wrapper, create };
-}
-
-function spyOnSubmittedTokens(): string[] {
-    const tokens: string[] = [];
-
-    jest.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function submit(this: HTMLFormElement) {
-        tokens.push(this.querySelector<HTMLInputElement>('input[name="token"]')?.value ?? '');
-    });
-
-    return tokens;
 }
 
 async function openModal(wrapper: VueWrapper): Promise<void> {
@@ -140,30 +125,13 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-detail-test-mod
     });
 
     /** @characterization */
-    it('reuses the test session when the modal opens again and creates a new one after it expired', async () => {
-        const tokens = spyOnSubmittedTokens();
-        const now = Date.now();
-        const create = jest
-            .fn()
-            .mockResolvedValueOnce(testSession('first-token', now + FIFTEEN_MINUTES))
-            .mockResolvedValueOnce(testSession('second-token', now + 2 * FIFTEEN_MINUTES));
-        const { wrapper } = await createWrapper({ create });
+    it('creates a new test session each time the modal opens', async () => {
+        const { wrapper, create } = await createWrapper();
 
         await openModal(wrapper);
         await closeModal(wrapper);
         await openModal(wrapper);
-        await wrapper.find('.sw-sales-channel-test-mode-modal__domain').trigger('click');
-
-        expect(create).toHaveBeenCalledTimes(1);
-
-        const realNow = Date.now.bind(Date);
-        jest.spyOn(Date, 'now').mockImplementation(() => realNow() + FIFTEEN_MINUTES + 60_000);
-
-        await closeModal(wrapper);
-        await openModal(wrapper);
-        await wrapper.find('.sw-sales-channel-test-mode-modal__domain').trigger('click');
 
         expect(create).toHaveBeenCalledTimes(2);
-        expect(tokens).toEqual(['first-token', 'second-token']);
     });
 });

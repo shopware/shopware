@@ -5,7 +5,7 @@
 >
     <mt-modal
         :title="$t('sw-sales-channel.detail.testMode.modal.title')"
-        :subtitle="salesChannelName"
+        :subtitle="salesChannel.translated?.name"
     >
         <div class="sw-sales-channel-test-mode-modal">
             <mt-loader v-if="isLoading" />
@@ -32,7 +32,7 @@
 
             {% block sw_sales_channel_test_mode_modal_error %}
             <mt-banner
-                v-if="showSessionError"
+                v-if="hasSessionError"
                 class="sw-sales-channel-test-mode-modal__error"
                 variant="critical"
             >
@@ -76,8 +76,7 @@
                         <button
                             type="button"
                             class="sw-sales-channel-test-mode-modal__domain"
-                            :disabled="!canOpenDomain(domain)"
-                            @click="onOpenDomain(domain)"
+                            @click="onOpenDomain(domain, session.token)"
                         >
                             <span class="sw-sales-channel-test-mode-modal__domain-text">
                                 <span

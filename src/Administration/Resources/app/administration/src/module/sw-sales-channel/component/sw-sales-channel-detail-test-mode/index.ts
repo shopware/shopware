@@ -1,7 +1,5 @@
 import type { PropType } from 'vue';
-import type { TestSession } from '../../service/test-session.api.service';
 import template from './sw-sales-channel-detail-test-mode.html.twig';
-import './sw-sales-channel-detail-test-mode.scss';
 
 /**
  * Opens the Storefront of a sales channel in a test session, whose orders are test orders.
@@ -24,12 +22,9 @@ export default Shopware.Component.wrapComponentConfig({
 
     data(): {
         showTestModeModal: boolean;
-        testSession: TestSession | null;
     } {
         return {
             showTestModeModal: false,
-            // Kept for the next opening of the modal, which reuses it until it expires
-            testSession: null,
         };
     },
 

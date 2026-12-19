@@ -19,7 +19,6 @@ props
 
 data
   showTestModeModal: any  [private]
-  testSession: any  [private]
 
 computed
   canOpenTestMode: boolean  [private]
@@ -31,7 +30,6 @@ methods
 blocks
   sw_sales_channel_detail_test_mode  [private]
     sw_sales_channel_detail_test_mode_button_open  [private]
-    sw_sales_channel_detail_test_mode_description  [private]
     sw_sales_channel_detail_test_mode_modal  [private]
 
 position-ids

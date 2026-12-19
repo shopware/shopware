@@ -18,7 +18,6 @@ declare global {
 export type TestSession = {
     token: string;
     expiresAt: string;
-    salesChannelId: string;
     domains: {
         id: string;
         url: string;

@@ -16,14 +16,11 @@ inject
 
 props
   salesChannel: Entity<'sales_channel'>  [private]
-  testSession?: TestSession | null  default=null  [private]
 
 emits
   modal-close(...args: any[])  [private]
-  update:testSession(...args: any[])  [private]
 
 data
-  checksExpiry: any  [private]
   hasSessionError: any  [private]
   isLoading: any  [private]
   session: any  [private]
@@ -34,18 +31,14 @@ computed
   hasDomains: boolean  [private]
   isSalesChannelActive: boolean  [private]
   isSalesChannelInMaintenance: boolean  [private]
-  salesChannelName: string | undefined  [private]
   showDomains: boolean  [private]
   showNoDomains: boolean  [private]
-  showSessionError: boolean  [private]
 
 methods
-  canOpenDomain(domain: TestSessionDomain): boolean  [private]
-  createSession(): Promise<boolean>  [private]
+  createSession(): Promise<void>  [private]
   createdComponent(): Promise<void>  [private]
   onModalRootChange(isOpen: boolean): void  [private]
-  onOpenDomain(domain: TestSessionDomain): void  [private]
-  renewSession(): Promise<void>  [private]
+  onOpenDomain(domain: TestSessionDomain, token: string): void  [private]
 
 blocks
   sw_sales_channel_test_mode_modal  [private]

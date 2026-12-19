@@ -12606,7 +12606,6 @@
             "blocks": [
                 "sw_sales_channel_detail_test_mode",
                 "sw_sales_channel_detail_test_mode_button_open",
-                "sw_sales_channel_detail_test_mode_description",
                 "sw_sales_channel_detail_test_mode_modal"
             ]
         },
@@ -40369,9 +40368,6 @@
         "sw-sales-channel.detail.testMode.description": [
             "sw-sales-channel"
         ],
-        "sw-sales-channel.detail.testMode.headline": [
-            "sw-sales-channel"
-        ],
         "sw-sales-channel.detail.testMode.modal.description": [
             "sw-sales-channel"
         ],
@@ -40391,9 +40387,6 @@
             "sw-sales-channel"
         ],
         "sw-sales-channel.detail.testMode.modal.notificationError": [
-            "sw-sales-channel"
-        ],
-        "sw-sales-channel.detail.testMode.modal.notificationRenewed": [
             "sw-sales-channel"
         ],
         "sw-sales-channel.detail.testMode.modal.title": [

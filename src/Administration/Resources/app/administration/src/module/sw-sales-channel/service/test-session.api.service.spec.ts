@@ -16,7 +16,6 @@ describe('src/module/sw-sales-channel/service/test-session.api.service', () => {
         const testSession = {
             token: 'test-session-token',
             expiresAt: '2026-12-01T12:15:00+00:00',
-            salesChannelId: 'sales-channel-id',
             domains: [{ id: 'domain-id', url: 'https://shop.test', startUrl: 'https://shop.test/test-session/start' }],
         };
         const httpClient = { post: jest.fn().mockResolvedValue({ data: testSession, headers: {} }) };

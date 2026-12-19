@@ -13,15 +13,10 @@ type SubmittedForm = {
     hiddenFields: Record<string, string>;
 };
 
-function minutesFromNow(minutes: number): string {
-    return new Date(Date.now() + minutes * 60_000).toISOString();
-}
-
 function testSession(overrides: Partial<TestSession> = {}): TestSession {
     return {
         token: 'test-session-token',
-        expiresAt: minutesFromNow(15),
-        salesChannelId: 'sales-channel-id',
+        expiresAt: '2026-12-01T12:15:00+00:00',
         domains: [
             { id: 'domain-en', url: 'https://shop.test/en', startUrl: 'https://shop.test/en/test-session/start' },
             { id: 'domain-de', url: 'https://shop.test/de', startUrl: 'https://shop.test/de/test-session/start' },
@@ -49,7 +44,6 @@ type WrapperOptions = {
     isSavedActive?: boolean;
     isSavedInMaintenance?: boolean;
     isInMaintenance?: boolean;
-    cachedTestSession?: TestSession | null;
     create?: jest.Mock;
 };
 
@@ -59,7 +53,6 @@ async function createWrapper({
     isSavedActive = true,
     isSavedInMaintenance = false,
     isInMaintenance = false,
-    cachedTestSession = null,
     create = jest.fn().mockResolvedValue(testSession()),
 }: WrapperOptions = {}) {
     const salesChannel = {
@@ -75,7 +68,6 @@ async function createWrapper({
     const wrapper = mount(await wrapTestComponent('sw-sales-channel-test-mode-modal', { sync: true }), {
         props: {
             salesChannel: salesChannel as unknown as Entity<'sales_channel'>,
-            testSession: cachedTestSession,
         },
         global: {
             stubs: {
@@ -147,10 +139,6 @@ async function openDomain(wrapper: VueWrapper, index: number): Promise<void> {
     await flushPromises();
 }
 
-function submittedTokens(submittedForms: SubmittedForm[]): string[] {
-    return submittedForms.map(({ hiddenFields }) => hiddenFields.token);
-}
-
 describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal', () => {
     afterEach(() => {
         jest.restoreAllMocks();
@@ -162,14 +150,12 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
      */
     it('creates a test session for the sales channel and lists its domains', async () => {
-        const session = testSession();
-        const { wrapper, create } = await createWrapper({ create: jest.fn().mockResolvedValue(session) });
+        const { wrapper, create } = await createWrapper();
 
         expect(create).toHaveBeenCalledTimes(1);
         expect(create).toHaveBeenCalledWith('sales-channel-id');
         expect(domainUrls(wrapper)).toEqual(['https://shop.test/en', 'https://shop.test/de']);
         expect(wrapper.findComponent({ name: 'mt-modal' }).props('subtitle')).toBe('Storefront');
-        expect(wrapper.emitted('update:testSession')).toEqual([[session]]);
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').exists()).toBe(false);
     });
 
@@ -247,132 +233,6 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
     });
 
     /** @characterization */
-    it('reuses the test session of an earlier opening until it expires', async () => {
-        const submittedForms = spyOnFormSubmit();
-        const cachedTestSession = testSession({ token: 'cached-token' });
-        const { wrapper, create } = await createWrapper({ cachedTestSession });
-
-        await openDomain(wrapper, 0);
-
-        expect(create).not.toHaveBeenCalled();
-        expect(wrapper.emitted('update:testSession')).toBeUndefined();
-        expect(submittedForms[0].hiddenFields).toEqual({ token: 'cached-token' });
-    });
-
-    /** @characterization */
-    it('creates a new test session when the one of an earlier opening expires within a minute', async () => {
-        const freshTestSession = testSession({ token: 'fresh-token' });
-        const { wrapper, create } = await createWrapper({
-            cachedTestSession: testSession({ token: 'expiring-token', expiresAt: minutesFromNow(0.5) }),
-            create: jest.fn().mockResolvedValue(freshTestSession),
-        });
-
-        expect(create).toHaveBeenCalledTimes(1);
-        expect(wrapper.emitted('update:testSession')).toEqual([[freshTestSession]]);
-    });
-
-    /** @characterization */
-    it('creates a new test session when the one of an earlier opening has expired', async () => {
-        const submittedForms = spyOnFormSubmit();
-        const freshTestSession = testSession({ token: 'fresh-token' });
-        const { wrapper, create } = await createWrapper({
-            cachedTestSession: testSession({ token: 'expired-token', expiresAt: minutesFromNow(-1) }),
-            create: jest.fn().mockResolvedValue(freshTestSession),
-        });
-
-        await openDomain(wrapper, 0);
-
-        expect(create).toHaveBeenCalledTimes(1);
-        expect(wrapper.emitted('update:testSession')).toEqual([[freshTestSession]]);
-        expect(submittedForms[0].hiddenFields).toEqual({ token: 'fresh-token' });
-    });
-
-    /** @characterization */
-    it('renews an expired test session instead of opening the domain, which opens with the new one on the next click', async () => {
-        const submittedForms = spyOnFormSubmit();
-        const notificationSpy = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
-        const now = Date.now();
-        const renewedTestSession = testSession({ token: 'renewed-token', expiresAt: minutesFromNow(30) });
-        const create = jest
-            .fn()
-            .mockResolvedValueOnce(testSession({ token: 'expired-token' }))
-            .mockResolvedValueOnce(renewedTestSession);
-        const { wrapper } = await createWrapper({ create });
-
-        // The modal stays open past the expiry of its test session
-        jest.spyOn(Date, 'now').mockReturnValue(now + 16 * 60_000);
-        await openDomain(wrapper, 0);
-
-        expect(submittedForms).toEqual([]);
-        expect(create).toHaveBeenCalledTimes(2);
-        expect(wrapper.emitted('update:testSession')?.[1]).toEqual([renewedTestSession]);
-        expect(notificationSpy).toHaveBeenCalledWith(
-            expect.objectContaining({
-                variant: 'info',
-                message: 'sw-sales-channel.detail.testMode.modal.notificationRenewed',
-            }),
-        );
-
-        await openDomain(wrapper, 0);
-
-        expect(create).toHaveBeenCalledTimes(2);
-        expect(submittedTokens(submittedForms)).toEqual(['renewed-token']);
-    });
-
-    /** @characterization */
-    it('opens the domain with a new test session that looks expired, because the browser clock is ahead', async () => {
-        const submittedForms = spyOnFormSubmit();
-        const create = jest.fn().mockResolvedValue(testSession({ token: 'new-token' }));
-        const now = Date.now();
-        jest.spyOn(Date, 'now').mockReturnValue(now + 60 * 60_000);
-        const { wrapper } = await createWrapper({ create });
-
-        await openDomain(wrapper, 0);
-
-        expect(create).toHaveBeenCalledTimes(1);
-        expect(submittedTokens(submittedForms)).toEqual(['new-token']);
-    });
-
-    /** @characterization */
-    it('lets no domain be opened whose start URL is not a web URL', async () => {
-        const submittedForms = spyOnFormSubmit();
-        const domains = [
-            { id: 'domain-web', url: 'https://shop.test', startUrl: 'https://shop.test/test-session/start' },
-            {
-                id: 'domain-script',
-                url: 'javascript:alert(document.domain)//',
-                startUrl: 'javascript:alert(document.domain)//test-session/start',
-            },
-            { id: 'domain-malformed', url: 'https://shop test', startUrl: 'https://shop test/test-session/start' },
-        ];
-        const { wrapper } = await createWrapper({ create: jest.fn().mockResolvedValue(testSession({ domains })) });
-
-        const buttons = wrapper.findAll('.sw-sales-channel-test-mode-modal__domain');
-        expect(buttons.map((button) => button.attributes('disabled'))).toEqual([undefined, '', '']);
-
-        // A block override can render the buttons enabled, so the click handler refuses these start URLs as well
-        buttons.forEach((button) => button.element.removeAttribute('disabled'));
-        await openDomain(wrapper, 0);
-        await openDomain(wrapper, 1);
-        await openDomain(wrapper, 2);
-
-        expect(submittedForms.map(({ action }) => action)).toEqual(['https://shop.test/test-session/start']);
-    });
-
-    /** @characterization */
-    it('opens each domain with a button that names its URL', async () => {
-        const { wrapper } = await createWrapper();
-
-        const buttons = wrapper.findAll('.sw-sales-channel-test-mode-modal__domain');
-        expect(buttons.map((button) => button.element.tagName)).toEqual(['BUTTON', 'BUTTON']);
-        expect(buttons.map((button) => button.attributes('type'))).toEqual(['button', 'button']);
-        expect(buttons.map((button) => button.find('.sw-sales-channel-test-mode-modal__domain-url').text())).toEqual([
-            'https://shop.test/en',
-            'https://shop.test/de',
-        ]);
-    });
-
-    /** @characterization */
     it('shows a hint without creating a test session while the saved sales channel is inactive', async () => {
         const { wrapper, create } = await createWrapper({ isSavedActive: false });
 
@@ -425,32 +285,6 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__domain').exists()).toBe(false);
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').exists()).toBe(false);
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__payments').exists()).toBe(false);
-        expect(wrapper.emitted('update:testSession')).toBeUndefined();
-    });
-
-    /** @characterization */
-    it('keeps the domains of an expired test session listed when it cannot be renewed', async () => {
-        const submittedForms = spyOnFormSubmit();
-        const notificationSpy = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
-        const now = Date.now();
-        const create = jest
-            .fn()
-            .mockResolvedValueOnce(testSession({ token: 'expired-token' }))
-            .mockRejectedValueOnce(new Error('Service unavailable'));
-        const { wrapper } = await createWrapper({ create });
-
-        jest.spyOn(Date, 'now').mockReturnValue(now + 16 * 60_000);
-        await openDomain(wrapper, 0);
-
-        expect(submittedForms).toEqual([]);
-        expect(notificationSpy).toHaveBeenCalledWith(
-            expect.objectContaining({
-                variant: 'error',
-                message: 'sw-sales-channel.detail.testMode.modal.notificationError',
-            }),
-        );
-        expect(domainUrls(wrapper)).toEqual(['https://shop.test/en', 'https://shop.test/de']);
-        expect(wrapper.find('.sw-sales-channel-test-mode-modal__error').exists()).toBe(false);
     });
 
     /** @characterization */
@@ -461,9 +295,7 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__maintenance').text()).toBe(
             'sw-sales-channel.detail.testMode.modal.infoMaintenance',
         );
-
-        const buttons = wrapper.findAll('.sw-sales-channel-test-mode-modal__domain');
-        expect(buttons.map((button) => button.attributes('disabled'))).toEqual([undefined, undefined]);
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/en', 'https://shop.test/de']);
     });
 
     /** @characterization */

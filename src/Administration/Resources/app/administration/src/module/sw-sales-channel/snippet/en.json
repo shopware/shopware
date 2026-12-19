@@ -443,19 +443,17 @@
                 "labelWeightUnit": "Weight unit"
             },
             "testMode": {
-                "cardTitle": "Test mode",
-                "headline": "Test mode for this sales channel",
+                "cardTitle": "Test session",
                 "description": "Open your storefront in a personal test session: orders placed there are test orders and leave stock, promotions and customer statistics untouched. Other visitors are not affected. Payments are real unless the payment provider supports test orders.",
-                "buttonOpen": "Open in test mode",
+                "buttonOpen": "Start test session",
                 "modal": {
-                    "title": "Open in test mode",
+                    "title": "Start test session",
                     "description": "Open a domain to start a test session in a new tab. All orders placed in it are test orders.",
                     "infoPayments": "Payments are real unless the payment provider supports test orders.",
                     "validUntil": "These links are valid until {date}.",
-                    "infoNoDomains": "This sales channel has no saved domain. Add one and save the sales channel to open it in test mode.",
+                    "infoNoDomains": "This sales channel has no saved domain. Add one and save the sales channel to start a test session.",
                     "notificationError": "The test session could not be created.",
-                    "notificationRenewed": "The links had expired and have been renewed. Open the domain again.",
-                    "infoInactive": "This sales channel is inactive. Activate and save it to open it in test mode.",
+                    "infoInactive": "This sales channel is inactive. Activate and save it to start a test session.",
                     "infoMaintenance": "This sales channel is in maintenance mode. Only IP addresses on its allowlist can open it.",
                     "errorCreateSession": "The test session could not be created. Close this window and try again."
                 }

@@ -42,19 +42,13 @@
         cursor: pointer;
         transition: background-color 0.15s ease-out;
 
-        &:hover:not(:disabled) {
+        &:hover {
             background: var(--color-interaction-secondary-hover);
         }
 
         &:focus-visible {
             outline: var(--scale-size-2) solid var(--color-border-brand-default);
             outline-offset: var(--scale-size-2);
-        }
-
-        &:disabled {
-            background: var(--color-background-primary-disabled);
-            color: var(--color-text-primary-disabled);
-            cursor: not-allowed;
         }
     }
 
@@ -70,14 +64,11 @@
 
     &__domain-url {
         overflow-wrap: anywhere;
-    }
-
-    &__domain:not(:disabled) &__domain-url,
-    &__valid-until {
         color: var(--color-text-secondary-default);
     }
 
     &__valid-until {
         margin: var(--scale-size-12) 0 0;
+        color: var(--color-text-secondary-default);
     }
 }

@@ -294,7 +294,6 @@ keys
   sw-sales-channel.detail.testMode.buttonOpen
   sw-sales-channel.detail.testMode.cardTitle
   sw-sales-channel.detail.testMode.description
-  sw-sales-channel.detail.testMode.headline
   sw-sales-channel.detail.testMode.modal.description
   sw-sales-channel.detail.testMode.modal.errorCreateSession
   sw-sales-channel.detail.testMode.modal.infoInactive
@@ -302,7 +301,6 @@ keys
   sw-sales-channel.detail.testMode.modal.infoNoDomains
   sw-sales-channel.detail.testMode.modal.infoPayments
   sw-sales-channel.detail.testMode.modal.notificationError
-  sw-sales-channel.detail.testMode.modal.notificationRenewed
   sw-sales-channel.detail.testMode.modal.title
   sw-sales-channel.detail.testMode.modal.validUntil  {date}
   sw-sales-channel.detail.textActiveDescription

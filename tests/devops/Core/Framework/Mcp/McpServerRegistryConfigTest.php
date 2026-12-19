@@ -107,7 +107,7 @@ class McpServerRegistryConfigTest extends TestCase
         // The registry is either one list covering every kind, or a map narrowing each kind.
         $patterns = array_is_list($registry) ? $registry : array_merge(...array_values($registry));
 
-        return array_values(array_filter($patterns, 'is_string'));
+        return array_values(array_filter($patterns, is_string(...)));
     }
 
     /**

@@ -4,9 +4,13 @@ namespace Shopware\Core\System\User\Aggregate\UserRecovery;
 
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\User\UserEntity;
 
+/**
+ * @deprecated tag:v6.8.0 - Will be removed, read recipient details from UserRecoveryRequestEvent::getRecoveryData() instead
+ */
 #[Package('fundamentals@framework')]
 class UserRecoveryEntity extends Entity
 {
@@ -17,6 +21,11 @@ class UserRecoveryEntity extends Entity
     protected string $hash;
 
     protected ?UserEntity $user = null;
+
+    public function __construct()
+    {
+        Feature::throwIfActive('v6.8.0.0', Feature::deprecatedClassMessage(self::class, 'v6.8.0.0'));
+    }
 
     public function getUserId(): string
     {

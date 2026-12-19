@@ -3,6 +3,8 @@
  * and the notes the `sw-ci-mapper` skill writes: purposes, required checks and the run history.
  *
  * Five pages per target: the overview, the audit results, and the workflows, jobs and actions inventories.
+ *
+ * @internal Tooling for the owners of the CI pipeline, not an API for extensions.
  */
 
 import type { Inventory, JobEntry, PathFilter, WorkflowEntry } from './ci-inventory.ts';

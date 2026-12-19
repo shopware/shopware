@@ -344,7 +344,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         (new McpToolAnalysisCompilerPass())->process($container);
 
         static::assertSame(
-            ['my-analysis-operations-entity-key-tool' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['create', 'update', 'delete']]],
+            ['my-analysis-operations-entity-key-tool' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['create', 'update', 'delete'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['create', 'update', 'delete'], 'oneOf' => true]]]],
             $container->getParameter('shopware.mcp.tool_privileges'),
             'with operationsArgument, entityParam names the key of the entity inside each operation, not a parameter',
         );
@@ -781,7 +781,7 @@ class McpAnalysisTestNameLessTool extends McpToolResponse
 #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'])]
 class McpAnalysisTestOneOfPrivilegeTool extends McpToolResponse
 {
-    public function __invoke(): McpToolResult
+    public function __invoke(string $entity): McpToolResult
     {
         return McpToolResult::success([]);
     }

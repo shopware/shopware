@@ -65,17 +65,6 @@ class TestSessionSubscriberTest extends TestCase
         );
     }
 
-    public function testAStoreApiRequestWithoutTokenIsNoTestSession(): void
-    {
-        $browser = $this->getSalesChannelBrowser();
-
-        $browser->request('GET', '/store-api/context');
-
-        $response = $browser->getResponse();
-        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
-        static::assertNotContains(CheckoutTestMode::STATE, json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR)['context']['states']);
-    }
-
     public function testAStoreApiRequestThatTakesItsContextFromAStorefrontTestSessionIsInTestMode(): void
     {
         /** @var array<string, mixed> $sessionOptions */

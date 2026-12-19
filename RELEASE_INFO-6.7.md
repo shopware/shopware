@@ -638,7 +638,7 @@ A write through the Admin API or the Sync API that contains it fails with `400` 
 
 ### Test sessions in the Admin API and the Store API
 
-`POST /api/_action/test-session/{salesChannelId}` issues a test session token for a Storefront or Headless sales channel, and for a Storefront also a start URL for each of its domains.
+`POST /api/_action/test-session/{salesChannelId}` issues a test session token for a sales channel with a checkout, and for a Storefront also a start URL for each of its domains.
 It needs the `order:create:test` privilege.
 Headless frontends send the token in the `sw-test-session` header on Store API requests, so the orders they place are test orders.
 An invalid or expired token fails the request with `401` and the error code `CHECKOUT__TEST_SESSION_TOKEN_INVALID`; fetch a new token when it expires.

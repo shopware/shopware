@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Twig\EntityTemplateLoader;
 use Shopware\Core\Framework\Adapter\Twig\HierarchyAwareLoader;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Log\Package;
@@ -36,6 +37,14 @@ class TwigServiceConfigTest extends TestCase
         static::assertSame(
             [['method' => 'reset']],
             $this->container->getDefinition(CurrentNamespaceHierarchy::class)->getTag('kernel.reset'),
+        );
+    }
+
+    public function testCurrentNamespaceHierarchyKeysTheCompiledTemplatesByTheActiveAppTemplates(): void
+    {
+        static::assertEquals(
+            new Reference(EntityTemplateLoader::class),
+            $this->container->getDefinition(CurrentNamespaceHierarchy::class)->getArgument(3),
         );
     }
 

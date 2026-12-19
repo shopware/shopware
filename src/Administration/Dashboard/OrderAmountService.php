@@ -54,6 +54,7 @@ readonly class OrderAmountService
         $query->leftJoin('`order`', 'currency', 'currency', '`order`.currency_factor is null AND currency.id = `order`.currency_id');
         $query->andWhere('`order`.order_date_time >= :since');
         $query->andWhere('`order`.version_id = :version');
+        $query->andWhere('`order`.is_test = 0');
 
         $query->innerJoin('`order`', 'state_machine_state', 'order_state', 'order_state.id = `order`.state_id');
         $query->andWhere('order_state.technical_name != :cancelledState');

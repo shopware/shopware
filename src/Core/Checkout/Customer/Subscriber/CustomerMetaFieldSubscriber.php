@@ -118,6 +118,7 @@ class CustomerMetaFieldSubscriber implements EventSubscriberInterface
                 ON `order`.id = `order_customer`.order_id
                 AND `order`.version_id = `order_customer`.order_version_id
                 AND `order`.version_id = :version
+                AND `order`.is_test = 0
                 ' . $whereOrder . '
 
             INNER JOIN `state_machine_state`

@@ -12,6 +12,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * Emits the order placed metrics (order count, line item count) once per placed order.
+ * Test orders are left out, like in the dashboard statistics and the usage data.
  *
  * Tagged `shopware.telemetry.subscriber`, so `TelemetrySubscriberCompilerPass` removes the service
  * entirely when telemetry is disabled.
@@ -41,6 +42,10 @@ readonly class OrderMetricsSubscriber implements EventSubscriberInterface
     public function emitOrderPlacedMetrics(CheckoutOrderPlacedEvent $event): void
     {
         $order = $event->getOrder();
+        if ($order->isTest()) {
+            return;
+        }
+
         $salesChannelType = $this->salesChannelTypeResolver->resolve(
             $event->getSalesChannelContext()->getSalesChannel()->getTypeId()
         );

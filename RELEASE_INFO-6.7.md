@@ -546,6 +546,15 @@ The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPr
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
 
+### Storefront search aggregations skip the score calculation
+
+When the product search runs on MySQL with OR logic, the listing aggregations of the search result no longer repeat the score calculation.
+For this, the search now only matches search keywords with a ranking of at least 1.
+Rankings in the search configuration are whole numbers, so keywords with a positive ranking from the configuration still match.
+Keywords with a ranking of 0 never added to the score, so for them the search results stay the same.
+Keywords with a negative ranking no longer lower the score, so a negative ranking in the search configuration no longer moves products down or out of the search result.
+A custom keyword analyzer that writes rankings between 0 and 1 must scale them to at least 1, or the search no longer finds products by those keywords.
+
 ### Twig `set` values with a ternary or fallback resolve each path separately
 
 The Twig variable parser for product export and SEO URL templates joined all paths of a `{% set %}` value into one path.

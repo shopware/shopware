@@ -15,7 +15,9 @@ use Shopware\Core\Content\Product\SalesChannel\AbstractProductCloseoutFilterFact
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Product\SalesChannel\Search\ResolvedCriteriaProductSearchRoute;
 use Shopware\Core\Content\Product\SalesChannel\Suggest\ProductSuggestRoute;
+use Shopware\Core\Content\Product\SearchKeyword\ScoredMatchesMarker;
 use Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
@@ -168,7 +170,7 @@ class ProductListingLoader
             function: $this->resolveIds(...)
         );
 
-        $aggregations = $this->productRepository->aggregate($clone, $context);
+        $aggregations = $this->aggregate($clone, $context);
 
         $ids = $idResult->getIds();
         // no products found, no need to continue
@@ -492,6 +494,45 @@ class ProductListingLoader
             $criteria->getFilters(),
             static fn (Filter $filter): bool => $filter instanceof ProductAvailableFilter
         ));
+    }
+
+    private function aggregate(Criteria $criteria, SalesChannelContext $context): AggregationResultCollection
+    {
+        if (!$this->filtersSelectScoredMatches($criteria)) {
+            return $this->productRepository->aggregate($criteria, $context);
+        }
+
+        $queries = $criteria->getQueries();
+        $criteria->resetQueries();
+        $aggregations = $this->productRepository->aggregate($criteria, $context);
+        $criteria->addQuery(...$queries);
+
+        return $aggregations;
+    }
+
+    private function filtersSelectScoredMatches(Criteria $criteria): bool
+    {
+        $marker = null;
+        foreach ($criteria->getFilters() as $filter) {
+            $marker ??= $filter->getExtensionOfType(ScoredMatchesMarker::EXTENSION_NAME, ScoredMatchesMarker::class);
+        }
+
+        if ($marker === null) {
+            return false;
+        }
+
+        $markedQueries = 0;
+        foreach ($criteria->getQueries() as $query) {
+            if ($query->getScore() <= 0) {
+                return false;
+            }
+
+            if ($query->hasExtension(ScoredMatchesMarker::EXTENSION_NAME)) {
+                ++$markedQueries;
+            }
+        }
+
+        return $markedQueries === $marker->queryCount;
     }
 
     private function shouldSkipGrouping(Criteria $criteria): bool

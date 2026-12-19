@@ -2,7 +2,7 @@
  * @sw-package framework
  */
 import { mount } from '@vue/test-utils';
-import { allowDeprecation } from 'test/_helper_/deprecations';
+import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
 
 const selectedOrderIds = ['order-id-1', 'order-id-2'];
 const documentIds = ['document-id-1', 'document-id-2'];
@@ -537,6 +537,64 @@ describe('sw-bulk-edit-save-modal-process', () => {
         ]);
     });
 
+    describe('core use of the deprecated createDocument()', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-bulk-edit-save-modal-process');
+        });
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'applies an override of createDocument() without reporting it',
+            async () => {
+                const createDocument = jest.fn();
+                Shopware.Component.override('sw-bulk-edit-save-modal-process', {
+                    methods: {
+                        createDocument(documentType, payload) {
+                            createDocument(documentType, payload);
+
+                            return this.$super('createDocument', documentType, payload);
+                        },
+                    },
+                });
+                Shopware.Store.get('swBulkEdit').setOrderDocumentsIsChanged({
+                    type: 'invoice',
+                    isChanged: true,
+                });
+
+                wrapper = await createWrapper();
+                await flushPromises();
+
+                expect(createDocument).toHaveBeenCalledWith('invoice', expect.any(Array));
+                expect(deprecations).not.toHaveTriggered('sw-bulk-edit-save-modal-process.createDocument()');
+            },
+        );
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'creates the documents through the v1 endpoint without reporting it',
+            async () => {
+                Shopware.Store.get('swBulkEdit').setOrderDocumentsIsChanged({
+                    type: 'invoice',
+                    isChanged: true,
+                });
+
+                wrapper = await createWrapper();
+                await flushPromises();
+
+                expect(Shopware.Store.get('swBulkEdit').documentGenerationResult).toEqual(
+                    expect.objectContaining({ failed: 0, failedItems: [] }),
+                );
+                expect(deprecations).not.toHaveTriggered('sw-bulk-edit-save-modal-process.');
+            },
+        );
+    });
+
     describe('DOCUMENT_GENERATION_REWORK', () => {
         beforeEach(() => {
             global.activeFeatureFlags = ['DOCUMENT_GENERATION_REWORK'];
@@ -545,8 +603,39 @@ describe('sw-bulk-edit-save-modal-process', () => {
             documentRepositoryMock.search.mockResolvedValue([]);
         });
 
+        /**
+         * @behavior
+         * @see adr/2026-08-05-document-generation-v1-to-v2-migration-strategy.md
+         */
+        it('creates the documents of every selected type through the v2 endpoint', async () => {
+            Shopware.Store.get('swBulkEdit').setOrderDocumentsIsChanged({
+                type: 'invoice',
+                isChanged: true,
+            });
+            Shopware.Store.get('swBulkEdit').setOrderDocumentsIsChanged({
+                type: 'delivery_note',
+                isChanged: true,
+            });
+
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(documentV2ApiServiceMock.createDocument.mock.calls.map(([orderId, type]) => [orderId, type])).toEqual([
+                ['order-id-1', 'invoice'],
+                ['order-id-2', 'invoice'],
+                ['order-id-1', 'delivery_note'],
+                ['order-id-2', 'delivery_note'],
+            ]);
+            expect(Shopware.Store.get('swBulkEdit').documentGenerationResult).toEqual({
+                requested: 4,
+                failed: 0,
+                skipped: 0,
+                failedItems: [],
+            });
+        });
+
         it('calls documentV2Service.createDocument per order with the selected file formats', async () => {
-            const result = await wrapper.vm.createDocument('invoice', [
+            const result = await wrapper.vm.createDocumentV2('invoice', [
                 {
                     config: {
                         documentDate: 'documentDate',
@@ -615,7 +704,7 @@ describe('sw-bulk-edit-save-modal-process', () => {
                 return Promise.reject(error);
             });
 
-            const result = await wrapper.vm.createDocument('invoice', [
+            const result = await wrapper.vm.createDocumentV2('invoice', [
                 {
                     config: { fileFormats: ['pdf'] },
                     fileType: 'pdf',
@@ -640,7 +729,7 @@ describe('sw-bulk-edit-save-modal-process', () => {
         });
 
         it('passes the selected file formats through as-is, without falling back to pdf', async () => {
-            await wrapper.vm.createDocument('invoice', [
+            await wrapper.vm.createDocumentV2('invoice', [
                 {
                     config: {},
                     fileType: 'pdf',
@@ -661,7 +750,7 @@ describe('sw-bulk-edit-save-modal-process', () => {
         });
 
         it('routes credit notes through the v2 endpoint as well', async () => {
-            await wrapper.vm.createDocument('credit_note', [
+            await wrapper.vm.createDocumentV2('credit_note', [
                 {
                     config: { fileFormats: ['pdf'] },
                     fileType: 'pdf',
@@ -682,7 +771,7 @@ describe('sw-bulk-edit-save-modal-process', () => {
         });
 
         it('forwards the delivery date from the custom config to the v2 endpoint', async () => {
-            await wrapper.vm.createDocument('delivery_note', [
+            await wrapper.vm.createDocumentV2('delivery_note', [
                 {
                     config: {
                         documentDate: 'documentDate',
@@ -708,7 +797,7 @@ describe('sw-bulk-edit-save-modal-process', () => {
         });
 
         it('does not query for existing documents when forceDocumentCreation is true', async () => {
-            await wrapper.vm.createDocument('invoice', [
+            await wrapper.vm.createDocumentV2('invoice', [
                 {
                     config: { fileFormats: ['pdf'], forceDocumentCreation: true },
                     fileType: 'pdf',
@@ -724,7 +813,7 @@ describe('sw-bulk-edit-save-modal-process', () => {
         it('skips orders that already have a document of this type when forceDocumentCreation is false', async () => {
             documentRepositoryMock.search.mockResolvedValueOnce([{ orderId: 'orderId' }]);
 
-            const result = await wrapper.vm.createDocument('invoice', [
+            const result = await wrapper.vm.createDocumentV2('invoice', [
                 {
                     config: { fileFormats: ['pdf'], forceDocumentCreation: false },
                     fileType: 'pdf',

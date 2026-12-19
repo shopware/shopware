@@ -697,6 +697,7 @@ A call that lacks one of them fails with the error code `missing_privilege` and 
 Check that your tool declares every privilege it needs and no privilege it does not need, as an integration whose role lacks a declared privilege can no longer call the tool.
 A privilege that not every call needs can be declared with `whenArgument`, `exceptDryRun` or `recordsArgument`.
 A condition that names an argument the tool method does not have fails the container build.
+So does an `entityParam` that names no parameter of the tool method, except with `operationsArgument`.
 See the 6.8 upgrade notes for details.
 
 ### Duplicate input field names inside configuration tabs are deprecated

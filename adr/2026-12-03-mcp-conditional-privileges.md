@@ -74,6 +74,7 @@ Its records are therefore never looked up.
 A write to a translation needs `update` of its parent entity, which exists already, and deleting one needs `delete` of the parent.
 
 A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build in `McpToolAnalysisCompilerPass`.
+So does an `entityParam` that names no parameter of the tool method, except with `operationsArgument`, where it names a key inside each operation.
 It would otherwise never apply and switch the check off without a warning.
 
 The MCP SDK calls `__invoke()` with the PHP default of every parameter the call leaves out or sets to `null`.

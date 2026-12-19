@@ -283,6 +283,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
      */
     public static function toolsNamingAnUnknownArgument(): iterable
     {
+        yield 'entityParam' => [McpAnalysisTestEntityParamTypoTool::class, 'my-analysis-entity-param-typo-tool', 'entiy'];
         yield 'whenArgument' => [McpAnalysisTestWhenArgumentTypoTool::class, 'my-analysis-when-argument-typo-tool', 'prodcutId'];
         yield 'recordsArgument' => [McpAnalysisTestRecordsArgumentTypoTool::class, 'my-analysis-records-argument-typo-tool', 'paylaod'];
         yield 'operationsArgument' => [McpAnalysisTestOperationsArgumentTypoTool::class, 'my-analysis-operations-argument-typo-tool', 'operatoins'];
@@ -301,6 +302,23 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         $this->expectExceptionObject(DependencyInjectionException::unknownMcpToolPrivilegeArgument('my-analysis-method-tool-without-order-id', 'withoutOrderId', 'orderId'));
 
         (new McpToolAnalysisCompilerPass())->process($container);
+    }
+
+    public function testTheEntityParamOfAnOperationsArgumentNeedsNoToolParameter(): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition(McpAnalysisTestOperationsEntityKeyTool::class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.operations', $def);
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(
+            ['my-analysis-operations-entity-key-tool' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['create', 'update', 'delete']]],
+            $container->getParameter('shopware.mcp.tool_privileges'),
+            'with operationsArgument, entityParam names the key of the entity inside each operation, not a parameter',
+        );
     }
 
     public function testToolPrivilegeRulesAreEmptyWithoutPrivileges(): void
@@ -637,7 +655,7 @@ class McpAnalysisTestStaticPrivilegeTool extends McpToolResponse
 #[McpToolRequires(entityParam: 'entity', operations: ['update'])]
 class McpAnalysisTestDynamicPrivilegeTool extends McpToolResponse
 {
-    public function __invoke(): McpToolResult
+    public function __invoke(string $entity): McpToolResult
     {
         return McpToolResult::success([]);
     }
@@ -748,6 +766,32 @@ class McpAnalysisTestMethodLevelTools extends McpToolResponse
 
     #[McpTool(name: 'my-analysis-method-tool-without-order-id', description: 'tool on a method without the argument a rule reads')]
     public function withoutOrderId(): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-entity-param-typo-tool', description: 'tool whose entity parameter is unknown')]
+#[McpToolRequires(entityParam: 'entiy', operations: ['read'])]
+class McpAnalysisTestEntityParamTypoTool extends McpToolResponse
+{
+    public function __invoke(string $entity): McpToolResult
+    {
+        return McpToolResult::success([]);
+    }
+}
+
+/**
+ * @internal
+ */
+#[McpTool(name: 'my-analysis-operations-entity-key-tool', description: 'tool whose entity is a key inside each operation')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
+class McpAnalysisTestOperationsEntityKeyTool extends McpToolResponse
+{
+    public function __invoke(string $operations): McpToolResult
     {
         return McpToolResult::success([]);
     }

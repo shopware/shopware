@@ -274,11 +274,12 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
     /**
      * A condition that names an argument the tool does not have would never apply, and the privilege would silently
      * not be enforced for `whenArgument`, `recordsArgument` or `operationsArgument`, so the container build fails
-     * instead. A misspelled `modeArgument` would silently fall back to the record lookup, so it fails the build too. `exceptDryRun`
-     * reads the `dryRun` argument.
+     * instead. A misspelled `modeArgument` would silently fall back to the record lookup, so it fails the build too.
+     * `exceptDryRun` reads the `dryRun` argument.
      *
-     * The `entityParam` is not checked: it was declared before the privileges were enforced and only shown to
-     * operators, so a mismatch in an existing extension must not break its container build.
+     * A misspelled `entityParam` would name no entity, so no privilege of the rule would be enforced; it fails the
+     * build as well. With `operationsArgument` it names a key inside each operation instead of a parameter, so it is
+     * not checked there.
      *
      * @param list<McpToolRequires> $instances
      */
@@ -292,6 +293,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         foreach ($instances as $instance) {
             $arguments = [
                 $instance->whenArgument,
+                $instance->operationsArgument === null ? $instance->entityParam : null,
                 $instance->recordsArgument,
                 $instance->operationsArgument,
                 $instance->modeArgument,

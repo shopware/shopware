@@ -9,6 +9,8 @@ use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
 use Shopware\Core\Framework\Api\OAuth\ClientRepository;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
+use Shopware\Core\Framework\Api\Sync\SyncFkResolver;
+use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\App\AppSecretResolver;
 use Shopware\Core\Framework\App\Feature\AppFeatureStorage;
 use Shopware\Core\Framework\App\Mcp\Feature\McpPromptFeatureDefinition;
@@ -83,6 +85,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySchemaTool;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
+use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
@@ -93,6 +96,7 @@ use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetEnableTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolsetsListTool;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
+use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
@@ -322,6 +326,7 @@ return static function (ContainerConfigurator $container): void {
             service(DefinitionInstanceRegistry::class),
             service(McpRecordExistence::class),
             param('shopware.mcp.tool_argument_defaults'),
+            service(SyncFkResolver::class),
         ]);
 
     $services->set(McpRecordExistence::class)
@@ -393,6 +398,9 @@ return static function (ContainerConfigurator $container): void {
     $services->set(McpToolErrorMapper::class)
         ->args([service('logger'), service(DefinitionInstanceRegistry::class)])
         ->tag('monolog.logger', ['channel' => 'mcp']);
+
+    $services->set(McpWritePayloadValidator::class)
+        ->args([service(McpToolErrorMapper::class), service(McpRecordExistence::class)]);
 
     $services->set(McpToolResultPointerSigner::class)
         ->args([param('kernel.secret'), service(ClockInterface::class)]);
@@ -501,6 +509,9 @@ return static function (ContainerConfigurator $container): void {
             service(DefinitionInstanceRegistry::class),
             service(McpContextProvider::class),
             service(Connection::class),
+            service(McpWritePayloadValidator::class),
+            service(McpRecordExistence::class),
+            service('event_dispatcher'),
         ])
         ->tag('mcp.tool');
 
@@ -509,6 +520,17 @@ return static function (ContainerConfigurator $container): void {
             service(DefinitionInstanceRegistry::class),
             service(McpContextProvider::class),
             service(Connection::class),
+        ])
+        ->tag('mcp.tool');
+
+    $services->set(EntitySyncTool::class)
+        ->args([
+            service(SyncService::class),
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            service(Connection::class),
+            service(McpWritePayloadValidator::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 

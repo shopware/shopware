@@ -140,10 +140,14 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      * tool, so the enforcer tells them from app tools, which have no class and are read from the app storage.
      * `tool_argument_defaults` keeps the PHP defaults of the parameters of the tool method the rules read, see
      * argumentDefaults().
+     *
+     * `static`, `entityParam` and `operations` merge all declarations of a tool into one flat list.
+     * `entityRequirements` keeps one entry per entity declaration in declaration order:
+     * a call needs every entry ("all of"), and an entry with `oneOf` needs only one of its operations.
      */
     private function buildToolPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
     {
-        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $privilegeMap */
+        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $privilegeMap */
         $privilegeMap = [];
 
         /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, modeArgument: ?string}>> $ruleMap */
@@ -180,6 +184,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                 $static = [];
                 $entityParam = null;
                 $operations = [];
+                $entityRequirements = [];
                 $rules = [];
 
                 foreach ($instances as $instance) {
@@ -200,6 +205,15 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                     } elseif ($instance->entityParam !== null) {
                         $entityParam = $instance->entityParam;
                         $operations = array_merge($operations, $instance->operations);
+                        $entityRequirements[] = [
+                            'entityParam' => $instance->entityParam,
+                            'operations' => array_values(array_unique($instance->operations)),
+                            // A declaration with several operations lists alternatives: a call performs one
+                            // of them (Upsert creates or updates). Once declarations narrow their operations
+                            // per call (recordsArgument, modeArgument, operationsArgument), `oneOf` follows
+                            // that narrowing instead of the operation count.
+                            'oneOf' => \count(array_unique($instance->operations)) > 1,
+                        ];
                     }
                 }
 
@@ -211,6 +225,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                     'static' => $static,
                     'entityParam' => $entityParam,
                     'operations' => array_values(array_unique($operations)),
+                    'entityRequirements' => $entityRequirements,
                 ];
                 $ruleMap[$toolName] = $rules;
 

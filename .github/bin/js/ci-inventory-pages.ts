@@ -236,7 +236,6 @@ function renderEvent(notes: Notes, title: string, event: string, workflows: Work
     return [`### ${title}`, '', ...fence(lines)];
 }
 
-/** One tree per workflow that starts on its own and calls other workflows. */
 /** The edges from a workflow to the workflows it calls, at every depth; a workflow already on the path is drawn but not followed again. */
 function callEdges(byFile: Map<string, WorkflowEntry>, parentId: string, file: string, path: string[] = [file]): string[] {
     return callees(byFile.get(file))
@@ -249,6 +248,7 @@ function callEdges(byFile: Map<string, WorkflowEntry>, parentId: string, file: s
         });
 }
 
+/** One tree per workflow that starts on its own and calls other workflows. */
 function renderCallTrees(inventory: Inventory, title: string, intro: string, roots: WorkflowEntry[]): string[] {
     if (roots.length === 0) {
         return [];

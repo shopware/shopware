@@ -28,6 +28,7 @@ import {
     renderWorkflowsPage,
     splitConfluencePage,
     styleDiagram,
+    type ConfluencePart,
     type Notes,
 } from './ci-inventory-pages.ts';
 
@@ -173,7 +174,12 @@ export function parseWorkflow(file: string, source: string): WorkflowEntry {
                 name: typeof job.name === 'string' ? job.name : id,
                 runsOn: describeRunner(job['runs-on']),
                 needs: toList(job.needs),
-                condition: typeof job.if === 'string' ? job.if.replace(/^\$\{\{\s*|\s*\}\}$/g, '').trim() : null,
+                condition:
+                    job.if === undefined
+                        ? null
+                        : String(job.if)
+                              .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
+                              .trim(),
                 calls: typeof job.uses === 'string' ? job.uses : null,
                 ...readSteps(job.steps),
                 dispatches: readDispatches(job.steps),
@@ -262,6 +268,53 @@ export function compareInventories(before: Inventory, after: Inventory): Invento
     };
 }
 
+/** The files of the `pages` mode, keyed by their path in the output directory. */
+export function renderOutputFiles(inventory: Inventory, notes: Notes): Record<string, string> {
+    const pages = {
+        [notes.target]: renderOverviewPage(inventory, notes),
+        [`${notes.target}-audit`]: renderAuditPage(notes),
+        [`${notes.target}-workflows`]: renderWorkflowsPage(inventory, notes),
+        [`${notes.target}-jobs`]: renderJobsPage(inventory, notes),
+        [`${notes.target}-actions`]: renderActionsPage(inventory, notes),
+    };
+    const files: Record<string, string> = {
+        'diagrams/mermaid.json': JSON.stringify(DIAGRAM_CONFIG, null, 2),
+    };
+
+    for (const [name, page] of Object.entries(pages)) {
+        files[`${name}.md`] = page;
+        // One file per diagram, numbered in page order, ready to be drawn as an image.
+        extractDiagrams(page).forEach((diagram, index) => {
+            files[`diagrams/${name}-${index + 1}.mmd`] = `${styleDiagram(diagram)}\n`;
+        });
+    }
+    files[`${notes.target}.json`] = JSON.stringify(inventory, null, 2);
+
+    return files;
+}
+
+/** The Confluence body of a page in parts, each with the block it follows; `readImage` returns a drawn diagram. */
+export function renderConfluenceParts(
+    name: string,
+    page: string,
+    contentId: string,
+    files: Record<string, string>,
+    readImage: (image: string) => Buffer,
+): ConfluencePart[] {
+    const images = extractDiagrams(page).map((_, index) => {
+        const image = `${name}-${index + 1}.png`;
+        if (files[image] === undefined) {
+            throw new Error(`No uploaded file for ${image}.`);
+        }
+
+        // A PNG states its width in bytes 16 to 19; the images are drawn at twice their size.
+        return { id: files[image], width: readImage(image).readUInt32BE(16) / 2 };
+    });
+
+    // A request carries about 30 000 characters of body comfortably.
+    return splitConfluencePage(renderConfluencePage(page, images, `contentId-${contentId}`), 28000);
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
     const [
         checkout = '.',
@@ -278,25 +331,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             const notes = read<Notes>();
             const inventory = collect();
 
-            const pages = {
-                [notes.target]: renderOverviewPage(inventory, notes),
-                [`${notes.target}-audit`]: renderAuditPage(notes),
-                [`${notes.target}-workflows`]: renderWorkflowsPage(inventory, notes),
-                [`${notes.target}-jobs`]: renderJobsPage(inventory, notes),
-                [`${notes.target}-actions`]: renderActionsPage(inventory, notes),
-            };
-            const diagramDirectory = join(outputDirectory, 'diagrams');
-
-            mkdirSync(diagramDirectory, { recursive: true });
-            writeFileSync(join(diagramDirectory, 'mermaid.json'), JSON.stringify(DIAGRAM_CONFIG, null, 2));
-            for (const [name, page] of Object.entries(pages)) {
-                writeFileSync(join(outputDirectory, `${name}.md`), page);
-                // One file per diagram, numbered in page order, ready to be drawn as an image.
-                extractDiagrams(page).forEach((diagram, index) => {
-                    writeFileSync(join(diagramDirectory, `${name}-${index + 1}.mmd`), `${styleDiagram(diagram)}\n`);
-                });
+            mkdirSync(join(outputDirectory, 'diagrams'), { recursive: true });
+            for (const [path, content] of Object.entries(renderOutputFiles(inventory, notes))) {
+                writeFileSync(join(outputDirectory, path), content);
             }
-            writeFileSync(join(outputDirectory, `${notes.target}.json`), JSON.stringify(inventory, null, 2));
             // What the notes miss goes to the error output, so a run cannot pass for complete unnoticed.
             console.error(JSON.stringify(findNoteGaps(inventory, notes), null, 2));
         },
@@ -308,22 +346,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             mkdirSync(directory, { recursive: true });
             for (const [name, { contentId, files }] of Object.entries(media)) {
                 const page = readFileSync(join(outputDirectory, `${name}.md`), 'utf8');
-                const images = extractDiagrams(page).map((_, index) => {
-                    const image = `${name}-${index + 1}.png`;
-                    if (files[image] === undefined) {
-                        throw new Error(`No uploaded file for ${image}.`);
-                    }
+                const parts = renderConfluenceParts(name, page, contentId, files, (image) =>
+                    readFileSync(join(outputDirectory, 'diagrams', image)),
+                );
 
-                    // A PNG states its width in bytes 16 to 19; the images are drawn at twice their size.
-                    return {
-                        id: files[image],
-                        width: readFileSync(join(outputDirectory, 'diagrams', image)).readUInt32BE(16) / 2,
-                    };
-                });
-                const html = renderConfluencePage(page, images, `contentId-${contentId}`);
-
-                // A request carries about 30 000 characters of body comfortably.
-                const parts = splitConfluencePage(html, 28000);
                 parts.forEach((part, index) => {
                     writeFileSync(join(directory, `${name}.part${index + 1}.html`), part.html);
                     console.log(
@@ -332,7 +358,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
                         }`,
                     );
                 });
-                console.log(`${name}: ${images.length} images, ${parts.length} parts`);
+                console.log(`${name}: ${extractDiagrams(page).length} images, ${parts.length} parts`);
             }
         },
     };

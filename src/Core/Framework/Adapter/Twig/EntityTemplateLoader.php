@@ -19,7 +19,7 @@ use Twig\Source;
 class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface, ResetInterface
 {
     /**
-     * @var array<string, array<string, array{template: string, hash: string, updatedAt: \DateTimeInterface|null}|null>>|null
+     * @var array<string, array{template: string, hash: string, updatedAt: \DateTimeInterface|null}>|null
      */
     private ?array $databaseTemplateCache = null;
 
@@ -96,10 +96,6 @@ class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface,
             return null;
         }
 
-        $templateName = $this->splitTemplateName($name);
-        $namespace = $templateName['namespace'];
-        $path = $templateName['path'];
-
         if ($this->databaseTemplateCache === null) {
             $this->databaseTemplateCache = [];
 
@@ -121,7 +117,11 @@ class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface,
             ');
 
             foreach ($templates as $template) {
-                $this->databaseTemplateCache[$template['path']][$template['namespace']] = [
+                $key = $template['namespace'] !== ''
+                    ? '@' . $template['namespace'] . '/' . $template['path']
+                    : $template['path'];
+
+                $this->databaseTemplateCache[$key] = [
                     'template' => $template['template'],
                     'updatedAt' => $template['updatedAt'] ? new \DateTimeImmutable($template['updatedAt']) : null,
                     'hash' => $template['hash'],
@@ -129,32 +129,6 @@ class EntityTemplateLoader implements LoaderInterface, EventSubscriberInterface,
             }
         }
 
-        if (\array_key_exists($path, $this->databaseTemplateCache) && \array_key_exists($namespace, $this->databaseTemplateCache[$path])) {
-            return $this->databaseTemplateCache[$path][$namespace];
-        }
-
-        // we have already loaded all DB templates
-        // if the namespace is not included return null
-        return $this->databaseTemplateCache[$path][$namespace] = null;
-    }
-
-    /**
-     * @return array{namespace: string, path: string}
-     */
-    private function splitTemplateName(string $template): array
-    {
-        // remove static template inheritance prefix
-        if (mb_strpos($template, '@') !== 0) {
-            return ['path' => $template, 'namespace' => ''];
-        }
-
-        // remove "@"
-        $template = mb_substr($template, 1);
-
-        $template = explode('/', $template);
-        $namespace = array_shift($template);
-        $template = implode('/', $template);
-
-        return ['path' => $template, 'namespace' => $namespace];
+        return $this->databaseTemplateCache[$name] ?? null;
     }
 }

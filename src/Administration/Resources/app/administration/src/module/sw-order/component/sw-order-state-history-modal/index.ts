@@ -226,6 +226,7 @@ export default Component.wrapComponentConfig({
             const followsShipmentsOnly = Shopware.Feature.isActive('v6.8.0.0');
             const timeline = [
                 ...this.getShipmentCreations(allEntries),
+                ...this.getTransactionCreations(allEntries),
                 ...allEntries,
             ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
             const shipmentStates = followsShipmentsOnly ? this.getStartShipmentStates(timeline) : [];
@@ -257,9 +258,7 @@ export default Component.wrapComponentConfig({
                 }
 
                 if (entry.entityName === 'order_transaction' && !knownTransactionIds.includes(entry.referencedId)) {
-                    if (knownTransactionIds.length > 0) {
-                        const transaction = this.order.transactions?.get(entry.referencedId);
-
+                    if (knownTransactionIds.length > 0 && !this.order.transactions?.get(entry.referencedId)) {
                         entries.push(
                             this.createEntry(
                                 {
@@ -267,7 +266,7 @@ export default Component.wrapComponentConfig({
                                     // @ts-expect-error - states exists
                                     order_transaction: entry.fromStateMachineState,
                                 },
-                                transaction ?? entry,
+                                entry,
                                 true,
                             ),
                         );
@@ -281,24 +280,6 @@ export default Component.wrapComponentConfig({
                 // @ts-expect-error - states exists
                 entries.push(this.createEntry(states, entry));
             });
-
-            const lastTransaction = this.order.transactions?.last();
-            if (
-                !!lastTransaction &&
-                !knownTransactionIds.includes(lastTransaction.id) &&
-                (this.order.transactions?.length ?? 0) > 1
-            ) {
-                entries.push(
-                    this.createEntry(
-                        {
-                            ...states,
-                            // @ts-expect-error - states exists
-                            order_transaction: lastTransaction?.stateMachineState,
-                        },
-                        lastTransaction,
-                    ),
-                );
-            }
 
             return entries;
         },
@@ -384,6 +365,32 @@ export default Component.wrapComponentConfig({
                         referencedId: shipment.id as string,
                         createdAt: shipment.createdAt,
                         toStateMachineState: firstOwnChange?.fromStateMachineState ?? shipment.stateMachineState,
+                    } as Entity<'state_machine_history'>,
+                ];
+            });
+        },
+
+        getTransactionCreations(allEntries: EntityCollection<'state_machine_history'>): Entity<'state_machine_history'>[] {
+            const transactions = this.order.transactions ?? [];
+            const firstChangedTransactionId = allEntries.find(
+                (entry) => entry.entityName === 'order_transaction',
+            )?.referencedId;
+
+            return transactions.flatMap((transaction) => {
+                const transactionId = transaction.id as string;
+                const firstOwnChange = allEntries.find((entry) => entry.referencedId === transactionId);
+                const isLastTransaction = transaction === transactions.at(-1) && transactions.length > 1;
+
+                if (transactionId === firstChangedTransactionId || (!firstOwnChange && !isLastTransaction)) {
+                    return [];
+                }
+
+                return [
+                    {
+                        entityName: 'order_transaction',
+                        referencedId: transactionId,
+                        createdAt: transaction.createdAt,
+                        toStateMachineState: firstOwnChange?.fromStateMachineState ?? transaction.stateMachineState,
                     } as Entity<'state_machine_history'>,
                 ];
             });

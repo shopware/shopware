@@ -1979,6 +1979,22 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    public function testCheapestPriceFilterRoundsConvertedFallbackPrice(): void
+    {
+        $context = new Context(new SystemSource(), currencyId: Uuid::randomHex(), currencyFactor: 1.137);
+        $context->getRounding()->setInterval(0.05);
+
+        $id = self::$indexedIds->get('p.1');
+        $criteria = new Criteria([$id, self::$indexedIds->get('p.5')]);
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->addFilter(new EqualsFilter('product.cheapestPrice', 79.60));
+        $criteria->addSorting(new FieldSorting('product.cheapestPrice'));
+
+        $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $context);
+
+        static::assertSame([$id], array_values($result->getIds()), 'The default price of 70 converts to 79.59 and rounds to 79.60.');
+    }
+
     public function testCheapestPriceFilter(): void
     {
         $ids = self::$indexedIds;

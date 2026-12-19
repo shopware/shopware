@@ -39,7 +39,7 @@ class ManufacturerLogoCmsElementResolver extends AbstractProductDetailCmsElement
             if (!$media instanceof MediaEntity
                 && $resolverEntity instanceof SalesChannelProductEntity
                 && ($manufacturerId = $resolverEntity->getManufacturerId()) !== null
-                && (!$resolverEntity->getManufacturer() instanceof ProductManufacturerEntity || $resolverEntity->getManufacturer()->getMedia() === null)
+                && $this->needsManufacturerMediaLoad($resolverEntity->getManufacturer())
             ) {
                 $criteria = new Criteria([$manufacturerId]);
                 $criteria->addAssociation('media');
@@ -144,5 +144,14 @@ class ManufacturerLogoCmsElementResolver extends AbstractProductDetailCmsElement
         $manufacturer = $mappedManufacturer->getEntities()->first();
 
         return $manufacturer instanceof ProductManufacturerEntity ? $manufacturer : null;
+    }
+
+    private function needsManufacturerMediaLoad(?ProductManufacturerEntity $manufacturer): bool
+    {
+        if (!$manufacturer instanceof ProductManufacturerEntity) {
+            return true;
+        }
+
+        return $manufacturer->getMediaId() !== null && $manufacturer->getMedia() === null;
     }
 }

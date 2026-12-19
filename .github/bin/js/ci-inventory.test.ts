@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Notes } from './ci-inventory-pages.ts';
 import {
@@ -248,6 +251,26 @@ test('parseWorkflow keeps a condition that YAML reads as a boolean', () => {
     assert.equal(workflow.jobs[0].condition, 'false');
 });
 
+test('parseWorkflow keeps a condition made of several expression blocks as it is written', () => {
+    const workflow = parseWorkflow(
+        'both.yml',
+        "on: push\njobs:\n  one:\n    if: ${{ github.ref == 'main' }}\n    runs-on: ubuntu-24.04\n  both:\n    if: ${{ a }} || ${{ b }}\n    runs-on: ubuntu-24.04\n",
+    );
+
+    assert.deepEqual(
+        workflow.jobs.map((job) => job.condition),
+        ["github.ref == 'main'", '${{ a }} || ${{ b }}'],
+    );
+});
+
+test('parseWorkflow and parseCompositeAction name the file they cannot parse', () => {
+    assert.throws(() => parseWorkflow('broken.yml', 'jobs: [\n'), /^Error: Cannot parse broken\.yml: /);
+    assert.throws(
+        () => parseCompositeAction('.github/actions/broken/action.yml', 'runs: {\n'),
+        /^Error: Cannot parse \.github\/actions\/broken\/action\.yml: /,
+    );
+});
+
 const FIXTURE_CHECKOUT = fileURLToPath(new URL('./fixtures/ci-inventory/checkout', import.meta.url));
 
 const fixtureNotes: Notes = {
@@ -319,4 +342,48 @@ test('the json mode prints the inventory of the checkout, and an unknown mode fa
     assert.deepEqual(JSON.parse(json.stdout), collectInventory(FIXTURE_CHECKOUT));
     assert.equal(unknown.status, 1);
     assert.ok(unknown.stderr.includes('Unknown mode "draw", expected one of: json, compare, pages, confluence'));
+});
+
+test('the pages, confluence and compare modes write and read the files of an output directory', () => {
+    const script = fileURLToPath(new URL('./ci-inventory.ts', import.meta.url));
+    const run = (...args: string[]) =>
+        spawnSync(process.execPath, [script, FIXTURE_CHECKOUT, ...args], { encoding: 'utf8' });
+    const directory = mkdtempSync(join(tmpdir(), 'ci-inventory-'));
+    const png = Buffer.alloc(24);
+    png.writeUInt32BE(400, 16);
+
+    try {
+        writeFileSync(join(directory, 'notes.json'), JSON.stringify(fixtureNotes));
+        const pages = run('pages', join(directory, 'notes.json'), directory);
+
+        assert.equal(pages.status, 0);
+        assert.equal(
+            readFileSync(join(directory, 'fixture-jobs.md'), 'utf8'),
+            renderOutputFiles(collectInventory(FIXTURE_CHECKOUT), fixtureNotes)['fixture-jobs.md'],
+        );
+        assert.ok('undescribedWorkflows' in JSON.parse(pages.stderr));
+
+        writeFileSync(join(directory, 'diagrams', 'fixture-jobs-1.png'), png);
+        writeFileSync(
+            join(directory, 'media.json'),
+            JSON.stringify({ 'fixture-jobs': { contentId: '42', files: { 'fixture-jobs-1.png': 'file-1' } } }),
+        );
+        const confluence = run('confluence', join(directory, 'media.json'), directory);
+
+        assert.equal(confluence.status, 0);
+        assert.ok(confluence.stdout.includes('fixture-jobs: 1 images, 1 parts'));
+        assert.ok(
+            readFileSync(join(directory, 'confluence', 'fixture-jobs.part1.html'), 'utf8').includes("data-id='file-1'"),
+        );
+
+        const compare = run('compare', join(directory, 'fixture.json'));
+
+        assert.equal(compare.status, 0);
+        assert.deepEqual(
+            JSON.parse(compare.stdout),
+            compareInventories(collectInventory(FIXTURE_CHECKOUT), collectInventory(FIXTURE_CHECKOUT)),
+        );
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
 });

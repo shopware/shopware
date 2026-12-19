@@ -157,8 +157,31 @@ const readTriggers = (on: unknown): Triggers => {
     };
 };
 
+/** Parses a YAML file of the checkout, naming the file when it cannot be read. */
+function parseFile(file: string, source: string): unknown {
+    try {
+        return parse(source);
+    } catch (error) {
+        throw new Error(`Cannot parse ${file}: ${error instanceof Error ? error.message : String(error)}`, {
+            cause: error,
+        });
+    }
+}
+
+/** The expression of a job condition, without the markers when the whole condition is one `${{ }}` block. */
+function readCondition(condition: unknown): string | null {
+    if (condition === undefined) {
+        return null;
+    }
+
+    const text = String(condition).trim();
+    const block = /^\$\{\{([\s\S]*)\}\}$/.exec(text);
+
+    return block === null || block[1].includes('${{') ? text : block[1].trim();
+}
+
 export function parseWorkflow(file: string, source: string): WorkflowEntry {
-    const document: unknown = parse(source);
+    const document = parseFile(file, source);
     const workflow = isMapping(document) ? document : {};
     const jobs = isMapping(workflow.jobs) ? workflow.jobs : {};
 
@@ -174,12 +197,7 @@ export function parseWorkflow(file: string, source: string): WorkflowEntry {
                 name: typeof job.name === 'string' ? job.name : id,
                 runsOn: describeRunner(job['runs-on']),
                 needs: toList(job.needs),
-                condition:
-                    job.if === undefined
-                        ? null
-                        : String(job.if)
-                              .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
-                              .trim(),
+                condition: readCondition(job.if),
                 calls: typeof job.uses === 'string' ? job.uses : null,
                 ...readSteps(job.steps),
                 dispatches: readDispatches(job.steps),
@@ -188,7 +206,7 @@ export function parseWorkflow(file: string, source: string): WorkflowEntry {
 }
 
 export function parseCompositeAction(path: string, source: string): ActionEntry {
-    const document: unknown = parse(source);
+    const document = parseFile(path, source);
     const action = isMapping(document) ? document : {};
     const runs = isMapping(action.runs) ? action.runs : {};
 

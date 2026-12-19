@@ -97,6 +97,10 @@ const stem = (file: string): string => file.replace(/\.ya?ml$/, '');
 
 const nodeId = (text: string): string => text.replaceAll(/[^A-Za-z0-9]/g, '_');
 
+/** Text for a Mermaid label: a quote, an angle bracket or a backtick read from a workflow file cannot end the label or add markup. */
+const labelText = (text: string): string =>
+    text.replaceAll('"', '#quot;').replaceAll('<', '#lt;').replaceAll('>', '#gt;').replaceAll('`', '#96;');
+
 /** The workflows of the same repository a workflow calls. */
 const callees = (workflow: WorkflowEntry | undefined): string[] => [
     ...new Set(
@@ -115,6 +119,11 @@ const CONDITION_LIMIT = 300;
 /** A job condition on one line; one too long to read points at the workflow file instead. */
 function describeCondition(condition: string): string {
     const oneLine = condition.replace(/\s+/g, ' ');
+
+    if (oneLine.includes('`')) {
+        // A backtick would end the code span early.
+        return 'a condition with a backtick, see the workflow file';
+    }
 
     return oneLine.length > CONDITION_LIMIT
         ? `a condition of ${oneLine.length} characters, see the workflow file`
@@ -196,9 +205,9 @@ export function styleDiagram(diagram: string): string {
     ].join('\n');
 }
 
-const fence = (lines: string[]): string[] => [
+const fence = (lines: string[], direction: 'LR' | 'TD' = 'LR'): string[] => [
     '```mermaid',
-    'flowchart LR',
+    `flowchart ${direction}`,
     ...lines,
     '```',
     '',
@@ -212,7 +221,7 @@ function renderEvent(notes: Notes, title: string, event: string, workflows: Work
 
     const prefix = nodeId(title);
     const groupOf = (workflow: WorkflowEntry): string => notes.workflows[workflow.file]?.group ?? UNGROUPED;
-    const lines = [`    ${prefix}_event(["${event}"])`];
+    const lines = [`    ${prefix}_event(["${labelText(event)}"])`];
 
     for (const group of [...notes.groups, UNGROUPED]) {
         const members = workflows.filter((workflow) => groupOf(workflow) === group);
@@ -220,7 +229,7 @@ function renderEvent(notes: Notes, title: string, event: string, workflows: Work
             continue;
         }
 
-        lines.push(`    subgraph ${prefix}_${nodeId(group)}["${group}"]`, '        direction TB');
+        lines.push(`    subgraph ${prefix}_${nodeId(group)}["${labelText(group)}"]`, '        direction TB');
         for (const workflow of members) {
             const marks = [
                 workflow.file in notes.requiredChecks ? `required: ${notes.requiredChecks[workflow.file]}` : '',
@@ -228,7 +237,9 @@ function renderEvent(notes: Notes, title: string, event: string, workflows: Work
                 event.startsWith('Push') && workflow.pushBranches.length > 0 ? workflow.pushBranches.join(', ') : '',
             ].filter((mark) => mark !== '');
 
-            lines.push(`        ${prefix}_${nodeId(workflow.file)}["${[stem(workflow.file), ...marks].join('<br>')}"]`);
+            lines.push(
+                `        ${prefix}_${nodeId(workflow.file)}["${[stem(workflow.file), ...marks].map(labelText).join('<br>')}"]`,
+            );
         }
         lines.push('    end', `    ${prefix}_event --> ${prefix}_${nodeId(group)}`);
     }
@@ -242,7 +253,7 @@ function callEdges(byFile: Map<string, WorkflowEntry>, parentId: string, file: s
         .sort()
         .flatMap((callee) => {
             const id = `${parentId}_${nodeId(callee)}`;
-            const edge = `    ${parentId} --> ${id}["${stem(callee)}"]`;
+            const edge = `    ${parentId} --> ${id}["${labelText(stem(callee))}"]`;
 
             return path.includes(callee) ? [edge] : [edge, ...callEdges(byFile, id, callee, [...path, callee])];
         });
@@ -261,7 +272,7 @@ function renderCallTrees(inventory: Inventory, title: string, intro: string, roo
         const rootId = `${nodeId(title)}_${nodeId(root.file)}`;
         const starts = root.triggers.filter((trigger) => trigger !== 'workflow_call').join(', ');
 
-        lines.push(`    ${rootId}_event(["${starts}"]) --> ${rootId}["${stem(root.file)}"]`);
+        lines.push(`    ${rootId}_event(["${labelText(starts)}"]) --> ${rootId}["${labelText(stem(root.file))}"]`);
         lines.push(...callEdges(byFile, rootId, root.file));
     }
 
@@ -282,9 +293,9 @@ function renderDispatched(inventory: Inventory, notes: Notes): string[] {
     for (const [file, sources] of Object.entries(notes.dispatchedBy ?? {})) {
         const id = `Dispatched_${nodeId(file)}`;
 
-        lines.push(`    ${id}["${stem(file)}"]`);
+        lines.push(`    ${id}["${labelText(stem(file))}"]`);
         for (const source of sources) {
-            lines.push(`    Dispatched_from_${nodeId(source)}[["${source.replace(': ', '<br>')}"]] -.-> ${id}`);
+            lines.push(`    Dispatched_from_${nodeId(source)}[["${labelText(source).replace(': ', '<br>')}"]] -.-> ${id}`);
         }
         lines.push(...callEdges(byFile, id, file));
     }
@@ -319,13 +330,15 @@ function renderDownstream(inventory: Inventory, notes: Notes): string[] {
         const check = notes.requiredChecks[workflow.file];
 
         lines.push(
-            `    ${id}["${[stem(workflow.file), starts.join(', '), ...(check === undefined ? [] : [`required: ${check}`])].join('<br>')}"]`,
+            `    ${id}["${[stem(workflow.file), starts.join(', '), ...(check === undefined ? [] : [`required: ${check}`])].map(labelText).join('<br>')}"]`,
         );
         for (const caller of callers(workflow.file)) {
-            lines.push(`    Downstream_caller_${nodeId(caller)}["${stem(caller)}"] --> ${id}`);
+            lines.push(`    Downstream_caller_${nodeId(caller)}["${labelText(stem(caller))}"] --> ${id}`);
         }
         for (const { repository, workflow: target } of dispatches) {
-            lines.push(`    ${id} -.-> Downstream_${nodeId(repository)}_${nodeId(target)}[["${repository}<br>${target}"]]`);
+            lines.push(
+                `    ${id} -.-> Downstream_${nodeId(repository)}_${nodeId(target)}[["${labelText(repository)}<br>${labelText(target)}"]]`,
+            );
         }
     }
 
@@ -472,7 +485,7 @@ export function renderActors(inventory: Inventory, notes: Notes): string[] {
         return started === 0
             ? []
             : [
-                  `    Actors_${nodeId(actor)}(["${actor}"]) -- "${started} ${started === 1 ? 'workflow' : 'workflows'}" --> Actors_pipeline`,
+                  `    Actors_${nodeId(actor)}(["${labelText(actor)}"]) -- "${started} ${started === 1 ? 'workflow' : 'workflows'}" --> Actors_pipeline`,
               ];
     });
     const sources = Object.values(notes.dispatchedBy ?? {}).map((jobs) => new Set(jobs.map((job) => job.split(':')[0])));
@@ -480,7 +493,7 @@ export function renderActors(inventory: Inventory, notes: Notes): string[] {
         const started = sources.filter((names) => names.has(upstream)).length;
 
         lines.push(
-            `    Actors_from_${nodeId(upstream)}[["${upstream}"]] -. "starts ${started} ${started === 1 ? 'workflow' : 'workflows'}" .-> Actors_pipeline`,
+            `    Actors_from_${nodeId(upstream)}[["${labelText(upstream)}"]] -. "starts ${started} ${started === 1 ? 'workflow' : 'workflows'}" .-> Actors_pipeline`,
         );
     }
     if (lines.length === 0) {
@@ -499,7 +512,9 @@ export function renderActors(inventory: Inventory, notes: Notes): string[] {
         lines.push(`    Actors_pipeline --> Actors_checks["${checks} required checks<br>decide the merge"]`);
     }
     for (const repository of repositories) {
-        lines.push(`    Actors_pipeline -. "starts and waits" .-> Actors_${nodeId(repository)}[["${repository}"]]`);
+        lines.push(
+            `    Actors_pipeline -. "starts and waits" .-> Actors_${nodeId(repository)}[["${labelText(repository)}"]]`,
+        );
     }
 
     return [
@@ -526,8 +541,8 @@ export function renderShortcuts(inventory: Inventory, notes: Notes): string[] {
         }
 
         lines.push(
-            `    Shortcuts_${id}(["${start}"])`,
-            `    subgraph Shortcuts_${id}_box["${title}"]`,
+            `    Shortcuts_${id}(["${labelText(start)}"])`,
+            `    subgraph Shortcuts_${id}_box["${labelText(title)}"]`,
             '        direction TB',
         );
         members.forEach((member, index) => lines.push(`        Shortcuts_${id}_${index}["${member}"]`));
@@ -543,7 +558,8 @@ export function renderShortcuts(inventory: Inventory, notes: Notes): string[] {
                 .map((workflow) => ({ workflow, skipped: workflow.jobs.filter((job) => skippedOn(job).includes(output)) }))
                 .filter(({ skipped }) => skipped.length > 0)
                 .map(
-                    ({ workflow, skipped }) => `${stem(workflow.file)}<br>${skipped.length} of ${workflow.jobs.length} jobs`,
+                    ({ workflow, skipped }) =>
+                        `${labelText(stem(workflow.file))}<br>${skipped.length} of ${workflow.jobs.length} jobs`,
                 ),
         );
     }
@@ -552,7 +568,10 @@ export function renderShortcuts(inventory: Inventory, notes: Notes): string[] {
         workflows
             .map((workflow) => ({ workflow, events: workflow.pathFilters.filter((filter) => pick(filter).length > 0) }))
             .filter(({ events }) => events.length > 0)
-            .map(({ workflow, events }) => `${stem(workflow.file)}<br>${events.map((filter) => filter.event).join(', ')}`);
+            .map(
+                ({ workflow, events }) =>
+                    `${labelText(stem(workflow.file))}<br>${labelText(events.map((filter) => filter.event).join(', '))}`,
+            );
 
     box(
         'paths',
@@ -685,15 +704,15 @@ export function renderJobGraph(workflow: WorkflowEntry): string[] {
     const prefix = nodeId(workflow.file);
     const node = (id: string): string => `${prefix}_${nodeId(id)}`;
     const ids = workflow.jobs.map((job) => job.id);
-    const lines = [`    ${prefix}_event(["${workflow.triggers.join(', ') || 'no trigger'}"])`];
+    const lines = [`    ${prefix}_event(["${labelText(workflow.triggers.join(', ') || 'no trigger')}"])`];
 
     for (const job of workflow.jobs) {
-        const called = job.calls === null ? '' : `<br>calls ${job.calls.split('/').pop()?.split('@')[0] ?? ''}`;
+        const called = job.calls === null ? '' : `<br>calls ${labelText(job.calls.split('/').pop()?.split('@')[0] ?? '')}`;
         // A dotted arrow leads to a job that only runs under a condition.
         const arrow = job.condition === null ? '-->' : '-.->';
         const before = job.needs.filter((need) => ids.includes(need));
 
-        lines.push(`    ${node(job.id)}["${job.id}${called}"]`);
+        lines.push(`    ${node(job.id)}["${labelText(job.id)}${called}"]`);
         lines.push(
             ...(before.length === 0 ? [`${prefix}_event`] : before.map(node)).map(
                 (from) => `    ${from} ${arrow} ${node(job.id)}`,
@@ -908,13 +927,11 @@ const isDigest = (ref: string): boolean => /^sha256:[0-9a-f]{64}$/.test(ref);
 
 const isPinned = (ref: string): boolean => isCommitHash(ref) || isDigest(ref);
 
-const flowDiagram = (flow: string[]): string[] => [
-    '```mermaid',
-    'flowchart TD',
-    ...flow.map((line) => `    ${line}`),
-    '```',
-    '',
-];
+const flowDiagram = (flow: string[]): string[] =>
+    fence(
+        flow.map((line) => `    ${line}`),
+        'TD',
+    );
 
 export function renderActionsPage(inventory: Inventory, notes: Notes): string {
     const uses = collectActionUses(inventory);
@@ -1065,7 +1082,7 @@ const escapeHtml = (text: string): string =>
 function inlineHtml(text: string): string {
     // Code spans are set aside first, bold text may contain one.
     const codes: string[] = [];
-    const prose = text.replace(/`([^`]*)`/g, (_, code: string) => `\u0000${codes.push(code) - 1}\u0000`);
+    const prose = text.replace(/`([^`]*)`/g, (_, span: string) => `\u0000${codes.push(span) - 1}\u0000`);
 
     return (
         escapeHtml(prose)

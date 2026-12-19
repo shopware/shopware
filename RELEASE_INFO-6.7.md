@@ -825,6 +825,15 @@ Recalculating such an order fills it with the id of the order delivery, or of th
 Orders in the Admin API and the Store API carry `isTest`, which marks a test order.
 A write through the Admin API or the Sync API that contains it fails with `400` and `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`, in both directions.
 
+### Test sessions in the Admin API and the Store API
+
+`POST /api/_action/test-session/{salesChannelId}` issues a test session token for a sales channel with a checkout, and for a Storefront also a start URL for each of its domains.
+It needs the `order:create:test` privilege.
+Headless frontends send the token in the `sw-test-session` header on Store API requests, so the orders they place are test orders.
+An invalid or expired token fails the request with `401` and the error code `CHECKOUT__TEST_SESSION_TOKEN_INVALID`; fetch a new token when it expires.
+The cart `hash` covers the test session, so an order posted with the hash of a cart loaded in the other mode fails with `409` and `CHECKOUT__CART_HASH_MISMATCH`.
+The Store API schema declares the `sw-test-session` header on every operation.
+
 ### Admin API and Store API schemas mark computed and runtime fields as `readOnly`
 
 The OpenAPI schema of the Admin API now marks fields that the DAL computes or fills at runtime as `readOnly`, for example `product.variation`, the prices of order line items and `media.fileHash`.
@@ -1560,6 +1569,11 @@ The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the 
 
 The update adds the column `is_test` and the index `idx.order.is_test` to the `order` table.
 InnoDB builds the index online, but on shops with millions of orders the migration can take longer than usual.
+
+### Lifetime of test session tokens
+
+`shopware.checkout.test_session_token_ttl` sets how long a token can start test sessions, as an ISO 8601 duration, `PT15M` by default.
+A forwarded token starts test sessions until it expires, so keep it short.
 
 # 6.7.17.1
 

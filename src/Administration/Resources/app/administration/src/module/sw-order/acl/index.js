@@ -12,6 +12,10 @@ Shopware.Service('privileges')
                 privileges: ['order:create:discount'],
                 dependencies: [],
             },
+            create_test_orders: {
+                privileges: ['order:create:test'],
+                dependencies: [],
+            },
         },
     })
     .addPrivilegeMappingEntry({

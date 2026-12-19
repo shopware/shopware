@@ -206,6 +206,16 @@ class StoreApiGenerator implements ApiDefinitionGeneratorInterface
                 ],
                 'description' => 'Set to `session` to resolve the context from the storefront session cookie instead of a context token. Mutually exclusive with `sw-context-token`: sending both fails with HTTP 400 and `FRAMEWORK__ROUTING_SESSION_CONTEXT_NOT_RESOLVABLE`, as does a session that cannot be resumed.',
             ]),
+            new Parameter([
+                'parameter' => 'swTestSession',
+                'name' => 'sw-test-session',
+                'in' => 'header',
+                'required' => false,
+                'schema' => [
+                    'type' => 'string',
+                ],
+                'description' => 'Test session token, issued by `POST /api/_action/test-session/{salesChannelId}` of the Admin API. While it is valid, orders placed with it are test orders (`order.isTest`). An invalid, expired or foreign token fails the request with HTTP 401 and `CHECKOUT__TEST_SESSION_TOKEN_INVALID`.',
+            ]),
         ];
     }
 
@@ -473,6 +483,8 @@ class StoreApiGenerator implements ApiDefinitionGeneratorInterface
         // a DELETE only confirms removal and returns no localised payload
         $this->injectHeaderParameter($specs, 'swLanguageId', 'sw-language-id', skipDelete: true);
         $this->injectHeaderParameter($specs, 'swContextSource', 'sw-context-source', skipDelete: false);
+        // every request resolves a context, and a test session decides about the orders it places
+        $this->injectHeaderParameter($specs, 'swTestSession', 'sw-test-session', skipDelete: false);
     }
 
     /**

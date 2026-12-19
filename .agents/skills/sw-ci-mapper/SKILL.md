@@ -148,11 +148,6 @@ Map each of them as a target of its own, they are private, so the boundaries bel
    A diagram that fails to draw does not parse: fix the notes until none fails.
    Look at the largest images, a diagram that drew can still be unreadable.
 
-7. **Compare the targets.**
-   Build one table with a row per workflow and a column per target: runs, present without runs, or absent.
-   List the differences in jobs for workflows that exist on several targets.
-   The script does not render this page yet, write it by hand from the snapshots.
-
 ## Which branches are mapped
 
 The inventory covers 3 majors at most: the major in flight and the 2 latest released ones.
@@ -267,7 +262,6 @@ Publish yourself only when the user asks for it and the session can write to Con
    Keep the sub-pages of an overview page in alphabetical order.
    Confluence puts a new page last, so move it to its place after creating it.
    There is no page per repository: the order keeps the targets of one repository together.
-   The comparison page sits directly under the parent page.
    The title of a page is the first line of its Markdown file, which comes from `title` in the notes: write it as `<owner>/<repository>, <branch>`.
    The script adds `: Overview`, `: Audit results`, `: Workflows`, `: Jobs` and `: Actions`.
    A sub-page repeats the title of its target because Confluence allows a title only once per space.
@@ -329,6 +323,6 @@ Publish yourself only when the user asks for it and the session can write to Con
 - A private repository is mapped only with the access of the person running the skill.
   When their own `gh` and `git` credentials cannot read it, skip that target and say so.
   Never use another token, a cached copy, or someone else's snapshot to fill the gap.
-- Everything derived from a private repository stays private: its inventory, snapshot, diagrams and comparison.
+- Everything derived from a private repository stays private: its inventory, snapshot and diagrams.
   Write those files outside any checkout of the public repository, so they cannot be committed by accident.
   Keep them out of the public repository's issues, pull requests and comments, and out of the examples in this skill.

@@ -631,6 +631,7 @@ Extensions that keep their own order statistics should skip orders with `isTest`
 Documents of test orders take their numbers from `Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator::generate()` instead of a document number range.
 Document renderers of plugins have to call it themselves when `$order->isTest()` is true; otherwise they still draw from the number range.
 Mails whose template data has a test order under the key `order` get the subject prefix `[TEST] `.
+The new flow rule `orderIsTest` (`Shopware\Core\Content\Flow\Rule\OrderIsTestRule`) matches orders by their `isTest` flag.
 `Shopware\Core\Checkout\Document\Service\DocumentGenerator` passes that number to the renderers as `documentNumber` in the operation config, so renderers of plugins that take a given `documentNumber` need no change.
 Code that calls a document renderer without the `DocumentGenerator` still draws from the number range.
 

@@ -20,4 +20,10 @@ final class CheckoutTestMode
      * because neither the HTTP cache key nor the cache cookie contains it.
      */
     final public const STATE = 'test-mode';
+
+    /**
+     * Key of the boolean `true` that app payloads with a sales channel context and the app storefront token carry,
+     * only while the context has the {@see self::STATE} state. It is absent otherwise.
+     */
+    final public const APP_SIGNAL = 'testMode';
 }

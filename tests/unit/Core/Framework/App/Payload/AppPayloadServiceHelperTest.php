@@ -3,26 +3,32 @@
 namespace Shopware\Tests\Unit\Core\Framework\App\Payload;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
+use Shopware\Core\Framework\App\Checkout\Payload\AppCheckoutGatewayPayload;
 use Shopware\Core\Framework\App\Hmac\Guzzle\AuthMiddleware;
 use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
 use Shopware\Core\Framework\App\Payload\Source;
 use Shopware\Core\Framework\App\Payload\SourcedPayloadInterface;
+use Shopware\Core\Framework\App\Payment\Payload\Struct\ValidatePayload;
 use Shopware\Core\Framework\App\ShopId\ShopId;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\App\TaxProvider\Payload\TaxProviderPayload;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\Gateway\Context\Command\Struct\ContextGatewayPayloadStruct;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Serializer\StructNormalizer;
 use Shopware\Core\Framework\Test\Store\StaticInAppPurchaseFactory;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\TaxProvider\TaxProviderDefinition;
+use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Serializer\Encoder\JsonEncoder;
@@ -106,6 +112,56 @@ class AppPayloadServiceHelperTest extends TestCase
         $array = $appPayloadServiceHelper->encode($payload);
 
         static::assertSame(['source' => $source, 'cart' => $cart, 'context' => []], $array);
+    }
+
+    /**
+     * @param \Closure(SalesChannelContext): SourcedPayloadInterface $payloadFactory
+     */
+    #[DataProvider('payloadsWithASalesChannelContext')]
+    public function testEncodeMarksTheSalesChannelContextOfATestCheckout(\Closure $payloadFactory, string $contextKey): void
+    {
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $salesChannelContext->addState(CheckoutTestMode::STATE);
+
+        $array = $this->createEncodingHelper()->encode($payloadFactory($salesChannelContext));
+
+        static::assertIsArray($array[$contextKey]);
+        static::assertTrue($array[$contextKey]['testMode']);
+    }
+
+    /**
+     * @param \Closure(SalesChannelContext): SourcedPayloadInterface $payloadFactory
+     */
+    #[DataProvider('payloadsWithASalesChannelContext')]
+    public function testEncodeLeavesTheTestModeKeyOutOfALiveCheckout(\Closure $payloadFactory, string $contextKey): void
+    {
+        $array = $this->createEncodingHelper()->encode($payloadFactory(Generator::generateSalesChannelContext()));
+
+        static::assertIsArray($array[$contextKey]);
+        static::assertArrayNotHasKey('testMode', $array[$contextKey]);
+    }
+
+    public static function payloadsWithASalesChannelContext(): \Generator
+    {
+        yield 'payment validation' => [
+            static fn (SalesChannelContext $context): SourcedPayloadInterface => new ValidatePayload(new Cart('cart'), [], $context),
+            'salesChannelContext',
+        ];
+
+        yield 'checkout gateway' => [
+            static fn (SalesChannelContext $context): SourcedPayloadInterface => new AppCheckoutGatewayPayload($context, new Cart('cart')),
+            'salesChannelContext',
+        ];
+
+        yield 'context gateway' => [
+            static fn (SalesChannelContext $context): SourcedPayloadInterface => new ContextGatewayPayloadStruct(new Cart('cart'), $context),
+            'salesChannelContext',
+        ];
+
+        yield 'tax provider' => [
+            static fn (SalesChannelContext $context): SourcedPayloadInterface => new TaxProviderPayload(new Cart('cart'), $context),
+            'context',
+        ];
     }
 
     public function testCreateRequestOptionsWithNoParams(): void
@@ -295,6 +351,18 @@ class AppPayloadServiceHelperTest extends TestCase
 
         static::assertArrayNotHasKey(AuthMiddleware::SHOPWARE_CONTEXT_LANGUAGE, $result->headers);
         static::assertArrayNotHasKey(AuthMiddleware::SHOPWARE_USER_LANGUAGE, $result->headers);
+    }
+
+    private function createEncodingHelper(): AppPayloadServiceHelper
+    {
+        return new AppPayloadServiceHelper(
+            static::createStub(DefinitionInstanceRegistry::class),
+            static::createStub(JsonEntityEncoder::class),
+            static::createStub(ShopIdProvider::class),
+            StaticInAppPurchaseFactory::createWithFeatures(),
+            'https://shopware.com',
+            new MockClock(),
+        );
     }
 
     private function createHelper(MockClock $clock): AppPayloadServiceHelper

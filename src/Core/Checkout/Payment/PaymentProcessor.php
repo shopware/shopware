@@ -16,6 +16,7 @@ use Shopware\Core\Checkout\Payment\Cart\Token\PaymentTokenGenerator;
 use Shopware\Core\Checkout\Payment\Cart\Token\PaymentTokenLifecycle;
 use Shopware\Core\Checkout\Payment\Cart\Token\TokenFactoryInterfaceV2;
 use Shopware\Core\Checkout\Payment\Cart\Token\TokenStruct;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -80,6 +81,10 @@ class PaymentProcessor
         }
         $returnUrl = $this->getReturnUrl($encodedToken);
 
+        // a payment after the order runs in the request's context, so the order decides whether it pays a test order
+        $hadTestState = $salesChannelContext->hasState(CheckoutTestMode::STATE);
+        $this->applyTestState($salesChannelContext, $transaction->getOrder()?->isTest() ?? $hadTestState);
+
         try {
             $paymentHandler = $this->paymentHandlerRegistry->getPaymentMethodHandler($transaction->getPaymentMethodId());
             if (!$paymentHandler) {
@@ -106,6 +111,8 @@ class PaymentProcessor
 
             throw $e;
         } finally {
+            $this->applyTestState($salesChannelContext, $hadTestState);
+
             // has been nulled, if response is RedirectResponse, therefore we have a finalize step
             if ($encodedToken) {
                 if (($token ?? null) instanceof PaymentToken && $token->jti !== null) {
@@ -201,6 +208,7 @@ class PaymentProcessor
         $criteria = (new Criteria())
             ->addFilter(new EqualsFilter('orderId', $orderId))
             ->addFilter(new EqualsFilter('order.orderCustomer.customerId', $salesChannelContext->getCustomer()?->getId()))
+            ->addAssociation('order')
             ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING));
 
         $transactions = $this->orderTransactionRepository->search($criteria, $salesChannelContext->getContext())->getEntities();
@@ -210,6 +218,17 @@ class PaymentProcessor
         }
 
         return $transactions->filterByProperty('stateId', $initialStateId)->first();
+    }
+
+    private function applyTestState(SalesChannelContext $salesChannelContext, bool $isTest): void
+    {
+        if ($isTest) {
+            $salesChannelContext->addState(CheckoutTestMode::STATE);
+
+            return;
+        }
+
+        $salesChannelContext->removeState(CheckoutTestMode::STATE);
     }
 
     private function getOldToken(OrderTransactionEntity $transaction, ?string $finishUrl, ?string $errorUrl, SalesChannelContext $salesChannelContext): string

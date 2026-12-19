@@ -14,6 +14,7 @@ use Shopware\Core\Checkout\Cart\Transaction\Struct\Transaction;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStateHandler;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\Payment\Cart\AbstractPaymentTransactionStructFactory;
 use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\AbstractPaymentHandler;
 use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\PaymentHandlerRegistry;
@@ -25,6 +26,9 @@ use Shopware\Core\Checkout\Payment\Cart\Token\TokenFactoryInterfaceV2;
 use Shopware\Core\Checkout\Payment\Cart\Token\TokenStruct;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Checkout\Payment\PaymentProcessor;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
+use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
@@ -237,6 +241,80 @@ class PaymentProcessorTest extends TestCase
         );
 
         static::assertNull($response);
+    }
+
+    public function testPayRunsTheHandlerOfATestOrderInTestModeAndRestoresTheRequestContext(): void
+    {
+        $this->orderTransactionRepository->addSearch(function (Criteria $criteria): OrderTransactionCollection {
+            static::assertTrue($criteria->hasAssociation('order'), 'the order decides about test mode, so it has to be loaded');
+
+            return new OrderTransactionCollection([$this->createTransactionOfOrder(isTest: true)]);
+        });
+
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $statesSeenByTheHandler = [];
+
+        $processor = $this->createProcessor(
+            tokenGenerator: $this->createTokenGenerator(),
+            paymentHandlerRegistry: $this->createRegistryWithHandler(static function (Request $request, PaymentTransactionStruct $struct, Context $context) use (&$statesSeenByTheHandler): null {
+                $statesSeenByTheHandler = $context->getStates();
+
+                return null;
+            }),
+        );
+
+        $processor->pay('order-id', new Request(), $salesChannelContext);
+
+        static::assertContains(CheckoutTestMode::STATE, $statesSeenByTheHandler);
+        static::assertFalse($salesChannelContext->hasState(CheckoutTestMode::STATE), 'the request context leaves test mode again');
+    }
+
+    public function testPayRunsTheHandlerOfALiveOrderOutsideTestModeEvenInATestSession(): void
+    {
+        $this->orderTransactionRepository->addSearch(new OrderTransactionCollection([$this->createTransactionOfOrder(isTest: false)]));
+
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $salesChannelContext->addState(CheckoutTestMode::STATE);
+        $statesSeenByTheHandler = [];
+
+        $processor = $this->createProcessor(
+            tokenGenerator: $this->createTokenGenerator(),
+            paymentHandlerRegistry: $this->createRegistryWithHandler(static function (Request $request, PaymentTransactionStruct $struct, Context $context) use (&$statesSeenByTheHandler): null {
+                $statesSeenByTheHandler = $context->getStates();
+
+                return null;
+            }),
+        );
+
+        $processor->pay('order-id', new Request(), $salesChannelContext);
+
+        static::assertNotContains(CheckoutTestMode::STATE, $statesSeenByTheHandler);
+        static::assertTrue($salesChannelContext->hasState(CheckoutTestMode::STATE), 'the test session keeps its state');
+    }
+
+    public function testPayFailsTheTransactionOfATestOrderInTestMode(): void
+    {
+        $this->orderTransactionRepository->addSearch(new OrderTransactionCollection([$this->createTransactionOfOrder(isTest: true)]));
+
+        $salesChannelContext = Generator::generateSalesChannelContext();
+        $stateHandler = $this->createMock(OrderTransactionStateHandler::class);
+        $stateHandler
+            ->expects($this->once())
+            ->method('fail')
+            ->with('order-transaction-id', static::callback(static fn (Context $context): bool => $context->hasState(CheckoutTestMode::STATE)));
+
+        $processor = $this->createProcessor(
+            tokenGenerator: $this->createTokenGenerator(),
+            paymentHandlerRegistry: $this->createRegistryWithHandler(static function (): never {
+                throw PaymentException::asyncProcessInterrupted('order-transaction-id', 'provider error');
+            }),
+            stateHandler: $stateHandler,
+        );
+
+        $response = $processor->pay('order-id', new Request(), $salesChannelContext, errorUrl: 'error-url');
+
+        static::assertNotNull($response);
+        static::assertFalse($salesChannelContext->hasState(CheckoutTestMode::STATE));
     }
 
     /**
@@ -1113,6 +1191,47 @@ class PaymentProcessorTest extends TestCase
             $requestDataBag,
             $salesChannelContext,
         );
+    }
+
+    private function createTransactionOfOrder(bool $isTest): OrderTransactionEntity
+    {
+        $order = new OrderEntity();
+        $order->setId('order-id');
+        $order->setIsTest($isTest);
+
+        $orderTransaction = new OrderTransactionEntity();
+        $orderTransaction->setId('order-transaction-id');
+        $orderTransaction->setPaymentMethodId('payment-method-id');
+        $orderTransaction->setStateId(self::INITIAL_STATE_ID);
+        $orderTransaction->setOrder($order);
+
+        return $orderTransaction;
+    }
+
+    private function createTokenGenerator(): PaymentTokenGenerator
+    {
+        $tokenGenerator = static::createStub(PaymentTokenGenerator::class);
+        $tokenGenerator
+            ->method('encode')
+            ->willReturnCallback(static function (PaymentToken $token): string {
+                $token->jti = 'token-id';
+                $token->exp = new \DateTimeImmutable();
+
+                return 'token';
+            });
+
+        return $tokenGenerator;
+    }
+
+    private function createRegistryWithHandler(\Closure $pay): PaymentHandlerRegistry
+    {
+        $handler = static::createStub(AbstractPaymentHandler::class);
+        $handler->method('pay')->willReturnCallback($pay);
+
+        $paymentHandlerRegistry = static::createStub(PaymentHandlerRegistry::class);
+        $paymentHandlerRegistry->method('getPaymentMethodHandler')->willReturn($handler);
+
+        return $paymentHandlerRegistry;
     }
 
     private function createProcessor(

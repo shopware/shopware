@@ -31,6 +31,16 @@ class PluginExceptionTest extends TestCase
         static::assertSame(['name' => 'MyPlugin'], $exception->getParameters());
     }
 
+    public function testCannotDeleteInvalidPath(): void
+    {
+        $exception = PluginException::cannotDeleteInvalidPath('MyPlugin');
+
+        static::assertSame(PluginException::CANNOT_DELETE_INVALID_PATH, $exception->getErrorCode());
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame('Plugin MyPlugin has an invalid path and cannot be deleted', $exception->getMessage());
+        static::assertSame(['name' => 'MyPlugin'], $exception->getParameters());
+    }
+
     public function testCannotExtractNoSuchFile(): void
     {
         $exception = PluginException::cannotExtractNoSuchFile('/some/file/that/does/not/exist.zip');

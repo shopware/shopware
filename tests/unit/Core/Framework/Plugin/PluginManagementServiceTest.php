@@ -6,6 +6,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Context;
@@ -219,6 +220,70 @@ class PluginManagementServiceTest extends TestCase
         $plugin = new PluginEntity();
         $plugin->setManagedByComposer(true);
         $plugin->setPath('custom/plugins//test');
+        $plugin->setName('Test');
+
+        $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
+    }
+
+    #[DataProvider('invalidPluginPathProvider')]
+    public function testDeleteRejectsInvalidPath(?string $path): void
+    {
+        $fs = $this->createMock(Filesystem::class);
+        $fs->expects($this->never())->method('remove');
+
+        $pluginManagementService = new PluginManagementService(
+            '/var/www/shopware',
+            static::createStub(PluginZipDetector::class),
+            static::createStub(ExtensionExtractor::class),
+            static::createStub(PluginService::class),
+            $fs,
+            static::createStub(CacheClearer::class),
+            new Client(['handler' => new MockHandler()]),
+            static::createStub(EventDispatcherInterface::class)
+        );
+
+        $plugin = new PluginEntity();
+        $plugin->setManagedByComposer(false);
+        if ($path !== null) {
+            $plugin->setPath($path);
+        }
+        $plugin->setName('Test');
+
+        $this->expectExceptionObject(PluginException::cannotDeleteInvalidPath('Test'));
+        $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());
+    }
+
+    public static function invalidPluginPathProvider(): \Generator
+    {
+        yield 'null path' => [null];
+        yield 'empty path' => [''];
+        yield 'whitespace-only path' => ['   '];
+        yield 'current directory resolving to project root' => ['.'];
+        yield 'slash resolving to project root' => ['/'];
+        yield 'traversal outside project directory' => ['../outside'];
+    }
+
+    public function testDeleteRemovesOnlyIntendedPluginDirectory(): void
+    {
+        $fs = $this->createMock(Filesystem::class);
+        $fs->expects($this->once())
+            ->method('remove')
+            ->with('/var/www/shopware/custom/plugins/Test');
+
+        $pluginManagementService = new PluginManagementService(
+            '/var/www/shopware',
+            static::createStub(PluginZipDetector::class),
+            static::createStub(ExtensionExtractor::class),
+            static::createStub(PluginService::class),
+            $fs,
+            static::createStub(CacheClearer::class),
+            new Client(['handler' => new MockHandler()]),
+            static::createStub(EventDispatcherInterface::class)
+        );
+
+        $plugin = new PluginEntity();
+        $plugin->setManagedByComposer(false);
+        $plugin->setPath('custom/plugins/Test');
         $plugin->setName('Test');
 
         $pluginManagementService->deletePlugin($plugin, Context::createDefaultContext());

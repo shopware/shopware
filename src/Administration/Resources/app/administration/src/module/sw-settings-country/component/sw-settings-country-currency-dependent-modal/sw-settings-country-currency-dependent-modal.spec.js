@@ -71,7 +71,6 @@ async function createWrapper(privileges = [], isBasedItem = true, menuOptions = 
                 `,
                     },
                     'sw-context-menu-item': true,
-                    'sw-radio-field': true,
                     'mt-number-field': true,
                     'sw-settings-country-currency-hamburger-menu': true,
                 },
@@ -138,25 +137,30 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-depe
         expect(contextMenuDelete.attributes().disabled).toBeFalsy();
     });
 
-    it('should be enabled the base currency radio button', async () => {
-        const wrapper = await createWrapper(['country.editor'], false);
-        await flushPromises();
-        const radioButton = wrapper.find('sw-radio-field-stub');
-        expect(radioButton.attributes().value).toBeTruthy();
-    });
-
-    it('should be change amount for based currency', async () => {
+    it('should check the base currency radio button', async () => {
         const wrapper = await createWrapper(['country.editor']);
         await flushPromises();
-        const radioButton = wrapper.find('sw-radio-field-stub');
-        expect(radioButton.attributes().disabled).toBeFalsy();
+        const radioButton = wrapper.get('.sw-settings-country-currency-dependent-modal__base-currency input');
+        expect(radioButton.element.checked).toBe(true);
+        expect(radioButton.element.disabled).toBe(false);
     });
 
-    it('should not be change amount for dependent currency', async () => {
-        const wrapper = await createWrapper(['country.editor'].false);
+    it('should make a dependent currency the base currency', async () => {
+        const wrapper = await createWrapper(['country.editor'], false);
         await flushPromises();
-        const radioButton = wrapper.find('sw-radio-field-stub');
-        expect(radioButton.attributes().disabled).toBeTruthy();
+        const radioButton = wrapper.get('.sw-settings-country-currency-dependent-modal__base-currency input');
+        expect(radioButton.element.checked).toBe(false);
+
+        await radioButton.setChecked();
+
+        expect(wrapper.props('currencyDependsValue')[0].enabled).toBe(true);
+    });
+
+    it('should not change the base currency without edit permission', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+        const radioButton = wrapper.get('.sw-settings-country-currency-dependent-modal__base-currency input');
+        expect(radioButton.element.disabled).toBe(true);
     });
 
     it('should be show buttons at the modal footer', async () => {

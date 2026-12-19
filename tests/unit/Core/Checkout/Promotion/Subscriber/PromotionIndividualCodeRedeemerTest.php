@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Promotion\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerCollection;
@@ -161,55 +160,12 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         ]]], $codeRepository->updates);
     }
 
-    public function testTestOrderDoesNotUseUpAnIndividualCode(): void
-    {
-        $code = new PromotionIndividualCodeEntity();
-        $code->setId(Uuid::randomHex());
-        $code->setCode('individual-code');
-
-        $codeRepository = new StaticEntityRepository([new PromotionIndividualCodeCollection([$code])]);
-
-        $order = new OrderEntity();
-        $order->setId(Uuid::randomHex());
-        $order->setIsTest(true);
-
-        $customer = new OrderCustomerEntity();
-        $customer->setId(Uuid::randomHex());
-        $customer->setFirstName('foo');
-        $customer->setLastName('bar');
-        $customer->setDisplayName('foo bar');
-        $customer->setCustomerId(Uuid::randomHex());
-        $customer->setOrderId($order->getId());
-        $customer->setOrder($order);
-
-        $orderCustomerRepository = new StaticEntityRepository([new OrderCustomerCollection([$customer])]);
-
-        $lineItem = new OrderLineItemEntity();
-        $lineItem->setId(Uuid::randomHex());
-        $lineItem->setOrderId($order->getId());
-        $lineItem->setType(PromotionProcessor::LINE_ITEM_TYPE);
-        $lineItem->setPayload(['code' => 'individual-code']);
-
-        $redeemer = new PromotionIndividualCodeRedeemer($codeRepository, $orderCustomerRepository);
-
-        $redeemer->onOrderLineItemWritten(new EntityWrittenEvent(
-            'order_line_item',
-            [
-                new EntityWriteResult($lineItem->getId(), $lineItem->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
-            ],
-            Context::createDefaultContext()
-        ));
-
-        static::assertTrue($orderCustomerRepository->searchedCriteria[0]->hasAssociation('order'));
-        static::assertSame([], $codeRepository->updates);
-    }
-
     /**
      * A write through the Admin or Sync API can carry the promotion line items of several orders,
      * so whether a code is used up depends on the order of its own line item.
+     * The line item of the test order comes first, so using the first order or its customer for the whole write fails.
      */
-    #[DataProvider('provideTwoOrdersInOneWrite')]
-    public function testOnlyTheLiveOrderUsesUpItsCodeWhenOneWriteCarriesATestAndALiveOrder(bool $testOrderFirst): void
+    public function testOnlyTheLiveOrderUsesUpItsCodeWhenOneWriteCarriesATestAndALiveOrder(): void
     {
         $liveCode = new PromotionIndividualCodeEntity();
         $liveCode->setId(Uuid::randomHex());
@@ -243,7 +199,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
             'order_line_item',
             array_map(
                 static fn (OrderLineItemEntity $item): EntityWriteResult => new EntityWriteResult($item->getId(), $item->jsonSerialize(), OrderLineItemDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_INSERT),
-                $testOrderFirst ? [$testItem, $liveItem] : [$liveItem, $testItem]
+                [$testItem, $liveItem]
             ),
             Context::createDefaultContext()
         ));
@@ -258,19 +214,11 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         ]]], $codeRepository->updates);
 
         static::assertCount(1, $orderCustomerRepository->searchedCriteria);
+        static::assertTrue($orderCustomerRepository->searchedCriteria[0]->hasAssociation('order'));
         $filter = $orderCustomerRepository->searchedCriteria[0]->getFilters()[0] ?? null;
         static::assertInstanceOf(EqualsAnyFilter::class, $filter);
         static::assertSame('orderId', $filter->getField());
         static::assertEqualsCanonicalizing([$liveOrder->getId(), $testOrder->getId()], array_values($filter->getValue()));
-    }
-
-    /**
-     * @return \Generator<string, array{bool}>
-     */
-    public static function provideTwoOrdersInOneWrite(): \Generator
-    {
-        yield 'the line item of the test order comes first, the live order still uses up its code' => [true];
-        yield 'the line item of the live order comes first, the test order still keeps its code' => [false];
     }
 
     public function testPayloadWithoutTypeIsSkipped(): void

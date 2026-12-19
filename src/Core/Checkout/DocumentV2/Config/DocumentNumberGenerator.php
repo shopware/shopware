@@ -4,6 +4,7 @@ namespace Shopware\Core\Checkout\DocumentV2\Config;
 
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
@@ -12,6 +13,7 @@ use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInt
  * Generates the shared document number for one logical document.
  *
  * All persisted output formats of the same generation request reuse this number.
+ * Documents of test orders get theirs from the order number and claim nothing from a number range.
  *
  * @internal
  */
@@ -22,6 +24,7 @@ final readonly class DocumentNumberGenerator
 
     public function __construct(
         private NumberRangeValueGeneratorInterface $numberRangeValueGenerator,
+        private TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator,
     ) {
     }
 
@@ -31,6 +34,10 @@ final readonly class DocumentNumberGenerator
         Context $context,
         bool $preview = false,
     ): string {
+        if ($order->isTest()) {
+            return $this->testOrderDocumentNumberGenerator->generate($order, $context);
+        }
+
         $type = self::NUMBER_RANGE_DOCUMENT_TYPE_PREFIX . $generationRequest->documentType;
 
         return $this->numberRangeValueGenerator->getValue(

@@ -102,7 +102,7 @@ elasticsearch:
                     type: custom
                     tokenizer: whitespace
                     char_filter: [ 'sw_decimal_normalize', 'sw_unit_glue' ]
-                    filter: [ 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter' ]
+                    filter: [ 'sw_short_part_keyword_marker', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter' ]
             filter:
                 sw_ngram_filter:
                     type: ngram
@@ -117,6 +117,10 @@ elasticsearch:
                     split_on_case_change: true
                     generate_word_parts: true
                     split_on_numerics: true
+                    ignore_keywords: true
+                sw_short_part_keyword_marker:
+                    type: keyword_marker
+                    keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9](?![0-9])|[0-9][a-z](?![a-z]))[a-z0-9]*'
                 sw_length_min:
                     type: length
                     min: 2
@@ -202,7 +206,7 @@ elasticsearch:
                 type: custom
                 tokenizer: whitespace
                 char_filter: ['sw_unit_glue']
-                filter: ['sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
+                filter: ['sw_short_part_keyword_marker', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
             sw_ngram_analyzer:
                 type: custom
                 tokenizer: whitespace
@@ -220,7 +224,7 @@ elasticsearch:
                 type: custom
                 tokenizer: whitespace
                 char_filter: ['sw_unit_glue']
-                filter: ['sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_english_stop_filter', 'sw_unique_filter']
+                filter: ['sw_english_stop_filter', 'sw_short_part_keyword_marker', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
             sw_german_analyzer:
                 type: custom
                 tokenizer: whitespace
@@ -234,7 +238,7 @@ elasticsearch:
                 type: custom
                 tokenizer: whitespace
                 char_filter: ['sw_decimal_normalize', 'sw_unit_glue']
-                filter: ['sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_german_stop_filter', 'sw_unique_filter']
+                filter: ['sw_german_stop_filter', 'sw_short_part_keyword_marker', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
         filter:
             sw_ngram_filter:
                 type: ngram
@@ -249,6 +253,10 @@ elasticsearch:
                 split_on_case_change: true
                 generate_word_parts: true
                 split_on_numerics: true
+                ignore_keywords: true
+            sw_short_part_keyword_marker:
+                type: keyword_marker
+                keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9](?![0-9])|[0-9][a-z](?![a-z]))[a-z0-9]*'
             sw_length_min:
                 type: length
                 min: 2
@@ -273,9 +281,11 @@ elasticsearch:
             sw_english_stop_filter:
                 type: 'stop'
                 stopwords: '_english_'
+                ignore_case: true
             sw_german_stop_filter:
                 type: 'stop'
                 stopwords: '_german_'
+                ignore_case: true
     language_analyzer_mapping:
         en: sw_english_analyzer
         de: sw_german_analyzer

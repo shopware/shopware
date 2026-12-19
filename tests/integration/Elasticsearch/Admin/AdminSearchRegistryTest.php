@@ -121,7 +121,7 @@ class AdminSearchRegistryTest extends TestCase
                                 'type' => 'custom',
                                 'tokenizer' => 'whitespace',
                                 'char_filter' => ['sw_decimal_normalize', 'sw_unit_glue'],
-                                'filter' => ['sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter'],
+                                'filter' => ['sw_short_part_keyword_marker', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter'],
                             ],
                         ],
                         'filter' => [
@@ -139,6 +139,11 @@ class AdminSearchRegistryTest extends TestCase
                                 'split_on_case_change' => true,
                                 'generate_word_parts' => true,
                                 'split_on_numerics' => true,
+                                'ignore_keywords' => true,
+                            ],
+                            'sw_short_part_keyword_marker' => [
+                                'type' => 'keyword_marker',
+                                'keywords_pattern' => '(?i)[a-z0-9]*(?:[a-z][0-9](?![0-9])|[0-9][a-z](?![a-z]))[a-z0-9]*',
                             ],
                             'sw_length_min' => [
                                 'type' => 'length',

@@ -20,6 +20,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Elasticsearch\ElasticsearchException;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\AbstractElasticsearchSearchHydrator;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntitySearcher;
+use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchTokenizer;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 
 /**
@@ -234,7 +235,7 @@ class AdminSearcher
         $prefixTerm = mb_strtolower($lastPart);
 
         $search->addQuery(
-            new MatchQuery('completion', $term, ['boost' => SearchRanking::HIGH_SEARCH_RANKING]),
+            new MatchQuery('completion', ElasticsearchTokenizer::stripPunctuationAroundWords($term), ['boost' => SearchRanking::HIGH_SEARCH_RANKING]),
             BoolQuery::SHOULD
         );
         $search->addQuery(

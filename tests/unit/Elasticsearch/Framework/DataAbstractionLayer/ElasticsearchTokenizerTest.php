@@ -26,6 +26,23 @@ class ElasticsearchTokenizerTest extends TestCase
         static::assertSame($expected, $tokenizer->tokenize($term, $minLength));
     }
 
+    #[DataProvider('punctuationAroundWordsCases')]
+    public function testStripPunctuationAroundWords(string $term, string $expected): void
+    {
+        static::assertSame($expected, ElasticsearchTokenizer::stripPunctuationAroundWords($term));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function punctuationAroundWordsCases(): iterable
+    {
+        yield 'punctuation and brackets around words' => ['LG G6, (OLED) 83-inch!', 'LG G6 OLED 83-inch'];
+        yield 'quotes and backslash around words' => ['"rot" \shirt', 'rot shirt'];
+        yield 'symbols around words stay' => ['5€ C# 100% s9+', '5€ C# 100% s9+'];
+        yield 'punctuation inside a word stays' => ['3,3mm g6/g7 ab(12)cd', '3,3mm g6/g7 ab(12)cd'];
+    }
+
     /**
      * @return iterable<string, array{string, ?int, list<string>}>
      */

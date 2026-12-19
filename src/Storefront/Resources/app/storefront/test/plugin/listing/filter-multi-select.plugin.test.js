@@ -131,7 +131,7 @@ describe('FilterMultiSelect tests', () => {
     test('should render correct counter depending on current selection', () => {
         document.body.innerHTML = `
             <div class="filter-multi-select filter-multi-select-manufacturer filter-panel-item dropdown" role="listitem" data-filter-multi-select="true">
-                <button class="filter-panel-item-toggle btn" aria-expanded="false" aria-label="Filter by manufacturer" data-bs-toggle="dropdown" data-boundary="viewport" data-bs-offset="0,8" aria-haspopup="true">
+                <button class="filter-panel-item-toggle btn" aria-expanded="false" aria-label="Filter by manufacturer" data-bs-toggle="dropdown" data-bs-boundary="viewport" data-bs-offset="0,8" aria-haspopup="true">
                     Manufacturer <span class="filter-multi-select-count"></span>
                 </button>
     

@@ -356,7 +356,7 @@
                                                     {% block page_account_delete_account_confirm_modal_header_close_button %}
                                                         <button
                                                             type="button"
-                                                            class="btn-close close"
+                                                            class="btn-close"
                                                             data-bs-dismiss="modal"
                                                             aria-label="{{ 'global.default.close'|trans|striptags }}">
                                                         </button>
@@ -379,7 +379,7 @@
                                                             {% endblock %}
 
                                                             {% block page_account_delete_account_confirm_button %}
-                                                                <div class="text-right">
+                                                                <div class="text-end">
                                                                     <button class="btn btn-outline-danger" type="submit">
                                                                         {{ 'account.profileDeleteButton'|trans|sw_sanitize }}
                                                                     </button>

@@ -974,7 +974,7 @@ This will render the `aria-label` on the filter toggle button. When focusing the
 +    aria-label="Filter by manufacturer"
     aria-expanded="false"
     data-bs-toggle="dropdown"
-    data-boundary="viewport"
+    data-bs-boundary="viewport"
     aria-haspopup="true">
     Manufacturer
 </button>    

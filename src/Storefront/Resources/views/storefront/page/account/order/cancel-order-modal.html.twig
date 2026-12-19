@@ -9,7 +9,7 @@
 
     <div class="modal fade"
          id="{{ modalId }}"
-         data-backdrop="static"
+         data-bs-backdrop="static"
          tabindex="-1"
          role="dialog"
          aria-modal="true"
@@ -26,7 +26,7 @@
                                 {% endblock %}
 
                                 {% block page_checkout_aside_cancel_order_modal_header_close_button %}
-                                    <button class="btn-close close"
+                                    <button class="btn-close"
                                             type="button"
                                             data-bs-dismiss="modal"
                                             aria-label="{{ 'global.default.close'|trans|striptags }}">

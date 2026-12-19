@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import type { Notes } from './ci-inventory-pages.ts';
 import {
     collectInventory,
     compareInventories,
     parseCompositeAction,
     parseWorkflow,
     readVersionLabels,
+    renderConfluenceParts,
+    renderOutputFiles,
     type Inventory,
 } from './ci-inventory.ts';
 
@@ -236,4 +240,83 @@ test('collectInventory accepts a checkout without composite actions', () => {
         ['only.yml'],
     );
     assert.deepEqual(inventory.actions, []);
+});
+
+test('parseWorkflow keeps a condition that YAML reads as a boolean', () => {
+    const workflow = parseWorkflow('off.yml', 'on: push\njobs:\n  off:\n    if: false\n    runs-on: ubuntu-24.04\n');
+
+    assert.equal(workflow.jobs[0].condition, 'false');
+});
+
+const FIXTURE_CHECKOUT = fileURLToPath(new URL('./fixtures/ci-inventory/checkout', import.meta.url));
+
+const fixtureNotes: Notes = {
+    target: 'fixture',
+    title: 'acme/fixture, trunk',
+    commit: 'abc1234',
+    date: '2026-12-19',
+    staleAfterDays: 90,
+    groups: ['Tests'],
+    workflows: {
+        'a-lint.yaml': { group: 'Tests', purpose: 'Lints.' },
+        'b-tests.yml': { group: 'Tests', purpose: 'Runs the tests.' },
+    },
+    jobs: { 'a-lint.yaml#lint': 'Lints.', 'b-tests.yml#unit': 'Runs the tests.' },
+    flows: { 'b-tests.yml#unit': ['green{"Tests green?"} -->|yes| done["Done"]'] },
+    sharedJobs: {},
+    requiredChecks: {},
+    labelOptIn: [],
+    history: [],
+};
+
+test('renderOutputFiles writes the five pages, the snapshot, the drawing style and one file per diagram in page order', () => {
+    const files = renderOutputFiles(collectInventory(FIXTURE_CHECKOUT), fixtureNotes);
+
+    assert.deepEqual(Object.keys(files).sort(), [
+        'diagrams/fixture-1.mmd',
+        'diagrams/fixture-2.mmd',
+        'diagrams/fixture-3.mmd',
+        'diagrams/fixture-jobs-1.mmd',
+        'diagrams/mermaid.json',
+        'fixture-actions.md',
+        'fixture-audit.md',
+        'fixture-jobs.md',
+        'fixture-workflows.md',
+        'fixture.json',
+        'fixture.md',
+    ]);
+    assert.ok(files['diagrams/fixture-jobs-1.mmd'].includes('Tests green?'));
+    assert.deepEqual(JSON.parse(files['fixture.json']), collectInventory(FIXTURE_CHECKOUT));
+});
+
+test('renderConfluenceParts shows each diagram as its uploaded image at half the width it was drawn at', () => {
+    const page = '# Jobs\n\n```mermaid\nflowchart TD\n    a --> b\n```\n';
+    const png = Buffer.alloc(24);
+    png.writeUInt32BE(400, 16);
+
+    const parts = renderConfluenceParts('jobs', page, '42', { 'jobs-1.png': 'file-1' }, () => png);
+
+    assert.equal(parts.length, 1);
+    assert.equal(parts[0].after, null);
+    assert.ok(parts[0].html.includes("data-width='200'"));
+    assert.ok(parts[0].html.includes("data-id='file-1' data-collection='contentId-42'"));
+});
+
+test('renderConfluenceParts refuses a page whose diagram has no uploaded image', () => {
+    const page = '# Jobs\n\n```mermaid\nflowchart TD\n    a --> b\n```\n';
+
+    assert.throws(() => renderConfluenceParts('jobs', page, '42', {}, () => Buffer.alloc(24)), {
+        message: 'No uploaded file for jobs-1.png.',
+    });
+});
+
+test('the json mode prints the inventory of the checkout, and an unknown mode fails', () => {
+    const script = fileURLToPath(new URL('./ci-inventory.ts', import.meta.url));
+    const json = spawnSync(process.execPath, [script, FIXTURE_CHECKOUT, 'json'], { encoding: 'utf8' });
+    const unknown = spawnSync(process.execPath, [script, FIXTURE_CHECKOUT, 'draw'], { encoding: 'utf8' });
+
+    assert.equal(json.status, 0);
+    assert.deepEqual(JSON.parse(json.stdout), collectInventory(FIXTURE_CHECKOUT));
+    assert.equal(unknown.status, 1);
+    assert.ok(unknown.stderr.includes('Unknown mode "draw", expected one of: json, compare, pages, confluence'));
 });

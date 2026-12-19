@@ -341,19 +341,20 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
     /**
      * @private
      *
-     * Bulk-adding media must append each image after the product's own existing media, so the position is
+     * Bulk-adding media or documents must append each item after the product's own existing ones, so the position is
      * computed per product as the highest existing position + 1, instead of sharing a single value across all
      * selected products. Using the highest existing position (not the count) keeps it collision-free even when
      * a product's positions are non-contiguous, e.g. images at positions 1 and 3 get the new image at 4.
      */
     _getOneToManyRecordDecorator(change, existAssociations) {
-        if (change.referenceEntity !== 'product_media' || change.type !== 'add') {
+        if (!['product_media', 'product_document'].includes(change.referenceEntity) || change.type !== 'add') {
             return null;
         }
 
         const nextPositionByEntity = {};
         this.entityIds.forEach((entityId) => {
-            nextPositionByEntity[entityId] = this._maxMediaPosition(existAssociations, change.referenceKey, entityId) + 1;
+            nextPositionByEntity[entityId] =
+                this._maxAssociationPosition(existAssociations, change.referenceKey, entityId) + 1;
         });
 
         return (record, entityId) => {
@@ -365,10 +366,10 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
     /**
      * @private
      *
-     * Highest media position currently stored for a product, derived from the prefetched associations.
-     * Returns -1 when the product has no media yet, so the first appended image starts at position 0.
+     * Highest media or document position currently stored for a product, derived from the prefetched associations.
+     * Returns -1 when the product has no media or documents yet, so the first appended one starts at position 0.
      */
-    _maxMediaPosition(existAssociations, referenceKey, entityId) {
+    _maxAssociationPosition(existAssociations, referenceKey, entityId) {
         let maxPosition = -1;
 
         Object.values(existAssociations).forEach((associations) => {
@@ -386,6 +387,251 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
         });
 
         return maxPosition;
+    }
+
+    /**
+     * @private
+     *
+     * Overwrite and clear can also reach variants that removed the document inheritance.
+     * The variant data is fetched before the parents' change is built, so a failed fetch drops the whole change
+     * instead of applying it to the parents only.
+     * Copies are matched by name in the admin's current language, like the sync writes them, so the page only
+     * sends overwrite and add in the default language. Clear in another language only touches that language,
+     * unless it restores the inheritance.
+     */
+    async _handleAssociationChange(fieldDefinition, change, isOneToOne = false) {
+        if (fieldDefinition.entity !== 'product_document') {
+            await super._handleAssociationChange(fieldDefinition, change, isOneToOne);
+            return;
+        }
+
+        if (change.type === 'clear' && change.onlyCurrentLanguage) {
+            await this._clearDocumentTranslations(Shopware.Context.api.languageId);
+            return;
+        }
+
+        if (!change.includeVariantCopies || !['overwrite', 'clear'].includes(change.type)) {
+            await super._handleAssociationChange(fieldDefinition, change, isOneToOne);
+            return;
+        }
+
+        // The save sends the selection in chunks, so the variants selected in other chunks are excluded too.
+        const selectedIds = change.selectedIds ?? this.entityIds;
+        const variants = await this._fetchVariantsWithDocuments(selectedIds);
+        const parentDocuments = await this._fetchParentDocuments(variants);
+        await super._handleAssociationChange(fieldDefinition, change, isOneToOne);
+        this._handleVariantDocumentCopies(change, parentDocuments, variants);
+    }
+
+    /**
+     * @private
+     *
+     * Clear in another language removes only that language's name and file of the documents,
+     * so they show the ones of the language they fall back to. The documents themselves stay.
+     * Documents whose name and file in that language are already empty are left out.
+     * The change is queued once every page is read, so a failed read leaves the documents untouched.
+     */
+    async _clearDocumentTranslations(languageId) {
+        const documents = await this._fetchDocumentTranslations(languageId);
+        const cleared = documents
+            .filter(({ translations }) => translations.some(({ title, mediaId }) => title !== null || mediaId !== null))
+            .map(({ id }) => ({ id, title: null, mediaId: null }));
+
+        // An empty list would still reach the sync API, which rejects it.
+        if (cleared.length) {
+            this.groupedPayload.upsert.product_document ??= {};
+            (this.groupedPayload.upsert.product_document.translations ??= []).push(...cleared);
+        }
+    }
+
+    /**
+     * @private
+     *
+     * Loads every page of the edited products' documents that have a name or file in the given language,
+     * with only that language's values.
+     */
+    async _fetchDocumentTranslations(languageId, page = 1, documents = []) {
+        const criteria = new Criteria(page, 500);
+        criteria.addFilter(Criteria.equalsAny('productId', this.entityIds));
+        criteria.addFilter(Criteria.equals('translations.languageId', languageId));
+        criteria.getAssociation('translations').addFilter(Criteria.equals('languageId', languageId));
+        criteria.addIncludes({
+            product_document: ['id', 'translations'],
+            product_document_translation: ['title', 'mediaId'],
+        });
+
+        const result = await this.repositoryFactory.create('product_document').search(criteria);
+        documents.push(...result);
+
+        if (result.total > documents.length) {
+            return this._fetchDocumentTranslations(languageId, page + 1, documents);
+        }
+
+        return documents;
+    }
+
+    /**
+     * @private
+     *
+     * Whether variants of the given products hold copies of their parent's documents,
+     * which is when the variant option of the documents card makes a difference.
+     * Stops at the first page of variant documents that holds a copy.
+     */
+    async hasVariantDocumentCopies(productIds, page = 1, loaded = 0) {
+        const documents = await this._searchVariantDocuments(productIds, productIds, page);
+        const variants = this._groupDocumentsByVariant(documents);
+        const parentDocuments = await this._fetchParentDocuments(variants);
+
+        if (variants.some((variant) => this._findDocumentCopies(variant, parentDocuments).length > 0)) {
+            return true;
+        }
+
+        if (documents.total > loaded + documents.length) {
+            return this.hasVariantDocumentCopies(productIds, page + 1, loaded + documents.length);
+        }
+
+        return false;
+    }
+
+    /**
+     * @private
+     *
+     * The documents of the given variants' parents, grouped by parent, with only the values copies are matched by.
+     * Variants without own documents are already left out, so most selections need no request here.
+     */
+    async _fetchParentDocuments(variants, page = 1, parentDocuments = {}, loaded = 0) {
+        const parentIds = [...new Set(variants.map(({ parentId }) => parentId))];
+        if (!parentIds.length) {
+            return parentDocuments;
+        }
+
+        const criteria = new Criteria(page, 500);
+        criteria.addFilter(Criteria.equalsAny('productId', parentIds));
+        criteria.addFields('productId', 'mediaId', 'title');
+
+        const result = await this.repositoryFactory.create('product_document').search(criteria);
+        result.forEach((document) => {
+            (parentDocuments[document.productId] ??= []).push(document);
+        });
+
+        if (result.total > loaded + result.length) {
+            return this._fetchParentDocuments(variants, page + 1, parentDocuments, loaded + result.length);
+        }
+
+        return parentDocuments;
+    }
+
+    /**
+     * @private
+     *
+     * Loads every page of the variants' own documents, grouped by variant.
+     */
+    async _fetchVariantsWithDocuments(selectedIds, page = 1, documents = []) {
+        const result = await this._searchVariantDocuments(this.entityIds, selectedIds, page);
+        documents.push(...result);
+
+        if (result.total > documents.length) {
+            return this._fetchVariantsWithDocuments(selectedIds, page + 1, documents);
+        }
+
+        return this._groupDocumentsByVariant(documents);
+    }
+
+    /**
+     * @private
+     *
+     * One page of the own documents of the variants a bulk edit of their parents can reach:
+     * - children of the given parents,
+     * - that are not selected themselves, as those are handled like any other edited product.
+     * Inheriting variants hold no rows, so they are left out by themselves.
+     */
+    _searchVariantDocuments(parentIds, selectedIds, page) {
+        const criteria = new Criteria(page, 500);
+        criteria.addFilter(Criteria.equalsAny('product.parentId', parentIds));
+        criteria.addFilter(Criteria.not('AND', [Criteria.equalsAny('productId', selectedIds)]));
+        criteria.addFields('productId', 'mediaId', 'title', 'position', 'product.parentId');
+
+        return this.repositoryFactory.create('product_document').search(criteria);
+    }
+
+    /**
+     * @private
+     *
+     * Groups the variants' documents into one entry per variant, with its id, parent and documents.
+     */
+    _groupDocumentsByVariant(documents) {
+        const variants = new Map();
+        documents.forEach((document) => {
+            if (!variants.has(document.productId)) {
+                variants.set(document.productId, {
+                    id: document.productId,
+                    parentId: document.product.parentId,
+                    documents: [],
+                });
+            }
+
+            variants.get(document.productId).documents.push(document);
+        });
+
+        return [...variants.values()];
+    }
+
+    /**
+     * @private
+     *
+     * A variant's copies of its parent's documents: the documents with the same file and name.
+     */
+    _findDocumentCopies(variant, parentDocuments) {
+        const documentKey = ({ mediaId, title }) => `${mediaId}.${title}`;
+        const parentKeys = new Set((parentDocuments[variant.parentId] ?? []).map(documentKey));
+
+        return variant.documents.filter((document) => parentKeys.has(documentKey(document)));
+    }
+
+    /**
+     * @private
+     *
+     * Handles the variants' copies of their parent's documents (same file and name).
+     * Clear removes them. Overwrite keeps the copies whose file is still in the new list and updates their name,
+     * removes the others and adds the new files after the documents the variant keeps.
+     * Documents only the variant has stay as they are, even when the new list holds the same file under
+     * another name: the variant chose that name, and its file is not added a second time.
+     */
+    _handleVariantDocumentCopies(change, parentDocuments, variants) {
+        const newDocuments = change.type === 'overwrite' ? change.value : [];
+        const newTitleByMediaId = new Map(newDocuments.map(({ mediaId, title }) => [mediaId, title]));
+
+        variants.forEach((variant) => {
+            const copies = this._findDocumentCopies(variant, parentDocuments);
+            if (!copies.length) {
+                return;
+            }
+
+            // A copy whose file is gone from the new list is removed, one whose file stays is renamed if needed.
+            const removed = copies.filter(({ mediaId }) => !newTitleByMediaId.has(mediaId));
+            const renamed = copies.filter(
+                ({ mediaId, title }) => newTitleByMediaId.has(mediaId) && newTitleByMediaId.get(mediaId) !== title,
+            );
+
+            // The new files the variant does not have yet go after the documents it keeps.
+            const kept = variant.documents.filter((document) => !removed.includes(document));
+            const added = newDocuments.filter(({ mediaId }) => !kept.some((document) => document.mediaId === mediaId));
+            let position = Math.max(-1, ...kept.map((document) => document.position ?? 0)) + 1;
+
+            const key = `variant.${variant.id}`;
+            const upserts = [
+                ...renamed.map(({ id, mediaId }) => ({ id, title: newTitleByMediaId.get(mediaId) })),
+                ...added.map(({ mediaId, title }) => ({ productId: variant.id, mediaId, title, position: position++ })),
+            ];
+
+            if (removed.length) {
+                this.groupedPayload.delete.product_document[key] = removed.map(({ id }) => ({ id }));
+            }
+
+            if (upserts.length) {
+                this.groupedPayload.upsert.product_document[key] = upserts;
+            }
+        });
     }
 }
 

@@ -20,11 +20,13 @@ slots
   sw-bulk-edit-modal-cancel  {}  block=sw_bulk_edit_product_content_advanced_prices_modal_footer
 
 data
+  applyDocumentsToVariantCopies: any
   bulkEditProduct: any
   bulkEditSelected: any
   currency: any
   customFieldSets: any
   displayAdvancePricesModal: any
+  hasVariantDocumentCopies: any
   isComponentMounted: any
   isDisabledListPrice: any  [deprecated tag:v6.8.0]
   isDisabledRegulationPrice: any  [deprecated tag:v6.8.0]
@@ -35,6 +37,7 @@ data
   parentProductFrozen: any
   preferenceUnits: any
   processStatus: any
+  productsWithDocumentsCount: any
   rules: any
   taxRate: any
   weightUnit: any
@@ -42,6 +45,7 @@ data
 computed
   advancedPricesFormFields: any
   assignmentFormFields: any
+  canReachVariantDocumentCopies: any  [private]
   currencyRepository: any
   currentLocale: any  [private]
   customFieldSetCriteria: any  [deprecated tag:v6.8.0]
@@ -49,12 +53,16 @@ computed
   defaultCurrency: any
   defaultPrice: any
   deliverabilityFormFields: any
+  documentsFormFields: any  [private]
   essentialCharacteristicsFormFields: any
   generalFormFields: any
   guaranteeFormFields: any
+  hasBlankDocumentTitle: any  [private]
   hasPreferenceUnitsChanged: any
   hasSelectedChanges: any
   isChild: any
+  isDocumentsListDisabled: any  [private]
+  isSystemDefaultLanguage: any  [private]
   labellingFormFields: any
   measuresPackagingFields: any
   mediaFormFields: any
@@ -65,6 +73,7 @@ computed
   product: any
   productCriteria: any
   productRepository: any
+  productsWithDocumentsCriteria: any  [private]
   propertyFormFields: any
   restrictedFields: any
   ruleCriteria: any
@@ -95,6 +104,7 @@ methods
   loadCustomFieldSets(): Promise<any>
   loadDefaultCurrency(): Promise<any>
   loadPreferenceUnits(): Promise<any>
+  loadProductsWithDocumentsCount(): Promise<any>  [private]
   loadRules(): Promise<any>
   loadTaxes(): Promise<any>
   onChangeLanguage(languageId: any): any
@@ -110,13 +120,16 @@ methods
   processListPrice(): any
   processRegulationPrice(): any
   productTaxRate(): any
+  reloadDocumentsInDefaultLanguage(): Promise<any>  [private]
   savePreferenceUnits(): any
   setBulkEditProductValue(): any
   setDefaultBooleanProductValues(): any
+  setDocumentsChangeTypeByLanguage(): any  [private]
   setProductAssociation(entityName: any, parentProduct?: any = null): any
   setProductPrice(price: any): any
   setProductSearchKeywords(): any
   setRouteMetaModule(): any
+  transformDocumentsChange(change: any): any  [private]
   transformVariantVisibilityChange(change: any): any
 
 blocks
@@ -131,6 +144,8 @@ blocks
         sw_bulk_edit_product_content_assignments
       sw_bulk_edit_product_content_deliverability_card
         sw_bulk_edit_product_content_deliverability
+      sw_bulk_edit_product_content_documents_card
+        sw_bulk_edit_product_content_documents
       sw_bulk_edit_product_content_essential_card
       sw_bulk_edit_product_content_gereral_information_card  [after v-if]
         sw_bulk_edit_product_content_gereral_information
@@ -174,6 +189,9 @@ position-ids
   sw-bulk-edit-product-deliverability  card  host=mt-card  block=sw_bulk_edit_product_content_deliverability_card
   sw-bulk-edit-product-deliverability__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_deliverability_card
   sw-bulk-edit-product-deliverability__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_deliverability_card
+  sw-bulk-edit-product-documents  card  host=mt-card  block=sw_bulk_edit_product_content_documents_card
+  sw-bulk-edit-product-documents__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_documents_card
+  sw-bulk-edit-product-documents__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_documents_card
   sw-bulk-edit-product-essential  card  host=mt-card  block=sw_bulk_edit_product_content_essential_card
   sw-bulk-edit-product-essential__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_essential_card
   sw-bulk-edit-product-essential__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_product_content_essential_card

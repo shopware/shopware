@@ -169,6 +169,15 @@ keys
   sw-bulk-edit.product.deliverability.restockTime.placeholderRestockTime
   sw-bulk-edit.product.deliverability.stock.changeLabel
   sw-bulk-edit.product.deliverability.stock.placeholderStock
+  sw-bulk-edit.product.documents.bannerClear
+  sw-bulk-edit.product.documents.bannerClearLanguage
+  sw-bulk-edit.product.documents.bannerClearVariants
+  sw-bulk-edit.product.documents.bannerOverwrite  {count}  plural/2
+  sw-bulk-edit.product.documents.cardTitle
+  sw-bulk-edit.product.documents.changeLabel
+  sw-bulk-edit.product.documents.changeSubLabel  {total, withDocuments}  plural/2
+  sw-bulk-edit.product.documents.hintAdd
+  sw-bulk-edit.product.documents.hintOverwrite
   sw-bulk-edit.product.featureSets.cardTitle
   sw-bulk-edit.product.featureSets.changeLabel
   sw-bulk-edit.product.featureSets.placeholder

@@ -11,7 +11,7 @@ Merchants want to run through their checkout without producing real orders.
 Self-hosted shops have no way to do that today.
 Every test run reduces stock, shows up in the dashboard and, once an invoice is generated, burns a real invoice number.
 
-The SaaS platform (Rufus) has had test orders for years, built around the platform's shop status:
+The SaaS platform has had test orders for years, built around the platform's shop status:
 
 * While the shop is not live, every order is a test order.
 * In a live shop, an admin gets a one-week JWT in a cookie on the canonical domain.
@@ -38,28 +38,29 @@ It reads a `test-mode` state on the sales channel context, and so do payment han
 Cached pages and their ESI fragments must not depend on it, because neither the HTTP cache key nor the cache cookie contains it.
 It writes `isTest` only for a test order: write protection is checked on the key, not the value, so a live order carries no key and its writers stay untouched.
 Every writer of converted data that carries the key writes in the system scope, as the order persister and the recalculation already do.
-Cart calculation does not read it: a test checkout runs exactly like the live one, otherwise it tests nothing.
+Cart processors and rules do not read it: a test checkout runs exactly like the live one, otherwise it tests nothing.
 Should a test-only cart behaviour ever be needed, it is a checkout permission granted next to the state, not a check on the state.
 There are two ways to get the state:
 
 * **Test session in a live shop.** An admin action issues a signed token, bound to one sales channel, and for a storefront a start URL per domain.
   The token is reusable until it expires; its lifetime is the config parameter `shopware.checkout.test_session_token_ttl`, an ISO 8601 duration, 15 minutes by default.
   The Administration posts the token to the storefront route in a form, like the customer imitation does, so the token never ends up in a URL, the browser history or access logs.
-  The route verifies the token, marks the visitor's storefront session with the sales channel's ID, sets a plain marker cookie for the bar, and redirects home.
-  The session is the carrier, not the sales channel context, so the mark never travels with a customer account: login migrates the session and keeps the mark, a customer's logout removes it and tells the visitor, "end test mode" removes it.
+  The route verifies the token, marks the visitor's storefront session with the sales channel's ID and redirects home.
+  The session is the carrier, not the sales channel context, so the mark never travels with a customer account: login migrates the session and keeps the mark, a customer's logout removes it and tells the visitor, "End test session" removes it.
   Logout has to remove it explicitly, because the storefront logout keeps the session's attributes and clearing the site data on logout is opt-in.
   A guest's logout keeps it: with `core.cart.logoutGuestAfterCheckout` the finish page logs every guest out, and a tester placing several guest orders would otherwise have to start a new test session after each one.
   No iframe, no third-party cookie, works on custom domains.
   Headless frontends send the token in a `sw-test-session` header on every request, so their test session lasts as long as the token and the frontend fetches a new one when it expires.
   An invalid or expired header token fails the request instead of being ignored, so a headless checkout never silently turns into a live order.
   For the same reason the cart hash covers the test session: a confirm page rendered before the test session started or ended, for example in another tab, fails with a hash mismatch instead of placing the order in the other mode.
-* **Admin order creation.** The create order screen gets a "test order" toggle that the proxy order route turns into the state, after checking the permission itself.
+* **Admin order creation.** The create order screen gets a "Test order" toggle that the proxy order route turns into the state, after checking the permission itself.
   No route name sniffing.
 
 Both need a dedicated ACL permission.
 A listener on context creation turns the session mark of the same sales channel or the header token into the state once per request.
 Assembling a context for an existing order sets the state from `order.isTest`, adding it for a test order and removing a caller's state for a live one, so recalculation, admin edits and payment finalization see the order's mode and the converter keeps writing the flag consistently.
-A payment that starts after the order, for example a retry from the customer account, runs in the request's context, so the payment processor aligns the state with the transaction's order while the handler runs.
+A payment that starts after the order, for example a retry from the customer account, runs in the request's context, so the payment processor aligns the state with the transaction's order while the handler's `pay()` runs.
+Recurring payments and refunds keep the caller's context.
 
 Apps decide about the payment environment before the order exists, for example when they render a payment button.
 Every sales channel context that core serializes for an app, in the payment validation, the checkout gateway, the context gateway and the tax provider payloads, carries `testMode: true` while the state is set, and the token for app storefront requests carries the same claim.
@@ -69,7 +70,7 @@ These signals describe the visitor's session, so they decide only until the orde
 The HTTP cache never sees the test session.
 Nothing about it is part of the cache key or the cache cookie, because cached pages do not depend on it.
 Checkout, account and finish are not cached anyway.
-The "test mode" bar on cached pages is rendered client-side from a plain, session-scoped marker cookie that the exchange route sets next to the session.
+The test session bar on cached pages is rendered client-side from a plain, session-scoped marker cookie.
 The server session can expire before the browser session ends, so every uncached storefront response sets or clears the marker to match the session; cached responses never carry the cookie.
 
 What a test order changes, all keyed on `order.isTest`:
@@ -79,7 +80,7 @@ What a test order changes, all keyed on `order.isTest`:
 * **Documents.** Allowed, because merchants need to test them.
   The number is derived from the order number, `TEST-{orderNumber}`, with a suffix when the order gets another document, of any type: `TEST-{orderNumber}-2`, `-3` and so on.
   Counting across types also keeps the numbers unique for renderers that take their number from another type's renderer, such as the embedded e-invoices.
-  An order number that already starts with `TEST-`, like the ones Rufus gave its test orders, is used as it is.
+  An order number that already starts with `TEST-`, like the ones the SaaS platform gave its test orders, is used as it is.
   Document number ranges stay untouched and the unique index on number and type still holds.
   Core prints no other marker; the number is the hint.
 * **Stock.** Stock and sales counters are not touched.
@@ -91,16 +92,18 @@ What a test order changes, all keyed on `order.isTest`:
   Plugin handlers reach it through the transaction's order, apps through the order in the payment payload, and before the order exists through the state and the app signal described above.
   Each provider decides what sandbox means for it.
   The PayPal plugin uses its configured sandbox credentials.
-* **Flows and mails.** A new rule "order is a test order".
+* **Flows and mails.** A new rule "Test order".
   Default flows stay as they are, so test mails go out and merchants can test them.
   Mails of a test order get a `[TEST]` prefix in the subject, also with customized templates, and templates can read the flag.
 * **Admin.** A badge in the order list, shown by default, with a filter to hide them.
-  A badge, a banner and a "TEST ORDER" stamp in the detail, the dashboard statistics exclude test orders, and sales channels get an "open storefront in test mode" button.
-* **Analytics and GMV.** Usage data collection, Shopware Analytics, the order telemetry metrics and the storefront's Google Analytics purchase tracking skip test orders.
+  A badge, a banner and a "TEST ORDER" stamp in the detail, and sales channels get a "Test session" card with a "Start test session" button.
+  The dashboard statistics, the customer card's order count and the statistics of Agentic Commerce sales channels leave test orders out.
+* **Analytics and GMV.** Usage data collection, the order telemetry metrics and the storefront's Google Analytics purchase tracking skip test orders.
+  Usage data also leaves out records of other collected entities whose own `isTest` is true.
   Commercial's licensing turnover report and the GMV collection count them like any other order, because a test order can be paid for real.
 
 Deferred to later iterations: a sales channel setting that marks every order in the channel as a test order and lets a test session pass maintenance mode, and a cleanup action that deletes all test orders before go-live.
-While that setting is on, the "test order" toggle on the create order screen is on and locked.
+While that setting is on, the "Test order" toggle on the create order screen is on and locked.
 
 ## Consequences
 
@@ -118,19 +121,19 @@ While that setting is on, the "test order" toggle on the create order screen is 
   Pending orders and quotes store the flag when they are requested, and the context restored to place them adds the state, like order assembly does.
 * The epic's acceptance criteria change in one point: test orders consume normal order numbers, only document numbers stay out of the productive ranges.
 * A test session on a shared browser marks orders as test orders until the session ends.
-  The visible bar and "end test mode" limit that.
+  The visible bar and "End test session" limit that.
 * A leaked token starts test sessions until it expires.
   The default lifetime of 15 minutes bounds that, and operators can shorten it.
 * Test document numbers cannot collide with real ones unless a merchant uses a `TEST-` pattern themselves.
   No store extension uses that prefix for number ranges or documents.
   The generator skips every number that any document already uses, so a clash moves on to the next free suffix.
-  That also covers an old Rufus test order `TEST-10001` next to a new test order `10001`, which share one sequence.
-* Rufus switches over together with core.
+  That also covers an old SaaS test order `TEST-10001` next to a new test order `10001`, which share one sequence.
+* The SaaS platform switches over together with core.
   It drops the per-request detection and no longer uses the test number range.
   The cookie iframe keeps its other jobs, such as access to shops that are not live, but no longer decides which orders are test orders.
   Every order of a shop that is not live stays a test order; a small persister decorator enforces that until the sales channel setting lands and can replace it.
-  Rufus keeps the revenue share exclusion and the BI field, both reading `order.isTest`, and backfills the custom field into the column.
-  The PayPal sandbox override stays in Rufus until the plugin reads the flag.
+  The platform keeps the revenue share exclusion and the BI field, both reading `order.isTest`, and backfills the custom field into the column.
+  The PayPal sandbox override stays in the platform until the plugin reads the flag.
 
 ## Example
 
@@ -138,27 +141,26 @@ The exchange route marks the visitor's session; the Administration posts the tok
 
 ```php
 #[Route(path: '/test-session/start', name: 'frontend.test-session.start', methods: ['POST'])]
-public function start(Request $request, SalesChannelContext $context): RedirectResponse
+public function start(Request $request, SalesChannelContext $context): Response
 {
-    $this->tokens->verify($request->request->getString('token'), $context->getSalesChannelId());
+    $this->tokenGenerator->verify($request->request->getString('token'), $context->getSalesChannelId());
     $request->getSession()->set(CheckoutTestMode::SESSION_KEY, $context->getSalesChannelId());
 
-    $response = $this->redirectToRoute('frontend.home.page');
-    $response->headers->setCookie(Cookie::create(CheckoutTestMode::MARKER_COOKIE, '1', httpOnly: false));
-
-    return $response;
+    return $this->redirectToRoute('frontend.home.page');
 }
 ```
 
 A listener turns the session mark or the header token into the state, once per request:
 
 ```php
-public function __invoke(SalesChannelContextCreatedEvent $event): void
+public function onContextCreated(SalesChannelContextCreatedEvent $event): void
 {
     $context = $event->getSalesChannelContext();
     $request = $this->requestStack->getMainRequest();
+    // a session is never created for this: the Store API stays stateless
+    $session = $request?->hasSession(true) ? $request->getSession() : null;
 
-    if ($request?->hasSession(true) && $request->getSession()->get(CheckoutTestMode::SESSION_KEY) === $context->getSalesChannelId()) {
+    if ($session?->isStarted() && $session->get(CheckoutTestMode::SESSION_KEY) === $context->getSalesChannelId()) {
         $context->addState(CheckoutTestMode::STATE);
 
         return;
@@ -167,7 +169,7 @@ public function __invoke(SalesChannelContextCreatedEvent $event): void
     $token = $request?->headers->get(CheckoutTestMode::HEADER);
     if ($token !== null) {
         // throws for an invalid or expired token
-        $this->tokens->verify($token, $context->getSalesChannelId());
+        $this->tokenGenerator->verify($token, $context->getSalesChannelId());
         $context->addState(CheckoutTestMode::STATE);
     }
 }
@@ -191,12 +193,10 @@ if ($context->hasState(CheckoutTestMode::STATE)) {
 }
 ```
 
-Document numbers for test orders never touch a number range:
+The document generator gives each document of a test order its number, unless one is given, and the renderers take it instead of drawing one from a number range:
 
 ```php
-if ($order->isTest()) {
-    $number = $this->testOrderDocumentNumberGenerator->generate($order, $context);
-} else {
-    $number = $this->numberRangeValueGenerator->getValue('document_' . $type, $context, $salesChannelId);
+if ($order->isTest() && ($config['documentNumber'] ?? '') === '') {
+    $config['documentNumber'] = $this->testOrderDocumentNumberGenerator->generate($order, $context);
 }
 ```

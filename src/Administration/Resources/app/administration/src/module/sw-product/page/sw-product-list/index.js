@@ -36,6 +36,7 @@ export default {
             product: null,
             cloning: false,
             productEntityVariantModal: false,
+            hasLoadedVariantParents: false,
             filterCriteria: [],
             // @deprecated tag:v6.8.0 - Will be removed
             productTypeOptions: [
@@ -366,7 +367,9 @@ export default {
                     const variants = await this.productRepository.search(variantCriteria, variantContext, {
                         cacheKey: ['sw-product-list-variant-parents', Context.api.languageId, variantCriteria.parse()],
                         ttl: 5 * 60 * 1000,
+                        forceReload: !this.hasLoadedVariantParents,
                     });
+                    this.hasLoadedVariantParents = true;
                     if (variants.length > 0) {
                         const parentIds = [...new Set(Array.from(variants, (variant) => variant.parentId))];
 

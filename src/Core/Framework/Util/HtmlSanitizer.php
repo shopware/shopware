@@ -335,8 +335,9 @@ class HtmlSanitizer implements ResetInterface
 
         $config->set('HTML.AllowedElements', $allowedElements);
         $config->set('HTML.AllowedAttributes', $allowedAttributes);
+        $config->set('HTML.DefinitionID', 'shopware-' . Hasher::hash([$customTags, $customAttributes]));
 
-        $definition = $config->getHTMLDefinition(true);
+        $definition = $config->getHTMLDefinition(true, true);
 
         if (!$definition instanceof \HTMLPurifier_HTMLDefinition) {
             return $config;

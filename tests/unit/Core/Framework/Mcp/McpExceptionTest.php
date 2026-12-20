@@ -46,6 +46,15 @@ class McpExceptionTest extends TestCase
         static::assertSame($previous, $e->getPrevious());
     }
 
+    public function testStoreApiDisabledIsNotFound(): void
+    {
+        $e = McpException::storeApiDisabled();
+
+        static::assertSame(Response::HTTP_NOT_FOUND, $e->getStatusCode());
+        static::assertSame('MCP__STORE_API_DISABLED', $e->getErrorCode());
+        static::assertSame('The Store API MCP endpoint is not enabled for this sales channel.', $e->getMessage());
+    }
+
     public function testDryRunRollbackFailedKeepsTheCauseOutOfTheMessage(): void
     {
         $previous = new \RuntimeException('SQLSTATE[HY000]: secret_table');

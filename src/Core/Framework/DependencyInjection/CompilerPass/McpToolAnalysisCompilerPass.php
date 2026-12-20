@@ -210,7 +210,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                         $entityParam = $instance->entityParam ?? $instance->entityKey;
                         $operations = array_merge($operations, $instance->operations);
                         $entityRequirements[] = [
-                            'entityParam' => $instance->entityParam,
+                            'entityParam' => $entityParam,
                             'operations' => array_values(array_unique($instance->operations)),
                             // A declaration with several operations lists alternatives: a call performs one
                             // of them (Upsert creates or updates). Once declarations narrow their operations

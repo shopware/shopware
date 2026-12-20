@@ -271,7 +271,15 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         (new McpToolAnalysisCompilerPass())->process($container);
 
         static::assertSame(
-            ['my-analysis-entity-key-priv-tool' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['read', 'update']]],
+            ['my-analysis-entity-key-priv-tool' => [
+                'static' => [],
+                'entityParam' => 'entity',
+                'operations' => ['read', 'update'],
+                'entityRequirements' => [
+                    ['entityParam' => 'entity', 'operations' => ['read'], 'oneOf' => false],
+                    ['entityParam' => 'entity', 'operations' => ['update'], 'oneOf' => false],
+                ],
+            ]],
             $container->getParameter('shopware.mcp.tool_privileges'),
         );
 
@@ -925,7 +933,7 @@ class McpAnalysisTestMethodLevelTools extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(name: 'my-analysis-entity-param-typo-tool', description: 'tool whose entity parameter is unknown')]
+#[McpTool(name: 'my-analysis-entity-param-typo-tool', description: 'tool whose entity parameter is unknown', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires(entityParam: 'entiy', operations: ['read'])]
 class McpAnalysisTestEntityParamTypoTool extends McpToolResponse
 {
@@ -1185,7 +1193,7 @@ class McpAnalysisTestNoPrivilegeTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(name: 'my-analysis-conditional-entity-tool', description: 'tool that needs the entity privilege only for an argument')]
+#[McpTool(name: 'my-analysis-conditional-entity-tool', description: 'tool that needs the entity privilege only for an argument', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStored')]
 class McpAnalysisTestConditionalEntityPrivilegeTool extends McpToolResponse
 {

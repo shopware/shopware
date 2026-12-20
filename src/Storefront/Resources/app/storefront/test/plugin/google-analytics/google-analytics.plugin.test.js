@@ -46,6 +46,8 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
         }
 
         document.head.innerHTML = '';
+        window.localStorage.clear();
+        window.history.replaceState({}, '', '/');
 
         jest.clearAllMocks();
         window.gtag.mockRestore();
@@ -257,5 +259,55 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
             'ad_storage': 'granted',
             'analytics_storage': 'granted',
         });
+    });
+
+    test('does not store gclid and clears stale gclid before consent is granted', () => {
+        window.salesChannelId = 'sc-123';
+        window.localStorage.setItem('google-analytics-sc-123-gclid', 'stale-gclid');
+        window.history.replaceState({}, '', '/?gclid=test-gclid-123');
+
+        new GoogleAnalyticsPlugin(document);
+
+        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBeNull();
+        expect(window.gtagConfig.page_location).toBeUndefined();
+    });
+
+    test('stores gclid and sets page_location when consent is granted via cookie update', () => {
+        window.salesChannelId = 'sc-123';
+        window.history.replaceState({}, '', '/?gclid=test-gclid-123');
+
+        new GoogleAnalyticsPlugin(document);
+
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, {
+            'google-analytics-enabled': true,
+        });
+
+        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBe('test-gclid-123');
+        expect(window.gtagConfig.page_location).toBe('http://localhost/?gclid=test-gclid-123');
+        expect(window.gtag).toHaveBeenCalledWith('config', window.gtagTrackingId, expect.objectContaining({
+            page_location: 'http://localhost/?gclid=test-gclid-123',
+        }));
+    });
+
+    test('removes stored gclid and page_location when consent is revoked', () => {
+        window.salesChannelId = 'sc-123';
+        window.history.replaceState({}, '', '/?gclid=test-gclid-123');
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: 'google-analytics-enabled=1',
+        });
+
+        new GoogleAnalyticsPlugin(document);
+
+        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBe('test-gclid-123');
+        expect(window.gtagConfig.page_location).toBe('http://localhost/?gclid=test-gclid-123');
+
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, {
+            'google-analytics-enabled': false,
+            'google-ads-enabled': false,
+        });
+
+        expect(window.localStorage.getItem('google-analytics-sc-123-gclid')).toBeNull();
+        expect(window.gtagConfig.page_location).toBeUndefined();
     });
 });

@@ -93,8 +93,9 @@ abstract class AbstractToolSearchTool extends McpToolResponse
 
         $tools = array_values($tools);
 
-        // Without toolsets-list, a stateless client learns the toolset to put into `?toolsets=` from here.
-        $toolsetOf = $stateless ? $this->toolsetsByTool() : null;
+        // Each match names its toolset: a stateless client puts it into `?toolsets=`, and a client on the handshake
+        // era enables it with shopware-toolset-enable without a shopware-toolsets-list call first.
+        $toolsetOf = $this->toolsetsByTool();
 
         $results = [];
         foreach ($this->search->search($tools, $query, min($maxResults, 20), $this->searchEntities()) as $result) {
@@ -110,7 +111,7 @@ abstract class AbstractToolSearchTool extends McpToolResponse
                 $entry['entity'] = $result->entity;
             }
 
-            if ($toolsetOf !== null) {
+            if ($toolsetOf !== []) {
                 $entry['toolset'] = $toolsetOf[$result->tool->name] ?? null;
             }
 

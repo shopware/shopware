@@ -77,17 +77,22 @@ class ToolSearchToolTest extends TestCase
         static::assertArrayNotHasKey('usage', $data->meta);
     }
 
-    public function testHandshakeResultNamesNoToolset(): void
+    public function testHandshakeResultNamesTheToolsetToEnable(): void
     {
         $requestStack = new RequestStack();
         $requestStack->push(Request::create('/api/_mcp', 'POST'));
 
         $tool = new ToolSearchTool($this->registry(), new ToolSearch(), null, $this->toolsetRegistry(), $requestStack);
 
-        $data = $tool('read entity');
+        $data = $tool('read entity', 20);
 
-        static::assertArrayNotHasKey('toolset', $data->data[0]);
+        static::assertIsArray($data->data);
+        $match = $data->data[0]['tool'];
+        static::assertInstanceOf(Tool::class, $match);
+        static::assertSame('shopware-entity-read', $match->name);
+        static::assertSame('entity', $data->data[0]['toolset']);
         static::assertStringContainsString('shopware-toolset-enable', $data->meta['usage']);
+        static::assertStringNotContainsString('shopware-toolsets-list', $data->meta['usage'], 'the match names its toolset, so listing the toolsets first is a wasted step');
     }
 
     public function testStatelessResultNamesTheToolsetAndPointsToToolsetsInTheUrl(): void

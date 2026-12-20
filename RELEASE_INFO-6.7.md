@@ -697,6 +697,10 @@ Messages dispatched on the message bus are dropped, the `MailSender` sends no ma
 During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
 Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
 
+A dry-run therefore does not match the real write in every detail.
+Success callbacks that only write to the database and the indexers, which keep the tree path, the child count and inherited values up to date, do not run either.
+A failure in one of them is not reported by the dry-run, and later records of a batch dry-run see this derived data as it was before the write.
+
 ### MCP tool for bulk writes through the Sync API
 
 The Admin API MCP server (`/api/_mcp`) has a new tool `shopware-entity-sync` in the `entity` toolset.

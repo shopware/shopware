@@ -922,6 +922,21 @@ The Store API schema uses the same builder for the parts it generates, so `Compu
 The DAL never wrote these fields, so API behavior is unchanged.
 If you generate request types from the schema, regenerate them and stop sending these fields.
 
+### MCP serves the OpenAPI schema of one entity as a resource template
+
+`/api/_mcp` offers the resource template `shopware://openapi/admin/entity/{entity}` and `/store-api/_mcp` offers `shopware://openapi/store/entity/{entity}`.
+Each returns the OpenAPI component schema of one entity, as the Admin API or the Store API documents it, so an agent reads one entity instead of the full OpenAPI document.
+An entity the caller may not read is neither listed in the completions nor readable.
+`resources/templates/list` keeps a template when the resource allowlist holds it or a concrete URI of it, and `completion/complete` offers only the entities whose URI the allowlist allows.
+
+A resource allowlist entry can now be a resource template as well as a concrete URI.
+Granting `shopware://openapi/admin/entity/{entity}` allows every entity, and granting `shopware://openapi/admin/entity/product` allows only that one.
+A placeholder matches exactly one path segment, and the template has to be named in full, because a prefix never matches.
+When an integration acts on behalf of a user, the two allowlists are intersected, and a template of one list covers the concrete URIs of the other.
+
+Extensions that serve their own resource template on `/store-api/_mcp` tag the service with the new `shopware.store_api_mcp.resource_template`, which scopes the template to the Store API server.
+Templates for `/api/_mcp` keep the existing `mcp.resource_template` tag.
+
 ### Translation source in the Admin API
 
 `GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.

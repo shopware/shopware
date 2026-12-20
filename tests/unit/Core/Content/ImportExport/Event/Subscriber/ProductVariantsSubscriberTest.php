@@ -2,7 +2,9 @@
 
 namespace Shopware\Tests\Unit\Core\Content\ImportExport\Event\Subscriber;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ImportExport\Event\ImportExportAfterImportRecordEvent;
@@ -181,6 +183,105 @@ class ProductVariantsSubscriberTest extends TestCase
         );
 
         $subscriber->onAfterImportRecord($event);
+    }
+
+    public function testDeletesAreScopedToContextVersion(): void
+    {
+        $draftVersionId = Uuid::randomHex();
+        $draftVersionBytes = Uuid::fromHexToBytes($draftVersionId);
+        $draftContext = $this->context->createWithVersionId($draftVersionId);
+
+        $parentId = Uuid::randomHex();
+        $groupId = Uuid::randomHex();
+        $mediumOptionId = Uuid::randomHex();
+
+        $groupRepository = StaticEntityRepository::of(PropertyGroupCollection::class, [[$groupId]]);
+        $optionRepository = StaticEntityRepository::of(PropertyGroupOptionCollection::class, [[$mediumOptionId]]);
+
+        $executedStatements = [];
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('transactional')->willReturnCallback(static fn (\Closure $func) => $func($connection));
+        $connection->expects($this->once())
+            ->method('fetchAllAssociative')
+            ->with(
+                'SELECT `id`, `property_group_option_id` FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `version_id` = :versionId AND `product_version_id` = :productVersionId',
+                [
+                    'parentId' => Uuid::fromHexToBytes($parentId),
+                    'versionId' => $draftVersionBytes,
+                    'productVersionId' => $draftVersionBytes,
+                ],
+                [
+                    'parentId' => ParameterType::BINARY,
+                    'versionId' => ParameterType::BINARY,
+                    'productVersionId' => ParameterType::BINARY,
+                ]
+            )
+            ->willReturn([]);
+        $connection->expects($this->exactly(2))
+            ->method('executeStatement')
+            ->willReturnCallback(static function (string $sql, array $params = [], array $types = []) use (&$executedStatements): int {
+                $executedStatements[] = ['sql' => $sql, 'params' => $params, 'types' => $types];
+
+                return 1;
+            });
+
+        $syncService = $this->createMock(SyncServiceInterface::class);
+        $syncService->expects($this->once())
+            ->method('sync')
+            ->with(static::anything(), $draftContext, static::anything())
+            ->willReturn(new SyncResult([]));
+
+        $subscriber = new ProductVariantsSubscriber($syncService, $connection, $groupRepository, $optionRepository);
+        $writeResult = new EntityWriteResult(
+            $parentId,
+            ['productNumber' => 'parent'],
+            ProductDefinition::ENTITY_NAME,
+            EntityWriteResult::OPERATION_INSERT
+        );
+        $event = new ImportExportAfterImportRecordEvent(
+            new EntityWrittenContainerEvent(
+                $draftContext,
+                new NestedEventCollection([
+                    new EntityWrittenEvent(ProductDefinition::ENTITY_NAME, [$writeResult], $draftContext),
+                ]),
+                []
+            ),
+            ['id' => $parentId],
+            ['variants' => 'size: M'],
+            new Config([], ['sourceEntity' => ProductDefinition::ENTITY_NAME], []),
+            $draftContext,
+        );
+
+        $subscriber->onAfterImportRecord($event);
+
+        static::assertCount(2, $executedStatements);
+
+        static::assertSame(
+            'DELETE FROM `product_option` WHERE `product_id` IN (:ids) AND `product_version_id` = :versionId;',
+            $executedStatements[0]['sql']
+        );
+        static::assertSame($draftVersionBytes, $executedStatements[0]['params']['versionId']);
+        static::assertSame(
+            ['ids' => ArrayParameterType::BINARY, 'versionId' => ParameterType::BINARY],
+            $executedStatements[0]['types']
+        );
+
+        static::assertSame(
+            'DELETE FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `version_id` = :versionId AND `product_version_id` = :productVersionId AND `property_group_option_id` NOT IN (:optionIds);',
+            $executedStatements[1]['sql']
+        );
+        static::assertSame(Uuid::fromHexToBytes($parentId), $executedStatements[1]['params']['parentId']);
+        static::assertSame($draftVersionBytes, $executedStatements[1]['params']['versionId']);
+        static::assertSame($draftVersionBytes, $executedStatements[1]['params']['productVersionId']);
+        static::assertSame(
+            [
+                'parentId' => ParameterType::BINARY,
+                'versionId' => ParameterType::BINARY,
+                'productVersionId' => ParameterType::BINARY,
+                'optionIds' => ArrayParameterType::BINARY,
+            ],
+            $executedStatements[1]['types']
+        );
     }
 
     private function createSubscriber(): ProductVariantsSubscriber

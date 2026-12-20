@@ -129,19 +129,33 @@ class ProductVariantsSubscriber implements EventSubscriberInterface, ResetInterf
 
         RetryableWriteTransaction::retryable($this->connection, function () use ($payload, $parentId, $context): void {
             $configuratorSettingPayload = $this->getProductConfiguratorSettingPayload($payload, $parentId, $context);
+            $versionId = Uuid::fromHexToBytes($context->getVersionId());
 
             $this->connection->executeStatement(
-                'DELETE FROM `product_option` WHERE `product_id` IN (:ids);',
-                ['ids' => Uuid::fromHexToBytesList(array_column($payload, 'id'))],
-                ['ids' => ArrayParameterType::BINARY]
+                'DELETE FROM `product_option` WHERE `product_id` IN (:ids) AND `product_version_id` = :versionId;',
+                [
+                    'ids' => Uuid::fromHexToBytesList(array_column($payload, 'id')),
+                    'versionId' => $versionId,
+                ],
+                [
+                    'ids' => ArrayParameterType::BINARY,
+                    'versionId' => ParameterType::BINARY,
+                ]
             );
             $this->connection->executeStatement(
-                'DELETE FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `property_group_option_id` NOT IN (:optionIds);',
+                'DELETE FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `version_id` = :versionId AND `product_version_id` = :productVersionId AND `property_group_option_id` NOT IN (:optionIds);',
                 [
                     'parentId' => Uuid::fromHexToBytes($parentId),
+                    'versionId' => $versionId,
+                    'productVersionId' => $versionId,
                     'optionIds' => Uuid::fromHexToBytesList(array_column($configuratorSettingPayload, 'optionId')),
                 ],
-                ['parentId' => ParameterType::BINARY, 'optionIds' => ArrayParameterType::BINARY]
+                [
+                    'parentId' => ParameterType::BINARY,
+                    'versionId' => ParameterType::BINARY,
+                    'productVersionId' => ParameterType::BINARY,
+                    'optionIds' => ArrayParameterType::BINARY,
+                ]
             );
 
             $this->syncService->sync([
@@ -306,10 +320,19 @@ class ProductVariantsSubscriber implements EventSubscriberInterface, ResetInterf
         $optionIds = array_unique(array_column($options, 'id'));
 
         $existingIds = [];
+        $versionId = Uuid::fromHexToBytes($context->getVersionId());
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT `id`, `property_group_option_id` FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `version_id` = :versionId',
-            ['parentId' => Uuid::fromHexToBytes($parentId), 'versionId' => Uuid::fromHexToBytes($context->getVersionId())],
-            ['parentId' => ParameterType::BINARY, 'versionId' => ParameterType::BINARY]
+            'SELECT `id`, `property_group_option_id` FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `version_id` = :versionId AND `product_version_id` = :productVersionId',
+            [
+                'parentId' => Uuid::fromHexToBytes($parentId),
+                'versionId' => $versionId,
+                'productVersionId' => $versionId,
+            ],
+            [
+                'parentId' => ParameterType::BINARY,
+                'versionId' => ParameterType::BINARY,
+                'productVersionId' => ParameterType::BINARY,
+            ]
         );
         foreach ($rows as $row) {
             $existingIds[Uuid::fromBytesToHex($row['property_group_option_id'])] = Uuid::fromBytesToHex($row['id']);

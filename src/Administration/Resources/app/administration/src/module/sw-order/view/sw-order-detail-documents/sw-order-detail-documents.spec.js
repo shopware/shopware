@@ -95,15 +95,17 @@ describe('src/module/sw-order/view/sw-order-detail-documents', () => {
          * @deprecated tag:v6.8.0 - Test will be removed together with `isV68Active`.
          */
         it.deprecated('v6.8.0.0')('applies an override of isV68Active without reporting it', async () => {
-            Shopware.Component.override('sw-order-detail-documents', {
-                computed: {
-                    isV68Active() {
-                        this.$super('isV68Active');
+            Shopware.Feature.silence('V6_8_0_0', () =>
+                Shopware.Component.override('sw-order-detail-documents', {
+                    computed: {
+                        isV68Active() {
+                            this.$super('isV68Active');
 
-                        return true;
+                            return true;
+                        },
                     },
-                },
-            });
+                }),
+            );
             Shopware.Store.get('swOrderDetail').editing = true;
 
             const wrapper = await createWrapper();

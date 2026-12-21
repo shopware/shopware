@@ -1996,15 +1996,17 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         it.deprecated('DOCUMENT_GENERATION_REWORK')(
             'applies an override of documentModal and listens to the legacy document service without reporting it',
             async () => {
-                Shopware.Component.override('sw-order-document-card', {
-                    computed: {
-                        documentModal() {
-                            this.$super('documentModal');
+                Shopware.Feature.silence('V6_9_0_0', () =>
+                    Shopware.Component.override('sw-order-document-card', {
+                        computed: {
+                            documentModal() {
+                                this.$super('documentModal');
 
-                            return 'sw-order-document-settings-modal';
+                                return 'sw-order-document-settings-modal';
+                            },
                         },
-                    },
-                });
+                    }),
+                );
                 const setListener = jest.spyOn(DocumentApiService.prototype, 'setListener');
 
                 wrapper = await createWrapper();

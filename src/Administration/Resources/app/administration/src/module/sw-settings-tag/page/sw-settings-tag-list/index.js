@@ -86,10 +86,15 @@ export default {
 
             this.setAggregations(criteria);
 
-            const naturalSort = this.sortBy === 'createdAt';
-            const sorting = Criteria.sort(this.sortBy, this.sortDirection, naturalSort);
+            // A sort on an area the user cannot read, for example from a shared URL, falls back to the name
+            const isUnreadableSort = getUncheckedAreas(this.acl, this.assignmentAreas).some(
+                (area) => area.key === this.sortBy,
+            );
+            const sortBy = isUnreadableSort ? 'name' : this.sortBy;
+            const naturalSort = sortBy === 'createdAt';
+            const sorting = Criteria.sort(sortBy, this.sortDirection, naturalSort);
 
-            if (this.assignmentProperties.includes(this.sortBy)) {
+            if (this.assignmentProperties.includes(sortBy)) {
                 sorting.field += '.id';
                 sorting.type = 'count';
             }

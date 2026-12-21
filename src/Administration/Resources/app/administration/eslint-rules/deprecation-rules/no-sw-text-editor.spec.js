@@ -42,6 +42,7 @@ const UNCONVERTIBLE = [
     ['the :custom-buttons attribute', '<sw-text-editor v-model:value="text" :custom-buttons="buttons" />'],
     ['the :help-text attribute', '<sw-text-editor v-model:value="text" :help-text="helpText" />'],
     ['the required attribute', '<sw-text-editor v-model:value="text" required />'],
+    ['the :VerticalAlign attribute', '<sw-text-editor v-model:value="text" :VerticalAlign="align" />'],
     ['the v-tooltip directive', '<sw-text-editor v-model:value="text" v-tooltip="tooltip" />'],
     ['more than one value binding', '<sw-text-editor v-model:value="text" :value="fallback" />'],
     ['content inside the tag', '<sw-text-editor v-model:value="text"><template #label>Text</template></sw-text-editor>'],
@@ -175,6 +176,13 @@ new RuleTester({ languageOptions: { parser: require('vue-eslint-parser'), ecmaVe
             code: template(`    ${twigTodo(droppedNote('sanitize-input'))}`, '    <mt-text-editor v-model="text" />'),
             output: null,
             errors: [{ message: droppedNote('sanitize-input') }],
+        },
+        {
+            name: 'reports a converted tag with removed props in a .vue file until its TODO is gone',
+            filename: 'test.vue',
+            code: template('    <!-- TODO Codemod(6.8, sw-text-editor): ' + droppedNote('sanitizeInput') + ' -->', '    <mt-text-editor v-model="text" />'),
+            output: null,
+            errors: [{ message: droppedNote('sanitizeInput') }],
         },
         ...UNCONVERTIBLE.map(([reason, tag]) => ({
             name: `keeps the tag with a TODO because of ${reason}`,

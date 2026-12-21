@@ -162,9 +162,9 @@ function withoutCommentEnd(text) {
 /**
  * The messages of the `id` TODOs in the comment block above the line that the TODO of a finding at `range` goes on.
  */
-function todoMessagesAbove(context, { id, range, scope, version = '6.8' }) {
+function todoMessagesAbove(context, { id, range, scope }) {
     const sourceCode = context.sourceCode;
-    const prefix = `${todoTag(id, version)}: `;
+    const prefix = `${todoTag(id)}: `;
 
     return commentLinesAbove(sourceCode.text, todoLineStart(sourceCode, range, scope))
         .filter((line) => line.includes(prefix))

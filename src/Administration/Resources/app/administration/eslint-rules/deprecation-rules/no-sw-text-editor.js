@@ -37,11 +37,19 @@ const CONVERTED_NOTE = `Converted from ${OLD_NAME}.`;
 // Normalized names (see `normalizedName`) that mean the same on both components or are plain markup.
 const KEPT = new Set(['label', 'placeholder', 'disabled', 'error', 'isinlineedit', 'class', 'style', 'id', 'key']);
 const KEPT_DIRECTIVES = new Set(['if', 'else-if', 'else', 'show', 'for']);
-const DROPPED = new Set(['verticalalign', 'sanitizeinput', 'sanitizefieldname', 'sanitizeinfowarn', 'enabletransparentbackground']);
+// Props of `sw-text-editor` without a replacement, matched like Vue matches props: kebab-case or this camelCase only.
+const DROPPED = new Set(['verticalAlign', 'sanitizeInput', 'sanitizeFieldName', 'sanitizeInfoWarn', 'enableTransparentBackground']);
 const NEEDS_SCRIPT = {
     buttonconfig: 'button-config, which becomes custom-buttons with CustomButton objects',
     allowinlinedatamapping: 'allow-inline-data-mapping, which becomes a custom button the component script has to provide',
 };
+
+/**
+ * The prop name Vue reads from an attribute name, like its `camelize`.
+ */
+function propName(name) {
+    return name.replace(/-(\w)/g, (match, letter) => letter.toUpperCase());
+}
 
 /**
  * The text of a directive argument as written, or null for a dynamic one like `:[name]`.
@@ -134,7 +142,7 @@ function convertTextEditor(sourceCode, element) {
             return;
         }
 
-        if (DROPPED.has(key)) {
+        if (DROPPED.has(propName(name))) {
             dropped.push(name);
             edits.push({ range: attributeRemovalRange(sourceCode, attribute), text: '' });
 

@@ -384,6 +384,13 @@ describe('deprecated-test-shape', () => {
                 errors: [{ messageId: 'unasserted', data: { what: '`sw-host.oldTitle`' }, line: 4 }],
             },
             {
+                name: 'an it.deprecated() test whose beforeEach() reads a deprecation without asserting it',
+                ...hostTest(
+                    `beforeEach(() => {\n    wrapper.vm.oldTitle;\n});\n${MARKER}\nit.deprecated('v6.8.0.0')('reads', () => {});`,
+                ),
+                errors: [{ messageId: 'unasserted', data: { what: '`sw-host.oldTitle`' }, line: 4 }],
+            },
+            {
                 name: 'an it.deprecated() test that only asserts the deprecation did not trigger',
                 ...hostTest(
                     "it.deprecated('v6.8.0.0')('reads', () => {\n    wrapper.vm.oldTitle;\n    expect(deprecations).not.toHaveTriggered('sw-host.oldTitle');\n});",

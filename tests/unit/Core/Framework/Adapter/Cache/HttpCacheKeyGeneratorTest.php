@@ -311,6 +311,26 @@ class HttpCacheKeyGeneratorTest extends TestCase
             Request::create('https://domain.com/method'),
         ];
 
+        yield 'same Url with different sw-measurement-length-unit headers' => [
+            self::createRequestWithHeaders('https://domain.com/method', [PlatformRequest::HEADER_MEASUREMENT_LENGTH_UNIT => 'cm']),
+            self::createRequestWithHeaders('https://domain.com/method', [PlatformRequest::HEADER_MEASUREMENT_LENGTH_UNIT => 'in']),
+        ];
+
+        yield 'same Url with and without sw-measurement-length-unit header' => [
+            self::createRequestWithHeaders('https://domain.com/method', [PlatformRequest::HEADER_MEASUREMENT_LENGTH_UNIT => 'cm']),
+            Request::create('https://domain.com/method'),
+        ];
+
+        yield 'same Url with different sw-measurement-weight-unit headers' => [
+            self::createRequestWithHeaders('https://domain.com/method', [PlatformRequest::HEADER_MEASUREMENT_WEIGHT_UNIT => 'kg']),
+            self::createRequestWithHeaders('https://domain.com/method', [PlatformRequest::HEADER_MEASUREMENT_WEIGHT_UNIT => 'lb']),
+        ];
+
+        yield 'same Url with and without sw-measurement-weight-unit header' => [
+            self::createRequestWithHeaders('https://domain.com/method', [PlatformRequest::HEADER_MEASUREMENT_WEIGHT_UNIT => 'kg']),
+            Request::create('https://domain.com/method'),
+        ];
+
         yield 'same Url with different sales channel base urls (storefront language/domain selector)' => [
             self::createRequestWithBaseUrl('https://domain.com/method', '/de'),
             self::createRequestWithBaseUrl('https://domain.com/method', '/en'),

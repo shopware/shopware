@@ -12,6 +12,10 @@ use Shopware\Core\PlatformRequest;
  * the internal HTTP cache key, so the internal cache and external reverse proxies always
  * differentiate the same variants.
  *
+ * Avoid extending this list. State that changes a response belongs to the URL or to the
+ * context behind the token or session, which `sw-cache-hash` carries: reverse proxies match
+ * the URL and the hash faster than a growing set of `Vary` headers.
+ *
  * @codeCoverageIgnore - list of constants
  *
  * @internal
@@ -27,6 +31,8 @@ final readonly class HttpCacheVariantHeaders
         PlatformRequest::HEADER_LANGUAGE_ID,
         PlatformRequest::HEADER_CURRENCY_ID,
         PlatformRequest::HEADER_INCLUDE_SEO_URLS,
+        PlatformRequest::HEADER_MEASUREMENT_LENGTH_UNIT,
+        PlatformRequest::HEADER_MEASUREMENT_WEIGHT_UNIT,
         HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE,
     ];
 }

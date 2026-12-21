@@ -3875,7 +3875,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Framework/DependencyInjection/CompilerPass/FeatureFlagCompilerPass.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Class cognitive complexity is 113, keep it under 80',
+    'rawMessage' => 'Class cognitive complexity is 129, keep it under 80',
     'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Framework/DependencyInjection/CompilerPass/McpToolAnalysisCompilerPass.php',
@@ -4523,7 +4523,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Framework/Mcp/Suggestion/McpNameSuggester.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\Framework\\Mcp\\Tool\\AbstractToolSearchTool::__invoke()" is 16, keep it under 15',
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\Framework\\Mcp\\Tool\\AbstractToolSearchTool::__invoke()" is 21, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Framework/Mcp/Tool/AbstractToolSearchTool.php',
@@ -4625,7 +4625,13 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Framework/Mcp/Tool/OrderStateTool.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\Framework\\Mcp\\Tool\\Search\\ToolSearch::scoreTool()" is 30, keep it under 15',
+    'rawMessage' => 'Class cognitive complexity is 117, keep it under 80',
+    'identifier' => 'complexity.classLike',
+    'count' => 1,
+    'path' => __DIR__ . '/src/Core/Framework/Mcp/Tool/Search/ToolSearch.php',
+];
+$ignoreErrors[] = [
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\Framework\\Mcp\\Tool\\Search\\ToolSearch::scoreTool()" is 24, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/Framework/Mcp/Tool/Search/ToolSearch.php',

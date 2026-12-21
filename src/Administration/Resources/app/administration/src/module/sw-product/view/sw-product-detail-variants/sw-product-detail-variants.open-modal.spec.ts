@@ -73,7 +73,7 @@ describe('src/module/sw-product/view/sw-product-detail-variants with an open mod
     beforeEach(() => {
         const store = Shopware.Store.get('swProductDetail');
         store.$reset();
-        store.product = { id: 'product-id', properties: [] } as unknown as EntitySchema.Entity<'product'>;
+        store.product = { id: 'product-id', properties: [] } as unknown as typeof store.product;
     });
 
     it.each(modals)('should keep the product the $modal edits when the product reloads', async ({ modal, open }) => {

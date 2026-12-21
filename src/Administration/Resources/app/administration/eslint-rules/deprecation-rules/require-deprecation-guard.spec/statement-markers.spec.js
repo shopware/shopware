@@ -79,6 +79,35 @@ ruleTester.run('require-deprecation-guard', rule, {
             } };`,
         },
         {
+            name: 'a note in a callback inside a member marked for the same major',
+            options: withStatementMarkers,
+            code: `export default { methods: {
+                /** @deprecated tag:v6.9.0 - Will be removed. */
+                listen() {
+                    Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', 'listen() is deprecated.');
+                    this.documents.forEach(() => {
+                        ${note}
+                        ${statement}
+                    });
+                },
+            } };`,
+        },
+        {
+            name: 'a note in an accessor of a computed marked for the same major',
+            options: withStatementMarkers,
+            code: `export default { computed: {
+                /** @deprecated tag:v6.9.0 - Will be removed. */
+                listener: {
+                    get() {
+                        Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', 'listener is deprecated.');
+                        ${note}
+                        ${statement}
+                        return this.onDocumentEvent;
+                    },
+                },
+            } };`,
+        },
+        {
             name: 'a note above the branch, which marks the branch',
             options: withStatementMarkers,
             code: `function load() {
@@ -117,6 +146,13 @@ ruleTester.run('require-deprecation-guard', rule, {
             }`,
         },
         {
+            name: 'a note above a statement that nothing removes while the check is off',
+            code: `function load() {
+                ${note}
+                ${statement}
+            }`,
+        },
+        {
             name: 'a note at the top level of the file',
             options: withStatementMarkers,
             code: `${note}\nShopware.Component.register('sw-old', () => import('./sw-old'));`,
@@ -133,7 +169,7 @@ ruleTester.run('require-deprecation-guard', rule, {
             } } };`,
             errors: [
                 {
-                    messageId: 'statementMarkerWithoutGuard',
+                    messageId: 'statementMarkerRemovesNothing',
                     data: { announced: 'v6.9.0', flag: 'V6_9_0_0' },
                     line: 2,
                 },
@@ -149,7 +185,7 @@ ruleTester.run('require-deprecation-guard', rule, {
                 ${note}
                 ${statement}
             }`,
-            errors: [{ messageId: 'statementMarkerWithoutGuard', data: { announced: 'v6.9.0', flag: 'V6_9_0_0' } }],
+            errors: [{ messageId: 'statementMarkerRemovesNothing', data: { announced: 'v6.9.0', flag: 'V6_9_0_0' } }],
         },
         {
             name: 'a note above a statement in a member that is not deprecated',
@@ -160,7 +196,7 @@ ruleTester.run('require-deprecation-guard', rule, {
                     ${statement}
                 }
             }`,
-            errors: [{ messageId: 'statementMarkerWithoutGuard' }],
+            errors: [{ messageId: 'statementMarkerRemovesNothing' }],
         },
         {
             name: 'a note of a later major inside a branch of an earlier one',
@@ -197,6 +233,21 @@ ruleTester.run('require-deprecation-guard', rule, {
             } };`,
             errors: [{ messageId: 'statementMarkerVersion', data: { announced: 'v6.9.0', version: 'v6.8.0' } }],
         },
+        {
+            name: 'a note in a callback inside a member marked for another major',
+            options: withStatementMarkers,
+            code: `export default { methods: {
+                ${deprecated}
+                listen() {
+                    ${guard}
+                    this.documents.forEach(() => {
+                        ${note}
+                        ${statement}
+                    });
+                },
+            } };`,
+            errors: [{ messageId: 'statementMarkerVersion', data: { announced: 'v6.9.0', version: 'v6.8.0' } }],
+        },
     ],
 });
 
@@ -225,7 +276,7 @@ new RuleTester({
                     this.total = entries.length as number;
                 });
             }`,
-            errors: [{ messageId: 'statementMarkerWithoutGuard', data: { announced: 'v6.8.0', flag: 'V6_8_0_0' } }],
+            errors: [{ messageId: 'statementMarkerRemovesNothing', data: { announced: 'v6.8.0', flag: 'V6_8_0_0' } }],
         },
     ],
 });

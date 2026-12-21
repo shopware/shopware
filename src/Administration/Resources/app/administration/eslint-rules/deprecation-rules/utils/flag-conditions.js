@@ -7,10 +7,11 @@
  * decides it on its own. Then, at the major, one side of the branch stays and the other goes without rewriting logic.
  *
  * `scripts/generate-public-api/read/flag-conditions.ts` decides the same on the TypeScript AST, and the spec checks
- * that both agree. Unlike the generator, this module also follows the side of a ternary that a decided test picks.
+ * that both agree. Unlike the generator, this module also follows the side of a ternary that a decided test picks,
+ * and reads through the TypeScript non-null `!`, `as` and `satisfies`, which leave the generator's checks unknown.
+ * `removingMajors()` has no counterpart in the generator, whose `guardStates()` follows only the `if` statements
+ * around a node, so no parity case covers it.
  */
-
-const espree = require('espree');
 
 /** A major flag once written in upper snake case, like `V6_8_0_0` for `v6.8.0.0`. */
 const MAJOR_FLAG = /^V(\d+)_(\d+)_0_0$/;
@@ -236,25 +237,6 @@ function directiveMajorTruth(attribute, version = undefined) {
 }
 
 /**
- * `majorTruth` of a condition given as text, like the value of a `v-if` in a template read from disk.
- * `null` also when the text is no single expression.
- */
-function textMajorTruth(text, version = undefined) {
-    let program;
-
-    try {
-        program = espree.parse(`(${text})`, { ecmaVersion: 'latest' });
-    } catch {
-        return null;
-    }
-
-    const [statement] = program.body;
-    const isExpression = program.body.length === 1 && statement.type === 'ExpressionStatement';
-
-    return isExpression ? majorTruth(statement.expression, version) : null;
-}
-
-/**
  * Whether a statement or block ends by leaving its function, so nothing after it runs.
  */
 function endsWithExit(statement) {
@@ -267,6 +249,7 @@ function endsWithExit(statement) {
 
 /**
  * The statements of a block, a `case` or the file, in order. Empty for any other node.
+ * Use it to tell whether a node is a statement of its own, which can carry a marker, or part of one.
  */
 function statementsOf(node) {
     switch (node.type) {
@@ -358,6 +341,6 @@ module.exports = {
     conditionOf,
     majorTruth,
     directiveMajorTruth,
-    textMajorTruth,
+    statementsOf,
     removingMajors,
 };

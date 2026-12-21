@@ -433,6 +433,16 @@ The default templates derive availability from stock only, so an inactive produc
 Plugins that add their own `ProductAvailableFilter` in a `ProductExportProductCriteriaEvent` subscriber to export inactive products can use the switch instead.
 The `--include-inactive` option of `product-export:generate` is unchanged: it still only selects exports of inactive sales channels.
 
+### Product comparison exports without products
+
+`product-export:generate` now writes a feed with only the header and footer for an export whose dynamic product group matches no products, instead of failing with `CONTENT__PRODUCT_EXPORT_EMPTY`.
+The feed replaces the previous file, and the command goes on with the remaining exports.
+The export still logs a warning that it found no products.
+`ExportBehavior` has a new `allowEmpty` option for this: when it is set, `ProductExportGenerator::generate()` returns the header and footer instead of throwing.
+The command and the Store API route below set it.
+The preview in the Administration does not set it and still reports an export without products as an error.
+Decorators of `ProductExportGeneratorInterface` should handle the option in the same way.
+
 ### Regenerating a document keeps its deep link and its stored files
 
 `DocumentGenerator::generate()` with the id of an existing document now keeps the document's deep link code and its stored PDF and HTML files, and renders only the file type that is missing.
@@ -751,6 +761,11 @@ Headless frontends that render the cookie consent from this response should not 
 
 With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.
 Read the rendered export from `content` and the validation messages from `errors[].message`.
+
+### Product comparison feeds without products return HTTP 200
+
+`GET /store-api/product-export/{accessKey}/{fileName}` now returns HTTP 200 with a feed that contains only the header and footer when the export's dynamic product group matches no products.
+Before, exports with the interval "Live" and exports generated on request returned HTTP 404 with `CONTENT__PRODUCT_EXPORT_EMPTY`.
 
 ### Sales channel short name validation
 

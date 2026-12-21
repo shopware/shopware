@@ -17,6 +17,7 @@ use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\ProductExport\Event\ProductExportLoggingEvent;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGenerator;
@@ -174,6 +175,53 @@ class ProductExportGeneratorTest extends TestCase
         $this->expectExceptionObject(ProductExportException::productExportNotFound($productExport->getId()));
 
         $generator->generate($productExport, new ExportBehavior());
+    }
+
+    #[DataProvider('emptyExportProvider')]
+    public function testGenerateRendersOnlyHeaderAndFooterWithoutProductsWhenEmptyExportsAreAllowed(string $header, string $footer): void
+    {
+        $productExport = $this->getProductExportEntity();
+        $productExport->setEncoding(ProductExportEntity::ENCODING_UTF8);
+        $productExport->setFileFormat(ProductExportEntity::FILE_FORMAT_CSV);
+        $productExport->setBodyTemplate('{{ product.id }}');
+
+        $context = $this->createSalesChannelContext();
+
+        $this->prepareGeneratorDependencies($context, '{{ product.id }}');
+        $this->productRepository->expects($this->once())
+            ->method('search')
+            ->willReturn($this->createEmptyProductSearchResult($context));
+
+        $this->productExportRender->expects($this->once())->method('renderHeader')->willReturn($header);
+        $this->productExportRender->expects($this->never())->method('renderBody');
+        $this->productExportRender->expects($this->once())->method('renderFooter')->willReturn($footer);
+        $this->seoUrlPlaceholderHandler->expects($this->once())->method('replace')->with($header . $footer, '', $context)->willReturnArgument(0);
+        $this->productExportValidator->expects($this->once())->method('validate')->with($productExport, $header . $footer)->willReturn([]);
+        $this->connection->expects($this->once())->method('delete');
+        $this->breadcrumbBuilder->expects($this->never())->method('getProductSeoCategory');
+
+        $loggedExceptions = [];
+        $this->eventDispatcher->addListener(ProductExportLoggingEvent::class, static function (ProductExportLoggingEvent $event) use (&$loggedExceptions): void {
+            $loggedExceptions[] = $event->getThrowable();
+        });
+
+        $result = $this->createGenerator()->generate($productExport, new ExportBehavior(allowEmpty: true));
+
+        static::assertNotNull($result);
+        static::assertSame($header . $footer, $result->getContent());
+        static::assertSame([], $result->getErrors());
+        static::assertCount(1, $loggedExceptions);
+        static::assertInstanceOf(ProductExportException::class, $loggedExceptions[0]);
+        static::assertSame(ProductExportException::PRODUCT_EXPORT_NOT_FOUND, $loggedExceptions[0]->getErrorCode());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function emptyExportProvider(): iterable
+    {
+        yield 'feed keeps its header and footer' => ['header', 'footer'];
+        yield 'feed without header and footer templates is empty' => ['', ''];
     }
 
     public function testGenerateWithInvalidTemplate(): void

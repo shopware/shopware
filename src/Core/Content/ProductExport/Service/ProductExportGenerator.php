@@ -188,10 +188,12 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
 
             $this->eventDispatcher->dispatch($loggingEvent);
 
-            $this->translator->resetInjection();
-            $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
+            if (!$exportBehavior->allowEmpty()) {
+                $this->translator->resetInjection();
+                $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
 
-            throw $exception;
+                throw $exception;
+            }
         }
 
         $content = '';
@@ -271,7 +273,7 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
 
         $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
 
-        if ($content === '' && !$exportBehavior->batchMode()) {
+        if ($content === '' && !$exportBehavior->batchMode() && !$exportBehavior->allowEmpty()) {
             return null;
         }
 

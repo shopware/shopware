@@ -81,7 +81,7 @@ class ExportController
 
         // if file not present or interval = live
         if (!$this->fileSystem->fileExists($filePath) || $productExport->getInterval() === 0) {
-            $this->productExportService->export($context, new ExportBehavior(), $productExport->getId());
+            $this->productExportService->export($context, new ExportBehavior(allowEmpty: true), $productExport->getId());
         }
 
         if (!$this->fileSystem->fileExists($filePath)) {

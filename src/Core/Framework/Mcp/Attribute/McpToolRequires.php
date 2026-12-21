@@ -37,6 +37,13 @@ use Shopware\Core\Framework\Log\Package;
  *   primary key fields instead. The executor looks the records up, and only for a caller that holds exactly one of
  *   the two privileges.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+ * - `operationsArgument` (with `entityParam` and the operations `create`, `update` and `delete`): the argument holds
+ *   the operations of a batch as JSON, each one `{"entity": ..., "action": "upsert" or "delete", "payload": [...]}` like
+ *   the Admin API sync endpoint reads them, as a list or as an object keyed by operation name. `entityParam` then names
+ *   the key that holds the entity of an operation. A delete needs `delete` on its entity, an upsert needs `create`
+ *   and `update` per record like `recordsArgument`, so the batch needs the privileges of all of its operations.
+ *   The executor looks the ids up with one query per entity of the batch.
+ *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
  * - `modeArgument` (with `entityParam`, usually together with `recordsArgument`): the argument names the one operation the
  *   call performs. A value that is one of the `operations` needs only that operation, and no ids are looked up.
  *   `upsert` keeps the other conditions of the instance, and so does leaving out an argument without a default, while
@@ -44,8 +51,10 @@ use Shopware\Core\Framework\Log\Package;
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
  *
  * The attribute goes on the class. A class that puts #[McpTool] on several methods declares the privileges of each of
- * those tools with it. The argument that `whenArgument` or `recordsArgument` names, and `dryRun` for `exceptDryRun`,
- * must be a parameter of the tool method, or the container build fails, as a misspelled argument would never be set.
+ * those tools with it. The argument that `entityParam`, `whenArgument`, `recordsArgument`, `operationsArgument` or
+ * `modeArgument` names, and `dryRun` for `exceptDryRun`, must be a parameter of the tool method, or the container build
+ * fails, as a misspelled argument would never be set. Only with `operationsArgument`, `entityParam` names a key inside
+ * each operation and is not checked.
  *
  * Always pass the arguments by name, as in the examples. The position of a parameter is not stable, as further
  * conditions may be added, so a positional call can break.
@@ -67,6 +76,7 @@ final class McpToolRequires
      * @param string|null $whenArgumentEquals together with $whenArgument, for a string argument: needed only when the argument is exactly this value
      * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument, or its default when the call leaves it out, is true; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
+     * @param string|null $operationsArgument the argument that holds the operations of a batch, as a JSON string
      * @param string|null $modeArgument the argument that names the one operation of $operations the call performs, or `upsert` to decide by the other conditions
      */
     public function __construct(
@@ -77,6 +87,7 @@ final class McpToolRequires
         public readonly ?string $whenArgumentEquals = null,
         public readonly bool $exceptDryRun = false,
         public readonly ?string $recordsArgument = null,
+        public readonly ?string $operationsArgument = null,
         public readonly ?string $modeArgument = null,
     ) {
     }

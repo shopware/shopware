@@ -74,6 +74,26 @@ Migrations are executed in following order.
 
 > **HINT:** You can run migrations specific to a major version with `bin/console database:migrate --all core.V6_7` where `core.V6_7` represents the major version you want to execute.
 
+## Migration helpers
+
+Use the existing helpers instead of writing your own existence checks or inserts.
+`\Shopware\Core\Framework\Util\Database\TableHelper` is `@internal`, so only core migrations use it.
+Plugin migrations use the helpers of `\Shopware\Core\Framework\Migration\MigrationStep`, its traits and the traits listed below.
+
+### Structure helpers
+
+- `TableHelper` checks for tables, columns, indexes and foreign keys: `tableExists()`, `columnExists()`, `indexExists()`, `foreignKeyExists()` and `foreignKeyExistsByColumns()`.
+  Plugin migrations use `MigrationStep::indexExists()` and `\Shopware\Core\Framework\Migration\ColumnExistsTrait::columnExists()` instead.
+  There is no public helper that checks for a foreign key, so a plugin migration that adds a foreign key queries `information_schema.TABLE_CONSTRAINTS` itself.
+- `\Shopware\Core\Framework\Migration\AddColumnTrait::addColumn()` adds a column only if it does not exist yet.
+- `MigrationStep::dropTableIfExists()`, `dropColumnIfExists()`, `dropIndexIfExists()` and `dropForeignKeyIfExists()` drop a structure only if it exists.
+- `MigrationStep::executeDdlStatement()` runs any other DDL statement, e.g. `ADD INDEX` after an `indexExists()` check.
+
+### Data helpers
+
+- `MigrationStep::addAdditionalPrivileges()` adds new ACL privileges to every existing role that has the given privilege.
+- `\Shopware\Core\Migration\Traits\CreateMailTemplateTrait::createMail()` creates a new mail template type and its template, and skips the rows that already exist.
+
 ---
 
 ## Important Rules
@@ -98,12 +118,10 @@ A failure can happen for various reasons, such as a timeout, a connection error,
 A migration should check whether structures have already been created to avoid creating duplicates.
 
 You can easily achieve this by adding the `IF [NOT] EXISTS` condition to commands like `CREATE TABLE` or `DROP TABLE`.
-There are also helper methods available to check for the existence of a table or column. E.g.:
-- `\Shopware\Core\Framework\Migration\MigrationStep::dropTableIfExists`
-- `\Shopware\Core\Framework\Migration\MigrationStep::dropColumnIfExists`
-- `\Shopware\Core\Framework\Migration\AddColumnTrait::columnExists`
+For everything else, use the structure helpers listed in [Migration helpers](#migration-helpers) instead of writing your own existence checks.
 
-> **NOTE:** Commands like `ALTER TABLE` however do not have a conditional `IF EXISTS` check. You **must** query the table for its columns manually.
+> **NOTE:** `ALTER TABLE` has no `IF [NOT] EXISTS` condition for columns, indexes or foreign keys. Use the structure helpers instead of querying the table manually.
+> Only plugin migrations that add a foreign key still query `information_schema` themselves, see [Migration helpers](#migration-helpers).
 
 ### 3. Do not trust any identifier
 

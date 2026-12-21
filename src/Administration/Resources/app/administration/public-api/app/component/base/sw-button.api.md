@@ -5,7 +5,7 @@
 API report of component `sw-button` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-button  private  js  [private]
+component sw-button  private  js  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/base/sw-button/index.js  [private]
   template src/app/component/base/sw-button/sw-button.html.twig  [private]

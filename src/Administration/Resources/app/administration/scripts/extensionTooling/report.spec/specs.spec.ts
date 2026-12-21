@@ -32,6 +32,27 @@ describe('renderCheckReport spec type-check program', () => {
         expect(output).toContain('—');
     });
 
+    /**
+     * A spec program that skipped some targets for their own tsconfig hid what it found for the others, while the
+     * runtime row showed it.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('shows the spec line of a program that ran for some targets only', () => {
+        const output = report(
+            [
+                extension(project('MyPlugin'), {
+                    typescriptSpecs: run('unmanaged', { partial: true, output: 'src/a.spec.ts(1,1): note' }),
+                }),
+            ],
+            {},
+            true,
+        );
+
+        expect(output).toContain('TS (specs)');
+        expect(output).toContain('src/a.spec.ts(1,1): note');
+    });
+
     it('reads a fully baselined spec program as a passed line', () => {
         const output = report([
             extension(project('MyPlugin'), {

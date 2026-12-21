@@ -8,7 +8,7 @@
 ```
 init-pre/ → init/ → init-post/
 ```
-**See**: `src/app/init/AGENTS.md` for details
+**See**: `technical-docs/02-architecture/01-boot-process.md` for details
 
 ### Dependency Injection (NOT imports)
 ```ts
@@ -30,9 +30,9 @@ import SwProductList from './page';
 
 ## Directory Overview
 
-- **`init/`**: Boot sequence (See AGENTS.md)
-- **`component/`**: Global UI components (See AGENTS.md)
-- **`store/`**: Pinia stores (See AGENTS.md)
+- **`init/`**: Boot sequence
+- **`component/`**: Global UI components
+- **`store/`**: Pinia stores
 - **`composables/`**: Vue 3 hooks (use-context, use-session, use-system). Mixin replacements listed in `composables/index.ts` are public as `Shopware.Composables` and `shopware:composables`
 - **`mixin/`**: Legacy shared logic (prefer composables)
 - **`assets/scss/`**: Global styles, variables, mixins
@@ -116,7 +116,7 @@ Shopware.Store.register({ id: 'myStore', state, actions, getters });
 const store = Shopware.Store.get('myStore');
 ```
 
-**See**: `src/app/store/AGENTS.md` for patterns
+**See**: `technical-docs/02-architecture/04-state-management.md` for patterns
 
 ## Styling (BEM + Meteor Tokens)
 

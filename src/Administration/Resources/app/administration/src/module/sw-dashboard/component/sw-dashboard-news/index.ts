@@ -20,13 +20,11 @@ export default Shopware.Component.wrapComponentConfig({
 
     data(): {
         isLoading: boolean;
-        hasFailed: boolean;
         items: DashboardNewsItem[];
         dismissedIds: string[];
     } {
         return {
             isLoading: false,
-            hasFailed: false,
             items: [],
             dismissedIds: [],
         };
@@ -50,7 +48,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         isVisible(): boolean {
-            return this.isEnabled && !this.hasFailed && (this.isLoading || this.visibleItems.length > 0);
+            return this.isEnabled && (this.isLoading || this.visibleItems.length > 0);
         },
     },
 
@@ -75,21 +73,18 @@ export default Shopware.Component.wrapComponentConfig({
                 this.dismissedIds = dismissedIds;
                 this.items = response.items;
             } catch {
-                this.hasFailed = true;
+                // Without items the section stays hidden
             } finally {
                 this.isLoading = false;
             }
         },
 
         async loadDismissedIds(): Promise<string[]> {
-            try {
-                const response = await this.userConfigService.search([USER_CONFIG_KEY]);
-                const stored = response?.data?.[USER_CONFIG_KEY];
+            // search() logs a failed request and resolves undefined instead of rejecting
+            const response = await this.userConfigService.search([USER_CONFIG_KEY]);
+            const stored = response?.data?.[USER_CONFIG_KEY];
 
-                return Array.isArray(stored) ? (stored as string[]) : [];
-            } catch {
-                return [];
-            }
+            return Array.isArray(stored) ? (stored as string[]) : [];
         },
 
         async onDismiss(id: string) {

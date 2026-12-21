@@ -17,7 +17,6 @@ inject
 
 data
   dismissedIds: any  [private]
-  hasFailed: any  [private]
   isLoading: any  [private]
   items: any  [private]
 

@@ -180,7 +180,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
 
     /** @characterization */
     it('uses an empty list when the stored value cannot be loaded', async () => {
-        const { wrapper } = await createWrapper({ search: jest.fn().mockRejectedValue(new Error('fail')) });
+        const { wrapper } = await createWrapper({ search: jest.fn().mockResolvedValue(undefined) });
         await flushPromises();
 
         expect(wrapper.findAll('.highlight')).toHaveLength(1);

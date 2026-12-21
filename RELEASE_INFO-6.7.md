@@ -962,6 +962,32 @@ When the wizard is opened again from the settings, the option is disabled and on
 On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
 The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
 `translationService` got the method `setSource(useReleasePackage)`.
+
+### Apps can tell the Administration which entities they changed
+
+Apps can report the entities they changed through the Admin SDK function `data.notifyEntitiesChanged`,
+so that the Administration can show the new data without a page reload.
+The Administration only accepts a change from the active app whose base URL has exactly the origin of the message,
+and only for entities that app holds a privilege on: create, read, update, delete or `*`.
+Invalid changes are dropped and logged to the browser console.
+
+List pages built on the `listing` mixin or the `useListing` composable opt in by setting `refetchOnChangeOf` to the entity they list.
+When an app changes that entity, they reload with their current filters, search term, sorting and page through their own `getList({ silent: true })`,
+so that the page can keep its rows instead of showing its loader.
+If deletions empty the current page, the listing goes back one page.
+
+The product and promotion listings follow these changes.
+While the merchant edits a row inline, they reload only after the edit is saved or cancelled.
+Items that an app deletes leave their selection, so bulk actions only target items that still exist.
+Plugins that override `getList` of `sw-product-list` or `sw-promotion-v2-list` should pass its options argument through, for example `this.$super('getList', options)`.
+Otherwise the listing shows its loader on every reload after an app change, and `sw-product-list` also clears its selection.
+Plugins that override the block `sw_product_list_grid` or `sw_promotion_v2_list_grid` should keep the grid's `@inline-edit-save` and `@inline-edit-cancel` handlers.
+Otherwise the listing shows the changes that apps make during an inline edit only on its next load.
+
+Detail pages of the Administration that follow these changes reload their record when an app changes it.
+If the merchant has unsaved edits, they show a notification with a Reload action instead.
+When an app deletes the record, they say so and open the module's listing.
+
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.

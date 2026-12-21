@@ -1348,6 +1348,23 @@ The radio buttons in the rows of the default address columns of customers, the s
 The Twig blocks around these fields keep their names.
 If your extension overrides one of these blocks or styles the `sw-field__radio-*` classes on these screens, check it against the new markup.
 
+### `sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` are deprecated
+
+`sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` are deprecated and will be removed in 6.9.
+Use `mt-radio-group-root` with `mt-radio-group-item`, `mt-radio-group-card-item` or `mt-radio-group-custom-item` instead, see `UPGRADE-6.9.md`.
+Development builds log a deprecation warning once per usage site, including the component path that renders it.
+The `radio` type of `sw-form-field-renderer` and `sw-order-saveable-field` is removed together with `sw-radio-field`.
+
+The new ESLint rule `sw-deprecation-rules/no-sw-radio-field-usage` of the Administration extension tooling converts `sw-radio-field` usages.
+The converted markup needs Shopware 6.7.18 or later, so keep `sw-radio-field` while your extension supports older versions:
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --fix
+```
+
+Usages with slot content, dynamic bindings, a bound `block` or inheritance props, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
+`sw-boolean-radio-group` and `sw-radio-panel` have no automatic migration.
+
 ### Snippet keys are part of the public API snapshot
 
 The Administration now has one `snippet.api.md` report per snippet folder in `public-api/`, for example `public-api/module/sw-order/snippet.api.md`.

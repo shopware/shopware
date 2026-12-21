@@ -169,9 +169,7 @@ class SecurityExtensionTest extends TestCase
 
     public function testSortAllowedFunction(): void
     {
-        set_error_handler(static function (): bool {
-            return true;
-        });
+        set_error_handler(static fn (): bool => true);
 
         static::assertSame('abc', $this->runTwig('{{ ["a", "b", "c"]|sort("str_starts_with")|join }}', ['str_starts_with']));
 

@@ -29,5 +29,6 @@ export default function readDeprecatedComputed<TValue>(
     const computed = vm.$options.computed[name];
     const getter = typeof computed === 'function' ? computed : computed.get;
 
+    // eslint-disable-next-line sw-deprecation-rules/silence-callback-shape -- forwards its caller's major flag
     return Shopware.Feature.silence(majorFlag, () => getter.call(vm, vm) as TValue);
 }

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Content\Product\SalesChannel\Detail;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Cms\SalesChannel\Struct\BuyBoxStruct;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRoute;
@@ -795,6 +796,195 @@ class ProductDetailRouteTest extends TestCase
             'default language override',
             $slot?->getConfig()['content']['value'] ?? null
         );
+    }
+
+    public function testLoadVariantCmsSlotConfigWhenOnlyNonSystemLanguageTranslationExists(): void
+    {
+        $context = Context::createDefaultContext();
+        $this->createLanguages($context);
+
+        $slotId = $this->ids->create('de-only-variant-slot');
+        $parentProductId = $this->ids->create('de-only-parent-product');
+        $variantProductId = $this->ids->create('de-only-variant-product');
+
+        static::getContainer()->get('product.repository')->create([[
+            'id' => $parentProductId,
+            'name' => 'Parent product',
+            'productNumber' => 'de-only-parent-product',
+            'stock' => 10,
+            'active' => true,
+            'type' => ProductDefinition::TYPE_PHYSICAL,
+            'price' => [
+                ['currencyId' => Defaults::CURRENCY, 'gross' => 15, 'net' => 10, 'linked' => false],
+            ],
+            'tax' => ['name' => 'tax', 'taxRate' => 15],
+            'visibilities' => [
+                ['salesChannelId' => $this->ids->get('sales-channel'), 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL],
+            ],
+            'cmsPage' => [
+                'id' => $this->ids->create('de-only-cms-page'),
+                'type' => 'product_detail',
+                'sections' => [[
+                    'id' => $this->ids->create('de-only-section'),
+                    'type' => 'default',
+                    'position' => 0,
+                    'blocks' => [[
+                        'id' => $this->ids->create('de-only-block'),
+                        'type' => 'text',
+                        'position' => 0,
+                        'slots' => [[
+                            'id' => $slotId,
+                            'type' => 'text',
+                            'slot' => 'content',
+                            'config' => [
+                                'content' => [
+                                    'source' => 'static',
+                                    'value' => 'layout placeholder',
+                                ],
+                            ],
+                        ]],
+                    ]],
+                ]],
+            ],
+            'children' => [[
+                'id' => $variantProductId,
+                'productNumber' => 'de-only-variant-product',
+                'stock' => 10,
+                'active' => true,
+                'type' => ProductDefinition::TYPE_PHYSICAL,
+                'options' => [],
+            ]],
+            'configuratorSettings' => [],
+        ]], $context);
+
+        static::getContainer()->get('product.repository')->update([[
+            'id' => $variantProductId,
+            'translations' => [
+                self::LANGUAGE_IDS['de'] => [
+                    'slotConfig' => [
+                        $slotId => [
+                            'content' => [
+                                'source' => 'static',
+                                'value' => 'german variant override',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]], $context);
+
+        $this->browser = $this->createCustomSalesChannelBrowser([
+            'id' => $this->ids->get('sales-channel'),
+            'languageId' => self::LANGUAGE_IDS['de'],
+            'languages' => [
+                ['id' => self::LANGUAGE_IDS['en']],
+                ['id' => self::LANGUAGE_IDS['de']],
+            ],
+            'domains' => [[
+                'languageId' => self::LANGUAGE_IDS['de'],
+                'currencyId' => Defaults::CURRENCY,
+                'snippetSetId' => $this->getSnippetSetIdForLocale('en-GB'),
+                'url' => 'http://localhost/de-test',
+            ]],
+        ]);
+
+        $this->browser->request('GET', '/store-api/context');
+        $contextResponse = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        $salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
+            $contextResponse['token'],
+            $this->ids->get('sales-channel'),
+            [SalesChannelContextService::LANGUAGE_ID => self::LANGUAGE_IDS['de']],
+        );
+
+        $response = static::getContainer()->get(ProductDetailRoute::class)->load(
+            $variantProductId,
+            new Request(),
+            $salesChannelContext,
+            new Criteria(),
+        );
+
+        $slot = $response->getProduct()
+            ->getCmsPage()?->getSections()?->first()?->getBlocks()?->first()?->getSlots()?->first();
+
+        static::assertSame(
+            'german variant override',
+            $slot?->getConfig()['content']['value'] ?? null
+        );
+    }
+
+    public function testBuyBoxSlotReusesPreloadedConfiguratorWithoutRecursion(): void
+    {
+        $product = (new ProductBuilder($this->ids, 'configured-parent'))
+            ->price(100)
+            ->visibility($this->ids->get('sales-channel'))
+            ->layout('variant-layout')
+            ->configuratorSetting('red', 'color')
+            ->configuratorSetting('blue', 'color')
+            ->variant(
+                (new ProductBuilder($this->ids, 'variant-red'))
+                    ->price(100)
+                    ->option('red', 'color')
+                    ->build()
+            )
+            ->variant(
+                (new ProductBuilder($this->ids, 'variant-blue'))
+                    ->price(100)
+                    ->option('blue', 'color')
+                    ->build()
+            )
+            ->build();
+
+        static::getContainer()->get('product.repository')->create([$product], Context::createDefaultContext());
+
+        $this->browser->request('GET', '/store-api/context');
+        $contextResponse = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        $salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
+            $contextResponse['token'],
+            $this->ids->get('sales-channel'),
+        );
+
+        $response = static::getContainer()->get(ProductDetailRoute::class)->load(
+            $this->ids->get('variant-red'),
+            new Request(),
+            $salesChannelContext,
+            new Criteria(),
+        );
+
+        $configurator = $response->getConfigurator();
+        static::assertNotNull($configurator);
+        static::assertCount(1, $configurator);
+
+        $buyBoxSlot = $response->getProduct()->getCmsPage()?->getFirstElementOfType('buy-box');
+        static::assertNotNull($buyBoxSlot);
+
+        $buyBox = $buyBoxSlot->getData();
+        static::assertInstanceOf(BuyBoxStruct::class, $buyBox);
+        static::assertSame(
+            $configurator,
+            $buyBox->getConfiguratorSettings(),
+            'Buy-box CMS slot should reuse the configurator collection already loaded by ProductDetailRoute.'
+        );
+
+        $this->browser->request('POST', $this->getUrl($this->ids->get('variant-red')));
+        static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
+
+        $encoded = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertCount(1, $encoded['configurator']);
+        static::assertSame($this->ids->get('color'), $encoded['configurator'][0]['id']);
+
+        $buyBoxConfigurators = [];
+        foreach ($encoded['product']['cmsPage']['sections'] as $section) {
+            foreach ($section['blocks'] as $block) {
+                foreach ($block['slots'] as $slot) {
+                    if ($slot['type'] === 'buy-box') {
+                        $buyBoxConfigurators[] = $slot['data']['configuratorSettings'];
+                    }
+                }
+            }
+        }
+
+        static::assertCount(1, $buyBoxConfigurators);
+        static::assertSame($encoded['configurator'], $buyBoxConfigurators[0]);
     }
 
     /**

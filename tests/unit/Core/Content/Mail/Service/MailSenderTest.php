@@ -11,8 +11,10 @@ use Shopware\Core\Content\Mail\MailException;
 use Shopware\Core\Content\Mail\Message\SendMailMessage;
 use Shopware\Core\Content\Mail\Service\Mail;
 use Shopware\Core\Content\Mail\Service\MailSender;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Maintenance\Staging\Event\SetupStagingEvent;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\Mailer\MailerInterface;
@@ -54,6 +56,27 @@ class MailSenderTest extends TestCase
             ->with($mail);
 
         $mailSender->send($mail);
+    }
+
+    public function testSendMailInDryRunSendsNothing(): void
+    {
+        $mailer = $this->createMock(MailerInterface::class);
+        $mailer->expects($this->never())->method('send');
+
+        $mailSender = new MailSender(
+            $mailer,
+            static::createStub(FilesystemOperator::class),
+            static::createStub(SystemConfigService::class),
+            0,
+            static::createStub(LoggerInterface::class),
+            0,
+            null,
+            false,
+        );
+
+        DryRunScope::run(Context::createDefaultContext(), static function () use ($mailSender): void {
+            $mailSender->send(new Email());
+        });
     }
 
     public function testSendMailWithoutMessageBus(): void

@@ -33,7 +33,7 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
         const [extension] = result.extensions;
         const report = (id: string) => extension.codemods.find((candidate) => candidate.codemod.id === id);
 
-        expect(result.target).toBe('6.8');
+        expect(result.target).toBe('6.9');
         expect(result.exitCode).toBe(0);
         expect(report('mt-components')).toMatchObject({ changes: 1, files: 1 });
         expect(report('tc-translation')).toMatchObject({ changes: 1, files: 1 });
@@ -88,6 +88,57 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
 
         expect(fs.existsSync(path.join(projectRoot, SOURCE, 'component/acme-card/acme-card.vue'))).toBe(true);
         expect(fs.existsSync(path.join(projectRoot, SOURCE, 'component/acme-card/index.js'))).toBe(true);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23907
+     */
+    it('lists the registered components the SFC migration leaves alone as manual work', async () => {
+        writeFile(path.join(projectRoot, SOURCE, 'component/acme-direct/index.js'), [
+            "import template from './acme-direct.html.twig';",
+            '',
+            "Shopware.Component.register('acme-direct', {",
+            '    template,',
+            '});',
+        ]);
+        writeFile(path.join(projectRoot, SOURCE, 'component/acme-direct/acme-direct.html.twig'), [
+            '{% block acme_direct %}',
+            '<div class="acme-direct" />',
+            '{% endblock %}',
+        ]);
+        writeFile(path.join(projectRoot, SOURCE, 'component/acme-child/index.js'), [
+            "Shopware.Component.extend('acme-child', 'acme-direct', {",
+            '    computed: {},',
+            '});',
+        ]);
+        writeFile(path.join(projectRoot, SOURCE, 'init.js'), [
+            "Shopware.Component.register('acme-inline', { template: '<div />' });",
+            "Shopware.Component.override('sw-product-detail', {});",
+        ]);
+
+        const result = await upgradeExtensions({ projectRoot, administrationRoot, optIns: ['sfc-migration'] });
+        const report = result.extensions[0].codemods.find((candidate) => candidate.codemod.id === 'sfc-migration');
+
+        // acme-direct converts, acme-card is unregistered and gets a draft. Neither the page nothing
+        // registers nor the override is listed.
+        expect(report).toMatchObject({ enabled: true, changes: 2 });
+        expect(report?.manual).toEqual([
+            {
+                file: 'src/Resources/app/administration/src/component/acme-card/acme-card.vue',
+                message: 'Converted with TODO(sfc-migration) comments that need a review.',
+            },
+            {
+                file: 'src/Resources/app/administration/src/component/acme-child',
+                message:
+                    "acme-child was not converted: Component.extend child of 'acme-direct' (inherits the parent template)",
+            },
+            {
+                file: 'src/Resources/app/administration/src/init.js',
+                line: 1,
+                message: 'acme-inline was not converted (inline Component.register(...): not in an index.js or index.ts)',
+            },
+        ]);
     });
 
     it('applies only the codemods up to the target', async () => {
@@ -185,9 +236,9 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
     });
 
     it('rejects targets and opt-in codemods this Administration does not ship', async () => {
-        await expect(upgradeExtensions({ projectRoot, administrationRoot, target: '6.9' })).rejects.toThrow(
+        await expect(upgradeExtensions({ projectRoot, administrationRoot, target: '7.0' })).rejects.toThrow(
             new CodemodSelectionError(
-                'This Administration ships codemods up to 6.8. Update Shopware to get the codemods for 6.9, then run this again.',
+                'This Administration ships codemods up to 6.9. Update Shopware to get the codemods for 7.0, then run this again.',
             ),
         );
         await expect(upgradeExtensions({ projectRoot, administrationRoot, optIns: ['unknown'] })).rejects.toThrow(

@@ -21,6 +21,7 @@
             "deleteDisabledToolTip": "Die Aktion kann nicht gelöscht werden, da sie bereits verwendet wird."
         },
         "detail": {
+            "messagePromotionNotFound": "Die Aktion konnte nicht gefunden werden. Die Aktion wurde möglicherweise gelöscht.",
             "header": {
                 "titleCreate": "Neue Aktion",
                 "titleEdit": "Aktion"

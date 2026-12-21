@@ -279,9 +279,7 @@ class ProductSearchKeywordAnalyzerTest extends TestCase
     {
         $tokenizer = static::createStub(TokenizerInterface::class);
         $tokenizer->method('tokenize')
-            ->willReturnCallback(static function (string $text): array {
-                return explode(' ', $text);
-            });
+            ->willReturnCallback(static fn (string $text): array => explode(' ', $text));
 
         $tokenFilter = static::createStub(AbstractTokenFilter::class);
         $tokenFilter->method('filter')

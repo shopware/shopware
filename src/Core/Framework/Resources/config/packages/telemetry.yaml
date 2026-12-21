@@ -621,6 +621,7 @@ shopware:
                                 - shopware-entity-read
                                 - shopware-entity-schema
                                 - shopware-entity-search
+                                - shopware-entity-sync
                                 - shopware-entity-upsert
                                 - shopware-media-upload
                                 - shopware-order-state
@@ -647,4 +648,19 @@ shopware:
                             add_allowed_values: *mcp_tools
                         error_type:
                             # McpToolError codes of tool results, then JSON-RPC errors; extensions add their own tool error codes
-                            add_allowed_values: [tool_error, invalid_arguments, missing_privilege, not_found, invalid_params, internal_error]
+                            add_allowed_values:
+                                - tool_error
+                                - missing_privilege
+                                - invalid_arguments
+                                - not_found
+                                - validation_failed
+                                - required_field_missing
+                                - unknown_field
+                                - read_only_field
+                                - reference_not_found
+                                - duplicate_value
+                                - delete_restricted
+                                - write_failed
+                                - internal_error
+                                - app_error
+                                - invalid_params

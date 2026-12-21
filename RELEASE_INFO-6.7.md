@@ -10,6 +10,25 @@ This restores Administration login when assets are hosted on a separate S3 or CD
 Rebuild custom Administration bundles to apply this fix.
 Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
+### Authentication and form rate limits
+
+Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
+Customer login now validates both `email` and the legacy `username` field using the same email format rules as registration.
+Check imported customer addresses for invalid formats, especially non-ASCII characters before the `@` sign.
+OAuth password attempts are counted separately from other grants.
+Authentication and form limits group IPv6 clients by /64 network.
+If a reverse proxy or headless frontend sends requests on behalf of customers, forward the client IP and configure trusted proxies in Shopware.
+Otherwise, all customers behind that server share its network limits.
+Shops with many users on one network may need to adjust their limits.
+
+Under `shopware.api.rate_limiter`, `customer_password` uses the same default backoff as `login` for current-password checks.
+The `customer_recovery_token` and `user_recovery_token` limits each allow 60 requests per client network in a sliding 10-minute window.
+Checking and redeeming a token both count towards the respective limit.
+If you customized `user_recovery_token`, review your settings for the change from `time_backoff` to `sliding_window`.
+API clients should handle HTTP 429 when requesting recovery emails, checking or redeeming tokens, and changing email addresses or passwords.
+Preserve the exact spelling of customer recovery tokens when checking or redeeming them.
+Completing a password reset leaves the network's token check limit in effect.
+
 ### Escaped `<` and `>` stay text in sanitized HTML again
 
 Since 6.7.6.0, `HtmlSanitizer::sanitize()` decoded all HTML entities before purifying.
@@ -24,9 +43,41 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### MCP write results report the operation of every record
+
+The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.
+Before, `shopware-entity-upsert` labelled every entry with `upsert`, so a client could not tell a created record from an updated one.
+An entity that a write touches on the side, such as the translation of a product, is listed with its own operation, and an entity with records of different operations appears once per operation.
+MCP clients that read `operation` or compare it with `upsert` must handle `insert` and `update` instead.
+A dry run returns the same list, so a client sees before it writes whether a record is created or updated.
+
+The `shopware-entity-upsert` tool also takes a `mode`, which picks the repository method it writes with.
+`upsert` (the default) keeps creating or updating each record.
+`create` fails when a record of the entity already exists, and `update` fails when one does not exist, nested records of the same entity included, without writing anything.
+Nested records of other entities, such as the tax of a new product, are still created or updated depending on whether they exist.
+A link of a mapping entity, such as `category_tag`, can only be created: `update` fails for it, and `create` succeeds for a link that already exists.
+A link that already exists is reported as `update`.
+When a mode does not match, the error names the record by its index in the payload, its id or primary key and, for a nested record, its path, and lists them in `details`.
+
+`McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
+MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.
+
+### `WriteTypeIntendException` names the record that does not match
+
+When a DAL `create()` or `update()` meets a record that already exists or does not exist, the thrown `WriteTypeIntendException` now names that record.
+The new getters `getEntityName()`, `getExpectedClass()`, `getActualClass()`, `getPath()` and `getPrimaryKey()` return the entity, the expected and actual write command, the path of the record in the payload, such as `/0/children/1`, and its primary key with ids as hex.
+The Admin API error of `FRAMEWORK__WRITE_TYPE_INTEND_ERROR` contains `path` and `primaryKey` in `meta.parameters` as well.
+`DataAbstractionLayerException::writeTypeIntendErrorForRecord()` creates the exception with the record; `writeTypeIntendError()` is unchanged.
+
 ### `SalesChannelApiTestBehaviour` creates its customers without running flows
 
 Tests that rely on a flow for a customer from `login()` or `createCustomer()` have to create the customer themselves.
+
+### Guest customers created via the Admin API trigger `checkout.customer.guest_register`
+
+Creating a guest customer through the Admin API, for example from the new order form in the Administration, dispatched `checkout.customer.register`.
+It now dispatches `checkout.customer.guest_register`, the same as a guest registration through the Store API.
+Flows on `checkout.customer.register` no longer run for these guest customers.
 
 ### Partial reads load inherited to-many associations of variants
 
@@ -114,10 +165,36 @@ A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartL
 Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
 When creating or updating these conditions through an extension or the Admin API, send numbers, for example `12.5` in place of `"12.5"` for a cart amount.
 
+### Time and time zone fields for rule conditions
+
+Two field types were added to `RuleConfig`, so a rule condition can ask for a time or a time zone without its own Administration component:
+
+```php
+public function getConfig(): RuleConfig
+{
+    return (new RuleConfig())
+        ->timeField('openingTime')
+        ->timezoneField('timezone');
+}
+```
+
+The time is stored as `HH:mm`, the time zone as an identifier such as `Europe/Berlin`.
+A cleared field is stored as `null`.
+
+The "Day of the week" condition (`dayOfWeek`) uses the new field and accepts an optional `timezone`.
+
 ### Twig loader cache keys are cached per request
 
 Repeated template loader cache-key lookups are cached until `HierarchyAwareLoader::reset()` when auto-reload is disabled.
 Custom loaders that change their cache keys within the same request must reset `HierarchyAwareLoader` after the change.
+
+### App template priorities are independent of versions
+
+With an active storefront theme, app template precedence now follows `template-load-priority` rather than the app version.
+With an active storefront theme, apps and plugins in the `@Plugins` group use the same precedence rule: higher numeric priority values take precedence, and equal priorities retain their existing relative order.
+Use a higher `template-load-priority` value when an app's storefront templates should take precedence over other extensions in that group.
+Explicit positions in the theme's view inheritance continue to determine their placement.
+App updates still invalidate compiled templates.
 
 ### Company accounts can register without a contact person
 
@@ -217,6 +294,12 @@ ALTER TABLE `order`
     LOCK=NONE;
 ```
 
+### Index for finding videos by MIME type
+
+Deleting media no longer reads the whole `media` table to find videos that use the deleted file as cover or caption.
+The migration adds the index `idx.media.mime_type` on `media(mime_type)`.
+Extensions that filter media by type should use `new PrefixFilter('mimeType', 'video/')` instead of a `ContainsFilter`, which cannot use the index.
+
 ### Sort collections using precomputed values
 
 `Collection::sortBy($compute, $flags)` computes each element's sort value once and sorts the collection in place while preserving keys.
@@ -254,6 +337,16 @@ It also adds that tag to the HTTP cache of the current request.
 Writing or deleting a search config or a search config field invalidates that tag, and so does removing a custom field from the search or resetting the excluded terms in the Administration.
 Deleting the cache item `CachedSearchConfigLoader::CACHE_KEY` no longer clears the cached config.
 Invalidate the tag instead.
+
+### Shared hydration of cheapest-price containers
+
+Hydrated `CheapestPriceContainer` instances share array data through copy-on-write.
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` will become final in 6.8.
+Use the core container directly instead of subclassing it.
+Its instances are PHP-serialized into `product.cheapest_price`, including their concrete class names.
+Persisting a plugin-defined subclass makes stored prices depend on that plugin's classes remaining available after uninstall.
+Plugins that persist subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer before removing those classes.
 
 ### Faster DAL writes
 
@@ -297,11 +390,48 @@ Product search configuration is now memoized for each language fallback chain wi
 The `CachedSearchConfigLoader` service was removed; inject or decorate the `SearchConfigLoader` service instead.
 The PHP class is deprecated and will be removed in 6.8.
 
+### Configurable DAL indexing batches
+
+Product and category indexing after DAL writes, including product indexing after category moves, now uses up to 500 IDs per message instead of 50 by default.
+Core DAL indexers use the same setting during full reindexing.
+Set `SHOPWARE_DAL_INDEXING_BATCH_SIZE` to a positive integer, for example to restore the previous limit:
+
+```dotenv
+SHOPWARE_DAL_INDEXING_BATCH_SIZE=50
+```
+
+The environment variable defaults to 500 and supplies the default for `shopware.dal.indexing_batch_size`.
+During MySQL and MariaDB connection setup, the session's `eq_range_index_dive_limit` is raised to at least the environment variable's value plus one, capped at 4294967295.
+An existing value of zero (unlimited) or a higher threshold is preserved.
+Use the environment variable to keep batching and session tuning aligned; overriding `shopware.dal.indexing_batch_size` directly does not change the connection setting.
+
+The setting applies to synchronous and queued DAL indexing.
+Larger messages can require more memory and make individual synchronous writes take longer.
+Product and category updaters also use this setting for entity read and write batches, including search keywords, variant listings, category trees, breadcrumbs, ratings, cheapest prices, product-stream mappings and SEO URL generation.
+SEO-template regeneration messages use the same setting.
+Product-stream search pages retain their separate limit and remain capped by the OpenSearch result window.
+Admin OpenSearch uses it to decide whether document changes include variants immediately or leave them to queued inheritance updates.
+`IteratorFactory::createIterator()` still defaults to 50 IDs and accepts an explicit limit.
+Custom indexers can inject `shopware.dal.indexing_batch_size` and pass it as the limit to follow the configured batch size.
+Elasticsearch and OpenSearch retain their separate settings for search-index iteration and message batches.
+
+`ProductIndexer::UPDATE_IDS_CHUNK_SIZE` is deprecated and retains its previous value of 50 until removal in 6.8.
+Use `ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE` for the default of 500, or inject `shopware.dal.indexing_batch_size` when the configured value is needed.
+
 ### Environment-specific bundle and plugin configuration
 
 Inline `when@prod` and `when@test` blocks in bundle and plugin configuration now apply in the matching environment.
 PHP configuration files also receive the current environment through `$container->env()`.
 Check existing environment-specific configuration that was previously ignored, including Monolog handler levels.
+
+### Product comparison exports can include inactive products
+
+Product comparison exports have a new switch "Export inactive products", stored in the new `includeInactiveProducts` field of the `product_export` entity.
+When it is on, the export also contains inactive products that are visible in the storefront sales channel, for scheduled, live and CLI generation and for the preview.
+It is off by default, so existing exports do not change.
+The default templates derive availability from stock only, so an inactive product in stock is exported as available; check `product.active` in the template to mark it as unavailable.
+Plugins that add their own `ProductAvailableFilter` in a `ProductExportProductCriteriaEvent` subscriber to export inactive products can use the switch instead.
+The `--include-inactive` option of `product-export:generate` is unchanged: it still only selects exports of inactive sales channels.
 
 ### Regenerating a document keeps its deep link and its stored files
 
@@ -498,6 +628,78 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### MCP tool errors carry a code and a pointer to the field
+
+A failed MCP tool call now reports a stable `code`, and for a failed write the `pointer` to the field and the `recordIndex` of the record.
+Clients on protocol revision 2025-06-18 and later read them from `structuredContent.error`, older clients from the `pointer` and `recordIndex` keys next to `code` in the legacy envelope.
+The new codes are `validation_failed`, `required_field_missing`, `reference_not_found`, `duplicate_value`, `delete_restricted`, `write_failed` and `internal_error`; `src/Core/Framework/Mcp/docs/error-codes.md` lists them all.
+A write that fails for several fields or records returns `write_failed` with every failure under `details.violations`.
+
+An exception a tool does not handle no longer ends as a JSON-RPC `-32603` error, and the message of a database exception is no longer sent to the client.
+`McpToolResultReferenceHandler` turns it into an `isError` result with the code `internal_error`, and the cause is logged on the `mcp` channel.
+Exceptions of the MCP SDK, such as `ToolCallException`, are not changed.
+`McpToolResponse::executeWithDryRunResult()` rolls back and rethrows the exception of the operation, so a dry run fails with the same error as the write.
+`McpToolError` has two new constructor arguments, `pointer` and `recordIndex`, which default to `null`.
+
+### MCP write tools reject unknown and read-only fields
+
+`shopware-entity-upsert` checks every key of the payload against the entity definition before it writes or starts a dry run, including association payloads and `translations`.
+A typo such as `manusfacturerId` used to be dropped by the DAL while the tool reported a success; it now fails the whole call, in a dry run and in a real write alike.
+An unknown field has the code `unknown_field` and names the closest writable field in `details.suggestion`.
+A field that cannot be written has the code `read_only_field`: it is write-protected for the scope of the request, computed, filled at runtime, or a timestamp the DAL maintains: `updatedAt`, and `createdAt` on a record that already exists or is nested, while the `createdAt` of a record the write creates is accepted.
+Both carry the `pointer` to the field and the `recordIndex`, and every failure of the payload is reported at once under `details.violations`, each with its own `suggestion` or `reason`.
+The content of JSON fields such as `customFields` is not checked, and the Admin API and the Sync API are not changed.
+An unknown entity name on any `shopware-entity-*` tool names the entity the caller most likely meant in the message and in `details.suggestion`, for example `product_manufacturer` for `manufacturer`.
+The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
+
+### MCP dry-runs have no side effects outside the database
+
+A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
+The written events of the DAL are not dispatched and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+So there is no cache invalidation, no indexing and no search cluster update either.
+Webhooks of apps and of users are not delivered or queued, with and without `WEBHOOKS_REWORK` and whether the admin worker is enabled or not.
+Messages dispatched on the message bus are dropped, the `MailSender` sends no mail, and a sync with `Context::DRY_RUN` dispatches no written events.
+
+During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
+Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
+
+### MCP tool for bulk writes through the Sync API
+
+The Admin API MCP server (`/api/_mcp`) has a new tool `shopware-entity-sync` in the `entity` toolset.
+It takes the operations of the Admin API sync endpoint (`POST /api/_action/sync`), so a client can write and delete many records, also on several entities, in one call.
+`dryRun` defaults to `true`: the whole batch runs in one transaction that is rolled back, so references between its operations are checked and nothing leaves the transaction.
+The result lists, for every record, whether it was inserted, updated or deleted.
+An error in a record, such as an unknown or read-only field or a value the DAL rejects, names the operation, the record and the field.
+An error the database reports for the whole write, such as a duplicate product number, names none of them.
+`indexingBehavior` accepts `use-queue-indexing`; `disable-indexing` is rejected.
+`skipTriggerFlow` works like the `sw-skip-trigger-flow` header.
+
+The tool needs the `create`, `update` or `delete` privilege of every entity its operations write, also for a dry run.
+A field an entity does not have, or one that cannot be written, fails the call instead of being dropped.
+`SyncService` no longer dispatches `EntityWrittenContainerEvent` while the context has the state `Context::DRY_RUN`, and `SyncBehavior` takes an optional `writtenCallback` that receives the event of what a sync wrote.
+Only the MCP tool sets that state.
+Like every MCP tool, it is only callable after it was added to the MCP allowlist of the integration or user.
+### MCP entity reads return inherited values of variants
+
+On `/api/_mcp`, `shopware-entity-search`, `shopware-entity-read` and `shopware-entity-aggregate` now consider DAL inheritance, like the Storefront, the Store API and the Administration product module.
+A variant that stores `null` for a field, such as `active`, is returned, filtered, sorted and aggregated with the value of its parent.
+Before, a search for active products skipped such variants and the variant showed `null`.
+There is no parameter to turn it off, and writes are unchanged.
+`shopware-entity-schema` marks the fields and associations that can be inherited with `"inheritable": true`.
+Read tools of plugins and apps keep the context without inheritance.
+A plugin tool that extends `McpToolResponse` can read with inheritance by passing its context through `$this->withInheritance()`.
+
+### MCP tools: the privileges declared with `#[McpToolRequires]` are enforced
+
+The MCP tool executor of the Admin API server now checks the privileges a tool declares before it calls the tool.
+This covers `#[McpToolRequires]` of plugin and bundle tools and `<required-privileges>` in the `mcp.xml` of app tools, which were only shown to operators before.
+A call that lacks one of them fails with the error code `missing_privilege` and the privileges in `details.privileges`, and the tool does not run.
+Check that your tool declares every privilege it needs and no privilege it does not need, as an integration whose role lacks a declared privilege can no longer call the tool.
+A privilege that not every call needs can be declared with `whenArgument`, `exceptDryRun` or `recordsArgument`.
+A condition that names an argument the tool method does not have fails the container build.
+So does an `entityParam` that names no parameter of the tool method, except with `operationsArgument`.
+See the 6.8 upgrade notes for details.
+
 ### Duplicate input field names inside configuration tabs are deprecated
 
 A `config.xml` whose `<input-field>` names repeat across cards inside `<tab>` elements, or between a card inside a tab and one outside, now triggers a deprecation.
@@ -524,6 +726,12 @@ With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct value
 It used to count every value, so the result can be smaller than before when values repeat.
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
+
+### Get the debug event dispatcher from `debug.event_dispatcher`
+
+From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatcher` in debug mode.
+If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
+This already works in 6.7.
 
 ## API
 
@@ -569,10 +777,28 @@ The error now has the code `FRAMEWORK__IMMUTABLE_FIELD_CHANGED` instead of `FRAM
 Its `source.pointer` names the row and the property, for example `/0/productId`, instead of the storage name `product_id`.
 Adjust clients that match this error by the old code or pointer.
 
+### Media can be marked as generated or edited with AI
+
+The `media` entity has a new field `aiOrigin`: `ai_generated`, `ai_modified` or `null`.
+The Administration sets it on upload when the image's C2PA manifest or XMP metadata declares an AI origin.
+Integrations that upload media through the API set `aiOrigin` themselves.
+`POST /api/_action/media/upload`, `POST /api/_action/media/upload_by_url`, `POST /api/_action/media/{mediaId}/upload` and `POST /api/_action/media/{mediaId}/finalize-upload` accept it with the file.
+The value is self-declared by the uploader and not verified, and an unknown value is rejected.
+The `media_thumbnail` entity has the same field `aiOrigin` as a read-only runtime field, which has the value of its media when the media is loaded with it.
+
+### `EnumField` validates a strict `Choice` flag
+
+An `EnumField` with a `Choice` flag created with `strict: true` now rejects a value that is not one of the choices, like `StringField`, `IntField` and `FloatField` do.
+Without the flag, an unknown value is still written as `null`.
+
 ### Guest order lookup and document downloads accept internationalized email domains
 
 Guest order lookup and document downloads now accept the original Unicode-domain email address used at checkout, alongside its ASCII domain form.
 This applies to `GET /store-api/order`, the Storefront order page, and guest downloads through `/store-api/document/download/{documentId}/{deepLinkCode}`.
+
+### Sync API indexing restrictions across batches
+
+The Sync API now applies `indexing-only` to every product and category batch, including variants and products affected by category moves.
 
 ### Newsletter unsubscribe accepts internationalized domains
 
@@ -612,6 +838,18 @@ Order deliveries and order transactions in the Admin API and Store API have a ne
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
 
+### Admin API and Store API schemas mark computed and runtime fields as `readOnly`
+
+The OpenAPI schema of the Admin API now marks fields that the DAL computes or fills at runtime as `readOnly`, for example `product.variation`, the prices of order line items and `media.fileHash`.
+The Store API schema uses the same builder for the parts it generates, so `Computed` and `Runtime` fields there, for example the fields an entity extension of a plugin adds, are marked `readOnly` too.
+The DAL never wrote these fields, so API behavior is unchanged.
+If you generate request types from the schema, regenerate them and stop sending these fields.
+
+### Translation source in the Admin API
+
+`GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
+The new route `POST /api/_action/translation/source` with the payload `{"useReleasePackage": false}` makes the installation read the newest translations instead of the package of its Shopware release and updates all installed translations, `true` switches back to the package.
+It requires the privilege `system:translation:create`.
 ### Caption files can be linked to videos
 
 `POST /api/_action/media/{mediaId}/video-captions` sets the caption files (WebVTT) of a video.
@@ -633,6 +871,16 @@ The SubRip file has to be UTF-8 encoded, files in another encoding like Windows-
 The route requires the privileges `media:read` and `media:create`.
 
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
+
+### MCP entity tools narrow `translated` to the caller's `includes`
+
+When an MCP client passes `includes` to `shopware-entity-search` or `shopware-entity-read`, the `translated` block of each entity now holds only the translated fields listed for that entity.
+Before, the tools added the whole `translated` block on top of the caller's `includes`.
+List the field name, for example `name`, to keep its translated value.
+A `translated` block without any listed field is dropped, and listing `translated` itself still returns the whole block.
+
+MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
+A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
 
 ## App System
 
@@ -663,12 +911,86 @@ The system config key `core.app.shopId` is deprecated, read the shop ID from `co
 A top-level manifest section the shop's Shopware version doesn't know is now skipped and reported as a notice, instead of failing the install.
 Apps that need such a section should require that version in `<compatibility>`.
 
+### Signed ACL token for app backends
+
+App backends can now check what the current Administration user is allowed to do without calling the shop.
+An Administration module of an app requests a token with `sw.context.getAclToken()` from the Meteor Admin SDK and sends it to its own backend, for example in the `x-shopware-auth` header.
+
+```ts
+const { token } = await sw.context.getAclToken();
+```
+
+The token is a JWT signed with HS256 and valid for five minutes.
+The signing secret is the one the app backend returned during registration (the `shop-secret`), not the `app-secret` from the Shopware Account.
+Its `permissions` claim lists the ACL privileges the app and the user have in common, such as `product:read`.
+Verify the signature, `iss` (shop ID), `aud` (`app:<appName>`) and the expiry in the backend before trusting it.
+
+A backend can request the same token from the new Admin API route `POST /api/app-system/{appName}/acl-token` with its app integration and the `sw-app-user-id` header.
+Frontend checks such as `sw.context.getUserInformation()` are still fine for rendering, but they do not authorize anything in a backend.
+
 ### Subscription IDs in the payment payload
 
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
 
+### Failed app MCP tool calls are reported as tool errors
+
+When the endpoint or app script of an app MCP tool answers with a non-2xx status or an empty body, the tool call now fails with `isError: true` and the error code `app_error`, instead of returning the error response as a successful result.
+Its message names only the HTTP status; the body of the error response, including the `detail` of Shopware's `errors` response, stays in the log.
+The same code is used when the app cannot be reached (connection error, timeout) or the script subrequest throws; the message is generic, and the exception message stays in the log.
+The logged URL and error are sanitized: credentials, query strings, email addresses and control characters are removed, and the error is cut to 1000 characters.
+A non-2xx response that is already the failure envelope `{"success": false, "error": "..."}` is passed on unchanged, so its message and code reach the client.
+Successful responses are unchanged.
+### Recover app registrations a shop copy took over
+
+When a shop copy takes over production's app registrations, for example after "Move shop permanently", production can now take them back with `app:secret:recover`.
+Before a shop gets a new ShopId or removes its apps, it keeps its app secrets for 72 hours, so the copy can hand them to production.
+See [Recovering production after a shop copy took over](https://developer.shopware.com/docs/guides/plugins/apps/lifecycle/app-secret-recovery.html#recovering-production-after-a-shop-copy-took-over).
+
 ## Administration
+
+### First Run Wizard offers AI discoverability
+
+The "Default values" step of the First Run Wizard has a new "AI discoverability" option, ticked by default.
+With the option ticked, "Next" switches on `llms.txt` and `AGENTS.md` for all Storefront and Headless sales channels.
+It creates missing files and, unlike `sales-channel:file:enable --all`, also switches on files that were switched off.
+The option can only be changed during the initial run.
+When the wizard is opened again from the settings, the option is disabled and only shows whether the files are active in all of these sales channels.
+
+### "Update all snippets" in the language settings can be a split button
+
+On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
+The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
+`translationService` got the method `setSource(useReleasePackage)`.
+
+### Apps can tell the Administration which entities they changed
+
+Apps can report the entities they changed through the Admin SDK function `data.notifyEntitiesChanged`,
+so that the Administration can show the new data without a page reload.
+The Administration only accepts a change from the active app whose base URL has exactly the origin of the message,
+and only for entities that app holds a privilege on: create, read, update, delete or `*`.
+Invalid changes are dropped and logged to the browser console.
+
+List pages built on the `listing` mixin or the `useListing` composable opt in by setting `refetchOnChangeOf` to the entity they list.
+When an app changes that entity, they reload with their current filters, search term, sorting and page through their own `getList({ silent: true })`,
+so that the page can keep its rows instead of showing its loader.
+If deletions empty the current page, the listing goes back one page.
+
+The product and promotion listings follow these changes.
+While the merchant edits a row inline, they reload only after the edit is saved or cancelled.
+Items that an app deletes leave their selection, so bulk actions only target items that still exist.
+Plugins that override `getList` of `sw-product-list` or `sw-promotion-v2-list` should pass its options argument through, for example `this.$super('getList', options)`.
+Otherwise the listing shows its loader on every reload after an app change, and `sw-product-list` also clears its selection.
+Plugins that override the block `sw_product_list_grid` or `sw_promotion_v2_list_grid` should keep the grid's `@inline-edit-save` and `@inline-edit-cancel` handlers.
+Otherwise the listing shows the changes that apps make during an inline edit only on its next load.
+
+Detail pages of the Administration that follow these changes reload their record when an app changes it.
+If the merchant has unsaved edits, they show a notification with a Reload action instead.
+When an app deletes the record, they say so and open the module's listing.
+
+The layout editor is one of these pages: it reloads the layout with all its sections, blocks and elements.
+It follows `cms_page` changes only, so an app that changes a section, block or element reports it as a `cms_page` change with the layout's ID, and needs a privilege on `cms_page` for that.
+While it shows a draft version of a layout, it ignores these changes.
 
 ### User verification before sensitive actions through `userVerificationService`
 
@@ -700,6 +1022,7 @@ The video player of the sidebar preview offers the linked captions.
 `sw-media-quickinfo`, `sw-media-media-item`, `sw-media-modal-delete` and `sw-media-preview-v2` got new Twig blocks for these parts.
 SubRip files can be linked as well, after a confirmation they are converted to a WebVTT copy.
 `mediaService.assignVideoCaptions(videoId, captions)`, `mediaService.getVideoCaptionFile(captionMediaId)` and `mediaService.convertCaptionFile(subRipMediaId)` call the new API routes.
+
 ### Custom Administration paths are deprecated
 
 Shopware 6.8 hard-codes the path to `/admin` and removes the `SHOPWARE_ADMINISTRATION_PATH_NAME` environment variable and `shopware_administration.path_name` container parameter.
@@ -730,10 +1053,11 @@ These shared price fields changed also without the flag:
 * `sw-purchase-price-field`: `update:value` emits a new array instead of changing the passed one, and `null` once all purchase prices are cleared.
 * `sw-list-price-field`: the purchase price field only renders when the `purchasePrices` prop is passed.
 
-### Meteor Component Library updated to 5.12.0
+### Meteor Component Library updated to 5.13.0
 
-The Administration now uses Meteor Component Library `5.12.0`, Meteor Admin SDK `6.19.0` and Meteor Icon Kit `5.13.0`.
+The Administration now uses Meteor Component Library `5.13.0`, Meteor Admin SDK `6.20.0` and Meteor Icon Kit `5.13.0`.
 Fields in an `mt-floating-ui` that is opened inside an `mt-modal` can be focused and typed into, because the modal's focus trap no longer pulls the focus back.
+The copy button of fields such as `mt-text-field` now also copies inside an `mt-modal`.
 
 Check your Administration extensions for these changes:
 
@@ -741,7 +1065,12 @@ Check your Administration extensions for these changes:
 - `mt-toast` and its `Toast` type are deprecated, use `mt-snackbar` with the `useSnackbar` composable instead.
 - The `link.url` of an `mt-snackbar` is optional, so code that reads it as a `string` has to handle `undefined`.
 - The `new` variant of `mt-promo-badge` no longer shows the party horn icon.
-- New components `mt-file-icon`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker` and a new `neutral` variant on `mt-link`.
+- Clicking the trigger of `mt-help-text`, or pressing Enter or Space on it, opens the tooltip instead of closing it. Attributes and listeners passed to `mt-help-text` apply to the trigger only, no longer to the tooltip as well.
+- `mt-banner` is more compact: less padding, smaller gaps and icon, and a semibold title. The icon and the close button are centered on the first line of text.
+- `mt-select`, `mt-tooltip` and `mt-unit-field` call `preventDefault()` on the Escape `keydown` that closes them, so your own Escape handlers can leave that press alone by checking `event.defaultPrevented`.
+- The radio circle of `mt-radio-group-item` is centered on the first line of its label.
+- The components built on `reka-ui`, such as `mt-action-menu`, the dropdown menu components and `mt-collapsible`, use `reka-ui` 2.10.5 or later.
+- New components `mt-file-icon`, `mt-inline-alert`, `mt-scroll-area` and `mt-stepper`, a new `plainDate` prop on `mt-datepicker`, a new `neutral` variant on `mt-link`, a new `label` prop on `mt-help-text` and a new `constrainToViewport` prop on `mt-floating-ui`.
 
 ### Product bulk edit prices card follows the product detail order behind the `v6.8.0.0` feature flag
 
@@ -753,6 +1082,28 @@ Without the flag, the card keeps its current order and labels.
 The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.
 `Shopware.Context.api.language` is already loaded at startup and on every language switch, so the page stops calling `loadLanguage()` on a language switch with v6.8.0.
 Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
+
+### Product detail page shows all tabs, cards and fields
+
+The advanced mode switch of the product detail page was removed in 6.7.9.0, but an advanced mode setting saved before still hid tabs, cards and fields.
+The page now always shows all of them: the getters `showModeSetting` and `advanceModeEnabled` and the action `showProductCard()` of the `swProductDetail` store always return `true`.
+An extension that overrides `showModeSetting` of a component below to hide a tab, card or field keeps doing so until v6.8.0, and one that overrides `showProductCard()` until v6.9.0.
+While the MultiWarehouse feature of SwagCommercial is active, an override of `showModeSetting` of `sw-product-deliverability-form` no longer hides its fields.
+An override of `advanceModeEnabled` of `sw-product-detail` keeps sending the back button of a variant to the *General* tab of its main product until v6.8.0.
+Overrides of `modeSettings` no longer hide anything.
+Overrides of `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` or `getAdvancedModeDefaultSetting()` of `sw-product-detail` no longer change which cards show.
+The members that read the advanced mode report their deprecation and will be removed without replacement.
+These go with v6.8.0:
+
+- `sw-product-detail`: `showModeSetting` and `advanceModeEnabled`
+- `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form`, `sw-product-category-form` and `sw-product-price-form`: `showModeSetting`
+- the `swProductDetail` store: the getters `showModeSetting` and `advanceModeEnabled`
+
+These are deprecated now and go with v6.9.0:
+
+- `sw-product-detail`: `modeSettings`
+- `sw-product-detail-base` and `sw-product-detail-specifications`: `showProductCard()`
+- the `swProductDetail` store: the state `modeSettings` and the action `showProductCard()`
 
 ### Core popovers render with `mt-floating-ui` before 6.8
 
@@ -779,6 +1130,19 @@ Extensions have to be adjusted:
   Scope a rule with `.mt-floating-ui__content` to keep it on the picker.
 - `.sw-category-tree-field__results_base` and `.sw-category-tree-field__results_popover` each match two elements: the wrapper inside the field and the dropdown.
   Scope a rule with `.mt-floating-ui__content` to keep it on the dropdown.
+
+### Product variants: toolbar, filter menu and variant links
+
+The variants table of the product detail page (`sw-product-variants-overview`) and the variant modal of the product list (`sw-product-variant-modal`) place the filter button next to the search field.
+Both wrap the search field and the filter button in a new Twig block: `sw_product_variants_overview_option_list_toolbar_search` and `sw_product_variant_modal_toolbar_search`.
+The filter menus apply a checked option right away, close on a click outside of them and show the number of applied filters on the filter button.
+Their apply button was removed.
+The blocks `sw_product_variants_overview_option_list_toolbar_container_button_update_list` and `sw_product_variant_modal_option_list_toolbar_container_button_update_list` stay as empty blocks.
+
+The variant names in `sw-product-variants-overview` and its bulk edit modal no longer have a link icon in front of them and are underlined on hover.
+`.sw-product-variants-overview__variation-link-icon` was removed.
+
+If your extension overrides the toolbar blocks of these components or styles their filter menus or variant links, check your customization.
 
 ### Core components render the Meteor loaders
 
@@ -856,6 +1220,25 @@ Overrides that call `this.$super('createdComponent')` or `this.$super('updateCri
 The `indexProducts()` method and the `productIds` and `cacheService` properties of the variant generator in `src/module/sw-product/helper/sw-products-variants-generator.js` are deprecated and will be removed in 6.8 without replacement.
 The generator no longer calls them, because its sync requests queue the indexing of the products they write.
 
+### Overrides of deprecated component members report a deprecation
+
+A `Component.override()` of a deprecated `computed` or method now triggers a deprecation itself, when the component is built in a development build of the Administration.
+So does a `Component.extend()` that redefines one of its parent.
+Once the major flag is active, it logs an error instead of throwing.
+To keep a backward compatible override for older versions without the report, register it inside the experimental `Shopware.Feature.silence()`, and the override of the replacement outside of it:
+
+```javascript
+if (!Shopware.Feature.isActive('V6_8_0_0')) {
+    const register = () => Shopware.Component.override('sw-example', { methods: { oldMethod() { /* … */ } } });
+    // `Feature.silence()` exists since 6.7.17.0.
+    Shopware.Feature.silence ? Shopware.Feature.silence('V6_8_0_0', register) : register();
+} else {
+    Shopware.Component.override('sw-example', { methods: { newMethod() { /* … */ } } });
+}
+```
+
+See `src/Administration/Resources/app/administration/technical-docs/05-global-object/02-feature-flags-deprecations.md` for details.
+
 ### Selects open from the keyboard instead of on focus
 
 Selects built on `sw-select-base`, such as `sw-entity-single-select` and `sw-multi-select`, no longer open when they get the focus.
@@ -922,6 +1305,53 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### Check an extension against the next major with `--target`
+
+`administration:check-extensions -- --target=6.8` also warns about every use of the Administration in an extension that 6.8 removes or changes: overridden components, members an override declares or reads, overridden Twig blocks, snippet keys, position identifiers and data sets.
+The warnings come from the new ESLint rule `sw-deprecation-rules/no-removed-public-api`. They never fail the check and never go into the baseline.
+Each extension gets a line such as `6.8: 2 use(s) removed or changed` or `6.8: ok`.
+`administration:test-extensions -- --target=6.8` runs the specs of an extension with the 6.8 feature flags switched on.
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --target=6.8
+bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
+`--target` accepts only the next major of the installed Administration.
+`administration:setup-extension-tooling` now writes `var/admin-extension-tooling/public-api.json`, which the check reads, so a setup run takes a few seconds longer.
+The check only knows what the installed Administration announces, so a newer 6.7 minor finds more.
+The tooling is experimental, so the terms of [Opt-in TypeScript and ESLint configuration for Administration extensions](#opt-in-typescript-and-eslint-configuration-for-administration-extensions-experimental) apply.
+
+### `check-extensions` warns about uses the installed Administration does not have
+
+`administration:check-extensions` now warns about a Twig block that an override template overrides and that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core that neither the core nor the extension defines.
+It also hints at the override of a private component and at the use of a private member of a public component.
+The warnings come from the new ESLint rule `sw-deprecation-rules/no-unknown-public-api`, which the extension preset switches on. They never fail the check and never go into the baseline.
+When an extension has such a warning, the check shows its ESLint output and a line such as `Installed Administration: 2 use(s) not found or private.`
+A block that another extension adds to a core component is reported as not found, because the check only knows the core.
+Pass `publicApiSeverity: 'off'` to `shopwareAdminExtension()` to switch the rule off, or `'error'` to fail on it.
+The hints on private components and members are shown by default. Pass `publicApiPrivateHints: false` to hide them and keep the other warnings:
+
+```js
+export default shopwareAdminExtension({ tsconfigRootDir: import.meta.dirname, publicApiPrivateHints: false });
+```
+
+### More Twig templates in the extension lint preset, at their line
+
+The ESLint preset of the extension tooling and `administration:upgrade-extensions` now also lint Twig component templates whose name has no `.html`, such as `index.twig` or `sw-order-list.twig`.
+A server-side template such as `body.xml.twig` stays out.
+`administration:check-extensions` can therefore report new errors for such templates; if your plugin keeps a baseline, run `--update-baseline` once they are fixed or accepted.
+
+Findings in Twig templates now carry the line of the template; before, each one stood one line above.
+Baselines ignore lines, so they stay valid.
+The report of `administration:upgrade-extensions` lists a template spot at the marked line now, below its `TODO Codemod` comment.
+A fix in a template that starts with its own `<template>` tag now lands at the right place.
+
+### `check-extensions` knows the Administration components of the Storefront
+
+The data that `administration:setup-extension-tooling` writes now also covers the Administration components of the Storefront, such as `sw-theme-manager-detail`, so both public API checks judge theme overrides of them.
+When no block of an override template is in its component, the warning now says that the whole template has no effect.
+
 ### Position identifiers and data sets are part of the public API snapshot
 
 `public-api/index.json` of the Administration now lists the position identifiers and data set ids of the Extension SDK, under `positionIdentifiers` and `dataSets`, each with the components that offer it.
@@ -937,6 +1367,12 @@ Core contributors run `composer admin:generate-public-api` instead of `composer 
 The `listing` mixin, the `term` data property and the `getList()` method of `sw-mail-template-index` are no longer deprecated.
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
+
+### SFC migration converts components registered with their options
+
+`codemod:sfc-migration` and `--with=sfc-migration` of `administration:upgrade-extensions` now also convert components registered with an options object, `Component.register('swag-foo', { … })`.
+With `--replace-originals`, `codemod:sfc-migration` replaces such a call with a lazy registration of the `.vue` file, unless the `index.js` runs other code at plugin boot.
+`administration:upgrade-extensions` lists the components it did not convert under "Needs manual work".
 
 ### Modules and routes are part of the public API snapshot
 
@@ -956,6 +1392,31 @@ Orders with one shipment see no change.
 
 The Meteor components `mt-radio-group-list` and `mt-radio-group-card-item` can now be used in Administration templates without importing them, like the other radio group components.
 
+### Radio fields in core screens use the Meteor radio group
+
+These Administration screens render the Meteor radio group instead of `sw-radio-field`:
+the duplicate media modal, the update wizard, the mailer settings and the mailer step of the first run wizard, the promotion discount selection, the search behaviour settings, the product feature set modal, the variant delivery listing, the tax calculation and hreflang settings of sales channels, and the tax display and price basis of customer groups.
+The radio buttons in the rows of the default address columns of customers, the sales channel visibility of products and of the listing settings, and the base currency of currency dependent values use `mt-radio-group-indicator`.
+The Twig blocks around these fields keep their names.
+If your extension overrides one of these blocks or styles the `sw-field__radio-*` classes on these screens, check it against the new markup.
+
+### `sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` are deprecated
+
+`sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` are deprecated and will be removed in 6.9.
+Use `mt-radio-group-root` with `mt-radio-group-item`, `mt-radio-group-card-item` or `mt-radio-group-custom-item` instead, see `UPGRADE-6.9.md`.
+Development builds log a deprecation warning once per usage site, including the component path that renders it.
+The `radio` type of `sw-form-field-renderer` and `sw-order-saveable-field` is removed together with `sw-radio-field`.
+
+The new ESLint rule `sw-deprecation-rules/no-sw-radio-field-usage` of the Administration extension tooling converts `sw-radio-field` usages.
+The converted markup needs Shopware 6.7.18 or later, so keep `sw-radio-field` while your extension supports older versions:
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --fix
+```
+
+Usages with slot content, dynamic bindings, a bound `block` or inheritance props, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
+`sw-boolean-radio-group` and `sw-radio-panel` have no automatic migration.
+
 ### Snippet keys are part of the public API snapshot
 
 The Administration now has one `snippet.api.md` report per snippet folder in `public-api/`, for example `public-api/module/sw-order/snippet.api.md`.
@@ -974,6 +1435,25 @@ A filter, a directive or a privilege that is marked `@private` itself is left ou
 Core marks a privilege `@private` or `@deprecated` in the comment above its role, or above the `addPrivilegeMappingEntry` call for all roles of the entry.
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
+
+### The public API snapshot shows when a component is deprecated
+
+The report of a component in `public-api/` now shows the `@deprecated` or `@bc-change` marker of the component on its `component` line, for example `component sw-order-user-card  public  js  [deprecated tag:v6.8.0]`.
+Core writes that marker in the comment directly above the `export default` of the component, above the `export { default } from './….vue'` that re-exports its `.vue` file, or above its registration.
+These are the same comments that make a component `@private`.
+The position identifiers and data sets of a deprecated component are announced to go away with it.
+### The time range condition renders with `sw-condition-generic`
+
+The rule builder renders the "Time range" condition (`timeRange`) with `sw-condition-generic`.
+Stored conditions keep their format.
+
+`sw-condition-time-range` is deprecated and will be removed in v6.8.0.
+The core no longer renders it, and extensions have to be adjusted:
+
+- Overrides of `sw-condition-time-range` and its `sw_condition_time_range_*` blocks no longer show up in the rule builder.
+  Override the block `sw_condition_generic_fields` of `sw-condition-generic` and check `condition.type === 'timeRange'` instead.
+- Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
+- Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
 ## Storefront
 
@@ -1088,6 +1568,71 @@ The state is loaded in `SpatialBaseViewerPlugin::createQuickView()`, so plugins 
 To change how the state is fetched, for example to send credentials, override the protected method `SpatialBaseViewerPlugin::loadSceneState()`.
 
 The option is experimental and becomes stable with 6.8.0.
+
+### The cart widget forwards affiliate tracking codes
+
+The `CartWidget` JavaScript plugin forwards `affiliateCode` and `campaignCode` from the page URL with its request to `frontend.checkout.info`.
+The `AFFILIATE_CODE_KEY` and `CAMPAIGN_CODE_KEY` constants on `AffiliateTrackingListener` are deprecated.
+Use the corresponding constants on `OrderService`.
+
+With `CACHE_REWORK` enabled, Storefront pages opened with these codes can be served from the HTTP cache, while the legacy cache bypass remains the default in 6.7.
+Before enabling the flag, check the [theme and reverse proxy guidance](UPGRADE-6.8.md#affiliate-tracking-on-cached-storefront-pages).
+
+### Theme config merges the whole parent chain
+
+The merged theme config contains the fields of every ancestor of a theme, also of a grandparent that only the parent theme names in its `configInheritance`.
+These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
+An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
+
+## Hosting & Configuration
+
+### `translation:download` can load a specific translation package
+
+`bin/console translation:download` got three options to load a specific state of the translations instead of the newest one.
+`--release` loads the package that was published for a Shopware release.
+`--major` loads the newest package of a Shopware major.
+`--package` loads a package by its exact name.
+
+```bash
+bin/console translation:download --release=6.7.16.2
+bin/console translation:download --major=6.7
+bin/console translation:download --package=2026-12-01-c33e3ef
+```
+
+The packages are the releases of the [translations repository](https://github.com/shopware/translations/releases).
+Packages for Shopware releases exist from 6.7.2.0 on.
+When the package cannot be loaded, the command fails and does not download the newest translations instead.
+The base URL of the packages can be changed with `shopware.translation.archive_packages_url`.
+
+### Shopware releases read the translations of their own release
+
+The translations follow the Shopware development, so the newest ones can contain changes a released Shopware version does not know, for example renamed placeholders.
+An installation of a Shopware release now reads the translation package of its own release by default.
+This applies to the Administration, the `translation:*` commands and the scheduled translation update.
+With the next update of the translations, an installation that read the newest translations so far is moved to the package of its release.
+
+The package also holds the plugin translations, fixed at the same point in time as the Shopware translations.
+Translations of snippets that a plugin adds afterwards are missing until the installation is updated to the next Shopware minor, or until it reads the newest translations.
+
+An installation that sets its own `repository_url` or `metadata_url`, or an `archive_manifest_url` outside the releases of the translations repository, keeps reading only those, so a mirror is not bypassed.
+Set `package_files_url`, and `archive_packages_url` for the archive download, to read packages from your mirror.
+
+To keep reading the newest translations, choose "Always use newest translations" in the dropdown of the "Update all snippets" button in the language settings, or call `POST /api/_action/translation/source`.
+Both update all installed translations from the chosen source.
+Without the Administration, set the system config, which applies from the next translation update on:
+
+```bash
+bin/console system:config:set --json core.translation.useReleasePackage false
+```
+
+Set `enforce_release_package` to enforce the package of the installed release.
+The Administration does not offer the dropdown then.
+
+```yaml
+shopware:
+    translation:
+        enforce_release_package: true
+```
 
 ### Main product detail pages can show the URL of the displayed variant
 

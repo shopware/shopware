@@ -1077,7 +1077,7 @@ class AttributeEntityIntegrationTest extends TestCase
         static::assertIsString($sql);
 
         // shortcut: this schema fixture contains no semicolons in literals; use an SQL parser if that changes.
-        foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+        foreach (array_filter(array_map(trim(...), explode(';', $sql))) as $statement) {
             if (str_starts_with($statement, $startingWith)) {
                 static::getContainer()->get(Connection::class)->executeStatement($statement);
             }

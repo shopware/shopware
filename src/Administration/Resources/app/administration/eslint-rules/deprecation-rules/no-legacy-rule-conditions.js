@@ -1,7 +1,7 @@
 /**
  * @sw-package framework
  *
- * Upgrade codemod `rule-condition-components`: 6.8 removes three rule builder condition components. The factory marks
+ * Upgrade codemod `rule-condition-components`: 6.8 removes the legacy rule builder condition components. The factory marks
  * their tags and `Component.override/extend`. The visitor marks them as `component:` value, the form
  * `ruleConditionDataProviderService.addCondition(type, { component: '…' })` uses.
  */

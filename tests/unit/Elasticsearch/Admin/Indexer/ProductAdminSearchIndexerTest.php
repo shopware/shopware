@@ -7,7 +7,6 @@ use OpenSearchDSL\Search;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Defaults;
@@ -319,21 +318,28 @@ class ProductAdminSearchIndexerTest extends TestCase
         static::assertSame([$productId, $variantId], $indexer->getUpdatedIds($event));
     }
 
-    public function testGetUpdatedIdsLeavesTheVariantsOfLargeFamiliesToTheQueuedInheritanceUpdate(): void
+    /**
+     * @param positive-int $batchSize
+     */
+    #[DataProvider('familyBatchSizes')]
+    public function testGetUpdatedIdsUsesConfiguredDocumentFamilyLimit(int $batchSize, int $variantCount, bool $includeVariants): void
     {
         $productId = Uuid::randomHex();
         $documentId = Uuid::randomHex();
-        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, ProductIndexer::UPDATE_IDS_CHUNK_SIZE - 1));
+        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, $variantCount));
 
-        $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn($variantIds);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('fetchFirstColumn')
+            ->with(static::stringEndsWith('LIMIT ' . $batchSize))
+            ->willReturn($variantIds);
 
         $indexer = new ProductAdminSearchIndexer(
             $connection,
             static::createStub(IteratorFactory::class),
             static::createStub(EntityRepository::class),
             static::createStub(ElasticsearchFieldBuilder::class),
-            100
+            100,
+            $batchSize
         );
 
         $event = $this->createWrittenEvent([
@@ -350,7 +356,20 @@ class ProductAdminSearchIndexerTest extends TestCase
             ], Context::createDefaultContext()),
         ]);
 
-        static::assertSame([$productId], $indexer->getUpdatedIds($event));
+        static::assertSame($includeVariants ? [$productId, ...$variantIds] : [$productId], $indexer->getUpdatedIds($event));
+    }
+
+    /**
+     * @return \Generator<string, array{positive-int, positive-int, bool}>
+     */
+    public static function familyBatchSizes(): \Generator
+    {
+        yield 'below configured family limit' => [3, 1, true];
+        yield 'at configured family limit' => [3, 2, false];
+        yield 'above configured family limit' => [3, 3, false];
+        yield 'legacy family limit' => [50, 49, false];
+        yield 'default includes families larger than the old limit' => [500, 60, true];
+        yield 'at default DAL family limit' => [500, 499, false];
     }
 
     public function testGetUpdatedIdsKeepsTheVariantsOfLargeFamiliesThatAreWrittenWithTheDocument(): void
@@ -358,7 +377,7 @@ class ProductAdminSearchIndexerTest extends TestCase
         $productId = Uuid::randomHex();
         $documentId = Uuid::randomHex();
         $writtenVariantId = Uuid::randomHex();
-        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, ProductIndexer::UPDATE_IDS_CHUNK_SIZE - 1));
+        $variantIds = [$writtenVariantId, Uuid::randomHex()];
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturnOnConsecutiveCalls($variantIds, [$writtenVariantId]);
@@ -368,7 +387,8 @@ class ProductAdminSearchIndexerTest extends TestCase
             static::createStub(IteratorFactory::class),
             static::createStub(EntityRepository::class),
             static::createStub(ElasticsearchFieldBuilder::class),
-            100
+            100,
+            dalIndexingBatchSize: 2
         );
 
         $event = $this->createWrittenEvent([
@@ -403,7 +423,8 @@ class ProductAdminSearchIndexerTest extends TestCase
             static::createStub(IteratorFactory::class),
             static::createStub(EntityRepository::class),
             static::createStub(ElasticsearchFieldBuilder::class),
-            100
+            100,
+            dalIndexingBatchSize: 50
         );
 
         $documentResults = [];
@@ -667,11 +688,15 @@ class ProductAdminSearchIndexerTest extends TestCase
         static::assertSame([$productId], $indexer->getUpdatedIds($event));
     }
 
-    public function testGetUpdatedIdsKeepsTheVariantsOfLargeFamiliesThatAreWrittenWithAnInheritedChange(): void
+    /**
+     * @param positive-int $batchSize
+     */
+    #[DataProvider('familyBatchSizes')]
+    public function testGetUpdatedIdsKeepsWrittenVariantsOnInheritedChange(int $batchSize, int $variantCount, bool $includeVariants): void
     {
         $productId = Uuid::randomHex();
-        $writtenVariantId = Uuid::randomHex();
-        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, ProductIndexer::UPDATE_IDS_CHUNK_SIZE - 1));
+        $variantIds = array_map(static fn (): string => Uuid::randomHex(), range(1, $variantCount));
+        $writtenVariantId = $variantIds[0];
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturnOnConsecutiveCalls($variantIds, [$writtenVariantId]);
@@ -681,7 +706,8 @@ class ProductAdminSearchIndexerTest extends TestCase
             static::createStub(IteratorFactory::class),
             static::createStub(EntityRepository::class),
             static::createStub(ElasticsearchFieldBuilder::class),
-            100
+            100,
+            $batchSize
         );
 
         $event = $this->createWrittenEvent([
@@ -691,7 +717,7 @@ class ProductAdminSearchIndexerTest extends TestCase
             ], Context::createDefaultContext()),
         ]);
 
-        static::assertSame([$productId, $writtenVariantId], $indexer->getUpdatedIds($event));
+        static::assertSame($includeVariants ? [$productId, ...$variantIds] : [$productId, $writtenVariantId], $indexer->getUpdatedIds($event));
     }
 
     #[DisabledFeatures(['ENABLE_OPENSEARCH_FOR_ADMIN_API'])]

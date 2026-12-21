@@ -14,7 +14,9 @@ import type { SourceLine } from './source-line';
  * @private
  *
  * One registration call. `source` is the file the registration imports, `sfc` the `.vue` file that it only
- * re-exports, and `template` its Twig template. `states` are the flag states in which the call runs.
+ * re-exports, and `template` its Twig template. `states` are the flag states in which the call runs. `markers`
+ * are the markers of the component as a whole, in the comment directly above the `export default` of its source
+ * or above its registration, the comments that make it private too.
  */
 export interface Registration {
     kind: 'register' | 'extend';
@@ -23,6 +25,7 @@ export interface Registration {
     language: 'js' | 'ts' | 'vue';
     visibility: 'public' | 'private';
     visibilitySource: 'default' | 'export' | 'registration';
+    markers: Marker[];
     registeredIn: string;
     source: string;
     sfc: string | null;

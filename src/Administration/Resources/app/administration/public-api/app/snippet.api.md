@@ -194,6 +194,15 @@ keys
   global.entities.unit  plural/2
   global.entities.user  plural/2
   global.entities.webhook  plural/2
+  global.entity-change.buttonReload
+  global.entity-change.messageChanged  {app, entityInSentence}
+  global.entity-change.messageChangedByAnApp  {entityInSentence}
+  global.entity-change.messageDeleted  {app, entityInSentence}
+  global.entity-change.messageDeletedByAnApp  {entityInSentence}
+  global.entity-change.titleChanged  {app}
+  global.entity-change.titleChangedByAnApp
+  global.entity-change.titleDeleted  {app}
+  global.entity-change.titleDeletedByAnApp
   global.entity-components.deleteMessage  {count}  plural/2
   global.entity-components.deleteTitle
   global.entity-components.labelRemoveAssociation
@@ -225,6 +234,7 @@ keys
   global.error-codes.THEME__INVALID_SCSS_VAR  {type, value}
   global.error-codes.USER__USERNAME_NOT_UNIQUE
   global.error-codes.USER__USERNAME_WHITESPACE
+  global.error-codes.ZIP_CODE_INVALID
   global.error-codes.c1051bb4-d103-4f74-8988-acbcafc7fdc3
   global.notification-center.deleteModal.textConfirm
   global.notification-center.deleteModal.title
@@ -326,6 +336,7 @@ keys
   global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.fixed
   global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.global
   global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.individual
+  global.sw-condition-generic.timezone.placeholder
   global.sw-condition-generic.units.age
   global.sw-condition-generic.units.cm
   global.sw-condition-generic.units.cm3
@@ -391,9 +402,9 @@ keys
   global.sw-condition.condition.cartAmountRule
   global.sw-condition.condition.cartPositionPrice
   global.sw-condition.condition.cartShippingCost
-  global.sw-condition.condition.cartTaxDisplay.gross
+  global.sw-condition.condition.cartTaxDisplay.gross  [deprecated tag:v6.8.0]
   global.sw-condition.condition.cartTaxDisplay.label
-  global.sw-condition.condition.cartTaxDisplay.net
+  global.sw-condition.condition.cartTaxDisplay.net  [deprecated tag:v6.8.0]
   global.sw-condition.condition.cartTotalPurchasePrice
   global.sw-condition.condition.categoryWithProductStreamTooltip
   global.sw-condition.condition.createAfter
@@ -458,9 +469,9 @@ keys
   global.sw-condition.condition.lineItemListPriceRule
   global.sw-condition.condition.lineItemNoveltyRule
   global.sw-condition.condition.lineItemOfManufacturerRule
-  global.sw-condition.condition.lineItemOfTypeRule.discount_surcharge
+  global.sw-condition.condition.lineItemOfTypeRule.discount_surcharge  [deprecated tag:v6.8.0]
   global.sw-condition.condition.lineItemOfTypeRule.label
-  global.sw-condition.condition.lineItemOfTypeRule.product
+  global.sw-condition.condition.lineItemOfTypeRule.product  [deprecated tag:v6.8.0]
   global.sw-condition.condition.lineItemPerItemQuantityRule
   global.sw-condition.condition.lineItemProductStates
   global.sw-condition.condition.lineItemProductType
@@ -500,9 +511,9 @@ keys
   global.sw-condition.condition.placeholder
   global.sw-condition.condition.placeholder-warning
   global.sw-condition.condition.promotionCodeOfType
-  global.sw-condition.condition.promotionCodeOfTypeRule.fixed
-  global.sw-condition.condition.promotionCodeOfTypeRule.global
-  global.sw-condition.condition.promotionCodeOfTypeRule.individual
+  global.sw-condition.condition.promotionCodeOfTypeRule.fixed  [deprecated tag:v6.8.0]
+  global.sw-condition.condition.promotionCodeOfTypeRule.global  [deprecated tag:v6.8.0]
+  global.sw-condition.condition.promotionCodeOfTypeRule.individual  [deprecated tag:v6.8.0]
   global.sw-condition.condition.promotionLineItemRule
   global.sw-condition.condition.promotionValueRule
   global.sw-condition.condition.promotionsInCartCountRule

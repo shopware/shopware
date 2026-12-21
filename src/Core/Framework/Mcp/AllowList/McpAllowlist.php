@@ -118,6 +118,6 @@ final class McpAllowlist
             return null;
         }
 
-        return array_values(array_filter($data[$key], 'is_string'));
+        return array_values(array_filter($data[$key], is_string(...)));
     }
 }

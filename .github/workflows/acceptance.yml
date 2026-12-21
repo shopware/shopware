@@ -261,6 +261,9 @@ jobs:
           install-admin: true
           env: dev
           path: new-shopware
+          # setup-shopware's default list without pcov, which nothing reads here; a leading colon disables an extension.
+          # Keep in sync with the action's default when it changes.
+          php-extensions: gd, xml, dom, curl, pdo, mysqli, mbstring, pdo_mysql, bcmath, zip, :pcov
 
       - name: Cache Storefront npm packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -340,6 +343,14 @@ jobs:
         uses: ./new-shopware/.github/actions/playwright-install
         with:
           working-directory: new-shopware/tests/acceptance
+      # separate output and report directories, so the update test run does not wipe these results;
+      # the snapshot of the created entities is compared again by the post-update tests
+      - name: Create the update check data
+        working-directory: new-shopware/tests/acceptance
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: pre-update-results/playwright-report
+        run: npx playwright test --project=PreUpdate --trace=on --output=pre-update-results/test-results
+
       - name: Run update tests with reporting
         if: ${{ inputs.currents && 'true' || '' }}
         working-directory: new-shopware/tests/acceptance
@@ -392,6 +403,7 @@ jobs:
           name: playwright-report-update-${{ matrix.update.type }}-${{ matrix.update.version }}${{ matrix.update.major && '-major' || '' }}
           path: |
             new-shopware/tests/acceptance/test-results/
+            new-shopware/tests/acceptance/pre-update-results/
             new-shopware/tests/acceptance/post-update-results/
             old-shopware/var/log/
           retention-days: 3

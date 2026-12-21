@@ -80,11 +80,9 @@ class TranslatedFieldQueryBuilder extends AbstractFieldQueryBuilder
             return null;
         }
 
-        $fieldQuery = \count($languageQueries) === 1
+        return \count($languageQueries) === 1
             ? $languageQueries[0]
             : $this->buildDisMaxQuery($languageQueries);
-
-        return $fieldQuery;
     }
 
     /**

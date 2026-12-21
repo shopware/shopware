@@ -16,8 +16,8 @@ const [version = '', ...paths] = process.argv.slice(2);
 sweepMajor({ root: path.resolve(__dirname, '../../..'), version, paths: paths.length > 0 ? paths : ['src'] })
     .then((result) => {
         process.stdout.write(formatSummary(version, result));
-        // A file that does not parse was not swept.
-        process.exitCode = result.left.some(({ fatal }) => fatal) ? 1 : 0;
+        // A file that does not parse was not swept, an unfinished one not to the end.
+        process.exitCode = result.left.some(({ fatal }) => fatal) || result.unfinished.length > 0 ? 1 : 0;
     })
     .catch((error: unknown) => {
         process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);

@@ -3,7 +3,8 @@
  *
  * Runs the sweep of a major over the Administration: `sw-deprecation-rules/sweep-major-deprecations` with a config of
  * its own, pass after pass until nothing changes, then once more on the changed files to remove the declarations the
- * sweep left unused. At the end it deletes the specs left without a test.
+ * sweep left unused. At the end it deletes the specs left without a test. Files still changing after `MAX_PASSES`
+ * passes are listed as unfinished.
  *
  * It applies the fixes itself instead of `eslint --fix`, so it can count them and re-lint only what changed.
  */
@@ -45,13 +46,15 @@ interface SweepState {
 }
 
 /**
- * What a sweep did: the fixes it applied by kind, the files it changed and deleted, and the sites it left for a person,
- * `fatal` for a file that does not parse. Paths are relative to the root it ran in.
+ * What a sweep did: the fixes it applied by kind, the files it changed and deleted, the files still changing after
+ * its last pass, and the sites it left for a person, `fatal` for a file that does not parse. Paths are relative to
+ * the root it ran in.
  */
 export interface SweepResult {
     applied: Record<string, number>;
     changedFiles: string[];
     deletedSpecs: string[];
+    unfinished: string[];
     left: { file: string; line: number; column: number; message: string; fatal: boolean }[];
 }
 
@@ -147,8 +150,9 @@ function filesAfter(changed: string[]): string[] {
 
 /**
  * Lints `patterns` with `eslint` and fixes them pass after pass until nothing changes, collecting into `state`.
+ * Returns the files the last pass changed when it reached `MAX_PASSES`, which may need more passes.
  */
-async function lintUntilStable(eslint: ESLint, patterns: string[], state: SweepState): Promise<void> {
+async function lintUntilStable(eslint: ESLint, patterns: string[], state: SweepState): Promise<string[]> {
     let targets = patterns;
 
     for (let pass = 0; pass < MAX_PASSES && targets.length > 0; pass += 1) {
@@ -176,6 +180,8 @@ async function lintUntilStable(eslint: ESLint, patterns: string[], state: SweepS
 
         targets = filesAfter(changedNow);
     }
+
+    return targets;
 }
 
 /**
@@ -221,8 +227,13 @@ export async function sweepMajor({
     const state: SweepState = { applied: {}, changed: new Set(), testsRemoved: new Set(), messages: new Map() };
     const options = { cwd: root, overrideConfigFile: true, errorOnUnmatchedPattern: false } as const;
 
+    // The second phase lints every file the first one changed, so only its leftovers are unfinished.
     await lintUntilStable(new ESLint({ ...options, overrideConfig: sweepConfig(version, false) }), paths, state);
-    await lintUntilStable(new ESLint({ ...options, overrideConfig: sweepConfig(version, true) }), [...state.changed], state);
+    const unfinished = await lintUntilStable(
+        new ESLint({ ...options, overrideConfig: sweepConfig(version, true) }),
+        [...state.changed],
+        state,
+    );
 
     const deleted = deleteEmptySpecs(state);
     const relative = (file: string) => path.relative(root, file).split(path.sep).join('/');
@@ -243,6 +254,7 @@ export async function sweepMajor({
             .map(relative)
             .sort(),
         deletedSpecs: deleted.map(relative).sort(),
+        unfinished: unfinished.map(relative).sort(),
         left,
     };
 }
@@ -260,6 +272,8 @@ export function formatSummary(version: string, result: SweepResult): string {
         ...kinds,
         `Deleted specs without a test: ${result.deletedSpecs.length}`,
         ...result.deletedSpecs.map((file) => `  ${file}`),
+        `Unfinished after ${MAX_PASSES} passes, run the sweep again: ${result.unfinished.length}`,
+        ...result.unfinished.map((file) => `  ${file}`),
         `Left for a person: ${result.left.length}`,
         ...left,
         '',

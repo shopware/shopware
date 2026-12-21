@@ -105,6 +105,19 @@ runSharedTests();
 };
 
 /**
+ * A script of `depth` branches of the major, each inside the one before, which the sweep removes one per pass.
+ */
+function nestedBranches(depth: number): string {
+    let body = 'load();';
+
+    for (let level = 0; level < depth; level += 1) {
+        body = `if (Shopware.Feature.isActive('V6_8_0_0')) {\n${body}\n}`;
+    }
+
+    return `${body}\n`;
+}
+
+/**
  * Writes `files` into a new temporary folder and returns that folder.
  */
 function writeFixture(files: Record<string, string>): string {
@@ -247,6 +260,7 @@ runSharedTests();
             'src/app/sw-example/sw-example.spec.js',
             'src/app/sw-shared/sw-shared.spec.js',
         ]);
+        expect(result.unfinished).toEqual([]);
         expect(result.left.map(({ file, line, column, fatal }) => ({ file, line, column, fatal }))).toEqual([
             { file: 'src/app/sw-example/index.js', line: 15, column: 17, fatal: false },
             { file: 'src/app/sw-shared/sw-shared.spec.js', line: 1, column: 1, fatal: false },
@@ -256,6 +270,20 @@ runSharedTests();
         expect(result.left[1].message).toContain('This spec has no test of its own');
         expect(result.left[2].message).toContain('This spec has no test.');
         expect(formatSummary('v6.8.0', result)).toContain('Swept v6.8.0: 10 changes in 5 files.');
+    });
+
+    /** @characterization */
+    it('lists the files still changing after its last pass', () => {
+        const deepRoot = writeFixture({ 'src/app/sw-deep/index.js': nestedBranches(45) });
+
+        try {
+            const deep = runSweep(deepRoot, 'v6.8.0') as SweepResult;
+
+            expect(deep.unfinished).toEqual(['src/app/sw-deep/index.js']);
+            expect(formatSummary('v6.8.0', deep)).toContain('Unfinished after 20 passes, run the sweep again: 1');
+        } finally {
+            fs.rmSync(deepRoot, { recursive: true, force: true });
+        }
     });
 
     /** @characterization */

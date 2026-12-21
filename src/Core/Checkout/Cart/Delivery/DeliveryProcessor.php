@@ -155,14 +155,15 @@ class DeliveryProcessor implements CartProcessorInterface, CartDataCollectorInte
 
     private static function copyDelivery(Delivery $delivery): Delivery
     {
-        $copy = new Delivery(
+        // @deprecated tag:v6.8.0 - Remove Feature::silent(), every delivery has an identifier
+        $copy = Feature::silent('v6.8.0.0', static fn (): Delivery => new Delivery(
             $delivery->getPositions(),
             $delivery->getDeliveryDate(),
             $delivery->getShippingMethod(),
             $delivery->getLocation(),
             $delivery->getShippingCosts(),
             $delivery->getIdentifier(),
-        );
+        ));
         $copy->setRuleIds($delivery->getRuleIds());
         $copy->setPayload($delivery->getPayload());
         $copy->setExtensions($delivery->getExtensions());

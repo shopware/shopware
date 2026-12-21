@@ -37,6 +37,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
@@ -202,6 +203,35 @@ class DeliveryProcessorTest extends TestCase
         static::assertInstanceOf(Delivery::class, $calculatedDelivery);
         static::assertNotSame($delivery, $calculatedDelivery);
         static::assertNull($calculatedDelivery->getRuleIds());
+    }
+
+    public function testProcessCopiesAnOriginalDeliveryWithoutIdentifierWhenThePriceRecalculationIsSkipped(): void
+    {
+        $delivery = Feature::silent('v6.8.0.0', static fn (): Delivery => new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTime(), new \DateTime()),
+            new ShippingMethodEntity(),
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+        ));
+        $original = new Cart('test');
+        $original->setDeliveries(new DeliveryCollection([$delivery]));
+
+        $toCalculate = new Cart('calculate');
+        $behavior = new CartBehavior([CheckoutPermissions::SKIP_DELIVERY_PRICE_RECALCULATION => true]);
+
+        $processor = new DeliveryProcessor(
+            static::createStub(DeliveryBuilder::class),
+            static::createStub(DeliveryCalculator::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(DeliveryRuleMatcher::class)
+        );
+        $processor->process(new CartDataCollection(), $original, $toCalculate, static::createStub(SalesChannelContext::class), $behavior);
+
+        $calculatedDelivery = $toCalculate->getDeliveries()->first();
+        static::assertInstanceOf(Delivery::class, $calculatedDelivery);
+        static::assertNotSame($delivery, $calculatedDelivery);
+        static::assertNull($calculatedDelivery->getIdentifier());
     }
 
     public function testManualShippingCostsOnlyApplyToThePrimaryDeliveryOnRecalculation(): void

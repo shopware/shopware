@@ -290,7 +290,14 @@ new RuleTester({
         {
             ...template("<span>{{ feature.isActive('v6.8.0.0') }}</span>"),
             name: 'a template flag in an interpolation',
-            errors: [{ messageId: 'flagAsValue' }],
+            errors: [
+                {
+                    message:
+                        'This check of v6.8.0.0 is in a `{{ }}` interpolation, where every check is read as a value, ' +
+                        'so the major cannot remove the code it switches mechanically. Branch on the flag where that ' +
+                        'code is: <template v-if="!feature.isActive(\'v6.8.0.0\')">…</template><template v-else>…</template>.',
+                },
+            ],
         },
         {
             ...template(`${twigMarker}\n<span>{{ feature.isActive('v6.8.0.0') ? newLabel : oldLabel }}</span>`),

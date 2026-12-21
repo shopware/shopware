@@ -32,6 +32,10 @@ const INTERPOLATED_CHECK = /(?<![\w$])\$?feature\??\.isActive(?:\?\.)?\(\s*(['"`
 /** Statements and members a marker of a ternary may go above, the innermost one around the ternary. */
 const MARKER_HOLDER = /Statement$|Declaration$|^Property$|^PropertyDefinition$/;
 
+/** How `flagAsValue` says that a check is read as a value, in a script or a directive and in an interpolation. */
+const VALUE_READING = 'is read as a value';
+const INTERPOLATION_READING = 'is in a `{{ }}` interpolation, where every check is read as a value';
+
 /**
  * How the condition around a major flag check is used.
  * `branch`: an `if`, a ternary, a short-circuit statement, `v-if` or `v-show` decides on it.
@@ -244,7 +248,7 @@ module.exports = {
                 '`{{condition}}` stays open once {{flag}} is active, so the major cannot remove the branch ' +
                 'mechanically. Branch on the flag alone and keep the rest inside: {{shape}}.',
             flagAsValue:
-                'This check of {{flag}} is read as a value, so the major cannot remove the code it switches ' +
+                'This check of {{flag}} {{reading}}, so the major cannot remove the code it switches ' +
                 'mechanically. Branch on the flag where that code is: {{shape}}.',
             elseIfLink:
                 'This check of {{flag}} is a later link of an else-if chain, so the major cannot remove it without ' +
@@ -337,7 +341,11 @@ module.exports = {
          */
         function checkCondition(condition, check, inTemplate) {
             const usage = usageOf(condition);
-            const data = { flag: check.flag, shape: suggestedShape(sourceCode.getText(check.call), inTemplate) };
+            const data = {
+                flag: check.flag,
+                reading: VALUE_READING,
+                shape: suggestedShape(sourceCode.getText(check.call), inTemplate),
+            };
 
             if (usage !== USAGE.branch) {
                 const messageId = usage === USAGE.value ? 'flagAsValue' : 'elseIfLink';
@@ -394,7 +402,7 @@ module.exports = {
                 const [checkText, , flag] = INTERPOLATED_CHECK.exec(expression) ?? [];
 
                 if (flag && majorVersionOf(flag)) {
-                    const data = { flag, shape: suggestedShape(checkText, true) };
+                    const data = { flag, reading: INTERPOLATION_READING, shape: suggestedShape(checkText, true) };
 
                     context.report({ node: text, messageId: 'flagAsValue', data });
                 }

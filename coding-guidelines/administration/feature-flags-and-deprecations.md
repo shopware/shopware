@@ -74,6 +74,7 @@ These shapes are rejected, because the sweep would have to rewrite logic:
   Branch on the flag alone and keep `hasTabs` inside the branch.
 - the flag read as a value: returned, assigned, passed as an argument, bound to a prop, or used as a `??` default.
   The sweep cannot follow the value to the code it switches, so branch where that code is.
+  A check inside a `{{ }}` interpolation is always rejected, also as the test of a ternary, so branch around the markup with `v-if` and `v-else`.
 - the flag on a later link of an `else if` or `v-else-if` chain
 - a flag that is not a string literal, because lint cannot tell which major it checks
 

@@ -13,6 +13,8 @@
  * around a node, so no parity case covers it.
  */
 
+const { stringValue } = require('../upgrade-helpers/component-tags');
+
 /** A major flag once written in upper snake case, like `V6_8_0_0` for `v6.8.0.0`. */
 const MAJOR_FLAG = /^V(\d+)_(\d+)_0_0$/;
 
@@ -51,17 +53,6 @@ function isFeatureObject(node) {
     }
 
     return object?.type === 'MemberExpression' && !object.computed && FEATURE_OBJECT.test(object.property.name);
-}
-
-/**
- * The text of a string literal or of a template literal without placeholders, `null` for any other node.
- */
-function stringValue(node) {
-    if (node?.type === 'Literal') {
-        return typeof node.value === 'string' ? node.value : null;
-    }
-
-    return node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
 }
 
 /**

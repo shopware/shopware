@@ -8,6 +8,8 @@
  */
 
 const { createJiti } = require('jiti');
+const { walk } = require('./upgrade-helpers/component-tags');
+const { twigInterpolations } = require('./upgrade-helpers/twig-interpolations');
 const { featureCheckOf, majorVersionOf, conditionOf, majorTruth } = require('./utils/flag-conditions');
 const { deprecatedVersions, branchMarkerVersions, memberMarkerVersions } = require('./utils/script-markers');
 
@@ -22,13 +24,6 @@ const BRANCH_DIRECTIVES = new Set([
 
 /** The directive of a later link in a `v-if` chain. */
 const ELSE_IF_DIRECTIVE = 'else-if';
-
-/**
- * An interpolation and a feature check of a literal flag in it. The Vue parser keeps interpolations of Twig files as
- * text, so these checks never reach the `CallExpression` visitor.
- */
-const INTERPOLATION = /\{\{([\s\S]*?)\}\}/g;
-const INTERPOLATED_CHECK = /(?<![\w$])\$?feature\??\.isActive(?:\?\.)?\(\s*(['"`])([^'"`]+)\1\s*\)/i;
 
 /** How `flagAsValue` says that a check is read as a value, in a script or a directive and in an interpolation. */
 const VALUE_READING = 'is read as a value';
@@ -291,17 +286,23 @@ module.exports = {
         }
 
         /**
-         * Reports a major flag check in an interpolation of a Twig template, which no branch decides on.
+         * Reports the major flag checks in the interpolations of a Twig text, which no branch decides on. The Vue
+         * parser keeps interpolations of Twig files as text, so these checks never reach the `CallExpression` visitor.
          */
         function checkInterpolations(text) {
-            [...text.value.matchAll(INTERPOLATION)].forEach(([, expression]) => {
-                const [checkText, , flag] = INTERPOLATED_CHECK.exec(expression) ?? [];
+            twigInterpolations(sourceCode, text).forEach(({ expression }) => {
+                walk(expression, (node) => {
+                    const check = node.type === 'CallExpression' ? featureCheckOf(node) : null;
+                    const condition = check?.flag && majorVersionOf(check.flag) ? conditionOf(node) : null;
 
-                if (flag && majorVersionOf(flag)) {
-                    const data = { flag, reading: INTERPOLATION_READING, shape: suggestedShape(checkText, true) };
+                    if (condition && !checkedConditions.has(condition)) {
+                        const shape = suggestedShape(sourceCode.getText(check.call), true);
+                        const data = { flag: check.flag, reading: INTERPOLATION_READING, shape };
 
-                    context.report({ node: text, messageId: 'flagAsValue', data });
-                }
+                        checkedConditions.add(condition);
+                        context.report({ node: text, messageId: 'flagAsValue', data });
+                    }
+                });
             });
         }
 

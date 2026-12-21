@@ -178,6 +178,14 @@ class RequestCriteriaBuilder
             if ($criteria->getLimit() === null && $maxLimit !== null) {
                 $criteria->setLimit($maxLimit);
                 $criteria->addState(self::STATE_NO_EXPLICIT_LIMIT_IN_REQUEST);
+
+                if (
+                    Feature::isActive('v6.8.0.0')
+                    && !isset($payload['total-count-mode'])
+                    && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_NONE
+                ) {
+                    $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+                }
             }
 
             if (isset($payload['page'])) {

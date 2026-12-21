@@ -571,6 +571,14 @@ If your plugin, app, or integration relied on reading custom top-level keys from
 
 The Store API route `/store-api/document/download` returns now a standard Shopware domain exception with status code `404` and the code `DOCUMENT_FILETYPE_UNAVAILABLE` when the document has no generated document with the requested mime type, instead of returning a `204` status code.
 
+## Search requests without `limit` report the full `total`
+
+A Store API or Admin API search request without `limit` and without `total-count-mode` was cut off at `shopware.api.store.max_limit` (Store API) or `shopware.api.max_limit` (Admin API), and `total` was the number of returned entities.
+Such a request now uses the `exact` total count mode: `total` is the number of all entities that match the request's filters and search term, for example the addresses of `/store-api/account/list-address`.
+Counting costs an additional count query when the result reaches the max limit.
+If your client does not need the total, send `"total-count-mode": "none"` to keep the previous behaviour.
+Requests that send `limit` or `total-count-mode` are unchanged.
+
 ## Removal of `/api/_info/queue.json` endpoint
 
 The `/api/_info/queue.json` endpoint has been removed. You may `/api/_info/message-stats.json` as alternative to get statistics for message queues.
@@ -728,6 +736,10 @@ Extensions that relied on state surviving across requests in long running runtim
 Symfony's own `http_cache` service is no longer available, even if `framework.http_cache.enabled` is set in the project configuration.
 HTTP caching is handled by Shopware's own cache layer.
 Remove references to the `http_cache` service from your project.
+
+## `event_dispatcher` is no longer a `TraceableEventDispatcher` in debug mode
+
+If your tests used the `event_dispatcher` service as a `TraceableEventDispatcher`, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 
 ## Customer group price fields are required
 
@@ -1365,6 +1377,12 @@ Contribute API schema through the bundle schema JSON files under `Resources/Sche
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
 
+## CheapestPriceContainer became final
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` became final and remains public for direct use.
+Do not subclass it: PHP serialization stores the concrete class name in `product.cheapest_price`, so a persisted plugin subclass cannot be restored as a usable container after its class is removed.
+Plugins with persisted subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer while those classes are still available, before removing them.
+
 ## Persistent search configuration cache removed
 
 `CachedSearchConfigLoader` was deprecated and is removed in 6.8.
@@ -1804,6 +1822,8 @@ The string can't carry a summary or error details, and a PHP tool that returns i
 The string helpers `success()`, `error()`, `requirePrivilege()`, `missingPrivilegesError()`, `invalidCriteriaError()`, `decodeJsonOrError()` and `executeWithDryRun()` of `McpToolResponse` are removed.
 Return a `Shopware\Core\Framework\Mcp\Result\McpToolResult` instead, built with the helper of the same name plus `Result`.
 Two helpers drop their `Error` suffix: `invalidCriteriaError()` becomes `invalidCriteriaResult()` and `missingPrivilegesError()` becomes `missingPrivilegesResult()`.
+`formatWriteEvents()` is removed as well.
+Call `formatWriteResults()` instead, which takes only the written event and reports the operation of every record (`insert`, `update` or `delete`) instead of one label for all of them.
 
 ```php
 // Before
@@ -1831,6 +1851,33 @@ App tools are not affected and keep their response format.
 
 The PHPStan rule `McpToolLegacyStringResultRule` (identifier `shopware.mcpToolLegacyStringResult`) moves from `core-rules.neon` to `rules.neon`.
 It reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing.
+
+## MCP tools: the privileges declared with `#[McpToolRequires]` are enforced
+
+The MCP tool executor of the Admin API server now checks the privileges a tool declares before it calls the tool.
+Before, `#[McpToolRequires]` and the `<required-privileges>` of an app tool were only shown to operators.
+A call that lacks one of them fails with the error code `missing_privilege` and the privileges in `details.privileges`, and the tool does not run.
+
+Check that the declaration of your tool lists every privilege it needs, as a privilege that is declared but not needed now blocks the call.
+A tool no longer needs to call `requirePrivilegeResult()` for a privilege it declares.
+
+A privilege that not every call needs is declared on the attribute:
+
+```php
+#[McpToolRequires('media:create')]
+#[McpToolRequires('product:update', whenArgument: 'productId')]
+#[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+```
+
+A condition reads an argument the call leaves out with the PHP default of the `__invoke()` parameter, as the tool receives it.
+So `exceptDryRun` skips the privilege by default only for `bool $dryRun = true`.
+A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build.
+So does an `entityParam` that names no parameter of the tool method, except with `operationsArgument`, where it names a key inside each operation.
+
+App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
+An integration whose role lacks one of them can no longer call the tool.
 
 ## `MediaUploadService::validateExternalUrl()` deprecated
 
@@ -2213,12 +2260,13 @@ All tabs and cards of the product detail page are always visible; the `modeSetti
 
 These parts were removed:
 
-- `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` and `showAdvanceModeSetting`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
+- `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab`, `showAdvanceModeSetting`, `showModeSetting` and `advanceModeEnabled`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
 - the store `swProductDetail`: the state `advancedModeSetting`, the loading key `advancedMode` and the getters `showModeSetting` and `advanceModeEnabled`
 - the user config `mode.setting.advancedModeSettings`, which is no longer read or written
+- the component `sw-product-settings-mode`
+- the computed property `showModeSetting` of `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form`
 
-The computed `showModeSetting` of `sw-product-detail`, `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form` read the removed store getter.
-Overrides must no longer hide content based on it.
+Remove conditions on these members from your overrides, for example `v-if="showModeSetting"`, because the content they guarded always shows.
 
 ## Legacy rule condition components are removed
 
@@ -4005,6 +4053,17 @@ The notice paragraph now renders before the privacy `<fieldset>` and the modal a
 Overrides of these blocks keep working.
 If your theme overrides `component_privacy_dpi` with a copy that contains these blocks, remove them from the copy, otherwise the notice and its modal render twice.
 Styles for `.privacy-notice .legal-guarantee-notice` have to target `.legal-guarantee-notice` directly.
+
+## Affiliate tracking on cached Storefront pages
+
+Storefront pages opened with `affiliateCode` or `campaignCode` can now be served from the HTTP cache.
+The `CartWidget` plugin forwards the codes from cached pages with its request to `frontend.checkout.info`, which stores them in the session.
+If your theme overrides `CartWidget.fetch()`, use the URL returned by `getInfoUrl()` to forward both codes.
+If your theme removes the header cart widget, it must forward the codes to `frontend.checkout.info` itself to track visits to cached pages.
+Plugins that make requests on page load and need the same session should wait for the `fetch` event from `CartWidget` so the widget can establish the session first.
+If your reverse proxy excludes the codes from its cache key, preserve them in requests it forwards to Shopware, including `/widgets/checkout/info`.
+
+`AffiliateTrackingListener::AFFILIATE_CODE_KEY` and `AffiliateTrackingListener::CAMPAIGN_CODE_KEY` were removed, use `OrderService::AFFILIATE_CODE_KEY` and `OrderService::CAMPAIGN_CODE_KEY` instead.
 </details>
 
 # App System

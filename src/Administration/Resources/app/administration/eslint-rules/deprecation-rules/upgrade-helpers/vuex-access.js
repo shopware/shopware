@@ -311,7 +311,7 @@ function scriptSpots(ast, aliases) {
 
 /** The template part of a file, with its `<script>` blocks blanked out so offsets stay those of the file. */
 function templateText(text) {
-    return text.replace(/<script\b[\s\S]*?<\/script>/g, (script) => script.replace(/[^\n]/g, ' '));
+    return text.replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, (script) => script.replace(/[^\n]/g, ' '));
 }
 
 /**

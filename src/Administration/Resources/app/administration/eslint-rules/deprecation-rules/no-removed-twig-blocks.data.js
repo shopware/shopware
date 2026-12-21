@@ -345,6 +345,9 @@ module.exports = {
             sw_media_modal_v2_upload_component: 'sw_media_modal_v2_mt_upload_component',
             sw_media_modal_v2_uploaded_items: 'sw_media_modal_v2_mt_uploaded_items',
         }),
+        deprecated('sw-media-upload-v2', {
+            sw_media_upload_v2_regular_preview_file: { hint: 'Override sw_media_upload_v2_regular_preview_file_icon or sw_media_upload_v2_regular_preview_media instead.' },
+        }, ['sw-media-replace']),
         removedComponent('sw-newsletter-recipient-filter-switch', [
             'sw_newsletter_recipient_filter_switch',
             'sw_newsletter_recipient_filter_switch_field',

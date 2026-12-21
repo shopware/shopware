@@ -17,7 +17,7 @@ export function cleanupWrappers(): void {
  * @private
  */
 export async function createWrapper(props: Record<string, unknown> = {}): Promise<VueWrapper> {
-    const previewComponent: unknown = await wrapTestComponent('sw-media-preview-v2', { sync: true });
+    const previewComponent = await wrapTestComponent('sw-media-preview-v2', { sync: true });
     const wrapper = mount(await wrapTestComponent('sw-media-upload-v2', { sync: true }), {
         props: {
             uploadTag: 'my-upload',

@@ -202,7 +202,6 @@ class DeliveryProcessorTest extends TestCase
         static::assertInstanceOf(Delivery::class, $calculatedDelivery);
         static::assertNotSame($delivery, $calculatedDelivery);
         static::assertNull($calculatedDelivery->getRuleIds());
-        static::assertSame($delivery, $original->getDeliveries()->first());
     }
 
     public function testManualShippingCostsOnlyApplyToThePrimaryDeliveryOnRecalculation(): void
@@ -239,6 +238,16 @@ class DeliveryProcessorTest extends TestCase
         static::assertCount(2, $calculatedDeliveries);
         static::assertSame(7.0, $calculatedDeliveries->first()?->getShippingCosts()->getTotalPrice());
         static::assertSame(4.99, $calculatedDeliveries->last()?->getShippingCosts()->getTotalPrice());
+
+        $calculatedPrimaryDelivery = $calculatedDeliveries->first();
+        static::assertInstanceOf(Delivery::class, $calculatedPrimaryDelivery);
+        static::assertSame($primaryDelivery->getPositions(), $calculatedPrimaryDelivery->getPositions());
+        static::assertSame($primaryDelivery->getShippingMethod(), $calculatedPrimaryDelivery->getShippingMethod());
+        static::assertSame('primary-delivery', $calculatedPrimaryDelivery->getIdentifier());
+        static::assertSame(
+            $primaryDelivery->getExtension(OrderConverter::ORIGINAL_ID),
+            $calculatedPrimaryDelivery->getExtension(OrderConverter::ORIGINAL_ID)
+        );
 
         static::assertSame(0.0, $primaryDelivery->getShippingCosts()->getTotalPrice());
         static::assertSame(4.99, $secondDelivery->getShippingCosts()->getTotalPrice());

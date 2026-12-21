@@ -19,18 +19,18 @@ describe('plugin/google-analytics/events/view-cart.event', () => {
         delete window.activeRoute;
     });
 
-    test('supports returns true on cart page', () => {
-        expect(new ViewCartEvent().supports('', '', 'frontend.checkout.cart.page')).toBe(true);
+    test('supportsContext returns true on cart page', () => {
+        expect(new ViewCartEvent().supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(true);
     });
 
-    test('supports returns false on other pages when offcanvas tracking disabled', () => {
+    test('supportsContext returns false on other pages when offcanvas tracking disabled', () => {
         window.trackOffcanvasCart = '0';
-        expect(new ViewCartEvent().supports('', '', 'frontend.detail.page')).toBe(false);
+        expect(new ViewCartEvent().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(false);
     });
 
-    test('supports returns true on other pages when offcanvas tracking enabled', () => {
+    test('supportsContext returns true on other pages when offcanvas tracking enabled', () => {
         window.trackOffcanvasCart = '1';
-        expect(new ViewCartEvent().supports('', '', 'frontend.detail.page')).toBe(true);
+        expect(new ViewCartEvent().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(true);
     });
 
     test('fires view_cart event with line items on cart page', () => {

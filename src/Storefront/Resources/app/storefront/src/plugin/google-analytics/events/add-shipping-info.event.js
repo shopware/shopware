@@ -5,12 +5,11 @@ import LineItemHelper from 'src/plugin/google-analytics/line-item.helper';
 export default class AddShippingInfoEvent extends AnalyticsEvent
 {
     /**
-     * @param {string} controllerName @deprecated tag:v6.8.0 - Will be removed, use activeRoute instead.
-     * @param {string} actionName @deprecated tag:v6.8.0 - Will be removed, use activeRoute instead.
-     * @param {string} activeRoute
+     * @param {Object} context
+     * @param {string} context.activeRoute
      * @returns {boolean}
      */
-    supports(controllerName, actionName, activeRoute) {
+    supportsContext({ activeRoute }) {
         return activeRoute === 'frontend.checkout.confirm.page';
     }
 

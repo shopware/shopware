@@ -9,7 +9,7 @@ export default class LoginEvent extends EventAwareAnalyticsEvent
     /**
      * @returns {boolean}
      */
-    supports() {
+    supportsContext() {
         // the login is reported on the page the shopper lands on, which can be any page
         return true;
     }

@@ -252,6 +252,26 @@ The `seoUrl` property is only available on `SalesChannelCategoryEntity`. If a te
 -   {% if category_linknewtab(item) %}target="_blank"{% endif %}
 +   {% if item.shouldOpenInNewTab %}target="_blank"{% endif %}
 </a>
+```
+
+## Removed controller variables
+
+The following variables were removed, use the active route instead:
+
+* Twig variables `controllerName` and `controllerAction`, use `activeRoute`
+* CSS classes `is-ctl-*` and `is-act-*`, use `is-active-route-*`
+* JavaScript window properties `window.controllerName` and `window.actionName`, use `window.activeRoute`
+
+`AnalyticsEvent.supports(controllerName, actionName, activeRoute)` was removed.
+Override `supportsContext({ activeRoute })` in Google Analytics events instead:
+
+```diff
+-supports(controllerName, actionName, activeRoute) {
++supportsContext({ activeRoute }) {
+     return activeRoute === 'frontend.detail.page';
+ }
+```
+
 ## `$tc` and the vue-i18n 8 argument order removed
 
 The deprecated translation helpers `$tc()` and `Shopware.Snippet.tc()` were removed. Use `$t()` and `Shopware.Snippet.t()` instead, which handle pluralization natively.

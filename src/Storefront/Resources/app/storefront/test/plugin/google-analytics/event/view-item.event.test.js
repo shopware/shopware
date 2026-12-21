@@ -14,13 +14,24 @@ describe('plugin/google-analytics/events/view-item.event', () => {
         jest.clearAllMocks();
     });
 
-    test('supports returns true on detail page', () => {
-        expect(new ViewItemEvent().supports('', '', 'frontend.detail.page')).toBe(true);
+    test('supportsContext returns true on detail page', () => {
+        expect(new ViewItemEvent().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(true);
     });
 
-    test('supports returns false on other pages', () => {
-        expect(new ViewItemEvent().supports('', '', 'frontend.checkout.cart.page')).toBe(false);
-        expect(new ViewItemEvent().supports('', '', 'frontend.home.page')).toBe(false);
+    test('the deprecated supports of a subclass still reaches supportsContext', () => {
+        class LegacyViewItemEvent extends ViewItemEvent {
+            supports(controllerName, actionName, activeRoute) {
+                return super.supports(controllerName, actionName, activeRoute);
+            }
+        }
+
+        expect(new LegacyViewItemEvent().supports('product', 'index', 'frontend.detail.page')).toBe(true);
+        expect(new LegacyViewItemEvent().supports('product', 'index', 'frontend.home.page')).toBe(false);
+    });
+
+    test('supportsContext returns false on other pages', () => {
+        expect(new ViewItemEvent().supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(false);
+        expect(new ViewItemEvent().supportsContext({ activeRoute: 'frontend.home.page' })).toBe(false);
     });
 
     test('fires view_item event with product data', () => {

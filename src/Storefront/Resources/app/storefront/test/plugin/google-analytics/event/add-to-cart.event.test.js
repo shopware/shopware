@@ -55,10 +55,10 @@ describe('plugin/google-analytics/events/add-to-cart.event', () => {
         jest.clearAllMocks();
     });
 
-    test('supports returns true for all routes', () => {
+    test('supportsContext returns true for all routes', () => {
         const event = new AddToCartEvent();
-        expect(event.supports('', '', 'frontend.detail.page')).toBe(true);
-        expect(event.supports('', '', 'frontend.navigation.page')).toBe(true);
+        expect(event.supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(true);
+        expect(event.supportsContext({ activeRoute: 'frontend.navigation.page' })).toBe(true);
     });
 
     test('returns correct plugin name and events', () => {

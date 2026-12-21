@@ -15,18 +15,18 @@ describe('plugin/google-analytics/events/purchase.event', () => {
         delete window.trackOrders;
     });
 
-    test('supports returns true on finish page when trackOrders is enabled', () => {
+    test('supportsContext returns true on finish page when trackOrders is enabled', () => {
         window.trackOrders = true;
-        expect(new PurchaseEvent().supports('', '', 'frontend.checkout.finish.page')).toBe(true);
+        expect(new PurchaseEvent().supportsContext({ activeRoute: 'frontend.checkout.finish.page' })).toBe(true);
     });
 
-    test('supports returns false when trackOrders is disabled', () => {
+    test('supportsContext returns false when trackOrders is disabled', () => {
         window.trackOrders = false;
-        expect(new PurchaseEvent().supports('', '', 'frontend.checkout.finish.page')).toBe(false);
+        expect(new PurchaseEvent().supportsContext({ activeRoute: 'frontend.checkout.finish.page' })).toBe(false);
     });
 
-    test('supports returns false on other pages', () => {
-        expect(new PurchaseEvent().supports('', '', 'frontend.checkout.confirm.page')).toBe(false);
+    test('supportsContext returns false on other pages', () => {
+        expect(new PurchaseEvent().supportsContext({ activeRoute: 'frontend.checkout.confirm.page' })).toBe(false);
     });
 
     test('clears the reported checkout steps so the next checkout reports them again', () => {

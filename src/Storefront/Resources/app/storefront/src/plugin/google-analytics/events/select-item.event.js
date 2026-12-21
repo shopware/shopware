@@ -10,7 +10,7 @@ export default class SelectItemEvent extends AnalyticsEvent
      *
      * @returns {boolean}
      */
-    supports() {
+    supportsContext() {
         return true;
     }
 

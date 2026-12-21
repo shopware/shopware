@@ -10,13 +10,13 @@ describe('plugin/google-analytics/events/view-search-results.event', () => {
         jest.clearAllMocks();
     });
 
-    test('supports returns true on search page', () => {
-        expect(new ViewSearchResults().supports('', '', 'frontend.search.page')).toBe(true);
+    test('supportsContext returns true on search page', () => {
+        expect(new ViewSearchResults().supportsContext({ activeRoute: 'frontend.search.page' })).toBe(true);
     });
 
-    test('supports returns false on other pages', () => {
-        expect(new ViewSearchResults().supports('', '', 'frontend.home.page')).toBe(false);
-        expect(new ViewSearchResults().supports('', '', 'frontend.detail.page')).toBe(false);
+    test('supportsContext returns false on other pages', () => {
+        expect(new ViewSearchResults().supportsContext({ activeRoute: 'frontend.home.page' })).toBe(false);
+        expect(new ViewSearchResults().supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(false);
     });
 
     test('fires view_search_results event with search term', () => {

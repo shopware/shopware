@@ -100,7 +100,7 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
     });
 
     test('login is checked on every page, because the shopper can land anywhere', () => {
-        expect(new LoginEvent().supports(null, null, 'frontend.home.page')).toBe(true);
+        expect(new LoginEvent().supportsContext({ activeRoute: 'frontend.home.page' })).toBe(true);
     });
 
     test('sign_up reports the method through gtag on the page after the submit', () => {
@@ -176,7 +176,7 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
     });
 
     test('sign_up is checked on every page, because the shopper can land anywhere', () => {
-        expect(new SignUpEvent().supports(null, null, 'frontend.checkout.confirm.page')).toBe(true);
+        expect(new SignUpEvent().supportsContext({ activeRoute: 'frontend.checkout.confirm.page' })).toBe(true);
     });
 
     test('search reports the search term through gtag', () => {
@@ -233,6 +233,13 @@ describe('plugin/google-analytics/events without ecommerce data', () => {
         events[2]._onSearch({ detail: { value: 'shirt' } });
 
         expect(window.gtag).not.toHaveBeenCalled();
+    });
+
+    test('the deprecated checkout_progress is only supported on the cart page', () => {
+        const event = new CheckoutProgressEvent();
+
+        expect(event.supportsContext({ activeRoute: 'frontend.checkout.cart.page' })).toBe(true);
+        expect(event.supportsContext({ activeRoute: 'frontend.detail.page' })).toBe(false);
     });
 
     test('the deprecated checkout_progress reports the line items as ecommerce data', () => {

@@ -21,8 +21,8 @@ describe('plugin/google-analytics/events/remove-from-wishlist.event', () => {
         jest.clearAllMocks();
     });
 
-    test('supports returns true', async () => {
-        expect(removeFromWishlistEvent.supports()).toBe(true);
+    test('supportsContext returns true', async () => {
+        expect(removeFromWishlistEvent.supportsContext()).toBe(true);
     });
 
     test('fires remove_from_wishlist event with product page data', async () => {

@@ -21,8 +21,8 @@ describe('plugin/google-analytics/events/add-to-wishlist.event', () => {
         jest.clearAllMocks();
     });
 
-    test('supports returns true', async () => {
-        expect(addToWishlistEvent.supports()).toBe(true);
+    test('supportsContext returns true', async () => {
+        expect(addToWishlistEvent.supportsContext()).toBe(true);
     });
 
     test('getPluginName returns WishlistStorage', async () => {

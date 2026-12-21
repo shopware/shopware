@@ -4,7 +4,7 @@ import ProductPageHelper from 'src/plugin/google-analytics/product-page.helper';
 
 export default class RemoveFromWishlistEvent extends AnalyticsEvent
 {
-    supports() {
+    supportsContext() {
         return true;
     }
 

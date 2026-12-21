@@ -118,6 +118,18 @@ function recordOf(call, body) {
 }
 
 /**
+ * Whether `node` is the value a function returns: the body of an arrow function or the argument of a `return`.
+ */
+function isReturnedValue(node) {
+    const { parent } = node;
+
+    return (
+        (parent.type === 'ArrowFunctionExpression' && parent.body === node) ||
+        (parent.type === 'ReturnStatement' && parent.argument === node)
+    );
+}
+
+/**
  * Calls `visit` for `node` and every node below it.
  */
 function forEachNode(sourceCode, node, visit) {
@@ -131,7 +143,8 @@ function forEachNode(sourceCode, node, visit) {
 
 /**
  * The flag literals that `node` holds, in strings and in object keys, as `{ majors, named, allBut }`. `allBut` holds
- * the flags of comparisons like `flag !== 'DOCUMENT_GENERATION_REWORK'`, which answer every other flag with `true`.
+ * the flags of a returned comparison like `(flag) => flag !== 'DOCUMENT_GENERATION_REWORK'`, which answers every other
+ * flag with `true`.
  */
 function flagLiteralsIn(sourceCode, node) {
     const flags = { majors: [], named: [], allBut: [] };
@@ -145,7 +158,7 @@ function flagLiteralsIn(sourceCode, node) {
             flags.named.push(text);
         }
 
-        if (current.type === 'BinaryExpression' && NEGATED_COMPARISONS.has(current.operator)) {
+        if (current.type === 'BinaryExpression' && NEGATED_COMPARISONS.has(current.operator) && isReturnedValue(current)) {
             const sides = [
                 current.left,
                 current.right,
@@ -411,16 +424,22 @@ module.exports = {
 
         /**
          * A test's record with what the `beforeEach()` and `beforeAll()` hooks around it touch, call and build, since
-         * they run for the test.
+         * they run for the test. `loggedTouches` leaves out the `beforeAll()` touches, which run before the setup's
+         * `beforeEach()` starts the deprecation log of the test.
          */
         function withSetupHooks(current) {
             const hooks = finishedHooks.filter((hook) => holds(hook.scope, current.call));
+            const eachHooks = hooks.filter(({ hook }) => hook === 'beforeEach');
 
             return {
                 ...current,
                 touches: [
                     ...current.touches,
                     ...hooks.flatMap((hook) => hook.touches),
+                ],
+                loggedTouches: [
+                    ...current.touches,
+                    ...eachHooks.flatMap((hook) => hook.touches),
                 ],
                 callees: new Set([
                     ...current.callees,
@@ -434,24 +453,21 @@ module.exports = {
         }
 
         /**
-         * Reports an `it.deprecated(<major>)` test without a marker of that major directly above it, above a
-         * `describe()` around it or in the file header.
+         * Reports an `it.deprecated(<major>)` test without a marker of that major directly above it or above a
+         * `describe()` around it, unless the file header marks that major.
          */
         function checkMarker(call, test) {
             const [flag] = test.flags;
             const version = flag ? majorVersionOf(flag) : null;
 
-            if (version === null) {
+            if (version === null || fileMarkers.includes(version)) {
                 return;
             }
 
             const versions = [
-                ...fileMarkers,
-                ...[
-                    call,
-                    ...sourceCode.getAncestors(call).filter(isDescribeCall),
-                ].flatMap((holder) => leadingMarkerVersions(sourceCode, statementOf(holder))),
-            ];
+                call,
+                ...sourceCode.getAncestors(call).filter(isDescribeCall),
+            ].flatMap((holder) => leadingMarkerVersions(sourceCode, statementOf(holder)));
 
             if (versions.length === 0) {
                 context.report({ node: call.callee, messageId: 'markerMissing', data: { flag, version } });
@@ -482,11 +498,12 @@ module.exports = {
         }
 
         /**
-         * Reports the first read of a public deprecated member in an `it.deprecated(<major>)` test that asserts no
-         * deprecation. A spec that allows deprecations of its own code with `allowDeprecation()` needs no assertion.
+         * Reports the first read of a public deprecated member in an `it.deprecated(<major>)` test or its
+         * `beforeEach()` that the test does not assert. A spec that allows deprecations of its own code with
+         * `allowDeprecation()` needs no assertion.
          */
         function reportUnasserted(current) {
-            const read = current.touches.find(({ how, found }) => how === 'read' && !found.member.private);
+            const read = current.loggedTouches.find(({ how, found }) => how === 'read' && !found.member.private);
             const isMajorTest = current.test.kind === 'deprecated' && majorVersionOf(current.test.flags[0] ?? '');
 
             if (isMajorTest && read && !current.asserts && !allowsDeprecations) {
@@ -654,7 +671,7 @@ module.exports = {
             if (test) {
                 open.push({ ...recordOf(call, test.body), test });
             } else if (hookBody) {
-                open.push({ ...recordOf(call, hookBody), scope: hookScopeOf(sourceCode, call) });
+                open.push({ ...recordOf(call, hookBody), scope: hookScopeOf(sourceCode, call), hook: call.callee.name });
             }
         }
 

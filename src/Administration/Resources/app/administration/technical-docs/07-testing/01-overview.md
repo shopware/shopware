@@ -150,7 +150,7 @@ it.deprecated('v6.8.0.0')('renders the old markup', async () => {
 ```
 
 The major deletes every `it.deprecated(<major>)` test by the marker directly above it, or above a `describe()` around it.
-A marker in the file header, next to `@sw-package`, marks every test of the spec.
+A marker in the file header, next to `@sw-package`, counts as the marker of every `it.deprecated()` test of its major in the spec.
 
 `sw-deprecation-rules/deprecated-test-shape` checks that
 

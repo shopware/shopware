@@ -2063,18 +2063,20 @@ The product, customer and order Admin OpenSearch indexes gained the numeric `aut
 If `ENABLE_OPENSEARCH_FOR_ADMIN_API` is enabled, rebuild the Admin OpenSearch indexes with `bin/console es:admin:index` after upgrading to 6.8 or enabling `v6.8.0.0`.
 Custom decorators that replace index mappings or documents must include this field to support insertion-order sorting.
 
-## `sw-media-upload-v2` preview block
+## `sw-media-upload-v2` preview blocks
 
 In the `regular` variant, the single file preview of `sw-media-upload-v2` no longer renders every selected file through `sw-media-preview-v2`.
 A file without an image or video preview shows the Meteor `mt-file-icon` instead, and a video is previewed without a play button.
 
-The block `sw_media_upload_v2_regular_preview_file` was removed.
+The blocks `sw_media_upload_v2_regular_preview_file` and `sw_media_upload_v2_regular_preview_fallback` were removed.
+Each replacement block renders its element under its own `v-if`, so an override of one block no longer continues a `v-if` chain of another.
 Move overrides to the block that renders the part you change:
 
 | Removed block | Replacement | Renders |
 |---|---|---|
 | `sw_media_upload_v2_regular_preview_file` | `sw_media_upload_v2_regular_preview_file_icon` | `mt-file-icon` for a file without an image or video preview |
 | `sw_media_upload_v2_regular_preview_file` | `sw_media_upload_v2_regular_preview_media` | `sw-media-preview-v2` for an image or a video |
+| `sw_media_upload_v2_regular_preview_fallback` | `sw_media_upload_v2_regular_preview_placeholder` | The image placeholder when no file is selected |
 
 Styles and selectors that target `.sw-media-preview-v2` inside the upload box no longer match a file shown as an icon.
 Use `.sw-media-upload-v2__preview.is--file-icon` and `.sw-media-upload-v2__file-icon` for it.

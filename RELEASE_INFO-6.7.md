@@ -1529,8 +1529,8 @@ A video in a format the browser plays is shown with its cover or first frame and
 It falls back to the file icon when the browser cannot load it.
 Without the flag, every selected file renders through `sw-media-preview-v2` as before.
 
-The new markup has its own blocks, `sw_media_upload_v2_regular_preview_file_icon` and `sw_media_upload_v2_regular_preview_media`.
-The block `sw_media_upload_v2_regular_preview_file` is deprecated for 6.8, see [`sw-media-upload-v2` preview block](./UPGRADE-6.8.md#sw-media-upload-v2-preview-block) for the replacements.
+The new markup has its own blocks, `sw_media_upload_v2_regular_preview_file_icon`, `sw_media_upload_v2_regular_preview_media` and `sw_media_upload_v2_regular_preview_placeholder`.
+The blocks `sw_media_upload_v2_regular_preview_file` and `sw_media_upload_v2_regular_preview_fallback` are deprecated for 6.8, see [`sw-media-upload-v2` preview blocks](./UPGRADE-6.8.md#sw-media-upload-v2-preview-blocks) for the replacements.
 
 Available without the flag:
 

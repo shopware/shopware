@@ -128,11 +128,12 @@ blocks
           sw_media_upload_v2_regular_actions_url
         sw_media_upload_v2_preview
           sw_media_upload_v2_regular_caption
-          sw_media_upload_v2_regular_preview_fallback  [after v-if]
-          sw_media_upload_v2_regular_preview_file  [deprecated tag:v6.8.0]
-          sw_media_upload_v2_regular_preview_file_icon  [after v-if]
+          sw_media_upload_v2_regular_preview_fallback  [after v-if] [until v6.8.0] [deprecated tag:v6.8.0]
+          sw_media_upload_v2_regular_preview_file  [until v6.8.0] [deprecated tag:v6.8.0]
+          sw_media_upload_v2_regular_preview_file_icon  [from v6.8.0]
             sw_media_upload_v2_regular_preview_file_icon_unsupported_format_warning  [from v6.8.0]
-          sw_media_upload_v2_regular_preview_media  [after v-if]
+          sw_media_upload_v2_regular_preview_media  [after v-if] [from v6.8.0]
+          sw_media_upload_v2_regular_preview_placeholder  [after v-if] [from v6.8.0]
       sw_media_upload_v2_regular_header
         sw_media_upload_v2_regular_header_helptext  [after v-if]
         sw_media_upload_v2_regular_header_label
@@ -141,9 +142,7 @@ blocks
           sw_media_upload_v2_regular_header_switch_url_upload  [after v-if]
 
 crossings
-  v-if  sw_media_upload_v2_regular_preview_file -> sw_media_upload_v2_regular_preview_file_icon
-  v-if  sw_media_upload_v2_regular_preview_file_icon -> sw_media_upload_v2_regular_preview_media
-  v-if  sw_media_upload_v2_regular_preview_media -> sw_media_upload_v2_regular_preview_fallback
+  v-if  sw_media_upload_v2_regular_preview_file -> sw_media_upload_v2_regular_preview_fallback  [until v6.8.0]
 
 refs
   dropzone  -> div  block=sw_media_upload_v2_regular_drop_zone

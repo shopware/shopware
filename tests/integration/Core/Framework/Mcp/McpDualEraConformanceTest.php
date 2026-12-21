@@ -25,9 +25,8 @@ use Symfony\Component\HttpFoundation\Response;
  * Runs the same scenarios over both MCP protocol eras on both endpoints, and asserts the behaviour agreed
  * in adr/2026-09-24-mcp-stateless-era-degradation-policy.md.
  *
- * Both servers stay on the handshake era unless `shopware.mcp.protocol_era` says `auto`, which the shared
- * test kernel does not. This test therefore boots a kernel of its own, builds a server with both eras from
- * the same builder and swaps it into both controllers of that kernel. The shared test kernel stays untouched.
+ * Both servers serve both eras by default (`shopware.mcp.protocol_era` is `auto`). The test boots a kernel of
+ * its own, so the test tool it registers in the Store API registry does not leak into the shared test kernel.
  *
  * @internal
  */
@@ -45,7 +44,7 @@ class McpDualEraConformanceTest extends TestCase
     private const DISCOVERY_TOOLS = ['shopware-tool-search', 'shopware-toolsets-list', 'shopware-toolset-enable'];
 
     /**
-     * A kernel of its own, because a controller the shared kernel already created cannot be replaced.
+     * A kernel of its own, so the test tool registered for these scenarios stays out of the shared test kernel.
      */
     private static ?Kernel $dualEraKernel = null;
 
@@ -179,6 +178,32 @@ class McpDualEraConformanceTest extends TestCase
 
         static::assertContains($tool, $tools);
         static::assertContains('shopware-tool-search', $tools);
+    }
+
+    #[DataProvider('endpointAndEraProvider')]
+    #[TestDox('The $_dataName lists its tools sorted by name, and in the same order on every call')]
+    public function testToolsListIsSortedByNameAndStableAcrossCalls(string $endpoint, McpEra $era): void
+    {
+        $first = $this->client($endpoint, $era, '?toolsets=all')->toolNames();
+        $second = $this->client($endpoint, $era, '?toolsets=all')->toolNames();
+
+        $sorted = $first;
+        sort($sorted, \SORT_STRING);
+
+        static::assertGreaterThan(1, \count($first));
+        static::assertSame($sorted, $first, 'tools/list is sorted by name, byte-wise');
+        static::assertSame($first, $second, 'a repeated tools/list returns the same order');
+        static::assertSame($first, array_values(array_unique($first)), 'no tool is listed twice');
+    }
+
+    public function testAToolRegisteredLateIsListedInItsSortedPosition(): void
+    {
+        foreach ([McpEra::Handshake, McpEra::Stateless] as $era) {
+            $tools = $this->client(self::ADMIN, $era, '?toolsets=all')->toolNames();
+
+            static::assertContains(DualEraServerFixture::LATE_ADMIN_TOOL, $tools, $era->name);
+            static::assertSame(DualEraServerFixture::LATE_ADMIN_TOOL, $tools[0], $era->name . ': registered last, listed first');
+        }
     }
 
     /**

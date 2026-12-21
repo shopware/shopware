@@ -1020,6 +1020,24 @@ export default [
             'sw-deprecation-rules/restrict-allow-deprecation': 'error',
         },
     },
+    // Tests of deprecated code are it.deprecated() tests with a marker, and declare major flags with the flag
+    // helpers, see technical-docs/07-testing/01-overview.md
+    {
+        files: [
+            'src/**/*.spec.js',
+            'src/**/*.spec.ts',
+            'src/**/*.spec/**/*.js',
+            'src/**/*.spec/**/*.ts',
+        ],
+        // The specs of the flag registry and of its service set the flags they test.
+        ignores: [
+            'src/core/feature.spec.ts',
+            'src/app/service/feature.service.spec.ts',
+        ],
+        rules: {
+            'sw-deprecation-rules/deprecated-test-shape': 'error',
+        },
+    },
 
     // Source files only, tests may cast mocks and swallow errors
     {

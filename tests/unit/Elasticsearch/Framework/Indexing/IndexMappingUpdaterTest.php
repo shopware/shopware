@@ -7,6 +7,7 @@ use OpenSearch\Common\Exceptions\BadRequest400Exception;
 use OpenSearch\Common\Exceptions\Missing404Exception;
 use OpenSearch\Namespaces\IndicesNamespace;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
@@ -169,7 +170,8 @@ class IndexMappingUpdaterTest extends TestCase
         $updater->update(Context::createDefaultContext());
     }
 
-    public function testUpdateWithAnalyzerNotConfiguredError(): void
+    #[DataProvider('provideMappingErrorsThatNeedAReindex')]
+    public function testUpdateSchedulesAReindexForMappingErrorsALiveIndexCannotResolve(string $errorMessage): void
     {
         $elasticsearchHelper = $this->createMock(ElasticsearchHelper::class);
         $elasticsearchHelper->method('getIndexName')->willReturn('index');
@@ -192,7 +194,7 @@ class IndexMappingUpdaterTest extends TestCase
                 'body' => [
                     'foo' => '1',
                 ],
-            ])->willThrowException(new BadRequest400Exception('mapper_parsing_exception: analyzer [sw_whitespace_technical_term_search_analyzer] has not been configured in mappings', Response::HTTP_BAD_REQUEST));
+            ])->willThrowException(new BadRequest400Exception($errorMessage, Response::HTTP_BAD_REQUEST));
 
         $client
             ->method('indices')
@@ -226,6 +228,16 @@ class IndexMappingUpdaterTest extends TestCase
         );
 
         $updater->update(Context::createDefaultContext());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function provideMappingErrorsThatNeedAReindex(): iterable
+    {
+        yield 'analyzer missing from the live index' => ['mapper_parsing_exception: analyzer [sw_whitespace_technical_term_search_analyzer] has not been configured in mappings'];
+        yield 'conflicting mapper parameter' => ['illegal_argument_exception: Mapper for [name] conflicts with existing mapper:\n\tCannot update parameter [analyzer] from [default] to [sw_german_analyzer]'];
+        yield 'changed object nesting' => ['illegal_argument_exception: cannot change object mapping from nested to non-nested'];
     }
 
     public function testUpdateWithMissingIndexError(): void

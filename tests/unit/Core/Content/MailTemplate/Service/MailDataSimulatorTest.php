@@ -8,6 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\AbsolutePriceDefinition;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Content\Flow\Dispatching\Action\FlowMailVariables;
 use Shopware\Core\Content\MailTemplate\Service\Event\MailDataSimulatorFieldEvent;
 use Shopware\Core\Content\MailTemplate\Service\Event\MailDataSimulatorFormDataEvent;
@@ -675,6 +677,7 @@ class MailDataSimulatorTest extends TestCase
             new CalculatedPriceField('calculated_price', 'calculatedPrice'),
             static function (mixed $value): void {
                 static::assertInstanceOf(CalculatedPrice::class, $value);
+                static::assertSimulatedTaxesUseTheTaxRuleRate($value->getCalculatedTaxes(), $value->getTaxRules());
             },
         ];
 
@@ -682,6 +685,7 @@ class MailDataSimulatorTest extends TestCase
             new CartPriceField('cart_price', 'cartPrice'),
             static function (mixed $value): void {
                 static::assertInstanceOf(CartPrice::class, $value);
+                static::assertSimulatedTaxesUseTheTaxRuleRate($value->getCalculatedTaxes(), $value->getTaxRules());
             },
         ];
 
@@ -932,6 +936,15 @@ class MailDataSimulatorTest extends TestCase
         $translation = $value->first();
         static::assertInstanceOf(ArrayEntity::class, $translation);
         static::assertTrue(Uuid::isValid($translation->getUniqueIdentifier()));
+    }
+
+    private static function assertSimulatedTaxesUseTheTaxRuleRate(CalculatedTaxCollection $taxes, TaxRuleCollection $taxRules): void
+    {
+        $tax = $taxes->first();
+        $taxRule = $taxRules->first();
+        static::assertNotNull($tax);
+        static::assertNotNull($taxRule);
+        static::assertSame($taxRule->getTaxRate(), $tax->getTaxRate());
     }
 
     /**

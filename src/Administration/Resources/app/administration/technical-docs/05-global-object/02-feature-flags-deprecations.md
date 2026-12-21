@@ -333,17 +333,19 @@ At a major, [the sweep](#sweeping-a-major) does the mechanical part.
 `npm run codemod:sweep-major -- v6.8.0` removes what a major deprecated wherever a mechanical edit can do it.
 It runs `sw-deprecation-rules/sweep-major-deprecations` over `src/`, pass after pass until nothing changes, and writes the files.
 The lint never runs that rule.
+When files still change after the last pass, it lists them and exits with 1; run it again.
 
 Keep the major flag in `feature.yaml` until its legacy branches are gone, the ones the sweep removes and the ones a person rewrites.
 The public API break check reports breaks otherwise.
 
 The sweep makes these changes:
 
-- It keeps the side of a branch that runs with the major flag on and deletes the `@deprecated tag:v6.8.0` marker above it.
+- It keeps the side of a branch that runs with the major flag on and deletes the `@deprecated tag:v6.8.0` marker comments directly above it.
   That covers `if`/`else` in either order, early exits with the dead code after them, ternaries, decided `&&` and `||`, `v-if`/`v-else` chains and `v-show`.
   A bare `<template>` that held the kept side is unwrapped.
 - It removes `it.deprecated('v6.8.0.0')` tests, the `describe()` blocks they leave without a test, with their hooks, and the spec files it left without a test.
-- It removes members marked `@deprecated tag:v6.8.0` that start with their runtime guard or are `@private`, once neither their file nor the template it imports uses them.
+  A marker of the major in the file header of such a spec goes with its tests.
+- It removes members of `props`, `computed`, `methods`, `watch` and classes marked `@deprecated tag:v6.8.0` that start with their runtime guard or are `@private`, once neither their file nor the template it imports uses them.
 - It removes the attributes and elements that a template marker names with one of these wordings:
 
   ```twig
@@ -357,8 +359,10 @@ The sweep makes these changes:
 It leaves these for a person and lists them at the end:
 
 - a condition the flag does not decide, like `hasTabs && feature.isActive('v6.8.0.0')`, a flag read as a value, and a flag on a later link of an `else if` chain,
+- a condition that runs code before the flag check, like `this.load() && !feature.isActive('v6.8.0.0')`,
+- a `v-if` chain with a Twig tag between its links, like a `v-else` in the next block, and a `v-show` or an element marker that would remove an element more links of its chain follow,
 - a marked member that its file or template still uses, and a marker that names nothing on its element,
-- a spec without a test that had none before.
+- a spec without a test that had none before, and a spec it removed the tests from that still calls code, which may register tests.
 
 It does not touch these at all:
 

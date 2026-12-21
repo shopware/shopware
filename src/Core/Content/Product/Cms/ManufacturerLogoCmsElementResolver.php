@@ -148,7 +148,7 @@ class ManufacturerLogoCmsElementResolver extends AbstractProductDetailCmsElement
 
     private function needsManufacturerMediaLoad(?ProductManufacturerEntity $manufacturer): bool
     {
-        if (!$manufacturer instanceof ProductManufacturerEntity) {
+        if ($manufacturer === null) {
             return true;
         }
 

@@ -34,7 +34,8 @@
         "phpstan/extension-installer": {
             "ignore": [
                 "composer/pcre",
-                "shopwarelabs/phpstan-shopware"
+                "shopwarelabs/phpstan-shopware",
+                "tomasvotruba/cognitive-complexity"
             ]
         }
     },

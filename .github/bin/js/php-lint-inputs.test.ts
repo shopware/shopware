@@ -5,11 +5,16 @@ import { changedLintInputs, detectPhpLintSkip, isLintInput, type ChangedFile } f
 const ADMIN_FILE = 'src/Administration/Resources/app/administration/src/app/main.ts';
 
 const run = async (
-    files: ChangedFile[] | Error,
-    { eventName = 'pull_request', changedFiles = Array.isArray(files) ? files.length : 1 } = {},
+    files: ChangedFile[] | Error | undefined,
+    {
+        eventName = 'pull_request',
+        changedFiles = Array.isArray(files) ? files.length : 1,
+        mergeGroup = { base_sha: 'base', head_sha: 'head' } as { base_sha: string; head_sha: string } | null,
+    } = {},
 ) => {
     const outputs: Record<string, string> = {};
     const messages: string[] = [];
+    const compared: string[] = [];
     let requested = 0;
 
     await detectPhpLintSkip({
@@ -20,9 +25,21 @@ const run = async (
                     throw files;
                 }
 
-                return files;
+                return files ?? [];
             },
-            rest: { pulls: { listFiles: {} } },
+            rest: {
+                pulls: { listFiles: {} },
+                repos: {
+                    compareCommitsWithBasehead: async ({ basehead }) => {
+                        compared.push(basehead);
+                        if (files instanceof Error) {
+                            throw files;
+                        }
+
+                        return { data: { files } };
+                    },
+                },
+            },
         },
         core: {
             setOutput: (name, value) => {
@@ -34,11 +51,14 @@ const run = async (
         context: {
             eventName,
             repo: { owner: 'shopware', repo: 'shopware' },
-            payload: eventName === 'pull_request' ? { pull_request: { number: 1, changed_files: changedFiles } } : {},
+            payload: {
+                pull_request: eventName === 'pull_request' ? { number: 1, changed_files: changedFiles } : undefined,
+                merge_group: eventName === 'merge_group' ? (mergeGroup ?? undefined) : undefined,
+            },
         },
     });
 
-    return { skip: outputs.skip_lint, messages, requested };
+    return { skip: outputs.skip_lint, messages, requested, compared };
 };
 
 for (const path of [
@@ -91,10 +111,52 @@ test('the lint runs when one changed file is a lint input', async () => {
 });
 
 test('the lint runs for other events without listing files', async () => {
-    const result = await run([{ filename: ADMIN_FILE }], { eventName: 'merge_group' });
+    const result = await run([{ filename: ADMIN_FILE }], { eventName: 'workflow_dispatch' });
 
     assert.equal(result.skip, 'false');
     assert.equal(result.requested, 0);
+    assert.deepEqual(result.compared, []);
+});
+
+test('a merge group is compared with its base and skipped when no changed file is a lint input', async () => {
+    const result = await run([{ filename: ADMIN_FILE }], { eventName: 'merge_group' });
+
+    assert.equal(result.skip, 'true');
+    assert.deepEqual(result.compared, ['base...head']);
+    assert.equal(result.requested, 0);
+});
+
+test('a merge group runs the lint when one changed file is a lint input', async () => {
+    const result = await run([{ filename: ADMIN_FILE }, { filename: 'src/Core/Defaults.php' }], {
+        eventName: 'merge_group',
+    });
+
+    assert.equal(result.skip, 'false');
+    assert.match(result.messages[0], /src\/Core\/Defaults\.php/);
+});
+
+test('a merge group runs the lint when the event carries no commits', async () => {
+    const result = await run([{ filename: ADMIN_FILE }], { eventName: 'merge_group', mergeGroup: null });
+
+    assert.equal(result.skip, 'false');
+    assert.deepEqual(result.compared, []);
+});
+
+for (const [name, files] of [
+    ['no file list', undefined],
+    ['an empty file list', []],
+    ['a file list at the limit of the compare API', Array.from({ length: 300 }, () => ({ filename: ADMIN_FILE }))],
+] as const) {
+    test(`a merge group runs the lint for ${name}`, async () => {
+        assert.equal((await run(files === undefined ? undefined : [...files], { eventName: 'merge_group' })).skip, 'false');
+    });
+}
+
+test('a merge group runs the lint when the comparison fails', async () => {
+    const result = await run(new Error('API down'), { eventName: 'merge_group' });
+
+    assert.equal(result.skip, 'false');
+    assert.match(result.messages[0], /API down/);
 });
 
 test('the lint runs when the pull request reports no changed file', async () => {

@@ -1467,17 +1467,6 @@ The notice SVGs are now `aria-hidden`, and the notice link is described by the n
 The link's `aria-label` uses the new snippet `checkout.confirmLegalGuaranteeNoticeYourEuropeLink`, which says that it opens a new tab.
 Theme overrides of the notice templates should keep the link's `aria-label` and `aria-describedby` and the hidden text.
 
-## Hosting & Configuration
-
-### Asset and media URLs follow the current request in long-running workers
-
-When no asset or filesystem URL is configured, Shopware builds asset and media URLs from the current request.
-Long-running workers such as FrankenPHP kept the host of the first request, so a second domain received URLs of the first one.
-Storefront, theme, bundle and Administration assets as well as media URLs now use the host of each request.
-Explicit asset URLs and `shopware.filesystem.<name>.url` settings, for example a CDN, are unchanged.
-
-A filesystem created by a custom `FilesystemOperatorFactoryInterface` implementation still keeps the URL of the first request when it has no configured `url`.
-Configure a `url` for such filesystems if the shop serves several domains from one worker.
 ### YouTube and Vimeo cookie entries can be hidden per sales channel
 
 Two new settings in Basic information > Legal and compliance hide the "YouTube video" and "Vimeo video" entries from the cookie consent of a sales channel: `core.basicInformation.hideYoutubeVideoCookieEntry` and `core.basicInformation.hideVimeoVideoCookieEntry`.
@@ -1544,6 +1533,16 @@ These fields now show up in the compiled SCSS variables and in the theme config 
 An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
 
 ## Hosting & Configuration
+
+### Asset and media URLs follow the current request in long-running workers
+
+When no asset or filesystem URL is configured, Shopware builds asset and media URLs from the current request.
+Long-running workers such as FrankenPHP kept the host of the first request, so a second domain received URLs of the first one.
+Storefront, theme, bundle and Administration assets as well as media URLs now use the host of each request.
+Explicit asset URLs and `shopware.filesystem.<name>.url` settings, for example a CDN, are unchanged.
+
+A filesystem created by a custom `FilesystemOperatorFactoryInterface` implementation still keeps the URL of the first request when it has no configured `url`.
+Configure a `url` for such filesystems if the shop serves several domains from one worker.
 
 ### `translation:download` can load a specific translation package
 

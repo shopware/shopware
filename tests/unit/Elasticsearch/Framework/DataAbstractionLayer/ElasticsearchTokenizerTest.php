@@ -41,6 +41,7 @@ class ElasticsearchTokenizerTest extends TestCase
         yield 'quotes and backslash around words' => ['"rot" \shirt', 'rot shirt'];
         yield 'symbols around words stay' => ['5€ C# 100% s9+', '5€ C# 100% s9+'];
         yield 'punctuation inside a word stays' => ['3,3mm g6/g7 ab(12)cd', '3,3mm g6/g7 ab(12)cd'];
+        yield 'punctuation after a lone digit stays' => ['iPad Air 5. Generation, 64GB', 'iPad Air 5. Generation 64GB'];
     }
 
     /**

@@ -118,6 +118,51 @@ function splitsScriptToken(sourceCode, lineStart) {
 }
 
 /**
+ * The start of the line that the TODO of a finding at `range` goes above.
+ */
+function todoLineStart(sourceCode, range, scope) {
+    return scope === 'template' ? templateLineStart(sourceCode, range[0]) : lineStartIndex(sourceCode.text, range[0]);
+}
+
+/**
+ * The TODO text without its comment syntax. One line in every syntax, so a second run finds the comment it wrote.
+ */
+function todoText(id, message, version) {
+    return `${todoTag(id, version)}: ${message}`.replace(LINE_TERMINATORS, ' ');
+}
+
+/**
+ * The insertion that writes the TODO of a finding at `range`, for a fix that has to write it together with its own
+ * edits: two separate reports may land in different passes of `--fix`, and a rewritten finding is not reported again.
+ */
+function todoInsertion(context, { id, message, range, scope, version = '6.8' }) {
+    const sourceCode = context.sourceCode;
+    const lineStart = todoLineStart(sourceCode, range, scope);
+    let syntax = 'script';
+
+    if (scope === 'template') {
+        syntax = isTwigFile(context) ? 'twig' : 'vue';
+    }
+
+    return {
+        range: [lineStart, lineStart],
+        text: `${indentationAt(sourceCode.text, lineStart)}${wrapComment(syntax, todoText(id, message, version))}\n`,
+    };
+}
+
+/**
+ * The messages of the `id` TODOs in the comment block above the line that the TODO of a finding at `range` goes on.
+ */
+function todoMessagesAbove(context, { id, range, scope, version = '6.8' }) {
+    const sourceCode = context.sourceCode;
+    const prefix = `${todoTag(id, version)}: `;
+
+    return commentLinesAbove(sourceCode.text, todoLineStart(sourceCode, range, scope))
+        .filter((line) => line.includes(prefix))
+        .map((line) => line.slice(line.indexOf(prefix) + prefix.length).replace(/\s*(#\}|-->)$/, ''));
+}
+
+/**
  * Reports a finding and fixes it by writing a TODO comment above it.
  * `id` is the registry id of the codemod and part of the TODO tag, `scope` is `'script'` or `'template'`.
  * `seen` collects the findings of the file, so a line gets each TODO text once.
@@ -125,9 +170,9 @@ function splitsScriptToken(sourceCode, lineStart) {
 function reportTodo(context, { id, message, range, scope, version = '6.8', seen }) {
     const sourceCode = context.sourceCode;
     const text = sourceCode.text;
-    const lineStart = scope === 'template' ? templateLineStart(sourceCode, range[0]) : lineStartIndex(text, range[0]);
-    // One line in every syntax, so a second run finds the comment it wrote.
-    const comment = `${todoTag(id, version)}: ${message}`.replace(LINE_TERMINATORS, ' ');
+    const insertion = todoInsertion(context, { id, message, range, scope, version });
+    const lineStart = insertion.range[0];
+    const comment = todoText(id, message, version);
     const loc = { start: sourceCode.getLocFromIndex(range[0]), end: sourceCode.getLocFromIndex(range[1]) };
     const key = `${lineStart}:${message}`;
 
@@ -147,18 +192,10 @@ function reportTodo(context, { id, message, range, scope, version = '6.8', seen 
         return;
     }
 
-    let syntax = 'script';
-
-    if (scope === 'template') {
-        syntax = isTwigFile(context) ? 'twig' : 'vue';
-    }
-
-    const line = `${indentationAt(text, lineStart)}${wrapComment(syntax, comment)}\n`;
-
     context.report({
         loc,
         message,
-        fix: (fixer) => fixer.insertTextBeforeRange([lineStart, lineStart], line),
+        fix: (fixer) => fixer.insertTextBeforeRange(insertion.range, insertion.text),
     });
 }
 
@@ -169,4 +206,6 @@ module.exports = {
     wrapComment,
     lineIndentation,
     reportTodo,
+    todoInsertion,
+    todoMessagesAbove,
 };

@@ -11,7 +11,8 @@
  * - `label`, `placeholder`, `disabled`, `error` and `is-inline-edit` stay, as do `class`, `style`, `id`, `key`,
  *   `data-*` and the `v-if`/`v-else-if`/`v-else`/`v-show`/`v-for` directives.
  * - `vertical-align`, `sanitize-*` and `enable-transparent-background` have no replacement. They are removed, and a
- *   TODO above the tag names them.
+ *   TODO above the tag names them. Later runs report that `mt-text-editor` without a fix, so the upgrade lists it under
+ *   "Needs manual work" until the TODO is gone.
  *
  * Anything else keeps the tag and gets a TODO with the reason: `button-config` and `allow-inline-data-mapping` need
  * custom buttons from the component script, and other attributes, listeners, directives, refs and slots may rely on
@@ -23,12 +24,15 @@
 const { createTodoRule } = require('./upgrade-helpers/create-todo-rule');
 const { readComponentCall, elementName, attributeName, normalizedName, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
 const { fail, attempt } = require('./upgrade-helpers/unconvertible');
+const { todoInsertion, todoMessagesAbove } = require('./upgrade-helpers/todo-comment');
+const { TWIG_PATTERN } = require('./utils/template-expressions');
 const components = require('./no-sw-text-editor.data');
 
 const ID = 'sw-text-editor';
 const OLD_NAME = 'sw-text-editor';
 const NEW_NAME = 'mt-text-editor';
 const { [OLD_NAME]: EDITOR_MESSAGE, ...subComponents } = components;
+const CONVERTED_NOTE = `Converted from ${OLD_NAME}.`;
 
 // Normalized names (see `normalizedName`) that mean the same on both components or are plain markup.
 const KEPT = new Set(['label', 'placeholder', 'disabled', 'error', 'isinlineedit', 'class', 'style', 'id', 'key']);
@@ -58,7 +62,8 @@ function convertTextEditor(sourceCode, element) {
     let valueBindings = 0;
     const startTagText = sourceCode.getText(element.startTag);
 
-    if (/{%|%}|{#|#}|{{|}}/.test(startTagText)) {
+    // `{{ … }}` in an attribute of a `.html.twig` file is Twig, not part of the Vue expression.
+    if (TWIG_PATTERN.test(startTagText) || /{{|}}/.test(startTagText)) {
         fail('Twig syntax in the tag');
     }
 
@@ -161,20 +166,32 @@ function migrateTag(context, element, todo) {
 
     const nameStart = element.startTag.range[0] + 1;
     const nameEnd = nameStart + (element.rawName ?? element.name).length;
+    const edits = [
+        { range: [nameStart, nameEnd], text: NEW_NAME },
+        ...result.edits,
+        ...(element.endTag ? [{ range: element.endTag.range, text: `</${NEW_NAME}>` }] : []),
+    ];
+
+    if (result.dropped.length > 0) {
+        const message = `${CONVERTED_NOTE} Removed ${result.dropped.join(', ')}: ${NEW_NAME} has no replacement.`;
+
+        edits.push(todoInsertion(context, { id: ID, message, range: element.range, scope: 'template' }));
+    }
 
     context.report({
         node: element.startTag,
         message: `${OLD_NAME} is removed. Use ${NEW_NAME} instead.`,
-        fix: (fixer) => [
-            fixer.replaceTextRange([nameStart, nameEnd], NEW_NAME),
-            ...result.edits.map((edit) => fixer.replaceTextRange(edit.range, edit.text)),
-            ...(element.endTag ? [fixer.replaceTextRange(element.endTag.range, `</${NEW_NAME}>`)] : []),
-        ],
+        fix: (fixer) => edits.map((edit) => fixer.replaceTextRange(edit.range, edit.text)),
     });
+}
 
-    if (result.dropped.length > 0) {
-        todo(element, `Converted from ${OLD_NAME}. Removed ${result.dropped.join(', ')}: ${NEW_NAME} has no replacement.`, 'template');
-    }
+/**
+ * Keeps the TODO about removed props of a converted tag in the upgrade report until someone deletes it.
+ */
+function remindRemovedProps(context, element, todo) {
+    todoMessagesAbove(context, { id: ID, range: element.range, scope: 'template' })
+        .filter((message) => message.startsWith(CONVERTED_NOTE))
+        .forEach((message) => todo(element, message, 'template'));
 }
 
 module.exports = createTodoRule({
@@ -193,8 +210,12 @@ module.exports = createTodoRule({
     }),
     templateVisitors: (context, api) => ({
         VElement(node) {
-            if (elementName(node) === OLD_NAME) {
+            const name = elementName(node);
+
+            if (name === OLD_NAME) {
                 migrateTag(context, node, api.todo);
+            } else if (name === NEW_NAME) {
+                remindRemovedProps(context, node, api.todo);
             }
         },
     }),

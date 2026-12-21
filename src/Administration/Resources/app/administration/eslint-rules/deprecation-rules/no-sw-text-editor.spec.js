@@ -140,7 +140,41 @@ new RuleTester({ languageOptions: { parser: require('vue-eslint-parser'), ecmaVe
                 '        v-model="item.text"',
                 '    />',
             ),
-            errors: [{ message: CONVERTED }, { message: droppedNote('sanitize-input, vertical-align') }],
+            errors: [{ message: CONVERTED }],
+        },
+        {
+            name: 'converts a removed prop right after the tag name, v-bind:value, v-for with key and modifiers of the listener',
+            filename: 'test.html.twig',
+            code: template(
+                '    <sw-text-editor sanitize-input v-for="field in fields" :key="field.id" v-bind:value="field.text" @update:value.once="onChange"></sw-text-editor>',
+                '    <sw-text-editor v-else-if="other" v-model:value="text" />',
+                '    <sw-text-editor v-else v-show="visible" value="" />',
+            ),
+            output: template(
+                `    ${twigTodo(droppedNote('sanitize-input'))}`,
+                '    <mt-text-editor v-for="field in fields" :key="field.id" v-bind:model-value="field.text" @update:model-value.once="onChange"></mt-text-editor>',
+                '    <mt-text-editor v-else-if="other" v-model="text" />',
+                '    <mt-text-editor v-else v-show="visible" model-value="" />',
+            ),
+            errors: [{ message: CONVERTED }, { message: CONVERTED }, { message: CONVERTED }],
+        },
+        {
+            // ESLint applies only one fix per position in a pass. The removal waits for the pass that can write its TODO.
+            name: 'never removes props without writing their TODO in the same pass',
+            filename: 'test.html.twig',
+            code: template('    <sw-text-editor-toolbar :editor="editor" /><sw-text-editor v-model:value="text" sanitize-input />'),
+            output: template(
+                `    ${twigTodo(TOOLBAR)}`,
+                '    <sw-text-editor-toolbar :editor="editor" /><sw-text-editor v-model:value="text" sanitize-input />',
+            ),
+            errors: [{ message: TOOLBAR }, { message: CONVERTED }],
+        },
+        {
+            name: 'reports a converted tag with removed props until its TODO is gone',
+            filename: 'test.html.twig',
+            code: template(`    ${twigTodo(droppedNote('sanitize-input'))}`, '    <mt-text-editor v-model="text" />'),
+            output: null,
+            errors: [{ message: droppedNote('sanitize-input') }],
         },
         ...UNCONVERTIBLE.map(([reason, tag]) => ({
             name: `keeps the tag with a TODO because of ${reason}`,

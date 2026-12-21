@@ -8,9 +8,15 @@ import { allowDeprecation } from 'test/_helper_/deprecations';
 describe('src/module/sw-category/page/sw-category-detail', () => {
     const saveMock = jest.fn(() => Promise.resolve());
     const updateCanonicalUrlMock = jest.fn(() => Promise.resolve());
-    async function createWrapper() {
+    const routerPushMock = jest.fn();
+    async function createWrapper({ props = {}, getCategory = null } = {}) {
         return mount(await wrapTestComponent('sw-category-detail', { sync: true }), {
+            props,
             global: {
+                mocks: {
+                    $router: { push: routerPushMock },
+                    $route: { params: {}, meta: { $module: {} } },
+                },
                 stubs: {
                     'sw-page': {
                         template: `
@@ -18,6 +24,7 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
                         <slot name="smart-bar-actions"></slot>
                         <slot></slot>
                         <slot name="side-content"></slot>
+                        <slot name="content"></slot>
                     </div>`,
                     },
                     'sw-category-tree': {
@@ -59,13 +66,15 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
                                     get: () => ({ sections: [] }),
                                 }),
                             save: saveMock,
-                            get: () =>
-                                Promise.resolve({
-                                    slotConfig: '',
-                                    navigationSalesChannels: [],
-                                    footerSalesChannels: [],
-                                    serviceSalesChannels: [],
-                                }),
+                            get:
+                                getCategory ??
+                                (() =>
+                                    Promise.resolve({
+                                        slotConfig: '',
+                                        navigationSalesChannels: [],
+                                        footerSalesChannels: [],
+                                        serviceSalesChannels: [],
+                                    })),
                         }),
                     },
                     seoUrlService: { updateCanonicalUrl: updateCanonicalUrlMock },
@@ -275,6 +284,71 @@ describe('src/module/sw-category/page/sw-category-detail', () => {
         const result = wrapper.vm.extractSlotOverrides(origin, changes);
 
         expect(result).toEqual(expectedSlotOverrides);
+    });
+
+    describe('loading a category', () => {
+        const getGrowlMessages = () =>
+            Object.values(Shopware.Store.get('notification').growlNotifications).map(({ message }) => message);
+
+        async function openCategory(getCategory) {
+            const wrapper = await createWrapper({ props: { categoryId: 'category-id' }, getCategory });
+            await flushPromises();
+
+            return wrapper;
+        }
+
+        beforeEach(() => {
+            routerPushMock.mockClear();
+            Shopware.Store.get('notification').growlNotifications = {};
+            Shopware.Store.get('swCategoryDetail').$reset();
+        });
+
+        /** @characterization */
+        it('should tell the merchant when the category does not exist', async () => {
+            await openCategory(() => Promise.resolve(null));
+
+            expect(getGrowlMessages()).toEqual(['sw-category.general.messageCategoryNotFound']);
+        });
+
+        /** @characterization */
+        it('should return to the category listing when the category does not exist', async () => {
+            await openCategory(() => Promise.resolve(null));
+
+            expect(routerPushMock).toHaveBeenCalledWith({ name: 'sw.category.index' });
+        });
+
+        /** @characterization */
+        it('should tell the merchant when the category cannot be loaded', async () => {
+            await openCategory(() => Promise.reject(new Error('Network Error')));
+
+            expect(getGrowlMessages()).toEqual(['global.notification.notificationLoadingDataErrorMessage']);
+        });
+
+        /** @characterization */
+        it('should stop loading when the category cannot be loaded', async () => {
+            const wrapper = await openCategory(() => Promise.reject(new Error('Network Error')));
+
+            expect(wrapper.find('sw-skeleton-stub').exists()).toBe(false);
+            expect(wrapper.find('.sw-category__content').exists()).toBe(true);
+        });
+
+        /** @characterization */
+        it('should stay on the page when a category it no longer shows turns out missing', async () => {
+            const resolveLoads = {};
+            const wrapper = await openCategory(
+                (id) =>
+                    new Promise((resolve) => {
+                        resolveLoads[id] = resolve;
+                    }),
+            );
+
+            await wrapper.setProps({ categoryId: 'other-category-id' });
+            resolveLoads['category-id'](null);
+            await flushPromises();
+
+            expect(routerPushMock).not.toHaveBeenCalled();
+            expect(getGrowlMessages()).toEqual([]);
+        });
     });
 
     it('should load landing page translations for CMS inheritance handling', async () => {

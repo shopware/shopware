@@ -30,8 +30,5 @@ privileges
     privilege  custom_field:read
     privilege  custom_field_set:read
     privilege  custom_field_set_relation:read
-    privilege  customer:read
-    privilege  customer_address:read
-    privilege  salutation:read
     privilege  user_config:read
 ```

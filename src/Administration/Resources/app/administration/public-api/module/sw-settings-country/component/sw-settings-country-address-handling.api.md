@@ -43,6 +43,7 @@ data
 computed
   addressFormat: Array<string[]>  [private]
   addressFormatRows: AddressFormatRow[]  [private]
+  canPreviewWithCustomer: boolean  [private]
   customerCriteria: CriteriaType  [private]
   disabledAdvancedPostalCodePattern: boolean  [private]
   dragConf: DragConfig<DragItem>  [private]

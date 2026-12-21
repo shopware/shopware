@@ -5,7 +5,9 @@
  */
 
 import { mount } from '@vue/test-utils';
-import { UploadEvents } from 'src/core/service/api/media.api.service';
+import MediaApiService, { UploadEvents } from 'src/core/service/api/media.api.service';
+import createLoginService from 'src/core/service/login.service';
+import createHTTPClient from 'src/core/factory/http.factory';
 
 const mockSnackbarItem = {
     id: 'media-upload-status',
@@ -144,6 +146,27 @@ function createUploadCanceledEvent(targetId, uploadTag = 'test-tag') {
     };
 }
 
+const addDefaultListener = jest.fn();
+
+function emitUploadEvent(event) {
+    addDefaultListener.mock.calls.at(-1)[0](event);
+}
+
+function createConnectedMediaApiService() {
+    const client = createHTTPClient();
+    const mediaApiService = new MediaApiService(client, createLoginService(client, Shopware.Context.api));
+    mediaApiService.addDefaultListener(emitUploadEvent);
+
+    return mediaApiService;
+}
+
+function createSnackbarItemRecorder() {
+    const snackbarItem = {};
+    mockSnackbar.addSnackbar.mockImplementation((config) => Object.assign(snackbarItem, config));
+
+    return snackbarItem;
+}
+
 async function createWrapper() {
     const component = await import('src/app/component/utils/sw-upload-status');
 
@@ -157,7 +180,7 @@ async function createWrapper() {
         global: {
             provide: {
                 mediaService: {
-                    addDefaultListener: jest.fn(),
+                    addDefaultListener,
                 },
             },
             mixin: [
@@ -192,7 +215,96 @@ describe('src/app/component/utils/sw-upload-status', () => {
 
         expect(wrapper.vm.uploads.size).toBe(1);
         expect(wrapper.vm.uploadCount).toBe(1);
-        expect(mockSnackbar.addSnackbar).toHaveBeenCalled();
+    });
+
+    /**
+     * Replacing a media file showed "0%" as soon as the file was picked, although the upload only starts on "Replace".
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20776
+     */
+    it('should show the snackbar only once an added upload starts', async () => {
+        const file = createFile('test.jpg', 'a'.repeat(100));
+
+        emitUploadEvent(createUploadAddedEvent([createUploadTask('target-123', file)]));
+        expect(mockSnackbar.addSnackbar).not.toHaveBeenCalled();
+
+        emitUploadEvent(createUploadProgressEvent('target-123', 10, 100));
+        expect(mockSnackbar.addSnackbar).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20776
+     */
+    it('should not show the snackbar for an added upload that is canceled before it starts', async () => {
+        const file = createFile();
+
+        emitUploadEvent(createUploadAddedEvent([createUploadTask('target-123', file)]));
+        emitUploadEvent(createUploadCanceledEvent('target-123'));
+        emitUploadEvent(createUploadAddedEvent([createUploadTask('target-456', createFile('other.jpg'))]));
+
+        expect(mockSnackbar.addSnackbar).not.toHaveBeenCalled();
+    });
+
+    /**
+     * A URL upload sends no progress event, so the snackbar only showed once the upload had already finished.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23747#discussion_r4838749390
+     */
+    it('should show the snackbar while an upload without progress events runs', async () => {
+        const mediaApiService = createConnectedMediaApiService();
+        const snackbarItem = createSnackbarItemRecorder();
+        let finishUpload;
+        jest.spyOn(mediaApiService, '_startUpload').mockImplementation(() => {
+            return new Promise((resolve) => {
+                finishUpload = resolve;
+            });
+        });
+
+        mediaApiService.addUpload('test-tag', {
+            src: new URL('https://example.com/image.jpg'),
+            targetId: 'target-123',
+            fileName: 'image',
+            extension: 'jpg',
+        });
+        expect(mockSnackbar.addSnackbar).not.toHaveBeenCalled();
+
+        const uploads = mediaApiService.runUploads('test-tag');
+        expect(mockSnackbar.addSnackbar).toHaveBeenCalledTimes(1);
+        expect(snackbarItem.uploadState).toBeUndefined();
+
+        finishUpload();
+        await uploads;
+        expect(snackbarItem.uploadState).toBe('success');
+    });
+
+    /**
+     * Picking a file without uploading it kept it as running, so the next upload snackbar never completed.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23747#discussion_r4838749405
+     */
+    it('should complete the next upload after a picked file is removed without uploading', async () => {
+        const mediaApiService = createConnectedMediaApiService();
+        const snackbarItem = createSnackbarItemRecorder();
+        jest.spyOn(mediaApiService, '_startUpload').mockResolvedValue();
+
+        mediaApiService.addUpload('test-tag', {
+            src: createFile('picked.jpg'),
+            targetId: 'target-123',
+            fileName: 'picked',
+            extension: 'jpg',
+        });
+        mediaApiService.removeByTag('test-tag');
+        mediaApiService.addUpload('test-tag', {
+            src: createFile('other.jpg', 'other content'),
+            targetId: 'target-456',
+            fileName: 'other',
+            extension: 'jpg',
+        });
+        await mediaApiService.runUploads('test-tag');
+
+        expect(snackbarItem.message).toBe('Uploading file');
+        expect(snackbarItem.uploadState).toBe('success');
     });
 
     it('should mark upload as finished when UPLOAD_FINISHED event is triggered', async () => {
@@ -264,6 +376,7 @@ describe('src/app/component/utils/sw-upload-status', () => {
 
         wrapper.vm.onUploadEvent(createUploadAddedEvent(tasks));
         expect(wrapper.vm.uploads.size).toBe(1);
+        emitUploadEvent(createUploadProgressEvent('target-123', 0, file.size));
 
         wrapper.vm.onUploadEvent(createUploadCanceledEvent('target-123'));
 
@@ -335,6 +448,7 @@ describe('src/app/component/utils/sw-upload-status', () => {
         const tasks = [createUploadTask('target-123', file)];
 
         wrapper.vm.onUploadEvent(createUploadAddedEvent(tasks));
+        emitUploadEvent(createUploadProgressEvent('target-123', 0, file.size));
 
         expect(wrapper.vm.$t).toHaveBeenCalledWith('global.sw-media-upload.snackbar.message', {
             count: 1,

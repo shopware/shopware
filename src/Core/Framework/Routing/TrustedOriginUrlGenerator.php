@@ -42,7 +42,21 @@ final class TrustedOriginUrlGenerator
         }
     }
 
-    public static function generateAdministrationUrl(RouterInterface $router): string
+    /**
+     * @param string $administrationRoute client side route of the Administration single page application, e.g. `login/user-recovery/<token>`
+     */
+    public static function generateAdministrationUrl(RouterInterface $router, string $administrationRoute = ''): string
+    {
+        $url = self::generateAdministrationIndexUrl($router);
+
+        if ($administrationRoute === '') {
+            return $url;
+        }
+
+        return $url . '#/' . ltrim($administrationRoute, '/');
+    }
+
+    private static function generateAdministrationIndexUrl(RouterInterface $router): string
     {
         if (Request::getTrustedHosts() === []) {
             return self::buildAdministrationUrlFromAppUrl();

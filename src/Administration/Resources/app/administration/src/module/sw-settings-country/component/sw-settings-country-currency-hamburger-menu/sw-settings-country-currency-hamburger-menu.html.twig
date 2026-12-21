@@ -39,7 +39,7 @@
             {% block sw_country_currency_hamburger_menu_item_visibility_checkbox %}
             <mt-checkbox
                 v-model:checked="item.checked"
-                :label="item.name"
+                :label="item.translated?.name || item.name"
                 :disabled="(item.disabled || !acl.can('country.editor')) || undefined"
                 @update:checked="onCheckCurrency(item.id, item.checked)"
             />
@@ -52,7 +52,10 @@
     {% endblock %}
 
     {% block sw_settings_country_currency_hamburger_menu_loader %}
-    <sw-loader v-if="isLoading" />
+    <mt-loader
+        v-if="isLoading"
+        :backdrop="false"
+    />
     {% endblock %}
 
 </sw-context-button>

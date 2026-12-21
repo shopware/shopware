@@ -989,7 +989,7 @@ class CustomFieldUpdaterTest extends TestCase
         // Different ID in propertyChange
         $containerEvent = static::createStub(EntityWrittenContainerEvent::class);
         $containerEvent->method('getEventByEntityName')
-            ->willReturnCallback(static function (string $entityName) use ($event) {
+            ->willReturnCallback(static function (string $entityName) use ($event): ?EntityWrittenEvent {
                 if ($entityName === CustomFieldDefinition::ENTITY_NAME) {
                     return $event;
                 }
@@ -1048,7 +1048,7 @@ class CustomFieldUpdaterTest extends TestCase
 
         $containerEvent = static::createStub(EntityWrittenContainerEvent::class);
         $containerEvent->method('getEventByEntityName')
-            ->willReturnCallback(static function (string $entityName) use ($event) {
+            ->willReturnCallback(static function (string $entityName) use ($event): ?EntityWrittenEvent {
                 if ($entityName === CustomFieldDefinition::ENTITY_NAME) {
                     return $event;
                 }
@@ -1097,7 +1097,7 @@ class CustomFieldUpdaterTest extends TestCase
 
         $containerEvent = static::createStub(EntityWrittenContainerEvent::class);
         $containerEvent->method('getEventByEntityName')
-            ->willReturnCallback(static function (string $entityName) use ($event) {
+            ->willReturnCallback(static function (string $entityName) use ($event): ?EntityWrittenEvent {
                 if ($entityName === CustomFieldDefinition::ENTITY_NAME) {
                     return $event;
                 }
@@ -1158,7 +1158,7 @@ class CustomFieldUpdaterTest extends TestCase
 
         $containerEvent = static::createStub(EntityWrittenContainerEvent::class);
         $containerEvent->method('getEventByEntityName')
-            ->willReturnCallback(static function (string $entityName) use ($event) {
+            ->willReturnCallback(static function (string $entityName) use ($event): ?EntityWrittenEvent {
                 if ($entityName === CustomFieldDefinition::ENTITY_NAME) {
                     return $event;
                 }

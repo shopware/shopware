@@ -112,7 +112,7 @@ class StructEncoder implements ResetInterface
         }
 
         if ($struct instanceof ErrorCollection) {
-            return array_map(static fn (Error $error) => $error->jsonSerialize(), $struct->getElements());
+            return array_map(static fn (Error $error): array => $error->jsonSerialize(), $struct->getElements());
         }
 
         if ($struct instanceof Collection) {

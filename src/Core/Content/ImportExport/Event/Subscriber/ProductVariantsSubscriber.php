@@ -101,7 +101,7 @@ class ProductVariantsSubscriber implements EventSubscriberInterface, ResetInterf
 
         $variants = $this->parseVariantString($variantString);
 
-        $entityWrittenEvent = $entityWrittenEvents->filter(static fn ($event) => $event->getEntityName() === ProductDefinition::ENTITY_NAME)->first();
+        $entityWrittenEvent = $entityWrittenEvents->filter(static fn ($event): bool => $event->getEntityName() === ProductDefinition::ENTITY_NAME)->first();
         if (!$entityWrittenEvent instanceof EntityWrittenEvent) {
             return;
         }
@@ -186,7 +186,7 @@ class ProductVariantsSubscriber implements EventSubscriberInterface, ResetInterf
             }
 
             $groupName = trim($groupOptions[0]);
-            $options = array_filter(array_map('trim', explode(',', $groupOptions[1])));
+            $options = array_filter(array_map(trim(...), explode(',', $groupOptions[1])));
 
             if ($groupName === '' || $options === []) {
                 $this->throwExceptionFailedParsingVariants($variantsString);

@@ -5429,6 +5429,14 @@
             "extends": null,
             "blocks": []
         },
+        "sw-experience-studio-icon-button": {
+            "file": "module/sw-experience-studio/component/sw-experience-studio-icon-button",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_experience_studio_icon_button"
+            ]
+        },
         "sw-experience-studio-inline-text-field": {
             "file": "module/sw-experience-studio/component/sw-experience-studio-inline-text-field",
             "visibility": "private",
@@ -5759,6 +5767,18 @@
                 "sw_experience_studio_preview_list"
             ]
         },
+        "sw-experience-studio-preview-tab": {
+            "file": "module/sw-experience-studio/page/sw-experience-studio-preview-tab",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_experience_studio_preview_tab",
+                "sw_experience_studio_preview_tab_settings",
+                "sw_experience_studio_preview_tab_stage",
+                "sw_experience_studio_preview_tab_toolbar",
+                "sw_experience_studio_preview_tab_viewport"
+            ]
+        },
         "sw-experience-studio-settings-fields": {
             "file": "module/sw-experience-studio/component/sw-experience-studio-settings-fields",
             "visibility": "private",
@@ -5821,6 +5841,16 @@
             "extends": null,
             "blocks": [
                 "sw_experience_studio_translation_settings"
+            ]
+        },
+        "sw-experience-studio-viewport-switch": {
+            "file": "module/sw-experience-studio/component/sw-experience-studio-viewport-switch",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_experience_studio_viewport_switch",
+                "sw_experience_studio_viewport_switch_custom",
+                "sw_experience_studio_viewport_switch_options"
             ]
         },
         "sw-experience-studio-workspace-picker": {
@@ -22663,6 +22693,9 @@
         "sw.experience.studio.index": [
             "sw-experience-studio"
         ],
+        "sw.experience.studio.preview": [
+            "sw-experience-studio"
+        ],
         "sw.experience.studio.workspace": [
             "sw-experience-studio"
         ],
@@ -30789,6 +30822,12 @@
         "sw-experience-studio.detail.canvas.openAnotherPreview": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.detail.canvas.openPreviewInNewTab": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.detail.canvas.openPreviewInNewTabUnsaved": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.detail.canvas.panelsToolbar": [
             "sw-experience-studio"
         ],
@@ -32529,6 +32568,9 @@
         "sw-experience-studio.overview.details.label": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.overview.details.preview": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.overview.displayMode.grid": [
             "sw-experience-studio"
         ],
@@ -32977,6 +33019,30 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.presets.tab-panel.name": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.previewTab.layoutNotFound": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.previewTab.layoutNotFoundDescription": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.previewTab.loadError": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.previewTab.loadErrorDescription": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.previewTab.loadErrorRetry": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.previewTab.noSalesChannel": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.previewTab.noSalesChannelDescription": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.previewTab.toolbarLabel": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.shell.editor": [

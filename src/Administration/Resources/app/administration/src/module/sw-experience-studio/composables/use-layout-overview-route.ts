@@ -5,6 +5,7 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 import { getExperienceStudioShellStore } from '../store/experience-studio-shell.store';
 import { cleanQuery } from '../util/layout-overview.util';
 import { withPageOfChange } from '../util/layout-overview-pagination.util';
+import { openPreviewTab } from '../util/preview-tab-link.util';
 
 /** The name of the route of the Overview. */
 const LAYOUT_OVERVIEW_ROUTE = 'sw.experience.studio.index';
@@ -21,13 +22,14 @@ export interface UseLayoutOverviewRouteReturn {
     updateQuery: (changes: LocationQueryRaw, addHistoryStep: boolean) => Promise<unknown>;
     openList: (query: LocationQueryRaw) => Promise<unknown>;
     openLayout: (layoutId: string) => Promise<unknown>;
+    openPreview: (layoutId: string) => void;
     openWorkspace: (workspaceId: string) => Promise<unknown>;
 }
 
 /**
  * The state of the Overview lives in the query of its route, so the back button and a reload show the same list
  * again: the view, the search, the filters, the sort order, the columns, the page and the selected item. This is how
- * the Overview reads and changes it, and how it leaves for the editor. The main toolbar keeps the query, so the way
+ * the Overview reads and changes it, and how it leaves for the editor and the preview. The main toolbar keeps the query, so the way
  * back from the editor shows the same list.
  *
  * After the merchant left the Overview, for example while a request still ran, the route stays.
@@ -95,6 +97,14 @@ export default function useLayoutOverviewRoute(): UseLayoutOverviewRouteReturn {
 
         openLayout(layoutId: string): Promise<unknown> {
             return router.push({ name: 'sw.experience.studio.detail', params: { id: layoutId } });
+        },
+
+        /**
+         * The preview opens in its own browser tab, which chooses the sales channel, the entity and the language, so
+         * the Overview stays as it is.
+         */
+        openPreview(layoutId: string): void {
+            openPreviewTab(router, layoutId);
         },
 
         openWorkspace(workspaceId: string): Promise<unknown> {

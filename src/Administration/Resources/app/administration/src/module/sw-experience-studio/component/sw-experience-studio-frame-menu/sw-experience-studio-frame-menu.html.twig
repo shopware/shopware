@@ -28,6 +28,25 @@
             />
         </template>
     </mt-button>
+    <mt-button
+        v-tooltip="{ message: openPreviewTooltip, width: 'auto' }"
+        class="sw-experience-studio-frame-menu__open-preview"
+        variant="tertiary"
+        size="x-small"
+        square
+        :disabled="!canOpenPreview"
+        :aria-label="$t('sw-experience-studio.detail.canvas.openPreviewInNewTab')"
+        @pointerdown.stop
+        @click.stop="$emit('open-preview')"
+    >
+        <template #iconFront>
+            <mt-icon
+                name="regular-external-link"
+                size="16px"
+                decorative
+            />
+        </template>
+    </mt-button>
     <div
         class="sw-experience-studio-frame-menu__divider"
         aria-hidden="true"

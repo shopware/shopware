@@ -32,6 +32,15 @@ import type { ContentSystemMappingCandidate } from 'src/core/service/api/content
 
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import { getStorefrontSalesChannelCriteria } from 'src/module/sw-experience-studio/util/sales-channel-criteria.util';
+import {
+    getPreviewLanguageOptions,
+    loadPreviewLanguageContext,
+    resolvePreviewEntityId,
+    resolvePreviewSalesChannel,
+    type PreviewLanguageContext,
+    type PreviewSalesChannel,
+} from 'src/module/sw-experience-studio/util/preview-selection.util';
+import { openPreviewTab } from 'src/module/sw-experience-studio/util/preview-tab-link.util';
 import type {
     ContentLayoutEntity,
     ContentLayoutRepository,
@@ -59,6 +68,12 @@ import 'src/module/sw-experience-studio/store/experience-studio-mapping-candidat
 import 'src/module/sw-experience-studio/store/experience-studio-style-option.store';
 import { translateContentSystemText } from '../../util/content-system-translation.util';
 import { getLayoutTranslationFields, type LayoutTranslationField } from '../../util/layout-translation.util';
+import {
+    addLayoutPreviewAssignments,
+    getLayoutRootSource,
+    resolveLayoutPreviewContext,
+    type LayoutPreviewContext,
+} from '../../util/layout-preview-context.util';
 import template from './sw-experience-studio-detail.html.twig';
 import './sw-experience-studio-detail.scss';
 
@@ -140,12 +155,6 @@ type LayoutTypeOption = {
     icon: string;
 };
 
-type LayoutPreviewContext = {
-    entityType: string;
-    entityId: string | null;
-    salesChannelId: string | null;
-};
-
 type ExperienceStudioOpenLayout = {
     id: string;
     layout: ContentLayoutEntity;
@@ -176,6 +185,7 @@ type ExperienceStudioCanvasFrame = {
     previewEntityId: string | null;
     languageId: string;
     isActive: boolean;
+    isNew: boolean;
 };
 
 type ExperienceStudioCanvasRef = {
@@ -261,14 +271,7 @@ type ExperienceStudioDetailState = {
     openLayouts: ExperienceStudioOpenLayout[];
     frames: ExperienceStudioPreviewFrame[];
     activeFrameId: string | null;
-    previewLanguageContext: {
-        salesChannelId: string;
-        defaultLanguageId: string;
-        languageIds: string[];
-        languageNames: Record<string, string>;
-        /** May name a language outside `languageIds`: the storefront inherits from an unassigned or inactive parent too. */
-        languageParentIds: Record<string, string | null>;
-    } | null;
+    previewLanguageContext: PreviewLanguageContext | null;
     previewLanguageRequestSequence: number;
     isLayoutPickerOpen: boolean;
     isCreateLayoutModalOpen: boolean;
@@ -452,13 +455,15 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         previewLanguageOptions(): Array<{ value: string; label: string }> {
-            const context = this.previewLanguageContext;
-            if (!this.isPreviewLanguageContextReady || !context) {
-                return [];
-            }
-            return context.languageIds
-                .map((value) => ({ value, label: context.languageNames[value] ?? value }))
-                .sort((first, second) => first.label.localeCompare(second.label));
+            return this.isPreviewLanguageContextReady ? getPreviewLanguageOptions(this.previewLanguageContext) : [];
+        },
+
+        /**
+         * Loading a layout or a workspace, or a structural change on its way to the server: actions that replace the
+         * open layouts wait. Only loading shows the loader on the canvas, a change keeps the preview in sight.
+         */
+        isBusy(): boolean {
+            return this.isLoading || this.pendingMutationCount > 0;
         },
 
         isPreviewLanguageContextReady(): boolean {
@@ -520,6 +525,7 @@ export default Shopware.Component.wrapComponentConfig({
                         previewEntityId: isActive ? this.previewEntityId : frame.previewEntityId,
                         languageId,
                         isActive,
+                        isNew: document.isNew,
                     },
                 ];
             });
@@ -542,13 +548,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         layoutLoadCriteria() {
-            const criteria = new Criteria(1, 1);
-
-            criteria.addAssociation('productContentLayouts');
-            criteria.addAssociation('categoryContentLayouts');
-            criteria.addAssociation('landingPageContentLayouts');
-
-            return criteria;
+            return addLayoutPreviewAssignments(new Criteria(1, 1));
         },
 
         resolvedPreviewContext(): LayoutPreviewContext | null {
@@ -987,33 +987,8 @@ export default Shopware.Component.wrapComponentConfig({
             return { openLayouts, frames, missingReferences };
         },
 
-        async loadPreviewLanguageContext(
-            salesChannelId: string | null,
-        ): Promise<ExperienceStudioDetailState['previewLanguageContext']> {
-            if (!salesChannelId) {
-                return null;
-            }
-            const criteria = new Criteria(1, 1);
-            criteria.addAssociation('languages');
-            const salesChannel = await this.salesChannelRepository.get(
-                salesChannelId as EntityKey<'sales_channel'>,
-                Shopware.Context.api,
-                criteria,
-            );
-            const languages = salesChannel?.languages?.filter((language) => language.active) ?? [];
-            const defaultLanguage = languages.find((language) => language.id === salesChannel?.languageId) ?? languages[0];
-            if (!defaultLanguage) {
-                return null;
-            }
-            return {
-                salesChannelId,
-                defaultLanguageId: defaultLanguage.id,
-                languageIds: languages.map((language) => language.id),
-                languageNames: Object.fromEntries(languages.map((language) => [language.id, language.name] as const)),
-                languageParentIds: Object.fromEntries(
-                    languages.map((language) => [language.id, language.parentId ?? null] as const),
-                ),
-            };
+        loadPreviewLanguageContext(salesChannelId: string | null): Promise<PreviewLanguageContext | null> {
+            return loadPreviewLanguageContext(this.salesChannelRepository, salesChannelId);
         },
 
         applyPreviewLanguageContext(
@@ -1076,7 +1051,6 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         async restoreFramePreviewEntity(item: ExperienceStudioPreviewFrame, layout: ContentLayoutEntity): Promise<boolean> {
-            let missingReference = false;
             const entityType = this.resolvePreviewContext(layout)?.entityType;
             if (!entityType) {
                 if (this.layoutTypeLoadError !== null) {
@@ -1089,75 +1063,24 @@ export default Shopware.Component.wrapComponentConfig({
 
                 return false;
             }
-            const entityRepository = this.repositoryFactory.create(entityType as keyof EntitySchema.EntityKeys);
-            if (item.previewEntityId) {
-                const entityCriteria = new Criteria(1, 1);
-                entityCriteria.setIds([item.previewEntityId]);
-                const found = await entityRepository.searchIds(entityCriteria, Shopware.Context.api);
-                if (!found.data.includes(item.previewEntityId)) {
-                    item.previewEntityId = null;
-                    missingReference = true;
-                }
-            }
-            if (!item.previewEntityId) {
-                const defaults = await entityRepository.search(new Criteria(1, 1), Shopware.Context.api);
-                item.previewEntityId = defaults.first()?.id ?? null;
-            }
+            const { entityId, missingEntity } = await resolvePreviewEntityId(
+                this.repositoryFactory.create(entityType as keyof EntitySchema.EntityKeys),
+                item.previewEntityId,
+            );
+            item.previewEntityId = entityId;
 
-            return missingReference;
+            return missingEntity;
         },
 
         /**
          * A saved channel without an active language falls back to a default channel, like a deleted one.
          */
-        async restoreWorkspacePreviewContext(savedSalesChannelId: string | null): Promise<{
-            salesChannelId: string | null;
-            languageContext: ExperienceStudioDetailState['previewLanguageContext'];
-            missingSalesChannel: boolean;
-        }> {
-            const restored = await this.restoreWorkspaceSalesChannel(savedSalesChannelId);
-            const languageContext = await this.loadPreviewLanguageContext(restored.salesChannelId);
-            if (!restored.salesChannelId || languageContext) {
-                return {
-                    salesChannelId: restored.salesChannelId,
-                    languageContext,
-                    missingSalesChannel: restored.missingReference,
-                };
-            }
-            const fallback = await this.restoreWorkspaceSalesChannel(null);
-            if (!fallback.salesChannelId || fallback.salesChannelId === restored.salesChannelId) {
-                return { salesChannelId: restored.salesChannelId, languageContext: null, missingSalesChannel: true };
-            }
-            return {
-                salesChannelId: fallback.salesChannelId,
-                languageContext: await this.loadPreviewLanguageContext(fallback.salesChannelId),
-                missingSalesChannel: true,
-            };
-        },
-
-        async restoreWorkspaceSalesChannel(savedSalesChannelId: string | null): Promise<{
-            salesChannelId: string | null;
-            missingReference: boolean;
-        }> {
-            let missingReference = false;
-            let salesChannelId = savedSalesChannelId;
-            if (salesChannelId) {
-                const channelCriteria = getStorefrontSalesChannelCriteria(1);
-                channelCriteria.addFilter(Criteria.equals('id', salesChannelId));
-                const channels = await this.salesChannelRepository.search(channelCriteria, Shopware.Context.api);
-                if (!channels.length) {
-                    salesChannelId = null;
-                    missingReference = true;
-                }
-            }
-            if (!salesChannelId) {
-                const channels = await this.salesChannelRepository.search(
-                    this.defaultSalesChannelCriteria,
-                    Shopware.Context.api,
-                );
-                salesChannelId = channels.first()?.id ?? null;
-            }
-            return { salesChannelId, missingReference };
+        restoreWorkspacePreviewContext(savedSalesChannelId: string | null): Promise<PreviewSalesChannel> {
+            return resolvePreviewSalesChannel(
+                this.salesChannelRepository,
+                savedSalesChannelId,
+                this.defaultSalesChannelCriteria,
+            );
         },
 
         resetWorkspaceEditor(): void {
@@ -1193,7 +1116,7 @@ export default Shopware.Component.wrapComponentConfig({
             if (
                 this.isWorkspaceTransitioning ||
                 this.isSavingAll ||
-                this.isLoading ||
+                this.isBusy ||
                 this.openLayouts.some((item) => item.isSaving)
             ) {
                 return;
@@ -1485,6 +1408,26 @@ export default Shopware.Component.wrapComponentConfig({
                 name: document.layout.name,
                 viewport: this.$t(viewportLabels[frame.id === this.activeFrameId ? this.currentViewport : frame.viewport]),
                 number: this.layoutFrames(frame.layoutId).findIndex((item) => item.id === frameId) + 1,
+            });
+        },
+
+        /**
+         * Opens the saved state of the frame's layout in a new browser tab, starting with the frame's selections.
+         * The viewport is left out, so the tab starts with the desktop viewport, which fills the browser tab,
+         * whatever width the frame shows.
+         * A layout that was never saved has no saved state, so its frame offers no preview tab yet.
+         */
+        openPreviewInNewTab(frameId: string): void {
+            const frame = this.canvasFrames.find((item) => item.id === frameId);
+
+            if (!frame || frame.isNew) {
+                return;
+            }
+
+            openPreviewTab(this.$router, frame.layout.id, {
+                ...(frame.previewEntityId ? { entityId: frame.previewEntityId } : {}),
+                ...(frame.languageId ? { languageId: frame.languageId } : {}),
+                ...(this.previewSalesChannelId ? { salesChannelId: this.previewSalesChannelId } : {}),
             });
         },
 
@@ -2009,96 +1952,11 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         getLayoutRootSource(layout: Entity<'content_layout'> | null): string | null {
-            const rootSource = (layout as Entity<'content_layout'> & { rootSource?: unknown })?.rootSource;
-
-            return typeof rootSource === 'string' && rootSource.length > 0 ? rootSource : null;
-        },
-
-        getFirstAssociationEntry(association: unknown): Record<string, unknown> | null {
-            if (!association) {
-                return null;
-            }
-
-            const firstMethod = (association as { first?: () => unknown }).first;
-
-            if (typeof firstMethod === 'function') {
-                return (firstMethod.call(association) as Record<string, unknown> | null) ?? null;
-            }
-
-            if (Array.isArray(association)) {
-                return (association[0] as Record<string, unknown> | undefined) ?? null;
-            }
-
-            return null;
-        },
-
-        resolveAssignedPreviewContext(layout: Entity<'content_layout'> | null): LayoutPreviewContext | null {
-            if (!layout) {
-                return null;
-            }
-
-            const productAssignment = this.getFirstAssociationEntry(layout.productContentLayouts);
-
-            if (productAssignment?.productId) {
-                return {
-                    entityType: 'product',
-                    entityId: productAssignment.productId as string,
-                    salesChannelId: (productAssignment.salesChannelId as string | null) ?? null,
-                };
-            }
-
-            const categoryAssignment = this.getFirstAssociationEntry(layout.categoryContentLayouts);
-
-            if (categoryAssignment?.categoryId) {
-                return {
-                    entityType: 'category',
-                    entityId: categoryAssignment.categoryId as string,
-                    salesChannelId: (categoryAssignment.salesChannelId as string | null) ?? null,
-                };
-            }
-
-            const landingPageAssignment = this.getFirstAssociationEntry(layout.landingPageContentLayouts);
-
-            if (landingPageAssignment?.landingPageId) {
-                return {
-                    entityType: 'landing_page',
-                    entityId: landingPageAssignment.landingPageId as string,
-                    salesChannelId: (landingPageAssignment.salesChannelId as string | null) ?? null,
-                };
-            }
-
-            return null;
+            return getLayoutRootSource(layout);
         },
 
         resolvePreviewContext(layout: Entity<'content_layout'> | null): LayoutPreviewContext | null {
-            if (!layout) {
-                return null;
-            }
-
-            const assignedContext = this.resolveAssignedPreviewContext(layout);
-            const rootSource = this.getLayoutRootSource(layout);
-
-            if (!rootSource) {
-                return assignedContext;
-            }
-
-            if (!this.availableLayoutTypes.includes(rootSource)) {
-                return null;
-            }
-
-            if (assignedContext?.entityType === rootSource) {
-                return {
-                    entityType: rootSource,
-                    entityId: assignedContext.entityId,
-                    salesChannelId: assignedContext.salesChannelId,
-                };
-            }
-
-            return {
-                entityType: rootSource,
-                entityId: null,
-                salesChannelId: null,
-            };
+            return resolveLayoutPreviewContext(layout, this.availableLayoutTypes);
         },
 
         async loadElementTypes(): Promise<void> {
@@ -2794,7 +2652,6 @@ export default Shopware.Component.wrapComponentConfig({
             const frameId = this.activeFrameId;
             const rootSource = this.resolveMutationRootSource();
             this.pendingMutationCount += 1;
-            this.isLoading = true;
 
             const mutation = this.mutationQueue.then(async () => {
                 const openLayout = this.openLayouts.find((item) => item.layout === layout);
@@ -2838,7 +2695,6 @@ export default Shopware.Component.wrapComponentConfig({
                 .catch(() => undefined)
                 .finally(() => {
                     this.pendingMutationCount -= 1;
-                    this.isLoading = this.pendingMutationCount > 0;
                 });
 
             await mutation;

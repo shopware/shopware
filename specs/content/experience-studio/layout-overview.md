@@ -142,21 +142,23 @@ Then merchants can find a layout without its name, remove layouts that nothing u
   When the merchant leaves the editor, the Overview is the same as before.
   It has the same view, search, filters, sort order, selection, and grid or table.
 - **R11** The merchant can open the storefront preview of an item from the Overview.
-  When a template is in more than one sales channel, the merchant first selects the sales channel.
-  The preview of a template shows a product or category that uses the template in this sales channel.
-  When more than one uses it, the preview shows the one whose name is first in the alphabet.
-  When nothing uses the template, the preview shows the first product or category of the sales channel.
-  The preview tells which product or category it shows, and the merchant can select a different one.
+  The preview opens in its own browser tab, as [Layout preview in a separate tab](preview-tab.md) describes.
+  The Overview does not ask for a sales channel, a product, a category or a landing page first.
+  The preview starts in the sales channel with a Storefront whose name is first in the alphabet.
+  The preview of a template shows a product or category that uses the template.
+  When nothing uses the template, the preview shows a product or category of the shop.
+  The preview of a page shows a landing page that shows the page.
+  When no landing page shows the page, the preview shows a landing page of the shop.
+  The preview tells which product, category or landing page it shows.
+  In the preview, the merchant can select a different one, and a different sales channel.
   When the shop has no product or no category for the preview, the Overview says so.
   The preview shows the newest state of the item: the draft that a user changed last.
   When no draft has changes, the preview shows the published version.
   The preview tells the merchant when it shows changes that are not published.
-  For a page, the merchant selects one of the landing pages that show it, and one of the sales channels of this landing page.
-  The Overview asks only when there is more than one choice.
-  The choices include inactive landing pages, and the Overview tells that they are inactive.
-  When no landing page shows the page, the merchant selects one of all sales channels.
+  Until the preview tab can show drafts, it shows the saved state, as its rule R3 describes.
   Why: Merchants check a page before it goes live, and before they delete it.
-  A template opens with the same product each time, and with a product that shoppers get with this template.
+  The merchant selects the sales channel and the product in the preview, so a question in the Overview adds only a step.
+  A template opens with a product that shoppers get with this template.
 - **R12** The merchant can filter the items by kind, by status and by label.
   Two more filters show only the items that were edited in the last 7 days, and only the unused items.
   When the merchant selects two values of one filter, the list shows the items that match one of the values.
@@ -489,19 +491,6 @@ Rule: R10
 - Then the Overview shows Pages as a table, with the search "sale"
 - And "Summer sale" is selected
 
-### ES-OVERVIEW-015: The preview asks for the sales channel only when there is more than one
-
-Rule: R11
-
-- Given one landing page shows the page "Summer sale" in the sales channels "Madame Pinsel DE" and "Madame Pinsel AT"
-- And one landing page shows the page "Inspiration" only in "Madame Pinsel DE"
-- When the merchant opens the preview of "Summer sale"
-- Then the Overview asks the merchant to select a sales channel
-- When the merchant selects "Madame Pinsel AT"
-- Then the preview of "Summer sale" in "Madame Pinsel AT" opens
-- When the merchant opens the preview of "Inspiration"
-- Then the preview in "Madame Pinsel DE" opens, and the Overview does not ask
-
 ### ES-OVERVIEW-034: A page is unused only when none of its landing pages is active
 
 Rule: R2
@@ -513,22 +502,6 @@ Rule: R2
 - Then Unused lists "Old campaign" and does not list "Black Week"
 - When a user sets "Black Week DE" to inactive, and the merchant opens the Overview again
 - Then Unused lists "Black Week" and "Old campaign"
-
-### ES-OVERVIEW-035: The preview of a page offers each landing page that shows it
-
-Rule: R11
-
-- Given a shop with the sales channels "Madame Pinsel DE" and "Madame Pinsel AT"
-- And the active landing page "Black Week" shows the page "Black Week" in "Madame Pinsel DE"
-- And the inactive landing page "Black Week Outlet" shows the same page in "Madame Pinsel DE"
-- When the merchant opens the preview of the page "Black Week"
-- Then the Overview asks the merchant to select "Black Week" or "Black Week Outlet"
-- And the Overview tells that "Black Week Outlet" is inactive
-- When the merchant selects "Black Week Outlet"
-- Then the preview opens with the landing page "Black Week Outlet" in "Madame Pinsel DE"
-- Given no landing page shows the page "Old campaign"
-- When the merchant opens the preview of "Old campaign"
-- Then the Overview asks the merchant to select "Madame Pinsel DE" or "Madame Pinsel AT"
 
 ### ES-OVERVIEW-046: The preview shows the newest state of an item
 
@@ -544,19 +517,37 @@ Rule: R11
 - When the merchant opens the preview of "Inspiration"
 - Then the preview shows the published version of "Inspiration"
 
-### ES-OVERVIEW-037: The preview of a template shows the first product that uses it
+### ES-OVERVIEW-049: The preview of a template starts with a product that uses it
 
 Rule: R11
 
-- Given a shop with one sales channel, and "Product Detail" is the default for products
+- Given a shop with the sales channels "Madame Pinsel DE" and "Madame Pinsel AT"
 - And the products "Easel" and "Canvas" are assigned to "Product Detail Wide"
-- And the product "Brush" has no template of its own, and nothing uses "Product Detail Old"
 - When the merchant opens the preview of "Product Detail Wide"
-- Then the preview shows "Product Detail Wide" with the product "Canvas", and it names "Canvas"
-- When the merchant selects "Easel" in the preview
-- Then the preview shows "Product Detail Wide" with "Easel"
+- Then the Overview does not ask for a sales channel or a product
+- And the preview shows "Product Detail Wide" in "Madame Pinsel AT" with "Easel" or "Canvas"
+- And the preview names the product it shows
+- When the merchant selects "Madame Pinsel DE" and "Easel" in the preview
+- Then the preview shows "Product Detail Wide" in "Madame Pinsel DE" with "Easel"
+- Given nothing uses "Product Detail Old"
 - When the merchant opens the preview of "Product Detail Old"
-- Then the preview shows "Product Detail Old" with the product "Brush"
+- Then the preview shows "Product Detail Old" with a product of the shop
+
+### ES-OVERVIEW-050: The preview of a page starts with a landing page that shows it
+
+Rule: R11
+
+- Given the landing page "Black Week" shows the page "Black Week"
+- And no landing page shows the page "Old campaign"
+- When the merchant opens the preview of the page "Black Week"
+- Then the preview shows the page "Black Week" with the landing page "Black Week"
+- When the merchant opens the preview of "Old campaign"
+- Then the preview shows "Old campaign" with a landing page of the shop
+
+### ES-OVERVIEW-051: The Overview says when the shop has no category for the preview
+
+Rule: R11
+
 - Given a shop without categories
 - When the merchant opens the preview of the category template "Category"
 - Then the Overview says that there is no category for the preview

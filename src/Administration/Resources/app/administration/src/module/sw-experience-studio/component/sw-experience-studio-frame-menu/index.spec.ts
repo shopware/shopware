@@ -1,9 +1,9 @@
 import { mount } from '@vue/test-utils';
 import { h } from 'vue';
 
-async function createWrapper() {
+async function createWrapper(props: { canOpenPreview?: boolean } = {}) {
     return mount(await wrapTestComponent('sw-experience-studio-frame-menu', { sync: true }), {
-        props: { label: 'Preview actions' },
+        props: { label: 'Preview actions', ...props },
         slots: {
             default: ({ popoverClass }: { popoverClass: string }) =>
                 h('input', { 'aria-label': 'Preview entity', 'data-popover-class': popoverClass }),
@@ -35,6 +35,11 @@ describe('Experience Studio frame toolbar actions', () => {
             icon: 'regular-globe',
         },
         {
+            action: 'open-preview',
+            label: 'sw-experience-studio.detail.canvas.openPreviewInNewTab',
+            icon: 'regular-external-link',
+        },
+        {
             action: 'open-another',
             label: 'sw-experience-studio.detail.canvas.openAnotherPreview',
             icon: 'regular-plus',
@@ -54,5 +59,43 @@ describe('Experience Studio frame toolbar actions', () => {
         await button.trigger('click');
 
         expect(wrapper.emitted(action)).toEqual([[]]);
+    });
+});
+
+/**
+ * The behaviour is agreed in specs/content/experience-studio/preview-tab.md.
+ * @behavior
+ * @see https://github.com/shopware/shopware/issues/23856
+ * @seeException The decision is the agreed spec in specs/content/experience-studio, which the issue tracks.
+ */
+describe('Experience Studio frame toolbar for a layout that was never saved', () => {
+    let wrapper: Awaited<ReturnType<typeof createWrapper>>;
+
+    afterEach(() => {
+        wrapper?.unmount();
+    });
+
+    /** @behavior */
+    it('offers the preview tab only after the first save and says so @spec:ES-PREVIEW-TAB-028', async () => {
+        wrapper = await createWrapper({ canOpenPreview: false });
+        const button = wrapper.get('.sw-experience-studio-frame-menu__open-preview');
+
+        expect(button.attributes('disabled')).toBeDefined();
+        expect(button.attributes('tooltip-mock-message')).toBe(
+            'sw-experience-studio.detail.canvas.openPreviewInNewTabUnsaved',
+        );
+        await button.trigger('click');
+        expect(wrapper.emitted('open-preview')).toBeUndefined();
+
+        wrapper.unmount();
+        wrapper = await createWrapper({ canOpenPreview: true });
+        const savedButton = wrapper.get('.sw-experience-studio-frame-menu__open-preview');
+
+        expect(savedButton.attributes('disabled')).toBeUndefined();
+        expect(savedButton.attributes('tooltip-mock-message')).toBe(
+            'sw-experience-studio.detail.canvas.openPreviewInNewTab',
+        );
+        await savedButton.trigger('click');
+        expect(wrapper.emitted('open-preview')).toEqual([[]]);
     });
 });

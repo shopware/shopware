@@ -23,12 +23,14 @@ The preview builds its sales-channel context from the ids in the payload through
 
 Why: An admin-side approximation renders differently from the storefront, so authors fix what only the approximation shows, not what shoppers see. A real storefront request cannot reach an inactive sales channel.
 
-Exceptions: On the preview route, the storefront gives each element a `preview` flag. An element with that flag may show an authoring placeholder that the storefront hides. `Sw:Product:Manufacturer` shows an authoring placeholder that the storefront hides.
+Decided against: A `preview` flag that lets an element show an authoring placeholder the storefront hides, because an authoring aid belongs to the editor and not to the template of an element.
 
 In code:
 
 - `ContentPreviewController::previewUrl()` returns only a URL.
 - `ContentSystemPreviewController::preview()` renders the storefront content page through `preview.html.twig`.
+- `Slot.html.twig` gives an element the same properties on the preview route as on every other route.
+- `ContentSystemPreviewControllerTest` pins that an element gets no `preview` flag and that an element without data renders nothing.
 - See [preview-url.md](../../Api/docs/preview-url.md).
 
 ## Preview rejects what it cannot render and reports nothing else

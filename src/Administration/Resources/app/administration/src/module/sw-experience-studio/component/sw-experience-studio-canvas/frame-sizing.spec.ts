@@ -4,6 +4,16 @@ import type { Viewport } from './canvas.config';
 
 async function createWrapper(canvasHeight: number, viewport: Viewport = 'desktop') {
     const wrapper = shallowMount((await wrapTestComponent('sw-experience-studio-canvas', { sync: true })) as Component, {
+        global: {
+            stubs: {
+                'sw-experience-studio-viewport-switch': await wrapTestComponent('sw-experience-studio-viewport-switch', {
+                    sync: true,
+                }),
+                'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
+                    sync: true,
+                }),
+            },
+        },
         props: {
             frames: [
                 {

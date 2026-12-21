@@ -162,7 +162,6 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail', () => {
         const vm = {
             availableLayoutTypes: ['product'],
             getLayoutRootSource: methods.getLayoutRootSource,
-            resolveAssignedPreviewContext: jest.fn().mockReturnValue(null),
         };
 
         expect(methods.resolvePreviewContext.call(vm, { rootSource })).toEqual(expected);

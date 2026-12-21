@@ -1,6 +1,9 @@
 import detailComponent from '../index';
 
-const methods = (detailComponent as unknown as { methods: Record<string, (...args: unknown[]) => unknown> }).methods;
+const { methods, computed } = detailComponent as unknown as {
+    methods: Record<string, (...args: unknown[]) => unknown>;
+    computed: Record<string, (...args: unknown[]) => unknown>;
+};
 
 describe('module/sw-experience-studio/page/sw-experience-studio-detail opening a stored layout', () => {
     const layout = {
@@ -41,7 +44,6 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail opening a
             previewSalesChannelId: null as string | null,
             getLayoutRootSource: methods.getLayoutRootSource,
             getFirstAssociationEntry: methods.getFirstAssociationEntry,
-            resolveAssignedPreviewContext: methods.resolveAssignedPreviewContext,
             resolvePreviewContext: methods.resolvePreviewContext,
         };
         vm.activateLayout.mockImplementation(() => {
@@ -68,6 +70,21 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail opening a
 
         return { getEntityTypes, resolveEntityTypes: (types: string[]) => resolveEntityTypes(types) };
     }
+
+    /**
+     * A template can be assigned to thousands of products, and a frame starts with one of them.
+     * @characterization
+     */
+    it('reads only one assignment of each kind with a stored layout', () => {
+        const criteria = computed.layoutLoadCriteria.call({}) as InstanceType<typeof Shopware.Data.Criteria>;
+        const { associations = {} } = criteria.parse();
+
+        expect(Object.entries(associations).map(([name, association]) => [name, association.limit])).toEqual([
+            ['productContentLayouts', 1],
+            ['categoryContentLayouts', 1],
+            ['landingPageContentLayouts', 1],
+        ]);
+    });
 
     it('fetches the layout while the entity type request is pending', async () => {
         const { getEntityTypes, resolveEntityTypes } = pendingEntityTypes();

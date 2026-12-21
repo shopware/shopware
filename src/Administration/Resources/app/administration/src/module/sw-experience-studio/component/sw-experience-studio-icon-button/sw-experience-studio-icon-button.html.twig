@@ -1,0 +1,16 @@
+{% block sw_experience_studio_icon_button %}
+<button
+    v-tooltip="{ message: label, width: 'auto' }"
+    class="sw-experience-studio-icon-button"
+    type="button"
+    :aria-label="label"
+    :aria-pressed="pressed ?? undefined"
+    :disabled="disabled"
+    @click="$emit('click', $event)"
+>
+    <mt-icon
+        :name="icon"
+        :size="iconSize ?? undefined"
+    />
+</button>
+{% endblock %}

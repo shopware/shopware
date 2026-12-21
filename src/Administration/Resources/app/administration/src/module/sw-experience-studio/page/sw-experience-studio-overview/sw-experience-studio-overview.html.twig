@@ -276,6 +276,7 @@
                 :active-workspace-id="list.activeWorkspace?.id ?? null"
                 @close="closeDetailsWithFocus"
                 @open="openInEditor"
+                @preview="overviewRoute.openPreview($event.id)"
                 @changed="loadItems(false)"
                 @item-labels-changed="changeItemLabels"
                 @items-changed="showChangedItems"

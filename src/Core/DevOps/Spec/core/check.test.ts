@@ -77,6 +77,16 @@ describe('coverage', () => {
         assert.deepEqual(report.references['DEMO-002'], [{ path: 'tests/demo.spec.ts', line: 1 }]);
     });
 
+    it('reports Jest tests named *.test.js, as in the Storefront', () => {
+        spec('demo.md', 'DEMO', 'implemented', ['DEMO-001']);
+        write('tests/demo.test.js', "it('shows it @spec:DEMO-001', () => {});\n");
+
+        const report = run();
+
+        assert.deepEqual(report.errors, []);
+        assert.deepEqual(report.references['DEMO-001'], [{ path: 'tests/demo.test.js', line: 1 }]);
+    });
+
     it('fails an implemented spec with an uncovered example', () => {
         spec('demo.md', 'DEMO', 'implemented', ['DEMO-001', 'DEMO-002']);
         phpTest('DemoTest.php', ['DEMO-001']);

@@ -75,6 +75,27 @@ class RefreshAppCommandTest extends TestCase
         ]));
     }
 
+    #[TestDox('Apps are matched by any of the requested names')]
+    public function testMatchesAppsByAnyRequestedName(): void
+    {
+        $this->appService->method('getRefreshableAppInfo')->willReturn($this->createDryRunWithInstallableApp());
+        $this->appService
+            ->expects($this->once())
+            ->method('doRefreshApps')
+            ->willReturnCallback(function (AppInstallParameters $parameters, Context $context, array $appNames): array {
+                $this->assertSame(['test'], $appNames);
+
+                return [];
+            });
+        $this->appPrinter->expects($this->once())->method('printInstalledApps');
+
+        static::assertSame(Command::SUCCESS, $this->commandTester->execute([
+            'name' => ['nonmatching', 'test'],
+            '--force' => true,
+            '--activate' => true,
+        ]));
+    }
+
     #[TestDox('The refresh fails when an app could not be refreshed')]
     public function testFailsWhenAnAppCouldNotBeRefreshed(): void
     {

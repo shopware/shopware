@@ -37,13 +37,28 @@ privileges
     privilege  media_thumbnail_size:update
     privilege  system_config:read
   media.viewer  category=permissions  parent=content
+    privilege  category:read  [deprecated tag:v6.8.0]
+    privilege  cms_block:read  [deprecated tag:v6.8.0]
+    privilege  cms_page:read  [deprecated tag:v6.8.0]
+    privilege  cms_section:read  [deprecated tag:v6.8.0]
     privilege  custom_field:read
     privilege  custom_field_set:read
     privilege  custom_field_set_relation:read
+    privilege  document_base_config:read  [deprecated tag:v6.8.0]
+    privilege  mail_template:read  [deprecated tag:v6.8.0]
+    privilege  mail_template_media:read  [deprecated tag:v6.8.0]
     privilege  media:read
     privilege  media_default_folder:read
     privilege  media_folder:read
     privilege  media_folder_configuration:read
     privilege  media_thumbnail_size:read
+    privilege  payment_method:read  [deprecated tag:v6.8.0]
+    privilege  product:read  [deprecated tag:v6.8.0]
+    privilege  product_document:read  [deprecated tag:v6.8.0]
+    privilege  product_document_translation:read  [deprecated tag:v6.8.0]
+    privilege  product_manufacturer:read  [deprecated tag:v6.8.0]
+    privilege  product_media:read  [deprecated tag:v6.8.0]
+    privilege  shipping_method:read  [deprecated tag:v6.8.0]
     privilege  tag:read
+    privilege  user:read  [deprecated tag:v6.8.0]
 ```

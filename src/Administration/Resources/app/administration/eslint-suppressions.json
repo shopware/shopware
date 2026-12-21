@@ -12466,9 +12466,9 @@
       "count": 1
     }
   },
-  "src/module/sw-settings-tag/component/sw-settings-tag-detail-assignments/sw-settings-tag-detail-assignments.spec.js": {
+  "src/module/sw-settings-tag/component/sw-settings-tag-detail-assignments/sw-settings-tag-detail-assignments.spec/assignments.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 40
+      "count": 38
     }
   },
   "src/module/sw-settings-tag/component/sw-settings-tag-detail-modal/index.js": {
@@ -12505,7 +12505,7 @@
       "count": 10
     }
   },
-  "src/module/sw-settings-tag/page/sw-settings-tag-list/sw-settings-tag-list.spec.js": {
+  "src/module/sw-settings-tag/page/sw-settings-tag-list/sw-settings-tag-list.spec/actions.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 29
     }

@@ -1,3 +1,22 @@
+# 6.6.10.34
+## Custom Store API host is configured in `shopware.yaml`
+The system config key `core.store.apiUri` can no longer be changed via the system config APIs, and a value stored in the database is ignored.
+To use a Store API host other than `https://api.shopware.com`, set it in the `shopware.yaml` of your project:
+
+```yaml
+shopware:
+    system_config:
+        default:
+            core.store.apiUri: 'https://store-api.example.com'
+```
+
+# 6.6.10.33
+## App system target validation can be disabled for local development
+While `shopware.app_system.enable_url_validation` is `false`, the options `shopware.app_system.allow_unencrypted_traffic` and `shopware.app_system.allowed_private_ip_addresses` have no effect. Keep the validation enabled in production.
+## The legal guarantee notice has a text alternative
+Themes that override `page_checkout_confirm_legal_guarantee_notice_inline_link`, `page_checkout_confirm_legal_guarantee_notice_modal_body` or `component_privacy_legal_guarantee_notice_modal_body` should take over the link's new `aria-label` and `aria-describedby`, and in the modal bodies also the new `*_modal_text` block.
+Headless frontends should render the new `text` of `GET /store-api/legal-guarantee-notice` as the SVG's text alternative, for example visually hidden next to it.
+
 # 6.6.10.32
 ## Active media uploads and Storefront documents
 

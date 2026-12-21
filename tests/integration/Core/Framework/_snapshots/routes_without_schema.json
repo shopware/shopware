@@ -105,6 +105,7 @@
     "/_action/user/user-recovery",
     "/_action/user/user-recovery/hash",
     "/_action/user/user-recovery/password",
+    "/_action/user/user-recovery/token/check",
     "/_info/entity-schema.json",
     "/_info/me",
     "/_info/me",

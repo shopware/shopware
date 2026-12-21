@@ -121,6 +121,7 @@ methods
   getDocumentVariantsSaver(): any  [private]
   getInheritTitle(): any
   getPreferredMeasurementUnits(): Promise<any>
+  getUnsavedSeoUrls(): any  [private]
   hasUnsavedChanges(): any  [private]
   initAdvancedModeSettings(): any  [deprecated tag:v6.8.0]
   initProductMeasurementUnits(): Promise<any>

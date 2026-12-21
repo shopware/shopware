@@ -1305,12 +1305,21 @@ export default {
 
         /** @private */
         hasUnsavedChanges() {
-            const urls = Shopware.Store.list().includes('swSeoUrl') ? Shopware.Store.get('swSeoUrl').newOrModifiedUrls : [];
-
             return (
                 this.productRepository.hasChanges(this.product) ||
                 this.hasUnsavedVariantDocuments ||
-                urls.some((seoUrl) => seoUrl.foreignKey === this.product.id)
+                this.getUnsavedSeoUrls().length > 0
+            );
+        },
+
+        /** @private The SEO URLs of the product that the merchant added or changed. */
+        getUnsavedSeoUrls() {
+            if (!Shopware.Store.list().includes('swSeoUrl')) {
+                return [];
+            }
+
+            return Shopware.Store.get('swSeoUrl').newOrModifiedUrls.filter(
+                (seoUrl) => seoUrl.foreignKey === this.product.id,
             );
         },
 
@@ -1499,15 +1508,7 @@ export default {
             this.updateSeoPromises = [];
 
             const updateSeoUrls = () => {
-                if (!Shopware.Store.list().includes('swSeoUrl')) {
-                    return;
-                }
-
-                const seoUrls = Shopware.Store.get('swSeoUrl').newOrModifiedUrls.filter((seoUrl) => {
-                    return seoUrl.foreignKey === this.product.id;
-                });
-
-                seoUrls.forEach((seoUrl) => {
+                this.getUnsavedSeoUrls().forEach((seoUrl) => {
                     seoUrl.isModified = !!seoUrl.seoPathInfo?.trim();
 
                     this.updateSeoPromises.push(

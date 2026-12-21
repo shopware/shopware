@@ -7,7 +7,8 @@
  * decides it on its own. Then, at the major, one side of the branch stays and the other goes without rewriting logic.
  *
  * `scripts/generate-public-api/read/flag-conditions.ts` decides the same on the TypeScript AST, and the spec checks
- * that both agree. Unlike the generator, this module also follows the side of a ternary that a decided test picks.
+ * that both agree. Unlike the generator, this module also follows the side of a ternary that a decided test picks,
+ * and reads through the TypeScript non-null `!`, `as` and `satisfies`, which leave the generator's checks unknown.
  */
 
 /** A major flag once written in upper snake case, like `V6_8_0_0` for `v6.8.0.0`. */

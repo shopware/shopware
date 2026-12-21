@@ -24078,6 +24078,9 @@
         "global.error-codes.USER__USERNAME_WHITESPACE": [
             "app"
         ],
+        "global.error-codes.ZIP_CODE_INVALID": [
+            "app"
+        ],
         "global.error-codes.c1051bb4-d103-4f74-8988-acbcafc7fdc3": [
             "app"
         ],

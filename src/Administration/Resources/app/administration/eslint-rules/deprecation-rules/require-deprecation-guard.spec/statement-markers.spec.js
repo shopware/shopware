@@ -140,7 +140,7 @@ ruleTester.run('require-deprecation-guard', rule, {
             } } };`,
             errors: [
                 {
-                    messageId: 'statementMarkerWithoutGuard',
+                    messageId: 'statementMarkerRemovesNothing',
                     data: { announced: 'v6.9.0', flag: 'V6_9_0_0' },
                     line: 2,
                 },
@@ -156,7 +156,7 @@ ruleTester.run('require-deprecation-guard', rule, {
                 ${note}
                 ${statement}
             }`,
-            errors: [{ messageId: 'statementMarkerWithoutGuard', data: { announced: 'v6.9.0', flag: 'V6_9_0_0' } }],
+            errors: [{ messageId: 'statementMarkerRemovesNothing', data: { announced: 'v6.9.0', flag: 'V6_9_0_0' } }],
         },
         {
             name: 'a note above a statement in a member that is not deprecated',
@@ -167,7 +167,7 @@ ruleTester.run('require-deprecation-guard', rule, {
                     ${statement}
                 }
             }`,
-            errors: [{ messageId: 'statementMarkerWithoutGuard' }],
+            errors: [{ messageId: 'statementMarkerRemovesNothing' }],
         },
         {
             name: 'a note of a later major inside a branch of an earlier one',
@@ -232,7 +232,7 @@ new RuleTester({
                     this.total = entries.length as number;
                 });
             }`,
-            errors: [{ messageId: 'statementMarkerWithoutGuard', data: { announced: 'v6.8.0', flag: 'V6_8_0_0' } }],
+            errors: [{ messageId: 'statementMarkerRemovesNothing', data: { announced: 'v6.8.0', flag: 'V6_8_0_0' } }],
         },
     ],
 });

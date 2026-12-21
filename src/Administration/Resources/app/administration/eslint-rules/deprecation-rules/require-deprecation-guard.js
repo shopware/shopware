@@ -455,7 +455,7 @@ module.exports = {
             missingPropOption:
                 `The deprecated prop "{{name}}" needs a "${OPTION_SNIPPET}" option, ` +
                 'so the deprecation plugin triggers it when a parent passes it.',
-            statementMarkerWithoutGuard:
+            statementMarkerRemovesNothing:
                 'This "@deprecated tag:{{announced}}" note removes nothing, so the statement below it still runs in the ' +
                 `major. Put the statement into a branch the major removes, with the note above the branch: "${BRANCH_SNIPPET}".`,
             statementMarkerVersion:
@@ -680,7 +680,7 @@ module.exports = {
                 .forEach(({ comment, announced }) => {
                     context.report({
                         loc: comment.loc,
-                        messageId: removing.length > 0 ? 'statementMarkerVersion' : 'statementMarkerWithoutGuard',
+                        messageId: removing.length > 0 ? 'statementMarkerVersion' : 'statementMarkerRemovesNothing',
                         data: { announced, version: removing[0], flag: toFlag(normalizeVersion(announced)) },
                     });
                 });

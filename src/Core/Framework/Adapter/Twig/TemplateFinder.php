@@ -86,8 +86,10 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
 
         // If we are trying to load the same file as the template, we do are not allowed to search the hierarchy
         // up to the source file as that has already been searched and that would lead to an endless template inheritance.
+        // The paths are compared case-insensitively: a case-insensitive file system (macOS, Windows) loads `agents.md.twig`
+        // and `AGENTS.md.twig` as the same file, so extending the other spelling of the own file would resolve to itself.
 
-        if ($sourceBundleName !== null && $sourcePath === $templatePath) {
+        if ($sourceBundleName !== null && $sourcePath !== null && mb_strtolower($sourcePath) === mb_strtolower($templatePath)) {
             $index = \array_search($sourceBundleName, $modifiedQueue, true);
 
             if (\is_int($index)) {

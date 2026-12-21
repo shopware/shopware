@@ -214,6 +214,18 @@ class TemplateFinderTest extends TestCase
             '@SwagTheme/documents/base.html.twig',
         ];
 
+        yield 'skip the source bundle when the source extends another spelling of its own file' => [
+            'files/agentic/AGENTS.md.twig',
+            false,
+            [
+                'SwagTheme',
+                'Framework',
+            ],
+            $coreBundles,
+            '@SwagTheme/files/agentic/agents.md.twig',
+            '@Framework/files/agentic/AGENTS.md.twig',
+        ];
+
         yield 'find correct template without source' => [
             '@Framework/documents/invoice.html.twig',
             false,

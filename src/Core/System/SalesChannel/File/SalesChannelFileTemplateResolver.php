@@ -60,10 +60,6 @@ class SalesChannelFileTemplateResolver
                     continue;
                 }
 
-                if (\count($templatePaths) > 1 && !$this->matchesFileNameCase($templateName)) {
-                    continue;
-                }
-
                 $templates[$twigNamespace] = $templateName;
 
                 break;
@@ -71,19 +67,5 @@ class SalesChannelFileTemplateResolver
         }
 
         return $templates ?: $file->templates;
-    }
-
-    /**
-     * A case-insensitive file system reports `AGENTS.md.twig` as existing for a file named `agents.md.twig`.
-     * Resolving that namespace under the other spelling makes the template's own `sw_extends` resolve to itself.
-     */
-    private function matchesFileNameCase(string $templateName): bool
-    {
-        $path = $this->loader->getSourceContext($templateName)->getPath();
-        if ($path === '') {
-            return true;
-        }
-
-        return \in_array(basename($path), scandir(\dirname($path)) ?: [], true);
     }
 }

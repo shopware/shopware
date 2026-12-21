@@ -367,6 +367,7 @@ class ViteFileAccessorDecoratorTest extends TestCase
             $decorator->hasFile('_default', FileAccessor::ENTRYPOINTS),
             'Within one request the decorator keeps its first answer.'
         );
+        static::assertSame([], $decorator->getData('_default', FileAccessor::ENTRYPOINTS));
 
         $decorator->reset();
 

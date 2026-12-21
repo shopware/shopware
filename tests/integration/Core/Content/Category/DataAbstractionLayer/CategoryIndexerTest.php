@@ -68,6 +68,7 @@ class CategoryIndexerTest extends TestCase
             $this->messageBus,
             self::getContainer()->get(ProductIndexer::class),
             self::getContainer()->get(EntityIndexerRegistry::class),
+            indexingBatchSize: 50,
         );
     }
 

@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Indexing;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
@@ -25,10 +26,13 @@ class TreeUpdater
 {
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
-        private readonly Connection $connection
+        private readonly Connection $connection,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
     ) {
     }
 
@@ -339,7 +343,7 @@ class TreeUpdater
         /** @var TreeLevelField|null $levelField */
         $levelField = $definition->getFields()->filterInstance(TreeLevelField::class)->first();
 
-        $updateQueue = new MultiUpdateQueryQueue($this->connection, $definition->getEntityName());
+        $updateQueue = new MultiUpdateQueryQueue($this->connection, $definition->getEntityName(), chunkSize: $this->indexingBatchSize);
 
         foreach ($updateIds as $updateId) {
             $entity = $this->updatePath($updateId, $bag);

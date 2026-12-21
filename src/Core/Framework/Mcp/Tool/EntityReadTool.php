@@ -56,14 +56,10 @@ class EntityReadTool extends McpToolResponse
         #[Schema(description: 'A JSON OBJECT of Admin API criteria, as a string — most usefully "associations" to include related data, e.g. {"associations":{"lineItems":{}}} on an order, and "includes" to trim the response. Defaults to no criteria.')]
         string $criteria = '{}',
     ): McpToolResult {
-        $context = $this->contextProvider->getContext();
+        $context = $this->withInheritance($this->contextProvider->getContext());
 
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
-        }
-
-        if ($error = $this->requirePrivilegeResult($context, $entity . ':read')) {
-            return $error;
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $payload = $this->decodeJsonOrErrorResult($criteria, 'criteria');
@@ -96,7 +92,7 @@ class EntityReadTool extends McpToolResponse
             return $this->missingPrivilegesResult($missing);
         }
 
-        $this->applyDefaultIncludes($definition, $criteriaObj);
+        $narrowedEntities = $this->applyDefaultIncludes($definition, $criteriaObj);
 
         $result = $repository->search($criteriaObj, $context);
         $entityResult = $result->getEntities()->get($id);
@@ -105,7 +101,12 @@ class EntityReadTool extends McpToolResponse
             return $this->errorResult(\sprintf('Entity "%s" with ID "%s" not found.', $entity, $id), McpToolError::NOT_FOUND);
         }
 
-        $encoded = $this->encoder->encode($criteriaObj, $definition, $entityResult, '/api');
+        $encoded = $this->narrowTranslated(
+            $this->encoder->encode($criteriaObj, $definition, $entityResult, '/api'),
+            $definition,
+            $criteriaObj,
+            $narrowedEntities,
+        );
 
         return $this->successResult($encoded);
     }

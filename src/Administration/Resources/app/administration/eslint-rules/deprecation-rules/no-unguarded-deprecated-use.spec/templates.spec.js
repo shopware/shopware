@@ -88,6 +88,10 @@ describe('no-unguarded-deprecated-use in templates', () => {
                 ),
             },
             {
+                name: 'a handler with a marker of an earlier major, which removes the attribute first',
+                ...template('{# @deprecated tag:v6.8.0 - Remove `@click`. #}\n<mt-button @click="onLaterSave" />'),
+            },
+            {
                 name: 'a wrapper binding in the old branch, which needs no marker',
                 ...template(`${oldBranch}\n<mt-text :total="deprecatedOldTotal" />\n</template>`),
             },
@@ -247,7 +251,7 @@ describe('no-unguarded-deprecated-use in templates', () => {
                 ],
             },
             {
-                name: 'a handler with a marker of another major',
+                name: 'a handler with a marker of a later major',
                 ...template('{# @deprecated tag:v6.9.0 - Remove `@click`. #}\n<mt-button @click="onOldSave" />'),
                 errors: [{ messageId: 'unmarkedBinding' }],
             },

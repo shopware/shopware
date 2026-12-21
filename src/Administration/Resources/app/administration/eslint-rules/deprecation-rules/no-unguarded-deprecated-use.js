@@ -28,6 +28,7 @@ const {
     interpolatedIdentifiers,
 } = require('./utils/template-scopes');
 const { templateMarkersAbove } = require('./utils/template-markers');
+const { isAtOrBefore } = require('./utils/flag-conditions');
 
 /** The directives that tie an element to its siblings or repeat it, which a wrapper element around it would break. */
 const STRUCTURAL_DIRECTIVES = new Set([
@@ -67,7 +68,8 @@ function memberLabel(unitName, name, section) {
 }
 
 /**
- * Whether a marker directly above the element of a use names its attribute or its member for the use's major.
+ * Whether a marker directly above the element of a use names its attribute or its member for the use's major or an
+ * earlier one, which removes the attribute before the use's major does.
  */
 function isNamedByMarker(sourceCode, use) {
     const { key } = use.attribute;
@@ -78,7 +80,7 @@ function isNamedByMarker(sourceCode, use) {
     ].filter(Boolean);
 
     return templateMarkersAbove(sourceCode.text, use.element.range[0]).some(
-        (marker) => marker.version === use.version && marker.names.some((name) => names.includes(name)),
+        (marker) => isAtOrBefore(marker.version, use.version) && marker.names.some((name) => names.includes(name)),
     );
 }
 

@@ -1,3 +1,9 @@
+/**
+ * @sw-package framework
+ */
+
+const { replaceStatement, ternarySideText } = require('./utils/branch-fixes');
+
 module.exports = {
     meta: {
         type: 'suggestion',
@@ -15,18 +21,6 @@ module.exports = {
     },
     create(context) {
         const sourceCode = context.getSourceCode();
-
-        function removeExtraBraces(text) {
-            return text.replace(/^\s*{\s*([\s\S]*?)\s*}\s*$/, '$1');
-        }
-
-        function adjustIndentation(text, baseIndent) {
-            const lines = text.split('\n');
-            return lines.map((line, index) => {
-                if (index === 0) return line.trim();
-                return baseIndent + line.trim();
-            }).join('\n');
-        }
 
         function isCompatEnabledCall(node) {
             if (node.type === 'UnaryExpression' && node.operator === '!') {
@@ -56,7 +50,7 @@ module.exports = {
                     context.report({
                         node,
                         message: 'Feature flag condition should be removed',
-                        fix(fixer) {
+                        fix() {
                             if (context.options.includes('disableFix')) return;
 
                             let replacementNode;
@@ -66,14 +60,7 @@ module.exports = {
                                 replacementNode = node.alternate;
                             }
 
-                            if (replacementNode) {
-                                const replacementText = sourceCode.getText(replacementNode);
-                                const baseIndent = sourceCode.getText(node).match(/^\s*/)[0];
-                                const adjustedText = adjustIndentation(removeExtraBraces(replacementText), baseIndent);
-                                return fixer.replaceText(node, adjustedText);
-                            } else {
-                                return fixer.remove(node);
-                            }
+                            return replaceStatement(sourceCode, node, replacementNode);
                         },
                     });
                 }
@@ -83,9 +70,9 @@ module.exports = {
                     context.report({
                         node,
                         message: 'Feature flag condition should be removed',
-                        fix(fixer) {
+                        fix() {
                             if (context.options.includes('disableFix')) return;
-                            return fixer.replaceText(node, sourceCode.getText(node.alternate));
+                            return { range: node.range, text: ternarySideText(sourceCode.text, node, node.alternate) };
                         },
                     });
                 }

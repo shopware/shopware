@@ -18,7 +18,7 @@ import twigVue from '../../../twigVuePlugin/lib';
 /** The id of the sweep rule in the config. */
 const RULE_ID = 'sw-deprecation-rules/sweep-major-deprecations';
 
-/** A major as a `@deprecated tag:` marker names it. */
+/** A major as the tag of a deprecation marker names it, like `v6.8.0`. */
 const MAJOR = /^v\d+\.\d+\.0$/;
 
 /** Enough passes for nested branches and chains of unused declarations; a run that needs more stops there. */

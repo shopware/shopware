@@ -67,15 +67,16 @@ class McpServerBuilderCompilerPassTest extends TestCase
         }
     }
 
-    public function testBothServersStayOnTheHandshakeEraByDefault(): void
+    public function testBothServersFallBackToTheAutoEraWithoutTheEraParameter(): void
     {
         $container = $this->createContainer();
 
         (new McpServerBuilderCompilerPass())->process($container);
 
         foreach (['admin', 'store_api'] as $server) {
-            static::assertSame([[]], $this->calls($container, $server, 'withoutModernEra'));
+            static::assertSame([], $this->calls($container, $server, 'withoutModernEra'));
         }
+        static::assertSame(['admin' => 'auto', 'store_api' => 'auto'], McpServerBuilderCompilerPass::protocolEras($container));
     }
 
     public function testTheLegacyEraPinsTheHandshakeEra(): void
@@ -174,6 +175,7 @@ class McpServerBuilderCompilerPassTest extends TestCase
     public function testNoServerAnnouncesListChangesOnTheLegacyEra(): void
     {
         $container = $this->createContainer();
+        $container->setParameter(McpServerBuilderCompilerPass::PROTOCOL_ERA_PARAMETER, ['admin' => 'legacy', 'store_api' => 'legacy']);
 
         (new McpServerBuilderCompilerPass())->process($container);
 
@@ -188,6 +190,7 @@ class McpServerBuilderCompilerPassTest extends TestCase
     public function testUnrelatedCallsKeepTheirArgumentsAndOrder(): void
     {
         $container = $this->createContainer();
+        $container->setParameter(McpServerBuilderCompilerPass::PROTOCOL_ERA_PARAMETER, ['admin' => 'legacy', 'store_api' => 'legacy']);
 
         (new McpServerBuilderCompilerPass())->process($container);
 

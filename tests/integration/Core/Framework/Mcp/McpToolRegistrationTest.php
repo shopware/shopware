@@ -114,6 +114,26 @@ class McpToolRegistrationTest extends TestCase
     }
 
     /**
+     * "Is maintenance mode on?" names no entity, so tool search finds nothing and the model picks a toolset by its
+     * description. Maintenance mode sounds like a system setting, but it is the `maintenance` field of a sales channel,
+     * so both toolset descriptions have to say where it is. Tool search does not read them, so this adds no hits.
+     */
+    public function testTheToolsetDescriptionsSendMaintenanceModeToTheSalesChannelEntity(): void
+    {
+        // Building the server fills its registry, which the toolsets are read from.
+        $this->registry(self::ADMIN);
+
+        $registry = static::getContainer()->get(McpToolsetRegistry::class);
+        static::assertInstanceOf(McpToolsetRegistry::class, $registry);
+
+        $systemConfig = $registry->find('system-config')['description'] ?? '';
+        static::assertStringContainsString('maintenance mode', $systemConfig);
+        static::assertStringContainsString('fields of the sales_channel entity in the entity toolset', $systemConfig);
+
+        static::assertStringContainsString('settings of a sales channel such as maintenance mode', $registry->find('entity')['description'] ?? '');
+    }
+
+    /**
      * A model that has to write two entities together reads the descriptions to choose between upsert and sync, so
      * both have to say which one is atomic.
      */

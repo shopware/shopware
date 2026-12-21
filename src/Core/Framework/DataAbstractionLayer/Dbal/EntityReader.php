@@ -4,8 +4,10 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
@@ -30,6 +32,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentFkField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
@@ -40,8 +43,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Uuid\Uuid;
-
-use function Symfony\Component\String\u;
 
 /**
  * @internal
@@ -554,9 +555,17 @@ class EntityReader implements EntityReaderInterface
         $mapping = $field->getMappingDefinition();
 
         $versionCondition = '';
-        if ($mapping->isVersionAware() && $definition->isVersionAware() && $field->is(CascadeDelete::class)) {
-            $versionField = $definition->getEntityName() . '_version_id';
-            $versionCondition = ' AND #alias#.' . $versionField . ' = #root#.version_id';
+        $versionColumn = $field->is(CascadeDelete::class) ? $this->getMappingVersionColumn($mapping, $definition) : null;
+        if ($versionColumn !== null) {
+            $escapedVersionColumn = EntityDefinitionQueryHelper::escape($versionColumn);
+            if ($context->getVersionId() !== Defaults::LIVE_VERSION && $field->is(Inherited::class) && $context->considerInheritance()) {
+                $definitionTable = EntityDefinitionQueryHelper::escape($definition->getEntityName());
+                $versionCondition = ' AND #alias#.' . $escapedVersionColumn
+                    . ' = COALESCE((SELECT `version_id` FROM ' . $definitionTable
+                    . ' `m2m_v` WHERE `m2m_v`.`id` = #source# AND `m2m_v`.`version_id` = :version), :liveVersion)';
+            } else {
+                $versionCondition = ' AND #alias#.' . $escapedVersionColumn . ' = #root#.version_id';
+            }
         }
 
         $source = EntityDefinitionQueryHelper::escape($root) . '.' . EntityDefinitionQueryHelper::escape($field->getLocalField());
@@ -585,6 +594,22 @@ class EntityReader implements EntityReaderInterface
                   . ' ) as #property#'
             )
         );
+    }
+
+    private function getMappingVersionColumn(EntityDefinition $mapping, EntityDefinition $referencedDefinition): ?string
+    {
+        if (!$referencedDefinition->isVersionAware()) {
+            return null;
+        }
+
+        foreach ($mapping->getFields()->filterInstance(ReferenceVersionField::class) as $field) {
+            \assert($field instanceof ReferenceVersionField);
+            if ($field->getVersionReferenceDefinition() === $referencedDefinition) {
+                return $field->getStorageName();
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -1008,17 +1033,13 @@ class EntityReader implements EntityReaderInterface
         $condition = $root . '.' . $referenceColumn . ' = '
             . EntityDefinitionQueryHelper::escape($association->getToManyReferenceDefinition()->getEntityName()) . '.id';
 
-        if (str_ends_with($association->getMappingReferenceColumn(), '_id')) {
-            $referenceVersionColumn = u($association->getMappingReferenceColumn())->trimSuffix('_id')->append('_version_id')->toString();
-        } else {
-            $referenceVersionColumn = $association->getMappingReferenceColumn() . '_version_id';
-        }
-
-        if ($association->getToManyReferenceDefinition()->isVersionAware()
-            && $association->getMappingDefinition()->getField($referenceVersionColumn)
-        ) {
-            $condition .= ' AND ' . $root . '.version_id = '
-                . EntityDefinitionQueryHelper::escape($referenceVersionColumn) . '.version_id';
+        $referenceVersionColumn = $this->getMappingVersionColumn(
+            $association->getMappingDefinition(),
+            $association->getToManyReferenceDefinition()
+        );
+        if ($referenceVersionColumn !== null) {
+            $condition .= ' AND ' . $root . '.' . EntityDefinitionQueryHelper::escape($referenceVersionColumn) . ' = '
+                . EntityDefinitionQueryHelper::escape($association->getToManyReferenceDefinition()->getEntityName()) . '.version_id';
         }
 
         $query
@@ -1029,30 +1050,74 @@ class EntityReader implements EntityReaderInterface
                 $condition
             );
 
+        $localVersionColumn = $association->is(CascadeDelete::class)
+            ? $this->getMappingVersionColumn($association->getMappingDefinition(), $definition)
+            : null;
+        $definitionTable = EntityDefinitionQueryHelper::escape($definition->getEntityName());
+
         if (!$association->is(Inherited::class)) {
             $query->andWhere($root . '.' . $localColumn . ' IN (:localIds)');
             $query->setParameter('localIds', Uuid::fromHexToBytesList($collection->getIds()), ArrayParameterType::BINARY);
+
+            if ($localVersionColumn !== null) {
+                $escapedVersionColumn = EntityDefinitionQueryHelper::escape($localVersionColumn);
+                if ($context->getVersionId() === Defaults::LIVE_VERSION) {
+                    $query->andWhere($root . '.' . $escapedVersionColumn . ' = :localLiveVersion');
+                    $query->setParameter('localLiveVersion', Uuid::fromHexToBytes(Defaults::LIVE_VERSION), ParameterType::BINARY);
+                } else {
+                    $query->andWhere(
+                        $root . '.' . $escapedVersionColumn
+                        . ' = COALESCE((SELECT `version_id` FROM ' . $definitionTable
+                        . ' `m2m_v` WHERE `m2m_v`.`id` = ' . $root . '.' . $localColumn
+                        . ' AND `m2m_v`.`version_id` = :localVersionId), :localLiveVersion)'
+                    );
+                    $query->setParameter('localVersionId', Uuid::fromHexToBytes($context->getVersionId()), ParameterType::BINARY);
+                    $query->setParameter('localLiveVersion', Uuid::fromHexToBytes(Defaults::LIVE_VERSION), ParameterType::BINARY);
+                }
+            }
         } else {
             // When the association is inherited, we need to join the base entity to the local table
             // the "join column" (column name = property name) contains the id of the parent entity if the association is inherited
             $joinCondition = $root . '.' . $localColumn . ' = '
-                . EntityDefinitionQueryHelper::escape($definition->getEntityName()) . '.'
+                . $definitionTable . '.'
                 . EntityDefinitionQueryHelper::escape($association->getPropertyName());
 
-            if ($definition->isVersionAware()) {
-                $joinCondition .= ' AND ' . $root . '.'
-                    . EntityDefinitionQueryHelper::escape($definition->getEntityName() . '_version_id') . ' = '
-                    . EntityDefinitionQueryHelper::escape($definition->getEntityName()) . '.version_id';
+            if ($localVersionColumn !== null) {
+                $escapedVersionColumn = EntityDefinitionQueryHelper::escape($localVersionColumn);
+                if ($context->getVersionId() === Defaults::LIVE_VERSION) {
+                    $joinCondition .= ' AND ' . $root . '.' . $escapedVersionColumn . ' = ' . $definitionTable . '.version_id';
+                } else {
+                    $joinCondition .= ' AND ' . $root . '.' . $escapedVersionColumn
+                        . ' = COALESCE((SELECT `version_id` FROM ' . $definitionTable
+                        . ' `m2m_parent_v` WHERE `m2m_parent_v`.`id` = ' . $definitionTable . '.'
+                        . EntityDefinitionQueryHelper::escape($association->getPropertyName())
+                        . ' AND `m2m_parent_v`.`version_id` = :localVersionId), :localLiveVersion)';
+                }
             }
             $query->innerJoin(
                 $root,
-                EntityDefinitionQueryHelper::escape($definition->getEntityName()),
-                EntityDefinitionQueryHelper::escape($definition->getEntityName()),
+                $definitionTable,
+                $definitionTable,
                 $joinCondition
             );
 
-            $query->andWhere(EntityDefinitionQueryHelper::escape($definition->getEntityName()) . '.id IN (:localIds)');
+            $query->andWhere($definitionTable . '.id IN (:localIds)');
             $query->setParameter('localIds', Uuid::fromHexToBytesList($collection->getIds()), ArrayParameterType::BINARY);
+
+            if ($definition->isVersionAware()) {
+                if ($context->getVersionId() === Defaults::LIVE_VERSION) {
+                    $query->andWhere($definitionTable . '.version_id = :localLiveVersion');
+                    $query->setParameter('localLiveVersion', Uuid::fromHexToBytes(Defaults::LIVE_VERSION), ParameterType::BINARY);
+                } else {
+                    $query->andWhere(
+                        $definitionTable . '.version_id = COALESCE((SELECT `version_id` FROM ' . $definitionTable
+                        . ' `m2m_root_v` WHERE `m2m_root_v`.`id` = ' . $definitionTable
+                        . '.`id` AND `m2m_root_v`.`version_id` = :localVersionId), :localLiveVersion)'
+                    );
+                    $query->setParameter('localVersionId', Uuid::fromHexToBytes($context->getVersionId()), ParameterType::BINARY);
+                    $query->setParameter('localLiveVersion', Uuid::fromHexToBytes(Defaults::LIVE_VERSION), ParameterType::BINARY);
+                }
+            }
         }
 
         $orderBy = '';

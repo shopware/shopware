@@ -3300,6 +3300,70 @@ class EntityReaderTest extends TestCase
         static::assertCount(1, $consistsOf);
     }
 
+    public function testLoadManyToManyRespectsEntityVersion(): void
+    {
+        $ids = new IdsCollection();
+        $liveContext = Context::createDefaultContext();
+
+        $product1 = (new ProductBuilder($ids, 'p1'))
+            ->price(100)
+            ->tag('live-tag')
+            ->option('size', 'live-option');
+
+        $product2 = (new ProductBuilder($ids, 'p2'))
+            ->price(100)
+            ->tag('p2-live-tag')
+            ->option('size', 'p2-live-option');
+
+        $this->productRepository->create([$product1->build(), $product2->build()], $liveContext);
+
+        $draftVersionId = $this->productRepository->createVersion($ids->get('p1'), $liveContext, 'draft');
+        $draftContext = $liveContext->createWithVersionId($draftVersionId);
+
+        static::getContainer()->get('product_tag.repository')->delete([
+            ['productId' => $ids->get('p1'), 'tagId' => $ids->get('live-tag')],
+        ], $draftContext);
+        static::getContainer()->get('product_option.repository')->delete([
+            ['productId' => $ids->get('p1'), 'optionId' => $ids->get('live-option')],
+        ], $draftContext);
+
+        $this->productRepository->update([[
+            'id' => $ids->get('p1'),
+            'tags' => [['id' => $ids->create('draft-tag'), 'name' => 'draft-tag']],
+            'options' => [[
+                'id' => $ids->create('draft-option'),
+                'name' => 'draft-option',
+                'group' => ['id' => $ids->get('size'), 'name' => 'size'],
+            ]],
+        ]], $draftContext);
+
+        foreach ([false, true] as $restricted) {
+            foreach ([
+                ['id' => $ids->get('p1'), 'context' => $liveContext, 'tagId' => $ids->get('live-tag'), 'optionId' => $ids->get('live-option')],
+                ['id' => $ids->get('p1'), 'context' => $draftContext, 'tagId' => $ids->get('draft-tag'), 'optionId' => $ids->get('draft-option')],
+                // p2 was never cloned into the draft version, so draft reads must fall back to live associations.
+                ['id' => $ids->get('p2'), 'context' => $draftContext, 'tagId' => $ids->get('p2-live-tag'), 'optionId' => $ids->get('p2-live-option')],
+            ] as $case) {
+                $criteria = new Criteria([$case['id']]);
+                $criteria->addAssociation('tags');
+                $criteria->addAssociation('options');
+
+                if ($restricted) {
+                    $criteria->getAssociation('tags')->addSorting(new FieldSorting('name'))->setLimit(10);
+                    $criteria->getAssociation('options')->addSorting(new FieldSorting('name'))->setLimit(10);
+                }
+
+                $loaded = $this->productRepository->search($criteria, $case['context'])->getEntities()->first();
+                static::assertInstanceOf(ProductEntity::class, $loaded);
+                static::assertNotNull($loaded->getTags());
+                static::assertNotNull($loaded->getOptions());
+
+                static::assertSame([$case['tagId']], array_values($loaded->getTags()->getIds()));
+                static::assertSame([$case['optionId']], array_values($loaded->getOptions()->getIds()));
+            }
+        }
+    }
+
     /**
      * @return iterable<string, array{0: array<string, mixed>, 1: list<string>, 2: string}>
      */

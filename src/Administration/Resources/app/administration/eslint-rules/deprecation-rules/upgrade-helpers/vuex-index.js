@@ -23,17 +23,15 @@ const { resolveImport } = require('./resolve-import');
 const { withoutTypeCast } = require('./scripts');
 const { scriptSpots, templateStoreUses, walkWithParents } = require('./vuex-access');
 const { anchorsOf, templateTextOf } = require('./vuex-anchor');
-const { readDefinition } = require('./vuex-definition');
+const { readDefinition, usesOf } = require('./vuex-definition');
 
-// The spots the codemod rewrites; any other use of a module keeps the module on Vuex.
-const REWRITTEN_KINDS = [
-    'get',
-    'getter',
-    'commit',
-    'dispatch',
-    'register',
-    'unregister',
-];
+// The members of a module that each `mapVuex*` helper maps.
+const MAP_TARGETS = {
+    mapVuexState: 'state',
+    mapVuexGetters: 'getters',
+    mapVuexMutations: 'mutations',
+    mapVuexActions: 'actions',
+};
 const SCRIPT = /\.(?:[cm]?[jt]s|tsx|vue)$/;
 const TEMPLATE = /\.twig$/;
 const SKIPPED = /(?:\.spec\.[cm]?[jt]sx?|\.d\.ts)$/;
@@ -283,10 +281,6 @@ function useProblem(use, definition) {
         return spot.reason;
     }
 
-    if (!REWRITTEN_KINDS.includes(spot.kind)) {
-        return `it is used through ${spot.helper ?? spot.kind}(), which this version of the codemod does not migrate`;
-    }
-
     if (!definition) {
         return null;
     }
@@ -313,9 +307,48 @@ function useProblem(use, definition) {
                 ? null
                 : `code reads ${key} from the state, which the state does not declare`;
         }
+        case 'map':
+            return mapProblem(spot, definition, names);
         default:
             return null;
     }
+}
+
+/** Why a `mapVuex*` call cannot become `mapState()` or `mapActions()`, or `null`. */
+function mapProblem(spot, definition, names) {
+    const kind = MAP_TARGETS[spot.helper];
+    const targets = kind === 'state' ? (definition.state.keys ?? []) : names(kind);
+
+    for (const { target, fn } of spot.entries) {
+        if (target !== null && !targets.includes(target)) {
+            return `${spot.helper}() maps ${target}, which the module does not declare`;
+        }
+
+        const [state, getters] = fn?.params ?? [];
+
+        if (getters) {
+            return `${spot.helper}() maps a function that reads the getters`;
+        }
+
+        if (state && state.type !== 'Identifier') {
+            return `${spot.helper}() maps a function that destructures the state`;
+        }
+
+        for (const reference of state ? usesOf(fn, state.name).references : []) {
+            const member = reference.parent;
+            const key = member.type === 'MemberExpression' && member.object === reference ? propertyName(member) : null;
+
+            if (key === null) {
+                return `${spot.helper}() maps a function that reads the whole state`;
+            }
+
+            if (!targets.includes(key)) {
+                return `${spot.helper}() maps a function that reads ${key}, which the state does not declare`;
+            }
+        }
+    }
+
+    return null;
 }
 
 /**

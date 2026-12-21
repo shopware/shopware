@@ -1301,6 +1301,29 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### `administration:upgrade-extensions` moves the Vuex modules of an extension to Pinia
+
+`administration:upgrade-extensions --target=6.8` now moves every Vuex module that an extension registers itself to a Pinia store, with the codemod `vuex-migration`.
+It rewrites the definition, the registration and every use in the extension: `Shopware.State`, `this.$store` and the `mapVuex*` helpers.
+Mutations become actions of the same name, and actions become `async`, so callers still get a promise.
+
+```js
+// before
+Shopware.State.registerModule('acme', acmeModule);
+Shopware.State.commit('acme/setValue', value);
+
+// after
+Shopware.Store.register({ id: 'acme', ...acmeModule });
+Shopware.Store.get('acme').setValue(value);
+```
+
+A module only moves as a whole.
+When one use cannot move, for example code that reads the whole module state, the module stays on Vuex, which keeps working on 6.7.
+Every spot of it then gets a `TODO Codemod(6.8, vuex-migration)` comment that names the blocker and where it is.
+Fix the blocker and run the upgrade again to move the module.
+Specs are not rewritten, so update the specs of a moved module yourself.
+In TypeScript, declare a moved store in `PiniaRootState` so that `Shopware.Store.get()` knows its type.
+
 ### Check an extension against the next major with `--target`
 
 `administration:check-extensions -- --target=6.8` also warns about every use of the Administration in an extension that 6.8 removes or changes: overridden components, members an override declares or reads, overridden Twig blocks, snippet keys, position identifiers and data sets.

@@ -2432,6 +2432,8 @@ Replace them like this:
 
 `mapState` and `mapActions` come from `Shopware.Component.getComponentHelper()` as well.
 All of these Pinia APIs already exist in Shopware 6.7.
+`administration:upgrade-extensions --target=6.8` moves the Vuex modules that an extension registers itself to Pinia stores this way.
+Where it cannot move a module, it writes a `TODO Codemod(6.8, vuex-migration)` comment with the reason.
 
 These core stores have a different id in Pinia; all others kept their Vuex id:
 

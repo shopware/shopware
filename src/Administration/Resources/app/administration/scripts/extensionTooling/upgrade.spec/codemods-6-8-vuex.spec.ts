@@ -1,7 +1,7 @@
 /**
  * @sw-package framework
  *
- * Acceptance spec of the opt-in `vuex-migration` codemod next to `vuex-state`: a plugin with a Vuex module of its own
+ * Acceptance spec of the `vuex-migration` codemod next to `vuex-state`: a plugin with a Vuex module of its own
  * and a call into a former core module, upgraded with a real `--write` run, once with the module blocked and once
  * with the module moved. The rule specs in
  * `eslint-rules/deprecation-rules/migrate-vuex-state.spec` pin the exact output.
@@ -83,9 +83,7 @@ describe('scripts/extensionTooling/upgrade vuex-migration', () => {
     });
 
     it('explains a blocked module and leaves only the core module call to vuex-state', async () => {
-        const [extension] = (
-            await upgradeExtensions({ projectRoot, administrationRoot, optIns: ['vuex-migration'], write: true })
-        ).extensions;
+        const [extension] = (await upgradeExtensions({ projectRoot, administrationRoot, write: true })).extensions;
 
         expect(extension.errors).toEqual([]);
         expect(report(extension, 'vuex-migration').changes).toBe(4);
@@ -106,9 +104,7 @@ describe('scripts/extensionTooling/upgrade vuex-migration', () => {
         );
         commitAll(path.join(projectRoot, PLUGIN));
 
-        const [extension] = (
-            await upgradeExtensions({ projectRoot, administrationRoot, optIns: ['vuex-migration'], write: true })
-        ).extensions;
+        const [extension] = (await upgradeExtensions({ projectRoot, administrationRoot, write: true })).extensions;
 
         expect(extension.errors).toEqual([]);
         expect(spots(extension, 'vuex-migration')).toEqual([]);
@@ -118,18 +114,5 @@ describe('scripts/extensionTooling/upgrade vuex-migration', () => {
         );
         expect(readSource(projectRoot, 'vuex/acme-flow.store.js')).toContain('        setWarning(warning) {');
         expect(readSource(projectRoot, 'vuex/acme-panel.js')).toContain("Shopware.Store.get('acmeFlow').setWarning('x');");
-    });
-
-    it('leaves every use to vuex-state without the opt-in', async () => {
-        const [extension] = (await upgradeExtensions({ projectRoot, administrationRoot, write: true })).extensions;
-
-        expect(report(extension, 'vuex-migration').enabled).toBe(false);
-        expect(readSource(projectRoot, 'vuex/main.js')).not.toContain('vuex-migration');
-        expect(spots(extension, 'vuex-state')).toEqual([
-            'acme-panel.js:12',
-            'acme-panel.js:14',
-            'acme-panel.js:5',
-            'main.js:4',
-        ]);
     });
 });

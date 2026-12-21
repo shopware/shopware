@@ -47,6 +47,10 @@ const PANEL = [
 
 /** The store definition with `from` replaced by `to`. */
 const store = (from, to) => STORE.join('\n').replace(from, to);
+const mapping = (...entries) => [
+    'const { mapVuexState, mapVuexGetters, mapVuexMutations, mapVuexActions } = Shopware.Component.getComponentHelper();',
+    `export default { computed: { ${entries.join(', ')} } };`,
+];
 const panel = (...lines) => ['export default {', '    methods: {', '        warn() {', ...lines.map((line) => `            ${line}`), '        },', '    },', '};'];
 
 /**
@@ -67,6 +71,20 @@ function blockers(files) {
 describe('vuex-migration verdicts', () => {
     it('lets a module through whose definition, registration and uses all have a one to one rewrite', () => {
         expect(blockers({})).toEqual([]);
+    });
+
+    it('lets a module through that components map with the mapVuex helpers', () => {
+        expect(
+            blockers({
+                'component/acme-card/index.js': mapping(
+                    "...mapVuexState('acmeFlow', ['warning'])",
+                    "...mapVuexState('acmeFlow', { first: 'warning', twice: (state) => state.count * 2, fixed: () => 1 })",
+                    "...mapVuexGetters('acmeFlow', ['hasWarning'])",
+                    "...mapVuexMutations('acmeFlow', { warn: 'setWarning' })",
+                    "...mapVuexActions('acmeFlow', ['reset'])",
+                ),
+            }),
+        ).toEqual([]);
     });
 
     it.each([
@@ -140,7 +158,12 @@ describe('vuex-migration verdicts', () => {
         ['commits an unknown mutation', panel("Shopware.State.commit('acmeFlow/nope');"), 'commit() names nope, which is no mutation of the module'],
         ['dispatches an unknown action', panel("Shopware.State.dispatch('acmeFlow/nope');"), 'dispatch() names nope, which is no action of the module'],
         ['commits with options', panel("Shopware.State.commit('acmeFlow/setWarning', 'x', { root: true });"), 'commit() passes options'],
-        ['maps the module into a component', ["const { mapVuexState } = Shopware.Component.getComponentHelper();", "export default { computed: { ...mapVuexState('acmeFlow', ['warning']) } };"], 'it is used through mapVuexState(), which this version of the codemod does not migrate'],
+        ['maps a state key the module does not declare', mapping("...mapVuexState('acmeFlow', ['nope'])"), 'mapVuexState() maps nope, which the module does not declare'],
+        ['maps a getter the module does not declare', mapping("...mapVuexGetters('acmeFlow', { flag: 'nope' })"), 'mapVuexGetters() maps nope, which the module does not declare'],
+        ['maps a function that reads the getters', mapping("...mapVuexState('acmeFlow', { flag: (state, getters) => getters.hasWarning })"), 'mapVuexState() maps a function that reads the getters'],
+        ['maps a function that reads the whole state', mapping("...mapVuexState('acmeFlow', { keys: (state) => Object.keys(state) })"), 'mapVuexState() maps a function that reads the whole state'],
+        ['maps a mutation through a function', mapping("...mapVuexMutations('acmeFlow', { warn: (commit) => commit('setWarning', 'x') })"), 'mapVuexMutations() maps something other than a list or an object of names'],
+        ['maps with a helper from elsewhere', ['const mapVuexState = Shopware.Component.getComponentHelper().mapVuexState;', "export default { computed: { ...mapVuexState('acmeFlow', ['warning']) } };"], 'mapVuexState() does not come from Shopware.Component.getComponentHelper()'],
     ])('blocks a module when code %s', (_, lines, reason) => {
         expect(blockers({ 'component/acme-panel/index.js': lines })).toContain(`component/acme-panel/index.js: ${reason}`);
     });

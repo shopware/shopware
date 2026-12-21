@@ -19,7 +19,8 @@ catalogue of already-seen clusters.
 | `innovation`, `buyers-experience` | no label — path heuristic |
 
 Path-mapped labels: `tests/acceptance/**` → `domain/quality-ops`;
-`.github/**`, `bin/**`, CI tooling → `domain/dx-tools`.
+`.github/**` and CI tooling → `domain/product-ops` (owner of `.github/` in `.codeowners`);
+`bin/**` → `domain/dx-tools`.
 
 ## Team-routing overrides (beat the code marker)
 

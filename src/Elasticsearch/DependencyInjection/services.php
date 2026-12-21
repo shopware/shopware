@@ -740,6 +740,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('product.repository'),
             service(ElasticsearchFieldBuilder::class),
             param('elasticsearch.administration.indexing_batch_size'),
+            param('shopware.dal.indexing_batch_size'),
         ])
         ->tag('shopware.elastic.admin-searcher-index', ['key' => 'product']);
 
@@ -822,6 +823,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(ElasticsearchOptimizeSwitch::class)
         ->args([
             service(AbstractKeyValueStorage::class),
+            service(Connection::class),
+            service(ElasticsearchHelper::class),
+            service(ProductDefinition::class),
         ])
         ->tag('kernel.event_subscriber')
         ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);

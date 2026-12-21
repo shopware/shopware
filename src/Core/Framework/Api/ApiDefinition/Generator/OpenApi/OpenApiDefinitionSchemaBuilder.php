@@ -4,9 +4,9 @@ namespace Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 
 use Shopware\Core\Content\MeasurementSystem\Field\MeasurementUnitsField;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
+use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
@@ -16,14 +16,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Choice;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Deprecated;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Extension;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\IgnoreInOpenapiSchema;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Since;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
@@ -38,7 +36,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\UpdatedAtField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
 use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -58,14 +55,15 @@ class OpenApiDefinitionSchemaBuilder
 {
     private readonly CamelCaseToSnakeCaseNameConverter $converter;
 
+    private readonly FieldConstraintResolver $constraintResolver;
+
     /**
      * @internal
-     *
-     * @param iterable<FieldEnumProviderInterface> $enumProviders
      */
-    public function __construct(private readonly iterable $enumProviders = [])
+    public function __construct(?FieldConstraintResolver $constraintResolver = null)
     {
         $this->converter = new CamelCaseToSnakeCaseNameConverter(null, false);
+        $this->constraintResolver = $constraintResolver ?? new FieldConstraintResolver();
     }
 
     /**
@@ -155,7 +153,7 @@ class OpenApiDefinitionSchemaBuilder
 
             $attribute = $this->getPropertyByField($field);
 
-            if (\in_array($field->getPropertyName(), ['createdAt', 'updatedAt'], true) || $this->isWriteProtected($field)) {
+            if ($this->constraintResolver->isReadOnly($field)) {
                 $attribute['readOnly'] = true;
             }
 
@@ -163,24 +161,10 @@ class OpenApiDefinitionSchemaBuilder
                 $attribute['deprecated'] = true;
             }
 
-            $enumValues = [];
-            $choice = $field->getFlag(Choice::class);
-            if ($choice instanceof Choice) {
-                $enumValues = $choice->getChoices();
-            }
+            $allowedValues = $this->constraintResolver->getAllowedValues($definition->getEntityName(), $field);
 
-            foreach ($this->enumProviders as $enumProvider) {
-                if (!$enumProvider->isSupported($definition->getEntityName(), $field->getPropertyName())) {
-                    continue;
-                }
-
-                $enumValues = array_merge($enumValues, $enumProvider->getChoices());
-            }
-
-            $enumValues = array_values(array_unique($enumValues, \SORT_REGULAR));
-
-            if ($enumValues !== [] && \in_array($attribute['type'], ['string', 'integer', 'number', 'boolean'], true)) {
-                $attribute['enum'] = $enumValues;
+            if ($allowedValues !== null && \in_array($attribute['type'], ['string', 'integer', 'number', 'boolean'], true)) {
+                $attribute['enum'] = $allowedValues->values;
             }
 
             $attributes[$field->getPropertyName()] = $attribute;
@@ -484,7 +468,7 @@ class OpenApiDefinitionSchemaBuilder
                 continue;
             }
 
-            if ($this->isWriteProtected($field)) {
+            if ($this->constraintResolver->isReadOnly($field)) {
                 $schema['readOnly'] = true;
             }
 
@@ -544,7 +528,7 @@ class OpenApiDefinitionSchemaBuilder
             $definition['type'] = 'object';
         }
 
-        if ($this->isWriteProtected($jsonField)) {
+        if ($this->constraintResolver->isReadOnly($jsonField)) {
             $definition['readOnly'] = true;
         }
 
@@ -652,13 +636,6 @@ class OpenApiDefinitionSchemaBuilder
         }
 
         return 'string';
-    }
-
-    private function isWriteProtected(Field $field): bool
-    {
-        $writeProtection = $field->getFlag(WriteProtected::class);
-
-        return $writeProtection && !$writeProtection->isAllowed(Context::USER_SCOPE);
     }
 
     private function isDeprecated(Field $field): bool

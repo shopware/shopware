@@ -77,6 +77,19 @@ class McpAdminToolRequiresPrivilegeRuleTest extends RuleTestCase
         $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolInheritingRequires.php'], []);
     }
 
+    public function testSubclassInheritingNoPrivilegeOptOutPasses(): void
+    {
+        $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolInheritingNoPrivilege.php'], []);
+    }
+
+    public function testSubclassInheritingNoPrivilegeOptOutWithRequirePrivilegeCallFails(): void
+    {
+        $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolInheritingNoPrivilegeCallingRequirePrivilege.php'], [[
+            'Admin API MCP tool ' . self::FIXTURE_NAMESPACE . 'AdminToolInheritingNoPrivilegeCallingRequirePrivilege inherits #[McpToolRequiresNoPrivilege] but calls requirePrivilege(). Declare the privileges it checks with #[McpToolRequires] instead.',
+            13,
+        ]]);
+    }
+
     public function testStoreApiToolIsNotChecked(): void
     {
         $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/StoreApiToolWithoutRequires.php'], []);

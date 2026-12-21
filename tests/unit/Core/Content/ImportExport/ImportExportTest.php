@@ -199,7 +199,6 @@ class ImportExportTest extends TestCase
     #[DataProvider('importCleanupProvider')]
     public function testImportCleansUpTransactionAndListener(
         string $activity,
-        int $initialNestingLevel,
         bool $throws,
         int $expectedBeginCalls,
         int $expectedRollBackCalls,
@@ -217,17 +216,9 @@ class ImportExportTest extends TestCase
             );
         }
 
-        $nestingLevel = $initialNestingLevel;
         $connection = $this->createMock(Connection::class);
-        $connection->method('getTransactionNestingLevel')->willReturnCallback(static function () use (&$nestingLevel): int {
-            return $nestingLevel;
-        });
-        $connection->expects($this->exactly($expectedBeginCalls))->method('beginTransaction')->willReturnCallback(static function () use (&$nestingLevel): void {
-            ++$nestingLevel;
-        });
-        $connection->expects($this->exactly($expectedRollBackCalls))->method('rollBack')->willReturnCallback(static function () use (&$nestingLevel): void {
-            --$nestingLevel;
-        });
+        $connection->expects($this->exactly($expectedBeginCalls))->method('beginTransaction');
+        $connection->expects($this->exactly($expectedRollBackCalls))->method('rollBack');
 
         $importExport = $this->createImportExportForCleanupTest($activity, $eventDispatcher, $connection, $reader);
 
@@ -242,32 +233,28 @@ class ImportExportTest extends TestCase
             $importExport->import(Context::createDefaultContext());
         }
 
-        static::assertSame($initialNestingLevel, $nestingLevel);
         static::assertFalse($eventDispatcher->hasListeners(WriteCommandExceptionEvent::class));
     }
 
     /**
-     * @return iterable<string, array{activity: string, initialNestingLevel: int, throws: bool, expectedBeginCalls: int, expectedRollBackCalls: int}>
+     * @return iterable<string, array{activity: string, throws: bool, expectedBeginCalls: int, expectedRollBackCalls: int}>
      */
     public static function importCleanupProvider(): iterable
     {
         yield 'dry-run throws rolls back and removes listener' => [
             'activity' => ImportExportLogEntity::ACTIVITY_DRYRUN,
-            'initialNestingLevel' => 0,
             'throws' => true,
             'expectedBeginCalls' => 1,
             'expectedRollBackCalls' => 1,
         ];
         yield 'normal import throws preserves outer transaction and removes listener' => [
             'activity' => ImportExportLogEntity::ACTIVITY_IMPORT,
-            'initialNestingLevel' => 1,
             'throws' => true,
             'expectedBeginCalls' => 0,
             'expectedRollBackCalls' => 0,
         ];
         yield 'dry-run succeeds rolls back once and removes listener' => [
             'activity' => ImportExportLogEntity::ACTIVITY_DRYRUN,
-            'initialNestingLevel' => 1,
             'throws' => false,
             'expectedBeginCalls' => 1,
             'expectedRollBackCalls' => 1,

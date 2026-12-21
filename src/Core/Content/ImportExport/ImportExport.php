@@ -115,11 +115,12 @@ class ImportExport
 
         $context->addState(Context::SKIP_TRIGGER_FLOW);
 
-        $transactionLevel = $this->connection->getTransactionNestingLevel();
+        $transactionStarted = false;
 
         try {
             if ($this->logEntity->getActivity() === ImportExportLogEntity::ACTIVITY_DRYRUN) {
                 $this->connection->beginTransaction();
+                $transactionStarted = true;
             }
 
             foreach ($this->reader->read($config, $resource, $offset) as $row) {
@@ -181,44 +182,40 @@ class ImportExport
 
             $results = array_merge($results, $importResult->results);
             $failedRecords = array_merge($failedRecords, $importResult->failedRecords);
-
-            if ($this->logEntity->getActivity() === ImportExportLogEntity::ACTIVITY_DRYRUN) {
-                $this->connection->rollBack();
-            }
-
-            $overallResults = $this->logResults($overallResults, $results, $failedRecords, $this->repository->getDefinition()->getEntityName());
-
-            $progress->setOffset($this->reader->getOffset());
-
-            if ($failedRecords !== []) {
-                $invalidRecordsProgress = $this->exportInvalid($context, $failedRecords);
-                $progress->setInvalidRecordsLogId($invalidRecordsProgress->getLogId());
-            }
-
-            // importing the file is complete
-            if ($this->reader->getOffset() === $this->filesystem->fileSize($path)) {
-                if ($this->logEntity->getInvalidRecordsLog() instanceof ImportExportLogEntity) {
-                    $invalidLog = $this->logEntity->getInvalidRecordsLog();
-                    $invalidRecordsProgress ??= $this->importExportService->getProgress($invalidLog->getId(), $invalidLog->getRecords());
-
-                    // complete invalid records export
-                    $this->mergePartFiles($invalidLog, $invalidRecordsProgress);
-                    $this->importExportService->saveProgress($invalidRecordsProgress);
-                }
-
-                $progress->setState($invalidRecordsProgress === null ? Progress::STATE_SUCCEEDED : Progress::STATE_FAILED);
-            }
-
-            $this->importExportService->saveProgress($progress, $overallResults);
-
-            return $progress;
         } finally {
             $this->eventDispatcher->removeListener(WriteCommandExceptionEvent::class, $this->onWriteException(...));
 
-            if ($this->connection->getTransactionNestingLevel() > $transactionLevel) {
+            if ($transactionStarted) {
                 $this->connection->rollBack();
             }
         }
+
+        $overallResults = $this->logResults($overallResults, $results, $failedRecords, $this->repository->getDefinition()->getEntityName());
+
+        $progress->setOffset($this->reader->getOffset());
+
+        if ($failedRecords !== []) {
+            $invalidRecordsProgress = $this->exportInvalid($context, $failedRecords);
+            $progress->setInvalidRecordsLogId($invalidRecordsProgress->getLogId());
+        }
+
+        // importing the file is complete
+        if ($this->reader->getOffset() === $this->filesystem->fileSize($path)) {
+            if ($this->logEntity->getInvalidRecordsLog() instanceof ImportExportLogEntity) {
+                $invalidLog = $this->logEntity->getInvalidRecordsLog();
+                $invalidRecordsProgress ??= $this->importExportService->getProgress($invalidLog->getId(), $invalidLog->getRecords());
+
+                // complete invalid records export
+                $this->mergePartFiles($invalidLog, $invalidRecordsProgress);
+                $this->importExportService->saveProgress($invalidRecordsProgress);
+            }
+
+            $progress->setState($invalidRecordsProgress === null ? Progress::STATE_SUCCEEDED : Progress::STATE_FAILED);
+        }
+
+        $this->importExportService->saveProgress($progress, $overallResults);
+
+        return $progress;
     }
 
     public function export(Context $context, ?Criteria $criteria = null, int $offset = 0): Progress

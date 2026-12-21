@@ -57,7 +57,7 @@
                         {% endif %}
                     {% endblock %}
 
-                    {% sw_include '@Storefront/storefront/section/cms-section-' ~ section.type ~ '.html.twig' %}
+                    {% sw_include '@Storefront/storefront/section/cms-section-' ~ section.type ~ '.html.twig' ignore missing %}
                 </div>
             {% endblock %}
         {% endfor %}

@@ -14,6 +14,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('discovery')]
@@ -212,7 +213,7 @@ class VideoCaptionService
 
         $criteria = new Criteria();
         $criteria->addFilter(
-            new ContainsFilter('mimeType', 'video/'),
+            new PrefixFilter('mimeType', 'video/'),
             new NotFilter(MultiFilter::CONNECTION_AND, [new EqualsFilter('id', $videoMediaId)]),
             new MultiFilter(MultiFilter::CONNECTION_OR, array_map(
                 static fn (string $mediaId): ContainsFilter => new ContainsFilter('metaData', $mediaId),

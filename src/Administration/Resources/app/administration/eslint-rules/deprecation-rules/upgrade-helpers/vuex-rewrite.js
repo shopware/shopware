@@ -429,9 +429,10 @@ function contextEdits(kind, references) {
 function stateConstantName(id, text) {
     const identifier = id.replace(/[^\w$]/g, '_');
     const base = identifier.endsWith('State') ? identifier : `${identifier}State`;
+    const taken = new Set(text.match(/[\w$]+/g));
     let name = base;
 
-    for (let counter = 2; new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(text); counter += 1) {
+    for (let counter = 2; taken.has(name); counter += 1) {
         name = `${base}${counter}`;
     }
 
@@ -551,10 +552,9 @@ function actionsPropertyEdits(sourceCode, mutations, actions, read, edits) {
     const innerStart = sourceCode.getFirstToken(actionsObject).range[1];
     const innerEnd = sourceCode.getLastToken(actionsObject).range[0];
     const moved = (candidate) => candidate.range[0] >= innerStart && candidate.range[1] <= innerEnd;
-    const members = applyEdits(sourceCode.text.slice(innerStart, innerEnd), innerStart, edits.filter(moved)).replace(
-        /^\n+|\s+$/g,
-        '',
-    );
+    const members = applyEdits(sourceCode.text.slice(innerStart, innerEnd), innerStart, edits.filter(moved))
+        .replace(/^\n+/, '')
+        .trimEnd();
     const lastMember = mutationsObject.properties[mutationsObject.properties.length - 1];
     const comma = sourceCode.getTokenAfter(lastMember);
     const append =

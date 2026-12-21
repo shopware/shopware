@@ -1064,6 +1064,7 @@ describe('module/sw-settings-country/component/sw-settings-country-address-handl
         );
     });
 
+    /** @characterization */
     it('should hide the customer preview select without read access to customers', async () => {
         wrapper = await createWrapper(['country.editor', 'customer:read', 'salutation:read']);
         await flushPromises();

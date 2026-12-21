@@ -85,7 +85,7 @@ export default class ProductReviews extends ShopwareComponent {
     startLoading() {
         this.el.setAttribute('aria-busy', 'true');
 
-        const cards = Array.from(this.el.querySelectorAll('.sw-product-reviews__item'));
+        const cards = Array.from(this.el.querySelectorAll('.sw-product-review-item'));
 
         if (cards.length === 0) {
             ElementLoadingIndicatorUtil.create(this.el);
@@ -103,7 +103,7 @@ export default class ProductReviews extends ShopwareComponent {
             const ownClass = card.classList.contains('is--own') ? ' is--own' : '';
 
             card.style.height = `${card.getBoundingClientRect().height}px`;
-            card.className = `sw-product-reviews__item is--loading placeholder-glow${ownClass}`;
+            card.className = `sw-product-review-item is--loading placeholder-glow${ownClass}`;
             card.setAttribute('aria-hidden', 'true');
             card.innerHTML = this.getSkeletonTemplate();
         });
@@ -118,11 +118,11 @@ export default class ProductReviews extends ShopwareComponent {
 
     getSkeletonTemplate() {
         return `
-            <div class="sw-product-reviews__item-info">
+            <div class="sw-product-review-item__info">
                 <span class="placeholder col-3 col-md-2"></span>
                 <span class="placeholder col-3 col-md-2"></span>
             </div>
-            <div class="sw-product-reviews__item-title"><span class="placeholder col-6 col-md-4"></span></div>
+            <div class="sw-product-review-item__title"><span class="placeholder col-6 col-md-4"></span></div>
             <div><span class="placeholder col-12 mb-1"></span><span class="placeholder col-8"></span></div>
         `;
     }

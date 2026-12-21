@@ -92,12 +92,12 @@ class ReviewsComponentTest extends TestCase
         $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(five: 3, four: 1), $entities, total: 4, totalInCurrentLanguage: 4));
 
         static::assertStringContainsString('data-component="Sw:Product:Reviews"', $html);
-        static::assertSame(2, substr_count($html, 'class="sw-product-reviews__item"'));
+        static::assertSame(2, substr_count($html, 'class="sw-product-review-item"'));
         static::assertStringContainsString('Great product', $html);
         static::assertStringContainsString('Works as described', $html);
 
         // Summary and filters are their own elements now, not part of this one.
-        static::assertStringNotContainsString('sw-product-reviews__summary', $html);
+        static::assertStringNotContainsString('sw-product-review-summary', $html);
         static::assertStringNotContainsString('js-reviews-sort', $html);
     }
 
@@ -220,8 +220,8 @@ class ReviewsComponentTest extends TestCase
         $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(five: 1, four: 1, three: 1), $entities, total: 30, totalInCurrentLanguage: 30, customerReview: $own));
 
         // The own review comes on top of the two reviews of the page.
-        static::assertSame(1, substr_count($html, 'sw-product-reviews__item is--own'));
-        static::assertSame(2, substr_count($html, 'class="sw-product-reviews__item"'));
+        static::assertSame(1, substr_count($html, 'sw-product-review-item is--own'));
+        static::assertSame(2, substr_count($html, 'class="sw-product-review-item"'));
         static::assertLessThan(strpos($html, 'First of the page'), strpos($html, 'My own review'));
     }
 
@@ -238,8 +238,8 @@ class ReviewsComponentTest extends TestCase
 
         // Pinned to the top and left out of its natural place in the list.
         static::assertSame(1, substr_count($html, 'My own review'));
-        static::assertSame(1, substr_count($html, 'sw-product-reviews__item is--own'));
-        static::assertSame(2, substr_count($html, 'class="sw-product-reviews__item"'));
+        static::assertSame(1, substr_count($html, 'sw-product-review-item is--own'));
+        static::assertSame(2, substr_count($html, 'class="sw-product-review-item"'));
         static::assertLessThan(strpos($html, 'First of the page'), strpos($html, 'My own review'));
     }
 
@@ -249,7 +249,7 @@ class ReviewsComponentTest extends TestCase
 
         $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0, customerReview: $own));
 
-        static::assertSame(1, substr_count($html, 'sw-product-reviews__item is--own'));
+        static::assertSame(1, substr_count($html, 'sw-product-review-item is--own'));
         static::assertStringNotContainsString('sw-product-reviews__empty', $html);
     }
 
@@ -329,11 +329,11 @@ class ReviewsComponentTest extends TestCase
     {
         $html = $this->render('Sw:Product:ReviewSummary', $this->reviewResult($this->matrix(five: 3, four: 1), new ProductReviewCollection(), total: 4, totalInCurrentLanguage: 4));
 
-        static::assertStringContainsString('sw-product-reviews__summary', $html);
+        static::assertStringContainsString('sw-product-review-summary', $html);
         static::assertStringContainsString('sw-rating-stars', $html);
 
         // One breakdown row per rating point, always five, driven by the matrix.
-        static::assertSame(5, substr_count($html, 'class="sw-product-reviews__breakdown-row"'));
+        static::assertSame(5, substr_count($html, 'class="sw-product-review-summary__breakdown-row"'));
     }
 
     /**
@@ -357,7 +357,7 @@ class ReviewsComponentTest extends TestCase
 
         $html = $this->render('Sw:Product:ReviewSummary', $this->reviewResult($this->matrix(five: 1), new ProductReviewCollection(), total: 1, totalInCurrentLanguage: 1), $guest);
 
-        static::assertStringContainsString('sw-product-reviews__summary', $html);
+        static::assertStringContainsString('sw-product-review-summary', $html);
         static::assertStringNotContainsString('sw-product-reviews__login', $html);
     }
 

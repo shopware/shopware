@@ -156,8 +156,8 @@ describe('Sw:Product:Reviews', () => {
     it('shows one skeleton per review card while reloading and puts the cards back when the reload fails', async () => {
         const component = createReviews();
         component.el.innerHTML = `
-            <article class="sw-product-reviews__item is--own"><h5>First</h5></article>
-            <article class="sw-product-reviews__item"><h5>Second</h5></article>
+            <article class="sw-product-review-item is--own"><h5>First</h5></article>
+            <article class="sw-product-review-item"><h5>Second</h5></article>
         `;
         let failRequest;
         fetchReviews.mockReturnValue(new Promise((resolve, reject) => { failRequest = reject; }));
@@ -166,7 +166,7 @@ describe('Sw:Product:Reviews', () => {
         listener('ReviewForm:Submitted')({ productId: 'p1' });
         await vi.waitFor(() => expect(fetchReviews).toHaveBeenCalledOnce());
 
-        const cards = component.el.querySelectorAll('.sw-product-reviews__item');
+        const cards = component.el.querySelectorAll('.sw-product-review-item');
         expect(cards).toHaveLength(2);
         cards.forEach((card) => {
             expect(card.classList.contains('is--loading')).toBe(true);
@@ -181,7 +181,7 @@ describe('Sw:Product:Reviews', () => {
         failRequest(new Error('offline'));
 
         await vi.waitFor(() => expect(component.el.hasAttribute('aria-busy')).toBe(false));
-        expect(cards[0].className).toBe('sw-product-reviews__item is--own');
+        expect(cards[0].className).toBe('sw-product-review-item is--own');
         expect(cards[0].querySelector('h5').textContent).toBe('First');
         expect(cards[1].querySelector('.placeholder')).toBeNull();
 

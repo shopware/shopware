@@ -16,7 +16,7 @@
 {% set activePoints = requestPoints is iterable ? requestPoints : (requestPoints ? requestPoints|split('|') : []) %}
 
 {% set attributeDefaults = {
-    class: 'sw-product-reviews__filters',
+    class: 'sw-product-review-filters',
     'data-component': 'Sw:Product:ReviewFilters',
     'data-component-options': { productId: reviews ? reviews.productId : null }|json_encode,
 } %}
@@ -25,20 +25,20 @@
     <div {{ attributes.defaults(attributeDefaults) }}>
         {% block filter %}
             <twig:Sw:Filter:Item
-                class="sw-product-reviews__filter-item"
-                button:class="sw-product-reviews__filter-btn"
+                class="sw-product-review-filters__item"
+                button:class="sw-product-review-filters__btn"
                 icon="sliders-horizontal"
                 filterName="{{ 'listing.filterTitle'|trans|striptags }}"
             >
                 {# Sw:Filter:Item needs the "sw-filter" class to update its badge. #}
-                <div class="sw-product-reviews__filter sw-filter">
-                    <fieldset class="sw-product-reviews__filter-group">
-                        <legend class="sw-product-reviews__filter-title">{{ 'detail.reviewLanguageFilterTitle'|trans|sw_sanitize }}</legend>
+                <div class="sw-product-review-filters__panel sw-filter">
+                    <fieldset class="sw-product-review-filters__group">
+                        <legend class="sw-product-review-filters__title">{{ 'detail.reviewLanguageFilterTitle'|trans|sw_sanitize }}</legend>
 
-                        <div class="sw-product-reviews__filter-option">
+                        <div class="sw-product-review-filters__option">
                             <input
                                 type="checkbox"
-                                class="sw-product-reviews__filter-checkbox form-check-input js-reviews-language-toggle"
+                                class="sw-product-review-filters__checkbox form-check-input js-reviews-language-toggle"
                                 id="sw-reviews-foreign"
                                 name="language"
                                 value="filter-language"
@@ -46,7 +46,7 @@
                                 {% if foreignReviewCount is same as(0) and not app.request.get('language') %}disabled="disabled"{% endif %}
                             >
                             <label
-                                class="sw-product-reviews__filter-label form-check-label"
+                                class="sw-product-review-filters__label form-check-label"
                                 for="sw-reviews-foreign"
                             >
                                 {{ 'detail.reviewLanguageFilterOption'|trans|sw_sanitize }}
@@ -54,18 +54,18 @@
                         </div>
                     </fieldset>
 
-                    <fieldset class="sw-product-reviews__filter-group">
-                        <legend class="sw-product-reviews__filter-title">{{ 'detail.reviewRatingFilterTitle'|trans|sw_sanitize }}</legend>
+                    <fieldset class="sw-product-review-filters__group">
+                        <legend class="sw-product-review-filters__title">{{ 'detail.reviewRatingFilterTitle'|trans|sw_sanitize }}</legend>
 
-                        <ul class="sw-product-reviews__filter-list">
+                        <ul class="sw-product-review-filters__list">
                             {% for element in matrix.matrix %}
                                 {% set pointsId = 'sw-reviews-points-' ~ element.points %}
                                 {% set isActive = element.points in activePoints %}
 
-                                <li class="sw-product-reviews__filter-option">
+                                <li class="sw-product-review-filters__option">
                                     <input
                                         type="checkbox"
-                                        class="sw-product-reviews__filter-checkbox form-check-input js-reviews-points"
+                                        class="sw-product-review-filters__checkbox form-check-input js-reviews-points"
                                         id="{{ pointsId }}"
                                         name="points"
                                         value="{{ element.points }}"
@@ -73,16 +73,16 @@
                                         {% if element.count < 1 and not isActive %}disabled="disabled"{% endif %}
                                     >
                                     <label
-                                        class="sw-product-reviews__filter-label form-check-label"
+                                        class="sw-product-review-filters__label form-check-label"
                                         for="{{ pointsId }}"
                                     >
                                         <twig:Sw:Rating:Stars
-                                            class="sw-product-reviews__points-stars"
+                                            class="sw-product-review-filters__points-stars"
                                             :stars="element.points"
                                             :maxStars="matrix.maxPoints"
                                             altText="{{ 'detail.reviewRatingAltText'|trans({ '%points%': element.points, '%maxPoints%': matrix.maxPoints }) }}"
                                         />
-                                        <span class="sw-product-reviews__points-count">({{ element.count }})</span>
+                                        <span class="sw-product-review-filters__points-count">({{ element.count }})</span>
                                     </label>
                                 </li>
                             {% endfor %}
@@ -95,7 +95,7 @@
         {% block sort %}
             {% if reviews.total > 0 %}
                 <select
-                    class="sw-product-reviews__sort form-select js-reviews-sort"
+                    class="sw-product-review-filters__sort form-select js-reviews-sort"
                     name="sort"
                     id="sw-reviews-sort"
                     aria-label="{{ 'detail.reviewSortLabel'|trans|striptags }}"

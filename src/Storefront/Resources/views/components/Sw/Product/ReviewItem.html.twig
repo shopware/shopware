@@ -9,8 +9,8 @@
     sellerName = config('core.basicInformation.shopName'),
 %}
 
-{% set reviewCVA = cva({
-    base: 'sw-product-reviews__item',
+{% set reviewItemCVA = cva({
+    base: 'sw-product-review-item',
     variants: {
         isOwn: {
             true: 'is--own',
@@ -19,13 +19,13 @@
 }) %}
 
 {% set attributeDefaults = {
-    class: reviewCVA.apply({ isOwn }),
+    class: reviewItemCVA.apply({ isOwn }),
 } %}
 
 <article {{ attributes.defaults(attributeDefaults) }}>
     {% block info %}
-        <div class="sw-product-reviews__item-info">
-            <div class="sw-product-reviews__item-points">
+        <div class="sw-product-review-item__info">
+            <div class="sw-product-review-item__points">
                 <twig:Sw:Rating:Stars
                     :stars="review.points"
                     :maxStars="maxPoints"
@@ -35,7 +35,7 @@
             </div>
 
             <time
-                class="sw-product-reviews__item-date small"
+                class="sw-product-review-item__date small"
                 datetime="{{ review.createdAt|date('c') }}"
             >
                 {{ review.createdAt|format_date('long') }}
@@ -43,7 +43,7 @@
 
             {% if isOwn %}
                 <twig:Sw:Badge
-                    class="sw-product-reviews__item-badge"
+                    class="sw-product-review-item__badge"
                     variant="info"
                     :subtle="true"
                     :pill="true"
@@ -52,7 +52,7 @@
 
                 {% if not review.status %}
                     <twig:Sw:Badge
-                        class="sw-product-reviews__item-badge"
+                        class="sw-product-review-item__badge"
                         variant="warning"
                         :subtle="true"
                         :pill="true"
@@ -63,7 +63,7 @@
         </div>
 
         <h5
-            class="sw-product-reviews__item-title"
+            class="sw-product-review-item__title"
             {% if review.language %}lang="{{ review.language.translationCode.code }}"{% endif %}
         >
             {{ review.title }}
@@ -72,7 +72,7 @@
 
     {% block content %}
         <p
-            class="sw-product-reviews__item-content"
+            class="sw-product-review-item__content"
             {% if review.language %}lang="{{ review.language.translationCode.code }}"{% endif %}
         >
             {{ review.content|nl2br }}
@@ -81,15 +81,15 @@
 
     {% block comment %}
         {% if review.comment %}
-            <div class="sw-product-reviews__item-comment">
-                <p class="sw-product-reviews__item-comment-label small">
+            <div class="sw-product-review-item__comment">
+                <p class="sw-product-review-item__comment-label small">
                     {% if sellerName %}
                         {{ 'detail.reviewSellerReplyFromLabel'|trans({ '%name%': sellerName })|sw_sanitize }}
                     {% else %}
                         {{ 'detail.reviewSellerReplyLabel'|trans|sw_sanitize }}
                     {% endif %}
                 </p>
-                <p class="sw-product-reviews__item-comment-text">
+                <p class="sw-product-review-item__comment-text">
                     {{ review.comment|nl2br }}
                 </p>
             </div>

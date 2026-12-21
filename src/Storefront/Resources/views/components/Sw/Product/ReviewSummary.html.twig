@@ -11,23 +11,23 @@
 {% set avgRating = totalReviewCount > 0 ? matrix.averageRating|round(2, 'common') : 0 %}
 
 {% set attributeDefaults = {
-    class: 'sw-product-reviews__summary',
+    class: 'sw-product-review-summary',
 } %}
 
 {% if totalReviewCount > 0 %}
     <aside {{ attributes.defaults(attributeDefaults) }}>
         {% block rating %}
-            <div class="sw-product-reviews__summary-rating">
+            <div class="sw-product-review-summary__rating">
                 {# Hidden from screen readers: Sw:Rating:Stars already reads the rating. #}
                 <p
-                    class="sw-product-reviews__summary-rating-value"
+                    class="sw-product-review-summary__rating-value"
                     aria-hidden="true"
                 >
                     {{ avgRating }}
                 </p>
 
                 <twig:Sw:Rating:Stars
-                    class="sw-product-reviews__summary-stars"
+                    class="sw-product-review-summary__stars"
                     :stars="avgRating"
                     :maxStars="matrix.maxPoints"
                     :allowHalf="true"
@@ -35,26 +35,26 @@
                     size="sm"
                 />
 
-                <p class="sw-product-reviews__summary-count small">
+                <p class="sw-product-review-summary__count small">
                     {{ totalReviewCount }} {{ 'detail.reviewCountAfter'|trans({ '%count%': totalReviewCount })|sw_sanitize }}
                 </p>
             </div>
         {% endblock %}
 
         {% block breakdown %}
-            <ul class="sw-product-reviews__breakdown">
+            <ul class="sw-product-review-summary__breakdown">
                 {% for element in matrix.matrix %}
-                    <li class="sw-product-reviews__breakdown-row">
-                        <span class="sw-product-reviews__breakdown-label small">
+                    <li class="sw-product-review-summary__breakdown-row">
+                        <span class="sw-product-review-summary__breakdown-label small">
                             {{ element.points }}
                             <twig:Sw:Icon
                                 name="star"
                                 pack="solid"
-                                class="sw-product-reviews__breakdown-star"
+                                class="sw-product-review-summary__breakdown-star"
                             />
                         </span>
                         <span
-                            class="sw-product-reviews__breakdown-bar progress"
+                            class="sw-product-review-summary__breakdown-bar progress"
                             role="progressbar"
                             aria-valuenow="{{ element.percent|round }}"
                             aria-valuemin="0"
@@ -62,11 +62,11 @@
                             aria-label="{{ "detail.review#{element.points}PointRatingText"|trans|striptags }}"
                         >
                             <span
-                                class="sw-product-reviews__breakdown-fill progress-bar"
+                                class="sw-product-review-summary__breakdown-fill progress-bar"
                                 style="width: {{ element.percent }}%;"
                             ></span>
                         </span>
-                        <span class="sw-product-reviews__breakdown-count small">({{ element.count }})</span>
+                        <span class="sw-product-review-summary__breakdown-count small">({{ element.count }})</span>
                     </li>
                 {% endfor %}
             </ul>

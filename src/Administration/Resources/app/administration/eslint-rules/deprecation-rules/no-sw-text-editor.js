@@ -63,7 +63,7 @@ function convertTextEditor(sourceCode, element) {
     }
 
     if (element.children.some((child) => child.type !== 'VText' || child.value.trim() !== '')) {
-        fail('content inside the tag, like the label slot');
+        fail('content inside the tag');
     }
 
     element.startTag.attributes.forEach((attribute) => {
@@ -173,7 +173,7 @@ function migrateTag(context, element, todo) {
     });
 
     if (result.dropped.length > 0) {
-        todo(element, `Converted from ${OLD_NAME}. ${NEW_NAME} has no replacement for ${result.dropped.join(', ')}, so the codemod removed them.`, 'template');
+        todo(element, `Converted from ${OLD_NAME}. Removed ${result.dropped.join(', ')}: ${NEW_NAME} has no replacement.`, 'template');
     }
 }
 

@@ -14,7 +14,7 @@ const CONVERTED = 'sw-text-editor is removed. Use mt-text-editor instead.';
 const scriptTodo = (message) => `// TODO Codemod(6.8, sw-text-editor): ${message}`;
 const twigTodo = (message) => `{# TODO Codemod(6.8, sw-text-editor): ${message} #}`;
 const manual = (reason) => `${EDITOR} Not converted automatically because of ${reason}.`;
-const droppedNote = (names) => `Converted from sw-text-editor. mt-text-editor has no replacement for ${names}, so the codemod removed them.`;
+const droppedNote = (names) => `Converted from sw-text-editor. Removed ${names}: mt-text-editor has no replacement.`;
 const template = (...lines) => ['<template>', ...lines, '</template>'].join('\n');
 
 /**
@@ -44,7 +44,7 @@ const UNCONVERTIBLE = [
     ['the required attribute', '<sw-text-editor v-model:value="text" required />'],
     ['the v-tooltip directive', '<sw-text-editor v-model:value="text" v-tooltip="tooltip" />'],
     ['more than one value binding', '<sw-text-editor v-model:value="text" :value="fallback" />'],
-    ['content inside the tag, like the label slot', '<sw-text-editor v-model:value="text"><template #label>Text</template></sw-text-editor>'],
+    ['content inside the tag', '<sw-text-editor v-model:value="text"><template #label>Text</template></sw-text-editor>'],
     ['Twig syntax in the tag', '<sw-text-editor v-model:value="text" {% if editable %}disabled{% endif %} />'],
 ];
 

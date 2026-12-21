@@ -67,7 +67,7 @@ const CASES: TemplateCodemodCase[] = [
             'extension/sw-product-basic-form/sw-product-basic-form.html.twig': [
                 '<mt-text-editor',
                 'v-model="product.customFields.acme_short_description"',
-                'mt-text-editor has no replacement for sanitize-input',
+                'Removed sanitize-input: mt-text-editor has no replacement.',
             ],
         },
         manual: ['extension/sw-product-basic-form/sw-product-basic-form.html.twig:11'],

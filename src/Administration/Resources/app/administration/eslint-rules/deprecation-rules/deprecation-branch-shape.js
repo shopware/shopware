@@ -9,9 +9,15 @@
 
 const { createJiti } = require('jiti');
 const { featureCheckOf, majorVersionOf, conditionOf, majorTruth } = require('./utils/flag-conditions');
+const {
+    deprecatedVersions,
+    leadingMarkerVersions,
+    memberMarkerVersions,
+    scriptMarkerAnchor,
+} = require('./utils/script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
-const { parseMarkers, parseTemplateMarkers } = createJiti(__filename)('./utils/api-markers.ts');
+const { parseTemplateMarkers } = createJiti(__filename)('./utils/api-markers.ts');
 
 /** The directives that render or show an element on a condition of their own. */
 const BRANCH_DIRECTIVES = new Set([
@@ -29,9 +35,6 @@ const ELSE_IF_DIRECTIVE = 'else-if';
 const INTERPOLATION = /\{\{([\s\S]*?)\}\}/g;
 const INTERPOLATED_CHECK = /(?<![\w$])\$?feature\??\.isActive(?:\?\.)?\(\s*(['"`])([^'"`]+)\1\s*\)/i;
 
-/** Statements and members a marker of a ternary goes above, the innermost one around the ternary. */
-const MARKER_HOLDER = /Statement$|Declaration$|^Property$|^PropertyDefinition$/;
-
 /**
  * How the condition around a major flag check is used.
  * `branch`: an `if`, a ternary, a short-circuit statement, `v-if` or `v-show` decides on it.
@@ -43,13 +46,6 @@ const USAGE = {
     elseIfLink: 'elseIfLink',
     value: 'value',
 };
-
-/**
- * Whether `node` is a function, where a ternary in an expression body has no statement to carry its marker.
- */
-function isFunction(node) {
-    return ['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node.type);
-}
 
 /**
  * The name of the directive whose expression `container` is, like `if` for `v-if`; `null` for an interpolation,
@@ -93,61 +89,6 @@ function usageOf(condition) {
     }
 
     return USAGE.value;
-}
-
-/**
- * The node of a script the marker of a branch goes above: the `if` or the short-circuit statement itself, and for a
- * ternary the innermost statement or member around it. A ternary in an arrow body carries the marker itself.
- */
-function scriptMarkerAnchor(condition) {
-    const { parent } = condition;
-
-    if (parent.type !== 'ConditionalExpression') {
-        return parent;
-    }
-
-    for (let current = parent.parent; current; current = current.parent) {
-        if (isFunction(current)) {
-            return parent;
-        }
-
-        if (MARKER_HOLDER.test(current.type)) {
-            return current;
-        }
-    }
-
-    return parent;
-}
-
-/**
- * The function the script node runs in, `null` at the top level of the file.
- */
-function enclosingFunction(node) {
-    for (let current = node.parent; current; current = current.parent) {
-        if (isFunction(current)) {
-            return current;
-        }
-    }
-
-    return null;
-}
-
-/**
- * The declaration whose doc comment describes `fn`: the member of an object or class it is the value of, the
- * function declaration itself, or the variable it initialises. `null` for a callback or another inline function.
- */
-function memberOf(fn) {
-    const { parent } = fn;
-
-    if (fn.type === 'FunctionDeclaration') {
-        return fn;
-    }
-
-    if (['Property', 'MethodDefinition', 'PropertyDefinition'].includes(parent.type) && parent.value === fn) {
-        return parent;
-    }
-
-    return parent.type === 'VariableDeclarator' && parent.init === fn ? parent.parent : null;
 }
 
 /**
@@ -199,17 +140,6 @@ function commentRunStart(text, offset) {
     }
 }
 
-/**
- * The versions of the well-formed `@deprecated tag:` markers among `matches`. `valid-api-markers` reports the
- * malformed ones.
- */
-function deprecatedVersions(matches) {
-    return matches
-        .map((match) => match.marker)
-        .filter((marker) => marker?.tag === 'deprecated')
-        .map((marker) => marker.version);
-}
-
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
     meta: {
@@ -251,17 +181,6 @@ module.exports = {
         const checkedConditions = new Set();
 
         /**
-         * The `@deprecated tag:` versions of the comments directly above a script node, or above the export of it.
-         */
-        function leadingMarkerVersions(node) {
-            const commented = node.parent?.type.startsWith('Export') ? node.parent : node;
-
-            return sourceCode
-                .getCommentsBefore(commented)
-                .flatMap((comment) => deprecatedVersions(parseMarkers(comment.value)));
-        }
-
-        /**
          * The `@deprecated tag:` versions that mark the branch at `anchor`: the comments directly above it, or else
          * the doc comment of the member the branch runs in, which the major deletes as a whole.
          */
@@ -272,16 +191,9 @@ module.exports = {
                 return deprecatedVersions(parseTemplateMarkers(sourceCode.text.slice(start, anchor.range[0])));
             }
 
-            const own = leadingMarkerVersions(anchor);
+            const own = leadingMarkerVersions(sourceCode, anchor);
 
-            if (own.length > 0) {
-                return own;
-            }
-
-            const fn = enclosingFunction(anchor);
-            const member = fn ? memberOf(fn) : null;
-
-            return member ? leadingMarkerVersions(member) : [];
+            return own.length > 0 ? own : memberMarkerVersions(sourceCode, anchor);
         }
 
         /**

@@ -130,6 +130,11 @@ new RuleTester({
             options,
             code: "export type Order = EntitySchema.Entity<'order'>;",
         },
+        {
+            name: 'an interface that augments a global type',
+            options,
+            code: 'declare global {\n    interface Window {\n        sweep: string;\n    }\n}\n\nexport const a = 1;\n',
+        },
     ],
     invalid: [
         {

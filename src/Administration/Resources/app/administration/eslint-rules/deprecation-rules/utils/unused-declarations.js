@@ -3,8 +3,8 @@
  *
  * Finds the declarations of a script that scope analysis proves unused and that go without changing what the script
  * does: imports, `const` or `let` with an initialiser that has no side effects, also the names a destructuring takes,
- * function declarations, type aliases and interfaces. Exports and declarations an `eslint-disable` comment keeps are
- * never unused here.
+ * function declarations, type aliases and interfaces. Exports, declarations an `eslint-disable` comment keeps and
+ * declarations in a `declare global` or `declare module` block are never unused here.
  */
 
 const { unwrap } = require('./flag-conditions');
@@ -81,6 +81,20 @@ function disablesFileWide(sourceCode) {
     return sourceCode
         .getAllComments()
         .some((comment) => /^\s*eslint-disable\s/.test(comment.value) && UNUSED_RULE.test(comment.value));
+}
+
+/**
+ * Whether `statement` stands in a `declare global { … }` or `declare module '…' { … }` block, where it declares a type
+ * for other files too.
+ */
+function isInModuleBlock(statement) {
+    for (let current = statement.parent; current; current = current.parent) {
+        if (current.type === 'TSModuleBlock') {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -257,7 +271,7 @@ function unusedDeclarations(sourceCode) {
                 }));
             }),
         ...statements,
-    ].filter(({ statement }) => !isKeptOnPurpose(sourceCode, statement));
+    ].filter(({ statement }) => !isKeptOnPurpose(sourceCode, statement) && !isInModuleBlock(statement));
 }
 
 module.exports = {

@@ -965,6 +965,28 @@ export default [
             'sw-deprecation-rules/silence-callback-shape': 'error',
         },
     },
+    // Flag branches the major removes mechanically, see
+    // coding-guidelines/administration/feature-flags-and-deprecations.md
+    {
+        files: [
+            'src/**/*.js',
+            'src/**/*.ts',
+            'src/**/*.html.twig',
+        ],
+        ignores: [
+            'src/**/*.spec.js',
+            'src/**/*.spec.ts',
+            'src/**/*.spec/**',
+            // Feature infrastructure that checks the flag it is given
+            'src/app/service/feature.service.ts',
+            'src/core/factory/module.factory.ts',
+            'src/app/decorator/condition-type-data-provider.decorator.ts',
+            'src/app/component/utils/sw-dismissible-notices/index.ts',
+        ],
+        rules: {
+            'sw-deprecation-rules/deprecation-branch-shape': 'error',
+        },
+    },
 
     // Source files only, tests may cast mocks and swallow errors
     {

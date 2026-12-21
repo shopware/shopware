@@ -18,6 +18,7 @@ module.exports = {
         'no-manual-deprecation-notices': require('./no-manual-deprecation-notices'),
         'require-deprecation-guard': require('./require-deprecation-guard'),
         'silence-callback-shape': require('./silence-callback-shape'),
+        'deprecation-branch-shape': require('./deprecation-branch-shape'),
         'valid-api-markers': require('./valid-api-markers'),
         // The check of `admin:check-extensions --target`, switched on by the extension preset.
         'no-removed-public-api': require('./no-removed-public-api'),
@@ -38,7 +39,7 @@ module.exports = {
         'no-module-snippets-property': require('./no-module-snippets-property'),
         'no-removed-image-assets': require('./no-removed-image-assets'),
         'no-removed-snippet-keys': require('./no-removed-snippet-keys'),
-        // Comment-only codemods built with upgrade-helpers/create-todo-rule.js.
+        // Comment-only codemods, built with the rule factory in upgrade-helpers/.
         'no-removed-service-methods': require('./no-removed-service-methods'),
         'no-private-composition-api': require('./no-private-composition-api'),
         'no-vuex-state': require('./no-vuex-state'),

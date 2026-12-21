@@ -51,6 +51,14 @@ class ShopwareContextPromptTest extends TestCase
         }
     }
 
+    public function testWorkflowsNameTheStateTransitionToolInsteadOfTheDeprecatedOne(): void
+    {
+        $content = (new ShopwareContextPrompt())()[0]['content'];
+
+        static::assertSame(1, substr_count($content, '`shopware-order-state`'), 'only the deprecation note may name the deprecated tool');
+        static::assertStringContainsString('3. `shopware-state-transition` with entity `order`', $content);
+    }
+
     public function testHandshakeRequestKeepsTheToolsetSessionGuidance(): void
     {
         $requestStack = new RequestStack();

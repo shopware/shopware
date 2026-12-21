@@ -23,6 +23,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\CloneBehavior;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Profiling\Profiler;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -115,7 +116,7 @@ class EntityRepository
 
         $affected = $this->versionManager->update($this->definition, $data, WriteContext::createFromContext($context));
         $event = EntityWrittenContainerEvent::createWithWrittenEvents($affected, $context, []);
-        $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($event), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
+        $this->dispatchWritten($event, $context);
 
         return $event;
     }
@@ -129,7 +130,7 @@ class EntityRepository
 
         $affected = $this->versionManager->upsert($this->definition, $data, WriteContext::createFromContext($context));
         $event = EntityWrittenContainerEvent::createWithWrittenEvents($affected, $context, []);
-        $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($event), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
+        $this->dispatchWritten($event, $context);
 
         return $event;
     }
@@ -143,7 +144,7 @@ class EntityRepository
 
         $affected = $this->versionManager->insert($this->definition, $data, WriteContext::createFromContext($context));
         $event = EntityWrittenContainerEvent::createWithWrittenEvents($affected, $context, []);
-        $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($event), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
+        $this->dispatchWritten($event, $context);
 
         return $event;
     }
@@ -166,7 +167,7 @@ class EntityRepository
             }
         }
 
-        $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($event), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
+        $this->dispatchWritten($event, $context);
 
         return $event;
     }
@@ -211,9 +212,22 @@ class EntityRepository
         );
 
         $event = EntityWrittenContainerEvent::createWithWrittenEvents($affected, $context, [], true);
-        $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($event), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
+        $this->dispatchWritten($event, $context);
 
         return $event;
+    }
+
+    /**
+     * Announces a write to the listeners. A dry-run is rolled back, so nothing was written that listeners
+     * could react to: cache invalidation, indexing, search cluster updates and plugin listeners must not run.
+     */
+    private function dispatchWritten(EntityWrittenContainerEvent $event, Context $context): void
+    {
+        if (DryRunScope::appliesTo($context)) {
+            return;
+        }
+
+        $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($event), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
     }
 
     /**

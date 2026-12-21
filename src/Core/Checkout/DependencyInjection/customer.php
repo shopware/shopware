@@ -67,6 +67,7 @@ use Shopware\Core\Checkout\Customer\Service\DoubleOptInService;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
 use Shopware\Core\Checkout\Customer\Service\ProductReviewCountService;
 use Shopware\Core\Checkout\Customer\Subscriber\AddressHashSubscriber;
+use Shopware\Core\Checkout\Customer\Subscriber\AdminAddressZipCodeSubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerAddressSubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerBeforeDeleteSubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerChangePasswordSubscriber;
@@ -266,6 +267,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(WriteOutcome::class),
             service(RowLoader::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(AdminAddressZipCodeSubscriber::class)
+        ->args([
+            service(WriteOutcome::class),
+            service('validator'),
         ])
         ->tag('kernel.event_subscriber');
 

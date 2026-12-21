@@ -237,6 +237,40 @@ class EnvironmentHelperTest extends TestCase
 
         EnvironmentHelper::addTransformer(self::class);
     }
+
+    public function testHasTransformersReflectsRegisteredState(): void
+    {
+        static::assertFalse(EnvironmentHelper::hasTransformers());
+
+        EnvironmentHelper::addTransformer(AppendBarTransformer::class, 0);
+        static::assertTrue(EnvironmentHelper::hasTransformers());
+
+        EnvironmentHelper::removeTransformer(AppendBarTransformer::class, 0);
+        static::assertFalse(EnvironmentHelper::hasTransformers());
+
+        EnvironmentHelper::addTransformer(AppendBarTransformer::class, 0);
+        EnvironmentHelper::addTransformer(AppendFooTransformer::class, 1);
+        EnvironmentHelper::removeTransformer(AppendBarTransformer::class, 0);
+        static::assertTrue(EnvironmentHelper::hasTransformers());
+
+        EnvironmentHelper::removeAllTransformers();
+        static::assertFalse(EnvironmentHelper::hasTransformers());
+    }
+
+    public function testGetVariableHandlesNullAndFalseServerValuesWithoutTransformers(): void
+    {
+        $_SERVER['SW_TEST_VAR'] = null;
+        $_ENV['SW_TEST_VAR'] = 'from_env';
+        static::assertSame('from_env', EnvironmentHelper::getVariable('SW_TEST_VAR', 'fallback'));
+
+        $_SERVER['SW_TEST_VAR'] = false;
+        $_ENV['SW_TEST_VAR'] = 'from_env';
+        static::assertFalse(EnvironmentHelper::getVariable('SW_TEST_VAR', 'fallback'));
+
+        $_SERVER['SW_TEST_VAR'] = null;
+        unset($_ENV['SW_TEST_VAR']);
+        static::assertSame('fallback', EnvironmentHelper::getVariable('SW_TEST_VAR', 'fallback'));
+    }
 }
 
 /**

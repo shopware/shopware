@@ -120,7 +120,7 @@ elasticsearch:
                     ignore_keywords: true
                 sw_short_part_keyword_marker:
                     type: keyword_marker
-                    keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*'
+                    keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*|[0-9](?:[/.,][0-9])+["''“”‘’″]+'
                 sw_length_min:
                     type: length
                     min: 2
@@ -256,7 +256,7 @@ elasticsearch:
                 ignore_keywords: true
             sw_short_part_keyword_marker:
                 type: keyword_marker
-                keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*'
+                keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*|[0-9](?:[/.,][0-9])+["''“”‘’″]+'
             sw_length_min:
                 type: length
                 min: 2

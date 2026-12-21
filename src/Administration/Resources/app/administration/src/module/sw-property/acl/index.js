@@ -30,7 +30,27 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'property_group_option:create',
                 'property_group:update',
                 'media:create',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'tag:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'product_media:read',
                 'product:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'category:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'product_manufacturer:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'mail_template_media:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'mail_template:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'document_base_config:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'user:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'payment_method:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
+                'shipping_method:read',
             ],
             dependencies: ['property.viewer'],
         },

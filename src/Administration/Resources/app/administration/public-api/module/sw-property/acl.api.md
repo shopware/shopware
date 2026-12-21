@@ -18,12 +18,22 @@ privileges
     privilege  property_group:delete
   property.editor  category=permissions  parent=catalogues
     dependency  property.viewer
+    privilege  category:read  [deprecated tag:v6.8.0]
+    privilege  document_base_config:read  [deprecated tag:v6.8.0]
+    privilege  mail_template:read  [deprecated tag:v6.8.0]
+    privilege  mail_template_media:read  [deprecated tag:v6.8.0]
     privilege  media:create
+    privilege  payment_method:read  [deprecated tag:v6.8.0]
     privilege  product:read
+    privilege  product_manufacturer:read  [deprecated tag:v6.8.0]
+    privilege  product_media:read  [deprecated tag:v6.8.0]
     privilege  property_group:update
     privilege  property_group_option:create
     privilege  property_group_option:delete
     privilege  property_group_option:update
+    privilege  shipping_method:read  [deprecated tag:v6.8.0]
+    privilege  tag:read  [deprecated tag:v6.8.0]
+    privilege  user:read  [deprecated tag:v6.8.0]
   property.viewer  category=permissions  parent=catalogues
     privilege  custom_field:read
     privilege  custom_field_set:read

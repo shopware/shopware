@@ -1418,15 +1418,14 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
-### Product and property roles no longer carry leftover media usage reads
+### Media usage reads of product viewers and property editors are deprecated
 
-The `product.viewer` permission no longer grants reads on email templates, email template media, document configurations, users, payment methods and shipping methods.
-The `property.editor` permission no longer grants reads on tags, product media, categories, manufacturers and the same six areas.
+The reads that `product.viewer` grants on email templates, email template media, document configurations, users, payment methods and shipping methods are deprecated and will be removed in 6.8.
+The same applies to the reads that `property.editor` grants on tags, product media, categories, manufacturers and the same six areas.
 These reads were added to show where media is used, and no product or property screen needs them.
-`property.editor` keeps `product:read` unchanged.
-Stored roles keep their privileges until an admin saves the role again.
-Extensions that rely on these reads through the product or property roles must request them in their own privilege mapping.
-### Media viewers no longer read other areas to show where media is used
+`property.editor` keeps `product:read`.
+Extensions that rely on these reads through the product or property roles should request them in their own privilege mapping.
+
 ### Reads of media viewers on other areas are deprecated
 
 The reads that `media.viewer` grants on products and their documents, categories, manufacturers, email templates, documents, users, payment methods, shipping methods and layouts (`cms_page`, `cms_section`, `cms_block`) are deprecated and will be removed in 6.8.

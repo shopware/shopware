@@ -518,23 +518,48 @@ export default {
                 return;
             }
 
-            Shopware.Store.get('shopwareApps').selectedIds = [this.categoryId];
+            const categoryId = this.categoryId;
+            Shopware.Store.get('shopwareApps').selectedIds = [categoryId];
             Shopware.Store.get('swCategoryDetail')
                 .loadActiveCategory({
                     repository: this.categoryRepository,
                     apiContext: Shopware.Context.api,
-                    id: this.categoryId,
+                    id: categoryId,
                     criteria: this.categoryCriteria,
                 })
                 .then(() => {
+                    if (!this.category) {
+                        if (categoryId === this.categoryId) {
+                            this.onCategoryNotFound();
+                        }
+
+                        return Promise.resolve();
+                    }
+
                     this.cmsPageState.resetCmsPageState();
-                    return Promise.resolve();
+                    return this.getAssignedCmsPage().then(this.loadCustomFieldSet);
                 })
-                .then(this.getAssignedCmsPage)
-                .then(this.loadCustomFieldSet)
-                .then(() => {
+                .catch(() => {
+                    this.createNotificationError({
+                        message: this.$t('global.notification.notificationLoadingDataErrorMessage'),
+                    });
+                })
+                .finally(() => {
                     this.isLoading = false;
                 });
+        },
+
+        /**
+         * Tells the merchant that the opened category does not exist anymore and opens the category listing.
+         *
+         * @private
+         */
+        onCategoryNotFound() {
+            this.createNotificationError({
+                message: this.$t('sw-category.general.messageCategoryNotFound'),
+            });
+
+            this.resetCategory();
         },
 
         loadCustomFieldSet() {

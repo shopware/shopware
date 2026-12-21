@@ -150,16 +150,18 @@ it.deprecated('v6.8.0.0')('renders the old markup', async () => {
 ```
 
 The major deletes every `it.deprecated(<major>)` test by the marker directly above it, or above a `describe()` around it.
+A marker in the file header, next to `@sw-package`, marks every test of the spec.
 
 `sw-deprecation-rules/deprecated-test-shape` checks that
 
 - an `it.deprecated(<major>)` test has a marker of that major;
-- a test that still runs after a major neither uses a deprecated member that this major removes from the code its spec tests, nor mounts that code when it is a deprecated component;
+- a test that still runs after a major neither uses a deprecated member that this major removes from the code its spec tests, nor mounts that code when it is a deprecated component, also not in a `beforeEach()` or `beforeAll()` around it;
 - an `it.deprecated(<major>)` test that reads a deprecated member asserts its deprecation with `toHaveTriggered()`, unless the spec allows it with `allowDeprecation()`;
 - no test decides a major flag by hand, with a local `feature` or `$feature` fake, `global.activeFeatureFlags = […]`, a replaced or mocked `Feature.isActive`, `Feature.init()`, or an `if (Feature.isActive('v6.8.0.0'))` in the test.
 
 Named flags like `DOCUMENT_GENERATION_REWORK` are no major flags, so a test may still set them by hand.
-The code a spec tests is the code in its directory that it is named after, like `document.api.service.js` for `document.api.service.spec.js`, or else the `index` file of that directory.
+A fake that answers every flag but a named one, like `(flag) => flag !== 'DOCUMENT_GENERATION_REWORK'`, still turns on the major flags.
+The code a spec tests is the code in its directory that it is named after, like `document.api.service.js` for `document.api.service.spec.js`, or else the component whose `index` file sits in that directory.
 
 ## Deprecations
 
@@ -193,6 +195,10 @@ beforeEach(() => {
 - the argument is a string or RegExp literal, or a `const` of one in the same file;
 - it matches a message that a guard or a `deprecated` option in `src/` reports;
 - every message it matches is reported from the directory of the spec, or for a split spec in `<name>.spec/`, from the directory that holds that folder.
+
+Lint reads each message from the source, with a placeholder for every part that only the runtime fills in, like a value in a template literal, or the version, comment and `Used in:` path of a `deprecated` option.
+A string can be any part of the runtime message that covers some text outside of the placeholders, like its whole first line.
+A RegExp is tested on the message with the literal text `${…}` for each placeholder.
 
 A spec that runs into a deprecation of other code asserts it with `toHaveTriggered()`, or that code guards its use, see [Using deprecated APIs](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md#using-deprecated-apis).
 Where neither fits, like in a spec that mounts every condition type, a disable comment says why in at least 20 characters:

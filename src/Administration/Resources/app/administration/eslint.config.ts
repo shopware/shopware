@@ -952,21 +952,6 @@ export default [
                 'error',
                 { statementMarkers: true, asyncGuardHop: true },
             ],
-        },
-    },
-    {
-        files: [
-            'src/**/*.js',
-            'src/**/*.ts',
-        ],
-        ignores: [
-            'src/**/*.spec.js',
-            'src/**/*.spec.ts',
-            'src/**/*.spec/**',
-            // Forwards the major flag of the `deprecated…` computeds that call it
-            'src/core/helper/read-deprecated-computed.helper.ts',
-        ],
-        rules: {
             'sw-deprecation-rules/silence-callback-shape': 'error',
         },
     },

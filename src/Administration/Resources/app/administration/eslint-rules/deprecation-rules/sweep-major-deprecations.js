@@ -18,7 +18,7 @@ const {
     directiveMajorTruth,
 } = require('./utils/flag-conditions');
 const { USAGE, usageOf, interpolatedMajorChecks } = require('./utils/flag-branches');
-const { commentMarkerVersions, leadingMarkerVersions, scriptMarkerAnchor } = require('./utils/script-markers');
+const { commentMarkerVersions, leadingMarkerVersions, scriptMarkerAnchors } = require('./utils/script-markers');
 const { templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
 const { jestTestOf, isTestFile, isSpecFile, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
 const { staticName } = require('./utils/script-scopes');
@@ -419,8 +419,10 @@ module.exports = {
             if (parent.type === 'ConditionalExpression') {
                 const side = value ? parent.consequent : parent.alternate;
                 const replacement = { range: parent.range, text: ternarySideText(text, parent, side) };
+                const anchor = scriptMarkerAnchors(condition).find((node) => scriptMarkersAbove(node).length > 0);
+                const markers = anchor ? removeScriptMarkers(anchor) : [];
 
-                plan(scriptPlans, report, [replacement, ...removeScriptMarkers(scriptMarkerAnchor(condition))]);
+                plan(scriptPlans, report, [replacement, ...markers]);
 
                 return;
             }

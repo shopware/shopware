@@ -166,6 +166,20 @@ describe('restrict-allow-deprecation', () => {
                 ...allowing('\'The prop "legacy" of the component\'', path.join(root, 'src/app/sw-field/sw-field.spec.js')),
             },
             {
+                name: 'the first line of a component message, as the runtime reports it',
+                ...allowing(
+                    '\'The component "sw-old-card" is deprecated and will be removed in Shopware 6.8.\'',
+                    oldCardSpec,
+                ),
+            },
+            {
+                name: 'a RegExp of the first line of a prop message, up to its version',
+                ...allowing(
+                    String.raw`/^The prop "legacy" of the component "sw-field" is deprecated and will be removed in Shopware /`,
+                    path.join(root, 'src/app/sw-field/sw-field.spec.js'),
+                ),
+            },
+            {
                 name: 'a RegExp literal',
                 ...allowing(
                     String.raw`/^orderService\.\w+\(\) is deprecated/`,
@@ -192,6 +206,11 @@ describe('restrict-allow-deprecation', () => {
                 name: 'an exception with a reason of 20 characters or more',
                 filename: path.join(root, 'src/app/sw-card-list.spec.js'),
                 code: `${DISABLE} mounts every card, including the deprecated ones\nallowDeprecation('The component "sw-old-card" is deprecated');`,
+            },
+            {
+                name: 'a short reason on an eslint-disable-line, which also hides the report on its own line',
+                filename: hostSpec,
+                code: 'allowDeprecation(\'The component "sw-old-card" is deprecated\'); // eslint-disable-line rule-to-test/restrict-allow-deprecation -- legacy',
             },
             {
                 name: 'a const with a type in a TypeScript spec',
@@ -252,6 +271,11 @@ describe('restrict-allow-deprecation', () => {
                 name: 'text that no message contains',
                 ...allowing("'sw-host.onNewSave() is deprecated'"),
                 errors: [{ messageId: 'unknown', data: { expected: "'sw-host.onNewSave() is deprecated'" } }],
+            },
+            {
+                name: 'text that goes on after the subject of a component message in other words than the runtime',
+                ...allowing('\'The component "sw-old-card" is deprecated. Use\'', oldCardSpec),
+                errors: [{ messageId: 'unknown' }],
             },
             {
                 name: 'text that only a placeholder could hold',

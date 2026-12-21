@@ -3,8 +3,8 @@
  */
 
 const { createJiti } = require('jiti');
-const { featureCheckOf, majorVersionOf, conditionOf, removingMajors } = require('./utils/flag-conditions');
-const { memberMarkerVersions, scriptMarkerAnchor } = require('./utils/script-markers');
+const { featureCheckOf, majorVersionOf, conditionOf, statementsOf, removingMajors } = require('./utils/flag-conditions');
+const { enclosingMemberMarkerVersions } = require('./utils/script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
 const { parseMarkers } = createJiti(__filename)('./utils/api-markers.ts');
@@ -22,14 +22,6 @@ const HOP_LINES = [
 
 /** A statement in the body of a function, or in a block or a `case` inside it. It also matches the test of a `case`. */
 const STATEMENT_IN_FUNCTION = ':function :matches(BlockStatement, SwitchCase) > *';
-
-/** Nodes whose statements run one after the other, so each statement among them can carry a marker of its own. */
-const STATEMENT_LISTS = new Set([
-    'BlockStatement',
-    'SwitchCase',
-    'StaticBlock',
-    'Program',
-]);
 
 const DECLARATIONS = [
     'Property',
@@ -154,22 +146,6 @@ function startsWithGuard(statement) {
 }
 
 /**
- * The name of the member or function `fn` is, like `save` for the method `async save() {}`. `''` for a function
- * without a name of its own, like the one `debounce()` wraps.
- */
-function functionName(fn) {
-    const { parent } = fn;
-    const isMemberValue =
-        ['Property', 'MethodDefinition', 'PropertyDefinition'].includes(parent.type) && parent.value === fn;
-
-    if (isMemberValue) {
-        return keyName(parent.key);
-    }
-
-    return keyName(fn.id ?? (parent.type === 'VariableDeclarator' ? parent.id : null));
-}
-
-/**
  * Whether `statement` is `await Promise.resolve();`, which ends a caller's `Feature.silence()` before the rest of an
  * async function runs.
  */
@@ -189,7 +165,7 @@ function isHop(statement) {
  */
 function statementOf(node) {
     for (let current = node; current.parent; current = current.parent) {
-        if (STATEMENT_LISTS.has(current.parent.type)) {
+        if (statementsOf(current.parent).includes(current)) {
             return current;
         }
 
@@ -479,7 +455,7 @@ module.exports = {
             missingPropOption:
                 `The deprecated prop "{{name}}" needs a "${OPTION_SNIPPET}" option, ` +
                 'so the deprecation plugin triggers it when a parent passes it.',
-            statementMarkerWithoutGuard:
+            statementMarkerRemovesNothing:
                 'This "@deprecated tag:{{announced}}" note removes nothing, so the statement below it still runs in the ' +
                 `major. Put the statement into a branch the major removes, with the note above the branch: "${BRANCH_SNIPPET}".`,
             statementMarkerVersion:
@@ -630,11 +606,14 @@ module.exports = {
 
             const indent = sourceCode.lines[guardStatement.loc.start.line - 1].match(/^\s*/)[0];
             const hop = HOP_LINES.map((line) => `\n${indent}${line}`).join('');
+            // A method of a deprecated class is reported by its own key, any other function by its declaration, so an
+            // accessor by the name of its computed.
+            const name = fn.parent.type === 'MethodDefinition' ? keyName(fn.parent.key) : declaration.name;
 
             context.report({
                 node: guardStatement,
                 messageId: 'asyncGuardHop',
-                data: { name: functionName(fn) || declaration.name },
+                data: { name },
                 // A suggestion, so `--fix` never moves the body of an existing member a microtask later.
                 suggest: [{ messageId: 'insertHop', fix: (fixer) => fixer.insertTextAfter(guardStatement, hop) }],
             });
@@ -651,7 +630,7 @@ module.exports = {
             const check = featureCheckOf(call);
 
             if (check?.flag && majorVersionOf(check.flag)) {
-                branchStatements.add(statementOf(scriptMarkerAnchor(conditionOf(call))));
+                branchStatements.add(statementOf(conditionOf(call).parent));
             }
         }
 
@@ -693,7 +672,7 @@ module.exports = {
 
             const removing = [
                 ...removingMajors(statement),
-                ...memberMarkerVersions(sourceCode, statement),
+                ...enclosingMemberMarkerVersions(sourceCode, statement),
             ];
 
             notes
@@ -701,7 +680,7 @@ module.exports = {
                 .forEach(({ comment, announced }) => {
                     context.report({
                         loc: comment.loc,
-                        messageId: removing.length > 0 ? 'statementMarkerVersion' : 'statementMarkerWithoutGuard',
+                        messageId: removing.length > 0 ? 'statementMarkerVersion' : 'statementMarkerRemovesNothing',
                         data: { announced, version: removing[0], flag: toFlag(normalizeVersion(announced)) },
                     });
                 });
@@ -784,7 +763,7 @@ module.exports = {
             }
         }
 
-        return {
+        const visitors = {
             Program(program) {
                 const tag = parseTag(headers);
 
@@ -810,18 +789,18 @@ module.exports = {
                 if (isGuardCall(call)) {
                     checkMarkerOfGuard(call);
                 }
-
-                if (statementMarkers) {
-                    noteBranch(call);
-                }
             },
+        };
 
-            // On exit, so the branches inside the statement are noted.
-            [`${STATEMENT_IN_FUNCTION}:exit`](statement) {
-                if (statementMarkers) {
-                    checkStatementMarkers(statement);
-                }
-            },
+        if (!statementMarkers) {
+            return visitors;
+        }
+
+        return {
+            ...visitors,
+            // A call exits before the statement around it, so the statement's exit sees the branches inside it.
+            'CallExpression:exit': noteBranch,
+            [`${STATEMENT_IN_FUNCTION}:exit`]: checkStatementMarkers,
         };
     },
 };

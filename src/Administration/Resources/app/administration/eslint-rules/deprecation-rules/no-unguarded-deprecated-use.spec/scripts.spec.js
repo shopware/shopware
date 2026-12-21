@@ -188,6 +188,11 @@ describe('no-unguarded-deprecated-use in scripts', () => {
                 errors: [{ messageId: 'unsilenced' }],
             },
             {
+                name: 'a read in a `get` outside of computed, which is no accessor of the marked member around it',
+                ...inMethod('return { /** @deprecated tag:v6.8.0 - x */ total: { get() { return this.oldTotal; } } };'),
+                errors: [{ messageId: 'unsilenced' }],
+            },
+            {
                 name: 'a call of an injected service',
                 ...inMethod('this.orderApi.toggle();'),
                 errors: [

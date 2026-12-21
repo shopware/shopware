@@ -6,8 +6,7 @@
  */
 
 const { createJiti } = require('jiti');
-const { majorVersionOf, removingMajors } = require('./flag-conditions');
-const { isAtOrBefore } = require('./deprecation-index');
+const { majorVersionOf, isAtOrBefore, endsWithExit, removingMajors } = require('./flag-conditions');
 const { isFunction, deprecatedVersions, leadingMarkerVersions, functionMarkerVersions } = require('./script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS module.
@@ -97,17 +96,6 @@ function isSyncCallback(fn) {
 }
 
 /**
- * Whether a statement or a block ends by leaving its function, so nothing after it runs.
- */
-function endsWithExit(statement) {
-    if (statement?.type === 'BlockStatement') {
-        return endsWithExit(statement.body.at(-1));
-    }
-
-    return statement?.type === 'ReturnStatement' || statement?.type === 'ThrowStatement';
-}
-
-/**
  * Whether `earlier` sits in a block of `fn` that leaves the function and does not hold `node`, like an `await` in
  * `if (list) { await load(); return; }` before `node`, so the path to `node` never passes `earlier`.
  */
@@ -152,17 +140,6 @@ function awaitsBefore(sourceCode, fn, node) {
 }
 
 /**
- * The `@deprecated tag:` versions of the member that `fn` is, also for the accessor of a marked computed.
- */
-function memberVersionsOf(sourceCode, fn) {
-    const property = fn.parent;
-    const computed = property?.type === 'Property' && property.parent?.parent;
-    const isAccessor = ['get', 'set'].includes(property?.key?.name) && computed?.type === 'Property';
-
-    return isAccessor ? leadingMarkerVersions(sourceCode, computed) : functionMarkerVersions(sourceCode, fn);
-}
-
-/**
  * The `@deprecated tag:` versions of the file header, the doc comment with `@sw-package` at the top of the file,
  * which marks the whole file.
  */
@@ -202,7 +179,7 @@ function isScriptSilenced(sourceCode, node, version) {
             continue;
         }
 
-        if (silencedMajorOf(current) === version || memberVersionsOf(sourceCode, current).includes(version)) {
+        if (silencedMajorOf(current) === version || functionMarkerVersions(sourceCode, current).includes(version)) {
             return !awaitsBefore(sourceCode, current, node);
         }
 

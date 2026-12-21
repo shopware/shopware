@@ -10,14 +10,20 @@
  * in the spec's home directory. What a mounted component renders below it stays Jest's job.
  */
 
-const { deprecationIndexFor, relativePath, isAtOrBefore } = require('./utils/deprecation-index');
-const { unwrap, featureCheckOf, majorVersionOf } = require('./utils/flag-conditions');
-const { leadingMarkerVersions } = require('./utils/script-markers');
-const { staticName } = require('./utils/script-scopes');
-const { subjectUnitsOf, stringOf, jestTestOf } = require('./utils/spec-files');
+const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');
+const { unwrap, stringValue, featureCheckOf, majorVersionOf, isAtOrBefore } = require('./utils/flag-conditions');
+const { isFunction, leadingMarkerVersions } = require('./utils/script-markers');
+const { staticName, fileMarkerVersions } = require('./utils/script-scopes');
+const { subjectUnitsOf, jestTestOf } = require('./utils/spec-files');
 
 /** A named feature flag, like `DOCUMENT_GENERATION_REWORK`. A major flag matches it too, so check that first. */
 const NAMED_FLAG = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
+
+/** The operators of a comparison that answers `true` for every flag but the one it names. */
+const NEGATED_COMPARISONS = new Set([
+    '!==',
+    '!=',
+]);
 
 /** The keys under which a mount provides or mocks the feature service. */
 const FEATURE_KEYS = new Set([
@@ -38,6 +44,12 @@ const MOCK_METHODS = new Set([
     'mockImplementationOnce',
     'mockReturnValue',
     'mockReturnValueOnce',
+]);
+
+/** The Jest hooks whose function runs before the tests of their `describe()`, or of the file at its top level. */
+const SETUP_HOOKS = new Set([
+    'beforeEach',
+    'beforeAll',
 ]);
 
 /** The calls that build a component for a mount, with the component name as their first argument. */
@@ -75,6 +87,37 @@ function helperFlag(version) {
 }
 
 /**
+ * Whether the source of `outer` holds `inner`.
+ */
+function holds(outer, inner) {
+    return inner.range[0] >= outer.range[0] && inner.range[1] <= outer.range[1];
+}
+
+/**
+ * The function of a `beforeEach()` or `beforeAll()` call, `null` for any other call.
+ */
+function setupHookBodyOf(call) {
+    const isHook = call.callee.type === 'Identifier' && SETUP_HOOKS.has(call.callee.name);
+
+    return isHook ? (call.arguments.find(isFunction) ?? null) : null;
+}
+
+/**
+ * Where a hook runs before every test: the function it is registered in, like the callback of its `describe()`, or
+ * the whole file at its top level.
+ */
+function hookScopeOf(sourceCode, call) {
+    return sourceCode.getAncestors(call).findLast(isFunction) ?? sourceCode.ast;
+}
+
+/**
+ * An empty record of what the code in `body`, of a test or a hook, touches, calls, builds and asserts.
+ */
+function recordOf(call, body) {
+    return { call, body, touches: [], callees: new Set(), builds: new Set(), asserts: false };
+}
+
+/**
  * Calls `visit` for `node` and every node below it.
  */
 function forEachNode(sourceCode, node, visit) {
@@ -87,18 +130,28 @@ function forEachNode(sourceCode, node, visit) {
 }
 
 /**
- * The flag literals that `node` holds, in strings and in object keys, as `{ majors, named }`.
+ * The flag literals that `node` holds, in strings and in object keys, as `{ majors, named, allBut }`. `allBut` holds
+ * the flags of comparisons like `flag !== 'DOCUMENT_GENERATION_REWORK'`, which answer every other flag with `true`.
  */
 function flagLiteralsIn(sourceCode, node) {
-    const flags = { majors: [], named: [] };
+    const flags = { majors: [], named: [], allBut: [] };
 
     forEachNode(sourceCode, node, (current) => {
-        const text = current.type === 'Property' && !current.computed ? (current.key.name ?? null) : stringOf(current);
+        const text = current.type === 'Property' && !current.computed ? (current.key.name ?? null) : stringValue(current);
 
         if (text !== null && majorVersionOf(text)) {
             flags.majors.push(text);
         } else if (text !== null && NAMED_FLAG.test(text)) {
             flags.named.push(text);
+        }
+
+        if (current.type === 'BinaryExpression' && NEGATED_COMPARISONS.has(current.operator)) {
+            const sides = [
+                current.left,
+                current.right,
+            ].map(stringValue);
+
+            flags.allBut.push(...sides.filter((side) => side !== null && NAMED_FLAG.test(side)));
         }
     });
 
@@ -106,14 +159,14 @@ function flagLiteralsIn(sourceCode, node) {
 }
 
 /**
- * Whether a fake of the feature service, or a list of active flags, decides a major flag: it names one, or, unless
- * it is a list, it names no flag at all and answers the major like any other flag. A fake or a list of named flags
- * only, and an empty list, stay allowed.
+ * Whether a fake of the feature service, or a list of active flags, decides a major flag: it names one, it answers
+ * every flag but a named one with `true`, or, unless it is a list, it names no flag at all and answers the major like
+ * any other flag. A fake or a list that decides only named flags, and an empty list, stay allowed.
  */
 function decidesMajor(sourceCode, node) {
-    const { majors, named } = flagLiteralsIn(sourceCode, node);
+    const { majors, named, allBut } = flagLiteralsIn(sourceCode, node);
 
-    if (majors.length > 0) {
+    if (majors.length > 0 || allBut.length > 0) {
         return true;
     }
 
@@ -267,9 +320,9 @@ function touchOf(members, node) {
 
     const isSpy = node.type === 'CallExpression' && staticName(node.callee)?.endsWith('spyOn');
     const [object, method] = isSpy ? node.arguments : [];
-    const found = isSpy ? memberReachedBy(members, object, stringOf(method)) : null;
+    const found = isSpy ? memberReachedBy(members, object, stringValue(method)) : null;
 
-    return found ? { name: stringOf(method), found, how: 'spy' } : null;
+    return found ? { name: stringValue(method), found, how: 'spy' } : null;
 }
 
 /** @type {import('eslint').Rule.RuleModule} */
@@ -299,7 +352,7 @@ module.exports = {
                 "Test the deprecated behaviour in an `it.deprecated('{{flag}}')` test with its marker, and keep this " +
                 'test on what stays.',
             majorTouches:
-                'This test activates {{flag}}, but uses {{what}}, which that major removes. ' +
+                'This test activates {{activeFlag}}, but uses {{what}}, which {{version}} removes. ' +
                 "Test the deprecated behaviour in an `it.deprecated('{{flag}}')` test with its marker, and keep this " +
                 'test on what stays.',
             unasserted:
@@ -313,7 +366,7 @@ module.exports = {
                 '{{what}} sets the major flags by hand, around the flag helpers. ' +
                 'Declare the major flag on the test with `it.activeFeatureFlags([…])` or `it.deprecated(…)` instead.',
             flagCheck:
-                "This test branches on {{flag}} itself. Split it into an `it.activeFeatureFlags(['{{flag}}'])` and an " +
+                "This test checks {{flag}} itself. Split it into an `it.activeFeatureFlags(['{{flag}}'])` and an " +
                 "`it.deprecated('{{flag}}')` test.",
             deprecatedSubjectPlain:
                 'This test mounts `<{{component}}>`, which {{version}} removes, so it breaks there. ' +
@@ -335,15 +388,54 @@ module.exports = {
                     unit.guard.version,
                 ]),
         );
-        // The tests around the visited node, innermost last, with what each touches, calls, builds and asserts.
-        const tests = [];
+        const fileMarkers = fileMarkerVersions(sourceCode);
+        // The tests and setup hooks around the visited node, innermost last, each with its record.
+        const open = [];
         const finishedTests = [];
+        const finishedHooks = [];
         const mountersByName = new Map();
+        const reported = new Set();
         let allowsDeprecations = false;
 
         /**
-         * Reports an `it.deprecated(<major>)` test without a marker of that major directly above it or above a
-         * `describe()` around it.
+         * Reports a problem of `check` at a node only the first time, for a use in a hook that several tests run.
+         */
+        function reportOnce(check, descriptor) {
+            const key = `${check}:${descriptor.node.range.join(':')}`;
+
+            if (!reported.has(key)) {
+                reported.add(key);
+                context.report(descriptor);
+            }
+        }
+
+        /**
+         * A test's record with what the `beforeEach()` and `beforeAll()` hooks around it touch, call and build, since
+         * they run for the test.
+         */
+        function withSetupHooks(current) {
+            const hooks = finishedHooks.filter((hook) => holds(hook.scope, current.call));
+
+            return {
+                ...current,
+                touches: [
+                    ...current.touches,
+                    ...hooks.flatMap((hook) => hook.touches),
+                ],
+                callees: new Set([
+                    ...current.callees,
+                    ...hooks.flatMap((hook) => [...hook.callees]),
+                ]),
+                builds: new Set([
+                    ...current.builds,
+                    ...hooks.flatMap((hook) => [...hook.builds]),
+                ]),
+            };
+        }
+
+        /**
+         * Reports an `it.deprecated(<major>)` test without a marker of that major directly above it, above a
+         * `describe()` around it or in the file header.
          */
         function checkMarker(call, test) {
             const [flag] = test.flags;
@@ -354,9 +446,12 @@ module.exports = {
             }
 
             const versions = [
-                call,
-                ...sourceCode.getAncestors(call).filter(isDescribeCall),
-            ].flatMap((holder) => leadingMarkerVersions(sourceCode, statementOf(holder)));
+                ...fileMarkers,
+                ...[
+                    call,
+                    ...sourceCode.getAncestors(call).filter(isDescribeCall),
+                ].flatMap((holder) => leadingMarkerVersions(sourceCode, statementOf(holder))),
+            ];
 
             if (versions.length === 0) {
                 context.report({ node: call.callee, messageId: 'markerMissing', data: { flag, version } });
@@ -368,7 +463,8 @@ module.exports = {
         }
 
         /**
-         * Reports the first use of each deprecated member that a test makes, when the test outlives its removal.
+         * Reports the first use of each deprecated member that a test or its hooks make, when the test outlives its
+         * removal.
          */
         function reportTouches(current) {
             current.touches.forEach(({ node, name, found }) => {
@@ -378,11 +474,10 @@ module.exports = {
                     return;
                 }
 
-                const flag = activatingFlag(current.test, version);
-                const what = memberLabel(found, name);
-                const data = { what, version, flag: flag ?? helperFlag(version) };
+                const activeFlag = activatingFlag(current.test, version);
+                const data = { what: memberLabel(found, name), version, flag: helperFlag(version), activeFlag };
 
-                context.report({ node, messageId: flag ? 'majorTouches' : 'plainTouches', data });
+                reportOnce('touch', { node, messageId: activeFlag ? 'majorTouches' : 'plainTouches', data });
             });
         }
 
@@ -397,12 +492,12 @@ module.exports = {
             if (isMajorTest && read && !current.asserts && !allowsDeprecations) {
                 const data = { what: memberLabel(read.found, read.name) };
 
-                context.report({ node: read.node, messageId: 'unasserted', data });
+                reportOnce('unasserted', { node: read.node, messageId: 'unasserted', data });
             }
         }
 
         /**
-         * The components a test builds, directly or through the named functions of the file that it calls.
+         * The components a test or its hooks build, directly or through the named functions of the file they call.
          */
         function mountedBy(current) {
             return [
@@ -428,23 +523,22 @@ module.exports = {
         }
 
         /**
-         * The test whose function holds `node`, `null` outside of every test.
+         * The record of the test or setup hook whose function holds `node`, `null` outside of every one.
          */
-        function testAround(node) {
-            const current = tests.at(-1);
-            const { body } = current?.test ?? {};
+        function recordAround(node) {
+            const current = open.at(-1);
 
-            return body && node.range[0] >= body.range[0] && node.range[1] <= body.range[1] ? current : null;
+            return current && holds(current.body, node) ? current : null;
         }
 
         /**
-         * Notes what a call inside a test calls, builds or asserts.
+         * Notes what a call inside a test or a hook calls, builds or asserts.
          */
         function noteCall(current, call) {
             const callee = staticName(call.callee);
 
-            if (COMPONENT_BUILDERS.has(callee) && stringOf(call.arguments[0])) {
-                current.builds.add(stringOf(call.arguments[0]));
+            if (COMPONENT_BUILDERS.has(callee) && stringValue(call.arguments[0])) {
+                current.builds.add(stringValue(call.arguments[0]));
             }
 
             current.callees.add(callee);
@@ -452,7 +546,7 @@ module.exports = {
         }
 
         /**
-         * Notes a deprecated member that a node inside a test touches, once per member.
+         * Notes a deprecated member that a node inside a test or a hook touches, once per member.
          */
         function noteTouch(current, node) {
             const touch = touchOf(members, node);
@@ -477,10 +571,10 @@ module.exports = {
          * Reports a local `feature` or `$feature` object whose `isActive` decides a major flag.
          */
         function checkLocalFeatureMock(property) {
-            const key = property.key?.name ?? stringOf(property.key);
+            const key = property.key?.name ?? stringValue(property.key);
             const isActive =
                 FEATURE_KEYS.has(key) && property.value.type === 'ObjectExpression'
-                    ? property.value.properties.find((entry) => (entry.key?.name ?? stringOf(entry.key)) === 'isActive')
+                    ? property.value.properties.find((entry) => (entry.key?.name ?? stringValue(entry.key)) === 'isActive')
                     : null;
 
             if (isActive && decidesMajor(sourceCode, isActive.value)) {
@@ -515,7 +609,7 @@ module.exports = {
                 callee.endsWith('spyOn') &&
                 Boolean(object) &&
                 /(?:^|\.)Feature$/.test(staticName(object) ?? '') &&
-                stringOf(method) === 'isActive';
+                stringValue(method) === 'isActive';
 
             if (isSpy && mocksResult(chainOf(call)) && decidesMajor(sourceCode, chainOf(call))) {
                 context.report({ node: call, messageId: 'manualFlag', data: { what: '`spyOn(Feature, "isActive")`' } });
@@ -538,32 +632,46 @@ module.exports = {
             forEachNode(sourceCode, fn.body, (node) => {
                 const isBuilder = node.type === 'CallExpression' && COMPONENT_BUILDERS.has(staticName(node.callee));
 
-                if (isBuilder && stringOf(node.arguments[0])) {
-                    built.push(stringOf(node.arguments[0]));
+                if (isBuilder && stringValue(node.arguments[0])) {
+                    built.push(stringValue(node.arguments[0]));
                 }
             });
             mountersByName.set(name, built);
+        }
+
+        /**
+         * Opens the record of the test or the setup hook that `call` registers, and checks the marker of an
+         * `it.deprecated()` test.
+         */
+        function openRecordOf(call) {
+            const test = jestTestOf(call);
+            const hookBody = test ? null : setupHookBodyOf(call);
+
+            if (test?.kind === 'deprecated') {
+                checkMarker(call, test);
+            }
+
+            if (test) {
+                open.push({ ...recordOf(call, test.body), test });
+            } else if (hookBody) {
+                open.push({ ...recordOf(call, hookBody), scope: hookScopeOf(sourceCode, call) });
+            }
         }
 
         return {
             'FunctionDeclaration, VariableDeclarator > ArrowFunctionExpression, VariableDeclarator > FunctionExpression':
                 noteMounter,
             CallExpression(call) {
-                const test = jestTestOf(call);
+                openRecordOf(call);
 
-                if (test) {
-                    if (test.kind === 'deprecated') {
-                        checkMarker(call, test);
-                    }
-
-                    tests.push({ call, test, touches: [], callees: new Set(), builds: new Set(), asserts: false });
-                }
-
-                const current = testAround(call);
+                const current = recordAround(call);
 
                 if (current) {
                     noteCall(current, call);
                     noteTouch(current, call);
+                }
+
+                if (current?.test) {
                     checkFlagCheck(call);
                 }
 
@@ -571,18 +679,17 @@ module.exports = {
                 checkFeatureCall(call);
             },
             'CallExpression:exit'(call) {
-                const current = tests.at(-1);
+                const current = open.at(-1);
 
                 if (current?.call !== call) {
                     return;
                 }
 
-                tests.pop();
-                finishedTests.push(current);
-                reportTouches(current);
+                open.pop();
+                (current.test ? finishedTests : finishedHooks).push(current);
             },
             MemberExpression(node) {
-                const current = testAround(node);
+                const current = recordAround(node);
 
                 if (current) {
                     noteTouch(current, node);
@@ -590,9 +697,11 @@ module.exports = {
             },
             Property: checkLocalFeatureMock,
             AssignmentExpression: checkFlagAssignment,
-            // Waits for the whole file, which may call `allowDeprecation()` or declare a mount helper after a test.
+            // Waits for the whole file, which may call `allowDeprecation()`, or declare a hook or a mount helper, after
+            // a test.
             'Program:exit'() {
-                finishedTests.forEach((current) => {
+                finishedTests.map(withSetupHooks).forEach((current) => {
+                    reportTouches(current);
                     reportUnasserted(current);
                     reportMounts(current);
                 });

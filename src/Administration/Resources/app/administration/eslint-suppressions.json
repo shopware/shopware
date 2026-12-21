@@ -298,7 +298,7 @@
   },
   "src/app/component/base/sw-empty-state/sw-empty-state.spec.js": {
     "sw-deprecation-rules/deprecated-test-shape": {
-      "count": 2
+      "count": 8
     }
   },
   "src/app/component/base/sw-help-text/index.js": {
@@ -3790,11 +3790,6 @@
   "src/core/factory/http-client.types.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 3
-    }
-  },
-  "src/core/factory/http-legacy-compat.spec.ts": {
-    "sw-deprecation-rules/deprecated-test-shape": {
-      "count": 10
     }
   },
   "src/core/factory/http-legacy-compat.ts": {
@@ -7679,6 +7674,9 @@
     }
   },
   "src/module/sw-flow/component/modals/sw-flow-generate-document-modal/sw-flow-generate-document-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 16
     }
@@ -7712,6 +7710,9 @@
   "src/module/sw-flow/component/modals/sw-flow-mail-send-modal/sw-flow-mail-send-modal.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
     },
     "sw-test-rules/no-vm-access": {
       "count": 39
@@ -8869,6 +8870,11 @@
       "count": 1
     }
   },
+  "src/module/sw-order/component/sw-order-create-address-modal/sw-order-create-address-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-order/component/sw-order-create-details-body/index.js": {
     "filename-rules/not-match": {
       "count": 1
@@ -8880,6 +8886,9 @@
     }
   },
   "src/module/sw-order/component/sw-order-create-details-footer/sw-order-create-details-footer.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 1
     }
@@ -9045,6 +9054,9 @@
     }
   },
   "src/module/sw-order/component/sw-order-document-settings-credit-note-modal/sw-order-document-settings-credit-note-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 11
+    },
     "sw-test-rules/no-vm-access": {
       "count": 15
     }
@@ -9064,12 +9076,20 @@
       "count": 1
     }
   },
+  "src/module/sw-order/component/sw-order-document-settings-invoice-modal/sw-order-document-settings-invoice-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-order/component/sw-order-document-settings-modal/index.js": {
     "filename-rules/not-match": {
       "count": 1
     }
   },
   "src/module/sw-order/component/sw-order-document-settings-modal/sw-order-document-settings-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 13
+    },
     "sw-test-rules/no-vm-access": {
       "count": 4
     }
@@ -9077,6 +9097,11 @@
   "src/module/sw-order/component/sw-order-document-settings-storno-modal/index.js": {
     "filename-rules/not-match": {
       "count": 1
+    }
+  },
+  "src/module/sw-order/component/sw-order-document-settings-storno-modal/sw-order-document-settings-storno-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 3
     }
   },
   "src/module/sw-order/component/sw-order-general-info/index.js": {
@@ -9395,6 +9420,11 @@
   "src/module/sw-order/component/sw-order-user-card/sw-order-user-card.html.twig": {
     "vue/max-template-depth": {
       "count": 2
+    }
+  },
+  "src/module/sw-order/component/sw-order-user-card/sw-order-user-card.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 7
     }
   },
   "src/module/sw-order/default-search-configuration.js": {
@@ -9990,6 +10020,11 @@
   "src/module/sw-product/component/sw-product-settings-mode/index.js": {
     "filename-rules/not-match": {
       "count": 1
+    }
+  },
+  "src/module/sw-product/component/sw-product-settings-mode/sw-product-settings-mode.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 4
     }
   },
   "src/module/sw-product/component/sw-product-variant-modal/index.js": {

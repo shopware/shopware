@@ -50,11 +50,14 @@ It skips the check for deleted files there, because `npm run lint:fallow` alread
 The same job checks it, and it may only shrink.
 It fails on every (message, usage site, run) entry that the base commit does not list.
 Removing one entry does not pay for adding another, a reworded message counts as a new entry, and no config change or label lets one in.
+The usage site is the component chain or source file that used the deprecation, like `sw-order-list > sw-loader` or `src/app/main.ts`,
+so renaming or moving one of them turns its entries into new ones too.
 
 A use that would need a new entry is guarded instead:
 it runs only while the major flag is off, and core silences the deprecation it triggers on purpose.
 
 ```js
+// @deprecated tag:v6.8.0 - The call of oldMethod() will be removed.
 if (!Shopware.Feature.isActive('V6_8_0_0')) {
     Shopware.Feature.silence('V6_8_0_0', () => {
         this.oldMethod();

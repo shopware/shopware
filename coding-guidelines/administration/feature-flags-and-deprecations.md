@@ -47,7 +47,8 @@ This is the pattern [Rename](#rename) for blocks:
   `sw-deprecation-rules/silence-callback-shape` checks the flag and the callback.
 - A deprecated member that the old markup calls directly, like a `@search` handler, runs on every use before the major, and no template can silence it.
   It has no guard and states why, see [Runtime guards](#runtime-guards).
-  Bound outside of the old branch, its element carries a marker that names the attribute, see [Using deprecated APIs](#using-deprecated-apis).
+  Bound outside of the old branch, give its element a marker that names the attribute, see [Using deprecated APIs](#using-deprecated-apis).
+  Lint does not check this marker, because the member has no guard.
 - Test the new markup with `it.activeFeatureFlags(['v6.8.0.0'])` and the old one with `it.deprecated('v6.8.0.0')`, see the [Jest helper ADR](../../adr/2026-08-06-administration-jest-feature-flag-helpers.md).
   Tests of the old markup can live in a separate `<component>.legacy.spec.js` next to the main spec.
 - Document the new blocks and the switch in the release notes and the removed markup in the upgrade notes.
@@ -75,6 +76,7 @@ These shapes are rejected, because the sweep would have to rewrite logic:
   Branch on the flag alone and keep `hasTabs` inside the branch.
 - the flag read as a value: returned, assigned, passed as an argument, bound to a prop, or used as a `??` default.
   The sweep cannot follow the value to the code it switches, so branch where that code is.
+  A check inside a `{{ }}` interpolation is always rejected, also as the test of a ternary, so branch around the markup with `v-if` and `v-else`.
 - the flag on a later link of an `else if` or `v-else-if` chain
 - a flag that is not a string literal, because lint cannot tell which major it checks
 
@@ -87,11 +89,27 @@ if (!Shopware.Feature.isActive('V6_8_0_0')) {
 }
 ```
 
-In a template the marker is a Twig comment directly above the element with the condition, inside its block.
-A branch directly inside a member whose doc comment marks it `@deprecated` for the same major needs no marker of its own, because the major deletes the whole member.
+A ternary takes the marker above the statement around it, or directly before the ternary itself.
+Put it before the ternary when the ternary is the value of a member, like a `data()` entry, `provide` or a computed,
+because the public API snapshot reads a marker above the member as the member's own deprecation:
 
-A `// @deprecated tag:` comment above a plain statement in a function removes nothing, so `sw-deprecation-rules/require-deprecation-guard` reports it.
-Put the statement into a branch of that major's flag with the comment above the branch, as above, or directly into a member marked `@deprecated` for that major.
+```js
+data() {
+    return {
+        label:
+            // @deprecated tag:v6.8.0 - The old label will be removed.
+            Shopware.Feature.isActive('V6_8_0_0') ? this.newLabel : this.oldLabel,
+    };
+},
+```
+
+In a template the marker is a Twig comment `{# … #}` or an HTML comment `<!-- … -->` directly above the element with the condition, inside its block.
+A branch directly inside a member whose doc comment marks it `@deprecated` for the same major needs no marker of its own, because the major deletes the whole member.
+A member marked for another major does not mark the branch, so the branch needs its own marker.
+
+A `@deprecated tag:` comment above a plain statement in a function removes nothing, so `sw-deprecation-rules/require-deprecation-guard` reports it.
+Put the statement into a branch of that major's flag with the comment above the branch, as above, or into a member marked `@deprecated` for that major, also into a callback in it or the `get` or `set` of a marked computed.
+The rule leaves out a comment above a branch of a major flag, a runtime guard or an `if` that starts with one, a local function or class, which needs a guard of its own, and `this.x = …` in a constructor, which declares a class member.
 
 ## Deprecations
 
@@ -169,6 +187,7 @@ It reads the deprecations from the public API snapshot and the guards from the s
 - `unguarded`: the use still runs once the major flag is active.
   Move it into a branch that the flag of its major or an earlier one removes, like `if (!Shopware.Feature.isActive('V6_8_0_0')) { … }` or `<template v-if="!feature.isActive('v6.8.0.0')">`, or into a member marked `@deprecated` for that major.
   A named flag removes nothing at the major, and `v-show` still renders.
+  The `v-if` or `v-else-if` of an element runs before it decides, so a use in it counts as removed only after the check, like `oldTotal` in `v-if="!feature.isActive('v6.8.0.0') && oldTotal"`.
 - `unsilenced`: the use only runs before the major, but reports its deprecation there.
 
 A use is silenced:

@@ -9,8 +9,12 @@
 
 const { featureCheckOf, majorVersionOf, conditionOf, majorTruth } = require('./utils/flag-conditions');
 const { USAGE, usageOf, interpolatedMajorChecks } = require('./utils/flag-branches');
-const { leadingMarkerVersions, memberMarkerVersions, scriptMarkerAnchor } = require('./utils/script-markers');
+const { branchMarkerVersions, memberMarkerVersions } = require('./utils/script-markers');
 const { templateMarkersAbove, templateMarkerAnchor } = require('./utils/template-markers');
+
+/** How `flagAsValue` says that a check is read as a value, in a script or a directive and in an interpolation. */
+const VALUE_READING = 'is read as a value';
+const INTERPOLATION_READING = 'is in a `{{ }}` interpolation, where every check is read as a value';
 
 /**
  * The branch a report suggests instead, written with the check as the code has it.
@@ -43,7 +47,7 @@ module.exports = {
                 '`{{condition}}` stays open once {{flag}} is active, so the major cannot remove the branch ' +
                 'mechanically. Branch on the flag alone and keep the rest inside: {{shape}}.',
             flagAsValue:
-                'This check of {{flag}} is read as a value, so the major cannot remove the code it switches ' +
+                'This check of {{flag}} {{reading}}, so the major cannot remove the code it switches ' +
                 'mechanically. Branch on the flag where that code is: {{shape}}.',
             elseIfLink:
                 'This check of {{flag}} is a later link of an else-if chain, so the major cannot remove it without ' +
@@ -64,25 +68,31 @@ module.exports = {
         const checkedConditions = new Set();
 
         /**
-         * The `@deprecated tag:` versions that mark the branch at `anchor`: the comments directly above it, or else
-         * the doc comment of the member the branch runs in, which the major deletes as a whole.
+         * The `@deprecated tag:` versions of the comments directly above the branch of `condition` itself.
          */
-        function markerVersionsAbove(anchor, inTemplate) {
+        function ownMarkerVersions(condition, inTemplate) {
             if (inTemplate) {
+                const anchor = templateMarkerAnchor(condition);
+
                 return templateMarkersAbove(sourceCode.text, anchor.range[0]).map((marker) => marker.version);
             }
 
-            const own = leadingMarkerVersions(sourceCode, anchor);
+            return branchMarkerVersions(sourceCode, condition);
+        }
 
-            return own.length > 0 ? own : memberMarkerVersions(sourceCode, anchor);
+        /**
+         * Whether the script branch runs directly in a member whose doc comment marks it `@deprecated` for `version`,
+         * so the major deletes the branch with the whole member. A member of another major does not mark the branch.
+         */
+        function isRemovedWithMember(branch, version) {
+            return memberMarkerVersions(sourceCode, branch).includes(version);
         }
 
         /**
          * Reports a decided branch whose marker is missing or names another major than the flag.
          */
         function checkMarker(condition, check, version, inTemplate) {
-            const anchor = inTemplate ? templateMarkerAnchor(condition) : scriptMarkerAnchor(condition);
-            const versions = markerVersionsAbove(anchor, inTemplate);
+            const versions = ownMarkerVersions(condition, inTemplate);
 
             if (versions.includes(version)) {
                 return;
@@ -98,6 +108,10 @@ module.exports = {
                 return;
             }
 
+            if (!inTemplate && isRemovedWithMember(condition.parent, version)) {
+                return;
+            }
+
             const marker = inTemplate
                 ? `{# @deprecated tag:${version} - <what the major removes> #}`
                 : `// @deprecated tag:${version} - <what the major removes>`;
@@ -110,7 +124,11 @@ module.exports = {
          */
         function checkCondition(condition, check, inTemplate) {
             const usage = usageOf(condition);
-            const data = { flag: check.flag, shape: suggestedShape(sourceCode.getText(check.call), inTemplate) };
+            const data = {
+                flag: check.flag,
+                reading: VALUE_READING,
+                shape: suggestedShape(sourceCode.getText(check.call), inTemplate),
+            };
 
             if (usage !== USAGE.branch) {
                 const messageId = usage === USAGE.value ? 'flagAsValue' : 'elseIfLink';
@@ -164,7 +182,7 @@ module.exports = {
          */
         function checkInterpolations(text) {
             interpolatedMajorChecks(text).forEach(({ checkText, flag }) => {
-                const data = { flag, shape: suggestedShape(checkText, true) };
+                const data = { flag, reading: INTERPOLATION_READING, shape: suggestedShape(checkText, true) };
 
                 context.report({ node: text, messageId: 'flagAsValue', data });
             });

@@ -6,6 +6,7 @@
  */
 
 const path = require('path');
+const { stringValue } = require('./flag-conditions');
 
 /** The functions a spec registers a test with. */
 const TEST_FUNCTIONS = new Set([
@@ -99,7 +100,8 @@ function sourceName(unit) {
 /**
  * The units of the deprecation index that a spec tests. Of the units whose source sits in its home directory, these
  * are the ones whose file the spec is named after, like `document.api.service.js` for
- * `document.api.service.spec.js`, and otherwise the ones whose source is an `index` file, like a component's.
+ * `document.api.service.spec.js`, and otherwise the components whose source is an `index` file. A global of an
+ * `index` file, like `Shopware.Store` of `src/app/store/index.ts`, is no subject of the other specs there.
  */
 function subjectUnitsOf(index, file) {
     const home = specHomeDirectory(file);
@@ -109,18 +111,7 @@ function subjectUnitsOf(index, file) {
     );
     const named = units.filter((unit) => stem === sourceName(unit) || stem.startsWith(`${sourceName(unit)}.`));
 
-    return named.length > 0 ? named : units.filter((unit) => sourceName(unit) === 'index');
-}
-
-/**
- * The text of a string literal or of a template literal without placeholders, `null` for any other node.
- */
-function stringOf(node) {
-    if (node?.type === 'Literal') {
-        return typeof node.value === 'string' ? node.value : null;
-    }
-
-    return node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
+    return named.length > 0 ? named : units.filter((unit) => unit.kind === 'component' && sourceName(unit) === 'index');
 }
 
 /**
@@ -177,7 +168,7 @@ function helperFlags(helperCall) {
     const [argument] = helperCall.arguments;
     const flags = argument?.type === 'ArrayExpression' ? argument.elements : [argument];
 
-    return flags.map(stringOf);
+    return flags.map(stringValue);
 }
 
 /**
@@ -309,6 +300,5 @@ module.exports = {
     specHomeDirectory,
     directoryOf,
     subjectUnitsOf,
-    stringOf,
     jestTestOf,
 };

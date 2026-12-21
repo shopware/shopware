@@ -10,14 +10,20 @@ const { createJiti } = require('jiti');
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS module.
 const { parseMarkers } = createJiti(__filename)('./api-markers.ts');
 
-/** Statements and members a marker of a ternary goes above, the innermost one around the ternary. */
+/** Statements and members a marker of a ternary may go above, the innermost one around the ternary. */
 const MARKER_HOLDER = /Statement$|Declaration$|^Property$|^PropertyDefinition$/;
+
+/** The accessors of a computed written as an object, like `total: { get() {}, set(value) {} }`. */
+const COMPUTED_ACCESSORS = new Set([
+    'get',
+    'set',
+]);
 
 /**
  * Whether `node` is a function of any form: a declaration, an expression or an arrow.
  */
 function isFunction(node) {
-    return ['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node.type);
+    return ['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node?.type);
 }
 
 /**
@@ -39,12 +45,19 @@ function commentMarkerVersions(comment) {
 }
 
 /**
+ * The comments directly above a script node, or above the export of it.
+ */
+function leadingComments(sourceCode, node) {
+    const commented = node.parent?.type.startsWith('Export') ? node.parent : node;
+
+    return sourceCode.getCommentsBefore(commented);
+}
+
+/**
  * The `@deprecated tag:` versions of the comments directly above a script node, or above the export of it.
  */
 function leadingMarkerVersions(sourceCode, node) {
-    const commented = node.parent?.type.startsWith('Export') ? node.parent : node;
-
-    return sourceCode.getCommentsBefore(commented).flatMap(commentMarkerVersions);
+    return leadingComments(sourceCode, node).flatMap(commentMarkerVersions);
 }
 
 /**
@@ -79,49 +92,102 @@ function memberOf(fn) {
 }
 
 /**
- * The `@deprecated tag:` versions of the member that the function `fn` is, like a method marked
- * `@deprecated tag:v6.8.0`. Empty for a callback or another inline function.
- */
-function functionMarkerVersions(sourceCode, fn) {
-    const member = memberOf(fn);
-
-    return member ? leadingMarkerVersions(sourceCode, member) : [];
-}
-
-/**
  * The `@deprecated tag:` versions of the member whose function directly holds `node`, like a method marked
  * `@deprecated tag:v6.8.0`. Empty when `node` runs in a callback or another inline function, or at the top level.
  * The major deletes such a member as a whole, so it removes `node` with it.
  */
 function memberMarkerVersions(sourceCode, node) {
     const fn = enclosingFunction(node);
+    const member = fn ? memberOf(fn) : null;
 
-    return fn ? functionMarkerVersions(sourceCode, fn) : [];
+    return member ? leadingMarkerVersions(sourceCode, member) : [];
 }
 
 /**
- * The node of a script the marker of a branch goes above: the `if` or the short-circuit statement itself, and for a
- * ternary the innermost statement or member around it. A ternary in an arrow body carries the marker itself.
- * `condition` is the whole condition around a feature check, see `conditionOf()` of `flag-conditions.js`.
+ * The computed whose accessor `member` is, like `total` for the `get` of `computed: { total: { get() {} } }`, or else
+ * `member` itself. The marker of such an accessor sits on its computed.
  */
-function scriptMarkerAnchor(condition) {
-    const { parent } = condition;
+function computedOf(member) {
+    const accessors = member.parent;
+    const computed = accessors?.parent;
+    const section = computed?.parent?.parent;
+    const isAccessor =
+        member.type === 'Property' &&
+        COMPUTED_ACCESSORS.has(member.key.name) &&
+        computed?.type === 'Property' &&
+        computed.value === accessors &&
+        section?.type === 'Property' &&
+        section.key.name === 'computed';
 
-    if (parent.type !== 'ConditionalExpression') {
-        return parent;
+    return isAccessor ? computed : member;
+}
+
+/**
+ * The `@deprecated tag:` versions of the member that the function `fn` is, like a method marked
+ * `@deprecated tag:v6.8.0`, with a computed's `get` and `set` read as the computed. Empty for a callback.
+ */
+function functionMarkerVersions(sourceCode, fn) {
+    const member = memberOf(fn);
+
+    return member ? leadingMarkerVersions(sourceCode, computedOf(member)) : [];
+}
+
+/**
+ * The `@deprecated tag:` versions of every member around `node`, innermost first: the member whose function holds
+ * it, and the members around the callbacks that hold it, with a computed's `get` and `set` read as the computed.
+ * The major deletes such a member as a whole, with every callback inside it, so it removes `node` with it.
+ */
+function enclosingMemberMarkerVersions(sourceCode, node) {
+    const versions = [];
+
+    for (let fn = enclosingFunction(node); fn; fn = enclosingFunction(fn)) {
+        versions.push(...functionMarkerVersions(sourceCode, fn));
     }
 
-    for (let current = parent.parent; current; current = current.parent) {
-        if (isFunction(current)) {
-            return parent;
-        }
+    return versions;
+}
 
+/**
+ * The innermost statement or member around a ternary, `null` when a function comes first, like an arrow body.
+ */
+function holderOf(ternary) {
+    for (let current = ternary.parent; current && !isFunction(current); current = current.parent) {
         if (MARKER_HOLDER.test(current.type)) {
             return current;
         }
     }
 
-    return parent;
+    return null;
+}
+
+/**
+ * The nodes of a script the marker of a branch may go directly above: the `if` or the short-circuit statement itself.
+ * A ternary may carry it itself, before its test, or on the innermost statement or member around it.
+ * `condition` is the whole condition around a feature check, see `conditionOf()` of `flag-conditions.js`.
+ */
+function scriptMarkerAnchors(condition) {
+    const { parent } = condition;
+
+    if (parent.type !== 'ConditionalExpression') {
+        return [parent];
+    }
+
+    return [
+        parent,
+        condition,
+        holderOf(parent),
+    ].filter(Boolean);
+}
+
+/**
+ * The `@deprecated tag:` versions of the comments directly above the script branch of `condition` itself, see
+ * `scriptMarkerAnchors()`.
+ */
+function branchMarkerVersions(sourceCode, condition) {
+    // A ternary and its test start at the same token unless the test has parentheses, so dedupe the comments.
+    const comments = new Set(scriptMarkerAnchors(condition).flatMap((anchor) => leadingComments(sourceCode, anchor)));
+
+    return [...comments].flatMap(commentMarkerVersions);
 }
 
 module.exports = {
@@ -129,7 +195,10 @@ module.exports = {
     deprecatedVersions,
     commentMarkerVersions,
     leadingMarkerVersions,
+    computedOf,
     functionMarkerVersions,
     memberMarkerVersions,
-    scriptMarkerAnchor,
+    enclosingMemberMarkerVersions,
+    scriptMarkerAnchors,
+    branchMarkerVersions,
 };

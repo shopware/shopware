@@ -59,6 +59,7 @@ An instance gets these optional conditions:
   A caller that holds neither gets both privileges named for any record with an `id`, so the error does not tell it which ids exist in a table it may not even read.
   Clients may generate the id of a new record, which a batch with cross-references needs, so the id alone does not tell the operations apart.
   A record whose key an earlier record of the same call carries needs `update`, as the DAL writes the repeat as an update of the record it queued before.
+- `operationsArgument` with `entityParam` and the operations `create`, `update` and `delete` reads the operations of a batch from a JSON argument, in the format of the Admin API sync endpoint, and needs `delete` on the entity of a delete operation and `create` or `update` on the entity of an upsert operation, per record like `recordsArgument`, including the existence lookup. `entityParam` names the key that holds the entity of an operation. It is used by `shopware-entity-sync`.
 - `modeArgument` with `entityParam` names the argument that tells the one operation the call performs, as the `mode` of `shopware-entity-upsert` does.
   A value that is one of the operations of the instance needs only that operation, as the tool then performs only that operation and fails for a record that does not fit it.
   `mode=create` with an existing `id` therefore needs only `create`, and `mode=update` only `update`.
@@ -73,6 +74,7 @@ Its records are therefore never looked up.
 A write to a translation needs `update` of its parent entity, which exists already, and deleting one needs `delete` of the parent.
 
 A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build in `McpToolAnalysisCompilerPass`.
+So does an `entityParam` that names no parameter of the tool method, except with `operationsArgument`, where it names a key inside each operation.
 It would otherwise never apply and switch the check off without a warning.
 
 The MCP SDK calls `__invoke()` with the PHP default of every parameter the call leaves out or sets to `null`.

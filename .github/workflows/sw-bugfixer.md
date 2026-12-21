@@ -72,6 +72,7 @@ checkout:
 
 engine:
   id: claude
+  version: 2.1.303           # gh aw v0.89.21 defaults to 2.1.273, which rejects claude-opus-5-5 (needs 2.1.280+)
   model: claude-opus-5-5
   max-turns: 90
   env:

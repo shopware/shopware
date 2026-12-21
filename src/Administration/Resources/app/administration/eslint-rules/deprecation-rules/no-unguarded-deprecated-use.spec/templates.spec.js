@@ -96,6 +96,10 @@ describe('no-unguarded-deprecated-use in templates', () => {
                 ...template('<p v-if="deprecatedOldTotal && !feature.isActive(\'v6.8.0.0\')" />'),
             },
             {
+                name: 'a wrapper after the check in the v-if of its own element, which the major skips',
+                ...template('<p v-if="feature.isActive(\'v6.8.0.0\') || deprecatedOldTotal" />'),
+            },
+            {
                 name: 'a wrapper binding in the old branch, which needs no marker',
                 ...template(`${oldBranch}\n<mt-text :total="deprecatedOldTotal" />\n</template>`),
             },

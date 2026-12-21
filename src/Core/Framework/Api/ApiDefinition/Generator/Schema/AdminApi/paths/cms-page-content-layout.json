@@ -9,7 +9,7 @@
                 ],
                 "summary": "Migrate a CMS page to a content layout",
                 "operationId": "migrateCmsPageToContentLayout",
-                "description": "Rebuilds the CMS page named by `{cmsPageId}` as the element tree of a new, unsaved content layout, without saving anything. A page with an element without a migration mapping cannot be migrated. Elements that still need a value, such as an image without media, have to be completed before the layout can be saved. Requires the `cms_page:read` privilege.",
+                "description": "Rebuilds the CMS page named by `{cmsPageId}` as the element tree of a new, unsaved content layout, without saving anything. A page with an element without a migration mapping cannot be migrated. Elements that still need a value, such as an image without media, have to be completed before the layout can be saved. Requires the `cms_page:read`, `cms_section:read`, `cms_block:read`, `cms_slot:read` and `cms_slot_translation:read` privileges.",
                 "parameters": [
                     {
                         "name": "cmsPageId",

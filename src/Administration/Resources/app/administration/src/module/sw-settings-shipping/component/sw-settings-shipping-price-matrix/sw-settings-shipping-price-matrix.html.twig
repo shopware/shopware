@@ -103,6 +103,7 @@
             <template
                 #column-calculationRule="{ item, itemIndex, compact }"
             >
+                {# @deprecated tag:v6.8.0 - `:rule-filter` binds `ruleFilterCriteria` instead. #}
                 <sw-select-rule-create
                     class="sw-settings-shipping-price-matrix__column-calculation-rule-select"
                     size="small"
@@ -261,6 +262,7 @@
                 </p>
 
                 {% block sw_settings_shipping_price_matrix_empty_rule_select %}
+                {# @deprecated tag:v6.8.0 - `:rule-filter` binds `ruleFilterCriteria` instead. #}
                 <sw-select-rule-create
                     size="small"
                     :disabled="disabled"

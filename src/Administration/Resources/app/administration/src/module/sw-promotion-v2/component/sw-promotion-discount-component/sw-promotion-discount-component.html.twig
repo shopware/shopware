@@ -59,6 +59,7 @@
     {% block sw_promotion_discount_condition_rules_form %}
     <template v-if="!shippingScope && discount.considerAdvancedRules === true">
         <template v-if="!isSetGroup">
+            {# @deprecated tag:v6.8.0 - Remove `:rule-filter`, the rule select then uses its default rule filter. #}
             <sw-select-rule-create
                 v-model:rules="discount.discountRules"
                 class="sw-promotion-discount-component__select-discount-rules"

@@ -36,7 +36,14 @@ import {
 import type { BundleConfig, ExtensionToolingProject } from './shared';
 import { CliUsageError, parseCli, renderHelp } from './cli';
 import type { CommandSpec } from './cli';
-import { CODEMODS, CodemodSelectionError, availableTargets, selectCodemods } from './upgrade-codemods';
+import {
+    CODEMODS,
+    CodemodSelectionError,
+    assertMinVersion,
+    availableTargets,
+    needsNewerVersion,
+    selectCodemods,
+} from './upgrade-codemods';
 import type { Codemod, EslintCodemod, SfcMigrationCodemod } from './upgrade-codemods';
 import { codemodListJson, renderCodemodList, renderUpgradeReport, upgradeReportJson } from './upgrade-report';
 
@@ -55,6 +62,8 @@ export interface CodemodReport {
     changes: number;
     files: number;
     manual: ManualSpot[];
+    /** The codemod changes or would change code that needs a newer Shopware than the run's `minVersion`. */
+    tooNew: boolean;
 }
 
 export interface ExtensionUpgrade {
@@ -80,6 +89,11 @@ export interface UpgradeExtensionsOptions {
     explicitOnly?: string[];
     /** Opt-in codemod ids requested via --with. */
     optIns?: string[];
+    /**
+     * The lowest Shopware version the extensions support (`--min-version`), e.g. "6.6.10.0". The report then names
+     * the codemods whose changes need a newer one.
+     */
+    minVersion?: string;
     write?: boolean;
     /** Write even when git cannot protect the extension. */
     skipGitCheck?: boolean;
@@ -92,6 +106,8 @@ export interface UpgradeExtensionsOptions {
 
 export interface UpgradeExtensionsResult {
     target: string;
+    /** As given via `--min-version`; absent when the run compares nothing. */
+    minVersion?: string;
     write: boolean;
     skipGitCheck: boolean;
     optIns: string[];
@@ -394,7 +410,14 @@ function emptyUpgrade(project: Pick<ExtensionToolingProject, 'name' | 'basePath'
 
 async function upgradeExtension(
     project: ExtensionToolingProject,
-    options: { projectRoot: string; administrationRoot: string; codemods: Codemod[]; optIns: string[]; write: boolean },
+    options: {
+        projectRoot: string;
+        administrationRoot: string;
+        codemods: Codemod[];
+        optIns: string[];
+        minVersion?: string;
+        write: boolean;
+    },
 ): Promise<ExtensionUpgrade> {
     const upgrade = emptyUpgrade(project);
     const codemods = options.codemods.filter(
@@ -423,13 +446,18 @@ async function upgradeExtension(
 
     upgrade.codemods = codemods.map((codemod) => {
         const tally = tallies.get(codemod.id);
+        const active = isEnabled(codemod);
+        const changes = tally?.changes ?? 0;
 
         return {
             codemod,
-            enabled: isEnabled(codemod),
-            changes: tally?.changes ?? 0,
+            enabled: active,
+            changes,
             files: tally?.files.size ?? 0,
             manual: tally?.manual ?? [],
+            // An opt-in nobody requested writes nothing, so its code cannot break an older version.
+            tooNew:
+                active && changes > 0 && options.minVersion !== undefined && needsNewerVersion(codemod, options.minVersion),
         };
     });
     upgrade.changedFiles = [...new Set(enabled.flatMap((codemod) => [...(tallies.get(codemod.id)?.files ?? [])]))].sort();
@@ -539,10 +567,17 @@ export async function upgradeExtensions(options: UpgradeExtensionsOptions): Prom
     const write = options.write ?? false;
     const skipGitCheck = options.skipGitCheck ?? false;
     const codemods = selectCodemods(target, optIns);
+    const minVersion = options.minVersion;
+
+    if (minVersion !== undefined) {
+        assertMinVersion(minVersion);
+    }
+
     const explicitOnly = options.explicitOnly ?? [];
     const extensionPaths = options.extensions ?? [];
     const result: UpgradeExtensionsResult = {
         target,
+        minVersion,
         write,
         skipGitCheck,
         optIns,
@@ -620,7 +655,7 @@ export async function upgradeExtensions(options: UpgradeExtensionsOptions): Prom
 
     for (const project of runnable) {
         result.extensions.push(
-            await upgradeExtension(project, { projectRoot, administrationRoot, codemods, optIns, write }),
+            await upgradeExtension(project, { projectRoot, administrationRoot, codemods, optIns, minVersion, write }),
         );
     }
 
@@ -657,6 +692,14 @@ const UPGRADE_COMMAND: CommandSpec = {
             value: 'required',
             valueName: '<major>',
             description: `Shopware major to prepare for, e.g. ${availableTargets().join(' or ')} (defaults to the newest).`,
+        },
+        {
+            name: '--min-version',
+            value: 'required',
+            valueName: '<version>',
+            description:
+                'Lowest Shopware version the extension supports, e.g. 6.6.10.0. ' +
+                'The report names the codemods whose changes need a newer one.',
         },
         {
             name: '--with',
@@ -809,6 +852,7 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
             projectRoot,
             administrationRoot,
             target: parsed.values['--target'],
+            minVersion: parsed.values['--min-version'],
             only: selection.only,
             explicitOnly: selection.explicitOnly,
             optIns,
@@ -832,6 +876,7 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
 
         result = {
             target: parsed.values['--target'] ?? targets[targets.length - 1],
+            minVersion: parsed.values['--min-version'],
             write,
             skipGitCheck,
             optIns,

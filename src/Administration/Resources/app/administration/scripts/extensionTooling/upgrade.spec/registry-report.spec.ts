@@ -30,6 +30,7 @@ function eslintCodemod(overrides: Partial<EslintCodemod>): EslintCodemod {
         id: 'sample',
         title: 'Sample',
         target: '6.8',
+        since: '6.8.0.0',
         optIn: false,
         kind: 'eslint',
         rule: 'sw-deprecation-rules/sample',
@@ -38,9 +39,15 @@ function eslintCodemod(overrides: Partial<EslintCodemod>): EslintCodemod {
     };
 }
 
-function resultWith(reports: CodemodReport[], write: boolean, extensionPaths: string[] = []): UpgradeExtensionsResult {
+function resultWith(
+    reports: CodemodReport[],
+    write: boolean,
+    extensionPaths: string[] = [],
+    minVersion?: string,
+): UpgradeExtensionsResult {
     return {
         target: '6.8',
+        minVersion,
         write,
         skipGitCheck: false,
         optIns: [],
@@ -75,6 +82,17 @@ describe('scripts/extensionTooling/upgrade registry', () => {
         expect(new Set(ids).size).toBe(ids.length);
     });
 
+    /**
+     * `--min-version` compares against `since`, so a codemod without one could never be named as too new.
+     * @characterization
+     */
+    it.each(CODEMODS.map((codemod) => [codemod.id, codemod.since]))(
+        'gives %s the full Shopware version that first runs its code (%s)',
+        (_id, since) => {
+            expect(since).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+        },
+    );
+
     it.each(eslintCodemods.map((codemod) => [codemod.id, codemod.rule]))('registers the rule of %s (%s)', (_id, rule) => {
         const [plugin, name] = rule.split('/');
         // eslint-disable-next-line @typescript-eslint/no-require-imports -- the rule plugins are CommonJS modules
@@ -94,10 +112,11 @@ describe('scripts/extensionTooling/upgrade report', () => {
         id: 'sfc',
         title: 'Options API → SFC',
         target: '6.8',
+        since: '6.8.0.0',
         optIn: true,
         kind: 'sfc-migration',
     };
-    const report = (codemod: Codemod, changes: number, manual = 0): CodemodReport => ({
+    const report = (codemod: Codemod, changes: number, manual = 0, tooNew = false): CodemodReport => ({
         codemod,
         enabled: true,
         changes,
@@ -107,6 +126,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
             line: index + 1,
             message: 'Check this.',
         })),
+        tooNew,
     });
 
     it('counts TODOs as spots in a dry run and folds codemods without findings into one line', () => {
@@ -158,6 +178,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
             changes: 1,
             files: 1,
             manual: [{ file: 'src/acme-card.vue', message: 'Review the TODOs.' }],
+            tooNew: false,
         };
         const document = upgradeReportJson(
             resultWith([report(quiet, 0), report(todo, 1, 1), spotWithoutPosition], false),
@@ -212,11 +233,21 @@ describe('scripts/extensionTooling/upgrade report', () => {
         ).toEqual({
             schemaVersion: 1,
             codemods: [
-                { id: 'a', title: 'First', target: '6.8', kind: 'eslint', action: 'fix', optIn: false, group: 'Components' },
+                {
+                    id: 'a',
+                    title: 'First',
+                    target: '6.8',
+                    since: '6.8.0.0',
+                    kind: 'eslint',
+                    action: 'fix',
+                    optIn: false,
+                    group: 'Components',
+                },
                 {
                     id: 'sfc',
                     title: 'Options API → SFC',
                     target: '6.8',
+                    since: '6.8.0.0',
                     kind: 'sfc-migration',
                     action: 'fix',
                     optIn: true,
@@ -224,6 +255,50 @@ describe('scripts/extensionTooling/upgrade report', () => {
                 },
             ],
         });
+    });
+
+    /** @characterization */
+    it('names the codemods whose changes need a newer Shopware than the lowest version given', () => {
+        const older = eslintCodemod({ id: 'older', title: 'Older things', rule: 'sw-deprecation-rules/older' });
+        const output = plain(
+            renderUpgradeReport(
+                resultWith([report(older, 1), report(todo, 2, 0, true), report(fix, 1, 0, true)], false, [], '6.6.10.0'),
+                commands,
+            ),
+        );
+
+        expect(output).toContain('Administration codemods · target 6.8 · lowest version 6.6.10.0 · dry run');
+        expect(output).toContain(
+            [
+                '  Needs a newer Shopware than 6.6.10.0:',
+                '    Removed things                      needs 6.8.0.0',
+                '    Renamed things                      needs 6.8.0.0',
+            ].join('\n'),
+        );
+        expect(output).not.toMatch(/Older things\s+needs/);
+    });
+
+    /** @characterization */
+    it('names no version without --min-version', () => {
+        const output = plain(renderUpgradeReport(resultWith([report(fix, 1)], false), commands));
+
+        expect(output).toContain('Administration codemods · target 6.8 · dry run');
+        expect(output).not.toContain('Needs a newer Shopware');
+    });
+
+    /** @characterization */
+    it('gives the lowest version, every since version and the too-new codemods in the JSON', () => {
+        const document = upgradeReportJson(
+            resultWith([report(quiet, 0), report(fix, 1, 0, true)], false, [], '6.6.10.0'),
+            '/shop',
+        );
+
+        expect(document.minVersion).toBe('6.6.10.0');
+        expect(document.extensions[0].codemods).toEqual([
+            expect.objectContaining({ id: 'quiet', since: '6.8.0.0', tooNew: false }),
+            expect.objectContaining({ id: 'fix-sample', since: '6.8.0.0', tooNew: true }),
+        ]);
+        expect(upgradeReportJson(resultWith([report(fix, 1)], false), '/shop').minVersion).toBeNull();
     });
 
     it('says when no codemod found anything', () => {

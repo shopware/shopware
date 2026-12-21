@@ -184,6 +184,34 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
         expect(agenticReport('agentic-commerce')).toBeUndefined();
     });
 
+    /** @characterization */
+    it('marks the codemods whose changes need a newer Shopware than the lowest version given', async () => {
+        const result = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.5.0.0' });
+        const tooNew = (id: string) =>
+            result.extensions[0].codemods.find((candidate) => candidate.codemod.id === id)?.tooNew;
+
+        expect(result.minVersion).toBe('6.5.0.0');
+        expect(tooNew('mt-components')).toBe(true);
+        // Nobody asked for the SFC migration, so the run writes none of its code.
+        expect(tooNew('sfc-migration')).toBe(false);
+        // The fixture has no sw-loader, so the codemod changes nothing.
+        expect(tooNew('mt-loader')).toBe(false);
+    });
+
+    /** @characterization */
+    it('marks nothing when the lowest version runs every change', async () => {
+        const result = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.8' });
+
+        expect(result.extensions[0].codemods.filter((report) => report.tooNew)).toEqual([]);
+    });
+
+    /** @characterization */
+    it('rejects a lowest version that is no Shopware version', async () => {
+        await expect(upgradeExtensions({ projectRoot, administrationRoot, minVersion: '^6.6' })).rejects.toThrow(
+            new CodemodSelectionError('--min-version must be a Shopware version like "6.6.10.0", got "^6.6".'),
+        );
+    });
+
     it('rejects targets and opt-in codemods this Administration does not ship', async () => {
         await expect(upgradeExtensions({ projectRoot, administrationRoot, target: '6.9' })).rejects.toThrow(
             new CodemodSelectionError(

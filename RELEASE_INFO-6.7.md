@@ -1185,6 +1185,18 @@ With `npm run`, pass `--silent`, otherwise npm prints the script name in front o
 `bin/console` now writes the tooling's error output to stderr and passes its output on unchanged.
 The tooling is experimental, so the terms of [Opt-in TypeScript and ESLint configuration for Administration extensions](#opt-in-typescript-and-eslint-configuration-for-administration-extensions-experimental) apply.
 
+### Find codemod changes that are too new for an extension with `--min-version`
+
+Every codemod of `administration:upgrade-extensions` now records the first Shopware version that runs the code it writes, or, for a codemod that only writes TODO comments, the version with the replacement the comment names.
+Pass the lowest Shopware version your extension supports via `--min-version`, and the report lists the codemods whose changes need a newer one.
+
+```bash
+bin/console administration:upgrade-extensions -- --extension=/path/to/MyPlugin --min-version=6.6.10.0
+```
+
+The codemods still run, so undo the listed changes or raise the lowest version your extension supports.
+With `--json`, every codemod carries this version as `since` and is marked with `tooNew`, and `--list --json` includes `since` as well.
+
 ### Check an extension against the next major with `--target`
 
 `administration:check-extensions -- --target=6.8` also warns about every use of the Administration in an extension that 6.8 removes or changes: overridden components, members an override declares or reads, overridden Twig blocks, snippet keys, position identifiers and data sets.

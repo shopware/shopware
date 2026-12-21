@@ -18,22 +18,12 @@ privileges
     privilege  property_group:delete
   property.editor  category=permissions  parent=catalogues
     dependency  property.viewer
-    privilege  category:read
-    privilege  document_base_config:read
-    privilege  mail_template:read
-    privilege  mail_template_media:read
     privilege  media:create
-    privilege  payment_method:read
     privilege  product:read
-    privilege  product_manufacturer:read
-    privilege  product_media:read
     privilege  property_group:update
     privilege  property_group_option:create
     privilege  property_group_option:delete
     privilege  property_group_option:update
-    privilege  shipping_method:read
-    privilege  tag:read
-    privilege  user:read
   property.viewer  category=permissions  parent=catalogues
     privilege  custom_field:read
     privilege  custom_field_set:read

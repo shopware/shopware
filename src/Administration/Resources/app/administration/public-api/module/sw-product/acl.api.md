@@ -69,16 +69,12 @@ privileges
     privilege  custom_field_set:read
     privilege  custom_field_set_relation:read
     privilege  delivery_time:read
-    privilege  document_base_config:read
     privilege  getPrivileges(cms.viewer)
     privilege  getPrivileges(measurement.viewer)
     privilege  getPrivileges(media.viewer)
-    privilege  mail_template:read
-    privilege  mail_template_media:read
     privilege  main_category:read
     privilege  number_range:read
     privilege  number_range_type:read
-    privilege  payment_method:read
     privilege  product:read
     privilege  product_category:read
     privilege  product_configurator_setting:read
@@ -105,11 +101,9 @@ privileges
     privilege  sales_channel_domain:read
     privilege  sales_channel_type:read
     privilege  seo_url:read
-    privilege  shipping_method:read
     privilege  tag:read
     privilege  tax:read
     privilege  unit:read
-    privilege  user:read
     privilege  user_config:create
     privilege  user_config:read
     privilege  user_config:update

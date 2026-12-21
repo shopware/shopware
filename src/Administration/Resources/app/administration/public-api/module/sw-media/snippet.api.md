@@ -112,7 +112,18 @@ keys
   sw-media.sidebar.sections.preview
   sw-media.sidebar.sections.selectedFiles
   sw-media.sidebar.sections.usage
+  sw-media.sidebar.usage.areaCategories
+  sw-media.sidebar.usage.areaDocuments
+  sw-media.sidebar.usage.areaLandingPages
+  sw-media.sidebar.usage.areaLayouts
+  sw-media.sidebar.usage.areaMailTemplates
+  sw-media.sidebar.usage.areaManufacturers
+  sw-media.sidebar.usage.areaPaymentMethods
+  sw-media.sidebar.usage.areaProducts
+  sw-media.sidebar.usage.areaShippingMethods
+  sw-media.sidebar.usage.areaUsers
   sw-media.sidebar.usage.labelMediaNotUsed
+  sw-media.sidebar.usage.labelMediaNotUsedInReadableAreas
   sw-media.sidebar.usage.titleMediaNotUsed
   sw-media.sidebar.usage.tooltipFoundInCategories
   sw-media.sidebar.usage.tooltipFoundInDocument

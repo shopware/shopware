@@ -52,19 +52,5 @@ privileges
     privilege  shipping_method_tag:update
     privilege  tag:update
   tag.viewer  category=permissions  parent=settings
-    privilege  customer:read
-    privilege  customer_tag:read
-    privilege  landing_page:read
-    privilege  landing_page_tag:read
-    privilege  media:read
-    privilege  media_tag:read
-    privilege  newsletter_recipient:read
-    privilege  newsletter_recipient_tag:read
-    privilege  order:read
-    privilege  order_tag:read
-    privilege  product:read
-    privilege  product_tag:read
-    privilege  shipping_method:read
-    privilege  shipping_method_tag:read
     privilege  tag:read
 ```

@@ -19,6 +19,7 @@ use Symfony\Component\Asset\Package as AssetPackage;
 use Symfony\Component\Asset\UrlPackage;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpKernel\Bundle\Bundle as SymfonyBundle;
 
@@ -315,7 +316,6 @@ class ViteFileAccessorDecoratorTest extends TestCase
         $bundle = new BundleFixture('Administration', '/NoLocal');
         $empty = new FlysystemFilesystem(new InMemoryFilesystemAdapter());
         static::assertFalse($this->createDecorator($empty, $bundle, $cache)->hasFile('_default', FileAccessor::ENTRYPOINTS));
-        $cache->commit();
 
         $filled = $this->remoteFilesystem('bundles/administration/administration/.vite/entrypoints.json');
         static::assertFalse($this->createDecorator($filled, $bundle, $cache)->hasFile('_default', FileAccessor::ENTRYPOINTS));
@@ -331,7 +331,6 @@ class ViteFileAccessorDecoratorTest extends TestCase
         $bundle = new BundleFixture('Administration', '/NoLocal');
         $this->createDecorator(new FlysystemFilesystem(new InMemoryFilesystemAdapter()), $bundle, $cache)
             ->hasFile('_default', FileAccessor::ENTRYPOINTS);
-        $cache->commit();
 
         $otherPackage = static::createStub(UrlPackage::class);
         $otherPackage->method('getUrl')->willReturn('https:://other.example');
@@ -349,11 +348,97 @@ class ViteFileAccessorDecoratorTest extends TestCase
         $failing->method('fileExists')->willThrowException(new class('storage down') extends \RuntimeException implements FilesystemException {
         });
         static::assertFalse($this->createDecorator($failing, $bundle, $cache)->hasFile('_default', FileAccessor::ENTRYPOINTS));
-        $cache->commit();
 
         $filled = $this->remoteFilesystem('bundles/administration/administration/.vite/entrypoints.json');
 
         static::assertTrue($this->createDecorator($filled, $bundle, $cache)->hasFile('_default', FileAccessor::ENTRYPOINTS));
+    }
+
+    public function testResetLooksUpAMissingRemoteManifestAgain(): void
+    {
+        $cache = new TagAwareAdapter(new ArrayAdapter());
+        $assetFilesystem = new FlysystemFilesystem(new InMemoryFilesystemAdapter());
+        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', '/NoLocal'), $cache);
+        static::assertFalse($decorator->hasFile('_default', FileAccessor::ENTRYPOINTS));
+
+        $assetFilesystem->write('bundles/administration/administration/.vite/entrypoints.json', self::ADMINISTRATION_ENTRYPOINTS);
+        $cache->invalidateTags(['asset-metaData']);
+        static::assertFalse(
+            $decorator->hasFile('_default', FileAccessor::ENTRYPOINTS),
+            'Within one request the decorator keeps its first answer.'
+        );
+
+        $decorator->reset();
+
+        static::assertTrue(
+            $decorator->hasFile('_default', FileAccessor::ENTRYPOINTS),
+            'After the request boundary a long-running worker must see the published manifest.'
+        );
+        static::assertSame(
+            'https:://shopware.com/bundles/administration/administration/assets/app.js',
+            $decorator->getData('_default', FileAccessor::ENTRYPOINTS)['entryPoints']['administration']['js'][0]
+        );
+    }
+
+    public function testFilesystemExceptionDoesNotOutliveTheRequest(): void
+    {
+        $storage = new \stdClass();
+        $storage->isDown = true;
+        $assetFilesystem = static::createStub(FilesystemOperator::class);
+        $assetFilesystem->method('fileExists')->willReturnCallback(static function () use ($storage): bool {
+            if ($storage->isDown) {
+                throw new class('storage down') extends \RuntimeException implements FilesystemException {
+                };
+            }
+
+            return true;
+        });
+        $assetFilesystem->method('read')->willReturn(self::ADMINISTRATION_ENTRYPOINTS);
+        $decorator = $this->createDecorator($assetFilesystem, new BundleFixture('Administration', '/NoLocal'));
+        static::assertFalse($decorator->hasFile('_default', FileAccessor::ENTRYPOINTS));
+
+        $storage->isDown = false;
+        $decorator->reset();
+
+        static::assertTrue($decorator->hasFile('_default', FileAccessor::ENTRYPOINTS));
+    }
+
+    public function testRemoteLookupIsStoredBeforeAConcurrentAssetInvalidation(): void
+    {
+        $sharedPool = new ArrayAdapter();
+        $requestCache = new TagAwareAdapter($sharedPool);
+        $bundle = new BundleFixture('Administration', '/NoLocal');
+        $assetFilesystem = new FlysystemFilesystem(new InMemoryFilesystemAdapter());
+        static::assertFalse($this->createDecorator($assetFilesystem, $bundle, $requestCache)->hasFile('_default', FileAccessor::ENTRYPOINTS));
+
+        // assets:install in another process publishes the manifest and invalidates the tag while the request still runs
+        $assetFilesystem->write('bundles/administration/administration/.vite/entrypoints.json', self::ADMINISTRATION_ENTRYPOINTS);
+        (new TagAwareAdapter($sharedPool))->invalidateTags(['asset-metaData']);
+        $requestCache->commit();
+
+        static::assertTrue(
+            $this->createDecorator($assetFilesystem, $bundle, new TagAwareAdapter($sharedPool))->hasFile('_default', FileAccessor::ENTRYPOINTS),
+            'A miss committed at the end of the request would carry the new tag version and hide the published manifest.'
+        );
+    }
+
+    public function testCachedRemoteLookupExpires(): void
+    {
+        $clock = new MockClock();
+        $cache = new TagAwareAdapter(new ArrayAdapter(clock: $clock));
+        $bundle = new BundleFixture('Administration', '/NoLocal');
+        $assetFilesystem = new FlysystemFilesystem(new InMemoryFilesystemAdapter());
+        static::assertFalse($this->createDecorator($assetFilesystem, $bundle, $cache)->hasFile('_default', FileAccessor::ENTRYPOINTS));
+
+        $assetFilesystem->write('bundles/administration/administration/.vite/entrypoints.json', self::ADMINISTRATION_ENTRYPOINTS);
+        static::assertFalse(
+            $this->createDecorator($assetFilesystem, $bundle, $cache)->hasFile('_default', FileAccessor::ENTRYPOINTS),
+            'Within the lifetime the cached miss is served without a storage call.'
+        );
+
+        $clock->sleep(3601);
+
+        static::assertTrue($this->createDecorator($assetFilesystem, $bundle, $cache)->hasFile('_default', FileAccessor::ENTRYPOINTS));
     }
 
     private function remoteFilesystem(string $path): FilesystemOperator

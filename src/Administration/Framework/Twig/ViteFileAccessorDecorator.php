@@ -13,10 +13,16 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapterInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
 #[Package('framework')]
-class ViteFileAccessorDecorator extends FileAccessor
+class ViteFileAccessorDecorator extends FileAccessor implements ResetInterface
 {
+    /**
+     * Bounds how long a remote result can outlive an asset publication it raced with.
+     */
+    private const REMOTE_MANIFEST_TTL = 3600;
+
     private readonly string $assetPath;
 
     /**
@@ -79,6 +85,16 @@ class ViteFileAccessorDecorator extends FileAccessor
         return $this->getContent(self::ENTRYPOINTS, $bundle);
     }
 
+    /**
+     * Long-running workers keep this service between requests, so a manifest that was missing
+     * in one request must be looked up again in the next one.
+     */
+    public function reset(): void
+    {
+        $this->content = [];
+        $this->manifests = [];
+    }
+
     private function getRelativeFileLocation(string $fileType): string
     {
         return '/Resources/public/administration/.vite/' . self::FILES[$fileType];
@@ -129,13 +145,16 @@ class ViteFileAccessorDecorator extends FileAccessor
                 ? $this->assetFilesystem->read($remotePath)
                 : null;
         } catch (FilesystemException) {
-            // do not cache failures, a short outage must not stick
+            // keep failures out of the object cache, a short outage must not stick
             return null;
         }
 
         $cacheItem->set($content);
         $cacheItem->tag('asset-metaData');
-        $this->cache->saveDeferred($cacheItem);
+        $cacheItem->expiresAfter(self::REMOTE_MANIFEST_TTL);
+        // Not deferred: the tag version is taken on save. A deferred save would only commit at the end of the request
+        // and could then outlive an `asset-metaData` invalidation by an asset publication that ran in the meantime.
+        $this->cache->save($cacheItem);
 
         return $content;
     }

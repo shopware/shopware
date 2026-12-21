@@ -60,7 +60,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('filesystem'),
             service('shopware.filesystem.asset'),
             service('cache.object'),
-        ]);
+        ])
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(SystemLanguageChangedSubscriber::class)
         ->args([

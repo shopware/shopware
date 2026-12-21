@@ -26,6 +26,19 @@ export interface UseDetailPageEntityChangeOptions {
     listingRoute: RouteLocationRaw;
 }
 
+/** Whether the record no longer exists. A failed check counts as not gone. */
+async function isRecordGone(entity: string, id: string): Promise<boolean> {
+    const criteria = new Shopware.Data.Criteria(1, 1);
+    criteria.setIds([id]);
+
+    try {
+        const repository = Shopware.Service('repositoryFactory').create(entity as keyof EntitySchema.EntityKeys);
+        return (await repository.searchIds(criteria)).total === 0;
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Keeps a detail page up to date when an app reports changes to its record through `entityChangeService`.
  * Call it in `setup()` or `created()`: it listens while the page is mounted. Its `closeChangedNotification`
@@ -102,7 +115,13 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
         await options.reload();
     }
 
-    async function leaveDeletedRecord(extension: Extension): Promise<void> {
+    async function onRecordDeleted(extension: Extension, id: string): Promise<void> {
+        // Any app with a privilege on the entity may report a delete: unsaved edits go only once the record is gone.
+        if (options.hasUnsavedChanges() && !(await isRecordGone(options.entity, id))) {
+            await notifyChanged(extension);
+            return;
+        }
+
         // Drops the deleted record's queued reload but keeps listening: the listing may render the same page.
         requestJob(() => Promise.resolve());
         void instance?.proxy?.$router.push(options.listingRoute);
@@ -114,12 +133,12 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
         const id = options.getId();
         const ownChanges = id ? changes.filter((change) => change.ids.includes(id)) : [];
 
-        if (ownChanges.length === 0) {
+        if (!id || ownChanges.length === 0) {
             return;
         }
 
         if (ownChanges.some((change) => change.operation === 'delete')) {
-            void leaveDeletedRecord(extension);
+            void onRecordDeleted(extension, id);
             return;
         }
 

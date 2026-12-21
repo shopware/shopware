@@ -12,9 +12,12 @@ import useDetailPageEntityChange from './use-detail-page-entity-change';
 
 const copilot: Extension = { name: 'SwagCopilot', baseUrl: 'https://copilot.example', permissions: {}, type: 'app' };
 const upsert: EntityChange = { entity: 'product', ids: ['product-1'], operation: 'upsert' };
+const deletion: EntityChange = { ...upsert, operation: 'delete' };
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: enSnippets } });
 const testGlobals = global as typeof globalThis & { activeAclRoles: string[] };
 let unmount = (): void => {};
+/** The ID search of the page's entity, by which the page checks whether a deleted record is gone */
+let searchIds: jest.Mock;
 
 function growlNotifications() {
     return Object.values(Shopware.Store.get('notification').growlNotifications);
@@ -76,7 +79,10 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
     beforeEach(() => {
         testGlobals.activeAclRoles = ['app:read'];
         const apps = { first: () => ({ translated: { label: 'Copilot' } }) };
-        jest.spyOn(Shopware.Service('repositoryFactory'), 'create').mockReturnValue({ search: () => apps } as never);
+        searchIds = jest.fn(() => Promise.resolve({ total: 0, data: [] }));
+        jest.spyOn(Shopware.Service('repositoryFactory'), 'create').mockImplementation(
+            (entity) => (entity === 'app' ? { search: () => apps } : { searchIds }) as never,
+        );
         Shopware.Store.get('notification').clearGrowlNotificationsForCurrentUser();
     });
 
@@ -170,6 +176,40 @@ describe('src/app/composables/use-detail-page-entity-change', () => {
         expect(growlNotifications()).toEqual([
             expect.objectContaining({ title: 'Deleted by Copilot', message: 'This product was deleted by Copilot.' }),
         ]);
+    });
+
+    it('should keep unsaved edits and offer a reload when the record an app reported deleted still exists', async () => {
+        const { page, reload, router } = await openDetailPage();
+        page.hasUnsavedChanges = true;
+        searchIds.mockResolvedValue({ total: 1, data: ['product-1'] });
+
+        await publish([deletion]);
+
+        expect(searchIds).toHaveBeenCalledWith(expect.objectContaining({ ids: ['product-1'] }));
+        expect(router.currentRoute.value.name).toBe('sw.product.detail');
+        expect(reload).not.toHaveBeenCalled();
+        expect(growlNotifications()).toEqual([expect.objectContaining({ title: 'Changed by Copilot' })]);
+    });
+
+    it('should keep unsaved edits when it cannot check whether the record an app reported deleted is gone', async () => {
+        const { page, router } = await openDetailPage();
+        page.hasUnsavedChanges = true;
+        searchIds.mockRejectedValue(new Error('Network Error'));
+
+        await publish([deletion]);
+
+        expect(router.currentRoute.value.name).toBe('sw.product.detail');
+        expect(growlNotifications()).toEqual([expect.objectContaining({ title: 'Changed by Copilot' })]);
+    });
+
+    it('should open the listing once the record with unsaved edits is gone', async () => {
+        const { page, router } = await openDetailPage();
+        page.hasUnsavedChanges = true;
+
+        await publish([deletion]);
+
+        expect(router.currentRoute.value.name).toBe('sw.product.index');
+        expect(growlNotifications()).toEqual([expect.objectContaining({ title: 'Deleted by Copilot' })]);
     });
 
     /** @characterization */

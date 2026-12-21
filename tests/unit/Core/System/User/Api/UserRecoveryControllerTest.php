@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\System\User\Api\UserRecoveryController;
 use Shopware\Core\System\User\Recovery\UserRecoveryRecipientStruct;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
@@ -36,7 +37,7 @@ class UserRecoveryControllerTest extends TestCase
         $rateLimiter->expects($this->once())
             ->method('ensureAccepted')
             ->with(RateLimiter::USER_RECOVERY_TOKEN, $ip);
-        $rateLimiter->expects($this->exactly(3))
+        $rateLimiter->expects($this->exactly(2))
             ->method('reset')
             ->willReturnCallback(function (string $route, string $key) use (&$resetCalls): void {
                 $resetCalls[] = [$route, $key];
@@ -53,9 +54,8 @@ class UserRecoveryControllerTest extends TestCase
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame([
-            [RateLimiter::USER_RECOVERY_TOKEN, $ip],
-            [RateLimiter::OAUTH, 'admin-' . $ip],
-            [RateLimiter::USER_RECOVERY, 'admin@example.com-' . $ip],
+            [RateLimiter::OAUTH, RateLimitKey::getIdentifierKey('admin') . '-' . $ip],
+            [RateLimiter::USER_RECOVERY, RateLimitKey::getIdentifierKey('admin@example.com') . '-' . $ip],
         ], $resetCalls);
     }
 
@@ -66,7 +66,7 @@ class UserRecoveryControllerTest extends TestCase
         $rateLimiter = $this->createMock(RateLimiter::class);
         $rateLimiter->expects($this->once())
             ->method('ensureAccepted')
-            ->with(RateLimiter::USER_RECOVERY, 'admin@example.com-' . $ip);
+            ->with(RateLimiter::USER_RECOVERY, RateLimitKey::getIdentifierKey('admin@example.com') . '-' . $ip);
 
         $userRecoveryService = $this->createMock(UserRecoveryService::class);
         $userRecoveryService->expects($this->once())->method('generateUserRecovery');
@@ -213,7 +213,7 @@ class UserRecoveryControllerTest extends TestCase
 
         $rateLimiter = $this->createMock(RateLimiter::class);
         $rateLimiter->expects($this->once())->method('ensureAccepted');
-        $rateLimiter->expects($this->exactly(3))->method('reset');
+        $rateLimiter->expects($this->exactly(2))->method('reset');
 
         $controller = new UserRecoveryController($service, $rateLimiter);
 
@@ -236,7 +236,7 @@ class UserRecoveryControllerTest extends TestCase
 
         $rateLimiter = $this->createMock(RateLimiter::class);
         $rateLimiter->expects($this->once())->method('ensureAccepted');
-        $rateLimiter->expects($this->exactly(3))->method('reset');
+        $rateLimiter->expects($this->exactly(2))->method('reset');
 
         $controller = new UserRecoveryController($service, $rateLimiter);
 

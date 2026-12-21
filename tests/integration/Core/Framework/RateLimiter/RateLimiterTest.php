@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\LoginRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Content\Newsletter\NewsletterException;
 use Shopware\Core\Framework\Api\Controller\AuthController as AdminAuthController;
 use Shopware\Core\Framework\Context;
@@ -129,7 +130,9 @@ class RateLimiterTest extends TestCase
             static::getContainer()->get('request_stack'),
             $this->mockResetLimiter([
                 RateLimiter::LOGIN_ROUTE => 1,
-            ])
+            ]),
+            new CustomerAccountLookup(static::getContainer()->get('customer.repository')),
+            static::getContainer()->get('validator')
         );
 
         $this->createCustomer('loginTest@example.com');
@@ -270,7 +273,7 @@ class RateLimiterTest extends TestCase
             $this->mockResetLimiter([
                 RateLimiter::OAUTH => 1,
                 RateLimiter::USER_RECOVERY => 1,
-                RateLimiter::USER_RECOVERY_TOKEN => 1,
+                RateLimiter::USER_RECOVERY_TOKEN => 0,
             ]),
         );
 

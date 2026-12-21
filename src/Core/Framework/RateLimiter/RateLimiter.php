@@ -20,6 +20,10 @@ class RateLimiter
 
     final public const USER_RECOVERY_TOKEN = 'user_recovery_token';
 
+    final public const CUSTOMER_RECOVERY_TOKEN = 'customer_recovery_token';
+
+    final public const CUSTOMER_PASSWORD = 'customer_password';
+
     final public const CONTACT_FORM = 'contact_form';
 
     final public const NEWSLETTER_FORM = 'newsletter_form';

@@ -28,6 +28,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SuffixFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -60,8 +61,8 @@ class OrderRouteTest extends TestCase
         $repository = $this->createMock(EntityRepository::class);
         $repository->method('search')->willReturn(new EntitySearchResult('order', 1, new OrderCollection([$order]), null, new Criteria(), $context->getContext()));
         $rateLimiter = $this->createMock(RateLimiter::class);
-        $rateLimiter->expects($this->once())->method('ensureAccepted')->with(RateLimiter::GUEST_LOGIN, 'deeplinkcode-10.0.0.1');
-        $rateLimiter->expects($validCredentials ? $this->once() : $this->never())->method('reset')->with(RateLimiter::GUEST_LOGIN, 'deeplinkcode-10.0.0.1');
+        $rateLimiter->expects($this->once())->method('ensureAccepted')->with(RateLimiter::GUEST_LOGIN, RateLimitKey::getIdentifierKey('deeplinkcode') . '-10.0.0.1');
+        $rateLimiter->expects($validCredentials ? $this->once() : $this->never())->method('reset')->with(RateLimiter::GUEST_LOGIN, RateLimitKey::getIdentifierKey('deeplinkcode') . '-10.0.0.1');
         $route = new OrderRoute($repository, $this->createMock(EntityRepository::class), $rateLimiter, $this->createMock(EventDispatcherInterface::class));
 
         if (!$validCredentials) {

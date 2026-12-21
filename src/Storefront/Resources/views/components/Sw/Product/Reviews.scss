@@ -17,10 +17,12 @@
     display: none;
 }
 
-.sw-product-reviews.is--loading .sw-product-reviews__placeholder {
-    display: block;
-}
+.sw-product-reviews.is--loading {
+    .sw-product-reviews__placeholder {
+        display: block;
+    }
 
-.sw-product-reviews.is--loading .sw-product-reviews__empty {
-    display: none;
+    .sw-product-reviews__empty {
+        display: none;
+    }
 }

@@ -27457,6 +27457,9 @@
         "sw-category.general.mainMenuItemList": [
             "sw-category"
         ],
+        "sw-category.general.messageCategoryNotFound": [
+            "sw-category"
+        ],
         "sw-category.general.messageSaveSuccess": [
             "sw-category"
         ],
@@ -38942,6 +38945,9 @@
             "sw-promotion-v2"
         ],
         "sw-promotion-v2.detail.header.titleEdit": [
+            "sw-promotion-v2"
+        ],
+        "sw-promotion-v2.detail.messagePromotionNotFound": [
             "sw-promotion-v2"
         ],
         "sw-promotion-v2.detail.shipping-discount-trigger.description": [

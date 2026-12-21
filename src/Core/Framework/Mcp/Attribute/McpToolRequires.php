@@ -44,6 +44,9 @@ use Shopware\Core\Framework\Log\Package;
  *   and `update` per record like `recordsArgument`, so the batch needs the privileges of all of its operations.
  *   The executor looks the ids up with one query per entity of the batch.
  *   #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update', 'delete'], operationsArgument: 'operations')]
+ * - `entityKey` (with `recordsArgument` and `operations`): each record of the argument names its own entity under
+ *   this key, and the call needs `<entity>:<operation>` for every distinct entity it names.
+ *   #[McpToolRequires(operations: ['update'], recordsArgument: 'transitions', entityKey: 'entity', exceptDryRun: true)]
  * - `modeArgument` (with `entityParam`, usually together with `recordsArgument`): the argument names the one operation the
  *   call performs. A value that is one of the `operations` needs only that operation, and no ids are looked up.
  *   `upsert` keeps the other conditions of the instance, and so does leaving out an argument without a default, while
@@ -80,6 +83,7 @@ final class McpToolRequires
      * @param bool $exceptDryRun the privilege is not needed while the `dryRun` argument, or its default when the call leaves it out, is true; any other value needs it
      * @param string|null $recordsArgument the argument that holds the records to create or update, as a JSON string
      * @param string|null $operationsArgument the argument that holds the operations of a batch, as a JSON string
+     * @param string|null $entityKey together with $recordsArgument and $operations: the key of a record that holds the name of its entity
      * @param string|null $modeArgument the argument that names the one operation of $operations the call performs, or `upsert` to decide by the other conditions
      */
     public function __construct(
@@ -91,6 +95,7 @@ final class McpToolRequires
         public readonly bool $exceptDryRun = false,
         public readonly ?string $recordsArgument = null,
         public readonly ?string $operationsArgument = null,
+        public readonly ?string $entityKey = null,
         public readonly ?string $modeArgument = null,
     ) {
     }

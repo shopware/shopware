@@ -805,6 +805,11 @@ This already works in 6.7.
 
 ## API
 
+### Repeated newsletter confirmations
+
+Store API clients can now repeat a successful `POST /store-api/newsletter/confirm` request with the same `hash` and `em` while the subscription remains confirmed.
+The endpoint returns HTTP 200, preserves the original confirmation time and does not dispatch `NewsletterConfirmEvent` again.
+
 ### App template priority requires a value when set explicitly
 
 Stored `template_load_priority` `null` values of the `app` database table are replaced with `0`.

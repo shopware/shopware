@@ -8,98 +8,9 @@
  */
 
 const { featureCheckOf, majorVersionOf, conditionOf, majorTruth } = require('./utils/flag-conditions');
+const { USAGE, usageOf, interpolatedMajorChecks } = require('./utils/flag-branches');
 const { leadingMarkerVersions, memberMarkerVersions, scriptMarkerAnchor } = require('./utils/script-markers');
-const { templateMarkersAbove } = require('./utils/template-markers');
-
-/** The directives that render or show an element on a condition of their own. */
-const BRANCH_DIRECTIVES = new Set([
-    'if',
-    'show',
-]);
-
-/** The directive of a later link in a `v-if` chain. */
-const ELSE_IF_DIRECTIVE = 'else-if';
-
-/**
- * An interpolation and a feature check of a literal flag in it. The Vue parser keeps interpolations of Twig files as
- * text, so these checks never reach the `CallExpression` visitor.
- */
-const INTERPOLATION = /\{\{([\s\S]*?)\}\}/g;
-const INTERPOLATED_CHECK = /(?<![\w$])\$?feature\??\.isActive(?:\?\.)?\(\s*(['"`])([^'"`]+)\1\s*\)/i;
-
-/**
- * How the condition around a major flag check is used.
- * `branch`: an `if`, a ternary, a short-circuit statement, `v-if` or `v-show` decides on it.
- * `elseIfLink`: a later link of an `else if` or `v-else-if` chain decides on it.
- * `value`: anything else reads it, like a `return`, an assignment, an argument or a `??`.
- */
-const USAGE = {
-    branch: 'branch',
-    elseIfLink: 'elseIfLink',
-    value: 'value',
-};
-
-/**
- * The name of the directive whose expression `container` is, like `if` for `v-if`; `null` for an interpolation,
- * an argument directive like `:value`, or no directive.
- */
-function directiveNameOf(container) {
-    const attribute = container.parent;
-    const isPlainDirective = attribute?.type === 'VAttribute' && attribute.directive && !attribute.key.argument;
-
-    return isPlainDirective ? attribute.key.name.name : null;
-}
-
-/**
- * How the script or template around `condition` uses it, see `USAGE`.
- */
-function usageOf(condition) {
-    const { parent } = condition;
-
-    if (parent.type === 'IfStatement' && parent.test === condition) {
-        const isLaterLink = parent.parent.type === 'IfStatement' && parent.parent.alternate === parent;
-
-        return isLaterLink ? USAGE.elseIfLink : USAGE.branch;
-    }
-
-    if (parent.type === 'ConditionalExpression' && parent.test === condition) {
-        return USAGE.branch;
-    }
-
-    if (parent.type === 'ExpressionStatement' && condition.type === 'LogicalExpression') {
-        return USAGE.branch;
-    }
-
-    if (parent.type === 'VExpressionContainer') {
-        const directive = directiveNameOf(parent);
-
-        if (directive === ELSE_IF_DIRECTIVE) {
-            return USAGE.elseIfLink;
-        }
-
-        return BRANCH_DIRECTIVES.has(directive) ? USAGE.branch : USAGE.value;
-    }
-
-    return USAGE.value;
-}
-
-/**
- * The node of a template the marker of a branch goes above: the element whose attribute holds the condition, or the
- * interpolation that holds it.
- */
-function templateMarkerAnchor(condition) {
-    for (let current = condition.parent; current; current = current.parent) {
-        if (current.type === 'VAttribute') {
-            return current.parent.parent;
-        }
-
-        if (current.type === 'VExpressionContainer' && current.parent?.type === 'VElement') {
-            return current;
-        }
-    }
-
-    return condition;
-}
+const { templateMarkersAbove, templateMarkerAnchor } = require('./utils/template-markers');
 
 /**
  * The branch a report suggests instead, written with the check as the code has it.
@@ -252,14 +163,10 @@ module.exports = {
          * Reports a major flag check in an interpolation of a Twig template, which no branch decides on.
          */
         function checkInterpolations(text) {
-            [...text.value.matchAll(INTERPOLATION)].forEach(([, expression]) => {
-                const [checkText, , flag] = INTERPOLATED_CHECK.exec(expression) ?? [];
+            interpolatedMajorChecks(text).forEach(({ checkText, flag }) => {
+                const data = { flag, shape: suggestedShape(checkText, true) };
 
-                if (flag && majorVersionOf(flag)) {
-                    const data = { flag, shape: suggestedShape(checkText, true) };
-
-                    context.report({ node: text, messageId: 'flagAsValue', data });
-                }
+                context.report({ node: text, messageId: 'flagAsValue', data });
             });
         }
 

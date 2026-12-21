@@ -55,6 +55,26 @@ function templateMarkersAbove(text, offset) {
     });
 }
 
+/**
+ * The node of a template the marker of a branch goes above: the element whose attribute holds the condition, or the
+ * interpolation that holds it. `condition` is the whole condition around a feature check, see `conditionOf()` of
+ * `flag-conditions.js`.
+ */
+function templateMarkerAnchor(condition) {
+    for (let current = condition.parent; current; current = current.parent) {
+        if (current.type === 'VAttribute') {
+            return current.parent.parent;
+        }
+
+        if (current.type === 'VExpressionContainer' && current.parent?.type === 'VElement') {
+            return current;
+        }
+    }
+
+    return condition;
+}
+
 module.exports = {
     templateMarkersAbove,
+    templateMarkerAnchor,
 };

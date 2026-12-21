@@ -6,14 +6,17 @@ namespace Shopware\Tests\Unit\Core;
 
 use Composer\Autoload\ClassLoader;
 use Doctrine\DBAL\Connection;
+use Pentatrion\ViteBundle\PentatrionViteBundle;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Administration\Administration;
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\StaticKernelPluginLoader;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Kernel;
+use Shopware\Core\Service\Service;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Config\Loader\LoaderResolverInterface;
@@ -43,6 +46,8 @@ class KernelTest extends TestCase
     private const PROJECT_WITHOUT_TWIG_COMPONENT_BUNDLE = __DIR__ . '/_fixtures/Kernel/project-without-twig-component-bundle';
 
     private const PROJECT_WITH_TWIG_COMPONENT_BUNDLE = __DIR__ . '/_fixtures/Kernel/project-with-twig-component-bundle';
+
+    private const PROJECT_WITH_ADMINISTRATION_WITHOUT_SERVICE_BUNDLE = __DIR__ . '/_fixtures/Kernel/project-with-administration-without-service-bundle';
 
     private const PROJECT_WITH_XML_PACKAGES = __DIR__ . '/_fixtures/Kernel/project-with-xml-packages';
 
@@ -151,6 +156,15 @@ class KernelTest extends TestCase
             static fn (object $bundle): string => $bundle::class,
             $bundles
         )));
+    }
+
+    public function testRegisterBundlesAddsServiceBundleWhenAdministrationIsRegistered(): void
+    {
+        $kernel = $this->createKernel(projectDir: self::PROJECT_WITH_ADMINISTRATION_WITHOUT_SERVICE_BUNDLE);
+
+        $bundles = array_map(static fn (object $bundle): string => $bundle::class, iterator_to_array($kernel->registerBundles(), false));
+
+        static::assertSame([TwigComponentBundle::class, Administration::class, PentatrionViteBundle::class, Service::class], $bundles);
     }
 
     public function testConfigureRoutesImportsProjectRoutesScopedToEnvironment(): void

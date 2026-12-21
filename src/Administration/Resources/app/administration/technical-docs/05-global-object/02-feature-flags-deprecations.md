@@ -345,7 +345,7 @@ The sweep makes these changes:
   A bare `<template>` that held the kept side is unwrapped.
 - It removes `it.deprecated('v6.8.0.0')` tests, the `describe()` blocks they leave without a test, with their hooks, and the spec files it left without a test.
   A marker of the major in the file header of such a spec goes with its tests.
-- It removes members of `props`, `computed`, `methods`, `watch` and classes marked `@deprecated tag:v6.8.0` that start with their runtime guard or are `@private`, once neither their file nor the template it imports uses them.
+- It removes members marked `@deprecated tag:v6.8.0` that start with their runtime guard or are `@private`, once neither their file nor the template it imports uses them.
 - It removes the attributes and elements that a template marker names with one of these wordings:
 
   ```twig

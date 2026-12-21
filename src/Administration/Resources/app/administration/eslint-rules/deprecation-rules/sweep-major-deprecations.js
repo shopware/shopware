@@ -21,11 +21,17 @@ const {
     endsWithExit,
 } = require('./utils/flag-conditions');
 const { USAGE, usageOf, interpolatedMajorChecks } = require('./utils/flag-branches');
-const { commentMarkerVersions, leadingMarkerVersions, scriptMarkerAnchors } = require('./utils/script-markers');
+const {
+    isFunction,
+    enclosingFunction,
+    commentMarkerVersions,
+    leadingMarkerVersions,
+    scriptMarkerAnchors,
+} = require('./utils/script-markers');
 const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
 const { jestTestOf, isTestFile, isSpecFile, holdsTest, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
 const { staticName, fileHeaderComment, fileMarkerVersions } = require('./utils/script-scopes');
-const { keyName, sectionOf, optionVersion } = require('./utils/deprecation-index');
+const { keyName, optionVersion } = require('./utils/deprecation-index');
 const { isPure, unusedDeclarations } = require('./utils/unused-declarations');
 const { escapeRegExp } = require('./utils/escape-reg-exp');
 const {
@@ -61,14 +67,6 @@ const BLANK_DOC_LINE = /^[ \t]*\*?[ \t]*$/;
 
 /** The last line of a doc comment, which only closes it. */
 const CLOSING_DOC_LINE = /^[ \t]*\*\/$/;
-
-/** The sections of a component whose members the sweep removes, besides the members of a class. */
-const MEMBER_SECTIONS = new Set([
-    'props',
-    'computed',
-    'methods',
-    'watch',
-]);
 
 /** The directives of template attributes that bind or handle, which a marker can name for removal. */
 const BINDING_DIRECTIVES = new Set([
@@ -163,6 +161,16 @@ function memberGuardVersion(member) {
     const deprecated = option('deprecated');
 
     return deprecated ? optionVersion(deprecated) : guardVersionOf(option('get'));
+}
+
+/**
+ * Whether `object` is the object a component's `data()` returns, whose entries are state, not members.
+ */
+function isDataObject(object) {
+    const { parent } = object;
+    const fn = parent.type === 'ReturnStatement' ? enclosingFunction(parent) : parent;
+
+    return isFunction(fn) && fn.parent.type === 'Property' && keyName(fn.parent.key) === 'data';
 }
 
 /**
@@ -774,12 +782,11 @@ module.exports = {
 
         /**
          * Plans the removal of a member marked for the major that has a runtime guard or is `@private`, with its doc
-         * comment and the comma after it. Only class members and those of the sections in `MEMBER_SECTIONS` count.
+         * comment and the comma after it.
          */
         function planMember(member) {
             const isMember =
-                member.type !== 'Property' ||
-                (member.parent.type === 'ObjectExpression' && MEMBER_SECTIONS.has(sectionOf(member)));
+                member.type !== 'Property' || (member.parent.type === 'ObjectExpression' && !isDataObject(member.parent));
             const name = isMember ? keyName(member.key) : null;
 
             if (!name || !leadingMarkerVersions(sourceCode, member).includes(version)) {

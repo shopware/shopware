@@ -192,6 +192,7 @@ function branchMarkerVersions(sourceCode, condition) {
 
 module.exports = {
     isFunction,
+    enclosingFunction,
     deprecatedVersions,
     commentMarkerVersions,
     leadingMarkerVersions,

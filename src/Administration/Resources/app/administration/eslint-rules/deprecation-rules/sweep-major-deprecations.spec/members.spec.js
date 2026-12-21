@@ -146,6 +146,14 @@ new RuleTester({
             errors: [{ messageId: 'member', data: { name: 'productStates', version: 'v6.8.0' } }],
         },
         {
+            name: 'a guarded member of an object outside a component, like a store getter',
+            options,
+            filename,
+            code: `export const getters = {\n    /** @deprecated tag:v6.8.0 - x */\n    oldTitle() {\n        ${guard}\n    },\n\n    title() {\n        return 1;\n    },\n};`,
+            output: 'export const getters = {\n    title() {\n        return 1;\n    },\n};',
+            errors: [{ messageId: 'member', data: { name: 'oldTitle', version: 'v6.8.0' } }],
+        },
+        {
             name: 'a private helper without a guard',
             options,
             filename,

@@ -243,6 +243,13 @@ second\`);
             errors: [{ messageId: 'branch' }],
         },
         {
+            name: 'a decided and with a check of another flag before the major flag',
+            options,
+            code: `${marker}\nif (Shopware.Feature.isActive('OTHER') && !Shopware.Feature.isActive('V6_8_0_0')) {\n    loadOld();\n}\nload();\n`,
+            output: 'load();\n',
+            errors: [{ messageId: 'branch' }],
+        },
+        {
             name: 'a ternary, with its marker',
             options,
             code: `${marker}\nconst label = this.feature.isActive('v6.8.0.0') ? 'new' : 'old';\n`,

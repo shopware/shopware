@@ -109,8 +109,8 @@ function isFunctionBody(block) {
 }
 
 /**
- * Whether every operand of `condition` that runs before its last check of `version` is free of side effects, so
- * removing the decided condition drops no code that ran.
+ * Whether every operand of `condition` that runs before its last check of `version` is a feature check or free of
+ * side effects, so removing the decided condition drops no code that ran.
  */
 function isPureBeforeCheck(condition, version) {
     const operands = operandsOf(condition);
@@ -120,7 +120,7 @@ function isPureBeforeCheck(condition, version) {
         return flag ? majorVersionOf(flag) === version : false;
     });
 
-    return operands.slice(0, lastCheck).every(isPure);
+    return operands.slice(0, lastCheck).every((operand) => featureCheckOf(operand) !== null || isPure(operand));
 }
 
 /**

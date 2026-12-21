@@ -31,7 +31,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
     name: 'shopware-entity-delete',
     title: 'Entity Delete',
     annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false),
-    description: 'Delete Shopware entities by their UUIDs. Also the way to REMOVE a many-to-many link without deleting either side: delete the mapping entity, e.g. entity "product_category" with ids [{"productId":"...","categoryId":"..."}] removes a category from a product, "product_property" with [{"productId":"...","optionId":"..."}] removes a property option. shopware-entity-upsert can only add such links. Always use dryRun=true (default) first to preview cascade effects, then set dryRun=false to execute. Returns each affected entity with its operation: delete, or update for the entities a removed link belonged to.'
+    description: 'Delete Shopware entities by their UUIDs. Also the way to REMOVE a many-to-many link without deleting either side: delete the mapping entity, e.g. entity "product_category" with ids [{"productId":"...","categoryId":"..."}] removes a category from a product, "product_property" with [{"productId":"...","optionId":"..."}] removes a property option. shopware-entity-upsert can only add such links. Always use dryRun=true (default) first to preview cascade effects, then set dryRun=false to execute. Returns each affected entity with its operation: delete, or update for the entities a removed link belonged to. A dry-run rolls back the delete and sends no webhooks, messages or flows; a plugin that reacts to the delete outside these paths, for example by calling an external system directly, can still do so.'
 )]
 #[McpToolDependsOn('shopware-entity-search')]
 #[McpToolGroup('entity')]
@@ -59,7 +59,7 @@ class EntityDeleteTool extends McpToolResponse
         $context = $this->contextProvider->getContext();
 
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $deletePayload = $this->buildDeletePayload($this->registry->getByEntityName($entity), $ids, $context);

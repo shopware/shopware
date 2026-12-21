@@ -33,6 +33,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
 use Shopware\Core\Framework\ShopwareHttpException;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
@@ -161,6 +162,8 @@ class McpToolResponseTest extends TestCase
 
         $result = (new TestTool())->callDryRun($connection, $context, function () use ($context): McpToolResult {
             static::assertTrue($context->hasState(Context::SKIP_TRIGGER_FLOW));
+            static::assertTrue($context->hasState(Context::DRY_RUN));
+            static::assertTrue(DryRunScope::isActive());
 
             return McpToolResult::success(['id' => 'a'], ['dryRun' => true]);
         });
@@ -168,6 +171,35 @@ class McpToolResponseTest extends TestCase
         static::assertSame(['id' => 'a'], $result->data);
         static::assertSame(['dryRun' => true], $result->meta);
         static::assertFalse($context->hasState(Context::SKIP_TRIGGER_FLOW));
+        static::assertFalse($context->hasState(Context::DRY_RUN));
+        static::assertFalse(DryRunScope::isActive());
+    }
+
+    public function testDryRunStaysOpenUntilTheRollbackIsDone(): void
+    {
+        $context = $this->createContext();
+        $openDuringRollback = null;
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('rollBack')->willReturnCallback(static function () use ($context, &$openDuringRollback): bool {
+            $openDuringRollback = DryRunScope::isActive() && $context->hasState(Context::DRY_RUN);
+
+            return true;
+        });
+
+        (new TestTool())->callDryRun($connection, $context, static fn (): McpToolResult => McpToolResult::success([]));
+
+        static::assertTrue($openDuringRollback, 'Delayed work of the write must still be suppressed while the rollback runs');
+    }
+
+    public function testDryRunKeepsASkipTriggerFlowStateOfTheCaller(): void
+    {
+        $context = $this->createContext();
+        $context->addState(Context::SKIP_TRIGGER_FLOW);
+
+        (new TestTool())->callDryRun(static::createStub(Connection::class), $context, static fn (): McpToolResult => McpToolResult::success([]));
+
+        static::assertTrue($context->hasState(Context::SKIP_TRIGGER_FLOW));
     }
 
     public function testDryRunThrowsOnRollbackFailureWithoutItsMessageAndKeepsTheCause(): void

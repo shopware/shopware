@@ -204,7 +204,7 @@
                         "type": "string"
                     },
                     "isTest": {
-                        "description": "Marks a test order: placed in a test session or created as a test order in the Administration. Only the system scope writes it.",
+                        "description": "Whether the order is a test order.",
                         "type": "boolean",
                         "readOnly": true
                     },

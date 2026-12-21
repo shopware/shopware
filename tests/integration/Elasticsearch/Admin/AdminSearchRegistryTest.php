@@ -143,7 +143,7 @@ class AdminSearchRegistryTest extends TestCase
                             ],
                             'sw_short_part_keyword_marker' => [
                                 'type' => 'keyword_marker',
-                                'keywords_pattern' => '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])',
+                                'keywords_pattern' => '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*',
                             ],
                             'sw_length_min' => [
                                 'type' => 'length',

@@ -45,6 +45,7 @@ data
   showModelEditorModal: any
 
 computed
+  aiOriginOptions: any
   canLinkToVideo: any
   canManageVideoCover: any
   createdAt: any
@@ -74,6 +75,7 @@ methods
   handleErrorMessage(error: any): any
   loadCustomFieldSets(): Promise<any>
   onCaptionLinkChange(isLinked: any): any
+  onChangeAiOrigin(value: any): any
   onChangeFileName(value: any): Promise<any>
   onRemoveFileNameError(): any
   onSave(): Promise<any>

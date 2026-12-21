@@ -298,6 +298,13 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
     it('should open the category module without asking to discard unsaved edits when an app deleted the category', async () => {
         const { wrapper, router } = await openCategory();
         shownCategory()!.name = 'Shirts for summer';
+        // The server no longer has the category.
+        responses.addResponse({
+            method: 'POST',
+            url: '/search-ids/category',
+            status: 200,
+            response: { total: 0, data: [] },
+        });
 
         await publish([{ ...upsert, operation: 'delete' }]);
 
@@ -305,6 +312,24 @@ describe('src/module/sw-category/page/sw-category-detail entity changes', () => 
             route: router.currentRoute.value.name,
             discardModal: wrapper.find('sw-discard-changes-modal').exists(),
         }).toEqual({ route: 'sw.category.index', discardModal: false });
+    });
+
+    it('should keep unsaved edits when the category an app reported deleted still exists', async () => {
+        const { router } = await openCategory();
+        shownCategory()!.name = 'Shirts for summer';
+        responses.addResponse({
+            method: 'POST',
+            url: '/search-ids/category',
+            status: 200,
+            response: { total: 1, data: ['category-1'] },
+        });
+
+        await publish([{ ...upsert, operation: 'delete' }]);
+
+        expect({ route: router.currentRoute.value.name, name: shownCategory()!.name }).toEqual({
+            route: 'sw.category.detail',
+            name: 'Shirts for summer',
+        });
     });
 
     /** @characterization */

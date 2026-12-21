@@ -64,7 +64,7 @@ export default {
             searchConfigEntity: 'product',
             refetchOnChangeOf: 'product',
             /** @private */
-            listingLoads: createListingLoads(this),
+            listingLoads: createListingLoads(this, 'swProductGrid'),
         };
 
         if (Shopware.Feature.isActive('v6.8.0.0')) {
@@ -407,6 +407,21 @@ export default {
 
         onInlineEditCancel(product) {
             product.discardChanges();
+        },
+
+        /**
+         * Handles a save of the grid's inline edit with `onInlineEditSave`,
+         * then reloads the rows if an app changed products during the edit.
+         */
+        onGridInlineEditSave(promise, product) {
+            return this.listingLoads.afterInlineEdit(this.onInlineEditSave(promise, product));
+        },
+
+        /**
+         * Reloads the rows once the grid's inline edit is cancelled, if an app changed products during the edit.
+         */
+        onGridInlineEditCancel(promise) {
+            return this.listingLoads.afterInlineEdit(promise);
         },
 
         updateTotal({ total }) {

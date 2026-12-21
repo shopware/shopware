@@ -43,6 +43,7 @@ class Storefront extends Bundle implements ThemeInterface
         $container->addCompilerPass(new DisableTemplateCachePass());
         $container->addCompilerPass(new StorefrontMigrationReplacementCompilerPass());
         $container->addCompilerPass(new ThemeCompilerAssetCompilerPass());
+        // @deprecated tag:v6.9.0 - Remove LegacyCookieProviderBridgePass together with the legacy CookieProviderInterface
         // Must run after FeatureFlagCompilerPass removed inactive feature services
         $container->addCompilerPass(new LegacyCookieProviderBridgePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -100);
         // Auto-register Twig component namespaces for all bundles

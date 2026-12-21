@@ -39,7 +39,7 @@ class LegacyCookieProviderBridgePass implements CompilerPassInterface
         foreach ($legacyProviders as $serviceId => $class) {
             trigger_deprecation(
                 'shopware/storefront',
-                '6.7.17.0',
+                '6.7.18.0',
                 'The service "%s" (%s) decorates or replaces "%s", which will be removed in v6.9.0.0. Its cookie groups are still applied through a compatibility bridge. Add cookies with a listener for "%s" instead.',
                 $serviceId,
                 $class,

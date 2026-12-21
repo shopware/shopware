@@ -3,7 +3,7 @@ import dictionary from 'src/module/sw-dashboard/snippet/en.json';
 
 const snippetPathGreeting = 'sw-dashboard.introduction.daytimeHeadline';
 
-async function createWrapper(privileges = []) {
+async function createWrapper(privileges = [], locale = 'en', messages = { en: dictionary }) {
     return mount(await wrapTestComponent('sw-dashboard-index', { sync: true }), {
         global: {
             stubs: {
@@ -26,13 +26,17 @@ async function createWrapper(privileges = []) {
             },
             mocks: {
                 $t: jest.fn().mockImplementation((snippetPath, placeholders) => {
+                    if (!snippetPath) {
+                        return '';
+                    }
+
                     return `${snippetPathGreeting}, ${placeholders?.greetingName || ''}`;
                 }),
                 $i18n: {
-                    locale: 'en',
+                    locale: { value: locale },
                     fallbackLocale: { value: 'en' },
                     messages: {
-                        value: { en: dictionary },
+                        value: messages,
                     },
                 },
                 $route: {
@@ -88,6 +92,14 @@ describe('module/sw-dashboard/page/sw-dashboard-index', () => {
         await flushPromises();
 
         expect(wrapper.find('.sw-dashboard-index__welcome-title').text()).toBe(`${snippetPathGreeting}, ${firstName}`);
+    });
+
+    it('should take the greetings from the locale, the fallback locale does not repeat them', async () => {
+        // The snippet endpoint leaves out every fallback snippet that the requested locale provides
+        wrapper = await createWrapper([], 'de-DE', { 'de-DE': dictionary });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-dashboard-index__welcome-title').text()).toContain(snippetPathGreeting);
     });
 
     it('shall not print a personal message if username but not firstName is set', async () => {

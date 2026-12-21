@@ -41,6 +41,7 @@ module.exports = {
         'no-removed-service-methods': require('./no-removed-service-methods'),
         'no-private-composition-api': require('./no-private-composition-api'),
         'no-vuex-state': require('./no-vuex-state'),
+        'migrate-vuex-state': require('./migrate-vuex-state'),
         'no-axios-cancel-token': require('./no-axios-cancel-token'),
         'no-vite-8-pitfalls': require('./no-vite-8-pitfalls'),
         'no-worker-notification': require('./no-worker-notification'),

@@ -22,6 +22,7 @@
  * - `events: [{ component, name }]`: `@<name>` on the component's tag and `$emit('<name>')` in its overrides.
  * - `visitors`, `templateVisitors`: extra visitors that get `api.todo(node, message, scope)`, and
  *   `api.ownsMember(node, name)` / `api.isOwnDeclaration(node)` for the own members above.
+ * - `schema`: the JSON schema of the rule options, for rules whose visitors read `context.options`.
  */
 
 const { reportTodo, isTwigFile } = require('./todo-comment');
@@ -135,7 +136,7 @@ function createTodoRule(spec) {
             type: 'problem',
             fixable: 'code',
             docs: { description: spec.description ?? `Marks spots of the ${spec.id} upgrade with a TODO comment.` },
-            schema: [],
+            schema: spec.schema ?? [],
         },
         create(context) {
             const seen = new Set();

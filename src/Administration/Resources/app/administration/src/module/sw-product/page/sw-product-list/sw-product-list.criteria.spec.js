@@ -78,6 +78,7 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
         productCriteria.addAssociation('cover.media');
 
         await swProductList.methods.getList.call({
+            buildListCriteria: swProductList.methods.buildListCriteria,
             storeKey: 'grid.filter.product',
             productCriteria,
             term: 'SW10001',
@@ -88,6 +89,7 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
             normalizeCategoryFilters: (filters) => filters,
             productRepository: { search },
             repositoryFactory: { create: () => ({ search: jest.fn(async () => []) }) },
+            listingLoads: { start: () => ({ end: async (writeRows) => writeRows(), endOnFailure: (step) => step }) },
         });
 
         const [variantCriteria] = search.mock.calls[0];

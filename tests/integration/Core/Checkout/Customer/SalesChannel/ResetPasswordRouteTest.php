@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Customer\SalesChannel;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
@@ -70,6 +71,54 @@ class ResetPasswordRouteTest extends TestCase
 
         static::assertArrayHasKey('errors', $response);
         static::assertSame('CHECKOUT__CUSTOMER_RECOVERY_HASH_EXPIRED', $response['errors'][0]['code']);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('invalidHashProvider')]
+    public function testInvalidHashReturnsValidationError(array $payload, string $expectedCode): void
+    {
+        $this->browser
+            ->request(
+                'POST',
+                '/store-api/account/recovery-password-confirm',
+                $payload
+            );
+
+        $response = $this->browser->getResponse();
+        static::assertSame(400, $response->getStatusCode());
+
+        $content = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertArrayHasKey('errors', $content);
+        static::assertSame('/hash', $content['errors'][0]['source']['pointer'] ?? null);
+        static::assertSame($expectedCode, $content['errors'][0]['code'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{payload: array<string, mixed>, expectedCode: string}>
+     */
+    public static function invalidHashProvider(): iterable
+    {
+        $passwords = [
+            'newPassword' => 'password123456',
+            'newPasswordConfirm' => 'password123456',
+        ];
+
+        yield 'missing hash' => [
+            'payload' => $passwords,
+            'expectedCode' => 'VIOLATION::IS_BLANK_ERROR',
+        ];
+
+        yield 'empty hash' => [
+            'payload' => ['hash' => ''] + $passwords,
+            'expectedCode' => 'VIOLATION::IS_BLANK_ERROR',
+        ];
+
+        yield 'non-string hash' => [
+            'payload' => ['hash' => ['invalid']] + $passwords,
+            'expectedCode' => 'VIOLATION::INVALID_TYPE_ERROR',
+        ];
     }
 
     public function testCheckingAndRedeemingRequireTheExactRecoveryToken(): void

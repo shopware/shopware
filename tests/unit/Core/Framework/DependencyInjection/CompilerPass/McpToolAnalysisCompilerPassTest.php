@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequiresNoPrivilege;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
@@ -586,6 +587,80 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         static::assertCount(2, $ignored);
     }
 
+    /**
+     * @param class-string $class
+     * @param list<string> $expected
+     */
+    #[DataProvider('subclassPrivilegeProvider')]
+    public function testASubclassGetsThePrivilegesOfItsNearestDeclaringAncestor(string $class, array $expected): void
+    {
+        $container = $this->createContainer();
+
+        $def = new Definition($class);
+        $def->addTag('mcp.tool');
+        $container->setDefinition('tool.subclass', $def);
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(['my-analysis-static-priv-tool'], $container->getParameter('shopware.mcp.tool_names'), 'the subclass is the tool of its parent');
+
+        /** @var array<string, list<array{privilege: ?string}>> $rules */
+        $rules = $container->getParameter('shopware.mcp.tool_privilege_rules');
+        static::assertSame(
+            $expected,
+            array_map(static fn (array $rule): ?string => $rule['privilege'], $rules['my-analysis-static-priv-tool'] ?? []),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{class-string, list<string>}>
+     */
+    public static function subclassPrivilegeProvider(): iterable
+    {
+        yield 'inherits the privileges of its parent' => [McpAnalysisTestInheritingPrivilegeTool::class, ['system_config:read']];
+        yield 'inherits them over several levels' => [McpAnalysisTestInheritingPrivilegeGrandchildTool::class, ['system_config:read']];
+        yield 'its own privileges replace the inherited ones' => [McpAnalysisTestReplacingPrivilegeTool::class, ['system_config:update']];
+        yield 'the opt-out drops the inherited privileges' => [McpAnalysisTestNoPrivilegeSubclassTool::class, []];
+        yield 'the opt-out of an ancestor drops the privileges above it' => [McpAnalysisTestBelowNoPrivilegeSubclassTool::class, []];
+    }
+
+    public function testASubclassInheritsTheDependenciesOfItsParent(): void
+    {
+        $container = $this->createContainer();
+
+        foreach ([McpAnalysisTestCoreTool::class, McpAnalysisTestInheritingDependencyTool::class] as $class) {
+            $def = new Definition($class);
+            $def->addTag('mcp.tool');
+            $container->setDefinition($class, $def);
+        }
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(
+            ['my-analysis-dep-tool' => ['shopware-analysis-core-tool']],
+            $container->getParameter('shopware.mcp.tool_dependencies'),
+        );
+    }
+
+    public function testTheDependenciesOfASubclassReplaceTheInheritedOnes(): void
+    {
+        $container = $this->createContainer();
+
+        foreach ([McpAnalysisTestStaticPrivilegeTool::class, McpAnalysisTestReplacingDependencyTool::class] as $class) {
+            $def = new Definition($class);
+            $def->addTag('mcp.tool');
+            $container->setDefinition($class, $def);
+        }
+
+        (new McpToolAnalysisCompilerPass())->process($container);
+
+        static::assertSame(
+            ['my-analysis-dep-tool' => ['my-analysis-static-priv-tool']],
+            $container->getParameter('shopware.mcp.tool_dependencies'),
+            'shopware-analysis-core-tool is not registered, so an inherited dependency on it would fail the build',
+        );
+    }
+
     private function createContainer(): ContainerBuilder
     {
         $container = new ContainerBuilder();
@@ -1003,4 +1078,56 @@ class McpAnalysisTestDescribingAllGroupTool extends McpToolResponse
     {
         return McpToolResult::success([]);
     }
+}
+
+/**
+ * @internal
+ */
+class McpAnalysisTestInheritingPrivilegeTool extends McpAnalysisTestStaticPrivilegeTool
+{
+}
+
+/**
+ * @internal
+ */
+class McpAnalysisTestInheritingPrivilegeGrandchildTool extends McpAnalysisTestInheritingPrivilegeTool
+{
+}
+
+/**
+ * @internal
+ */
+#[McpToolRequires('system_config:update')]
+class McpAnalysisTestReplacingPrivilegeTool extends McpAnalysisTestStaticPrivilegeTool
+{
+}
+
+/**
+ * @internal
+ */
+#[McpToolRequiresNoPrivilege(reason: 'test opt-out')]
+class McpAnalysisTestNoPrivilegeSubclassTool extends McpAnalysisTestStaticPrivilegeTool
+{
+}
+
+/**
+ * @internal
+ */
+class McpAnalysisTestBelowNoPrivilegeSubclassTool extends McpAnalysisTestNoPrivilegeSubclassTool
+{
+}
+
+/**
+ * @internal
+ */
+class McpAnalysisTestInheritingDependencyTool extends McpAnalysisTestDependentTool
+{
+}
+
+/**
+ * @internal
+ */
+#[McpToolDependsOn('my-analysis-static-priv-tool')]
+class McpAnalysisTestReplacingDependencyTool extends McpAnalysisTestDependentTool
+{
 }

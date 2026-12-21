@@ -72,6 +72,11 @@ class McpAdminToolRequiresPrivilegeRuleTest extends RuleTestCase
         $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolWithRequires.php'], []);
     }
 
+    public function testSubclassInheritingRequiresFromItsParentPasses(): void
+    {
+        $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolInheritingRequires.php'], []);
+    }
+
     public function testStoreApiToolIsNotChecked(): void
     {
         $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/StoreApiToolWithoutRequires.php'], []);

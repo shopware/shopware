@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequiresNoPrivilege;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -98,7 +99,9 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                 continue;
             }
 
-            $toolInfo = McpToolAttributeReader::resolveInfo($class, McpTool::class, ['name', 'description']);
+            // A subclass that inherits `__invoke()` is the tool of the class declaring it, like in toolsOf().
+            $toolInfo = McpToolAttributeReader::resolveInfo($class, McpTool::class, ['name', 'description'])
+                ?? (method_exists($class, '__invoke') ? McpToolAttributeReader::resolveInfo((new \ReflectionMethod($class, '__invoke'))->getDeclaringClass()->getName(), McpTool::class, ['name', 'description']) : null);
 
             if ($toolInfo !== null && $toolInfo['name'] !== null) {
                 $toolNames[$toolInfo['name']] = $class;
@@ -111,10 +114,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         foreach ($toolNames as $toolName => $class) {
             $dependencies = [];
 
-            foreach ((new \ReflectionClass($class))->getAttributes(McpToolDependsOn::class) as $attr) {
-                /** @var McpToolDependsOn $instance */
-                $instance = $attr->newInstance();
-
+            foreach (self::nearestDeclared($class, McpToolDependsOn::class) as $instance) {
                 if (!isset($toolNames[$instance->toolName])) {
                     throw DependencyInjectionException::unknownMcpToolDependency($toolName, $instance->toolName);
                 }
@@ -162,11 +162,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                 continue;
             }
 
-            /** @var list<McpToolRequires> $instances */
-            $instances = array_map(
-                static fn (\ReflectionAttribute $attr): McpToolRequires => $attr->newInstance(),
-                (new \ReflectionClass($class))->getAttributes(McpToolRequires::class),
-            );
+            $instances = self::nearestDeclared($class, McpToolRequires::class, McpToolRequiresNoPrivilege::class);
 
             foreach ($this->toolsOf($definition, $class) as $toolName => $method) {
                 $toolNames[] = $toolName;
@@ -269,6 +265,35 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         }
 
         return $tools;
+    }
+
+    /**
+     * PHP attributes are not inherited, but a subclass that a plugin registers in place of a tool keeps its name, see
+     * toolsOf(). So a class that declares no $attribute takes the ones of its nearest ancestor that declares some,
+     * and its own replace them. With $optOut, the class or ancestor that declares $optOut ends the walk without any.
+     *
+     * @template TAttribute of object
+     *
+     * @param class-string $class
+     * @param class-string<TAttribute> $attribute
+     * @param class-string|null $optOut
+     *
+     * @return list<TAttribute>
+     */
+    private static function nearestDeclared(string $class, string $attribute, ?string $optOut = null): array
+    {
+        for ($reflection = new \ReflectionClass($class); $reflection !== false; $reflection = $reflection->getParentClass()) {
+            $attributes = $reflection->getAttributes($attribute);
+            if ($attributes !== []) {
+                return array_map(static fn (\ReflectionAttribute $attr): object => $attr->newInstance(), $attributes);
+            }
+
+            if ($optOut !== null && $reflection->getAttributes($optOut) !== []) {
+                return [];
+            }
+        }
+
+        return [];
     }
 
     /**

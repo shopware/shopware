@@ -207,12 +207,15 @@ Every Admin API tool declares exactly one of two attributes on its class.
 `#[McpToolRequires]` lists the ACL privileges it needs.
 `#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as the three discovery meta-tools.
 Only `#[McpToolRequires]` is enforced. The opt-out grants nothing: it is not shown in `debug:mcp` or the capabilities API, a tool with it simply has no privileges listed and nothing to check, and the DAL still checks the ACL of every repository call.
+PHP attributes are not inherited, but a subclass registered in place of a tool keeps the tool's name.
+So a subclass that declares neither attribute gets the ones of its nearest ancestor that declares one, and its own `#[McpToolRequires]` replace them.
+`#[McpToolRequiresNoPrivilege]` on the subclass drops them, and `#[McpToolDependsOn]` is inherited the same way.
 
 Store API tools declare neither ACL attribute nor call `requirePrivilege()` or `requirePrivilegeResult()`, because Admin ACL privileges do not exist in a sales channel context.
 
 PHPStan enforces this with two rules:
 
-- `shopware.mcpAdminToolMissingRequires` (`McpAdminToolRequiresPrivilegeRule`) reports an Admin API tool with neither attribute, or with both.
+- `shopware.mcpAdminToolMissingRequires` (`McpAdminToolRequiresPrivilegeRule`) reports an Admin API tool with neither attribute, on itself or an ancestor, or with both.
 - `shopware.mcpStoreApiToolAdminAcl` (`McpStoreApiToolAdminAclRule`) reports a Store API tool with `#[McpToolRequires]` or a `requirePrivilege()` or `requirePrivilegeResult()` call in its own class.
   Inherited calls are not followed. They are harmless, because `requirePrivilege()` always passes outside an Admin API context.
 

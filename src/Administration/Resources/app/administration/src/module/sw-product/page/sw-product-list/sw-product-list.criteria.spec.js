@@ -143,7 +143,12 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
         const invalidateCaches = jest.spyOn(Shopware.Service('cacheService'), 'invalidateCaches');
         const next = jest.fn();
 
-        swProductList.beforeRouteLeave.call({ $nextTick: (callback) => callback() }, { name: 'sw.dashboard.index' }, {}, next);
+        swProductList.beforeRouteLeave.call(
+            { $nextTick: (callback) => callback() },
+            { name: 'sw.dashboard.index' },
+            {},
+            next,
+        );
 
         expect(invalidateCaches).toHaveBeenCalledWith({ cacheKey: ['sw-product-list-variant-parents'] });
         expect(next).toHaveBeenCalled();

@@ -82,9 +82,7 @@ class CacheTagCollectorSubscriber extends AbstractDataCollector implements Event
         foreach ($event->tags as $tag) {
             self::$tags[$uri][$tag] ??= [];
 
-            if (!isset(self::$tags[$tag][$caller])) {
-                self::$tags[$uri][$tag][$caller] = 0;
-            }
+            self::$tags[$uri][$tag][$caller] ??= 0;
 
             ++self::$tags[$uri][$tag][$caller];
         }

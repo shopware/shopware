@@ -129,7 +129,7 @@ class DebugMcpCommandTest extends TestCase
         $registry = new Registry();
         $registry->registerTool(
             new Tool('McpHelloWorld-hello', null, self::inputSchema(), 'Says hello', null),
-            static function (): string { return 'hello'; },
+            static fn (): string => 'hello',
         );
 
         $tester = new CommandTester($this->makeCommand($registry));

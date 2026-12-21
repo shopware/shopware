@@ -490,6 +490,37 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         expect(savedDefaultAddressIds).toEqual([['newCustomerAddressId', 'original-shipping-address']]);
     });
 
+    /**
+     * A rejected address stayed in the shared customer, so it was selectable and blocked every later save.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23624
+     */
+    it('should drop an address the server rejected and keep the modal open', async () => {
+        await flushPromises();
+        jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
+
+        const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+
+        orderDetailStore.loadCustomer.mockImplementation(() => {
+            orderDetailStore.customer = createCustomerMock();
+
+            return Promise.resolve(orderDetailStore.customer);
+        });
+
+        repositorySave.mockRejectedValue(new Error('ZIP_CODE_INVALID'));
+
+        await openNewAddressModal(wrapper);
+        await clickModalButton('save-address');
+
+        expect(createNotification).toHaveBeenCalledWith(
+            expect.objectContaining({ variant: 'error', message: 'sw-order.detail.messageSaveError' }),
+        );
+        expect(page().find('.sw-modal').exists()).toBe(true);
+        expect(orderDetailStore.customer.addresses.has('newCustomerAddressId')).toBe(false);
+        expect(wrapper.emitted('change-address')).toBeUndefined();
+    });
+
     it('should not turn an order address into a default address of the customer', async () => {
         await flushPromises();
         jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});

@@ -36,13 +36,7 @@ test(
         });
 
         await test.step('Customer can select a different currency', async () => {
-            // eslint-disable-next-line playwright/no-conditional-in-test
-            if (satisfies(InstanceMeta.version, '<6.7') && !InstanceMeta.features['ACCESSIBILITY_TWEAKS']) {
-                await StorefrontHeader.currenciesDropdown.click();
-                await StorefrontHeader.currenciesMenuOptions.getByText(currency.symbol).click();
-            } else {
-                await ShopCustomer.attemptsTo(ChangeStorefrontCurrency(currency.name));
-            }
+            await ShopCustomer.attemptsTo(ChangeStorefrontCurrency(currency.name));
             await ShopCustomer.expects(StorefrontHeader.currenciesDropdown).toContainText(currency.name);
             await ShopCustomer.expects(productListing.productPrice).toContainText(currency.isoCode);
         });

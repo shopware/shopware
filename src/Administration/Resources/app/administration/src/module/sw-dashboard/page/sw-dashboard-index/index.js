@@ -101,7 +101,7 @@ export default Shopware.Component.wrapComponentConfig({
         getGreetings(type = 'daytimeHeadline') {
             const i18nMessages = this.$i18n.messages;
 
-            const localeGreetings = i18nMessages.value?.[this.$i18n.locale]?.['sw-dashboard']?.introduction?.[type];
+            const localeGreetings = i18nMessages.value?.[this.$i18n.locale.value]?.['sw-dashboard']?.introduction?.[type];
             const fallbackGreetings =
                 i18nMessages.value?.[this.$i18n.fallbackLocale.value]?.['sw-dashboard']?.introduction?.[type];
 

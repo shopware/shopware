@@ -14,11 +14,13 @@ use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\Category\Service\CategoryBreadcrumbBuilder;
 use Shopware\Core\Content\Cms\CmsPageCollection;
 use Shopware\Core\Content\Cms\CmsPageEntity;
+use Shopware\Core\Content\Cms\DataResolver\ResolverContext\ResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoader;
 use Shopware\Core\Content\Cms\Service\EntityCmsSlotConfigInheritanceBuilder;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\Cms\ProductDetailResolverContext;
 use Shopware\Core\Content\Product\Exception\ProductNotFoundException;
 use Shopware\Core\Content\Product\Extension\ProductDetailRouteExtension;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -33,6 +35,8 @@ use Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilterFactory;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\Property\PropertyGroupCollection;
+use Shopware\Core\Content\Property\PropertyGroupEntity;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldVisibility;
@@ -603,6 +607,139 @@ class ProductDetailRouteTest extends TestCase
         static::assertNull($result->getConfigurator());
     }
 
+    public function testPassesPreloadedConfiguratorToCmsPageLoader(): void
+    {
+        $productEntity = new SalesChannelProductEntity();
+        $productEntity->setId(Uuid::randomHex());
+        $productEntity->setCmsPageId('4');
+        $productEntity->internalSetEntityData('product', new FieldVisibility([]));
+
+        $productRepository = $this->createMock(SalesChannelRepository::class);
+        $productRepository->expects($this->once())
+            ->method('search')
+            ->willReturn(
+                new EntitySearchResult(
+                    'product',
+                    1,
+                    new ProductCollection([$productEntity]),
+                    null,
+                    new Criteria(),
+                    $this->context->getContext()
+                )
+            );
+
+        $group = new PropertyGroupEntity();
+        $group->setId('group-1');
+        $configurator = new PropertyGroupCollection([$group]);
+
+        $configuratorLoader = $this->createMock(ProductConfiguratorLoader::class);
+        $configuratorLoader->expects($this->once())
+            ->method('load')
+            ->with($productEntity, $this->context)
+            ->willReturn($configurator);
+
+        $capturedResolverContext = null;
+        $cmsPage = new CmsPageEntity();
+        $cmsPage->setId('4');
+
+        $cmsPageLoader = $this->createMock(SalesChannelCmsPageLoader::class);
+        $cmsPageLoader->expects($this->once())
+            ->method('load')
+            ->willReturnCallback(function (
+                Request $request,
+                Criteria $criteria,
+                SalesChannelContext $context,
+                ?array $config = null,
+                ?ResolverContext $resolverContext = null,
+            ) use (&$capturedResolverContext, $cmsPage): EntitySearchResult {
+                $capturedResolverContext = $resolverContext;
+
+                return new EntitySearchResult(
+                    'cms_page',
+                    1,
+                    new CmsPageCollection([$cmsPage]),
+                    null,
+                    new Criteria(),
+                    $this->context->getContext()
+                );
+            });
+
+        $route = $this->buildRoute(
+            $productRepository,
+            cmsPageLoader: $cmsPageLoader,
+            configuratorLoader: $configuratorLoader,
+        );
+
+        $result = $route->load($productEntity->getId(), new Request(), $this->context, new Criteria());
+
+        static::assertSame($configurator, $result->getConfigurator());
+        static::assertInstanceOf(ProductDetailResolverContext::class, $capturedResolverContext);
+        static::assertSame($configurator, $capturedResolverContext->configurator);
+        static::assertSame($productEntity->getId(), $capturedResolverContext->getEntity()->getId());
+        static::assertNotSame($productEntity, $capturedResolverContext->getEntity());
+    }
+
+    public function testSkipConfiguratorPassesNullConfiguratorToCmsPageLoader(): void
+    {
+        $productEntity = new SalesChannelProductEntity();
+        $productEntity->setId(Uuid::randomHex());
+        $productEntity->setCmsPageId('4');
+        $productEntity->internalSetEntityData('product', new FieldVisibility([]));
+
+        $productRepository = $this->createMock(SalesChannelRepository::class);
+        $productRepository->expects($this->once())
+            ->method('search')
+            ->willReturn(
+                new EntitySearchResult(
+                    'product',
+                    1,
+                    new ProductCollection([$productEntity]),
+                    null,
+                    new Criteria(),
+                    $this->context->getContext()
+                )
+            );
+
+        $configuratorLoader = $this->createMock(ProductConfiguratorLoader::class);
+        $configuratorLoader->expects($this->never())->method('load');
+
+        $capturedResolverContext = null;
+        $cmsPageLoader = $this->createMock(SalesChannelCmsPageLoader::class);
+        $cmsPageLoader->expects($this->once())
+            ->method('load')
+            ->willReturnCallback(function (
+                Request $request,
+                Criteria $criteria,
+                SalesChannelContext $context,
+                ?array $config = null,
+                ?ResolverContext $resolverContext = null,
+            ) use (&$capturedResolverContext): EntitySearchResult {
+                $capturedResolverContext = $resolverContext;
+
+                return new EntitySearchResult(
+                    'cms_page',
+                    0,
+                    new CmsPageCollection(),
+                    null,
+                    new Criteria(),
+                    $this->context->getContext()
+                );
+            });
+
+        $route = $this->buildRoute(
+            $productRepository,
+            cmsPageLoader: $cmsPageLoader,
+            configuratorLoader: $configuratorLoader,
+        );
+
+        $request = new Request(['skipConfigurator' => true]);
+        $result = $route->load($productEntity->getId(), $request, $this->context, new Criteria());
+
+        static::assertNull($result->getConfigurator());
+        static::assertInstanceOf(ProductDetailResolverContext::class, $capturedResolverContext);
+        static::assertNull($capturedResolverContext->configurator);
+    }
+
     public function testSkipCmsPageQueryParameterExcludingCmsPage(): void
     {
         $productEntity = new SalesChannelProductEntity();
@@ -1038,13 +1175,14 @@ class ProductDetailRouteTest extends TestCase
         ?SalesChannelCmsPageLoader $cmsPageLoader = null,
         ?EntityRepository $productTranslationRepository = null,
         ?EntityCmsSlotConfigInheritanceBuilder $cmsSlotConfigInheritanceBuilder = null,
+        ?ProductConfiguratorLoader $configuratorLoader = null,
     ): ProductDetailRoute {
         return new ProductDetailRoute(
             $productRepository ?? $this->productRepository,
             $productTranslationRepository ?? $this->productTranslationRepository,
             $this->systemConfig,
             $connection ?? $this->connection,
-            static::createStub(ProductConfiguratorLoader::class),
+            $configuratorLoader ?? static::createStub(ProductConfiguratorLoader::class),
             $breadcrumbBuilder ?? $this->breadcrumbBuilder,
             $cmsPageLoader ?? $this->cmsPageLoader,
             $cmsSlotConfigInheritanceBuilder ?? static::createStub(EntityCmsSlotConfigInheritanceBuilder::class),

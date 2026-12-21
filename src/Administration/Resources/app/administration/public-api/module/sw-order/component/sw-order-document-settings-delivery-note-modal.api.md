@@ -5,7 +5,7 @@
 API report of component `sw-order-document-settings-delivery-note-modal` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-order-document-settings-delivery-note-modal  public  js
+component sw-order-document-settings-delivery-note-modal  public  js  [deprecated tag:v6.9.0]
   extends sw-order-document-settings-modal
   registered src/module/sw-order/index.js
   source src/module/sw-order/component/sw-order-document-settings-delivery-note-modal/index.js

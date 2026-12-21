@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Core\Content\Product\SalesChannel\Detail;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Cms\SalesChannel\Struct\BuyBoxStruct;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRoute;
@@ -909,6 +910,81 @@ class ProductDetailRouteTest extends TestCase
             'german variant override',
             $slot?->getConfig()['content']['value'] ?? null
         );
+    }
+
+    public function testBuyBoxSlotReusesPreloadedConfiguratorWithoutRecursion(): void
+    {
+        $product = (new ProductBuilder($this->ids, 'configured-parent'))
+            ->price(100)
+            ->visibility($this->ids->get('sales-channel'))
+            ->layout('variant-layout')
+            ->configuratorSetting('red', 'color')
+            ->configuratorSetting('blue', 'color')
+            ->variant(
+                (new ProductBuilder($this->ids, 'variant-red'))
+                    ->price(100)
+                    ->option('red', 'color')
+                    ->build()
+            )
+            ->variant(
+                (new ProductBuilder($this->ids, 'variant-blue'))
+                    ->price(100)
+                    ->option('blue', 'color')
+                    ->build()
+            )
+            ->build();
+
+        static::getContainer()->get('product.repository')->create([$product], Context::createDefaultContext());
+
+        $this->browser->request('GET', '/store-api/context');
+        $contextResponse = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        $salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
+            $contextResponse['token'],
+            $this->ids->get('sales-channel'),
+        );
+
+        $response = static::getContainer()->get(ProductDetailRoute::class)->load(
+            $this->ids->get('variant-red'),
+            new Request(),
+            $salesChannelContext,
+            new Criteria(),
+        );
+
+        $configurator = $response->getConfigurator();
+        static::assertNotNull($configurator);
+        static::assertCount(1, $configurator);
+
+        $buyBoxSlot = $response->getProduct()->getCmsPage()?->getFirstElementOfType('buy-box');
+        static::assertNotNull($buyBoxSlot);
+
+        $buyBox = $buyBoxSlot->getData();
+        static::assertInstanceOf(BuyBoxStruct::class, $buyBox);
+        static::assertSame(
+            $configurator,
+            $buyBox->getConfiguratorSettings(),
+            'Buy-box CMS slot should reuse the configurator collection already loaded by ProductDetailRoute.'
+        );
+
+        $this->browser->request('POST', $this->getUrl($this->ids->get('variant-red')));
+        static::assertSame(Response::HTTP_OK, $this->browser->getResponse()->getStatusCode());
+
+        $encoded = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertCount(1, $encoded['configurator']);
+        static::assertSame($this->ids->get('color'), $encoded['configurator'][0]['id']);
+
+        $buyBoxConfigurators = [];
+        foreach ($encoded['product']['cmsPage']['sections'] as $section) {
+            foreach ($section['blocks'] as $block) {
+                foreach ($block['slots'] as $slot) {
+                    if ($slot['type'] === 'buy-box') {
+                        $buyBoxConfigurators[] = $slot['data']['configuratorSettings'];
+                    }
+                }
+            }
+        }
+
+        static::assertCount(1, $buyBoxConfigurators);
+        static::assertSame($encoded['configurator'], $buyBoxConfigurators[0]);
     }
 
     /**

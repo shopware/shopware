@@ -17,7 +17,17 @@ keys
   sw-first-run-wizard.dataImport.messageDemoData
   sw-first-run-wizard.dataImport.messageMigration
   sw-first-run-wizard.dataImport.modalTitle
+  sw-first-run-wizard.defaults.aiDiscoverability.description
+  sw-first-run-wizard.defaults.aiDiscoverability.descriptionActiveInAll
+  sw-first-run-wizard.defaults.aiDiscoverability.descriptionInitialRunOnly
+  sw-first-run-wizard.defaults.aiDiscoverability.label
+  sw-first-run-wizard.defaults.aiDiscoverability.linkLabel
+  sw-first-run-wizard.defaults.aiDiscoverability.linkUrl
+  sw-first-run-wizard.defaults.aiDiscoverability.messageLoadError
+  sw-first-run-wizard.defaults.aiDiscoverability.title
+  sw-first-run-wizard.defaults.messageSaveError
   sw-first-run-wizard.defaults.modalTitle
+  sw-first-run-wizard.defaults.titleDefaultSalesChannel
   sw-first-run-wizard.error.messageLoginDataInvalid
   sw-first-run-wizard.finish.documentationLabel
   sw-first-run-wizard.finish.documentationUrl

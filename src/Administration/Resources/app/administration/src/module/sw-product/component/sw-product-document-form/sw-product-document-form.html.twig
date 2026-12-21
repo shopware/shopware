@@ -161,7 +161,7 @@
                             <mt-link
                                 as="a"
                                 class="sw-product-document-form__edit-link"
-                                :disabled="!canEditDocuments || isRemoved(item)"
+                                :disabled="!canEditDocuments || isRemovedForVariant(item)"
                                 @click="openDocumentEditor(item)"
                                 @keydown.enter="openDocumentEditor(item)"
                             >
@@ -169,11 +169,11 @@
                                     class="sw-product-document-form__cell"
                                     :class="{
                                         'sw-product-document-form__cell--fallback': isFallbackValue(item, 'title'),
-                                        'sw-product-document-form__cell--removed': isRemoved(item),
+                                        'sw-product-document-form__cell--removed': isRemovedForVariant(item),
                                     }"
                                 >
                                     <mt-icon
-                                        v-if="isRemoved(item)"
+                                        v-if="isRemovedForVariant(item)"
                                         name="regular-eye-slash"
                                         size="var(--scale-size-16)"
                                     />
@@ -182,7 +182,7 @@
                                         :title="item.translated?.title"
                                     >{{ item.translated?.title }}</span>
                                     <mt-badge
-                                        v-if="isRemoved(item)"
+                                        v-if="isRemovedForVariant(item)"
                                         class="sw-product-document-form__removed-badge"
                                         variant="attention"
                                         size="s"
@@ -214,7 +214,7 @@
                             <mt-link
                                 as="a"
                                 class="sw-product-document-form__edit-link"
-                                :disabled="!canEditDocuments || isRemoved(item)"
+                                :disabled="!canEditDocuments || isRemovedForVariant(item)"
                                 @click="openDocumentEditor(item)"
                                 @keydown.enter="openDocumentEditor(item)"
                             >
@@ -222,7 +222,7 @@
                                     class="sw-product-document-form__cell"
                                     :class="{
                                         'sw-product-document-form__cell--fallback': isFallbackValue(item, 'mediaId'),
-                                        'sw-product-document-form__cell--removed': isRemoved(item),
+                                        'sw-product-document-form__cell--removed': isRemovedForVariant(item),
                                     }"
                                 >
                                     <span
@@ -255,7 +255,7 @@
                         <template #actions="{ item }">
                             {% block sw_product_document_form_action_restore %}
                             <sw-context-menu-item
-                                v-if="isRemoved(item)"
+                                v-if="isRemovedForVariant(item)"
                                 class="sw-product-document-form__restore-action"
                                 :disabled="!canAddDocuments"
                                 @click="restoreDocuments([item])"
@@ -264,7 +264,7 @@
                             </sw-context-menu-item>
                             {% endblock %}
                             <sw-context-menu-item
-                                v-if="!isRemoved(item)"
+                                v-if="!isRemovedForVariant(item)"
                                 :disabled="!canEditDocuments"
                                 @click="openDocumentEditor(item)"
                             >
@@ -275,7 +275,7 @@
                             {% endblock %}
                             {% block sw_product_document_form_action_remove %}
                             <sw-context-menu-item
-                                v-if="!isRemoved(item) && (isSystemDefaultLanguage || item.title || item.mediaId)"
+                                v-if="!isRemovedForVariant(item) && (isSystemDefaultLanguage || item.title || item.mediaId)"
                                 variant="danger"
                                 :disabled="!canEditDocuments"
                                 @click="openRemoveDocumentModal(item)"

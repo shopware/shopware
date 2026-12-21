@@ -137,7 +137,7 @@ export default Shopware.Component.wrapComponentConfig({
             return (this.parentProduct.documents ?? []).filter((document) => !this.matchedVariantDocuments.has(document.id));
         },
 
-        removedDocumentIds(): Set<string> {
+        removedParentDocumentIds(): Set<string> {
             return new Set(this.removedParentDocuments.map(({ id }) => id));
         },
 
@@ -149,7 +149,7 @@ export default Shopware.Component.wrapComponentConfig({
             return placeRemovedDocuments(
                 this.currentDocuments,
                 this.parentProduct.documents ?? [],
-                this.removedDocumentIds,
+                this.removedParentDocumentIds,
                 this.matchedVariantDocumentIds,
             );
         },
@@ -163,11 +163,11 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         selectedRemovedDocuments(): Entity<'product_document'>[] {
-            return this.selectedDocuments.filter((document) => this.isRemoved(document));
+            return this.selectedDocuments.filter((document) => this.isRemovedForVariant(document));
         },
 
         selectedRemovableDocuments(): Entity<'product_document'>[] {
-            return this.selectedDocuments.filter((document) => !this.isRemoved(document));
+            return this.selectedDocuments.filter((document) => !this.isRemovedForVariant(document));
         },
 
         uploadTag(): string {
@@ -298,7 +298,7 @@ export default Shopware.Component.wrapComponentConfig({
                 !!this.product.parentId &&
                 !!document.translated?.mediaId &&
                 !this.matchedVariantDocumentIds.has(document.id) &&
-                !this.isRemoved(document)
+                !this.isRemovedForVariant(document)
             );
         },
 
@@ -372,7 +372,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         openDocumentEditor(document: Entity<'product_document'>): void {
-            if (this.canEditDocuments && !this.isRemoved(document)) {
+            if (this.canEditDocuments && !this.isRemovedForVariant(document)) {
                 this.editingDocument = document;
             }
         },
@@ -468,8 +468,8 @@ export default Shopware.Component.wrapComponentConfig({
             }
         },
 
-        isRemoved(document: Entity<'product_document'>): boolean {
-            return this.removedDocumentIds.has(document.id);
+        isRemovedForVariant(document: Entity<'product_document'>): boolean {
+            return this.removedParentDocumentIds.has(document.id);
         },
 
         cloneDocument(source: Entity<'product_document'>): Entity<'product_document'> {
@@ -482,7 +482,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         getDocumentNumber(document: Entity<'product_document'>): string {
-            if (this.isRemoved(document)) {
+            if (this.isRemovedForVariant(document)) {
                 return '–';
             }
 
@@ -497,7 +497,7 @@ export default Shopware.Component.wrapComponentConfig({
             const isRestored = ({ id }: Entity<'product_document'>) => documents.some((document) => document.id === id);
             // Walk the grid without the other removed rows, so each copy lands at its row's index.
             this.gridDocuments
-                .filter((document) => !this.isRemoved(document) || isRestored(document))
+                .filter((document) => !this.isRemovedForVariant(document) || isRestored(document))
                 .forEach((document, index) => {
                     if (isRestored(document)) {
                         this.documents.addAt(this.cloneDocument(document), index);

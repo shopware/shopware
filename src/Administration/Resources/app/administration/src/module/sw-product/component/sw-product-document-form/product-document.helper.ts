@@ -97,16 +97,16 @@ export function matchParentDocuments(
 export function placeRemovedDocuments(
     documents: Entity<'product_document'>[],
     parentDocuments: Entity<'product_document'>[],
-    removedDocumentIds: Set<string>,
+    removedParentDocumentIds: Set<string>,
     matchedDocumentIds: Set<string>,
 ): Entity<'product_document'>[] {
     const grid = [...documents];
     parentDocuments.forEach((parentDocument, index) => {
-        if (!removedDocumentIds.has(parentDocument.id)) {
+        if (!removedParentDocumentIds.has(parentDocument.id)) {
             return;
         }
 
-        const nextParentRow = grid.filter(({ id }) => matchedDocumentIds.has(id) || removedDocumentIds.has(id))[index];
+        const nextParentRow = grid.filter(({ id }) => matchedDocumentIds.has(id) || removedParentDocumentIds.has(id))[index];
         grid.splice(nextParentRow ? grid.indexOf(nextParentRow) : grid.length, 0, parentDocument);
     });
 

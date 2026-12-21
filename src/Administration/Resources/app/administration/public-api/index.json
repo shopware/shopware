@@ -36863,6 +36863,9 @@
         "sw-product.documentForm.removeDescription": [
             "sw-product"
         ],
+        "sw-product.documentForm.removeForVariantSuccess": [
+            "sw-product"
+        ],
         "sw-product.documentForm.removeFromVariants": [
             "sw-product"
         ],
@@ -36885,6 +36888,15 @@
             "sw-product"
         ],
         "sw-product.documentForm.removeTitle": [
+            "sw-product"
+        ],
+        "sw-product.documentForm.removedForVariant": [
+            "sw-product"
+        ],
+        "sw-product.documentForm.restoreForVariant": [
+            "sw-product"
+        ],
+        "sw-product.documentForm.restoreForVariantSuccess": [
             "sw-product"
         ],
         "sw-product.documentForm.restoreInheritanceButton": [

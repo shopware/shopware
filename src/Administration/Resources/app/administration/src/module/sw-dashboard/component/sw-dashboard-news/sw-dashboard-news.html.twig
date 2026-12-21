@@ -1,0 +1,52 @@
+{% block sw_dashboard_news %}
+<section
+    v-if="isVisible"
+    class="sw-dashboard-news"
+    aria-labelledby="sw-dashboard-news-title"
+>
+    {% block sw_dashboard_news_headline %}
+    <h2
+        id="sw-dashboard-news-title"
+        ref="headline"
+        class="sw-dashboard-news__headline"
+        tabindex="-1"
+    >
+        {{ $t('sw-dashboard.news.headline') }}
+    </h2>
+    {% endblock %}
+
+    {% block sw_dashboard_news_content %}
+    <mt-skeleton-bar v-if="isLoading" />
+
+    <template v-else>
+        {% block sw_dashboard_news_highlights %}
+        <div
+            v-if="highlights.length > 0"
+            class="sw-dashboard-news__highlights"
+        >
+            <sw-dashboard-news-highlight
+                v-for="item in highlights"
+                :key="item.id"
+                :item="item"
+                @dismiss="onDismiss"
+            />
+        </div>
+        {% endblock %}
+
+        {% block sw_dashboard_news_rows %}
+        <ul
+            v-if="rows.length > 0"
+            class="sw-dashboard-news__rows"
+        >
+            <sw-dashboard-news-row
+                v-for="item in rows"
+                :key="item.id"
+                :item="item"
+                @dismiss="onDismiss"
+            />
+        </ul>
+        {% endblock %}
+    </template>
+    {% endblock %}
+</section>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% block sw_dashboard_news_row %}
+<li class="sw-dashboard-news-row">
+    {% block sw_dashboard_news_row_body %}
+    <div class="sw-dashboard-news-row__body">
+        <h3 class="sw-dashboard-news-row__title">
+            {{ item.title }}
+        </h3>
+        <p class="sw-dashboard-news-row__text">
+            {{ item.text }}
+        </p>
+    </div>
+    {% endblock %}
+
+    {% block sw_dashboard_news_row_action %}
+    <mt-link
+        v-if="externalUrl"
+        as="a"
+        :to="externalUrl"
+        type="external"
+        target="_blank"
+    >
+        {{ item.ctaLabel ?? $t('sw-dashboard.news.defaultCtaLabel') }}
+    </mt-link>
+    <mt-button
+        v-else-if="adminRoute"
+        variant="secondary"
+        size="small"
+        @click="openRoute"
+    >
+        {{ item.ctaLabel ?? $t('sw-dashboard.news.defaultCtaLabel') }}
+    </mt-button>
+    {% endblock %}
+
+    {% block sw_dashboard_news_row_dismiss %}
+    <mt-button
+        class="sw-dashboard-news-row__dismiss"
+        variant="secondary"
+        ghost
+        square
+        size="small"
+        :aria-label="$t('sw-dashboard.news.dismissLabel', { title: item.title })"
+        @click="$emit('dismiss', item.id)"
+    >
+        <mt-icon
+            name="regular-times-s"
+            size="16px"
+            decorative
+        />
+    </mt-button>
+    {% endblock %}
+</li>
+{% endblock %}

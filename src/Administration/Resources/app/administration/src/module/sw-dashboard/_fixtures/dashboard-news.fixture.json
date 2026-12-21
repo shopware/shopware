@@ -1,0 +1,38 @@
+{
+  "items": [
+    {
+      "id": "release-6-7-18",
+      "type": "highlight",
+      "category": "release",
+      "source": "Shopware",
+      "startDate": "2026-12-10T08:00:00Z",
+      "imageUrl": "https://cdn.example.com/news/release-6-7-18.png",
+      "imageAlt": "Release banner for Shopware 6.7.18",
+      "title": "Shopware 6.7.18 is out",
+      "text": "See what is new in this release.",
+      "ctaLabel": "Read more",
+      "action": { "url": "https://www.shopware.com/en/news/release-6-7-18/" }
+    },
+    {
+      "id": "paypal-checkout-tips",
+      "type": "row",
+      "category": "product",
+      "source": "PayPal",
+      "startDate": "2026-12-05T08:00:00Z",
+      "imageUrl": "https://cdn.example.com/news/paypal-checkout-tips.png",
+      "imageAlt": "",
+      "title": "Get more from PayPal",
+      "text": "Check the settings of your PayPal extension.",
+      "ctaLabel": "Open the settings",
+      "action": { "route": "sw.extension.config", "params": { "namespace": "SwagPayPal" } }
+    },
+    {
+      "id": "store-tips",
+      "type": "row",
+      "startDate": "2026-12-01T08:00:00Z",
+      "title": "Find extensions in the Store",
+      "text": "Add new features to your shop.",
+      "action": { "route": "sw.extension.store.landing-page" }
+    }
+  ]
+}

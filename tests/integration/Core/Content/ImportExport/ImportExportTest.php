@@ -748,6 +748,38 @@ class ImportExportTest extends AbstractImportExportTestCase
         );
     }
 
+    public function testDraftVersionVariantImportPreservesLiveVersionOptionsAndConfiguratorSettings(): void
+    {
+        $taxId = $this->getTaxId();
+        $parentId = Uuid::randomHex();
+
+        $progress = $this->importProductCsv(
+            'id;product_number;stock;name;tax_id;price_net;price_gross;variants' . \PHP_EOL
+            . $parentId . ';VAR-A;10;Shirt A;' . $taxId . ';10;11.9;size: S, M'
+        );
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        $draftVersionId = $this->productRepository->createVersion($parentId, Context::createDefaultContext(), 'draft');
+        $draftContext = Context::createDefaultContext()->createWithVersionId($draftVersionId);
+        $draftContext->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+
+        $progress = $this->importProductCsv(
+            'id;product_number;stock;name;tax_id;price_net;price_gross;variants' . \PHP_EOL
+            . $parentId . ';VAR-A;10;Shirt A;' . $taxId . ';10;11.9;size: M, L',
+            context: $draftContext
+        );
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        static::assertSame(
+            ['VAR-A' => ['variantOptions' => ['M', 'S'], 'configuratorSettings' => ['M', 'S']]],
+            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'])
+        );
+        static::assertSame(
+            ['VAR-A' => ['variantOptions' => ['L', 'M'], 'configuratorSettings' => ['L', 'M']]],
+            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'], $draftContext)
+        );
+    }
+
     public function testImportKeepsConfiguratorSettingsThatEarlierImportsWrote(): void
     {
         $taxId = $this->getTaxId();
@@ -2171,14 +2203,16 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         return $taxId;
     }
 
-    private function importProductCsv(string $csv, bool $useBatchImport = false): Progress
+    private function importProductCsv(string $csv, bool $useBatchImport = false, ?Context $context = null): Progress
     {
         $filesystem = new Filesystem();
         $path = $filesystem->tempnam(sys_get_temp_dir(), 'products');
         $filesystem->dumpFile($path, $csv);
 
-        $context = Context::createDefaultContext();
-        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        if ($context === null) {
+            $context = Context::createDefaultContext();
+            $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        }
 
         try {
             return $this->import($context, ProductDefinition::ENTITY_NAME, $path, 'products.csv', absolutePath: true, useBatchImport: $useBatchImport);
@@ -2192,7 +2226,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
      *
      * @return array<string, array{variantOptions: list<string>, configuratorSettings: list<string>}>
      */
-    private function readVariantOptionsAndConfiguratorSettings(array $productNumbers): array
+    private function readVariantOptionsAndConfiguratorSettings(array $productNumbers, ?Context $context = null): array
     {
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsAnyFilter('productNumber', $productNumbers));
@@ -2200,7 +2234,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         $criteria->addAssociation('configuratorSettings.option');
 
         $products = [];
-        foreach ($this->productRepository->search($criteria, Context::createDefaultContext())->getEntities() as $product) {
+        foreach ($this->productRepository->search($criteria, $context ?? Context::createDefaultContext())->getEntities() as $product) {
             $variantOptions = [];
             foreach ($product->getChildren() ?? [] as $variant) {
                 foreach ($variant->getOptions() ?? [] as $option) {

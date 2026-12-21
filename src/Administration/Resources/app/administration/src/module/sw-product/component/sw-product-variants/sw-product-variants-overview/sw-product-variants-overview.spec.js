@@ -411,7 +411,6 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
     it('should add the downloads column when the product type is equal "digital"', async () => {
         const wrapper = await createWrapper(
             {
-                productStates: ['is-download'],
                 productType: 'digital',
             },
             {
@@ -457,7 +456,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         };
 
         const wrapper = await createWrapper(
-            { productStates: ['is-download'], productType: 'digital' },
+            { productType: 'digital' },
             {
                 create: () => ({
                     search: () => Promise.resolve([item]),
@@ -502,7 +501,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         };
 
         const wrapper = await createWrapper(
-            { productStates: ['is-download'], productType: 'digital' },
+            { productType: 'digital' },
             {
                 create: () => ({
                     search: () => Promise.resolve([item]),

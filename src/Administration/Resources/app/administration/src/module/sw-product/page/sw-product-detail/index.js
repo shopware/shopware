@@ -3,6 +3,7 @@
  */
 
 import EntityValidationService from 'src/app/service/entity-validation.service';
+import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
 import template from './sw-product-detail.html.twig';
 import errorConfiguration from './error.cfg.json';
 import './sw-product-detail.scss';
@@ -158,6 +159,11 @@ export default {
 
         isLoading() {
             return Shopware.Store.get('swProductDetail').isLoading;
+        },
+
+        /** @private Whether the product loads or saves; other product data may load meanwhile. */
+        isProductLoading() {
+            return Shopware.Store.get('swProductDetail').loading.product;
         },
 
         isChild() {
@@ -647,6 +653,15 @@ export default {
 
     created() {
         this.createdComponent();
+
+        useDetailPageEntityChange({
+            entity: 'product',
+            getId: () => this.productId,
+            reload: () => this.loadProduct(),
+            hasUnsavedChanges: () => this.hasUnsavedChanges(),
+            isSaving: () => this.isProductLoading,
+            listingRoute: { name: 'sw.product.index' },
+        });
     },
 
     beforeRouteLeave() {
@@ -692,7 +707,12 @@ export default {
             // initialize default state
             this.initState();
 
-            this.initAdvancedModeSettings();
+            // @deprecated tag:v6.8.0 - Will be removed, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.initAdvancedModeSettings();
+                });
+            }
         },
 
         initState() {
@@ -722,14 +742,20 @@ export default {
                 'sw-product-detail.initAdvancedModeSettings() is deprecated. Will be removed without replacement.',
             );
 
-            Shopware.Store.get('swProductDetail').advancedModeSetting = this.getAdvancedModeDefaultSetting();
+            Shopware.Store.get('swProductDetail').advancedModeSetting = Shopware.Feature.silence('V6_8_0_0', () =>
+                this.getAdvancedModeDefaultSetting(),
+            );
 
             // Only load settings when editing existing product
             if (this.productId) {
-                this.getAdvancedModeSetting();
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.getAdvancedModeSetting();
+                });
             } else {
                 // Reset modeSettings to default when creating a new product
-                Shopware.Store.get('swProductDetail').modeSettings = this.changeModeSettings();
+                Shopware.Store.get('swProductDetail').modeSettings = Shopware.Feature.silence('V6_8_0_0', () =>
+                    this.changeModeSettings(),
+                );
             }
         },
 
@@ -757,13 +783,16 @@ export default {
                 'sw-product-detail.getAdvancedModeDefaultSetting() is deprecated. Will be removed without replacement.',
             );
 
-            const defaultSettings = this.createUserModeSetting();
+            const defaultSettings = Shopware.Feature.silence('V6_8_0_0', () => this.createUserModeSetting());
             defaultSettings.value = {
                 advancedMode: {
                     label: 'sw-product.general.textAdvancedMode',
                     enabled: true,
                 },
-                settings: [...this.getModeSettingGeneralTab, ...this.getModeSettingSpecificationsTab],
+                settings: Shopware.Feature.silence('V6_8_0_0', () => [
+                    ...this.getModeSettingGeneralTab,
+                    ...this.getModeSettingSpecificationsTab,
+                ]),
             };
             return defaultSettings;
         },
@@ -785,10 +814,11 @@ export default {
             }
 
             const modeSettings = {
-                ...this.createUserModeSetting(),
+                ...Shopware.Feature.silence('V6_8_0_0', () => this.createUserModeSetting()),
                 value: cloneDeep(modeSettingsValue),
             };
-            const defaultSettings = this.getAdvancedModeDefaultSetting().value.settings;
+            const defaultSetting = Shopware.Feature.silence('V6_8_0_0', () => this.getAdvancedModeDefaultSetting());
+            const defaultSettings = defaultSetting.value.settings;
 
             modeSettings.value.settings = defaultSettings.reduce((accumulator, defaultEntry) => {
                 const foundEntry = modeSettings.value.settings.find((dbEntry) => dbEntry.key === defaultEntry.key);
@@ -798,7 +828,9 @@ export default {
             }, []);
 
             Shopware.Store.get('swProductDetail').advancedModeSetting = modeSettings;
-            Shopware.Store.get('swProductDetail').modeSettings = this.changeModeSettings();
+            Shopware.Store.get('swProductDetail').modeSettings = Shopware.Feature.silence('V6_8_0_0', () =>
+                this.changeModeSettings(),
+            );
 
             await this.$nextTick();
         },
@@ -851,7 +883,8 @@ export default {
                 'sw-product-detail.changeModeSettings() is deprecated. Will be removed without replacement.',
             );
 
-            const enabledModeItems = this.advancedModeSetting.value.settings.filter((item) => item.enabled);
+            const advancedModeSetting = Shopware.Feature.silence('V6_8_0_0', () => this.advancedModeSetting);
+            const enabledModeItems = advancedModeSetting.value.settings.filter((item) => item.enabled);
             if (!enabledModeItems.length) {
                 return [];
             }
@@ -1058,6 +1091,11 @@ export default {
         },
 
         async onProductNotFound() {
+            // The listing is open already: an app deleted the product, and the entity change helper said so.
+            if (this.$route.name === 'sw.product.index') {
+                return;
+            }
+
             this.isProductNotFound = true;
             Shopware.Store.get('shopwareApps').selectedIds = [];
 
@@ -1280,7 +1318,27 @@ export default {
         },
 
         abortOnLanguageChange() {
-            return this.productRepository.hasChanges(this.product) || Object.keys(this.documentVariantOperations).length > 0;
+            return this.hasUnsavedChanges();
+        },
+
+        /** @private */
+        hasUnsavedChanges() {
+            return (
+                this.productRepository.hasChanges(this.product) ||
+                this.hasUnsavedVariantDocuments ||
+                this.getUnsavedSeoUrls().length > 0
+            );
+        },
+
+        /** @private The SEO URLs of the product that the merchant added or changed. */
+        getUnsavedSeoUrls() {
+            if (!Shopware.Store.list().includes('swSeoUrl')) {
+                return [];
+            }
+
+            return Shopware.Store.get('swSeoUrl').newOrModifiedUrls.filter(
+                (seoUrl) => seoUrl.foreignKey === this.product.id,
+            );
         },
 
         saveOnLanguageChange() {
@@ -1468,15 +1526,7 @@ export default {
             this.updateSeoPromises = [];
 
             const updateSeoUrls = () => {
-                if (!Shopware.Store.list().includes('swSeoUrl')) {
-                    return;
-                }
-
-                const seoUrls = Shopware.Store.get('swSeoUrl').newOrModifiedUrls.filter((seoUrl) => {
-                    return seoUrl.foreignKey === this.product.id;
-                });
-
-                seoUrls.forEach((seoUrl) => {
+                this.getUnsavedSeoUrls().forEach((seoUrl) => {
                     seoUrl.isModified = !!seoUrl.seoPathInfo?.trim();
 
                     this.updateSeoPromises.push(

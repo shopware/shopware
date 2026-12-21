@@ -62,6 +62,7 @@ async function createWrapper(query = {}) {
             provide: {
                 repositoryFactory: {
                     create: (entity: string) => ({
+                        entityName: entity,
                         search: entity === 'product' ? productSearch : () => Promise.resolve([]),
                         save: () => Promise.resolve(),
                     }),
@@ -182,6 +183,18 @@ describe('module/sw-product/page/sw-product-list load', () => {
             await publish(productChange);
 
             expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['shirt-id']);
+        });
+
+        /** @characterization */
+        it('drops the rows that an app deletes from the selection', async () => {
+            const [shirtCheckbox, shoeCheckbox] = wrapper.findAll('.sw-data-grid__body .mt-field__checkbox input');
+            await shirtCheckbox.setValue(true);
+            await shoeCheckbox.setValue(true);
+            productSearch.mockResolvedValueOnce(searchResult('shoe'));
+
+            await publish({ entity: 'product', ids: ['shirt-id'], operation: 'delete' });
+
+            expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['shoe-id']);
         });
 
         /** @characterization */

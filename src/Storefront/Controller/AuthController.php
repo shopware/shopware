@@ -331,6 +331,10 @@ class AuthController extends StorefrontController
 
         try {
             $page = $this->recoverPasswordPageLoader->load($request, $context, $hash);
+        } catch (RateLimitExceededException $e) {
+            $this->addFlash(self::INFO, $this->trans('error.rateLimitExceeded', ['%seconds%' => $e->getWaitTime()]));
+
+            return $this->redirectToRoute('frontend.account.recover.request');
         } catch (ConstraintViolationException|CustomerNotFoundByHashException) {
             $this->addFlash(self::DANGER, $this->trans('account.passwordHashNotFound'));
 
@@ -368,6 +372,10 @@ class AuthController extends StorefrontController
             $this->resetPasswordRoute->resetPassword($passwordData->toRequestDataBag(), $context);
 
             $this->addFlash(self::SUCCESS, $this->trans('account.passwordChangeSuccess'));
+        } catch (RateLimitExceededException $e) {
+            $this->addFlash(self::INFO, $this->trans('error.rateLimitExceeded', ['%seconds%' => $e->getWaitTime()]));
+
+            return $this->redirectToRoute('frontend.account.recover.request');
         } catch (ConstraintViolationException $formViolations) {
             if ($formViolations->getViolations('newPassword')->count() === 1) {
                 $this->addFlash(self::DANGER, $this->trans('account.passwordNotIdentical'));

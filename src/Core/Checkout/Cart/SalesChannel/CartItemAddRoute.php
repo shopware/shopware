@@ -68,7 +68,7 @@ class CartItemAddRoute extends AbstractCartItemAddRoute
      */
     private function _add(Request $request, Cart $cart, SalesChannelContext $context, ?array $items): CartResponse
     {
-        return $this->cartLocker->locked($context, function () use ($request, $cart, $context, $items) {
+        return $this->cartLocker->locked($context, function () use ($request, $cart, $context, $items): CartResponse {
             if ($items === null) {
                 $items = [];
 

@@ -24,11 +24,17 @@ export default {
     methods: {
         createdComponent() {
             this.onGenerateKeys();
-            if (this.isProductComparison || this.isAgenticCommerce) {
+            if (this.isProductExportChannel) {
                 this.onGenerateProductExportKey(false);
             }
-            if (this.isAgenticCommerce) {
-                this.prefillAgenticCommerceDefaults();
+
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (this.deprecatedIsAgenticCommerce) {
+                    Shopware.Feature.silence('V6_8_0_0', () => {
+                        this.prefillAgenticCommerceDefaults();
+                    });
+                }
             }
         },
 

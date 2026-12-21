@@ -8,6 +8,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityLoadedEventFactory;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\PriceCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
@@ -15,6 +16,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearcherInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\VersionManager;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
@@ -31,6 +33,7 @@ use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\CustomField\CustomFieldCollection;
 use Shopware\Core\System\CustomField\CustomFieldTypes;
 use Shopware\Core\System\Language\LanguageEntity;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -711,6 +714,57 @@ class CustomFieldTest extends TestCase
         static::assertSame(array_combine($expected, $expected), $result->getEntities()->getIds());
     }
 
+    public function testDateTimeRangeCriteria(): void
+    {
+        $this->addCustomFields(['datetime' => CustomFieldTypes::DATETIME]);
+
+        $midnightId = Uuid::randomHex();
+        $noonId = Uuid::randomHex();
+        $nextDayId = Uuid::randomHex();
+
+        $entities = [
+            ['id' => $midnightId, 'custom' => ['datetime' => new \DateTimeImmutable('1990-01-01', new \DateTimeZone('UTC'))]],
+            ['id' => $noonId, 'custom' => ['datetime' => new \DateTimeImmutable('1990-01-01T12:00:00', new \DateTimeZone('UTC'))]],
+            ['id' => $nextDayId, 'custom' => ['datetime' => new \DateTimeImmutable('1990-01-02', new \DateTimeZone('UTC'))]],
+            ['id' => Uuid::randomHex(), 'custom' => ['datetime' => null]],
+        ];
+
+        $repo = $this->getTestRepository();
+        $repo->create($entities, Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new RangeFilter('custom.datetime', [RangeFilter::GTE => '1990-01-01', RangeFilter::LT => '1990-01-02']));
+        $result = $repo->search($criteria, Context::createDefaultContext());
+        static::assertEqualsCanonicalizing([$midnightId, $noonId], array_values($result->getEntities()->getIds()));
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new RangeFilter('custom.datetime', [RangeFilter::GT => '1990-01-01T02:00:00+02:00', RangeFilter::LTE => '1990-01-02 00:00:00.000']));
+        $result = $repo->search($criteria, Context::createDefaultContext());
+        static::assertEqualsCanonicalizing([$noonId, $nextDayId], array_values($result->getEntities()->getIds()));
+    }
+
+    public function testDateTimeFilterKeepsSubMillisecondBoundPrecision(): void
+    {
+        $this->addCustomFields(['datetime' => CustomFieldTypes::DATETIME]);
+
+        $id = Uuid::randomHex();
+
+        $repo = $this->getTestRepository();
+        $repo->create([
+            ['id' => $id, 'custom' => ['datetime' => new \DateTimeImmutable('1990-01-01T00:00:00.001', new \DateTimeZone('UTC'))]],
+        ], Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new RangeFilter('custom.datetime', [RangeFilter::LT => '1990-01-01T02:00:00.0014+02:00']));
+        $result = $repo->search($criteria, Context::createDefaultContext());
+        static::assertSame([$id], array_values($result->getEntities()->getIds()));
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsFilter('custom.datetime', '1990-01-01T02:00:00.0014+02:00'));
+        $result = $repo->search($criteria, Context::createDefaultContext());
+        static::assertSame([], array_values($result->getEntities()->getIds()));
+    }
+
     public function testSetCustomFieldsOnNullColumn(): void
     {
         $this->addCustomFields(['foo' => CustomFieldTypes::TEXT]);
@@ -1003,8 +1057,10 @@ class CustomFieldTest extends TestCase
         ];
 
         $repo = $this->getTestRepository();
-        static::expectException(WriteException::class);
-        $repo->create($entities, Context::createDefaultContext());
+        WriteViolations::assertRejectedAt(
+            ['/0/custom/price/foo' => null],
+            static fn (): EntityWrittenContainerEvent => $repo->create($entities, Context::createDefaultContext())
+        );
     }
 
     /**

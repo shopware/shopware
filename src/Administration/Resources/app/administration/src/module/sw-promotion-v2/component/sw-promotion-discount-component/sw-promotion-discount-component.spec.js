@@ -171,6 +171,11 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-discount-component',
         currencySearch.mockClear();
     });
 
+    /**
+     * Only the first 25 currencies were loaded, silently hiding the rest.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16628
+     */
     it('should load all currencies for the advanced prices', async () => {
         global.activeAclRoles = [];
 
@@ -347,6 +352,9 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-discount-component',
 
             expect(wrapper.getComponent('.sw-promotion-discount-component__select-discount-rules').props('ruleFilter')).toBe(
                 overriddenCriteria,
+            );
+            expect(deprecations).toHaveTriggered(
+                'Component.override(\'sw-promotion-discount-component\') overrides the deprecated computed "ruleFilter", so the override stops working once "ruleFilter" is removed with V6_8_0_0.',
             );
         });
 

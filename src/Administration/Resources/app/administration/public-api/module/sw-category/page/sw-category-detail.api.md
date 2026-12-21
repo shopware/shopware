@@ -129,6 +129,10 @@ blocks
       sw_category_smart_bar_save_category
       sw_category_smart_bar_save_landing_page  [after v-if]
 
+data-sets
+  sw-category-detail__category  path=category
+  sw-category-detail__cmsPage  path=cmsPage
+
 refs
   categoryTree  -> sw-category-tree  block=sw_category_tree
   categoryView  -> sw-category-view  block=sw_category_content_view

@@ -5,7 +5,7 @@
 API report of component `sw-entity-many-to-many-select` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-entity-many-to-many-select  private  js  [private]
+component sw-entity-many-to-many-select  private  js  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/select/entity/sw-entity-many-to-many-select/index.js  [private]
   template src/app/component/form/select/entity/sw-entity-many-to-many-select/sw-entity-many-to-many-select.html.twig  [private]
@@ -49,6 +49,7 @@ data
   displayItemsResultCollection: any  [private]
   isAdvancedSelectionModalVisible: any  [private]
   isLoading: any  [private]
+  latestRequestId: any  [private]
   resultCollection: any  [private]
   searchCriteria: any  [private]
   searchTerm: any  [private]
@@ -103,10 +104,10 @@ blocks
             sw_entity_many_to_many_select_base_results_list_result  [private]
               sw_entity_many_to_many_select_base_results_list_result_label  [scope: index, item] [private]
       sw_entity_many_to_many_select_base_selection  [private]
-        sw_entity_many_to_many_select_base_selection_slot  [scope: collapse, disabled, error, expand, identification, size] [private]
-          sw_entity_many_to_many_select_advanced_selection_modal  [scope: collapse, disabled, error, expand, identification, size] [private]
-          sw_entity_many_to_many_select_base_selection_list  [scope: collapse, disabled, error, expand, identification, size] [private]
-            sw_entity_many_to_many_select_base_selection_list_label  [scope: collapse, disabled, error, expand, identification, size] [private]
+        sw_entity_many_to_many_select_base_selection_slot  [scope: collapse, disabled, error, expand, identification, searchInputAttrs, size] [private]
+          sw_entity_many_to_many_select_advanced_selection_modal  [scope: collapse, disabled, error, expand, identification, searchInputAttrs, size] [private]
+          sw_entity_many_to_many_select_base_selection_list  [scope: collapse, disabled, error, expand, identification, searchInputAttrs, size] [private]
+            sw_entity_many_to_many_select_base_selection_list_label  [scope: collapse, disabled, error, expand, identification, searchInputAttrs, size] [private]
 
 refs
   selectBase  -> sw-select-base  block=sw_entity_many_to_many_select  [private]

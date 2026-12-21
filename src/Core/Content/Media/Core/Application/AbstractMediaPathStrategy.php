@@ -97,7 +97,7 @@ abstract class AbstractMediaPathStrategy
 
         $slices = \array_slice(str_split($hash, 2), 0, 3);
         $slices = array_map(
-            fn ($slice) => \array_key_exists($slice, $this->replaceCharacters()) ? $this->replaceCharacters()[$slice] : $slice,
+            fn (string $slice) => \array_key_exists($slice, $this->replaceCharacters()) ? $this->replaceCharacters()[$slice] : $slice,
             $slices
         );
 

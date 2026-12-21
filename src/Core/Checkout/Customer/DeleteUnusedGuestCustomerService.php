@@ -70,7 +70,7 @@ class DeleteUnusedGuestCustomerService
 
     private function getUnusedCustomerCriteria(\DateTime $maxLifeTime): Criteria
     {
-        $criteria = (new Criteria())
+        return (new Criteria())
             ->addAssociation('orderCustomers')
             ->addFilter(new AndFilter([
                 new EqualsFilter('guest', true),
@@ -81,8 +81,6 @@ class DeleteUnusedGuestCustomerService
                         RangeFilter::LTE => $maxLifeTime->format(Defaults::STORAGE_DATE_TIME_FORMAT),
                     ]
                 )]));
-
-        return $criteria;
     }
 
     private function getUnusedGuestCustomerLifeTime(): ?\DateTime

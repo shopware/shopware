@@ -26,4 +26,9 @@ computed
 
 blocks
   sw_sso_error  [private]
+
+position-ids
+  sw-sso-error-card  componentSection  host=sw-extension-component-section  block=sw_sso_error  [public]
+  sw-sso-error-card__after  componentSection  host=sw-extension-component-section  block=sw_sso_error  [public]
+  sw-sso-error-card__before  componentSection  host=sw-extension-component-section  block=sw_sso_error  [public]
 ```

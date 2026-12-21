@@ -24,9 +24,9 @@ use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityD
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\CountryAddToSalesChannelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -35,7 +35,9 @@ use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\StateMachine\Loader\InitialStateIdLoader;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\Validator\Constraints\NotNull;
 
 /**
  * @internal
@@ -103,15 +105,10 @@ class OrderRepositoryTest extends TestCase
 
         unset($orderData[0]['lineItems'][0]['price']['calculatedTaxes']);
 
-        $wasThrown = false;
-
-        try {
-            $this->orderRepository->create($orderData, $defaultContext);
-        } catch (WriteException) {
-            $wasThrown = true;
-        }
-
-        static::assertTrue($wasThrown);
+        WriteViolations::assertRejectedAt(
+            ['/0/lineItems/0/price/calculatedTaxes' => NotNull::IS_NULL_ERROR],
+            fn (): EntityWrittenContainerEvent => $this->orderRepository->create($orderData, $defaultContext)
+        );
 
         $criteria = new Criteria([$orderId]);
 
@@ -294,7 +291,7 @@ class OrderRepositoryTest extends TestCase
         $countryStateId = Uuid::randomHex();
         $salutation = $this->getValidSalutationId();
 
-        $order = [
+        return [
             [
                 'id' => $orderId,
                 'itemRounding' => json_decode(json_encode(new CashRoundingConfig(2, 0.01, true), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR),
@@ -406,7 +403,5 @@ class OrderRepositoryTest extends TestCase
                 ],
             ],
         ];
-
-        return $order;
     }
 }

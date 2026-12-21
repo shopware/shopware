@@ -12,6 +12,7 @@ framework:
     profiler:
         collect: false
     cache:
+        directory: '%shopware.test.cache_pool_directory%'
         app: cache.adapter.array
         system: cache.adapter.array
         pools:

@@ -130,7 +130,7 @@ describe('module/sw-cms/elements/cross-selling/config', () => {
 
     it('should display product select if it is product page layout type', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
         const wrapper = await createWrapper();
 

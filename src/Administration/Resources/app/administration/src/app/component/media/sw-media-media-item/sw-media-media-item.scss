@@ -30,4 +30,35 @@
     .sw-media-media-item__metadata {
         @include truncate;
     }
+
+    .sw-media-media-item__caption-mark {
+        position: absolute;
+        right: 6px;
+        bottom: 6px;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 20px;
+        border-radius: var(--border-radius-xs);
+        background: rgba(0, 0, 0, 50%);
+        color: var(--color-static-white);
+        font-size: 9px;
+        font-weight: var(--font-weight-bold);
+        line-height: 1;
+    }
+
+    .sw-media-media-item__caption-mark.is--inline {
+        position: static;
+        width: 20px;
+        height: 14px;
+        margin-left: var(--scale-size-4);
+        font-size: 8px;
+        vertical-align: text-bottom;
+    }
+
+    &.is--list .sw-media-base-item__preview-container .sw-media-media-item__caption-mark {
+        display: none;
+    }
 }

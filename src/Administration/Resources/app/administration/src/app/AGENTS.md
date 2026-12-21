@@ -8,7 +8,7 @@
 ```
 init-pre/ → init/ → init-post/
 ```
-**See**: `src/app/init/AGENTS.md` for details
+**See**: `technical-docs/02-architecture/01-boot-process.md` for details
 
 ### Dependency Injection (NOT imports)
 ```ts
@@ -30,9 +30,9 @@ import SwProductList from './page';
 
 ## Directory Overview
 
-- **`init/`**: Boot sequence (See AGENTS.md)
-- **`component/`**: Global UI components (See AGENTS.md)
-- **`store/`**: Pinia stores (See AGENTS.md)
+- **`init/`**: Boot sequence
+- **`component/`**: Global UI components
+- **`store/`**: Pinia stores
 - **`composables/`**: Vue 3 hooks (use-context, use-session, use-system). Mixin replacements listed in `composables/index.ts` are public as `Shopware.Composables` and `shopware:composables`
 - **`mixin/`**: Legacy shared logic (prefer composables)
 - **`assets/scss/`**: Global styles, variables, mixins
@@ -98,9 +98,9 @@ export default Shopware.Component.wrapComponentConfig({
 {% block sw_product_detail %}
   <sw-page>
     <template #content>
-      <sw-card position-identifier="sw_product_detail_base">
+      <mt-card position-identifier="sw_product_detail_base">
         <mt-text-field v-model="product.name" />
-      </sw-card>
+      </mt-card>
     </template>
   </sw-page>
 {% endblock %}
@@ -116,14 +116,14 @@ Shopware.Store.register({ id: 'myStore', state, actions, getters });
 const store = Shopware.Store.get('myStore');
 ```
 
-**See**: `src/app/store/AGENTS.md` for patterns
+**See**: `technical-docs/02-architecture/04-state-management.md` for patterns
 
 ## Styling (BEM + Meteor Tokens)
 
 ```scss
 .sw-product-list {
-  padding: var(--mt-spacing-4);
-  color: var(--mt-color-text-primary);
+  padding: var(--scale-size-16);
+  color: var(--color-text-primary-default);
 
   &__header { }
   &__grid { }

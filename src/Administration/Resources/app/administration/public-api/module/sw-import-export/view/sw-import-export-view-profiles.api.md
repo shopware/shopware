@@ -66,6 +66,11 @@ blocks
         sw_import_export_view_profile_profiles_toolbar_add_new_profile  [private]
         sw_import_export_view_profile_profiles_toolbar_search_field  [private]
 
+position-ids
+  sw-import-export-view-profiles  card  host=mt-card  block=sw_import_export_view_profile_profiles  [public]
+  sw-import-export-view-profiles__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_view_profile_profiles  [public]
+  sw-import-export-view-profiles__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_import_export_view_profile_profiles  [public]
+
 refs
   listing  -> sw-entity-listing  block=sw_import_export_view_profile_profiles_listing  [private]
 ```

@@ -31,9 +31,9 @@ final class ElasticsearchTokenizer implements TokenizerInterface
      * Sentence punctuation, quotes, `*`, brackets and backslashes at the start or end of a word, e.g. `g6,`, `„g6“` or `(oled)`.
      * Symbols such as `€`, `%` or `#` stay, because the index keeps them as part of the word.
      * Punctuation after a lone digit stays too, e.g. `2.` in `2. Generation`.
-     * Inch marks after a number stay, e.g. `24"` or `15,6''`, and so does a dot or comma before a digit, e.g. `.5`.
+     * Inch marks after a number stay, e.g. `24"`, `15,6''`, `3/4"` or `½"`, and so does a dot or comma before a digit, e.g. `.5`.
      */
-    private const WORD_EDGE_PUNCTUATION = '/(?<!\S)[\d.,]*\d["\'“”‘’]+(*SKIP)(*FAIL)'
+    private const WORD_EDGE_PUNCTUATION = '/(?<!\S)[\d\p{No}.,\/]*[\d\p{No}]["\'“”‘’]+(*SKIP)(*FAIL)'
         . '|(?<!\S)(?:[' . self::PUNCTUATION . ']|[.,](?!\d))+'
         . '|(?<!(?<!\S)\d)[.,' . self::PUNCTUATION . ']+(?!\S)/u';
 

@@ -43,6 +43,7 @@ class ElasticsearchTokenizerTest extends TestCase
         yield 'punctuation inside a word stays' => ['3,3mm g6/g7 ab(12)cd', '3,3mm g6/g7 ab(12)cd'];
         yield 'punctuation after a lone digit stays' => ['iPad Air 5. Generation, 64GB', 'iPad Air 5. Generation 64GB'];
         yield 'inch marks after a number stay' => ['LG G6", 24" Monitor, 15,6\'\' Laptop', 'LG G6 24" Monitor 15,6\'\' Laptop'];
+        yield 'inch marks after a fraction stay' => ['Schlauch PrimoFlex® 3/4" - 25 m, 1 1/4", ½" "1/2"', 'Schlauch PrimoFlex® 3/4" - 25 m 1 1/4" ½" 1/2'];
         yield 'typographic and full-width punctuation around words' => ['„LG G6“ «OLED» g6… g6* g6，', 'LG G6 OLED g6 g6 g6'];
         yield 'typographic inch marks after a number stay' => ['„Monitor 24“ 27” 10’', 'Monitor 24“ 27” 10’'];
         yield 'dot or comma before a digit stays' => ['Kabel .5 mm ,75 (.5)', 'Kabel .5 mm ,75 .5'];

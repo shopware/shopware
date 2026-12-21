@@ -33,7 +33,7 @@ class MediaPathPostUpdater extends SynchronousPostUpdateIndexer
 
     public function iterate(?array $offset): ?EntityIndexingMessage
     {
-        $iterator = $this->iteratorFactory->createIterator('media', $offset);
+        $iterator = $this->iteratorFactory->createIndexingIterator('media', $offset);
 
         $ids = $iterator->fetch();
 
@@ -69,7 +69,7 @@ class MediaPathPostUpdater extends SynchronousPostUpdateIndexer
 
     public function getTotal(): int
     {
-        return $this->iteratorFactory->createIterator('media', null)->fetchCount();
+        return $this->iteratorFactory->createIndexingIterator('media', null)->fetchCount();
     }
 
     public function getDecorated(): EntityIndexer

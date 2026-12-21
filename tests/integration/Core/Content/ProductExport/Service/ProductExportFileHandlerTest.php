@@ -4,7 +4,6 @@ namespace Shopware\Tests\Integration\Core\Content\ProductExport\Service;
 
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
 use Shopware\Core\Framework\Log\Package;
@@ -15,7 +14,6 @@ use Symfony\Component\Clock\MockClock;
  * @internal
  */
 #[Package('inventory')]
-#[CoversClass(ProductExportFileHandler::class)]
 class ProductExportFileHandlerTest extends TestCase
 {
     private const PARTIAL_SIZE = 32 * 1024 * 1024;

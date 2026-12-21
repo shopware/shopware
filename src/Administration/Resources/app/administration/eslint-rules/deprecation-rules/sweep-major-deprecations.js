@@ -30,7 +30,7 @@ const {
 } = require('./utils/script-markers');
 const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
 const { jestTestOf, isTestFile, isSpecFile, holdsTest, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
-const { staticName, fileHeaderComment, fileMarkerVersions } = require('./utils/script-scopes');
+const { staticName } = require('./utils/script-scopes');
 const { keyName, optionVersion } = require('./utils/deprecation-index');
 const { isPure, unusedDeclarations } = require('./utils/unused-declarations');
 const { escapeRegExp } = require('./utils/escape-reg-exp');
@@ -61,12 +61,6 @@ const DOCUMENTED_NODES = new Set([
     'FunctionDeclaration',
     'ClassDeclaration',
 ]);
-
-/** A line of a doc comment without text, like ` *`. */
-const BLANK_DOC_LINE = /^[ \t]*\*?[ \t]*$/;
-
-/** The last line of a doc comment, which only closes it. */
-const CLOSING_DOC_LINE = /^[ \t]*\*\/$/;
 
 /** The directives of template attributes that bind or handle, which a marker can name for removal. */
 const BINDING_DIRECTIVES = new Set([
@@ -329,7 +323,6 @@ module.exports = {
             unresolvedMarker:
                 'The marker names `{{name}}`, which is no binding, handler or tag of this element. Remove it by hand.',
             tangled: 'The sweep cannot change this in one edit. Change it by hand.',
-            headerMarker: '{{version}} removes the marker of its deprecated tests from the file header.',
             emptySpecFile:
                 'This spec has no test. `npm run codemod:sweep-major` deletes it when it removed the last one, ' +
                 'delete it by hand otherwise.',
@@ -909,42 +902,6 @@ module.exports = {
         }
 
         /**
-         * The text of the file header without its marker lines of `version`, and without the blank line above one
-         * that a blank line or the end of the comment follows.
-         */
-        function headerWithoutMarkers(header) {
-            const lines = sourceCode.getText(header).split('\n');
-            const isMarker = (line) => !line.includes('*/') && commentMarkerVersions({ value: line }).includes(version);
-            const isGap = (line) => line === undefined || BLANK_DOC_LINE.test(line) || CLOSING_DOC_LINE.test(line);
-
-            return lines
-                .filter((line, index) => {
-                    const isGapAboveMarker =
-                        BLANK_DOC_LINE.test(line) && isMarker(lines[index + 1] ?? '') && isGap(lines[index + 2]);
-
-                    return !isMarker(line) && !isGapAboveMarker;
-                })
-                .join('\n');
-        }
-
-        /**
-         * Plans the removal of the marker of the major from the header of a spec whose deprecated tests of the
-         * major go in this pass. The header marker marks every test of the spec, like a marker above each.
-         */
-        function planHeaderMarker() {
-            const header = fileHeaderComment(sourceCode);
-            const removesTests = scriptPlans.some(({ report }) => report.messageId === 'deprecatedTest');
-
-            if (!header || !removesTests || !fileMarkerVersions(sourceCode).includes(version)) {
-                return;
-            }
-
-            const report = { loc: header.loc, messageId: 'headerMarker', data: { version } };
-
-            plan(scriptPlans, report, [{ range: header.range, text: headerWithoutMarkers(header) }]);
-        }
-
-        /**
          * Reports a spec without a test: one the sweep runner deletes, or one whose calls may register tests.
          */
         function checkSpecFile(program) {
@@ -979,10 +936,6 @@ module.exports = {
             'Program:exit'(program) {
                 if (removeUnused) {
                     planUnused();
-                }
-
-                if (isSpec) {
-                    planHeaderMarker();
                 }
 
                 flush(scriptPlans);

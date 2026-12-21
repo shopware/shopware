@@ -140,23 +140,16 @@ function awaitsBefore(sourceCode, fn, node) {
 }
 
 /**
- * The file header, the doc comment with `@sw-package` at the top of the file. `null` when the file has none.
+ * The `@deprecated tag:` versions of the file header, the doc comment with `@sw-package` at the top of the file,
+ * which marks the whole file.
  */
-function fileHeaderComment(sourceCode) {
+function fileMarkerVersions(sourceCode) {
     const { comments, body } = sourceCode.ast;
     const [first] = comments;
     const isTop = first !== undefined && (body.length === 0 || first.range[1] <= body[0].range[0]);
+    const isHeader = isTop && first.value.includes('@sw-package');
 
-    return isTop && first.value.includes('@sw-package') ? first : null;
-}
-
-/**
- * The `@deprecated tag:` versions of the file header, see `fileHeaderComment()`, which marks the whole file.
- */
-function fileMarkerVersions(sourceCode) {
-    const header = fileHeaderComment(sourceCode);
-
-    return header ? deprecatedVersions(parseMarkers(header.value)) : [];
+    return isHeader ? deprecatedVersions(parseMarkers(first.value)) : [];
 }
 
 /**
@@ -202,7 +195,6 @@ module.exports = {
     isRemovedBy,
     staticName,
     firstStringArgument,
-    fileHeaderComment,
     fileMarkerVersions,
     scriptRemovingMajors,
     isScriptSilenced,

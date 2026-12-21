@@ -4,7 +4,7 @@
 
 const { createJiti } = require('jiti');
 const { featureCheckOf, majorVersionOf, conditionOf, statementsOf, removingMajors } = require('./utils/flag-conditions');
-const { memberMarkerVersions } = require('./utils/script-markers');
+const { enclosingMemberMarkerVersions } = require('./utils/script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
 const { parseMarkers } = createJiti(__filename)('./utils/api-markers.ts');
@@ -672,7 +672,7 @@ module.exports = {
 
             const removing = [
                 ...removingMajors(statement),
-                ...memberMarkerVersions(sourceCode, statement),
+                ...enclosingMemberMarkerVersions(sourceCode, statement),
             ];
 
             notes

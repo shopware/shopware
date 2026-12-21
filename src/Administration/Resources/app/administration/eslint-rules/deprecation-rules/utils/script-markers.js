@@ -13,6 +13,12 @@ const { parseMarkers } = createJiti(__filename)('./api-markers.ts');
 /** Statements and members a marker of a ternary may go above, the innermost one around the ternary. */
 const MARKER_HOLDER = /Statement$|Declaration$|^Property$|^PropertyDefinition$/;
 
+/** The accessors of a computed written as an object, like `total: { get() {}, set(value) {} }`. */
+const COMPUTED_ACCESSORS = new Set([
+    'get',
+    'set',
+]);
+
 /**
  * Whether `node` is a function, where a ternary in an expression body has no statement to carry its marker.
  */
@@ -91,6 +97,44 @@ function memberMarkerVersions(sourceCode, node) {
 }
 
 /**
+ * The computed whose accessor `member` is, like `total` for the `get` of `computed: { total: { get() {} } }`, or else
+ * `member` itself. The marker of such an accessor sits on its computed.
+ */
+function computedOf(member) {
+    const accessors = member.parent;
+    const computed = accessors?.parent;
+    const section = computed?.parent?.parent;
+    const isAccessor =
+        member.type === 'Property' &&
+        COMPUTED_ACCESSORS.has(member.key.name) &&
+        computed?.type === 'Property' &&
+        computed.value === accessors &&
+        section?.type === 'Property' &&
+        section.key.name === 'computed';
+
+    return isAccessor ? computed : member;
+}
+
+/**
+ * The `@deprecated tag:` versions of every member around `node`, innermost first: the member whose function holds
+ * it, and the members around the callbacks that hold it, with a computed's `get` and `set` read as the computed.
+ * The major deletes such a member as a whole, with every callback inside it, so it removes `node` with it.
+ */
+function enclosingMemberMarkerVersions(sourceCode, node) {
+    const versions = [];
+
+    for (let fn = enclosingFunction(node); fn; fn = enclosingFunction(fn)) {
+        const member = memberOf(fn);
+
+        if (member) {
+            versions.push(...commentMarkerVersions(leadingComments(sourceCode, computedOf(member))));
+        }
+    }
+
+    return versions;
+}
+
+/**
  * The innermost statement or member around a ternary, `null` when a function comes first, like an arrow body.
  */
 function holderOf(ternary) {
@@ -136,5 +180,6 @@ function branchMarkerVersions(sourceCode, condition) {
 module.exports = {
     deprecatedVersions,
     memberMarkerVersions,
+    enclosingMemberMarkerVersions,
     branchMarkerVersions,
 };

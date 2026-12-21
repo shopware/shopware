@@ -449,11 +449,9 @@ class SeoUrlTemplateChangeSubscriberTest extends TestCase
         $criteria->addFilter(new EqualsFilter('routeName', $routeName));
         $criteria->addFilter(new EqualsFilter('salesChannelId', null));
 
-        $first = $this->seoUrlTemplateRepository
+        return $this->seoUrlTemplateRepository
             ->searchIds($criteria, Context::createDefaultContext())
             ->firstId();
-
-        return $first;
     }
 
     private function createSalesChannel(string $id, string $navigationId, string $url = 'http://seo-config-reindex.test'): void

@@ -1212,7 +1212,7 @@
       },
       "product-reviews": {
         "name": "Produktbewertungen",
-        "description": "Bewertungsübersicht, Bewertungsliste, Sortier- und Sprachfilter sowie das Bewertungsformular für ein Produkt, in einem Raster angeordnet."
+        "description": "Bewertungsübersicht, Bewertungsformular, Filter und Bewertungsliste für ein Produkt, in einem Raster angeordnet."
       },
       "tab-panel": {
         "name": "Tab-Bereich",

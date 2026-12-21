@@ -9,12 +9,11 @@ export default class ProductReviewFilters extends ShopwareComponent {
         this.controls = this.el.querySelectorAll('.js-reviews-sort, .js-reviews-language-toggle, .js-reviews-points');
         this.controls.forEach((el) => el.addEventListener('change', this.onChange));
 
-        // A submitted review resets the list to the unfiltered default, so keep these controls in sync.
+        // The list drops its filters after a submitted review, so reset the controls too.
         this.onReviewSubmitted = this.handleReviewSubmitted.bind(this);
         window.Shopware.on('ReviewForm:Submitted', this.onReviewSubmitted);
 
-        // The filter item with the badge sits inside this element, so it is initialised after it.
-        // The filters that are active from the start are reported once it listens.
+        // Sw:Filter:Item sits inside this element and initialises later. Wait for it before the first badge update.
         window.queueMicrotask(() => this.updateBadge());
     }
 
@@ -55,7 +54,7 @@ export default class ProductReviewFilters extends ShopwareComponent {
             params.language = language.value;
         }
 
-        // Several star ratings are one value, separated like the options of a listing filter.
+        // Several ratings are sent as one value: "5|2".
         const points = Array.from(this.el.querySelectorAll('.js-reviews-points:checked'), (el) => el.value);
         if (points.length > 0) {
             params.points = points.join('|');
@@ -63,11 +62,11 @@ export default class ProductReviewFilters extends ShopwareComponent {
 
         this.updateBadge();
 
-        // The Sw:Product:Reviews element on the page listens and reloads its list; the filters render none.
+        // Sw:Product:Reviews listens and reloads its list.
         window.Shopware.emit('ReviewFilters:Change', { productId: this.options.productId, params });
     }
 
-    /** Tells the filter item how many filters are active. It listens on the element around the filters. */
+    /** Tells Sw:Filter:Item how many filters are active. */
     updateBadge() {
         const filter = this.el.querySelector('.sw-filter');
         if (!filter) {

@@ -1,7 +1,7 @@
 meta:
   label: "Product Reviews"
   labelSnippet: "sw-experience-studio.elements.product-reviews.label"
-  description: "Displays the product's rating summary and customer reviews with sorting, language filtering and pagination."
+  description: "List of a product's customer reviews with pagination."
   icon: "regular-star"
   illustration: "product-reviews"
   category: "commerce"
@@ -9,9 +9,10 @@ meta:
   copilot:
     summary: "Product review list with pagination."
     hints:
-      - "Use on a product detail page; the reviews are loaded for the current product."
+      - "Use on a product detail page. The reviews are loaded for the current product."
       - "Renders the review list and pagination only."
-      - "The rating summary and the sort/filter controls are separate elements — Product Review Summary and Product Review Filters — placed anywhere on the page."
+      - "The rating summary, the filters and the review form are separate elements. Place them anywhere on the same page."
+      - "A logged-in customer sees their own review at the top of the list, also while it waits for approval."
 
 properties:
   reviews:
@@ -19,7 +20,7 @@ properties:
     required: false
     title: "Reviews"
     titleSnippet: "sw-experience-studio.elements.product-reviews.reviews.title"
-    description: "Hydrated review result containing the review collection, rating matrix, per-language totals and the current customer's own review. Received as root-scoped context from the page, which loads it once, so a summary or filters element beside this one share the same load."
+    description: "The loaded reviews of the product, with the review list, the rating counts and the customer's own review. The page loads them once and shares them with all review elements."
 
 slots:
   - name: list

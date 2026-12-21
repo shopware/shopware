@@ -1,7 +1,7 @@
 meta:
   label: "Product Review Form"
   labelSnippet: "sw-experience-studio.elements.product-review-form.label"
-  description: "Button that opens a modal in which a logged-in customer writes or edits their review for the product; guests are sent to the login."
+  description: "Button that opens a modal where a logged-in customer writes or edits their review of the product. Guests are asked to log in first."
   icon: "regular-pencil-s"
   illustration: "product-review-form"
   category: "commerce"
@@ -9,9 +9,9 @@ meta:
   copilot:
     summary: "Submission form for a product review."
     hints:
-      - "Use on a product detail page; place it anywhere alongside the Product Reviews element."
-      - "Submits the review in the background; a saved review is held for moderation, so it does not appear in the list right away."
-      - "Renders only a button; the form opens in a modal. Guests are sent to the login page and return to the product afterwards."
+      - "Use on a product detail page. Place it anywhere on the same page as the Product Reviews element."
+      - "Submits the review in the background. A saved review waits for approval. Until then only its author sees it in the list."
+      - "Renders only a button. The form opens in a modal. Guests get a login notice instead and return to the product after logging in."
       - "While the product has no reviews, a short invitation to write the first one shows above the button."
 
 properties:
@@ -20,4 +20,4 @@ properties:
     required: false
     title: "Reviews"
     titleSnippet: "sw-experience-studio.elements.product-review-form.reviews.title"
-    description: "Hydrated review result the form reads the product id, rating scale and the customer's own review from. Received as root-scoped context from the page, which loads it once, so the form adds no load of its own."
+    description: "The loaded reviews of the product. The form reads the product id, the rating scale and the customer's own review from it. The page loads it once and shares it with all review elements."

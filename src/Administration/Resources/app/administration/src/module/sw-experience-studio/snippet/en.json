@@ -1212,7 +1212,7 @@
       },
       "product-reviews": {
         "name": "Product reviews",
-        "description": "Rating summary, review list, sort and language filters and the submission form for a product, arranged in a grid."
+        "description": "Rating summary, review form, filters and review list for a product, arranged in a grid."
       },
       "tab-panel": {
         "name": "Tab panel",

@@ -13,9 +13,6 @@ export default class ProductReviews extends ShopwareComponent {
         this.activeParams = this.paramsFromUrl();
         this.debouncedReload = this.debounce(this.reload.bind(this), 200);
 
-        // Filters, pagination and the review form are separate components (possibly outside this
-        // element), so they reach us over the event bus. Filters and form carry the product,
-        // the pagination carries the element id of the list it belongs to.
         this.onFiltersChange = this.handleFiltersChange.bind(this);
         this.onPageChange = this.handlePageChange.bind(this);
         this.onReviewSubmitted = this.handleReviewSubmitted.bind(this);
@@ -40,7 +37,7 @@ export default class ProductReviews extends ShopwareComponent {
             return;
         }
 
-        // Replace only the review controls and reset to the first page, keeping any unrelated query state.
+        // Also drops the page, so the list starts at page one.
         this.activeParams = { ...this.withoutReviewParams(), ...params };
         this.debouncedReload();
     }
@@ -59,9 +56,7 @@ export default class ProductReviews extends ShopwareComponent {
             return;
         }
 
-        // The customer's own review shows even while pending. Clear the review controls so it is not
-        // filtered out of view (default order is newest-first, so it lands on the first page), while
-        // keeping any unrelated query state.
+        // Reset filters and page, so the new review is not filtered out of view.
         this.activeParams = this.withoutReviewParams();
         this.debouncedReload();
     }
@@ -83,10 +78,9 @@ export default class ProductReviews extends ShopwareComponent {
     }
 
     /**
-     * Every review card turns into a skeleton of its own size, so the list keeps its height and position
-     * while loading, however long it is. A list without cards is short enough for the centered indicator.
+     * Turns each review card into a skeleton of the same height. Without cards it shows the loading indicator.
      *
-     * @returns {Function} puts the cards back, for a reload that brought nothing to replace them with
+     * @returns {Function} restores the cards, for a failed reload
      */
     startLoading() {
         this.el.setAttribute('aria-busy', 'true');
@@ -106,7 +100,6 @@ export default class ProductReviews extends ShopwareComponent {
         }));
 
         cards.forEach((card) => {
-            // The own review is pinned on every page, so its box stays while the content loads.
             const ownClass = card.classList.contains('is--own') ? ' is--own' : '';
 
             card.style.height = `${card.getBoundingClientRect().height}px`;
@@ -123,7 +116,6 @@ export default class ProductReviews extends ShopwareComponent {
         });
     }
 
-    /** Stars and date, title, text: the rows of a review card as Bootstrap placeholders. */
     getSkeletonTemplate() {
         return `
             <div class="sw-product-reviews__item-info">
@@ -136,14 +128,13 @@ export default class ProductReviews extends ShopwareComponent {
     }
 
     async reload() {
-
         if (!this.options.contentUrl) {
             return;
         }
 
         const restore = this.startLoading();
 
-        // contentUrl (Twig path()) already carries the base path and elementId; add the runtime params.
+        // contentUrl already has the base path and elementId.
         const url = new URL(this.options.contentUrl, window.location.origin);
         Object.entries(this.activeParams).forEach(([key, value]) => url.searchParams.set(key, value));
 
@@ -158,23 +149,19 @@ export default class ProductReviews extends ShopwareComponent {
             console.error('[Sw:Product:Reviews]: Reload failed.', error);
         }
 
-        // Swap only the inner content, keeping this element and this component instance alive — so the event-bus
-        // listeners stay registered exactly once and never accumulate. The fresh pagination re-initializes itself.
-        if (fresh) {
-            this.el.replaceChildren(...fresh.childNodes);
-        } else {
-            restore();
-        }
-
         this.el.removeAttribute('aria-busy');
         ElementLoadingIndicatorUtil.remove(this.el);
 
         if (!fresh) {
+            restore();
+
             return;
         }
 
-        // Keep the URL and back button in sync with the applied sort, filter and page — not the elementId hint.
-        // The hash stays, it may name the tab these reviews are in.
+        // Replace only the children, so this element and its listeners stay.
+        this.el.replaceChildren(...fresh.childNodes);
+
+        // Keep the hash: it may name the tab the reviews are in.
         const query = new URLSearchParams(this.activeParams).toString();
         window.history.pushState(null, '', `${window.location.pathname}?${query}${window.location.hash}`);
     }

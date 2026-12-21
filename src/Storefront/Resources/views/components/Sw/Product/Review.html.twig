@@ -34,7 +34,10 @@
                 />
             </div>
 
-            <time class="sw-product-reviews__item-date small" datetime="{{ review.createdAt|date('c') }}">
+            <time
+                class="sw-product-reviews__item-date small"
+                datetime="{{ review.createdAt|date('c') }}"
+            >
                 {{ review.createdAt|format_date('long') }}
             </time>
 
@@ -47,7 +50,6 @@
                     text="{{ 'detail.reviewOwnBadge'|trans }}"
                 />
 
-                {# A saved review is held for moderation; only its author gets to see it in the meantime. #}
                 {% if not review.status %}
                     <twig:Sw:Badge
                         class="sw-product-reviews__item-badge"
@@ -60,13 +62,19 @@
             {% endif %}
         </div>
 
-        <h5 class="sw-product-reviews__item-title"{% if review.language %} lang="{{ review.language.translationCode.code }}"{% endif %}>
+        <h5
+            class="sw-product-reviews__item-title"
+            {% if review.language %}lang="{{ review.language.translationCode.code }}"{% endif %}
+        >
             {{ review.title }}
         </h5>
     {% endblock %}
 
     {% block content %}
-        <p class="sw-product-reviews__item-content"{% if review.language %} lang="{{ review.language.translationCode.code }}"{% endif %}>
+        <p
+            class="sw-product-reviews__item-content"
+            {% if review.language %}lang="{{ review.language.translationCode.code }}"{% endif %}
+        >
             {{ review.content|nl2br }}
         </p>
     {% endblock %}
@@ -75,7 +83,6 @@
         {% if review.comment %}
             <div class="sw-product-reviews__item-comment">
                 <p class="sw-product-reviews__item-comment-label small">
-                    {# Without a shop name the reply is attributed to the seller in general. #}
                     {% if sellerName %}
                         {{ 'detail.reviewSellerReplyFromLabel'|trans({ '%name%': sellerName })|sw_sanitize }}
                     {% else %}

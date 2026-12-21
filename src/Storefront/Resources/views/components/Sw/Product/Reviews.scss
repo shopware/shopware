@@ -7,7 +7,6 @@
     margin-bottom: var(--spacer-md);
 }
 
-// Summary and list are plain stacked blocks; column layouts are left to the studio's style options.
 .sw-product-reviews__summary {
     display: block;
     margin-bottom: var(--spacer-lg);
@@ -26,17 +25,17 @@
 .sw-product-reviews__summary-rating-value {
     margin-bottom: 0;
     font-size: 3rem;
-    font-weight: var(--bs-font-weight-normal, 500);
+    font-weight: $font-weight-medium;
     line-height: 1;
     letter-spacing: -0.02em;
 }
 
-// Count-up of the average rating, in step with the breakdown bars and without JavaScript.
-// A registered integer property is animated from 0 to the rating times 100 and printed through two
-// counters by a pseudo-element, which covers the real text only while the animation runs.
-// Browsers without the math functions skip all of it and show the text right away.
+// Count-up of the average rating without JavaScript.
+// An integer property animates from 0 to the rating times 100.
+// A pseudo-element prints it with two counters and covers the real text while the animation runs.
+// Browsers without the CSS math functions skip this and show the text right away.
 @property --sw-review-rating {
-    syntax: "<integer>";
+    syntax: '<integer>';
     initial-value: 0;
     inherits: false;
 }
@@ -48,7 +47,7 @@
             font-variant-numeric: tabular-nums;
 
             &::before {
-                content: counter(sw-review-rating-int) "." counter(sw-review-rating-frac, decimal-leading-zero);
+                content: counter(sw-review-rating-int) '.' counter(sw-review-rating-frac, decimal-leading-zero);
                 position: absolute;
                 inset: 0;
                 visibility: hidden;
@@ -94,19 +93,18 @@
     color: var(--bs-secondary-color);
 }
 
-// Sw:Rating:Stars ships a bottom margin utility; the flex gap handles spacing here.
+// Overrides the "mb-2" utility of Sw:Rating:Stars.
 .sw-product-reviews__summary-stars,
 .sw-product-reviews__points-stars,
 .sw-product-reviews__item-points .sw-rating-stars {
     margin-bottom: 0 !important;
 }
 
-// Per-star breakdown: one shared grid, so ratings, bars and counts line up across all rows.
+// One shared grid, so the columns line up across all rows.
 .sw-product-reviews__breakdown {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content;
-    column-gap: var(--spacer-sm);
-    row-gap: var(--spacer-sm);
+    gap: var(--spacer-sm);
     list-style: none;
     padding: 0;
     margin: 0;
@@ -124,8 +122,6 @@
     --bs-progress-border-radius: var(--bs-border-radius-pill);
 }
 
-// The bars grow in from the left. A CSS animation starts again whenever the element gets rendered,
-// so it also plays each time a hidden tab with the summary is opened, without any JavaScript.
 .sw-product-reviews__breakdown-fill {
     background-color: var(--sw-rating-color, #fbbc04);
     transform-origin: left center;
@@ -136,7 +132,7 @@
     }
 }
 
-// One bar after the other, from the top row down. All wait for the fade of an opening tab to finish first.
+// Staggered per row. The 0.3s base delay waits for the fade of an opening tab.
 @for $row from 2 through 5 {
     .sw-product-reviews__breakdown-row:nth-child(#{$row}) .sw-product-reviews__breakdown-fill {
         animation-delay: #{0.3 + ($row - 1) * 0.08}s;
@@ -160,7 +156,6 @@
     gap: var(--spacer-xs);
 }
 
-// As tall as the digit next to it, so the star reads as a unit of the number and not as a rating of its own.
 .sw-product-reviews__breakdown-star {
     --sw-icon-base-size: 1em;
     color: var(--sw-rating-color, #fbbc04);
@@ -179,19 +174,18 @@
     gap: var(--spacer-sm);
 }
 
-// The icon of the filter button has the size of the one on the "More filters" button of the product listing.
+// Same icon size as the "More filters" button of the product listing.
 .sw-product-reviews__filter-btn.btn-filter {
     --sw-btn-filter-icon-size: 1.1rem;
 }
 
-// The filter dropdown: one group per filter, each under a headline. A line sets it apart from the next group.
 // The line is at the bottom, because a fieldset draws its top border behind the legend.
 .sw-product-reviews__filter-group:not(:last-child) {
     border-bottom: var(--bs-border-width) solid var(--bs-gray-300);
 }
 
 .sw-product-reviews__filter-title {
-    // Bootstrap floats a legend, which would take it out of the group, and sizes it like a page headline.
+    // Resets the float and size Bootstrap gives a legend.
     float: none;
     margin: 0;
     padding: var(--spacer-md) 0.75rem var(--spacer-sm);
@@ -205,7 +199,7 @@
     list-style: none;
 }
 
-// The rows follow the multi select filter of the product listing.
+// Same paddings as Sw:Filter:Type:MultiSelectFilter.
 .sw-product-reviews__filter-option {
     display: flex;
     align-items: center;
@@ -241,7 +235,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-// The sorting sits next to the filter button and looks like it.
 .sw-product-reviews__sort {
     flex: 0 0 auto;
     width: auto;
@@ -262,7 +255,6 @@
     flex-direction: column;
 }
 
-// Reviews are separated by a divider rather than boxed.
 .sw-product-reviews__item {
     padding: var(--spacer-md) 0;
     border-bottom: var(--bs-border-width) solid var(--bs-border-color-translucent);
@@ -281,7 +273,7 @@
     }
 }
 
-// Skeleton shown while the list reloads. The component fixes the height to that of the card it replaces.
+// Skeleton while the list reloads. The JS sets a fixed height.
 .sw-product-reviews__item.is--loading {
     overflow: hidden;
 }
@@ -291,34 +283,30 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--spacer-xs) var(--spacer-sm);
-    // More space below than between title and text, so those two read as one block.
     margin-bottom: 0.75rem;
 }
 
 .sw-product-reviews__item-date {
-    // `--bs-secondary-color` equals the body colour in this theme, so it would not read as subtle.
+    // `--bs-secondary-color` equals the body colour in this theme.
     color: var(--bs-gray-700);
 }
 
 .sw-product-reviews__item-title {
     margin-bottom: var(--spacer-xs);
     font-size: var(--bs-body-font-size);
-    font-weight: var(--bs-font-weight-bold, 700);
+    font-weight: $font-weight-bold;
 }
 
 .sw-product-reviews__item-content {
-    // Only takes effect when the seller's reply follows; the last element of a review has no margin.
     margin-bottom: var(--spacer-md);
     word-break: break-word;
 }
 
-// The seller's reply: set apart from the review by an indent and a bar, in the same type as the review text.
 .sw-product-reviews__item-comment {
     padding-left: var(--spacer-md);
     border-left: 3px solid var(--bs-border-color-translucent);
 }
 
-// A meta line like the date, so it reads as attribution and not as a headline.
 .sw-product-reviews__item-comment-label {
     margin-bottom: var(--spacer-xs);
     color: var(--bs-gray-700);
@@ -334,24 +322,15 @@
 }
 
 @include media-breakpoint-up(md) {
+    // The first and last item keep their padding reset: it has the higher specificity.
     .sw-product-reviews__item {
         padding-block: var(--spacer-lg);
-
-        &:first-child {
-            padding-top: 0;
-        }
-
-        &:last-child {
-            padding-bottom: 0;
-        }
     }
 }
 
-// The customer's own review is boxed, so it stands out from the divided list it is pinned to the top of.
-// Declared after the breakpoint rules, because those reset the padding of the first and the last item.
+// Must come after the item rules, which reset the padding of the first and last item.
 .sw-product-reviews__item.is--own {
     padding: var(--spacer-md);
-    // Neutral on purpose: the badges inside carry the colour. The box replaces the divider.
     border: 0;
     border-radius: var(--bs-border-radius);
     background-color: var(--bs-tertiary-bg);

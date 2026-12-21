@@ -9,7 +9,7 @@ export default class ProductReviewForm extends ShopwareComponent {
     init() {
         this.modalEl = this.el.querySelector('.sw-product-review-form__modal');
 
-        // Guests only get the login notice, which Bootstrap opens on its own.
+        // Guests get the login modal instead of the form.
         this.loginLink = this.el.querySelector('.sw-product-review-form__login-link');
         this.formEl = this.el.querySelector('.sw-product-review-form__form');
         if (!this.formEl) {
@@ -25,7 +25,7 @@ export default class ProductReviewForm extends ShopwareComponent {
         this.errorAlert = this.el.querySelector('.sw-product-review-form__error');
         this.idInput = this.formEl.querySelector('input[name="id"]');
 
-        // Sw:Form owns the AJAX submit and emits the outcome on the bus; we only react to our own form.
+        // Sw:Form submits the form and reports the result over the event bus.
         this.onFormResponse = this.onFormResponse.bind(this);
         this.onFormError = this.onFormError.bind(this);
         this.onModalShow = this.onModalShow.bind(this);
@@ -51,10 +51,7 @@ export default class ProductReviewForm extends ShopwareComponent {
         }
     }
 
-    /**
-     * The login returns to the product page. Handing it the current hash brings a guest back to the
-     * place they left, such as an opened tab, without this element having to know what the hash means.
-     */
+    /** Passes the current hash to the login, so the guest returns to the same tab. */
     onLoginModalShow() {
         const fragment = window.location.hash.slice(1);
         if (!this.loginLink || !fragment) {
@@ -70,24 +67,17 @@ export default class ProductReviewForm extends ShopwareComponent {
         return Boolean(payload) && payload.form === this.formEl;
     }
 
-    /** Reopening to edit clears the previous round's confirmation and error. */
     onModalShow() {
         this.toggle(this.successAlert, false);
         this.toggle(this.errorAlert, false);
     }
 
-    /**
-     * A saved review is held for moderation, but the list shows a customer their own pending review, so
-     * the Product Reviews element reloads to reveal it. Here the modal closes and gives way to the
-     * confirmation, and the trigger now offers to edit the review.
-     */
     onFormResponse(payload) {
         if (!this.isOwnForm(payload)) {
             return;
         }
 
-        // Adopt the created/updated review id (from the JSON response) so a follow-up edit targets it
-        // instead of creating a duplicate.
+        // Keep the review id, so the next submit edits this review instead of creating a new one.
         const reviewId = payload.payload?.id;
         if (reviewId && this.idInput) {
             this.idInput.value = reviewId;
@@ -97,7 +87,6 @@ export default class ProductReviewForm extends ShopwareComponent {
             window.bootstrap?.Modal.getInstance(this.modalEl)?.hide();
         }
 
-        // The invitation to write the first review is answered.
         this.toggle(this.emptyText, false);
         this.setEditLabel();
         this.placeSuccessAlert();
@@ -116,10 +105,8 @@ export default class ProductReviewForm extends ShopwareComponent {
     }
 
     /**
-     * The confirmation reads best right above the list it is about. The list is a separate element that
-     * may not be placed, so the confirmation moves there only when a list of the same product exists and
-     * otherwise stays below the trigger. It goes before the list, because the list swaps its own content
-     * when it reloads.
+     * Moves the confirmation above the review list of the same product, if there is one.
+     * It goes before the list, not into it, because the list replaces its content on reload.
      */
     placeSuccessAlert() {
         const reviews = Array.from(document.querySelectorAll(this.options.reviewsSelector))
@@ -142,7 +129,6 @@ export default class ProductReviewForm extends ShopwareComponent {
     }
 
     setEditLabel() {
-
         if (!this.options.editLabel) {
             return;
         }

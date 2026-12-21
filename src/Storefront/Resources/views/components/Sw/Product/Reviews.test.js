@@ -189,7 +189,6 @@ describe('Sw:Product:Reviews', () => {
     });
 
     it('reports a saved review together with its product', () => {
-
         const el = document.createElement('section');
         el.innerHTML = `
             <div class="sw-product-review-form__empty"><p>No reviews yet</p></div>

@@ -13,9 +13,6 @@
 {% set currentPoints = customerReview and customerReview.points ? customerReview.points : maxPoints %}
 {% set modalId = 'sw-product-review-form-modal-' ~ (reviews ? reviews.productId : '') %}
 
-{# The matrix counts all reviews of the product, in every language. #}
-{% set hasReviews = reviews and reviews.matrix and reviews.matrix.totalReviewCount > 0 %}
-
 {% set addLabel = 'detail.reviewTeaserButton'|trans|striptags %}
 {% set editLabel = 'detail.reviewExistsTeaserButton'|trans|striptags %}
 {% set triggerLabel = customerReview ? editLabel : addLabel %}
@@ -35,12 +32,9 @@
 
 <section {{ attributes.defaults(attributeDefaults) }}>
     {% block content %}
-        {# Summary, filters and list show nothing for a product without reviews, so the invitation sits next to the button. #}
         {% block empty_state %}
-            {% if reviews and not hasReviews and not customerReview %}
+            {% if reviews and reviews.matrix.totalReviewCount == 0 and not customerReview %}
                 <div class="sw-product-review-form__empty">
-                    {# Heads the reviews of a product without any, on the level of the neighbouring content headlines, #}
-                    {# such as the one of the product description. #}
                     <h2 class="sw-product-review-form__empty-title">
                         {{ 'detail.reviewEmptyStateTitle'|trans|sw_sanitize }}
                     </h2>
@@ -52,8 +46,6 @@
         {% endblock %}
 
         {% if reviews and not isLoggedIn %}
-            {# Guests get a short notice first, so the jump to the login page does not come as a surprise. #}
-            {# The login returns them to the product afterwards. #}
             {% block login %}
                 <twig:Sw:Button
                     variant="primary"
@@ -150,8 +142,12 @@
                             class="sw-product-review-form__form"
                         >
                             <twig:block name="content">
-                                {# Always present (empty for a new review); the JS fills it after a submit so a follow-up edit targets the review. #}
-                                <twig:Sw:Form:Input type="hidden" name="id" :value="customerReview ? customerReview.id : null" />
+                                {# Empty for a new review. The JS sets it after saving, so the next submit edits that review. #}
+                                <twig:Sw:Form:Input
+                                    type="hidden"
+                                    name="id"
+                                    :value="customerReview ? customerReview.id : null"
+                                />
 
                                 <twig:Sw:Form:StarRating
                                     name="points"
@@ -190,7 +186,6 @@
                         </twig:Sw:Form>
                     </twig:block>
 
-                    {# The submit button sits outside the form and targets it via its `form` attribute. #}
                     <twig:block name="footer">
                         <twig:Sw:Button
                             variant="secondary"

@@ -59,6 +59,18 @@ ruleTester.run('silence-callback-shape', rule, {
             errors: [{ messageId: 'expressionBody', line: 2 }],
         },
         {
+            name: 'a function expression body whose result is unused, which stays an expression',
+            code: "Shopware.Feature.silence('V6_8_0_0', () => function () {}.call(this));",
+            output: "Shopware.Feature.silence('V6_8_0_0', () => { (function () {}.call(this)); });",
+            errors: [{ messageId: 'expressionBody' }],
+        },
+        {
+            name: 'a class expression body whose result is unused, which stays an expression',
+            code: "Shopware.Feature.silence('V6_8_0_0', () => class extends OldBase {});",
+            output: "Shopware.Feature.silence('V6_8_0_0', () => { (class extends OldBase {}); });",
+            errors: [{ messageId: 'expressionBody' }],
+        },
+        {
             name: 'a flag held in a variable',
             code: 'Shopware.Feature.silence(majorFlag, () => { this.oldMethod(); });',
             errors: [{ messageId: 'flag' }],
@@ -120,6 +132,12 @@ new RuleTester({
             name: 'a typed expression body whose result is unused',
             code: "Shopware.Feature.silence('V6_8_0_0', (): void => this.initModuleLocales() as void);",
             output: "Shopware.Feature.silence('V6_8_0_0', (): void => { this.initModuleLocales() as void; });",
+            errors: [{ messageId: 'expressionBody' }],
+        },
+        {
+            name: 'an expression body with a non-void return type whose result is unused, which is not fixed',
+            code: "Shopware.Feature.silence('V6_8_0_0', (): number => this.countModules());",
+            output: null,
             errors: [{ messageId: 'expressionBody' }],
         },
     ],

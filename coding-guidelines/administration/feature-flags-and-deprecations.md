@@ -89,6 +89,9 @@ if (!Shopware.Feature.isActive('V6_8_0_0')) {
 In a template the marker is a Twig comment directly above the element with the condition, inside its block.
 A branch directly inside a member whose doc comment marks it `@deprecated` for the same major needs no marker of its own, because the major deletes the whole member.
 
+A `// @deprecated tag:` comment above a plain statement in a function removes nothing, so `sw-deprecation-rules/require-deprecation-guard` reports it.
+Put the statement into a branch of that major's flag with the comment above the branch, as above, or directly into a member marked `@deprecated` for that major.
+
 ## Deprecations
 
 - Mark deprecated Administration APIs with `@deprecated tag:vX.Y.Z - ...` and name the replacement.
@@ -130,6 +133,14 @@ Component.register('sw-example', {
 Pass a registered major flag and a version like `v6.8.0.0`. Anything else could never throw, so it logs a console error instead.
 
 The guard is the first statement, so no early return or condition skips it.
+A deprecated `async` member hops a microtask right after its guard, so a caller's `Feature.silence()` covers only the guard and the body still reports its own deprecated calls.
+`sw-deprecation-rules/require-deprecation-guard` checks the hop, and the editor offers to insert it:
+
+```js
+Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', 'sw-example.saveOld() is deprecated. Use save() instead.');
+// Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
+await Promise.resolve();
+```
 
 `@private` symbols and identifiers starting with `_` are no public contract and need no guard.
 Neither do values, types, lifecycle hooks, `data`, `watch`, `provide`, `inject`, store `state` and `getters`, which core runs for every instance or have no use to guard.

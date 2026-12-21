@@ -946,7 +946,10 @@ export default [
             'src/**/*.spec/**',
         ],
         rules: {
-            'sw-deprecation-rules/require-deprecation-guard': 'error',
+            'sw-deprecation-rules/require-deprecation-guard': [
+                'error',
+                { statementMarkers: true, asyncGuardHop: true },
+            ],
         },
     },
     {

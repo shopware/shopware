@@ -254,6 +254,104 @@ function textMajorTruth(text, version = undefined) {
     return isExpression ? majorTruth(statement.expression, version) : null;
 }
 
+/**
+ * Whether a statement or block ends by leaving its function, so nothing after it runs.
+ */
+function endsWithExit(statement) {
+    if (statement?.type === 'BlockStatement') {
+        return endsWithExit(statement.body.at(-1));
+    }
+
+    return statement?.type === 'ReturnStatement' || statement?.type === 'ThrowStatement';
+}
+
+/**
+ * The statements of a block, a `case` or the file, in order. Empty for any other node.
+ */
+function statementsOf(node) {
+    switch (node.type) {
+        case 'SwitchCase':
+            return node.consequent;
+        case 'BlockStatement':
+        case 'StaticBlock':
+        case 'Program':
+            return node.body;
+        default:
+            return [];
+    }
+}
+
+/**
+ * The sides of an `if` or a ternary once the major its test checks is active: `kept` still runs, `removed` no longer
+ * does, either may be `null` for an `if` without `else`. `null` when no major flag decides the test on its own.
+ */
+function decidedSides(branch) {
+    const truth = majorTruth(branch.test);
+
+    if (truth === null || truth.value === null) {
+        return null;
+    }
+
+    return truth.value
+        ? { version: truth.version, kept: branch.consequent, removed: branch.alternate }
+        : { version: truth.version, kept: branch.alternate, removed: branch.consequent };
+}
+
+/**
+ * The major whose active flag makes `statement` leave the function, so nothing after it runs, like `v6.8.0` for the
+ * early exit `if (Shopware.Feature.isActive('V6_8_0_0')) { …; return; }`. `null` for other statements.
+ */
+function exitingMajor(statement) {
+    const sides = statement.type === 'IfStatement' ? decidedSides(statement) : null;
+
+    return sides?.kept && endsWithExit(sides.kept) ? sides.version : null;
+}
+
+/**
+ * The major whose flag stops `child` from running, `null` when no major flag decides on it: `child` is the side
+ * of an `if`, a ternary, `&&` or `||` that no longer runs once that major is active, or a statement after an early
+ * exit of that major in the same block.
+ */
+function removingMajor(parent, child) {
+    if ((parent.type === 'IfStatement' || parent.type === 'ConditionalExpression') && parent.test !== child) {
+        const sides = decidedSides(parent);
+
+        return sides?.removed === child ? sides.version : null;
+    }
+
+    if (parent.type === 'LogicalExpression' && parent.right === child && parent.operator !== '??') {
+        const truth = majorTruth(parent.left);
+        // `||` skips its right side once the left one is true, `&&` once it is false.
+        const skippedWhen = parent.operator === '||';
+
+        return truth?.value === skippedWhen ? truth.version : null;
+    }
+
+    const statements = statementsOf(parent);
+    const before = statements.slice(0, Math.max(statements.indexOf(child), 0));
+
+    return before.map(exitingMajor).find(Boolean) ?? null;
+}
+
+/**
+ * The majors whose flag removes `node`, innermost first, like `['v6.8.0']`: `node` sits on a side of a branch that no
+ * longer runs once that major is active, also behind an early exit or inside a function defined there.
+ * Use it to tell whether code goes away in a major, like a statement marked for it. Empty when no major removes it.
+ */
+function removingMajors(node) {
+    const majors = [];
+
+    for (let child = node, parent = node.parent; parent; child = parent, parent = parent.parent) {
+        const removing = removingMajor(parent, child);
+
+        if (removing) {
+            majors.push(removing);
+        }
+    }
+
+    return majors;
+}
+
 module.exports = {
     featureCheckOf,
     majorVersionOf,
@@ -261,4 +359,5 @@ module.exports = {
     majorTruth,
     directiveMajorTruth,
     textMajorTruth,
+    removingMajors,
 };

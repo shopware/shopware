@@ -1,5 +1,5 @@
 const { RuleTester } = require('eslint');
-const rule = require('./require-deprecation-guard');
+const rule = require('../require-deprecation-guard');
 
 const ruleTester = new RuleTester({
     languageOptions: {

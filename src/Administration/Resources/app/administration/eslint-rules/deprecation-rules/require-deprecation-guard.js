@@ -3,6 +3,8 @@
  */
 
 const { createJiti } = require('jiti');
+const { featureCheckOf, majorVersionOf, conditionOf, removingMajors } = require('./utils/flag-conditions');
+const { memberMarkerVersions, scriptMarkerAnchor } = require('./utils/script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
 const { parseMarkers } = createJiti(__filename)('./utils/api-markers.ts');
@@ -10,6 +12,24 @@ const { parseMarkers } = createJiti(__filename)('./utils/api-markers.ts');
 const GUARD_NAME = 'triggerDeprecationOrThrow';
 const GUARD_SNIPPET = `Shopware.Feature.${GUARD_NAME}('{{flag}}', '…')`;
 const OPTION_SNIPPET = "deprecated: { version: '{{version}}', comment: '…' }";
+const BRANCH_SNIPPET = "if (!Shopware.Feature.isActive('{{flag}}')) { … }";
+
+/** The microtask hop after the guard of a deprecated async function, with the comment that tells a reader why. */
+const HOP_LINES = [
+    "// Ends the caller's `Feature.silence()` before the body, so it silences only this guard.",
+    'await Promise.resolve();',
+];
+
+/** A statement in the body of a function, or in a block or a `case` inside it. It also matches the test of a `case`. */
+const STATEMENT_IN_FUNCTION = ':function :matches(BlockStatement, SwitchCase) > *';
+
+/** Nodes whose statements run one after the other, so each statement among them can carry a marker of its own. */
+const STATEMENT_LISTS = new Set([
+    'BlockStatement',
+    'SwitchCase',
+    'StaticBlock',
+    'Program',
+]);
 
 const DECLARATIONS = [
     'Property',
@@ -103,10 +123,82 @@ function isGuardCall(node) {
     );
 }
 
+/**
+ * Whether `statement` is a `triggerDeprecationOrThrow()` call on its own.
+ */
+function isGuardStatement(statement) {
+    return statement?.type === 'ExpressionStatement' && isGuardCall(statement.expression);
+}
+
 function leadingGuard(fn) {
     const first = fn.body?.type === 'BlockStatement' ? fn.body.body[0] : null;
 
-    return first?.type === 'ExpressionStatement' && isGuardCall(first.expression) ? first.expression : null;
+    return isGuardStatement(first) ? first.expression : null;
+}
+
+/**
+ * Whether `statement` is a guard, or an `if` or a block that runs one first, like the guard of a deprecated argument
+ * shape in `if (typeof value === 'string') { Shopware.Feature.triggerDeprecationOrThrow(…); … }`.
+ */
+function startsWithGuard(statement) {
+    switch (statement?.type) {
+        case 'ExpressionStatement':
+            return isGuardStatement(statement);
+        case 'BlockStatement':
+            return startsWithGuard(statement.body[0]);
+        case 'IfStatement':
+            return startsWithGuard(statement.consequent);
+        default:
+            return false;
+    }
+}
+
+/**
+ * The name of the member or function `fn` is, like `save` for the method `async save() {}`. `''` for a function
+ * without a name of its own, like the one `debounce()` wraps.
+ */
+function functionName(fn) {
+    const { parent } = fn;
+    const isMemberValue =
+        ['Property', 'MethodDefinition', 'PropertyDefinition'].includes(parent.type) && parent.value === fn;
+
+    if (isMemberValue) {
+        return keyName(parent.key);
+    }
+
+    return keyName(fn.id ?? (parent.type === 'VariableDeclarator' ? parent.id : null));
+}
+
+/**
+ * Whether `statement` is `await Promise.resolve();`, which ends a caller's `Feature.silence()` before the rest of an
+ * async function runs.
+ */
+function isHop(statement) {
+    const expression = statement?.type === 'ExpressionStatement' ? statement.expression : null;
+    const awaited = expression?.type === 'AwaitExpression' ? expression.argument : null;
+    const callee = awaited?.type === 'CallExpression' ? awaited.callee : null;
+
+    return (
+        callee?.type === 'MemberExpression' && keyName(callee.object) === 'Promise' && keyName(callee.property) === 'resolve'
+    );
+}
+
+/**
+ * The statement among the statements of a block or the file that holds `node`, or `node` itself when it is one.
+ * `null` when a function lies in between, because such a statement only defines the code of `node`.
+ */
+function statementOf(node) {
+    for (let current = node; current.parent; current = current.parent) {
+        if (STATEMENT_LISTS.has(current.parent.type)) {
+            return current;
+        }
+
+        if (isFunction(current.parent)) {
+            return null;
+        }
+    }
+
+    return null;
 }
 
 function unwrapTypeAssertions(node) {
@@ -249,6 +341,38 @@ function guardedFunctions(value, section) {
 }
 
 /**
+ * Whether a marked `node` holds a function or a class whose guard the declaration check requires, like
+ * `const format = () => { … }` or `this.onSearch = debounce(function () { … })`.
+ */
+function holdsGuardedValue(node) {
+    const target = unwrapTypeAssertions(nameAndValue(node).value);
+
+    return isClass(target) || guardedFunctions(target, '').length > 0;
+}
+
+/**
+ * Whether `statement` declares a member of a class, like `this.productIds = [];` in its constructor. A marker above
+ * it deprecates that member, which is how the public API snapshot reads it.
+ */
+function assignsClassMember(statement) {
+    const expression = statement.type === 'ExpressionStatement' ? statement.expression : null;
+    const target = expression?.type === 'AssignmentExpression' ? expression.left : null;
+
+    if (target?.type !== 'MemberExpression' || target.object.type !== 'ThisExpression') {
+        return false;
+    }
+
+    let fn = statement.parent;
+
+    // An arrow function keeps the `this` of the constructor around it.
+    while (fn && (!isFunction(fn) || fn.type === 'ArrowFunctionExpression')) {
+        fn = fn.parent;
+    }
+
+    return fn?.parent?.type === 'MethodDefinition' && fn.parent.kind === 'constructor';
+}
+
+/**
  * The guarded constructor, or else every public method when all of them are guarded, which is how a class core
  * creates on its own, like an API service, guards itself. Empty when the class is not guarded.
  */
@@ -298,6 +422,13 @@ function componentConfigOf(node) {
  *
  * The other way round, every `triggerDeprecationOrThrow('<flag>', …)` call needs a marker on a declaration that encloses
  * it, or in the file header, and the nearest one has to announce the major of the call's flag.
+ *
+ * Two checks are switched on by options:
+ *
+ * - `statementMarkers`: a marker alone removes nothing, so a statement in a function with a marker above it needs a
+ *   branch of that major's flag or a member marked for that major around it, or a guard it runs first.
+ * - `asyncGuardHop`: a deprecated `async` function follows its guard with `await Promise.resolve();`, so a caller's
+ *   `Feature.silence()` covers only the guard and the body still reports its own deprecated calls.
  */
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
@@ -311,7 +442,18 @@ module.exports = {
             url: 'https://github.com/shopware/shopware/blob/trunk/adr/2026-08-10-administration-javascript-deprecation-guards.md',
         },
 
-        schema: [],
+        schema: [
+            {
+                type: 'object',
+                properties: {
+                    statementMarkers: { type: 'boolean' },
+                    asyncGuardHop: { type: 'boolean' },
+                },
+                additionalProperties: false,
+            },
+        ],
+
+        hasSuggestions: true,
 
         messages: {
             missingGuard: `The deprecated "{{name}}" has to call ${GUARD_SNIPPET} as its first statement.`,
@@ -337,11 +479,22 @@ module.exports = {
             missingPropOption:
                 `The deprecated prop "{{name}}" needs a "${OPTION_SNIPPET}" option, ` +
                 'so the deprecation plugin triggers it when a parent passes it.',
+            statementMarkerWithoutGuard:
+                'This "@deprecated tag:{{announced}}" note removes nothing, so the statement below it still runs in the ' +
+                `major. Put the statement into a branch the major removes, with the note above the branch: "${BRANCH_SNIPPET}".`,
+            statementMarkerVersion:
+                'The branch or member around this statement goes in {{version}}, but its note names {{announced}}. ' +
+                'Write "@deprecated tag:{{version}}".',
+            asyncGuardHop:
+                'The deprecated async "{{name}}" needs "await Promise.resolve();" right after its guard, ' +
+                "so a caller's Feature.silence() covers only the guard and the body still reports its own deprecated calls.",
+            insertHop: 'Insert "await Promise.resolve();" with its comment after the guard.',
         },
     },
 
     create(context) {
         const { sourceCode } = context;
+        const { statementMarkers = false, asyncGuardHop = false } = context.options[0] ?? {};
         const headers = sourceCode.getAllComments().filter((comment) => comment.value.includes('@sw-package'));
 
         function leadingComments(node) {
@@ -458,6 +611,100 @@ module.exports = {
             if (flag === null || toFlag(flag) !== declaration.tag.flag) {
                 report(declaration, 'flagMismatch');
             }
+
+            if (asyncGuardHop && fn.async) {
+                checkHop(declaration, fn);
+            }
+        }
+
+        /**
+         * Reports a deprecated async function whose guard is not followed by the hop.
+         * A function with nothing after its guard needs none.
+         */
+        function checkHop(declaration, fn) {
+            const [guardStatement, next] = fn.body.body;
+
+            if (!next || isHop(next)) {
+                return;
+            }
+
+            const indent = sourceCode.lines[guardStatement.loc.start.line - 1].match(/^\s*/)[0];
+            const hop = HOP_LINES.map((line) => `\n${indent}${line}`).join('');
+
+            context.report({
+                node: guardStatement,
+                messageId: 'asyncGuardHop',
+                data: { name: functionName(fn) || declaration.name },
+                // A suggestion, so `--fix` never moves the body of an existing member a microtask later.
+                suggest: [{ messageId: 'insertHop', fix: (fixer) => fixer.insertTextAfter(guardStatement, hop) }],
+            });
+        }
+
+        // Statements that hold a check of a major flag, so a marker above them marks that branch.
+        const branchStatements = new Set();
+
+        /**
+         * Notes the statement a check of a major flag branches in, like the `if` around it.
+         * `deprecation-branch-shape` checks the marker of that branch.
+         */
+        function noteBranch(call) {
+            const check = featureCheckOf(call);
+
+            if (check?.flag && majorVersionOf(check.flag)) {
+                branchStatements.add(statementOf(scriptMarkerAnchor(conditionOf(call))));
+            }
+        }
+
+        /**
+         * Whether a marker above `statement` marks something the statement holds rather than the statement itself:
+         * a branch of a major flag, a guard, a function or class to guard, or a class member.
+         */
+        function marksWhatItHolds(statement) {
+            return (
+                branchStatements.has(statement) ||
+                startsWithGuard(statement) ||
+                holdsGuardedValue(statement) ||
+                assignsClassMember(statement)
+            );
+        }
+
+        /**
+         * The comments directly above `statement` that carry a `@deprecated tag:` marker, each with the version it
+         * announces.
+         */
+        function notesAbove(statement) {
+            return sourceCode
+                .getCommentsBefore(statement)
+                .map((comment) => ({ comment, announced: deprecatedVersion(comment.value) }))
+                .filter(({ announced }) => announced !== null);
+        }
+
+        /**
+         * Reports the `@deprecated tag:` notes above a statement in a function when nothing removes the statement in
+         * the major a note names: no branch of the major flag around it, no member marked for it, no guard first.
+         */
+        function checkStatementMarkers(statement) {
+            const isCaseTest = statement.parent.type === 'SwitchCase' && statement.parent.test === statement;
+            const notes = isCaseTest ? [] : notesAbove(statement);
+
+            if (notes.length === 0 || marksWhatItHolds(statement)) {
+                return;
+            }
+
+            const removing = [
+                ...removingMajors(statement),
+                ...memberMarkerVersions(sourceCode, statement),
+            ];
+
+            notes
+                .filter(({ announced }) => !removing.includes(announced))
+                .forEach(({ comment, announced }) => {
+                    context.report({
+                        loc: comment.loc,
+                        messageId: removing.length > 0 ? 'statementMarkerVersion' : 'statementMarkerWithoutGuard',
+                        data: { announced, version: removing[0], flag: toFlag(normalizeVersion(announced)) },
+                    });
+                });
         }
 
         function checkClass(declaration, classNode) {
@@ -562,6 +809,17 @@ module.exports = {
             CallExpression(call) {
                 if (isGuardCall(call)) {
                     checkMarkerOfGuard(call);
+                }
+
+                if (statementMarkers) {
+                    noteBranch(call);
+                }
+            },
+
+            // On exit, so the branches inside the statement are noted.
+            [`${STATEMENT_IN_FUNCTION}:exit`](statement) {
+                if (statementMarkers) {
+                    checkStatementMarkers(statement);
                 }
             },
         };

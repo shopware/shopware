@@ -14,7 +14,6 @@ use Shopware\Core\Content\Category\Util\CategoryBreadcrumbHelper;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
-use Shopware\Core\Content\Seo\MainCategory\MainCategoryCollection;
 use Shopware\Core\Content\Seo\MainCategory\MainCategoryEntity;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntityRouteResolver;
 use Shopware\Core\Framework\Context;
@@ -169,41 +168,125 @@ class CategoryBreadcrumbBuilder
     private function resolveMainCategory(ProductEntity $product, SalesChannelContext $context): ?CategoryEntity
     {
         $categoryIds = $product->getCategoryIds() ?? [];
-
-        $preloadedMainCategory = $product->getMainCategories()?->filterBySalesChannelId($context->getSalesChannelId())->first();
-        $preloadedCategory = $this->getLoadedCategory($preloadedMainCategory);
-        if ($preloadedMainCategory !== null && $preloadedCategory !== null) {
-            if (\in_array($preloadedCategory->getId(), $categoryIds, true) && $this->isCategoryAvailableForCustomer($preloadedCategory, $context)) {
-                return $preloadedCategory;
-            }
-
-            if (!$this->isOwnMainCategoryOfVariant($product, $preloadedMainCategory)) {
-                return null;
-            }
-        }
-
         if ($categoryIds === []) {
             return null;
         }
 
-        $criteria = new Criteria([$product->getId()]);
-        $criteria->setTitle('breadcrumb-builder::main-category');
-        $criteria->addAssociation('mainCategories.category');
-        $criteria->getAssociation('mainCategories')
-            ->setLimit(1)
-            ->addFilter(new AndFilter([
-                new EqualsFilter('salesChannelId', $context->getSalesChannelId()),
-                new EqualsAnyFilter('category.id', $categoryIds),
-                $this->getCategoryAvailableForCustomerFilter($context, 'category.'),
-            ]));
+        $preloadedMainCategory = $product->getMainCategories()?->filterBySalesChannelId($context->getSalesChannelId())->first();
+        if ($preloadedMainCategory === null) {
+            // Association filters can hide the main category for this sales channel.
+            return $this->loadMainCategory($product, $categoryIds, $context);
+        }
 
-        $product = $context->getContext()->enableInheritance(fn (): ?ProductEntity => $this->productRepository->search($criteria, $context)->getEntities()->first());
+        $preloadedCategory = $this->getLoadedCategory($preloadedMainCategory);
+        if (
+            $preloadedCategory !== null
+            && \in_array($preloadedCategory->getId(), $categoryIds, true)
+            && $this->isCategoryAvailableForCustomer($preloadedCategory, $context)
+        ) {
+            $isOwnAssignment = isset($preloadedMainCategory->productId) && $preloadedMainCategory->getProductId() === $product->getId();
+            if ($product->getParentId() === null || $isOwnAssignment) {
+                return $preloadedCategory;
+            }
 
-        if (!$product instanceof ProductEntity || !$product->getMainCategories() instanceof MainCategoryCollection) {
+            // An association filter can hide a variant's own assignment and expose its parent's instead.
+            return $this->loadMainCategory($product, $categoryIds, $context, $preloadedCategory);
+        }
+
+        if ($product->getParentId() !== null) {
+            return $this->loadMainCategory($product, $categoryIds, $context);
+        }
+
+        if ($preloadedCategory !== null) {
             return null;
         }
 
-        return $product->getMainCategories()->first()?->getCategory();
+        if (!isset($preloadedMainCategory->categoryId)) {
+            return $this->loadMainCategory($product, $categoryIds, $context);
+        }
+
+        if (!\in_array($preloadedMainCategory->getCategoryId(), $categoryIds, true)) {
+            return null;
+        }
+
+        return $this->loadAvailableMainCategory([$preloadedMainCategory->getCategoryId()], $context);
+    }
+
+    /**
+     * @param non-empty-array<int|string, string> $categoryIds
+     */
+    private function loadMainCategory(
+        ProductEntity $product,
+        array $categoryIds,
+        SalesChannelContext $context,
+        ?CategoryEntity $availableCategory = null,
+    ): ?CategoryEntity {
+        $productIds = array_values(array_filter([$product->getId(), $product->getParentId()]));
+
+        /** @var array<string, string> $mainCategoryIds */
+        $mainCategoryIds = $this->connection->fetchAllKeyValue(
+            '# breadcrumb-builder::main-category
+            SELECT LOWER(HEX(`product_id`)), LOWER(HEX(`category_id`))
+            FROM `main_category`
+            WHERE `product_id` IN (:productIds)
+              AND `product_version_id` = :versionId
+              AND `sales_channel_id` = :salesChannelId
+              AND `category_id` IN (:categoryIds)',
+            [
+                'productIds' => Uuid::fromHexToBytesList($productIds),
+                'versionId' => Uuid::fromHexToBytes($product->getVersionId() ?? $context->getVersionId()),
+                'salesChannelId' => Uuid::fromHexToBytes($context->getSalesChannelId()),
+                'categoryIds' => Uuid::fromHexToBytesList($categoryIds),
+            ],
+            [
+                'productIds' => ArrayParameterType::BINARY,
+                'categoryIds' => ArrayParameterType::BINARY,
+            ]
+        );
+
+        if ($mainCategoryIds === []) {
+            return null;
+        }
+
+        // Preserve variant-before-parent precedence from $productIds
+        $candidateCategoryIds = [];
+        foreach ($productIds as $productId) {
+            if (isset($mainCategoryIds[$productId])) {
+                $candidateCategoryIds[] = $mainCategoryIds[$productId];
+            }
+        }
+
+        $uniqueCategoryIds = array_values(array_unique($candidateCategoryIds));
+        if ($uniqueCategoryIds === []) {
+            return null;
+        }
+
+        if ($availableCategory?->getId() === $uniqueCategoryIds[0]) {
+            return $availableCategory;
+        }
+
+        return $this->loadAvailableMainCategory($uniqueCategoryIds, $context);
+    }
+
+    /**
+     * @param non-empty-list<string> $categoryIds
+     */
+    private function loadAvailableMainCategory(array $categoryIds, SalesChannelContext $context): ?CategoryEntity
+    {
+        $criteria = new Criteria($categoryIds);
+        $criteria->setTitle('breadcrumb-builder::main-category');
+        $criteria->addFilter($this->getCategoryAvailableForCustomerFilter($context));
+
+        $categories = $this->categoryRepository->search($criteria, $context->getContext())->getEntities();
+
+        foreach ($categoryIds as $categoryId) {
+            $category = $categories->get($categoryId);
+            if ($category instanceof CategoryEntity) {
+                return $category;
+            }
+        }
+
+        return null;
     }
 
     private function getLoadedCategory(?MainCategoryEntity $mainCategory): ?CategoryEntity
@@ -219,11 +302,6 @@ class CategoryBreadcrumbBuilder
         }
 
         return $category;
-    }
-
-    private function isOwnMainCategoryOfVariant(ProductEntity $product, MainCategoryEntity $mainCategory): bool
-    {
-        return $product->getParentId() !== null && $mainCategory->getProductId() === $product->getId();
     }
 
     /**

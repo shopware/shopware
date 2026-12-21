@@ -8,7 +8,6 @@ import { mount } from '@vue/test-utils';
 import { deprecations } from 'test/_helper_/deprecations';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import { nextTick } from 'vue';
-import { deprecations } from 'test/_helper_/deprecations';
 
 async function createWrapper() {
     return mount(await wrapTestComponent('sw-product-detail-base', { sync: true }), {
@@ -242,12 +241,14 @@ describe('src/module/sw-product/view/sw-product-detail-base', () => {
          * @characterization
          */
         it.deprecated('v6.8.0.0')('shows the files card from an override of productStates', async () => {
-            Shopware.Component.override('sw-product-detail-base', {
-                computed: {
-                    productStates() {
-                        return ['is-download'];
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                Shopware.Component.override('sw-product-detail-base', {
+                    computed: {
+                        productStates() {
+                            return ['is-download'];
+                        },
                     },
-                },
+                });
             });
 
             const wrapper = await createWrapper();

@@ -2,6 +2,7 @@
  * @sw-package inventory
  */
 import { shallowMount, type VueWrapper } from '@vue/test-utils';
+import { routerKey } from 'vue-router';
 
 const swPageStub = {
     name: 'sw-page',
@@ -21,6 +22,7 @@ async function createWrapper({ parentId = 'parent-id' as string | null } = {}) {
             },
             mocks: { $route: { name: 'sw.product.detail.base', params: { id: 'variant-id' } } },
             provide: {
+                [routerKey]: { push: jest.fn() },
                 repositoryFactory: { create: () => ({}) },
                 mediaService: {},
                 numberRangeService: {},

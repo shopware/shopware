@@ -139,31 +139,13 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
         expect(otherTerm.cacheKey).not.toEqual(firstPage.cacheKey);
     });
 
-    it('reloads the variant parent ids on the first search of a page visit only', async () => {
-        const search = jest.fn(async () => Object.assign([], { total: 0 }));
-        const visit = {
-            storeKey: 'grid.filter.product',
-            term: 'SW10001',
-            adminEsEnable: true,
-            entitySearchable: true,
-            freshSearchTerm: false,
-            hasLoadedVariantParents: false,
-            productTypes: ['physical', 'digital'],
-            normalizeCategoryFilters: (filters) => filters,
-            productRepository: { search },
-            currencyRepository: { search: jest.fn(async () => []) },
-        };
-        const variantCacheOptions = async (context, page) => {
-            search.mockClear();
-            context.productCriteria = buildCriteria({ page, term: 'SW10001' });
+    it('drops the cached variant parent ids when leaving the list', () => {
+        const invalidateCaches = jest.spyOn(Shopware.Service('cacheService'), 'invalidateCaches');
+        const next = jest.fn();
 
-            await swProductList.methods.getList.call(context);
+        swProductList.beforeRouteLeave.call({ $nextTick: (callback) => callback() }, { name: 'sw.dashboard.index' }, {}, next);
 
-            return search.mock.calls[0][2];
-        };
-
-        expect((await variantCacheOptions(visit, 1)).forceReload).toBe(true);
-        expect((await variantCacheOptions(visit, 2)).forceReload).toBe(false);
-        expect((await variantCacheOptions({ ...visit, hasLoadedVariantParents: false }, 1)).forceReload).toBe(true);
+        expect(invalidateCaches).toHaveBeenCalledWith({ cacheKey: ['sw-product-list-variant-parents'] });
+        expect(next).toHaveBeenCalled();
     });
 });

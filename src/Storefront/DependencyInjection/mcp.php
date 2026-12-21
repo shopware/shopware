@@ -2,6 +2,7 @@
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Storefront\Mcp\Tool\ThemeAppTool;
 use Shopware\Storefront\Mcp\Tool\ThemeConfigTool;
 use Shopware\Storefront\Mcp\Tool\ThemeTemplateTool;
@@ -19,14 +20,14 @@ return static function (ContainerConfigurator $container): void {
             service(ThemeService::class),
             service(McpContextProvider::class),
             service(Connection::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 
     $services->set(ThemeAppTool::class)
-        ->args([service(McpContextProvider::class), service(Filesystem::class)])
+        ->args([service(Filesystem::class)])
         ->tag('mcp.tool');
 
     $services->set(ThemeTemplateTool::class)
-        ->args([service(McpContextProvider::class)])
         ->tag('mcp.tool');
 };

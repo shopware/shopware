@@ -15,9 +15,13 @@ class RatingAverageUpdater
 {
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
+    ) {
     }
 
     /**
@@ -53,7 +57,7 @@ class RatingAverageUpdater
         $query->setParameter('ids', Uuid::fromHexToBytesList($ids), ArrayParameterType::BINARY);
         $query->addGroupBy('IFNULL(product.parent_id, product.id)');
 
-        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: 500);
+        $updates = new MultiUpdateQueryQueue($this->connection, 'product', chunkSize: $this->indexingBatchSize);
         foreach ($query->executeQuery()->iterateAssociative() as $average) {
             $updates->addUpdate($average['id'], ['rating_average' => $average['average']]);
         }

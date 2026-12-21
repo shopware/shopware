@@ -10,6 +10,7 @@ use Shopware\Core\Content\Cms\SalesChannel\Struct\BuyBoxStruct;
 use Shopware\Core\Content\Product\Aggregate\ProductReview\ProductReviewCollection;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductConfiguratorLoader;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\Property\PropertyGroupCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\CountResult;
@@ -62,9 +63,22 @@ class BuyBoxCmsElementResolver extends AbstractProductDetailCmsElementResolver
         if ($product !== null) {
             $buyBox->setProduct($product);
             $buyBox->setProductId($product->getId());
-            $buyBox->setConfiguratorSettings($this->configuratorLoader->load($product, $resolverContext->getSalesChannelContext()));
+            $buyBox->setConfiguratorSettings($this->resolveConfiguratorSettings($product, $resolverContext));
             $buyBox->setTotalReviews($this->getReviewsCount($product, $resolverContext->getSalesChannelContext()));
         }
+    }
+
+    private function resolveConfiguratorSettings(SalesChannelProductEntity $product, ResolverContext $resolverContext): PropertyGroupCollection
+    {
+        if (
+            $resolverContext instanceof ProductDetailResolverContext
+            && $resolverContext->configurator !== null
+            && $resolverContext->getEntity()->getId() === $product->getId()
+        ) {
+            return $resolverContext->configurator;
+        }
+
+        return $this->configuratorLoader->load($product, $resolverContext->getSalesChannelContext());
     }
 
     private function getReviewsCount(SalesChannelProductEntity $product, SalesChannelContext $context): int

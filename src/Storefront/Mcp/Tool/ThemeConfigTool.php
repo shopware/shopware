@@ -11,6 +11,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -32,7 +34,7 @@ use Shopware\Storefront\Theme\ThemeService;
 )]
 #[McpToolGroup('theme', description: 'Manage Storefront theme settings, look up Twig templates and export custom layout apps for human review.')]
 #[McpToolRequires('theme:read')]
-#[McpToolRequires('theme:update')]
+#[McpToolRequires('theme:update', whenArgument: 'action', whenArgumentEquals: 'update')]
 class ThemeConfigTool extends McpToolResponse
 {
     /**
@@ -47,6 +49,7 @@ class ThemeConfigTool extends McpToolResponse
         private readonly ThemeService $themeService,
         private readonly McpContextProvider $contextProvider,
         private readonly Connection $connection,
+        private readonly McpToolErrorMapper $errorMapper,
     ) {
     }
 
@@ -70,16 +73,8 @@ class ThemeConfigTool extends McpToolResponse
 
         $context = $this->contextProvider->getContext();
 
-        $requiredPrivileges = $action === 'update'
-            ? ['theme:read', 'theme:update']
-            : ['theme:read'];
-
-        if ($error = $this->requirePrivilegeResult($context, ...$requiredPrivileges)) {
-            return $error;
-        }
-
-        // Resolving runs after the privilege check so the error hints cannot enumerate sales
-        // channel names. Infrastructure failures stay uncaught on purpose: per the McpToolResponse
+        // Resolving runs after the executor checked the privileges, so the error hints cannot enumerate
+        // sales channel names. Infrastructure failures stay uncaught on purpose: per the McpToolResponse
         // contract only business errors become an error envelope.
         $resolved = $this->resolveSalesChannelId($salesChannelId);
 
@@ -103,7 +98,7 @@ class ThemeConfigTool extends McpToolResponse
         try {
             $configuration = $this->themeService->getPlainThemeConfiguration($themeId, $context);
         } catch (\Throwable $e) {
-            return $this->errorResult('Failed to read theme config: ' . $e->getMessage());
+            return $this->failure('Failed to read theme config: ', $e);
         }
 
         return $this->successResult([
@@ -135,13 +130,24 @@ class ThemeConfigTool extends McpToolResponse
         try {
             $this->themeService->updateTheme($themeId, $configValues, null, $context);
         } catch (\Throwable $e) {
-            return $this->errorResult('Theme update failed: ' . $e->getMessage());
+            return $this->failure('Theme update failed: ', $e);
         }
 
         return $this->successResult([
             'themeId' => $themeId,
             'updatedKeys' => array_keys($configValues),
         ], ['dryRun' => false]);
+    }
+
+    /**
+     * The coded error of the exception, with the step that failed in front of its message. The raw message
+     * of the exception is not sent, see {@see McpToolErrorMapper}.
+     */
+    private function failure(string $step, \Throwable $e): McpToolResult
+    {
+        $error = $this->errorMapper->map($e, 'shopware-theme-config');
+
+        return new McpToolResult(error: new McpToolError($step . $error->message, $error->code, $error->details, $error->pointer, $error->recordIndex));
     }
 
     /**

@@ -393,6 +393,7 @@ class McpCapabilityDiscoveryTest extends TestCase
         yield 'shopware-theme-app' => ['shopware-theme-app'];
         yield 'shopware-theme-template' => ['shopware-theme-template'];
         yield 'shopware-entity-search' => ['shopware-entity-search'];
+        yield 'shopware-entity-sync' => ['shopware-entity-sync'];
         yield 'shopware-tool-search' => ['shopware-tool-search'];
     }
 

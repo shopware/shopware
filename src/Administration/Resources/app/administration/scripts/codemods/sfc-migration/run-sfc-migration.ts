@@ -10,7 +10,8 @@
  * Only a plain `Component.register` reaches the explicit replacement path. An extend child renders
  * against bindings its parent declares and an override template patches another component's markup,
  * so neither survives being written as a self-contained base SFC — and a directory no registration
- * resolves to could be either, so it gets a draft only.
+ * resolves to could be either, so it gets a draft only. A registration that carries its options
+ * inline is replaced by a lazy registration of the SFC, the loaded kind by a re-export shim.
  */
 
 import * as fs from 'fs';
@@ -22,7 +23,7 @@ import { convertComponent, type ConvertResult, type Outcome } from './convert-co
 import {
     collectComponentSourceIndex,
     isContained,
-    type InlineOverride,
+    type InlineRegistration,
     type RegistrationKind,
     type SourceDiagnostic,
 } from './component-source-model';
@@ -38,7 +39,8 @@ type ComponentReport = {
 type MigrationResult = {
     reports: ComponentReport[];
     stats: Record<Outcome, number>;
-    inlineOverrides: InlineOverride[];
+    /** Inline registrations below the target that own no component directory. */
+    inlineRegistrations: InlineRegistration[];
     diagnostics?: SourceDiagnostic[];
 };
 
@@ -95,9 +97,22 @@ function buildIndexShim(originalSource: string, componentName: string): string {
 }
 
 /**
+ * The entry point of an inline registration once its options live in the SFC: the registration
+ * itself, now loading the SFC lazily. Everything else the file held moved into the SFC's module
+ * script with the options. `Shopware.Component` is spelled out because the file no longer declares a
+ * `Component` binding.
+ */
+function buildLazyRegistration(originalSource: string, componentName: string): string {
+    const packageMatch = originalSource.match(SW_PACKAGE);
+    const docblock = packageMatch ? `/**\n * @sw-package ${packageMatch[1]}\n */\n` : '';
+
+    return `${docblock}Shopware.Component.register('${componentName}', () => import('./${componentName}.vue'));\n`;
+}
+
+/**
  * Tells apart the three things an existing `<name>.vue` can mean, none of which is "this component
- * finished migrating" — a completed migration leaves an index.js re-export the discovery pass does
- * not recognise as a component, so it is never rediscovered.
+ * finished migrating" — a completed migration leaves an index.js re-export or lazy registration the
+ * discovery pass does not recognise as a component, so it is never rediscovered.
  */
 function describeExistingSfc(vuePath: string, name: string): string {
     const existing = fs.readFileSync(vuePath, 'utf8');
@@ -123,18 +138,17 @@ function describeExistingSfc(vuePath: string, name: string): string {
  */
 function writeComponent(input: {
     sfc: string;
-    full: boolean;
-    replaceOriginals: boolean;
     vuePath: string;
     indexFile: string;
-    jsSource: string;
+    /** The new entry point, or null to keep the legacy one. */
+    replacement: string | null;
     name: string;
 }): { ok: boolean; reasons: string[] } {
     try {
         fs.writeFileSync(input.vuePath, input.sfc);
 
-        if (input.full && input.replaceOriginals) {
-            fs.writeFileSync(input.indexFile, buildIndexShim(input.jsSource, input.name));
+        if (input.replacement !== null) {
+            fs.writeFileSync(input.indexFile, input.replacement);
 
             return { ok: true, reasons: [`index.js replaced; ${input.name}.html.twig retained`] };
         }
@@ -200,7 +214,7 @@ async function runMigration(
             error: index.diagnostics.filter((diagnostic) => !targetFiles.has(diagnostic.file) && diagnostic.isScanError)
                 .length,
         },
-        inlineOverrides: index.inlineOverrides,
+        inlineRegistrations: index.inlineRegistrations.filter((entry) => isContained(targetDir, entry.file)),
         diagnostics: index.diagnostics,
     };
     // Counting here rather than at each call site makes "one report row is one stat" structural,
@@ -331,11 +345,16 @@ async function runMigration(
 
             // A directory with no registration is draft-only. Replacement is explicitly restricted
             // to a single plain registration, so ambiguous and extension components cannot replace
-            // an entry point.
-            const outcome = converted.outcome === 'full' && registration === undefined ? 'partial' : converted.outcome;
+            // an entry point. Replacing an inline registration makes it lazy, which delays
+            // everything else its file runs at plugin boot, so such a file is draft-only too.
+            const draftOnly =
+                registration === undefined
+                    ? 'no registration resolves to this directory'
+                    : (component.inlineRegistration?.bootCode ?? null);
+            const outcome = converted.outcome === 'full' && draftOnly !== null ? 'partial' : converted.outcome;
 
             if (outcome !== converted.outcome) {
-                converted.reasons.push('no registration resolves to this directory — draft only, index.js and twig kept');
+                converted.reasons.push(`${draftOnly} — draft only, index.js and twig kept`);
             }
 
             if (!write || converted.sfc === null) {
@@ -343,13 +362,19 @@ async function runMigration(
                 continue;
             }
 
+            let replacement: string | null = null;
+
+            if (outcome === 'full' && replaceOriginals && registration?.kind === 'register') {
+                replacement = component.inlineRegistration
+                    ? buildLazyRegistration(component.source, name)
+                    : buildIndexShim(component.source, name);
+            }
+
             const written = writeComponent({
                 sfc: converted.sfc,
-                full: outcome === 'full',
-                replaceOriginals: replaceOriginals && registration?.kind === 'register',
                 vuePath,
                 indexFile,
-                jsSource: component.source,
+                replacement,
                 name,
             });
 
@@ -414,9 +439,24 @@ function printReport(result: MigrationResult, targetDir: string, write: boolean,
         );
     }
 
-    if (result.inlineOverrides.length > 0) {
+    const inlineOverrides = result.inlineRegistrations.filter((entry) => entry.kind === 'override');
+    const inlineComponents = result.inlineRegistrations.filter((entry) => entry.kind !== 'override');
+
+    if (inlineOverrides.length > 0) {
         console.log(
-            `${result.inlineOverrides.length} inline Component.override(...) configs found (reported only, not migratable)`,
+            `${inlineOverrides.length} inline Component.override(...) configs found (reported only, not migratable)`,
+        );
+    }
+
+    // Unlike an override, each of these defines a component of its own, so it is named.
+    if (inlineComponents.length > 0) {
+        console.log(
+            `${inlineComponents.length} inline Component.register/extend(...) configs own no component directory (reported only, not migratable):`,
+        );
+        inlineComponents.forEach((entry) =>
+            console.log(
+                `  ${entry.kind.padEnd(8)} ${entry.name.padEnd(45)} ${path.relative(targetDir, entry.file)}:${entry.line}  ${entry.reason}`,
+            ),
         );
     }
 }

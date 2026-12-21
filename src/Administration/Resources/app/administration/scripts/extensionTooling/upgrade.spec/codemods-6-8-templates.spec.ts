@@ -29,13 +29,21 @@ interface TemplateCodemodCase {
 const CASES: TemplateCodemodCase[] = [
     {
         id: 'mt-components-6.8',
-        behaviour:
-            'replaces sw-loader, sw-skeleton-bar and sw-progress-bar and adds the max-value of 100 that sw-progress-bar had',
+        behaviour: 'replaces sw-skeleton-bar and sw-progress-bar and adds the max-value of 100 that sw-progress-bar had',
         writes: {
             'component/acme-sync-status/acme-sync-status.html.twig': [
-                '<mt-loader v-if="isLoading" size="40px" />',
                 '<mt-skeleton-bar v-if="!syncStatus" class="acme-sync-status__skeleton" />',
                 '<mt-progress-bar :model-value="uploadProgress" :max-value="100" />',
+            ],
+        },
+        manual: [],
+    },
+    {
+        id: 'mt-loader',
+        behaviour: 'replaces sw-loader and turns off the backdrop that mt-loader shows by default',
+        writes: {
+            'component/acme-sync-status/acme-sync-status.html.twig': [
+                '<mt-loader v-if="isLoading" size="40px" :backdrop="false" />',
             ],
         },
         manual: [],
@@ -50,13 +58,13 @@ const CASES: TemplateCodemodCase[] = [
                 '@new-item-active="onTabChange($event)"',
             ],
         },
-        manual: ['page/acme-bundle-detail/acme-bundle-detail.html.twig:15'],
+        manual: ['page/acme-bundle-detail/acme-bundle-detail.html.twig:16'],
     },
     {
         id: 'sw-text-editor',
         behaviour: 'marks sw-text-editor',
         writes: {},
-        manual: ['extension/sw-product-basic-form/sw-product-basic-form.html.twig:4'],
+        manual: ['extension/sw-product-basic-form/sw-product-basic-form.html.twig:5'],
     },
     {
         id: 'removed-form-components',
@@ -73,10 +81,10 @@ const CASES: TemplateCodemodCase[] = [
             ],
         },
         manual: [
-            'component/acme-bundle-assignment/acme-bundle-assignment.html.twig:8',
+            'component/acme-bundle-assignment/acme-bundle-assignment.html.twig:9',
             'extension/sw-help-sidebar/index.js:2',
             'extension/sw-select-number-field/index.js:2',
-            'page/acme-bundle-list/acme-bundle-list.html.twig:5',
+            'page/acme-bundle-list/acme-bundle-list.html.twig:6',
         ],
     },
     {
@@ -88,7 +96,7 @@ const CASES: TemplateCodemodCase[] = [
                 ':state-name="transaction.stateMachineState.technicalName"',
             ],
         },
-        manual: ['extension/sw-order-general-info/sw-order-general-info.html.twig:21'],
+        manual: ['extension/sw-order-general-info/sw-order-general-info.html.twig:22'],
     },
     {
         id: 'sw-popover',
@@ -96,7 +104,7 @@ const CASES: TemplateCodemodCase[] = [
         writes: {
             'component/acme-product-search/acme-product-search.html.twig': [':match-reference-width="true"'],
         },
-        manual: ['component/acme-product-search/acme-product-search.html.twig:4'],
+        manual: ['component/acme-product-search/acme-product-search.html.twig:5'],
     },
     {
         id: 'twig-block-renames',
@@ -107,13 +115,13 @@ const CASES: TemplateCodemodCase[] = [
                 '{% endblock sw_condition_date_range_field_to_date %}',
             ],
         },
-        manual: ['extension/sw-cms-el-config-buy-box/sw-cms-el-config-buy-box.html.twig:1'],
+        manual: ['extension/sw-cms-el-config-buy-box/sw-cms-el-config-buy-box.html.twig:2'],
     },
     {
         id: 'twig-block-removals',
         behaviour: 'marks a removed block of the legacy sw-tabs branch',
         writes: {},
-        manual: ['extension/sw-product-detail/sw-product-detail.html.twig:1'],
+        manual: ['extension/sw-product-detail/sw-product-detail.html.twig:2'],
     },
 ];
 
@@ -172,7 +180,8 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
                 CODEMOD_IDS.map((id) => [id, { changes: report(dryRun, id).changes, files: report(dryRun, id).files }]),
             ),
         ).toEqual({
-            'mt-components-6.8': { changes: 5, files: 2 },
+            'mt-components-6.8': { changes: 3, files: 1 },
+            'mt-loader': { changes: 2, files: 2 },
             'mt-tabs': { changes: 3, files: 2 },
             'sw-text-editor': { changes: 1, files: 1 },
             'removed-form-components': { changes: 6, files: 5 },
@@ -195,7 +204,7 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
 
         expect(manualSpots(written, id)).toEqual(manual);
 
-        // Scripts report the marked line, templates the line of the codemod comment above it
+        // Every spot is the marked line, below its codemod comment
         manual.forEach((spot) => {
             const [file, line] = spot.split(':');
             const marked = readSource(projectRoot, file)
@@ -219,7 +228,7 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
             lines(
                 '\uFEFF{% block acme_sync_badge %}',
                 '<!-- TODO Codemod: Converted from sw-loader - please check if everything works correctly -->',
-                '<mt-loader v-if="isLoading" size="20px" />',
+                '<mt-loader v-if="isLoading" size="20px" :backdrop="false" />',
                 '{% endblock %}',
             ),
         );

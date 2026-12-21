@@ -79,7 +79,7 @@ class TemplateFinderTest extends TestCase
             $map[] = '@' . $bundleName . '/' . $templatePath;
         }
 
-        $this->loader->method('exists')->willReturnCallback(static fn (string $template) => \in_array($template, $map, true));
+        $this->loader->method('exists')->willReturnCallback(static fn (string $template): bool => \in_array($template, $map, true));
 
         $this->hierarchyBuilder->expects($this->once())->method('buildHierarchy')->willReturn($bundles);
         // find() checks the cache on the non-throwing path only; getScopes is reached solely when the cache is a FilesystemCache (not here).

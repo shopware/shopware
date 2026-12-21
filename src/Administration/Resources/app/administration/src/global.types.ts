@@ -11,6 +11,7 @@ import '@shopware-ag/meteor-admin-sdk';
 import type FeatureService from 'src/app/service/feature.service';
 import type { Deprecation } from 'src/app/plugin/deprecation.plugin';
 import type CacheService from 'src/app/service/cache.service';
+import type EntityChangeService from 'src/app/service/entity-change.service';
 import type { LoginService } from 'src/core/service/login.service';
 import type { HttpClient } from 'src/core/factory/http-client.types';
 import type { ShopwareClass } from 'src/core/shopware';
@@ -58,6 +59,7 @@ import type ShopwareDiscountCampaignService from './app/service/discount-campaig
 import type AppModulesService from './core/service/api/app-modules.service';
 import type AclService from './app/service/acl.service';
 import type EntityValidationService from './app/service/entity-validation.service';
+import type CustomerVatIdService from './app/service/customer-vat-id.service';
 import type CustomEntityDefinitionService from './app/service/custom-entity-definition.service';
 import type CmsPageTypeService from './module/sw-cms/service/cms-page-type.service';
 import type ProductStorefrontUrlApiService from './module/sw-product/service/product-storefront-url.api.service';
@@ -275,10 +277,12 @@ declare global {
         documentV2ApiService: DocumentV2ApiService;
         documentV2Service: DocumentV2Service;
         companyAccountNameFieldsService: CompanyAccountNameFieldsApiService;
+        entityChangeService: EntityChangeService;
         entityFactory: $TSFixMe;
         entityHydrator: $TSFixMe;
         entityMappingService: $TSFixMe;
         entityValidationService: EntityValidationService;
+        customerVatIdService: CustomerVatIdService;
         extensionHelperService: ExtensionHelperService;
         extensionSdkService: ExtensionSdkService;
         feature: FeatureService;

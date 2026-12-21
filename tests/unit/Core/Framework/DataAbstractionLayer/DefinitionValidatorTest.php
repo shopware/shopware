@@ -365,6 +365,11 @@ class DefinitionValidatorTest extends TestCase
         });
     }
 
+    public function testSalesChannelPriceBlobIsNotReportedAsUnmapped(): void
+    {
+        static::assertSame([], $this->getUnmappedColumnViolations('product', 'cheapest_price_blob'));
+    }
+
     /**
      * @deprecated tag:v6.8.0 - should be removed when FEATURE_GATED_IGNORE_FIELDS is cleared
      *
@@ -431,7 +436,7 @@ class DefinitionValidatorTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('getDefinitions')->willReturn([]);
         $registry->method('getByEntityName')->willReturnCallback(
-            fn (string $name) => match ($name) {
+            fn (string $name): object => match ($name) {
                 'child' => $owningDefinition,
                 default => throw new DefinitionNotFoundException($name),
             }

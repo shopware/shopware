@@ -48,7 +48,7 @@ class CustomerIndexer extends EntityIndexer
      */
     public function iterate(?array $offset): ?EntityIndexingMessage
     {
-        $iterator = $this->iteratorFactory->createIterator($this->repository->getDefinition(), $offset);
+        $iterator = $this->iteratorFactory->createIndexingIterator($this->repository->getDefinition(), $offset);
 
         $ids = $iterator->fetch();
 
@@ -115,7 +115,7 @@ class CustomerIndexer extends EntityIndexer
 
     public function getTotal(): int
     {
-        return $this->iteratorFactory->createIterator($this->repository->getDefinition())->fetchCount();
+        return $this->iteratorFactory->createIndexingIterator($this->repository->getDefinition())->fetchCount();
     }
 
     public function getDecorated(): EntityIndexer

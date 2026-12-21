@@ -37,28 +37,13 @@ privileges
     privilege  media_thumbnail_size:update
     privilege  system_config:read
   media.viewer  category=permissions  parent=content
-    privilege  category:read
-    privilege  cms_block:read
-    privilege  cms_page:read
-    privilege  cms_section:read
     privilege  custom_field:read
     privilege  custom_field_set:read
     privilege  custom_field_set_relation:read
-    privilege  document_base_config:read
-    privilege  mail_template:read
-    privilege  mail_template_media:read
     privilege  media:read
     privilege  media_default_folder:read
     privilege  media_folder:read
     privilege  media_folder_configuration:read
     privilege  media_thumbnail_size:read
-    privilege  payment_method:read
-    privilege  product:read
-    privilege  product_document:read
-    privilege  product_document_translation:read
-    privilege  product_manufacturer:read
-    privilege  product_media:read
-    privilege  shipping_method:read
     privilege  tag:read
-    privilege  user:read
 ```

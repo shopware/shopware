@@ -26021,6 +26021,9 @@
         "global.sw-time-ago.minutesFromNow": [
             "app"
         ],
+        "global.sw-unchecked-areas-hint.text": [
+            "app"
+        ],
         "global.sw-verify-user-modal.buttonVerifyWithSso": [
             "app"
         ],
@@ -33872,7 +33875,40 @@
         "sw-media.sidebar.sections.usage": [
             "sw-media"
         ],
+        "sw-media.sidebar.usage.areaCategories": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.areaDocuments": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.areaLandingPages": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.areaLayouts": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.areaMailTemplates": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.areaManufacturers": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.areaPaymentMethods": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.areaProducts": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.areaShippingMethods": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.areaUsers": [
+            "sw-media"
+        ],
         "sw-media.sidebar.usage.labelMediaNotUsed": [
+            "sw-media"
+        ],
+        "sw-media.sidebar.usage.labelMediaNotUsedInReadableAreas": [
             "sw-media"
         ],
         "sw-media.sidebar.usage.titleMediaNotUsed": [
@@ -44996,6 +45032,9 @@
         "sw-settings-tag.detail.assignments.showSelected": [
             "sw-settings-tag"
         ],
+        "sw-settings-tag.detail.assignments.textUncheckedAreas": [
+            "sw-settings-tag"
+        ],
         "sw-settings-tag.detail.assignmentsTab": [
             "sw-settings-tag"
         ],
@@ -45095,6 +45134,9 @@
         "sw-settings-tag.list.bulkMerge": [
             "sw-settings-tag"
         ],
+        "sw-settings-tag.list.bulkMergeDisabledTooltip": [
+            "sw-settings-tag"
+        ],
         "sw-settings-tag.list.bulkMergeInto": [
             "sw-settings-tag"
         ],
@@ -45174,6 +45216,9 @@
             "sw-settings-tag"
         ],
         "sw-settings-tag.list.textHeadline": [
+            "sw-settings-tag"
+        ],
+        "sw-settings-tag.list.textUncheckedAreas": [
             "sw-settings-tag"
         ],
         "sw-settings-tag.list.titleEmptyStateList": [

@@ -76,7 +76,7 @@ methods
 blocks
   sw_media_quickinfo_usage
     sw_media_quickinfo_usage_empty_state  [after v-if]
-    sw_media_quickinfo_usage_extension
+    sw_media_quickinfo_usage_extension  [after v-if]
     sw_media_quickinfo_usage_list  [after v-if]
       sw_media_quickinfo_usage_item
         sw_media_quickinfo_usage_item_icon  [scope: usage]

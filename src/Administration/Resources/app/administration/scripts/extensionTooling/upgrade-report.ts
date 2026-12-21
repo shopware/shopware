@@ -133,6 +133,7 @@ function commandArguments(result: UpgradeExtensionsResult, names: string[], writ
     return [
         ...selection,
         `--target=${result.target}`,
+        ...(result.minVersion === undefined ? [] : [`--min-version=${result.minVersion}`]),
         ...(result.optIns.length > 0 ? [`--with=${result.optIns.join(',')}`] : []),
         ...(write ? ['--write'] : []),
     ].join(' ');
@@ -273,7 +274,9 @@ export interface CodemodListJson {
 /**
  * The document of `--json`. An extension carries its absolute `path`; the files inside it are relative to that path.
  * The counts of an opt-in codemod that was not requested (`enabled: false`) say what it would change.
- * `tooNew` marks a codemod that changes or would change code that needs a newer Shopware than `minVersion`.
+ * `tooNew` marks an enabled codemod whose changes, written or previewed, need a newer Shopware than `minVersion`.
+ * It ignores the comments a `fix` codemod leaves where it cannot rewrite, and it stays false for an opt-in that was
+ * not requested.
  */
 export interface UpgradeReportJson {
     schemaVersion: typeof JSON_SCHEMA_VERSION;

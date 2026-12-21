@@ -194,7 +194,9 @@ With shopware-cli use `shopware-cli project console administration:upgrade-exten
   Every codemod knows the first Shopware version that runs the code it writes.
   For a codemod that only writes TODO comments, that is the version with the replacement the comment names.
   The report lists the codemods whose changes need a newer version under "Needs a newer Shopware than …".
-  It still applies them, so undo those changes or raise the lowest version your extension supports.
+  It still applies them.
+  Undo the code they rewrote, or raise the lowest version your extension supports.
+  Keep the TODO comments, and apply the replacement they name once your lowest version has it.
 - `--with=sfc-migration` also converts Options API components into native setup SFCs.
   It writes a `.vue` draft next to each component and keeps the original files registered.
   Switch the registration to the draft once you have reviewed it.

@@ -62,7 +62,11 @@ export interface CodemodReport {
     changes: number;
     files: number;
     manual: ManualSpot[];
-    /** The codemod changes or would change code that needs a newer Shopware than the run's `minVersion`. */
+    /**
+     * The changes of this enabled codemod, written or previewed, need a newer Shopware than the run's `minVersion`.
+     * A `fix` codemod counts only changes to code, a codemod that only writes comments counts its comments.
+     * Always false for an opt-in that was not requested.
+     */
     tooNew: boolean;
 }
 
@@ -127,7 +131,7 @@ interface EslintMessage {
     line?: number;
     column?: number;
     message: string;
-    fix?: unknown;
+    fix?: { range: [number, number]; text: string };
 }
 
 interface EslintFileResult {
@@ -245,6 +249,8 @@ function runEslint(options: {
 
 interface CodemodTally {
     changes: number;
+    /** The changes that rewrite code, without the ones that only insert a codemod comment. */
+    codeChanges: number;
     /** Relative to the extension root (posix). */
     files: Set<string>;
     manual: ManualSpot[];
@@ -265,10 +271,20 @@ interface CodemodRunResult {
 
 function emptyRunResult(codemods: Codemod[]): CodemodRunResult {
     return {
-        tallies: new Map(codemods.map((codemod) => [codemod.id, { changes: 0, files: new Set(), manual: [] }])),
+        tallies: new Map(
+            codemods.map((codemod) => [codemod.id, { changes: 0, codeChanges: 0, files: new Set(), manual: [] }]),
+        ),
         warnings: [],
         errors: [],
     };
+}
+
+/** A fix that only inserts codemod comments, in script, HTML or Twig syntax, changes nothing at runtime. */
+function insertsOnlyTodoComments(fix: { range: [number, number]; text: string }): boolean {
+    const [start, end] = fix.range;
+    const rest = fix.text.replace(/<!--[\s\S]*?-->|\{#[\s\S]*?#\}|\/\/[^\n]*/g, '');
+
+    return start === end && fix.text.includes('TODO Codemod') && rest.trim() === '';
 }
 
 function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]): CodemodRunResult {
@@ -312,6 +328,7 @@ function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]
 
                 if (tally && message.fix) {
                     tally.changes += 1;
+                    tally.codeChanges += insertsOnlyTodoComments(message.fix) ? 0 : 1;
                     tally.files.add(relativeFile(file.filePath));
                 }
             }
@@ -347,7 +364,7 @@ function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]
 }
 
 async function runSfcMigration(context: CodemodRunContext, codemod: SfcMigrationCodemod): Promise<CodemodRunResult> {
-    const tally: CodemodTally = { changes: 0, files: new Set(), manual: [] };
+    const tally: CodemodTally = { changes: 0, codeChanges: 0, files: new Set(), manual: [] };
     const result: CodemodRunResult = { tallies: new Map([[codemod.id, tally]]), warnings: [], errors: [] };
 
     for (const sourceDirectory of context.sourceDirectories) {
@@ -364,6 +381,7 @@ async function runSfcMigration(context: CodemodRunContext, codemod: SfcMigration
 
             if (component.outcome === 'full' || component.outcome === 'partial') {
                 tally.changes += 1;
+                tally.codeChanges += 1;
                 tally.files.add(componentFile);
             }
 
@@ -447,17 +465,21 @@ async function upgradeExtension(
     upgrade.codemods = codemods.map((codemod) => {
         const tally = tallies.get(codemod.id);
         const active = isEnabled(codemod);
-        const changes = tally?.changes ?? 0;
+        // A codemod that only writes comments takes `since` from the replacement they name.
+        const relevantChanges = codemod.action === 'todo' ? tally?.changes : tally?.codeChanges;
 
         return {
             codemod,
             enabled: active,
-            changes,
+            changes: tally?.changes ?? 0,
             files: tally?.files.size ?? 0,
             manual: tally?.manual ?? [],
             // An opt-in nobody requested writes nothing, so its code cannot break an older version.
             tooNew:
-                active && changes > 0 && options.minVersion !== undefined && needsNewerVersion(codemod, options.minVersion),
+                active &&
+                (relevantChanges ?? 0) > 0 &&
+                options.minVersion !== undefined &&
+                needsNewerVersion(codemod, options.minVersion),
         };
     });
     upgrade.changedFiles = [...new Set(enabled.flatMap((codemod) => [...(tallies.get(codemod.id)?.files ?? [])]))].sort();

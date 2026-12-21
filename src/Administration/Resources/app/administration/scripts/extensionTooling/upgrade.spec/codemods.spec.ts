@@ -199,6 +199,28 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
     });
 
     /** @characterization */
+    it('does not mark a fix codemod that only wrote a comment where it could not rewrite', async () => {
+        const template = path.join(projectRoot, SOURCE, 'page/acme-list/acme-list.html.twig');
+
+        writeFile(template, ['{% block acme_list %}', '<sw-popover v-if="open" />', '{% endblock %}']);
+        commitAll(path.join(projectRoot, PLUGIN));
+
+        const commentOnly = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.6.0.0' });
+        const popover = (result: typeof commentOnly) =>
+            result.extensions[0].codemods.find((candidate) => candidate.codemod.id === 'sw-popover');
+
+        expect(popover(commentOnly)).toMatchObject({ changes: 1, tooNew: false });
+
+        writeFile(template, ['{% block acme_list %}', '<sw-popover v-if="open" resize-width />', '{% endblock %}']);
+        commitAll(path.join(projectRoot, PLUGIN));
+
+        expect(popover(await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.6.0.0' }))).toMatchObject({
+            changes: 2,
+            tooNew: true,
+        });
+    });
+
+    /** @characterization */
     it('marks nothing when the lowest version runs every change', async () => {
         const result = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.8' });
 

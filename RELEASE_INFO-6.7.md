@@ -1194,7 +1194,9 @@ Pass the lowest Shopware version your extension supports via `--min-version`, an
 bin/console administration:upgrade-extensions -- --extension=/path/to/MyPlugin --min-version=6.6.10.0
 ```
 
-The codemods still run, so undo the listed changes or raise the lowest version your extension supports.
+The codemods still run.
+Undo the code they rewrote, or raise the lowest version your extension supports.
+Keep the TODO comments, and apply the replacement they name once your lowest version has it.
 With `--json`, every codemod carries this version as `since` and is marked with `tooNew`, and `--list --json` includes `since` as well.
 
 ### Check an extension against the next major with `--target`

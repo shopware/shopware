@@ -268,6 +268,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
         );
 
         expect(output).toContain('Administration codemods · target 6.8 · lowest version 6.6.10.0 · dry run');
+        expect(output).toContain('--target=6.8 --min-version=6.6.10.0 --write');
         expect(output).toContain(
             [
                 '  Needs a newer Shopware than 6.6.10.0:',

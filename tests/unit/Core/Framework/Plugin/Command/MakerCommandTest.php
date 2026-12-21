@@ -36,11 +36,11 @@ class MakerCommandTest extends TestCase
         $scaffoldingWriter = $this->createMock(ScaffoldingWriter::class);
         $scaffoldingWriter->expects($this->once())
             ->method('write')
-            ->with(static::callback(static function (StubCollection $stubCollection) {
+            ->with(static::callback(static function (StubCollection $stubCollection): bool {
                 $stub = $stubCollection->get('src/Resources/config/services.php');
 
                 return $stub !== null && str_contains($stub->getContent() ?? '', 'Dummy content');
-            }), static::callback(static function (PluginScaffoldConfiguration $configuration) {
+            }), static::callback(static function (PluginScaffoldConfiguration $configuration): bool {
                 return $configuration->hasOption('foo') && $configuration->getOption('foo');
             }));
 

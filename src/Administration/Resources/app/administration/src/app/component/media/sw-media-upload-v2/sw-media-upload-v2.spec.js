@@ -5,6 +5,9 @@
  */
 import { mount } from '@vue/test-utils';
 import FileValidationService from 'src/app/service/file-validation.service';
+import { startC2pa } from 'src/core/helper/ai-origin.helper';
+
+jest.mock('src/core/helper/ai-origin.helper', () => ({ startC2pa: jest.fn(() => Promise.resolve({})) }));
 
 let repositoryFactoryMock;
 let mediaServiceMock;
@@ -46,7 +49,7 @@ async function createWrapper(customOptions = {}) {
                 'sw-base-field': await wrapTestComponent('sw-base-field'),
                 'sw-field-error': true,
                 'sw-context-menu': await wrapTestComponent('sw-context-menu'),
-                'sw-popover': true,
+                'mt-floating-ui': true,
                 'sw-help-text': true,
                 'router-link': true,
                 'sw-loader': true,
@@ -128,6 +131,16 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
         });
     });
 
+    /** @characterization */
+    it('starts the C2PA SDK in the background, so the AI origin of a first upload is detected without waiting', () => {
+        expect(startC2pa).toHaveBeenCalled();
+    });
+
+    /**
+     * The media upload accepted only images, so PDF files could not be selected.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/806
+     */
     it('should contain the default accept value', async () => {
         expect(fileInput.attributes().accept).toBe('*/*');
     });
@@ -273,7 +286,7 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
                         'sw-base-field': await wrapTestComponent('sw-base-field'),
                         'sw-field-error': true,
                         'sw-context-menu': await wrapTestComponent('sw-context-menu'),
-                        'sw-popover': true,
+                        'mt-floating-ui': true,
                         'sw-help-text': true,
                         'router-link': true,
                         'sw-loader': true,
@@ -346,7 +359,7 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
                         'sw-base-field': await wrapTestComponent('sw-base-field'),
                         'sw-field-error': true,
                         'sw-context-menu': await wrapTestComponent('sw-context-menu'),
-                        'sw-popover': true,
+                        'mt-floating-ui': true,
                         'sw-help-text': true,
                         'router-link': true,
                         'sw-loader': true,
@@ -789,6 +802,11 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
             expect(wrapper.vm.pendingUploadMediaIds.has('media-2')).toBe(true);
         });
 
+        /**
+         * The duplicate dialog hung after Replace file because the failed upload's media was deleted on unmount.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/23048
+         */
         it('leaves the media of a duplicated file name to the duplicate dialog', async () => {
             repositoryFactoryMock.create = () => ({ id: 'media-1' });
             repositoryFactoryMock.search = jest.fn().mockResolvedValue([{ id: 'media-1', hasFile: false }]);
@@ -812,6 +830,11 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
             expect(repositoryFactoryMock.syncDeleted).not.toHaveBeenCalled();
         });
 
+        /**
+         * Abandoned uploads left empty media entities in the media manager.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/17640
+         */
         it('deletes empty pending media but keeps media that already has a file', async () => {
             const { mediaRepository, pendingUploadMediaIds, cleanupOrphanedMedia } = wrapper.vm;
             mediaRepository.search = jest.fn().mockResolvedValue([
@@ -846,6 +869,11 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
             expect(mediaRepository.syncDeleted).not.toHaveBeenCalled();
         });
 
+        /**
+         * Abandoned uploads left empty media entities in the media manager.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/17640
+         */
         it('cleans up abandoned empty media on unmount', async () => {
             const syncDeletedMock = jest.fn().mockResolvedValue({});
             wrapper.vm.mediaRepository.search = jest.fn().mockResolvedValue([{ id: 'media-1', hasFile: false }]);
@@ -858,5 +886,14 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
 
             expect(syncDeletedMock).toHaveBeenCalledWith(['media-1'], expect.anything());
         });
+    });
+
+    /**
+     * A hard-coded id made every second upload on one page invalid HTML.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/761
+     */
+    it('does not set a fixed id on the file input', async () => {
+        expect(wrapper.find('input[type="file"]').attributes('id')).toBeUndefined();
     });
 });

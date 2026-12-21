@@ -69,10 +69,9 @@ class PromotionDefinition extends EntityDefinition
             'exclusive' => false,
             'useCodes' => false,
             'useIndividualCodes' => false,
-            'individualCodePattern' => '',
+            'customerRestriction' => false,
+            'orderCount' => 0,
             'useSetGroups' => false,
-            'maxRedemptionsGlobal' => null,
-            'maxRedemptionsPerCustomer' => null,
             'preventCombination' => false,
             'priority' => 1,
         ];
@@ -85,6 +84,14 @@ class PromotionDefinition extends EntityDefinition
 
     protected function defineFields(): FieldCollection
     {
+        $customerRestriction = (new BoolField('customer_restriction', 'customerRestriction'))->setDescription('Indicates who cannot a use the code.');
+        $orderCount = (new IntField('order_count', 'orderCount'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE), new ResetOnClone())->setDescription('The number of times the promotion was used.');
+
+        if (Feature::isActive('v6.8.0.0')) {
+            $customerRestriction->addFlags(new Required());
+            $orderCount->addFlags(new Required());
+        }
+
         $fields = new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required())->setDescription('Unique identity of promotion.'),
             new TranslatedField('name'),
@@ -100,10 +107,10 @@ class PromotionDefinition extends EntityDefinition
             (new BoolField('use_individual_codes', 'useIndividualCodes'))->addFlags(new Required())->setDescription('Indicates either an individual code or generic code for all users.'),
             (new StringField('individual_code_pattern', 'individualCodePattern'))->setDescription('Promotion code pattern.'),
             (new BoolField('use_setgroups', 'useSetGroups'))->addFlags(new Required())->setDescription('Combine promotions. Promotions that are to be used only on certain products and rest not considered.'),
-            (new BoolField('customer_restriction', 'customerRestriction'))->setDescription('Indicates who cannot a use the code.'),
+            $customerRestriction,
             (new BoolField('prevent_combination', 'preventCombination'))->addFlags(new Required())->setDescription('Indicates which combination of codes are allowed.'),
 
-            (new IntField('order_count', 'orderCount'))->addFlags(new WriteProtected(Context::SYSTEM_SCOPE), new ResetOnClone())->setDescription('The number of times the promotion was used.'),
+            $orderCount,
 
             (new OneToManyAssociationField('setgroups', PromotionSetGroupDefinition::class, 'promotion_id'))->addFlags(new CascadeDelete()),
 

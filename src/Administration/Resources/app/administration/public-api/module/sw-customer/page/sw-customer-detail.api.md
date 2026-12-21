@@ -15,8 +15,10 @@ mixins
 
 inject
   acl
+  companyAccountNameFieldsService
   customerGroupRegistrationService
   customerValidationService
+  customerVatIdService
   feature
   repositoryFactory
 
@@ -27,6 +29,7 @@ props
   customerId: string
 
 data
+  companyNamesRequired: any
   customer: any
   customerAddressCustomFieldSets: any
   customerCustomFieldSets: any
@@ -36,6 +39,7 @@ data
 
 computed
   addressesRoute: any
+  contactPersonRequired: any
   customerDetailTabs: any
   customerRepository: any
   defaultCriteria: any
@@ -47,14 +51,17 @@ computed
   salutationCriteria: any
   salutationRepository: any
   validCompanyField: any
+  validContactPersonFields: any
 
 methods
   abortOnLanguageChange(): any
   acceptCustomerGroupRegistration(): any
   createErrorMessageForCompanyField(): any
+  createErrorMessageForContactPerson(): any
   createdComponent(): Promise<any>
   declineCustomerGroupRegistration(): any
   getDefaultSalutation(): Promise<any>
+  loadCompanyNamesRequired(): Promise<any>
   loadCustomer(): Promise<any>
   onAbortButtonClick(): Promise<any>
   onActivateCustomerEditMode(): any
@@ -63,6 +70,7 @@ methods
   saveFinish(): any
   saveOnLanguageChange(): any
   validPassword(customer: any): Promise<any>
+  validVatIdField(): Promise<any>
   validateEmail(): Promise<any>
 
 blocks
@@ -87,6 +95,15 @@ blocks
 
 crossings
   v-if  sw_customer_detail_actions_edit -> sw_customer_detail_actions
+
+position-ids
+  sw-customer-detail-tabs  tabs  host=sw-tabs>mt-tabs  block=sw_customer_detail_content_tabs  [until v6.8.0]
+  sw-customer-detail-tabs  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_customer_detail_content_tabs  [until v6.8.0]
+  sw-customer-detail-tabs  tabs  host=mt-tabs  block=sw_customer_detail_content_mt_tabs  [from v6.8.0]
+  sw-customer-detail__before-content  componentSection  host=sw-extension-component-section  block=sw_customer_detail_content
+
+data-sets
+  sw-customer-detail__customer  path=customer
 
 notes
   unresolved computed ...mapPageErrors(errorConfig)

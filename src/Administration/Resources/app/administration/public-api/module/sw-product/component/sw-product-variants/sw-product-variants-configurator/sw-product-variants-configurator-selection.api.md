@@ -27,11 +27,15 @@ slots
   toolbar  {}  block=sw_property_search_field
   toolbar-search-field  {}  block=sw_property_search_field
 
+data
+  removedOptions: any  [private]
+
 computed
   configuratorSettingsRepository: any
 
 methods
   addOptionCount(): any
+  createConfiguratorSetting(option: any): any  [private]
   onOptionSelect(selection: any, item: any): any
   selectOptions(grid: any): any
 
@@ -43,7 +47,7 @@ blocks
     sw_property_search_inner_before  [inherited]
     sw_property_search_option_search  [inherited] [after v-if]
       sw_property_search_empty  [inherited] [after v-if]
-        sw_property_search_empty_image  [inherited]
+        sw_property_search_empty_image  [inherited] [deprecated tag:v6.8.0]
       sw_property_search_option_search_grid  [inherited]
         sw_property_search_option_search_grid_columns  [inherited]
           sw_property_search_option_search_grid_columns_name  [inherited] [scope: item]

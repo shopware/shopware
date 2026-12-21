@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\Mcp\Authentication;
 
+use Doctrine\DBAL\Exception\ConnectionException;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use Mcp\Schema\JsonRpc\Error;
 use Shopware\Core\Framework\Log\Package;
@@ -53,6 +54,7 @@ class McpExceptionListener implements EventSubscriberInterface
 
     public function __construct(
         private readonly McpOAuthMetadata $oauthMetadata,
+        private readonly bool $debug = false,
     ) {
     }
 
@@ -87,6 +89,10 @@ class McpExceptionListener implements EventSubscriberInterface
     {
         $exception = $event->getThrowable();
         $message = $exception->getMessage();
+
+        if (!$this->debug && $exception instanceof ConnectionException) {
+            $message = Response::$statusTexts[Response::HTTP_INTERNAL_SERVER_ERROR];
+        }
 
         if ($exception instanceof OAuthServerException) {
             // OAuth errors (missing, invalid, or expired bearer token) do not implement getStatusCode()

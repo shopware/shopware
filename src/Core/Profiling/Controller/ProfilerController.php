@@ -11,6 +11,8 @@ use Symfony\Component\VarDumper\Cloner\Data;
 use Twig\Environment;
 
 /**
+ * @phpstan-import-type SanitizedQueryInfo from ConnectionProfiler
+ *
  * @internal
  */
 #[Package('framework')]
@@ -51,13 +53,13 @@ class ProfilerController
         }
 
         $queries = $collector->getQueries();
+        $queryIndex = $queries[$connectionName][$queryIndex] ?? null;
 
-        if (!isset($queries[$connectionName][$queryIndex])) {
+        if ($queryIndex === null) {
             return new Response('This query does not exist.');
         }
 
-        $queryIndex = $queries[$connectionName][$queryIndex];
-        if (!$queryIndex['explainable']) {
+        if ($queryIndex['explainable'] === false) {
             return new Response('This query cannot be explained.');
         }
 
@@ -74,9 +76,9 @@ class ProfilerController
     }
 
     /**
-     * @param array<mixed> $query
+     * @param SanitizedQueryInfo $query
      *
-     * @return array<mixed>
+     * @return list<array<string, mixed>>
      */
     private function explain(Connection $connection, array $query): array
     {
@@ -84,6 +86,10 @@ class ProfilerController
 
         if ($params instanceof Data) {
             $params = $params->getValue(true);
+        }
+
+        if (!\is_array($params)) {
+            return [];
         }
 
         return $connection->executeQuery('EXPLAIN ' . $query['sql'], $params, $query['types'])->fetchAllAssociative();

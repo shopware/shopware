@@ -72,8 +72,8 @@ class AsyncAwsSigner
         }
 
         parse_str($request->getUri()->getQuery(), $query);
-        $query = array_filter($query, 'is_string');
-        $query = $query === [] ? [] : array_combine(array_map('strval', array_keys($query)), $query);
+        $query = array_filter($query, is_string(...));
+        $query = $query === [] ? [] : array_combine(array_map(strval(...), array_keys($query)), $query);
 
         $body = (string) $request->getBody();
         $url = (string) $request->getUri();

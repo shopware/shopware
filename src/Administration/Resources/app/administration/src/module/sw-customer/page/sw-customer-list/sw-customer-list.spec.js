@@ -6,7 +6,7 @@ import { mount } from '@vue/test-utils';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
 
-async function createWrapper(privileges = []) {
+async function createWrapper(privileges = [], customers = null, stubs = {}) {
     return mount(await wrapTestComponent('sw-customer-list', { sync: true }), {
         global: {
             mocks: {
@@ -44,6 +44,10 @@ async function createWrapper(privileges = []) {
                             );
                         },
                         search: () => {
+                            if (entity === 'customer' && customers) {
+                                return Promise.resolve(Object.assign([...customers], { total: customers.length }));
+                            }
+
                             return Promise.resolve(
                                 entity === 'customer'
                                     ? {
@@ -74,7 +78,7 @@ async function createWrapper(privileges = []) {
                         return privileges.includes(identifier);
                     },
                 },
-                filterFactory: {},
+                filterFactory: { create: () => [] },
                 searchRankingService: {
                     getSearchFieldsByEntity: () => {
                         return Promise.resolve({
@@ -104,6 +108,10 @@ async function createWrapper(privileges = []) {
                     template: `
                         <div>
                             <template v-for="item in (dataSource || items)">
+                                <div class="sw-customer-list-test__name">
+                                    <slot name="preview-firstName" v-bind="{ item, compact: false }"></slot>
+                                    <slot name="column-firstName" v-bind="{ item, compact: false, isInlineEdit: false }"></slot>
+                                </div>
                                 <slot name="actions" v-bind="{ item }"></slot>
                             </template>
                         </div>`,
@@ -111,6 +119,9 @@ async function createWrapper(privileges = []) {
                 'sw-language-switch': true,
                 'sw-context-menu-item': true,
                 'router-link': true,
+                'mt-link': {
+                    template: '<a><slot></slot></a>',
+                },
                 'sw-avatar': true,
                 'sw-text-field': true,
                 'sw-label': true,
@@ -121,10 +132,40 @@ async function createWrapper(privileges = []) {
                 'sw-sidebar-filter-panel': true,
                 'sw-sidebar': true,
                 'sw-time-ago': true,
+                ...stubs,
             },
         },
     });
 }
+
+const sidebarFilter = Criteria.equals('foo', 'bar');
+
+/**
+ * Stubs that render the sidebar filter panel and the language switch as buttons,
+ * which emit `criteria-changed` with `sidebarFilter` and `on-change` when clicked.
+ */
+const interactiveStubs = {
+    'sw-page': {
+        template: `
+            <div class="sw-page">
+                <slot name="language-switch"></slot>
+                <slot name="content">CONTENT</slot>
+                <slot name="sidebar"></slot>
+            </div>`,
+    },
+    'sw-sidebar': { template: '<div><slot></slot></div>' },
+    'sw-sidebar-filter-panel': {
+        template: '<button class="sw-sidebar-filter-panel-test" @click="$emit(\'criteria-changed\', [filter])"></button>',
+        emits: ['criteria-changed'],
+        data() {
+            return { filter: sidebarFilter };
+        },
+    },
+    'sw-language-switch': {
+        template: '<button class="sw-language-switch-test" @click="$emit(\'on-change\', \'language-id\')"></button>',
+        emits: ['on-change'],
+    },
+};
 
 Shopware.Service().register('filterService', () => {
     return {
@@ -133,6 +174,43 @@ Shopware.Service().register('filterService', () => {
 });
 
 describe('module/sw-customer/page/sw-customer-list', () => {
+    it.each([
+        [
+            'a contact person',
+            { firstName: 'Ada', lastName: 'Lovelace', displayName: 'Ada Lovelace' },
+            'Lovelace, Ada',
+        ],
+        [
+            'a company without a contact person',
+            { firstName: '', lastName: '', displayName: 'Acme GmbH' },
+            'Acme GmbH',
+        ],
+        [
+            'a company with whitespace names',
+            { firstName: ' ', lastName: '  ', displayName: 'Acme GmbH' },
+            'Acme GmbH',
+        ],
+        [
+            'a surname alone',
+            { firstName: null, lastName: 'Lovelace', displayName: 'Lovelace' },
+            'Lovelace',
+        ],
+    ])('should name %s in the list', async (_name, customer, expected) => {
+        const wrapper = await createWrapper([], [{ id: '1', ...customer }]);
+        await flushPromises();
+
+        expect(wrapper.find('.sw-customer-list-test__name').text()).toBe(expected);
+    });
+
+    it('should build the avatar of a company without a contact person from the company', async () => {
+        const wrapper = await createWrapper([], [{ id: '1', firstName: '', lastName: '', displayName: 'Acme GmbH' }]);
+        await flushPromises();
+
+        const avatar = wrapper.find('.sw-customer-list__avatar');
+        expect(avatar.attributes('first-name')).toBe('Acme');
+        expect(avatar.attributes('last-name')).toBe('GmbH');
+    });
+
     it('should not be able to create a new customer', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -307,6 +385,11 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         expect(wrapper.vm.filterCriteria).toContainEqual(filter);
     });
 
+    /**
+     * Sorting the customer listing by customer group returned an API error.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16050
+     */
     it('should sort the customer group column by its name field', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -314,5 +397,63 @@ describe('module/sw-customer/page/sw-customer-list', () => {
         const customerGroupColumn = wrapper.vm.customerColumns.find((column) => column.property === 'group');
 
         expect(customerGroupColumn.dataIndex).toBe('group.name');
+    });
+
+    describe('updateCriteria() override', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
+        });
+
+        /** @characterization */
+        it('passes the criteria of the sidebar filter panel to an override of updateCriteria()', async () => {
+            const updateCriteria = jest.fn();
+            Shopware.Component.override('sw-customer-list', {
+                methods: {
+                    updateCriteria(criteria) {
+                        updateCriteria(criteria);
+                        return this.$super('updateCriteria', criteria);
+                    },
+                },
+            });
+
+            const wrapper = await createWrapper([], null, interactiveStubs);
+            await flushPromises();
+
+            await wrapper.find('.sw-sidebar-filter-panel-test').trigger('click');
+
+            expect(updateCriteria).toHaveBeenCalledWith([sidebarFilter]);
+        });
+    });
+
+    describe('createdComponent() hook', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-customer-list');
+        });
+
+        /**
+         * Overrides hook into the creation of the list through `createdComponent()`, since they cannot replace `created()`.
+         * @characterization
+         */
+        it('runs an override of createdComponent() on creation and after the language changed', async () => {
+            const createdComponent = jest.fn();
+            Shopware.Component.override('sw-customer-list', {
+                methods: {
+                    createdComponent() {
+                        createdComponent();
+                        return this.$super('createdComponent');
+                    },
+                },
+            });
+
+            const wrapper = await createWrapper([], null, interactiveStubs);
+            await flushPromises();
+
+            expect(createdComponent).toHaveBeenCalledTimes(1);
+
+            await wrapper.find('.sw-language-switch-test').trigger('click');
+            await flushPromises();
+
+            expect(createdComponent).toHaveBeenCalledTimes(2);
+        });
     });
 });

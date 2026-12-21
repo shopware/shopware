@@ -10,6 +10,8 @@ use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\DocumentV2\Template\Enum\TaxCategory;
 use Shopware\Core\Checkout\DocumentV2\Template\View\TaxBreakdownView;
+use Shopware\Core\Checkout\DocumentV2\Template\View\TaxExemptionView;
+use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -21,6 +23,19 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[CoversClass(TaxBreakdownView::class)]
 class TaxBreakdownViewTest extends TestCase
 {
+    public function testAnExemptionDecidesTheTaxCategory(): void
+    {
+        $taxExemption = new TaxExemptionView(TaxCategory::INTRA_COMMUNITY_SUPPLY, 'FR12345678901', new OrderAddressEntity());
+
+        $taxFree = TaxBreakdownView::listFromOrder($this->createOrder(CartPrice::TAX_STATE_FREE, []), $taxExemption);
+        $withoutTaxes = TaxBreakdownView::listFromOrder($this->createOrder(CartPrice::TAX_STATE_NET, []), $taxExemption);
+        $taxed = TaxBreakdownView::listFromOrder($this->createOrder(CartPrice::TAX_STATE_NET, [new CalculatedTax(0.0, 0.0, 100.0)]), $taxExemption);
+
+        static::assertSame(TaxCategory::INTRA_COMMUNITY_SUPPLY, $taxFree[0]->taxCategory);
+        static::assertSame(TaxCategory::INTRA_COMMUNITY_SUPPLY, $withoutTaxes[0]->taxCategory);
+        static::assertSame(TaxCategory::INTRA_COMMUNITY_SUPPLY, $taxed[0]->taxCategory);
+    }
+
     public function testListFromOrderEmitsEntryPerTaxBucket(): void
     {
         $order = $this->createOrder(CartPrice::TAX_STATE_NET, [

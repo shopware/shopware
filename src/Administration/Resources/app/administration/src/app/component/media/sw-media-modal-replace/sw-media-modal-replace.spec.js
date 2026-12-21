@@ -2,6 +2,9 @@
  * @sw-package discovery
  */
 import { mount } from '@vue/test-utils';
+import detectAiOrigin from 'src/core/helper/ai-origin.helper';
+
+jest.mock('src/core/helper/ai-origin.helper', () => jest.fn(() => Promise.resolve(null)));
 
 const mediaService = {
     runUploads: jest.fn().mockResolvedValue(),
@@ -46,6 +49,11 @@ describe('components/media/sw-media-modal-replace', () => {
         };
     });
 
+    /**
+     * Replacing media with a file name that already existed did nothing.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/17227
+     */
     it('uploads via mediaService and renames back to the original filename', async () => {
         jest.spyOn(Shopware.Utils, 'createId').mockReturnValue('random-conflict-free-id');
         const wrapper = await createWrapper();
@@ -61,8 +69,9 @@ describe('components/media/sw-media-modal-replace', () => {
         expect(mediaService.renameMedia).toHaveBeenCalledWith('media-id-123', 'image');
     });
 
-    it('sends the size of the new file with a presigned replacement', async () => {
+    it('sends the size and the AI origin of the new file with a presigned replacement', async () => {
         Shopware.Store.get('context').app.config.settings.presignedUploadSupported = true;
+        detectAiOrigin.mockResolvedValueOnce('ai_modified');
         const mediaPresignedUploadService = {
             prepareUpload: jest
                 .fn()
@@ -82,6 +91,10 @@ describe('components/media/sw-media-modal-replace', () => {
 
         expect(mediaPresignedUploadService.prepareUpload).toHaveBeenCalledWith(
             expect.objectContaining({ mediaId: 'media-id-123', fileSize: 5 }),
+        );
+        expect(mediaPresignedUploadService.finalizeUpload).toHaveBeenCalledWith(
+            'media-id-123',
+            expect.objectContaining({ aiOrigin: 'ai_modified' }),
         );
     });
 });

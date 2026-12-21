@@ -343,7 +343,7 @@ trait PromotionTestFixtureBehaviour
             $context
         );
 
-        $deliveryId = $this->createTestFixtureDiscount(
+        return $this->createTestFixtureDiscount(
             $promotionId,
             $discountType,
             PromotionDiscountEntity::SCOPE_DELIVERY,
@@ -352,8 +352,6 @@ trait PromotionTestFixtureBehaviour
             $container,
             $context
         );
-
-        return $deliveryId;
     }
 
     /**
@@ -379,7 +377,7 @@ trait PromotionTestFixtureBehaviour
             $context
         );
 
-        $discountId = $this->createTestFixtureDiscount(
+        return $this->createTestFixtureDiscount(
             $promotionId,
             PromotionDiscountEntity::TYPE_FIXED_UNIT,
             $scope,
@@ -389,8 +387,6 @@ trait PromotionTestFixtureBehaviour
             $context,
             $considerAdvancedRules
         );
-
-        return $discountId;
     }
 
     /**

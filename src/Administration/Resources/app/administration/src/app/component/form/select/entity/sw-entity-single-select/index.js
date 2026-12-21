@@ -299,7 +299,7 @@ export default {
                 .get(
                     this.value,
                     { ...this.context, inheritance: true },
-                    Criteria.fromCriteria(this.criteria),
+                    Criteria.fromCriteria(this.criteria).setPage(1).setTerm(null),
                     this.getCacheOptions(['selected', this.value]),
                 )
                 .then((item) => {
@@ -389,7 +389,7 @@ export default {
         },
 
         paginate() {
-            if (!this.resultCollection || this.resultCollection.total < this.criteria.page * this.criteria.limit) {
+            if (!this.resultCollection || this.resultCollection.length < this.criteria.page * this.criteria.limit) {
                 return;
             }
 

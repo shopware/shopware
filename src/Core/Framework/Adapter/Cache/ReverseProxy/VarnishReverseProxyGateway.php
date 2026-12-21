@@ -141,7 +141,7 @@ class VarnishReverseProxyGateway extends AbstractReverseProxyGateway
         try {
             $pool->promise()->wait();
         } catch (\Throwable $e) {
-            $urls = array_map(static fn (Request $request) => $request->getUri()->__toString(), $requests);
+            $urls = array_map(static fn (Request $request): string => $request->getUri()->__toString(), $requests);
 
             $this->logger->critical('Error while flushing varnish cache', ['error' => $e->getMessage(), 'urls' => $urls]);
         }

@@ -38,6 +38,7 @@ data
   modalLoading: any
   priceEdit: any
   productDownloadFolderId: any
+  refetchOnChangeOf: any
   showBulkEditModal: any
   showDeleteModal: any
   sortBy: any
@@ -72,7 +73,7 @@ methods
   getDownloadsSource(item: any): any
   getFilterCriteria(): any
   getFilterOptions(): any
-  getList(): Promise<any>
+  getList(options?: any = {}): Promise<any>
   getOptionsForGroup(groupId: any): any
   isActiveFieldInherited(variant: any): any
   isMediaFieldInherited(variant: any): any

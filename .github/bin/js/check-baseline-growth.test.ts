@@ -10,6 +10,8 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'check-baseline-gro
 const BASELINE = 'admin/eslint-suppressions.json';
 const CONFIG = 'admin/eslint.config.ts';
 const FALLOW_BASELINE = 'admin/fallow-baseline.json';
+const DEPRECATION_BASELINE = 'admin/src/core/deprecation-baseline.json';
+const OLD_COMPONENT = 'The component "sw-old" is deprecated.';
 
 let repo: string;
 let baseSha: string;
@@ -31,6 +33,10 @@ const writeBaseline = (suppressions: Record<string, Record<string, number>>): vo
 
 const writeFallowBaseline = (findings: Record<string, string[]>): void => {
     write(FALLOW_BASELINE, JSON.stringify({ kind: 'dead-code', unused_files: [], ...findings }));
+};
+
+const writeDeprecationBaseline = (usages: Record<string, Record<string, string[]>>): void => {
+    write(DEPRECATION_BASELINE, JSON.stringify(usages));
 };
 
 const check = (baseline = BASELINE) => {
@@ -64,6 +70,9 @@ beforeEach(() => {
     write(CONFIG, 'export default [];');
     writeBaseline({ 'src/a.js': { complexity: 2 }, 'src/b.js': { complexity: 1 } });
     writeFallowBaseline({ unused_exports: ['unused-export:src/a.ts:x', 'unused-export:src/b.ts:y'] });
+    writeDeprecationBaseline({
+        [OLD_COMPONENT]: { 'sw-page > sw-old': ['default', 'major'], 'sw-list > sw-old': ['default'] },
+    });
     git('add', '.');
     git('commit', '--quiet', '-m', 'base');
     baseSha = git('rev-parse', 'HEAD');
@@ -139,4 +148,97 @@ test('fails when a Fallow finding category grows', () => {
 
     assert.equal(result.status, 1);
     assert.match(result.output, /unused_files: 0 -> 1 {2}<-- grew/);
+});
+
+test('passes when a deprecation baseline loses a usage', () => {
+    writeDeprecationBaseline({ [OLD_COMPONENT]: { 'sw-page > sw-old': ['default', 'major'] } });
+
+    const result = check(DEPRECATION_BASELINE);
+
+    assert.equal(result.status, 0);
+    assert.match(result.output, /usages: 3 -> 2\n/);
+});
+
+test('fails when a deprecation baseline gains a usage', () => {
+    writeDeprecationBaseline({
+        [OLD_COMPONENT]: { 'sw-page > sw-old': ['default', 'major'], 'sw-list > sw-old': ['default'] },
+        'old() is deprecated.': { 'sw-page': ['default'] },
+    });
+
+    const result = check(DEPRECATION_BASELINE);
+
+    assert.equal(result.status, 1);
+    assert.match(result.output, /usages: 3 -> 4 {2}<-- 1 new/);
+    assert.match(
+        result.output,
+        /new usage "sw-page" \(default run\) of "old\(\) is deprecated\."\. The baseline only shrinks/,
+    );
+});
+
+test('fails when a removed deprecation usage makes room for a new one', () => {
+    writeDeprecationBaseline({
+        [OLD_COMPONENT]: { 'sw-page > sw-old': ['default', 'major'], 'sw-form > sw-old': ['default'] },
+    });
+
+    const result = check(DEPRECATION_BASELINE);
+
+    assert.equal(result.status, 1);
+    assert.match(result.output, /usages: 3 -> 3 {2}<-- 1 new/);
+    assert.match(result.output, /new usage "sw-form > sw-old" \(default run\)/);
+});
+
+test('fails when a known deprecation usage gains a run', () => {
+    writeDeprecationBaseline({
+        [OLD_COMPONENT]: { 'sw-page > sw-old': ['default', 'major'], 'sw-list > sw-old': ['default', 'major'] },
+    });
+
+    const result = check(DEPRECATION_BASELINE);
+
+    assert.equal(result.status, 1);
+    assert.match(result.output, /new usage "sw-list > sw-old" \(major run\)/);
+});
+
+test('fails when a deprecation message is reworded', () => {
+    writeDeprecationBaseline({
+        'The component "sw-old" is deprecated. Use "sw-new".': {
+            'sw-page > sw-old': ['default', 'major'],
+            'sw-list > sw-old': ['default'],
+        },
+    });
+
+    const result = check(DEPRECATION_BASELINE);
+
+    assert.equal(result.status, 1);
+    assert.match(result.output, /usages: 3 -> 3 {2}<-- 3 new/);
+});
+
+test('fails on a new deprecation usage even when the config changes too', () => {
+    write(CONFIG, 'export default [{ rules: { "max-params": "error" } }];');
+    writeDeprecationBaseline({
+        [OLD_COMPONENT]: { 'sw-page > sw-old': ['default', 'major'], 'sw-list > sw-old': ['default'] },
+        'old() is deprecated.': { 'sw-page': ['default'] },
+    });
+
+    const result = check(DEPRECATION_BASELINE);
+
+    assert.equal(result.status, 1);
+});
+
+test('fails on every deprecation usage when the base commit has no baseline', () => {
+    git('rm', '--quiet', DEPRECATION_BASELINE);
+    git('commit', '--quiet', '-m', 'no baseline');
+    baseSha = git('rev-parse', 'HEAD');
+    writeDeprecationBaseline({ [OLD_COMPONENT]: { 'sw-page > sw-old': ['default'] } });
+
+    const result = check(DEPRECATION_BASELINE);
+
+    assert.equal(result.status, 1);
+    assert.match(result.output, /usages: 0 -> 1 {2}<-- 1 new/);
+});
+
+test('fails when a baseline exists neither at the base commit nor in the checkout', () => {
+    const result = check('admin/src/core/deprecation-baselines.json');
+
+    assert.equal(result.status, 1);
+    assert.match(result.output, /deprecation-baselines.json: exists neither at [0-9a-f]+ nor in the checkout/);
 });

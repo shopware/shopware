@@ -44,6 +44,28 @@ Those entries would let a new violation of the same rule pass in another file.
 The job checks `fallow-baseline.json` the same way, with totals per finding category instead of per rule, see [Unused code](02-unused-code.md).
 It skips the check for deleted files there, because `npm run lint:fallow` already fails on entries that match nothing.
 
+## Deprecation baseline
+
+`src/core/deprecation-baseline.json` lists the uses of deprecated APIs that core's Jest runs let pass, per message, usage site and run.
+The same job checks it, and it may only shrink.
+It fails on every (message, usage site, run) entry that the base commit does not list.
+Removing one entry does not pay for adding another, a reworded message counts as a new entry, and no config change or label lets one in.
+
+A use that would need a new entry is guarded instead:
+it runs only while the major flag is off, and core silences the deprecation it triggers on purpose.
+
+```js
+if (!Shopware.Feature.isActive('V6_8_0_0')) {
+    Shopware.Feature.silence('V6_8_0_0', () => {
+        this.oldMethod();
+    });
+}
+```
+
+A deprecation that core cannot stop using in the same pull request lands in two pull requests:
+the first moves core to the replacement, the second deprecates.
+The guard shapes are in [Administration feature flags and deprecations](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md).
+
 ## How a new rule joins
 
 A pull request that turns on a rule with existing violations adds them to the baseline with `npm run lint -- --suppress-rule <rule>`.

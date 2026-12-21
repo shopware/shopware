@@ -77,7 +77,7 @@ class McpCapabilityCatalog
             $tools[] = $this->buildToolEntry($tool, $appToolPrivileges, $toolGroups);
         }
 
-        usort($tools, static fn (array $a, array $b): int => $a['name'] <=> $b['name']);
+        usort($tools, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 
         return $tools;
     }
@@ -143,7 +143,7 @@ class McpCapabilityCatalog
             ];
         }
 
-        usort($resources, static fn (array $a, array $b): int => $a['uri'] <=> $b['uri']);
+        usort($resources, static fn (array $a, array $b): int => strcmp($a['uri'], $b['uri']));
 
         return $resources;
     }
@@ -177,7 +177,7 @@ class McpCapabilityCatalog
             ];
         }
 
-        usort($prompts, static fn (array $a, array $b): int => $a['name'] <=> $b['name']);
+        usort($prompts, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
 
         return $prompts;
     }

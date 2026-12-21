@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
+use Shopware\Core\Framework\Mcp\Attribute\McpToolRequiresNoPrivilege;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -20,8 +21,8 @@ use Symfony\Component\DependencyInjection\Definition;
  * @experimental stableVersion:v6.8.0
  *
  * Second MCP compiler pass: builds the tool dependency graph and privilege map from
- * #[McpToolDependsOn] and #[McpToolRequires] attributes, storing both as container
- * parameters for runtime use.
+ * #[McpToolDependsOn] and #[McpToolRequires] attributes, and the entity parameters of
+ * #[McpToolRequiresNoPrivilege], storing them as container parameters for runtime use.
  *
  * Must run after McpToolDiscoveryCompilerPass.
  */
@@ -51,6 +52,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         foreach ([['mcp.tool', 'shopware.mcp.'], ['shopware.store_api_mcp.tool', 'shopware.store_api_mcp.']] as [$tag, $paramPrefix]) {
             $this->buildAndValidateToolDependencies($container, $tag, $paramPrefix);
             $this->buildToolPrivilegeMap($container, $tag, $paramPrefix);
+            $this->buildEntityParamsWithoutPrivilegeMap($container, $tag, $paramPrefix);
             $this->buildToolGroupMap($container, $tag, $paramPrefix);
         }
     }
@@ -150,7 +152,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $privilegeMap */
         $privilegeMap = [];
 
-        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, modeArgument: ?string}>> $ruleMap */
+        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string, modeArgument: ?string}>> $ruleMap */
         $ruleMap = [];
 
         /** @var list<string> $toolNames */
@@ -197,16 +199,18 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                         'exceptDryRun' => $instance->exceptDryRun,
                         'recordsArgument' => $instance->recordsArgument,
                         'operationsArgument' => $instance->operationsArgument,
+                        'entityKey' => $instance->entityKey,
                         'modeArgument' => $instance->modeArgument,
                     ];
 
                     if ($instance->privilege !== null) {
                         $static[] = $instance->privilege;
-                    } elseif ($instance->entityParam !== null) {
-                        $entityParam = $instance->entityParam;
+                    } elseif ($instance->entityParam !== null || $instance->entityKey !== null) {
+                        // Shown to operators as "<entity>:<operation>", whether one argument or each record names the entity.
+                        $entityParam = $instance->entityParam ?? $instance->entityKey;
                         $operations = array_merge($operations, $instance->operations);
                         $entityRequirements[] = [
-                            'entityParam' => $instance->entityParam,
+                            'entityParam' => $entityParam,
                             'operations' => array_values(array_unique($instance->operations)),
                             // A declaration with several operations lists alternatives: a call performs one
                             // of them (Upsert creates or updates). Once declarations narrow their operations
@@ -387,6 +391,71 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         }
 
         return ['object' => get_debug_type($default)];
+    }
+
+    /**
+     * Stores tool-name => entity parameter for the tools that take an entity but need no privilege on it
+     * to be called without further arguments: those whose #[McpToolRequiresNoPrivilege] names an entity
+     * parameter, and those whose #[McpToolRequires] entity rules all apply only when an argument is
+     * passed (`whenArgument`). Without that argument the tool needs no privilege, so the tool search
+     * matches the entity of a query for every caller. It grants nothing.
+     */
+    private function buildEntityParamsWithoutPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
+    {
+        /** @var array<string, string> $entityParams */
+        $entityParams = [];
+
+        foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
+            $definition = $container->getDefinition($serviceId);
+            $class = $definition->getClass() ?? $serviceId;
+            $toolInfo = McpToolAttributeReader::resolveInfo($class, McpTool::class, ['name', 'description']);
+
+            if ($toolInfo === null || $toolInfo['name'] === null || !class_exists($class)) {
+                continue;
+            }
+
+            foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequiresNoPrivilege::class) as $attr) {
+                $entityParam = $attr->newInstance()->entityParam;
+
+                if ($entityParam !== null) {
+                    $entityParams[$toolInfo['name']] = $entityParam;
+                }
+            }
+
+            $conditionalEntityParam = $this->conditionalEntityParam($class);
+            if ($conditionalEntityParam !== null) {
+                $entityParams[$toolInfo['name']] = $conditionalEntityParam;
+            }
+        }
+
+        $container->setParameter($paramPrefix . 'tool_entity_params_without_privilege', $entityParams);
+    }
+
+    /**
+     * The entity parameter of a tool whose #[McpToolRequires] entity rules all carry `whenArgument`, or null
+     * when it has none or one of them applies on every call.
+     *
+     * @param class-string $class
+     */
+    private function conditionalEntityParam(string $class): ?string
+    {
+        $entityParam = null;
+
+        foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequires::class) as $attr) {
+            $instance = $attr->newInstance();
+
+            if ($instance->entityParam === null) {
+                continue;
+            }
+
+            if ($instance->whenArgument === null) {
+                return null;
+            }
+
+            $entityParam = $instance->entityParam;
+        }
+
+        return $entityParam;
     }
 
     /**

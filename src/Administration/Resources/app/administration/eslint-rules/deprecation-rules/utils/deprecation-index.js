@@ -802,6 +802,7 @@ function deprecationIndexFor(filename) {
 
 module.exports = {
     keyName,
+    sectionOf,
     optionVersion,
     deprecationIndexFor,
     buildDeprecationIndex,

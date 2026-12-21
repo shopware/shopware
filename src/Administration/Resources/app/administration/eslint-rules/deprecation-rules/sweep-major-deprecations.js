@@ -25,7 +25,7 @@ const { commentMarkerVersions, leadingMarkerVersions, scriptMarkerAnchors } = re
 const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
 const { jestTestOf, isTestFile, isSpecFile, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
 const { staticName } = require('./utils/script-scopes');
-const { keyName, optionVersion } = require('./utils/deprecation-index');
+const { keyName, sectionOf, optionVersion } = require('./utils/deprecation-index');
 const { isPure, unusedDeclarations } = require('./utils/unused-declarations');
 const { escapeRegExp } = require('./utils/escape-reg-exp');
 const {
@@ -54,6 +54,14 @@ const DOCUMENTED_NODES = new Set([
     'PropertyDefinition',
     'FunctionDeclaration',
     'ClassDeclaration',
+]);
+
+/** The sections of a component whose members the sweep removes, besides the members of a class. */
+const MEMBER_SECTIONS = new Set([
+    'props',
+    'computed',
+    'methods',
+    'watch',
 ]);
 
 /** The directives of template attributes that bind or handle, which a marker can name for removal. */
@@ -756,10 +764,12 @@ module.exports = {
 
         /**
          * Plans the removal of a member marked for the major that has a runtime guard or is `@private`, with its doc
-         * comment and the comma after it.
+         * comment and the comma after it. Only class members and those of the sections in `MEMBER_SECTIONS` count.
          */
         function planMember(member) {
-            const isMember = member.type !== 'Property' || member.parent.type === 'ObjectExpression';
+            const isMember =
+                member.type !== 'Property' ||
+                (member.parent.type === 'ObjectExpression' && MEMBER_SECTIONS.has(sectionOf(member)));
             const name = isMember ? keyName(member.key) : null;
 
             if (!name || !leadingMarkerVersions(sourceCode, member).includes(version)) {

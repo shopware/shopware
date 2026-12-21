@@ -61,6 +61,22 @@ new RuleTester({
             ),
         },
         {
+            name: 'a marked entry of the object that data() returns',
+            options,
+            filename,
+            code: `export default {
+    data() {
+        return {
+            /**
+             * @private
+             * @deprecated tag:v6.8.0 - x
+             */
+            oldTitle: null,
+        };
+    },
+};`,
+        },
+        {
             name: 'a guarded member in a spec, which only mocks it',
             options,
             filename: path.join(directory, 'index.spec.js'),

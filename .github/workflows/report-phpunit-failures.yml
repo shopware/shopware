@@ -1,11 +1,8 @@
 name: Report PHPUnit failures
 
-# Files (or updates) one flat tracking issue per owning domain from the junit.xml
-# artifacts of a failed nightly run (scheduled on trunk, bot-dispatched on maintenance branches) — deliberately no parent issue, flat
-# per-domain issues only. Called by nightly.yml and nightly-major.yml;
-# the PHPUnit jobs of the run (redis, integration.yml, integration-major.yml, php.yml)
-# upload the `junit-phpunit-*` artifacts this consumes, the Jest jobs upload
-# `jest-*-results` junit artifacts (routed by @sw-package instead of #[Package]).
+# Files (or updates) one tracking issue per owning domain from the junit.xml artifacts of a failed nightly run.
+# Called by nightly.yml; the PHPUnit jobs of the run (redis, integration.yml, php.yml)
+# upload the `junit-phpunit-*` artifacts this consumes.
 
 on:
   workflow_call:
@@ -35,11 +32,6 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: junit-phpunit-*
-          path: ${{ runner.temp }}/junit-reports
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: jest-*-results
           path: ${{ runner.temp }}/junit-reports
 
       - name: Build issue payload

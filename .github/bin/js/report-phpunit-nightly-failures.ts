@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Builds the tracking-issue payload for a failed nightly from the junit reports of its PHPUnit and Jest jobs.
+ * Builds the tracking-issue payload for a failed nightly from the junit reports of its PHPUnit jobs.
  * Called by .github/workflows/report-phpunit-failures.yml.
  */
 
@@ -53,7 +53,7 @@ const PACKAGE_LABELS: Record<string, string> = {
     'data-services': 'service/data-intelligence',
 };
 
-const PACKAGE_ATTRIBUTE = /#\[Package\('([^']+)'\)\]|@sw-package\s+([\w@:-]+)/;
+const PACKAGE_ATTRIBUTE = /#\[Package\('([^']+)'\)\]/;
 
 function decodeXmlEntities(value: string): string {
     return value
@@ -120,53 +120,17 @@ export function parseJUnitReport(xml: string): FailedTest[] {
     return failures;
 }
 
-/** jest-junit reports name no file: take the spec file from the failure stack trace, else from a path-like suite title. */
-export function parseJestJUnitReport(xml: string, appRoot: string): FailedTest[] {
-    const failures: FailedTest[] = [];
-
-    for (const suite of xml.matchAll(/<testsuite\b([^>]*)>([\s\S]*?)<\/testsuite>/g)) {
-        const suiteName = parseAttributes(suite[1])['name'] ?? 'unknown';
-        // The spec file from a stack trace, or a path-like suite title: both carry the @sw-package marker
-        const suiteSpecFile = suite[2].match(/[^\s():]+\.spec\.[jt]s/)?.[0];
-        const suiteFile = suiteSpecFile
-            ? toRepoRelative(suiteSpecFile)
-            : suiteName.startsWith('src/')
-              ? `${appRoot}/${suiteName}`
-              : '';
-
-        for (const testcase of suite[2].matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
-            const body = testcase[2];
-            const failure = body?.match(/<(failure|error)\b[^>]*>([\s\S]*?)<\/\1>/);
-            if (!failure) {
-                continue;
-            }
-
-            const attributes = parseAttributes(testcase[1]);
-            const name = attributes['name'] ?? 'unknown';
-
-            failures.push({
-                className: suiteName,
-                testName: name.startsWith(`${suiteName} `) ? name.slice(suiteName.length + 1) : name,
-                file: suiteFile,
-                message: firstMessageLine(decodeXmlEntities(failure[2])),
-            });
-        }
-    }
-
-    return failures;
-}
-
 function tryReadPackageKey(file: string): string | null {
     try {
         const match = readFileSync(file, 'utf8').match(PACKAGE_ATTRIBUTE);
 
-        return match?.[1] ?? match?.[2] ?? null;
+        return match?.[1] ?? null;
     } catch {
         return null;
     }
 }
 
-// The most frequent package key among the PHP, JS and TS files of one directory, not recursive
+// The most frequent package key among the PHP files of one directory, not recursive
 function dominantPackageKey(directory: string): string | null {
     let entries;
     try {
@@ -177,7 +141,7 @@ function dominantPackageKey(directory: string): string | null {
 
     const counts = new Map<string, number>();
     for (const entry of entries) {
-        if (!entry.isFile() || !/\.(php|js|ts)$/.test(entry.name)) {
+        if (!entry.isFile() || !entry.name.endsWith('.php')) {
             continue;
         }
         const key = tryReadPackageKey(join(directory, entry.name));
@@ -203,20 +167,9 @@ export function resolvePackageKey(testFile: string, repoRoot: string): string | 
         return null;
     }
 
-    // Jest failures reference their component directory instead of a file
-    const stats = statSync(join(repoRoot, testFile), { throwIfNoEntry: false });
-    if (stats?.isDirectory()) {
-        return dominantPackageKey(join(repoRoot, testFile));
-    }
-
     const ownKey = tryReadPackageKey(join(repoRoot, testFile));
     if (ownKey) {
         return ownKey;
-    }
-
-    // Jest specs sit next to their component sources
-    if (/\.spec\.[jt]s$/.test(testFile)) {
-        return dominantPackageKey(join(repoRoot, dirname(testFile)));
     }
 
     // Fall back to the mirrored src directory: tests/{integration,unit}/ mirror src/, tests/migration/<Bundle>/ mirrors src/<Bundle>/Migration/
@@ -264,7 +217,7 @@ function formatTest(test: FailedTest): string {
 }
 
 const TRIAGE_NOTE =
-    "Grouping uses the test files' `#[Package]`/`@sw-package` markers only. Root-cause clustering, routing overrides, " +
+    "Grouping uses the test files' `#[Package]` markers only. Root-cause clustering, routing overrides, " +
     'and re-routing between the per-domain issues are the deep-triage pass, see `.agents/skills/nightly-triage/SKILL.md`.';
 
 // A run without any junit report still gets an issue, it must not look like a green run
@@ -274,7 +227,7 @@ function buildNoReportsIssue(issueTitle: string, runUrl: string): DomainIssue {
     const lines = [
         `Run: ${runUrl}`,
         '',
-        'No junit reports were produced: the failure is outside the reported test suites (PHPUnit and Jest), or a job died before reporting. Check the run logs.',
+        'No junit reports were produced: the failure is outside the PHPUnit suites, or a job died before reporting. Check the run logs.',
     ];
 
     return {
@@ -382,7 +335,7 @@ export function buildIssuePayload(
                 marker,
                 `# ${title}`,
                 '',
-                'Failing scheduled tests grouped to this domain, PHPUnit by its `#[Package]` markers, Jest by its `@sw-package` markers. New failures are added as comments.',
+                'Failing scheduled tests grouped to this domain by their `#[Package]` markers. New failures are added as comments.',
                 '',
                 TRIAGE_NOTE,
                 '',
@@ -441,7 +394,7 @@ export function scanReports(reportDirectory: string): { failures: FailedTest[]; 
     let reports = 0;
 
     const register = (xmlFile: string): number => {
-        const parsed = parseReport(xmlFile);
+        const parsed = parseJUnitReport(readFileSync(xmlFile, 'utf8'));
         reports++;
         for (const failure of parsed) {
             const key = `${failure.className}::${failure.testName}`;
@@ -474,7 +427,7 @@ export function scanReports(reportDirectory: string): { failures: FailedTest[]; 
         }
 
         // A lane that died before reporting has no junit.xml and is silent too
-        if (entry.name.startsWith('junit-phpunit-') && laneFailures === 0) {
+        if (laneFailures === 0) {
             silentLanes.push(entry.name);
         }
     }
@@ -521,25 +474,6 @@ function main(): void {
         `${scan.failures.length} failing tests aggregated from ${scan.reports} junit reports; ` +
             `${scan.silentLanes.length} failed lanes without test failures.`,
     );
-}
-
-/** Jest artifacts land in jest-* subdirectories (see report-phpunit-failures.yml). */
-export function jestAppRoot(xmlFile: string): string | null {
-    const segment = xmlFile.split('/').find((part) => part.startsWith('jest-'));
-    if (!segment) {
-        return null;
-    }
-
-    return segment.includes('storefront')
-        ? 'src/Storefront/Resources/app/storefront'
-        : 'src/Administration/Resources/app/administration';
-}
-
-function parseReport(xmlFile: string): FailedTest[] {
-    const xml = readFileSync(xmlFile, 'utf8');
-    const appRoot = jestAppRoot(xmlFile);
-
-    return appRoot === null ? parseJUnitReport(xml) : parseJestJUnitReport(xml, appRoot);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

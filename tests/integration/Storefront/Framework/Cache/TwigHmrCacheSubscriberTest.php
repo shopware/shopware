@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Integration\Storefront\Framework\Cache;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Storefront\Framework\Cache\TwigHmrCacheSubscriber;
@@ -15,7 +14,6 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  * @internal
  */
 #[Package('framework')]
-#[CoversClass(TwigHmrCacheSubscriber::class)]
 class TwigHmrCacheSubscriberTest extends TestCase
 {
     private string $twigCacheDir;

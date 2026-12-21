@@ -194,6 +194,11 @@ describe('restrict-allow-deprecation', () => {
                 code: `${DISABLE} mounts every card, including the deprecated ones\nallowDeprecation('The component "sw-old-card" is deprecated');`,
             },
             {
+                name: 'a short reason on an eslint-disable-line, which also hides the report on its own line',
+                filename: hostSpec,
+                code: 'allowDeprecation(\'The component "sw-old-card" is deprecated\'); // eslint-disable-line rule-to-test/restrict-allow-deprecation -- legacy',
+            },
+            {
                 name: 'a const with a type in a TypeScript spec',
                 filename: oldCardSpec.replace(/\.js$/, '.ts'),
                 code: 'const message: string = \'The component "sw-old-card" is deprecated\';\nallowDeprecation(message);',

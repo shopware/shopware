@@ -7,7 +7,8 @@
  * with `toHaveTriggered()`, or that code guards its use.
  *
  * An exception is an `eslint-disable-next-line` comment with a reason of at least 20 characters. The rule reports a
- * shorter reason on the comment itself, which the disable does not cover.
+ * shorter reason on the comment itself, which that disable does not cover. An `eslint-disable-line` or a block
+ * `eslint-disable` covers its own line, so it hides a short reason.
  */
 
 const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');

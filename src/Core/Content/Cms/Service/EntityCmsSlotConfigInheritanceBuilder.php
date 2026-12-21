@@ -2,13 +2,12 @@
 
 namespace Shopware\Core\Content\Cms\Service;
 
-use Doctrine\DBAL\Connection;
 use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTranslationEntity;
 use Shopware\Core\Content\LandingPage\Aggregate\LandingPageTranslation\LandingPageTranslationEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Language\LanguageLoaderInterface;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 
 #[Package('discovery')]
@@ -18,7 +17,7 @@ readonly class EntityCmsSlotConfigInheritanceBuilder
      * @internal
      */
     public function __construct(
-        private Connection $connection,
+        private LanguageLoaderInterface $languageLoader,
     ) {
     }
 
@@ -89,45 +88,14 @@ readonly class EntityCmsSlotConfigInheritanceBuilder
      */
     private function getLanguageInheritanceChain(SalesChannelContext $context): array
     {
+        $languages = $this->languageLoader->loadLanguages();
         $languageId = $context->getLanguageId();
+        $chain = [$languageId];
 
-        return [
-            ...$this->getParentLanguageInheritanceChain($languageId),
-            $languageId,
-        ];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function getParentLanguageInheritanceChain(string $languageId): array
-    {
-        $parentLanguageId = $this->getParentLanguageId($languageId);
-
-        if ($parentLanguageId === null) {
-            return [];
+        while (($languageId = $languages[$languageId]['parentId'] ?? null) !== null) {
+            array_unshift($chain, $languageId);
         }
 
-        return [
-            ...$this->getParentLanguageInheritanceChain($parentLanguageId),
-            $parentLanguageId,
-        ];
-    }
-
-    private function getParentLanguageId(string $languageId): ?string
-    {
-        $parentId = $this->connection->createQueryBuilder()
-            ->select('LOWER(HEX(language.parent_id))')
-            ->from('language', 'language')
-            ->where('language.id = :id')
-            ->setParameter('id', Uuid::fromHexToBytes($languageId))
-            ->executeQuery()
-            ->fetchOne();
-
-        if ($parentId === false) {
-            return null;
-        }
-
-        return $parentId;
+        return $chain;
     }
 }

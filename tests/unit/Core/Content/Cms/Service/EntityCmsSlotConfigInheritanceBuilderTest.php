@@ -2,9 +2,6 @@
 
 namespace Shopware\Tests\Unit\Core\Content\Cms\Service;
 
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Query\QueryBuilder;
-use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
@@ -15,6 +12,7 @@ use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Language\LanguageLoaderInterface;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 
@@ -33,10 +31,10 @@ class EntityCmsSlotConfigInheritanceBuilderTest extends TestCase
         $grandParentLanguageId = Uuid::randomHex();
 
         $builder = new EntityCmsSlotConfigInheritanceBuilder(
-            $this->createConnectionWithParentLanguageIds([
-                $parentLanguageId,
-                $grandParentLanguageId,
-                null,
+            $this->createLanguageLoader([
+                $childLanguageId => $parentLanguageId,
+                $parentLanguageId => $grandParentLanguageId,
+                $grandParentLanguageId => null,
             ]),
         );
 
@@ -67,9 +65,9 @@ class EntityCmsSlotConfigInheritanceBuilderTest extends TestCase
         $parentLanguageId = Uuid::randomHex();
 
         $builder = new EntityCmsSlotConfigInheritanceBuilder(
-            $this->createConnectionWithParentLanguageIds([
-                $parentLanguageId,
-                null,
+            $this->createLanguageLoader([
+                $childLanguageId => $parentLanguageId,
+                $parentLanguageId => null,
             ]),
         );
 
@@ -103,7 +101,10 @@ class EntityCmsSlotConfigInheritanceBuilderTest extends TestCase
         $systemLanguageId = Uuid::randomHex();
 
         $builder = new EntityCmsSlotConfigInheritanceBuilder(
-            $this->createConnectionWithParentLanguageIds([null]),
+            $this->createLanguageLoader([
+                $childLanguageId => null,
+                $systemLanguageId => null,
+            ]),
         );
 
         $translations = new ProductTranslationCollection([
@@ -117,10 +118,10 @@ class EntityCmsSlotConfigInheritanceBuilderTest extends TestCase
         static::assertNull($result);
     }
 
-    public function testBuildReturnsNullWithoutLanguageLookupWhenNoSlotConfigsExist(): void
+    public function testBuildReturnsNullWithoutLoadingLanguagesWhenNoSlotConfigsExist(): void
     {
         $languageId = Uuid::randomHex();
-        $builder = new EntityCmsSlotConfigInheritanceBuilder($this->createThrowingConnection());
+        $builder = new EntityCmsSlotConfigInheritanceBuilder($this->createThrowingLanguageLoader());
 
         static::assertNull($builder->build(null, $this->createSalesChannelContext($languageId)));
 
@@ -134,10 +135,10 @@ class EntityCmsSlotConfigInheritanceBuilderTest extends TestCase
         ));
     }
 
-    public function testBuildSkipsLanguageLookupWhenOnlyCurrentLanguageHasSlotConfig(): void
+    public function testBuildSkipsLoadingLanguagesWhenOnlyCurrentLanguageHasSlotConfig(): void
     {
         $languageId = Uuid::randomHex();
-        $builder = new EntityCmsSlotConfigInheritanceBuilder($this->createThrowingConnection());
+        $builder = new EntityCmsSlotConfigInheritanceBuilder($this->createThrowingLanguageLoader());
 
         $translations = new ProductTranslationCollection([
             $this->createTranslation($languageId, [
@@ -159,13 +160,13 @@ class EntityCmsSlotConfigInheritanceBuilderTest extends TestCase
         static::assertNull($builder->build($emptyFieldTranslations, $this->createSalesChannelContext($languageId)));
     }
 
-    private function createThrowingConnection(): Connection
+    private function createThrowingLanguageLoader(): LanguageLoaderInterface
     {
-        $connection = static::createStub(Connection::class);
-        $connection->method('createQueryBuilder')
-            ->willThrowException(new \RuntimeException('Language lookup should not run.'));
+        $languageLoader = static::createStub(LanguageLoaderInterface::class);
+        $languageLoader->method('loadLanguages')
+            ->willThrowException(new \RuntimeException('Languages should not be loaded.'));
 
-        return $connection;
+        return $languageLoader;
     }
 
     /**
@@ -182,29 +183,19 @@ class EntityCmsSlotConfigInheritanceBuilderTest extends TestCase
     }
 
     /**
-     * @param list<?string> $parentLanguageIds
+     * @param array<string, ?string> $parentLanguageIds
      */
-    private function createConnectionWithParentLanguageIds(array $parentLanguageIds): Connection
+    private function createLanguageLoader(array $parentLanguageIds): LanguageLoaderInterface
     {
-        $connection = static::createStub(Connection::class);
-        $queryBuilder = static::createStub(QueryBuilder::class);
+        $languages = [];
+        foreach ($parentLanguageIds as $languageId => $parentLanguageId) {
+            $languages[$languageId] = ['id' => $languageId, 'code' => 'en-GB', 'parentId' => $parentLanguageId];
+        }
 
-        $queryBuilder->method('select')->willReturnSelf();
-        $queryBuilder->method('from')->willReturnSelf();
-        $queryBuilder->method('where')->willReturnSelf();
-        $queryBuilder->method('setParameter')->willReturnSelf();
+        $languageLoader = static::createStub(LanguageLoaderInterface::class);
+        $languageLoader->method('loadLanguages')->willReturn($languages);
 
-        $results = array_map(function (?string $parentLanguageId): Result {
-            $result = $this->createStub(Result::class);
-            $result->method('fetchOne')->willReturn($parentLanguageId);
-
-            return $result;
-        }, $parentLanguageIds);
-
-        $queryBuilder->method('executeQuery')->willReturnOnConsecutiveCalls(...$results);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-
-        return $connection;
+        return $languageLoader;
     }
 
     private function createSalesChannelContext(string $languageId): SalesChannelContext

@@ -797,6 +797,120 @@ class ProductDetailRouteTest extends TestCase
         );
     }
 
+    public function testLoadVariantCmsSlotConfigWhenOnlyNonSystemLanguageTranslationExists(): void
+    {
+        $context = Context::createDefaultContext();
+        $this->createLanguages($context);
+
+        $slotId = $this->ids->create('de-only-variant-slot');
+        $parentProductId = $this->ids->create('de-only-parent-product');
+        $variantProductId = $this->ids->create('de-only-variant-product');
+
+        static::getContainer()->get('product.repository')->create([[
+            'id' => $parentProductId,
+            'name' => 'Parent product',
+            'productNumber' => 'de-only-parent-product',
+            'stock' => 10,
+            'active' => true,
+            'type' => ProductDefinition::TYPE_PHYSICAL,
+            'price' => [
+                ['currencyId' => Defaults::CURRENCY, 'gross' => 15, 'net' => 10, 'linked' => false],
+            ],
+            'tax' => ['name' => 'tax', 'taxRate' => 15],
+            'visibilities' => [
+                ['salesChannelId' => $this->ids->get('sales-channel'), 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL],
+            ],
+            'cmsPage' => [
+                'id' => $this->ids->create('de-only-cms-page'),
+                'type' => 'product_detail',
+                'sections' => [[
+                    'id' => $this->ids->create('de-only-section'),
+                    'type' => 'default',
+                    'position' => 0,
+                    'blocks' => [[
+                        'id' => $this->ids->create('de-only-block'),
+                        'type' => 'text',
+                        'position' => 0,
+                        'slots' => [[
+                            'id' => $slotId,
+                            'type' => 'text',
+                            'slot' => 'content',
+                            'config' => [
+                                'content' => [
+                                    'source' => 'static',
+                                    'value' => 'layout placeholder',
+                                ],
+                            ],
+                        ]],
+                    ]],
+                ]],
+            ],
+            'children' => [[
+                'id' => $variantProductId,
+                'productNumber' => 'de-only-variant-product',
+                'stock' => 10,
+                'active' => true,
+                'type' => ProductDefinition::TYPE_PHYSICAL,
+                'options' => [],
+            ]],
+            'configuratorSettings' => [],
+        ]], $context);
+
+        static::getContainer()->get('product.repository')->update([[
+            'id' => $variantProductId,
+            'translations' => [
+                self::LANGUAGE_IDS['de'] => [
+                    'slotConfig' => [
+                        $slotId => [
+                            'content' => [
+                                'source' => 'static',
+                                'value' => 'german variant override',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]], $context);
+
+        $this->browser = $this->createCustomSalesChannelBrowser([
+            'id' => $this->ids->get('sales-channel'),
+            'languageId' => self::LANGUAGE_IDS['de'],
+            'languages' => [
+                ['id' => self::LANGUAGE_IDS['en']],
+                ['id' => self::LANGUAGE_IDS['de']],
+            ],
+            'domains' => [[
+                'languageId' => self::LANGUAGE_IDS['de'],
+                'currencyId' => Defaults::CURRENCY,
+                'snippetSetId' => $this->getSnippetSetIdForLocale('en-GB'),
+                'url' => 'http://localhost/de-test',
+            ]],
+        ]);
+
+        $this->browser->request('GET', '/store-api/context');
+        $contextResponse = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        $salesChannelContext = static::getContainer()->get(SalesChannelContextFactory::class)->create(
+            $contextResponse['token'],
+            $this->ids->get('sales-channel'),
+            [SalesChannelContextService::LANGUAGE_ID => self::LANGUAGE_IDS['de']],
+        );
+
+        $response = static::getContainer()->get(ProductDetailRoute::class)->load(
+            $variantProductId,
+            new Request(),
+            $salesChannelContext,
+            new Criteria(),
+        );
+
+        $slot = $response->getProduct()
+            ->getCmsPage()?->getSections()?->first()?->getBlocks()?->first()?->getSlots()?->first();
+
+        static::assertSame(
+            'german variant override',
+            $slot?->getConfig()['content']['value'] ?? null
+        );
+    }
+
     /**
      * @param array<string, string> $expected
      * @param array<string, string> $actual

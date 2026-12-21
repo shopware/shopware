@@ -922,7 +922,7 @@ class ProductDetailRouteTest extends TestCase
         static::assertCount(1, $productTranslationRepository->searchedCriteria);
     }
 
-    public function testLoadsProductTranslationsForVariantWhenInheritanceIsDisabled(): void
+    public function testLoadsProductTranslationsForVariantWhenHydratedSlotConfigIsNull(): void
     {
         $product = new SalesChannelProductEntity();
         $product->setId(Uuid::randomHex());
@@ -931,13 +931,10 @@ class ProductDetailRouteTest extends TestCase
         $product->setTranslated(['slotConfig' => null]);
         $product->internalSetEntityData('product', new FieldVisibility([]));
 
-        $context = Generator::generateSalesChannelContext();
-        $context->getContext()->setConsiderInheritance(false);
-
         $productRepository = $this->createMock(SalesChannelRepository::class);
         $productRepository->expects($this->once())
             ->method('search')
-            ->willReturn(new EntitySearchResult('product', 1, new ProductCollection([$product]), null, new Criteria(), $context->getContext()));
+            ->willReturn(new EntitySearchResult('product', 1, new ProductCollection([$product]), null, new Criteria(), $this->context->getContext()));
 
         $productTranslationRepository = new StaticEntityRepository([new ProductTranslationCollection()]);
 
@@ -950,7 +947,7 @@ class ProductDetailRouteTest extends TestCase
             $productRepository,
             productTranslationRepository: $productTranslationRepository,
             cmsSlotConfigInheritanceBuilder: $inheritanceBuilder,
-        )->load($product->getId(), new Request(), $context, new Criteria());
+        )->load($product->getId(), new Request(), $this->context, new Criteria());
 
         static::assertCount(1, $productTranslationRepository->searchedCriteria);
     }

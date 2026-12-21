@@ -151,6 +151,15 @@ function todoInsertion(context, { id, message, range, scope, version = '6.8' }) 
 }
 
 /**
+ * The text of a template comment line without its closing `#}` or `-->`, which `wrapComment` writes.
+ */
+function withoutCommentEnd(text) {
+    const end = ['#}', '-->'].find((suffix) => text.endsWith(suffix));
+
+    return end ? text.slice(0, -end.length).trimEnd() : text;
+}
+
+/**
  * The messages of the `id` TODOs in the comment block above the line that the TODO of a finding at `range` goes on.
  */
 function todoMessagesAbove(context, { id, range, scope, version = '6.8' }) {
@@ -159,7 +168,7 @@ function todoMessagesAbove(context, { id, range, scope, version = '6.8' }) {
 
     return commentLinesAbove(sourceCode.text, todoLineStart(sourceCode, range, scope))
         .filter((line) => line.includes(prefix))
-        .map((line) => line.slice(line.indexOf(prefix) + prefix.length).replace(/\s*(#\}|-->)$/, ''));
+        .map((line) => withoutCommentEnd(line.slice(line.indexOf(prefix) + prefix.length)));
 }
 
 /**

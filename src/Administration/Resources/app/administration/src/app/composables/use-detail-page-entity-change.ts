@@ -1,7 +1,7 @@
 /**
  * @sw-package framework
  */
-import { effectScope, getCurrentInstance, onBeforeUnmount, watch } from 'vue';
+import { effectScope, getCurrentInstance, onBeforeUnmount, watch, type EffectScope } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { RouteLocationRaw } from 'vue-router';
 import type { EntityChangeNotification } from 'src/app/service/entity-change.service';
@@ -45,6 +45,22 @@ async function isRecordGone(entity: string, id: string): Promise<boolean> {
     }
 }
 
+/** Resolves once `isActive` changes, at once when it is inactive already. The watcher runs in `scope`. */
+function untilInactive(scope: EffectScope, isActive: () => boolean): Promise<void> {
+    if (!isActive()) {
+        return Promise.resolve();
+    }
+
+    return new Promise((resolve) => {
+        scope.run(() => {
+            const stop = watch(isActive, () => {
+                stop();
+                resolve();
+            });
+        });
+    });
+}
+
 /** Closes the growls with the action `method`: the store does not return the ID of a growl. */
 function closeGrowlsWithAction(method: () => void): void {
     const store = Shopware.Store.get('notification');
@@ -69,20 +85,7 @@ export default function useDetailPageEntityChange(options: UseDetailPageEntityCh
     // One job at a time, the latest one queued: a change refreshes, the notification's Reload action reloads.
     const requestJob = useLatestWinsRunner((job: () => Promise<unknown>) => job());
 
-    function saveFinished(): Promise<void> {
-        if (!options.isSaving()) {
-            return Promise.resolve();
-        }
-
-        return new Promise((resolve) => {
-            scope.run(() => {
-                const stop = watch(options.isSaving, () => {
-                    stop();
-                    resolve();
-                });
-            });
-        });
-    }
+    const saveFinished = () => untilInactive(scope, options.isSaving);
 
     async function notificationTexts(extension: Extension, event: 'Changed' | 'Deleted') {
         const app = await findAppLabel(extension);

@@ -15,10 +15,17 @@ const urlItem: DashboardNewsItem = {
 
 const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ name: 'sw.extension.config', path: '/config/:namespace', component: {} }],
+    routes: [
+        {
+            name: 'sw.extension.config',
+            path: '/config/:namespace',
+            component: {},
+            meta: { privilege: 'system.plugin_maintain' },
+        },
+    ],
 });
 
-async function createWrapper(item: DashboardNewsItem) {
+async function createWrapper(item: DashboardNewsItem, can = () => true) {
     return mount(await wrapTestComponent('sw-dashboard-news-row', { sync: true }), {
         props: { item },
         global: {
@@ -36,7 +43,7 @@ async function createWrapper(item: DashboardNewsItem) {
                 $t: (path: string, params?: { title: string }) => (params ? `${path}:${params.title}` : path),
                 $router: router,
             },
-            provide: { acl: { can: () => true } },
+            provide: { acl: { can } },
         },
     });
 }
@@ -70,6 +77,14 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news-row', () => {
         expect(wrapper.find('h3').text()).toBe('Get more from PayPal');
         expect(wrapper.findAll('.mt-button')).toHaveLength(1);
         expect(wrapper.find('a.mt-link').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('renders the item without an action when the user may not open the admin page', async () => {
+        const wrapper = await createWrapper(routeItem, () => false);
+
+        expect(wrapper.find('h3').text()).toBe('Get more from PayPal');
+        expect(wrapper.findAll('.mt-button')).toHaveLength(1);
     });
 
     /** @characterization */

@@ -50,21 +50,8 @@ async function createWrapper({
 }
 
 describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
-    let isActiveSpy: jest.SpyInstance;
-
-    beforeEach(() => {
-        isActiveSpy = jest
-            .spyOn(Shopware.Feature, 'isActive')
-            .mockImplementation((flag: string) => flag === 'DASHBOARD_NEWS');
-    });
-
-    afterEach(() => {
-        isActiveSpy.mockRestore();
-    });
-
     /** @characterization */
-    it('sends no request and renders nothing when the flag is off', async () => {
-        isActiveSpy.mockReturnValue(false);
+    it.deprecated('DASHBOARD_NEWS')('sends no request and renders nothing when the flag is off', async () => {
         const { wrapper, getNews, search } = await createWrapper();
         await flushPromises();
 
@@ -74,7 +61,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('shows a skeleton while loading', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('shows a skeleton while loading', async () => {
         const { wrapper } = await createWrapper({ getNews: jest.fn().mockReturnValue(new Promise(() => {})) });
         await flushPromises();
 
@@ -84,7 +71,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('splits the items into highlights and rows', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('splits the items into highlights and rows', async () => {
         const { wrapper } = await createWrapper();
         await flushPromises();
 
@@ -95,7 +82,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('shows at most 3 highlights and 5 rows', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('shows at most 3 highlights and 5 rows', async () => {
         const items = [
             ...[
                 'h1',
@@ -120,7 +107,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('hides the section when there are no items', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('hides the section when there are no items', async () => {
         const { wrapper } = await createWrapper({ items: [] });
         await flushPromises();
 
@@ -128,7 +115,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('hides the section when the request fails', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('hides the section when the request fails', async () => {
         const { wrapper } = await createWrapper({ getNews: jest.fn().mockRejectedValue(new Error('500')) });
         await flushPromises();
 
@@ -136,7 +123,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('hides items that were dismissed before', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('hides items that were dismissed before', async () => {
         const { wrapper, search } = await createWrapper({ dismissed: ['release-6-7-18'] });
         await flushPromises();
 
@@ -146,7 +133,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('shows no item before the dismissed ids are loaded', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('shows no item before the dismissed ids are loaded', async () => {
         let resolveSearch: (value: unknown) => void = () => {};
         const search = jest.fn().mockReturnValue(
             new Promise((resolve) => {
@@ -167,9 +154,9 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it.each([
+    it.activeFeatureFlags(['DASHBOARD_NEWS']).each([
         ['a missing value', undefined],
-        ['a broken value', 'not-a-list'],
+        ['a broken value', 'release-6-7-18'],
     ])('uses an empty list for %s', async (_name, stored) => {
         const { wrapper } = await createWrapper({ dismissed: stored });
         await flushPromises();
@@ -179,7 +166,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('uses an empty list when the stored value cannot be loaded', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('uses an empty list when the stored value cannot be loaded', async () => {
         const { wrapper } = await createWrapper({ search: jest.fn().mockResolvedValue(undefined) });
         await flushPromises();
 
@@ -187,7 +174,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('hides a dismissed item at once and saves the list', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('hides a dismissed item at once and saves the list', async () => {
         const { wrapper, upsert } = await createWrapper({ items: [highlight('h1'), row('r1'), row('r2')] });
         await flushPromises();
 
@@ -198,7 +185,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('moves the focus to the headline after a dismissal', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('moves the focus to the headline after a dismissal', async () => {
         const { wrapper } = await createWrapper({ items: [row('r1'), row('r2')], attachTo: document.body });
         await flushPromises();
 
@@ -210,7 +197,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('lets the next item move up after a dismissal', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('lets the next item move up after a dismissal', async () => {
         const items = [
             'h1',
             'h2',
@@ -228,20 +215,23 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('drops ids that are not in the feed when saving', async () => {
-        const { wrapper, upsert } = await createWrapper({
-            items: [row('r1'), row('r2')],
-            dismissed: ['gone', 'r2'],
-        });
-        await flushPromises();
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])(
+        'drops duplicate ids and ids that are not in the feed when saving',
+        async () => {
+            const { wrapper, upsert } = await createWrapper({
+                items: [row('r1'), row('r2')],
+                dismissed: ['gone', 'r2', 'r2'],
+            });
+            await flushPromises();
 
-        await wrapper.find('.row').trigger('click');
+            await wrapper.find('.row').trigger('click');
 
-        expect(upsert).toHaveBeenCalledWith({ 'core.dashboardNews': ['r2', 'r1'] });
-    });
+            expect(upsert).toHaveBeenCalledWith({ 'core.dashboardNews': ['r2', 'r1'] });
+        },
+    );
 
     /** @characterization */
-    it('keeps at most 200 dismissed ids', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('keeps at most 200 dismissed ids', async () => {
         const feed = Array.from({ length: 205 }, (_value, index) => row(`r${index}`));
         const dismissed = feed.slice(1, 205).map((item) => item.id);
         const { wrapper, upsert } = await createWrapper({ items: feed, dismissed });
@@ -256,7 +246,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news', () => {
     });
 
     /** @characterization */
-    it('keeps an item hidden when saving fails', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('keeps an item hidden when saving fails', async () => {
         const upsert = jest.fn().mockRejectedValue(new Error('fail'));
         const { wrapper } = await createWrapper({ items: [row('r1'), row('r2')], upsert });
         await flushPromises();

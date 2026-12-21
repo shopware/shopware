@@ -71,6 +71,13 @@ describe('module/sw-dashboard/page/sw-dashboard-index', () => {
         jest.useRealTimers();
     });
 
+    /** @characterization */
+    it('renders the news section', async () => {
+        wrapper = await createWrapper();
+
+        expect(wrapper.find('sw-dashboard-news-stub').exists()).toBe(true);
+    });
+
     it('shall not print a personal message if firstName is not set', async () => {
         wrapper = await createWrapper();
         await flushPromises();

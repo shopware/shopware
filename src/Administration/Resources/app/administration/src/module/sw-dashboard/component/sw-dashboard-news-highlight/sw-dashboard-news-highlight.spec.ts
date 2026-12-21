@@ -14,10 +14,17 @@ const routeItem: DashboardNewsItem = {
 
 const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ name: 'sw.extension.config', path: '/config/:namespace', component: {} }],
+    routes: [
+        {
+            name: 'sw.extension.config',
+            path: '/config/:namespace',
+            component: {},
+            meta: { privilege: 'system.plugin_maintain' },
+        },
+    ],
 });
 
-async function createWrapper(item: DashboardNewsItem) {
+async function createWrapper(item: DashboardNewsItem, can = () => true) {
     return mount(await wrapTestComponent('sw-dashboard-news-highlight', { sync: true }), {
         props: { item },
         global: {
@@ -35,7 +42,7 @@ async function createWrapper(item: DashboardNewsItem) {
                 $t: (path: string, params?: { title: string }) => (params ? `${path}:${params.title}` : path),
                 $router: router,
             },
-            provide: { acl: { can: () => true } },
+            provide: { acl: { can } },
         },
     });
 }
@@ -99,6 +106,14 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news-highlight', () => 
         expect(wrapper.find('h3').text()).toBe('Shopware 6.7.18 is out');
         expect(wrapper.find('.sw-dashboard-news-highlight__body .mt-button').exists()).toBe(false);
         expect(wrapper.find('a.mt-link').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('renders the item without an action when the user may not open the admin page', async () => {
+        const wrapper = await createWrapper(routeItem, () => false);
+
+        expect(wrapper.find('h3').text()).toBe('Shopware 6.7.18 is out');
+        expect(wrapper.find('.sw-dashboard-news-highlight__body .mt-button').exists()).toBe(false);
     });
 
     /** @characterization */

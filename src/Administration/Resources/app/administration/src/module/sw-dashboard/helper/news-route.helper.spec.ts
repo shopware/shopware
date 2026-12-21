@@ -30,6 +30,15 @@ const router = createRouter({
                 },
             ],
         },
+        {
+            name: 'sw.example.index',
+            path: '/example',
+            component: {},
+            children: [
+                { name: 'sw.example.redirect', path: 'redirect', redirect: { name: 'sw.example.detail' } },
+                { name: 'sw.example.detail', path: 'detail', component: {}, meta: { privilege: 'example.viewer' } },
+            ],
+        },
     ],
 });
 
@@ -56,6 +65,7 @@ describe('src/module/sw-dashboard/helper/news-route.helper', () => {
             { route: 'sw.sales.channel.create', params: { typeId: 'storefront' } },
             ['sales_channel.creator'],
         ],
+        ['a nested page that redirects to a page with a privilege', { route: 'sw.example.redirect' }, ['example.viewer']],
     ])('returns %s with its params', (_name, action, privileges) => {
         expect(resolveNewsRoute(action, router, createAcl(privileges))).toEqual({
             name: action.route,
@@ -74,6 +84,7 @@ describe('src/module/sw-dashboard/helper/news-route.helper', () => {
             { route: 'sw.sales.channel.create', params: { typeId: 'storefront' } },
             [],
         ],
+        ['a nested page that redirects to a page the user may not open', { route: 'sw.example.redirect' }, []],
         ['the page of an app without its name', { route: 'sw.extension.module' }, ['app.SwagExampleApp']],
         [
             'the page of an app the user may not open',

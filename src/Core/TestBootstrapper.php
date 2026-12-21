@@ -41,8 +41,6 @@ class TestBootstrapper
 
     private bool $commercialEnabled = false;
 
-    private ?\Throwable $lastKernelPluginLookupException = null;
-
     private ?OutputInterface $output = null;
 
     /**
@@ -311,28 +309,20 @@ class TestBootstrapper
 
     public function getPluginPath(string $pluginName): ?string
     {
-        $this->lastKernelPluginLookupException = null;
-
         // Prefer the kernel plugin loader as it knows Composer-managed plugin paths once Shopware can access the kernel/database.
         // Some tooling calls getPluginPath()/getClassLoader() without bootstrapping the application, so keep the legacy filesystem fallback for local plugins.
-        $pluginPath = $this->getPluginPathFromKernelPluginLoader($pluginName);
-        if ($pluginPath !== null) {
-            return $pluginPath;
+        try {
+            $pluginPath = $this->getPluginPathFromKernelPluginLoader($pluginName);
+        } catch (\Throwable) {
+            $pluginPath = null;
         }
 
-        return $this->getPluginPathFromFilesystem($pluginName);
+        return $pluginPath ?? $this->getPluginPathFromFilesystem($pluginName);
     }
 
     private function getPluginPathFromKernelPluginLoader(string $pluginName): ?string
     {
-        try {
-            $pluginInfos = $this->getKernel()->getPluginLoader()->getPluginInfos();
-        } catch (\Throwable $exception) {
-            // Remembered so that a plugin missing from the filesystem fallback as well reports the real cause
-            $this->lastKernelPluginLookupException = $exception;
-
-            return null;
-        }
+        $pluginInfos = $this->getKernel()->getPluginLoader()->getPluginInfos();
 
         foreach ($pluginInfos as $pluginInfo) {
             if ($pluginInfo['name'] !== $pluginName) {
@@ -389,14 +379,17 @@ class TestBootstrapper
     private function addPluginAutoloadDev(ClassLoader $classLoader): void
     {
         foreach ($this->activePlugins as $pluginName) {
-            $pluginPath = $this->getPluginPath($pluginName);
-            if (!$pluginPath) {
-                $message = \sprintf('Could not find plugin: %s', $pluginName);
-                if ($this->lastKernelPluginLookupException !== null) {
-                    $message .= \sprintf('. The kernel plugin lookup failed before: %s', $this->lastKernelPluginLookupException->getMessage());
-                }
+            $kernelPluginLookupError = null;
+            try {
+                $pluginPath = $this->getPluginPathFromKernelPluginLoader($pluginName);
+            } catch (\Throwable $exception) {
+                $pluginPath = null;
+                $kernelPluginLookupError = $exception;
+            }
 
-                throw new \RuntimeException($message, 0, $this->lastKernelPluginLookupException);
+            $pluginPath ??= $this->getPluginPathFromFilesystem($pluginName);
+            if ($pluginPath === null) {
+                throw TestBootstrapperException::pluginNotFound($pluginName, $kernelPluginLookupError);
             }
             $plugin = json_decode((string) file_get_contents($pluginPath . '/composer.json'), true, 512, \JSON_THROW_ON_ERROR);
 
@@ -466,7 +459,7 @@ class TestBootstrapper
             return false;
         } catch (\Throwable $exception) {
             // Anything else, e.g. a missing environment variable, must not be mistaken for a missing database, as installing drops it
-            throw new \RuntimeException(\sprintf('Could not check whether the test database is installed: %s', $exception->getMessage()), 0, $exception);
+            throw TestBootstrapperException::installationCheckFailed($exception);
         }
     }
 

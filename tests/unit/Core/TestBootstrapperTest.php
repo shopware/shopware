@@ -11,6 +11,7 @@ use Doctrine\DBAL\Exception\ConnectionException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\StaticKernelPluginLoader;
@@ -18,6 +19,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Kernel;
 use Shopware\Core\TestBootstrapper;
+use Shopware\Core\TestBootstrapperException;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -28,6 +30,18 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class TestBootstrapperTest extends TestCase
 {
     use EnvTestBehaviour;
+
+    private ?Kernel $previousKernel = null;
+
+    protected function setUp(): void
+    {
+        $this->previousKernel = KernelLifecycleAccessor::currentKernel();
+    }
+
+    protected function tearDown(): void
+    {
+        KernelLifecycleAccessor::setKernel($this->previousKernel);
+    }
 
     public function testGetDatabaseUrlWithoutSuffix(): void
     {
@@ -63,7 +77,6 @@ class TestBootstrapperTest extends TestCase
 
     public function testAddCallingPluginActivatesThePluginNamedInItsComposerJson(): void
     {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
         $projectDir = __DIR__ . '/_fixtures/TestBootstrapper/project';
         $pluginPath = $projectDir . '/custom/static-plugins/SwagStaticAnalysis';
 
@@ -72,21 +85,16 @@ class TestBootstrapperTest extends TestCase
 
         KernelLifecycleAccessor::setKernel($kernel);
 
-        try {
-            $classLoader = (new TestBootstrapper())
-                ->setProjectDir($projectDir)
-                ->addCallingPlugin($pluginPath . '/composer.json')
-                ->getClassLoader();
+        $classLoader = (new TestBootstrapper())
+            ->setProjectDir($projectDir)
+            ->addCallingPlugin($pluginPath . '/composer.json')
+            ->getClassLoader();
 
-            static::assertSame([$pluginPath . '/tests/'], $classLoader->getPrefixesPsr4()['SwagStaticAnalysis\\Tests\\']);
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
-        }
+        static::assertSame([$pluginPath . '/tests/'], $classLoader->getPrefixesPsr4()['SwagStaticAnalysis\\Tests\\']);
     }
 
     public function testGetClassLoaderRegistersActivePluginAutoloadDevFromKernelPluginLoader(): void
     {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
         $projectDir = __DIR__ . '/_fixtures/TestBootstrapper/project';
         $pluginPath = 'vendor/store.shopware.com/swagcmselements';
         $pluginDir = $projectDir . '/' . $pluginPath;
@@ -109,21 +117,16 @@ class TestBootstrapperTest extends TestCase
 
         KernelLifecycleAccessor::setKernel($kernel);
 
-        try {
-            $classLoader = (new TestBootstrapper())
-                ->setProjectDir($projectDir)
-                ->addActivePlugins('SwagCmsElements')
-                ->getClassLoader();
+        $classLoader = (new TestBootstrapper())
+            ->setProjectDir($projectDir)
+            ->addActivePlugins('SwagCmsElements')
+            ->getClassLoader();
 
-            static::assertSame([$pluginDir . '/tests/'], $classLoader->getPrefixesPsr4()['SwagCmsElements\\Tests\\']);
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
-        }
+        static::assertSame([$pluginDir . '/tests/'], $classLoader->getPrefixesPsr4()['SwagCmsElements\\Tests\\']);
     }
 
     public function testGetPluginPathFindsPluginFromKernelPluginLoader(): void
     {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
         $projectDir = __DIR__ . '/_fixtures/TestBootstrapper/project';
         $vendorPluginPath = 'vendor/store.shopware.com/swagcmselements';
 
@@ -145,16 +148,11 @@ class TestBootstrapperTest extends TestCase
 
         KernelLifecycleAccessor::setKernel($kernel);
 
-        try {
-            static::assertSame($projectDir . '/' . $vendorPluginPath, (new TestBootstrapper())->setProjectDir($projectDir)->getPluginPath('SwagCmsElements'));
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
-        }
+        static::assertSame($projectDir . '/' . $vendorPluginPath, (new TestBootstrapper())->setProjectDir($projectDir)->getPluginPath('SwagCmsElements'));
     }
 
     public function testGetPluginPathFallsBackToFilesystemForLocalPlugins(): void
     {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
         $projectDir = __DIR__ . '/_fixtures/TestBootstrapper/project';
         $pluginPath = $projectDir . '/custom/static-plugins/SwagStaticAnalysis';
 
@@ -163,16 +161,11 @@ class TestBootstrapperTest extends TestCase
 
         KernelLifecycleAccessor::setKernel($kernel);
 
-        try {
-            static::assertSame($pluginPath, (new TestBootstrapper())->setProjectDir($projectDir)->getPluginPath('SwagStaticAnalysis'));
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
-        }
+        static::assertSame($pluginPath, (new TestBootstrapper())->setProjectDir($projectDir)->getPluginPath('SwagStaticAnalysis'));
     }
 
     public function testGetClassLoaderRegistersActivePluginAutoloadDevFromFilesystemFallback(): void
     {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
         $projectDir = __DIR__ . '/_fixtures/TestBootstrapper/project';
         $pluginPath = $projectDir . '/custom/static-plugins/SwagStaticAnalysis';
 
@@ -181,22 +174,16 @@ class TestBootstrapperTest extends TestCase
 
         KernelLifecycleAccessor::setKernel($kernel);
 
-        try {
-            $classLoader = (new TestBootstrapper())
-                ->setProjectDir($projectDir)
-                ->addActivePlugins('SwagStaticAnalysis')
-                ->getClassLoader();
+        $classLoader = (new TestBootstrapper())
+            ->setProjectDir($projectDir)
+            ->addActivePlugins('SwagStaticAnalysis')
+            ->getClassLoader();
 
-            static::assertSame([$pluginPath . '/tests/'], $classLoader->getPrefixesPsr4()['SwagStaticAnalysis\\Tests\\']);
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
-        }
+        static::assertSame([$pluginPath . '/tests/'], $classLoader->getPrefixesPsr4()['SwagStaticAnalysis\\Tests\\']);
     }
 
     public function testBootstrapShutsDownKernelBeforeReturning(): void
     {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
-
         $result = static::createStub(Result::class);
         $result->method('fetchAllAssociative')->willReturn([]);
 
@@ -212,24 +199,18 @@ class TestBootstrapperTest extends TestCase
 
         KernelLifecycleAccessor::setKernel($kernel);
 
-        try {
-            $bootstrapper = (new TestBootstrapper())
-                ->setClassLoader(static::createStub(ClassLoader::class))
-                ->setDatabaseUrl('mysql://irrelevant')
-                ->setLoadEnvFile(false);
+        $bootstrapper = (new TestBootstrapper())
+            ->setClassLoader(static::createStub(ClassLoader::class))
+            ->setDatabaseUrl('mysql://irrelevant')
+            ->setLoadEnvFile(false);
 
-            $bootstrapper->bootstrap();
+        $bootstrapper->bootstrap();
 
-            static::assertNull(KernelLifecycleAccessor::currentKernel(), 'bootstrap() must leave no residual kernel');
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
-        }
+        static::assertNull(KernelLifecycleAccessor::currentKernel(), 'bootstrap() must leave no residual kernel');
     }
 
     public function testGetClassLoaderThrowsExceptionWithKernelCauseWhenBothLookupsFail(): void
     {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
-        $projectDir = __DIR__ . '/_fixtures/TestBootstrapper/project';
         $kernelException = new \RuntimeException('Kernel lookup failed');
 
         $kernel = static::createStub(Kernel::class);
@@ -237,53 +218,37 @@ class TestBootstrapperTest extends TestCase
 
         KernelLifecycleAccessor::setKernel($kernel);
 
-        try {
-            $bootstrapper = new TestBootstrapper();
-            $bootstrapper->setProjectDir($projectDir);
-            $bootstrapper->addActivePlugins('NonExistentPlugin');
+        $bootstrapper = (new TestBootstrapper())
+            ->setProjectDir(__DIR__ . '/_fixtures/TestBootstrapper/project')
+            ->addActivePlugins('NonExistentPlugin');
 
-            try {
-                $bootstrapper->getClassLoader();
-                static::fail('Expected \RuntimeException was not thrown');
-            } catch (\RuntimeException $e) {
-                static::assertSame('Could not find plugin: NonExistentPlugin. The kernel plugin lookup failed before: Kernel lookup failed', $e->getMessage());
-                static::assertSame($kernelException, $e->getPrevious());
-            }
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
+        try {
+            $bootstrapper->getClassLoader();
+            static::fail('Expected TestBootstrapperException was not thrown');
+        } catch (TestBootstrapperException $e) {
+            static::assertSame('Could not find plugin: NonExistentPlugin', $e->getMessage());
+            static::assertSame($kernelException, $e->getPrevious());
         }
     }
 
     public function testGetClassLoaderThrowsPlainExceptionWhenKernelKnowsNoSuchPlugin(): void
     {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
-        $projectDir = __DIR__ . '/_fixtures/TestBootstrapper/project';
-
         $kernel = static::createStub(Kernel::class);
         $kernel->method('getPluginLoader')->willReturn(new StaticKernelPluginLoader(new ClassLoader(), null, []));
 
         KernelLifecycleAccessor::setKernel($kernel);
 
-        try {
-            $bootstrapper = (new TestBootstrapper())
-                ->setProjectDir($projectDir)
-                ->addActivePlugins('NonExistentPlugin');
+        $bootstrapper = (new TestBootstrapper())
+            ->setProjectDir(__DIR__ . '/_fixtures/TestBootstrapper/project')
+            ->addActivePlugins('NonExistentPlugin');
 
-            try {
-                $bootstrapper->getClassLoader();
-                static::fail('Expected \RuntimeException was not thrown');
-            } catch (\RuntimeException $e) {
-                static::assertSame('Could not find plugin: NonExistentPlugin', $e->getMessage());
-                static::assertNull($e->getPrevious());
-            }
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
-        }
+        $this->expectExceptionObject(TestBootstrapperException::pluginNotFound('NonExistentPlugin'));
+
+        $bootstrapper->getClassLoader();
     }
 
     public function testBootstrapThrowsUnexpectedErrorInsteadOfReinstallingTheDatabase(): void
     {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
         $cause = new \RuntimeException('Environment variable not found: "SOME_UNRELATED_VARIABLE".');
 
         $connection = static::createStub(Connection::class);
@@ -292,47 +257,34 @@ class TestBootstrapperTest extends TestCase
         KernelLifecycleAccessor::setKernel($this->createKernelForInstallCheck($connection));
 
         try {
-            try {
-                $this->createBootstrapperForInstallCheck()->bootstrap();
-                static::fail('Expected \RuntimeException was not thrown');
-            } catch (\RuntimeException $e) {
-                static::assertSame('Could not check whether the test database is installed: Environment variable not found: "SOME_UNRELATED_VARIABLE".', $e->getMessage());
-                static::assertSame($cause, $e->getPrevious());
-            }
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
+            $this->createBootstrapperForInstallCheck()->bootstrap();
+            static::fail('Expected TestBootstrapperException was not thrown');
+        } catch (TestBootstrapperException $e) {
+            static::assertSame('Could not check whether the test database is installed: Environment variable not found: "SOME_UNRELATED_VARIABLE".', $e->getMessage());
+            static::assertSame($cause, $e->getPrevious());
         }
     }
 
-    public function testBootstrapInstallsWhenThePluginTableIsMissing(): void
+    #[DataProvider('missingDatabaseProvider')]
+    public function testBootstrapInstallsWhenTheDatabaseIsMissing(\Throwable $missingDatabase): void
     {
-        $this->assertBootstrapStartsInstallation(new TableNotFoundException(static::createStub(DriverException::class), null));
-    }
-
-    public function testBootstrapInstallsWhenTheDatabaseIsMissing(): void
-    {
-        $this->assertBootstrapStartsInstallation(new ConnectionException(static::createStub(DriverException::class), null));
-    }
-
-    private function assertBootstrapStartsInstallation(\Throwable $missingDatabase): void
-    {
-        $previousKernel = KernelLifecycleAccessor::currentKernel();
-
         $connection = static::createStub(Connection::class);
         $connection->method('executeQuery')->willThrowException($missingDatabase);
 
         KernelLifecycleAccessor::setKernel($this->createKernelForInstallCheck($connection));
 
-        try {
-            try {
-                $this->createBootstrapperForInstallCheck()->bootstrap();
-                static::fail('Expected the installation to start');
-            } catch (\LogicException $e) {
-                static::assertSame('Installation started', $e->getMessage());
-            }
-        } finally {
-            KernelLifecycleAccessor::setKernel($previousKernel);
-        }
+        $this->expectExceptionObject(new \LogicException('Installation started'));
+
+        $this->createBootstrapperForInstallCheck()->bootstrap();
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function missingDatabaseProvider(): iterable
+    {
+        yield 'missing plugin table' => [new TableNotFoundException(new FakeDriverException(), null)];
+        yield 'missing database' => [new ConnectionException(new FakeDriverException(), null)];
     }
 
     /**
@@ -379,5 +331,16 @@ class KernelLifecycleAccessor extends KernelLifecycleManager
     public static function currentKernel(): ?Kernel
     {
         return static::$kernel;
+    }
+}
+
+/**
+ * @internal
+ */
+class FakeDriverException extends \Exception implements DriverException
+{
+    public function getSQLState(): ?string
+    {
+        return null;
     }
 }

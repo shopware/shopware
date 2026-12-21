@@ -73,7 +73,7 @@ class SalesChannelContextServiceTest extends TestCase
         $cartCalculator = $this->createMock(CartCalculator::class);
         $cartCalculator
             ->expects($this->once())
-            ->method('calculateByToken')
+            ->method('calculateNew')
             ->with(static::logicalNot(static::equalTo($expiredToken)), $context)
             ->willReturn($cart);
 
@@ -154,6 +154,56 @@ class SalesChannelContextServiceTest extends TestCase
         );
 
         $service->get(new SalesChannelContextServiceParameters(TestDefaults::SALES_CHANNEL, $noneExpiringToken, Defaults::LANGUAGE_SYSTEM));
+    }
+
+    public function testNewTokenSkipsContextPersisterLoadAndCalculatesNewCart(): void
+    {
+        $newToken = Uuid::randomHex();
+
+        $persister = $this->createMock(SalesChannelContextPersister::class);
+        $persister->expects($this->never())->method('load');
+
+        $context = Generator::generateSalesChannelContext();
+
+        $factory = $this->createMock(SalesChannelContextFactory::class);
+        $factory->expects($this->once())
+            ->method('create')
+            ->with(
+                $newToken,
+                TestDefaults::SALES_CHANNEL,
+                [
+                    SalesChannelContextService::LANGUAGE_ID => Defaults::LANGUAGE_SYSTEM,
+                ]
+            )
+            ->willReturn($context);
+
+        $cart = new Cart($newToken);
+
+        $cartCalculator = $this->createMock(CartCalculator::class);
+        $cartCalculator->expects($this->never())->method('calculateByToken');
+        $cartCalculator->expects($this->once())
+            ->method('calculateNew')
+            ->with($newToken, $context)
+            ->willReturn($cart);
+
+        $cartService = $this->createMock(CartService::class);
+        $cartService->expects($this->once())->method('setCart')->with($cart);
+
+        $this->setupSessionAndRequest();
+
+        $service = new SalesChannelContextService(
+            $factory,
+            $cartCalculator,
+            $persister,
+            $cartService,
+            static::createStub(EventDispatcherInterface::class),
+            $this->requestStack,
+        );
+
+        $parameters = new SalesChannelContextServiceParameters(TestDefaults::SALES_CHANNEL, $newToken, Defaults::LANGUAGE_SYSTEM);
+        $parameters->setIsNewToken(true);
+
+        static::assertSame($context, $service->get($parameters));
     }
 
     #[DataProvider('stalePersistedOptionProvider')]

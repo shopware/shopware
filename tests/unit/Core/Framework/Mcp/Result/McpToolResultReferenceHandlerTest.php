@@ -7,6 +7,7 @@ use Mcp\Capability\Registry\ElementReference;
 use Mcp\Capability\Registry\PromptReference;
 use Mcp\Capability\Registry\ReferenceHandlerInterface;
 use Mcp\Capability\Registry\ToolReference;
+use Mcp\Exception\ToolCallException;
 use Mcp\Schema\Enum\ProtocolVersion;
 use Mcp\Schema\Prompt;
 use Mcp\Schema\Request\CallToolRequest;
@@ -18,14 +19,18 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Feature\Triggerer;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultPointer;
@@ -36,10 +41,13 @@ use Shopware\Core\Framework\Mcp\Telemetry\McpToolCallRecorder;
 use Shopware\Core\Framework\Mcp\ToolResultCacheStorage;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Util\Json;
+use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * @internal
@@ -102,6 +110,53 @@ class McpToolResultReferenceHandlerTest extends TestCase
 
         static::assertInstanceOf(CallToolResult::class, $result);
         static::assertTrue($result->isError);
+    }
+
+    public function testAnExceptionOfAToolBecomesACodedFailure(): void
+    {
+        $violation = new ConstraintViolation('Invalid.', 'Invalid.', [], null, '/3/price/0/gross', null);
+        $exception = (new WriteException())->add(new WriteConstraintViolationException(new ConstraintViolationList([$violation])));
+
+        $result = $this->handler($exception)->handle($this->classToolReference(), []);
+
+        static::assertInstanceOf(CallToolResult::class, $result);
+        static::assertTrue($result->isError);
+        static::assertSame([
+            'error' => [
+                'code' => McpToolError::VALIDATION_FAILED,
+                'message' => 'record 3, /price/0/gross: Invalid.',
+                'pointer' => '/price/0/gross',
+                'recordIndex' => 3,
+            ],
+        ], $result->structuredContent);
+    }
+
+    public function testAnUnexpectedExceptionDoesNotLeakItsMessage(): void
+    {
+        $result = $this->handler(new \RuntimeException('SQLSTATE[HY000]: table secret_table'))->handle($this->classToolReference(), []);
+
+        static::assertInstanceOf(CallToolResult::class, $result);
+        static::assertTrue($result->isError);
+        static::assertSame(McpToolError::INTERNAL_ERROR, $result->structuredContent['error']['code'] ?? null);
+        static::assertStringNotContainsString('secret_table', Json::encode($result));
+    }
+
+    public function testTheLogOfAnUnexpectedExceptionNamesTheTool(): void
+    {
+        $exception = new \RuntimeException('Broken');
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), ['name' => 't', 'exception' => $exception]);
+
+        $this->handler($exception, logger: $logger)->handle($this->classToolReference(), []);
+    }
+
+    public function testTheExceptionsOfTheMcpSdkAreNotChanged(): void
+    {
+        $exception = new ToolCallException('Tell the model this.');
+
+        $this->expectExceptionObject($exception);
+
+        $this->handler($exception)->handle($this->classToolReference(), []);
     }
 
     public function testPassesOtherToolResultsThrough(): void
@@ -328,14 +383,25 @@ class McpToolResultReferenceHandlerTest extends TestCase
         mixed $innerResult,
         ?ToolResultCacheStorage $storage = null,
         RequestStack $requestStack = new RequestStack(),
+        LoggerInterface $logger = new NullLogger(),
         McpToolCallRecorder $recorder = new McpToolCallRecorder(),
     ): McpToolResultReferenceHandler {
         $inner = static::createStub(ReferenceHandlerInterface::class);
-        $inner->method('handle')->willReturn($innerResult);
+        if ($innerResult instanceof \Throwable) {
+            $inner->method('handle')->willThrowException($innerResult);
+        } else {
+            $inner->method('handle')->willReturn($innerResult);
+        }
 
         $renderer = new McpToolResultRenderer(new MockClock(), $storage ?? static::createStub(ToolResultCacheStorage::class), $requestStack, new NullLogger());
 
-        return new McpToolResultReferenceHandler($inner, $renderer, new McpToolResultParser(), $recorder);
+        return new McpToolResultReferenceHandler(
+            $inner,
+            $renderer,
+            new McpToolResultParser(),
+            new McpToolErrorMapper($logger, static::createStub(DefinitionInstanceRegistry::class)),
+            $recorder,
+        );
     }
 
     /**

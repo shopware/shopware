@@ -6,10 +6,12 @@ namespace Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
 use Shopware\Core\Content\Media\MediaDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
@@ -296,6 +298,88 @@ class EntityReaderTest extends TestCase
         static::assertNotNull($translatedFields);
         static::assertCount(1, $translatedFields);
         static::assertSame('Parent: Deutscher Name', $translatedFields['name']);
+    }
+
+    #[TestWith([false], 'associations loaded without pagination')]
+    #[TestWith([true], 'associations loaded with pagination')]
+    public function testPartialReadOfVariantLoadsInheritedToManyAssociations(bool $restrictAssociations): void
+    {
+        $ids = new IdsCollection();
+        $product = (new ProductBuilder($ids, 'parent'))
+            ->price(100)
+            ->prices('rule-a', 90, start: 1, end: 9)
+            ->prices('rule-a', 80, start: 10)
+            ->category('category-a')
+            ->variant((new ProductBuilder($ids, 'variant'))->build())
+            ->build();
+
+        static::getContainer()->get('product.repository')->create([$product], Context::createDefaultContext());
+
+        $context = Context::createDefaultContext();
+        $context->setConsiderInheritance(true);
+
+        $criteria = new Criteria([$ids->get('variant')]);
+        $criteria->addFields(['productNumber', 'prices.quantityStart', 'categories.name']);
+        if ($restrictAssociations) {
+            $criteria->getAssociation('prices')->setLimit(5)->addSorting(new FieldSorting('quantityStart'));
+            $criteria->getAssociation('categories')->setLimit(5)->addSorting(new FieldSorting('name'));
+        }
+
+        $variant = $this->entityReader->read(static::getContainer()->get(ProductDefinition::class), $criteria, $context)
+            ->get($ids->get('variant'));
+
+        static::assertNotNull($variant);
+
+        $prices = $variant->get('prices');
+        static::assertInstanceOf(EntityCollection::class, $prices);
+        static::assertEqualsCanonicalizing([1, 10], array_values($prices->map(static fn (Entity $price) => $price->get('quantityStart'))));
+
+        $categories = $variant->get('categories');
+        static::assertInstanceOf(EntityCollection::class, $categories);
+        static::assertSame([$ids->get('category-a')], array_values($categories->getIds()));
+    }
+
+    #[TestWith([false], 'associations loaded without pagination')]
+    #[TestWith([true], 'associations loaded with pagination')]
+    public function testPartialReadOverToOneAssociationLoadsInheritedToManyAssociationsOfVariant(bool $restrictAssociations): void
+    {
+        $ids = new IdsCollection();
+        $product = (new ProductBuilder($ids, 'parent'))
+            ->price(100)
+            ->prices('rule-a', 90, start: 1, end: 9)
+            ->prices('rule-a', 80, start: 10)
+            ->category('category-a')
+            ->variant((new ProductBuilder($ids, 'variant'))->crossSelling('cross-selling', 'stream')->build())
+            ->build();
+
+        static::getContainer()->get('product.repository')->create([$product], Context::createDefaultContext());
+
+        $context = Context::createDefaultContext();
+        $context->setConsiderInheritance(true);
+
+        $criteria = new Criteria([$ids->get('cross-selling')]);
+        $criteria->addFields(['name', 'product.prices.quantityStart', 'product.categories.name']);
+        if ($restrictAssociations) {
+            $criteria->getAssociation('product.prices')->setLimit(5)->addSorting(new FieldSorting('quantityStart'));
+            $criteria->getAssociation('product.categories')->setLimit(5)->addSorting(new FieldSorting('name'));
+        }
+
+        $crossSelling = $this->entityReader->read(static::getContainer()->get(ProductCrossSellingDefinition::class), $criteria, $context)
+            ->get($ids->get('cross-selling'));
+
+        static::assertNotNull($crossSelling);
+
+        $variant = $crossSelling->get('product');
+        static::assertInstanceOf(Entity::class, $variant);
+        static::assertSame($ids->get('variant'), $variant->getUniqueIdentifier());
+
+        $prices = $variant->get('prices');
+        static::assertInstanceOf(EntityCollection::class, $prices);
+        static::assertEqualsCanonicalizing([1, 10], array_values($prices->map(static fn (Entity $price) => $price->get('quantityStart'))));
+
+        $categories = $variant->get('categories');
+        static::assertInstanceOf(EntityCollection::class, $categories);
+        static::assertSame([$ids->get('category-a')], array_values($categories->getIds()));
     }
 
     public function testAssociationWithOrderBy(): void

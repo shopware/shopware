@@ -12,6 +12,7 @@ use Shopware\Core\Checkout\Customer\SalesChannel\AbstractChangeEmailRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\AbstractDeleteCustomerRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\ChangePasswordRoute;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
@@ -156,6 +157,15 @@ class AccountProfileControllerTest extends TestCase
         static::assertTrue($this->controller->recorder()->forwardToRouteAttributes['passwordFormViolation']);
         static::assertInstanceOf(ConstraintViolationException::class, $this->controller->recorder()->forwardToRouteAttributes['formViolations']);
         static::assertSame(['account.passwordChangeNoSuccess'], $this->controller->recorder()->flashBag[StorefrontController::DANGER]);
+    }
+
+    public function testThrottledPasswordCheckShowsRetryMessage(): void
+    {
+        $this->changePasswordRoute->method('change')->willThrowException(new RateLimitExceededException(time() + 60));
+        $this->controller->savePassword($this->passwordDataBag(), static::createStub(SalesChannelContext::class), new CustomerEntity(), new Request());
+
+        static::assertSame(['error.rateLimitExceeded'], $this->controller->recorder()->flashBag[StorefrontController::INFO]);
+        static::assertArrayHasKey('frontend.account.profile.page', $this->controller->recorder()->redirected);
     }
 
     public function testSavePasswordWithDefaultRedirect(): void

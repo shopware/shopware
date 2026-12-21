@@ -96,16 +96,12 @@ class NewsletterControllerTest extends TestCase
         /** @var NewsletterRecipientEntity $recipientEntry */
         $recipientEntry = $repo->search($criteria, Context::createDefaultContext())->first();
 
-        $browser->request(
-            'GET',
-            '/newsletter-subscribe?em=' . Hasher::hash('nltest@example.com', 'sha1') . '&hash=' . $recipientEntry->getHash()
-        );
+        $confirmationUrl = '/newsletter-subscribe?em=' . Hasher::hash('nltest@example.com', 'sha1') . '&hash=' . $recipientEntry->getHash();
+        $browser->request('GET', $confirmationUrl);
 
         $response = $browser->getResponse();
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
-
-        static::assertSame(200, $response->getStatusCode());
 
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('email', 'nltest@example.com'));
@@ -114,6 +110,13 @@ class NewsletterControllerTest extends TestCase
 
         static::assertEquals('optIn', (string) $recipientEntry->getStatus());
         $this->validateRecipientData($recipientEntry);
+
+        $crawler = $browser->request('GET', $confirmationUrl);
+        static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode());
+        static::assertSame(
+            static::getContainer()->get('translator')->trans('newsletter.subscriptionCompleted'),
+            $crawler->filter('.alert-success .alert-content-container')->text('')
+        );
     }
 
     private function login(): KernelBrowser

@@ -5,7 +5,7 @@
 API report of component `sw-agentic-commerce-tracking-config` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-agentic-commerce-tracking-config  public  js
+component sw-agentic-commerce-tracking-config  public  js  [deprecated tag:v6.8.0]
   registered src/module/sw-sales-channel/index.js
   source src/module/sw-sales-channel/component/sw-agentic-commerce-tracking-config/index.js
   template src/module/sw-sales-channel/component/sw-agentic-commerce-tracking-config/sw-agentic-commerce-tracking-config.html.twig

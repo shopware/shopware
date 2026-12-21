@@ -1739,9 +1739,6 @@
     }
   },
   "src/app/component/rule/condition-type/sw-condition-time-range/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }
@@ -8747,6 +8744,11 @@
       "count": 1
     }
   },
+  "src/module/sw-order/component/sw-order-select-document-type-modal/sw-order-select-document-type-modal.html.twig": {
+    "sw-deprecation-rules/no-sw-radio-field-usage": {
+      "count": 1
+    }
+  },
   "src/module/sw-order/component/sw-order-select-document-type-modal/sw-order-select-document-type-modal.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 2
@@ -8798,9 +8800,6 @@
     }
   },
   "src/module/sw-order/component/sw-order-state-history-card/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }
@@ -11386,7 +11385,7 @@
   },
   "src/module/sw-settings-mailer/page/sw-settings-mailer/sw-settings-mailer.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 30
+      "count": 28
     }
   },
   "src/module/sw-settings-measurement/acl/index.js": {

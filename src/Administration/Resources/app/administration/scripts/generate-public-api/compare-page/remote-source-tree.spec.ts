@@ -35,7 +35,7 @@ describe('the break check on commits of a remote', () => {
             options,
         );
 
-        return explainSourceTrees(base, head, blockMoved.majorFlags).map(summaryOf);
+        return explainSourceTrees(base, head, blockMoved.options).map(summaryOf);
     }
 
     function remoteOf(github = fixtureGitHub(blockMoved)) {

@@ -13,6 +13,8 @@ on:
       - ".github/zizmor.yml"
       - ".github/bin/lint-actions.bash"
       - ".github/bin/js/**"
+      - ".github/domains.json"
+      - ".agents/skills/sw-triage/references/DOMAINS.md"
       # read by issue-labeler-config.test.ts
       - ".github/labeler.yml"
       - ".github/ISSUE_TEMPLATE/**"

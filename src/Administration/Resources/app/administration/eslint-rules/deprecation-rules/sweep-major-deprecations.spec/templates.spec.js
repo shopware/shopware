@@ -161,6 +161,49 @@ ${marker}
             [{ messageId: 'undetermined' }],
         ),
         swept(
+            'a v-if chain that goes on behind a Twig tag stays',
+            `${marker}
+<sw-tabs v-if="!feature.isActive('v6.8.0.0')" />
+{% endblock %}
+{% block sw_example_new %}
+<mt-tabs v-else />`,
+            null,
+            [{ messageId: 'tangled' }],
+        ),
+        swept(
+            'a chain whose links hold Twig blocks inside them',
+            `${marker}
+<sw-tabs v-if="!feature.isActive('v6.8.0.0')" />
+<template v-else-if="isOpen">
+    {% block sw_example_open %}
+    <mt-tabs />
+    {% endblock %}
+</template>
+<span v-else>closed</span>`,
+            `<template v-if="isOpen">
+    {% block sw_example_open %}
+    <mt-tabs />
+    {% endblock %}
+</template>
+<span v-else>closed</span>`,
+        ),
+        swept(
+            'a v-show of the old element that starts a v-if chain stays',
+            `${marker}
+<div v-if="isOpen" v-show="!feature.isActive('v6.8.0.0')">old</div>
+<div v-else>closed</div>`,
+            null,
+            [{ messageId: 'tangled' }],
+        ),
+        swept(
+            'an element marker that removes the start of a v-if chain stays',
+            `{# @deprecated tag:v6.8.0 - Remove \`<sw-old-banner>\`. #}
+<sw-old-banner v-if="isOpen" />
+<div v-else>closed</div>`,
+            null,
+            [{ messageId: 'tangled' }],
+        ),
+        swept(
             'a flag bound to a prop stays',
             '<sw-button :disabled="!feature.isActive(\'v6.8.0.0\')" />',
             null,

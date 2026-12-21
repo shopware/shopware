@@ -66,6 +66,9 @@ const BINDING_DIRECTIVES = new Set([
 /** Template text of only whitespace and comments, which may stand between the links of a `v-if` chain. */
 const BLANK_TEMPLATE_TEXT = new RegExp(`^(?:\\s|${TEMPLATE_COMMENT.source})*$`);
 
+/** A Twig tag, like `{% endblock %}`, which the Vue parser of a Twig template leaves out of the element tree. */
+const TWIG_TAG = /\{%(?:[^%]|%(?!\}))*%\}/;
+
 /**
  * The wordings of an element marker that tell the sweep to remove what it names, with the names in group 1:
  * ``Remove `:rule-filter`.`` and ``The `agentic-commerce-export-config` binding will be removed.``
@@ -214,6 +217,34 @@ function chainAfter(element) {
     }
 
     return links;
+}
+
+/**
+ * Whether a Twig tag stands between two links of the `v-if` chain of `element`, like a `v-else` in the next
+ * `{% block %}`. An extension that overrides that block keeps its own copy of the link, so the sweep leaves such a
+ * chain.
+ */
+function chainCrossesTwig(text, element) {
+    const chain = [
+        element,
+        ...chainAfter(element),
+    ];
+
+    return chain.slice(1).some((link, index) => {
+        const between = text.slice(chain[index].range[1], link.range[0]).replace(TEMPLATE_COMMENT, ' ');
+
+        return TWIG_TAG.test(between);
+    });
+}
+
+/**
+ * Whether later links of a `v-if` chain follow `element`, its `v-if` or a `v-else-if`, so removing it would hand its
+ * place in the chain to the next link.
+ */
+function hasLaterLinks(element) {
+    const holdsChain = directiveOf(element, 'if') || directiveOf(element, 'else-if');
+
+    return Boolean(holdsChain) && chainAfter(element).length > 0;
 }
 
 /**
@@ -552,7 +583,7 @@ module.exports = {
 
         /**
          * The fixes that keep the side of a template branch that runs in the major: of a `v-if`, a `v-show`, or a
-         * ternary in a binding.
+         * ternary in a binding. `null` when the edit would break the `v-if` chain of the element.
          */
         function templateBranchFixes(condition, value) {
             if (condition.parent.type === 'ConditionalExpression') {
@@ -566,14 +597,14 @@ module.exports = {
             const element = attribute.parent.parent;
 
             if (attribute.key.name.name !== 'show') {
-                return vIfFixes(element, attribute, value);
+                return chainCrossesTwig(text, element) ? null : vIfFixes(element, attribute, value);
             }
 
             if (value) {
                 return [removeAttribute(attribute)];
             }
 
-            return [removeElement(element)];
+            return hasLaterLinks(element) ? null : [removeElement(element)];
         }
 
         /**
@@ -582,6 +613,13 @@ module.exports = {
         function planTemplateBranch(condition, value, data) {
             const fixes = templateBranchFixes(condition, value);
             const anchor = templateMarkerAnchor(condition);
+
+            if (!fixes) {
+                plan(templatePlans, { node: condition, messageId: 'tangled' });
+
+                return;
+            }
+
             const markers = anchor.type === 'VElement' ? templateMarkerRanges(anchor) : [];
 
             plan(templatePlans, { node: condition, messageId: 'branch', data }, withoutMarkers(fixes, markers));
@@ -803,17 +841,25 @@ module.exports = {
                     end: sourceCode.getLocFromIndex(comment.end),
                 };
 
+                const removesElement = resolved.some((name) => name.removesElement);
+                const range = [comment.start, comment.end];
+
                 if (unresolved) {
-                    templatePlans.push({
-                        range: [comment.start, comment.end],
-                        report: { loc, messageId: 'unresolvedMarker', data: { name: unresolved.name } },
-                    });
+                    const data = { name: unresolved.name };
+
+                    templatePlans.push({ range, report: { loc, messageId: 'unresolvedMarker', data } });
+
+                    return;
+                }
+
+                if (removesElement && hasLaterLinks(element)) {
+                    templatePlans.push({ range, report: { loc, messageId: 'tangled' } });
 
                     return;
                 }
 
                 const report = { loc, messageId: 'binding', data: { name: names.join('`, `'), version } };
-                const fixes = resolved.some(({ removesElement }) => removesElement)
+                const fixes = removesElement
                     ? [removeElement(element)]
                     : [
                           { range: removalRange(text, comment.start, comment.end), text: '' },

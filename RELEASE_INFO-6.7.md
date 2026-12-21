@@ -655,6 +655,8 @@ Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; wit
 
 From 6.8, `EntityRepository` no longer has `createLazyGhost()`, `initializeLazyObject()`, `isLazyObjectInitialized()` and `resetLazyObject()`.
 Use the native lazy objects of PHP instead, for example `ReflectionClass::newLazyGhost()`.
+Native lazy objects require PHP 8.4, so extensions that still support PHP 8.2 or 8.3 cannot switch unconditionally until 6.8.
+
 ### Get the debug event dispatcher from `debug.event_dispatcher`
 
 From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatcher` in debug mode.

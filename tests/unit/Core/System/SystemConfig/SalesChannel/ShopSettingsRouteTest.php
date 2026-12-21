@@ -49,6 +49,7 @@ class ShopSettingsRouteTest extends TestCase
                 'core.loginRegistration.showBirthdayField' => true,
                 'core.loginRegistration.birthdayFieldRequired' => true,
                 'core.loginRegistration.showAccountTypeSelection' => true,
+                'core.loginRegistration.nameFieldsRequiredForCompanyAccounts' => false,
                 'core.loginRegistration.showAdditionalAddressField1' => true,
                 'core.loginRegistration.additionalAddressField1Required' => true,
                 'core.loginRegistration.showAdditionalAddressField2' => true,
@@ -78,6 +79,7 @@ class ShopSettingsRouteTest extends TestCase
                 'core.listing.hideCloseoutProductsWhenOutOfStock' => true,
                 'core.listing.showVariantOptionInSearchSuggestionResult' => true,
                 'core.listing.findBestVariant' => true,
+                'core.listing.ignoreMainVariantOnPriceSorting' => true,
                 'core.listing.autoplayVideoInListing' => true,
                 'core.listing.beforeListPriceSnippetKey' => 'listing.beforePrice',
                 'core.listing.afterListPriceSnippetKey' => 'listing.afterPrice',
@@ -119,6 +121,7 @@ class ShopSettingsRouteTest extends TestCase
         static::assertTrue($loginRegistration->showBirthdayField);
         static::assertTrue($loginRegistration->birthdayFieldRequired);
         static::assertTrue($loginRegistration->showAccountTypeSelection);
+        static::assertFalse($loginRegistration->nameFieldsRequiredForCompanyAccounts);
         static::assertTrue($loginRegistration->showAdditionalAddressField1);
         static::assertTrue($loginRegistration->additionalAddressField1Required);
         static::assertTrue($loginRegistration->showAdditionalAddressField2);
@@ -150,6 +153,7 @@ class ShopSettingsRouteTest extends TestCase
         static::assertTrue($listing->hideCloseoutProductsWhenOutOfStock);
         static::assertTrue($listing->showVariantOptionInSearchSuggestionResult);
         static::assertTrue($listing->findBestVariant);
+        static::assertTrue($listing->ignoreMainVariantOnPriceSorting);
         static::assertTrue($listing->autoplayVideoInListing);
         static::assertSame('listing.beforePrice', $listing->beforeListPriceSnippetKey);
         static::assertSame('listing.afterPrice', $listing->afterListPriceSnippetKey);
@@ -176,6 +180,8 @@ class ShopSettingsRouteTest extends TestCase
         static::assertSame(0, $settings->loginRegistration->passwordMinLength);
         static::assertFalse($settings->loginRegistration->showSalutation);
         static::assertSame('', $settings->loginRegistration->addressInputFieldArrangement);
+        static::assertFalse($settings->loginRegistration->showAccountTypeSelection);
+        static::assertTrue($settings->loginRegistration->nameFieldsRequiredForCompanyAccounts);
 
         static::assertSame(0, $settings->cart->maxQuantity);
         static::assertFalse($settings->cart->wishlistEnabled);

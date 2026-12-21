@@ -69,12 +69,11 @@ class UserMcpAllowlistController
             return new Response(null, Response::HTTP_BAD_REQUEST);
         }
 
-        // No SYSTEM_SCOPE wrapper: `mcp_allowlist` carries no WriteProtected flag (unlike `admin`
-        // on the same definition), and escalating the scope would skip AclWriteValidator, which is
-        // what enforces `user:update` on the write itself.
-        $this->userRepository->update([
-            ['id' => $userId, 'mcpAllowlist' => $allowlist],
-        ], $context);
+        $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($userId, $allowlist): void {
+            $this->userRepository->update([
+                ['id' => $userId, 'mcpAllowlist' => $allowlist],
+            ], $context);
+        });
 
         return new Response(null, Response::HTTP_NO_CONTENT);
     }

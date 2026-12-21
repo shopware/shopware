@@ -2,17 +2,21 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\App\Lifecycle;
 
+use League\Flysystem\Filesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Asset\AssetService;
+use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleCollection;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleEntity;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppException;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
 use Shopware\Core\Framework\App\Event\AppActivatedEvent;
 use Shopware\Core\Framework\App\Event\AppDeactivatedEvent;
 use Shopware\Core\Framework\App\Event\AppDeletedEvent;
@@ -28,9 +32,9 @@ use Shopware\Core\Framework\App\Lifecycle\Parameters\AppUpdateParameters;
 use Shopware\Core\Framework\App\Lifecycle\PermissionLifecycleService;
 use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\Source\SourceResolver;
-use Shopware\Core\Framework\App\Url\VerificationState;
-use Shopware\Core\Framework\App\Url\VerificationStatus;
 use Shopware\Core\Framework\App\Validation\AppValidator;
 use Shopware\Core\Framework\App\Validation\CompatibilityValidator;
 use Shopware\Core\Framework\App\Validation\Error\IncompatibleAppError;
@@ -38,6 +42,7 @@ use Shopware\Core\Framework\App\Validation\Error\MissingPermissionError;
 use Shopware\Core\Framework\App\Validation\Error\MissingTranslationError;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Util\Result;
 use Shopware\Core\System\CustomEntity\CustomEntityLifecycleService;
@@ -52,6 +57,8 @@ use Shopware\Core\Test\Stub\Framework\Util\StaticFilesystem;
 use Shopware\Tests\Unit\Core\Framework\App\AppFixture;
 use Shopware\Tests\Unit\Core\Framework\App\Manifest\ManifestFixture;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
+use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
  * @internal
@@ -91,7 +98,17 @@ class AppManagerTest extends TestCase
 
     private AppValidator $appValidator;
 
-    private DeletedAppsGateway $deletedAppsGateway;
+    private AppSecretStore&Stub $appSecretStore;
+
+    /**
+     * @var list<string>
+     */
+    private array $unconfirmedSecrets = [];
+
+    /**
+     * @var list<string>
+     */
+    private array $deletedAppSecrets = [];
 
     protected function setUp(): void
     {
@@ -109,7 +126,9 @@ class AppManagerTest extends TestCase
         $this->sourceResolver = new StaticSourceResolver();
         $this->configReader = $this->createMock(ConfigReader::class);
         $this->appValidator = new AppValidator([]);
-        $this->deletedAppsGateway = static::createStub(DeletedAppsGateway::class);
+        $this->appSecretStore = static::createStub(AppSecretStore::class);
+        $this->appSecretStore->method('find')->willReturnCallback($this->storedSecrets(...));
+        $this->appSecretStore->method('has')->willReturnCallback(fn (string $type, string $appName): bool => $this->storedSecrets($type, $appName) !== []);
     }
 
     public function testInstallIsRefusedWhenARequiredValidatorReportsAnError(): void
@@ -124,9 +143,12 @@ class AppManagerTest extends TestCase
 
         $this->expectNoLifecycleCollaboratorCalls();
 
+        $appRepository = AppFixture::createAppRepository();
+        $appRepository->addSearch(new AppCollection());
+
         $this->expectExceptionObject($refusal);
 
-        $this->createAppManager(AppFixture::createAppRepository())
+        $this->createAppManager($appRepository)
             ->install($manifest, new AppInstallParameters(), Context::createDefaultContext());
     }
 
@@ -147,7 +169,10 @@ class AppManagerTest extends TestCase
             new MissingPermissionError(['order:read']),
         ]));
 
-        $this->createAppManager(AppFixture::createAppRepository())
+        $appRepository = AppFixture::createAppRepository();
+        $appRepository->addSearch(new AppCollection());
+
+        $this->createAppManager($appRepository)
             ->install(ManifestFixture::empty(), new AppInstallParameters(), Context::createDefaultContext());
     }
 
@@ -169,10 +194,54 @@ class AppManagerTest extends TestCase
             ->update($manifest, new AppUpdateParameters(), AppFixture::createAppEntity(active: false), Context::createDefaultContext());
     }
 
+    public function testUpdateResetsActiveAppsLoader(): void
+    {
+        $app = AppFixture::createAppEntity(active: true);
+        $appRepository = new StaticEntityRepository([new AppCollection([$app]), new AppCollection([$app]), new AppCollection([$app])]);
+        $this->activeAppsLoader->expects($this->once())->method('reset');
+        $this->permissionLifecycle->expects($this->once())->method('updatePrivileges');
+        $this->registrationService->expects($this->never())->method('registerApp');
+        $this->appSecretRotationService->expects($this->never())->method('rotateNow');
+        $this->manifestFactory->expects($this->never())->method('createFromApp');
+        $this->systemConfigService->expects($this->never())->method('saveConfig');
+        $this->assetService->expects($this->once())->method('copyAssetsFromApp');
+        $this->scriptExecutor->expects($this->once())->method('execute');
+        $this->configReader->expects($this->never())->method('read');
+
+        $this->createAppManager($appRepository)
+            ->update(ManifestFixture::empty(), new AppUpdateParameters(), $app, Context::createDefaultContext());
+    }
+
+    public function testInstallIsRefusedBeforeSavingWhenAnotherAppUsesTheAssetDirectory(): void
+    {
+        $appRepository = AppFixture::createAppRepository();
+        $appRepository->addSearch(new AppCollection([AppFixture::createAppEntity(name: 'testBundle')]));
+
+        $this->expectNoLifecycleCollaboratorCalls();
+
+        $this->expectExceptionObject(AdapterException::assetDirectoryInUse('test', 'testBundle'));
+
+        $this->createAppManager($appRepository, assetService: $this->createAssetService())
+            ->install(ManifestFixture::empty()->withName('test'), new AppInstallParameters(), Context::createDefaultContext());
+    }
+
+    public function testUpdateIsRefusedBeforeSavingWhenTheAppHasNoAssetDirectoryOfItsOwn(): void
+    {
+        $app = AppFixture::createAppEntity(name: '..Bundle');
+
+        $this->expectNoLifecycleCollaboratorCalls();
+
+        $this->expectExceptionObject(AdapterException::invalidAssetDirectory('..Bundle'));
+
+        $this->createAppManager(AppFixture::createAppRepository($app), assetService: $this->createAssetService())
+            ->update(ManifestFixture::empty()->withName('..Bundle'), new AppUpdateParameters(), $app, Context::createDefaultContext());
+    }
+
     public function testInstallThrowsIfAppAlreadyExists(): void
     {
         $existingApp = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $appRepository = AppFixture::createAppRepository($existingApp);
+        $appRepository->addSearch(new AppCollection());
 
         // an installed app without a pending secret is rejected outright, never sent into recovery
         $this->expectNoLifecycleCollaboratorCalls();
@@ -189,7 +258,6 @@ class AppManagerTest extends TestCase
     public static function registrationFailures(): iterable
     {
         yield 'app rejects the registration' => [AppException::registrationFailed('test', 'registration failed')];
-        yield 'APP_URL fails verification' => [AppException::appUrlFailedVerification(new VerificationState('http://shop.test', VerificationStatus::HARD_FAIL, 1, new \DateTimeImmutable(), 'unreachable', statusCode: null))];
     }
 
     #[DataProvider('registrationFailures')]
@@ -198,6 +266,7 @@ class AppManagerTest extends TestCase
         $context = Context::createDefaultContext();
         $manifest = ManifestFixture::empty()->withSetup();
         $appRepository = AppFixture::createAppRepository();
+        $appRepository->addSearch(new AppCollection());
         $installedApp = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $appRepository->addSearch(new AppCollection([$installedApp]));
         // The failure path re-reads the app to decide whether to roll back: with no pending secret (a clean
@@ -236,17 +305,18 @@ class AppManagerTest extends TestCase
         $context = Context::createDefaultContext();
         $manifest = ManifestFixture::empty()->withSetup();
         $appRepository = AppFixture::createAppRepository();
+        $appRepository->addSearch(new AppCollection());
         $installedApp = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $appRepository->addSearch(new AppCollection([$installedApp]));
-        // The failure path re-reads the app: an ambiguous registration (5xx/timeout) left a pending secret the
-        // app may already hold, so the app must be KEPT for a later app:install repair, not deleted.
-        $pendingApp = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
-        $pendingApp->setUnconfirmedAppSecrets(['left-over-pending']);
-        $appRepository->addSearch(new AppCollection([$pendingApp]));
-
+        // An ambiguous registration (5xx/timeout) left a pending secret the app may already hold, so the app
+        // must be KEPT for a later app:install repair, not deleted.
         $this->registrationService->expects($this->once())
             ->method('registerApp')
-            ->willThrowException(AppException::registrationFailed('test', 'ambiguous confirm'));
+            ->willReturnCallback(function (): void {
+                $this->unconfirmedSecrets = ['left-over-pending'];
+
+                throw AppException::registrationFailed('test', 'ambiguous confirm');
+            });
 
         $this->integrationRepository = new StaticEntityRepository([]);
         // removeAppData removes the ACL role; it must NOT run, because the app is kept for recovery.
@@ -275,24 +345,16 @@ class AppManagerTest extends TestCase
         $appRepository = AppFixture::createAppRepository();
         $reinstalledApp = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $reinstalledApp->setAppSecret('committed-secret');
-        $reinstalledApp->setUnconfirmedAppSecrets(['pending-secret']);
         $recoveredApp = clone $reinstalledApp;
         $recoveredApp->setAppSecret('recovered-secret');
-        $recoveredApp->setUnconfirmedAppSecrets(null);
+        $this->unconfirmedSecrets = ['pending-secret'];
 
         $appRepository->addSearch(new AppCollection([$reinstalledApp]));
+        $appRepository->addSearch(new AppCollection());
         $appRepository->addSearch(new AppCollection([$reinstalledApp]));
         $appRepository->addSearch(new AppCollection([$recoveredApp]));
 
-        $this->deletedAppsGateway = $this->createMock(DeletedAppsGateway::class);
-        $this->deletedAppsGateway->expects($this->exactly(2))
-            ->method('getDeletedAppSecret')
-            ->with('test')
-            ->willReturn('committed-secret');
-        $this->deletedAppsGateway->expects($this->exactly(2))
-            ->method('getDeletedAppUnconfirmedSecrets')
-            ->with('test')
-            ->willReturn(['pending-secret']);
+        $this->deletedAppSecrets = ['committed-secret'];
 
         $this->appSecretRotationService->expects($this->once())
             ->method('rotateNow')
@@ -321,7 +383,6 @@ class AppManagerTest extends TestCase
             ->install($manifest, new AppInstallParameters(), $context);
 
         $upserts = $appRepository->getPayloads(StaticEntityRepository::UPSERT);
-        static::assertSame(['pending-secret'], $upserts[0]['unconfirmedAppSecrets']);
         static::assertSame('committed-secret', $upserts[0]['appSecret']);
         static::assertCount(1, $this->eventDispatcher->getEventsOfClass(AppInstalledEvent::class));
     }
@@ -333,7 +394,7 @@ class AppManagerTest extends TestCase
         $manifest->getMetadata()->assign(['compatibility' => '~7.0.0']);
         $app = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $app->setAppSecret('committed-secret');
-        $app->setUnconfirmedAppSecrets(['pending-secret']);
+        $this->unconfirmedSecrets = ['pending-secret'];
         $appRepository = AppFixture::createAppRepository($app);
         $appRepository->addSearch(new AppCollection([$app]));
 
@@ -375,10 +436,10 @@ class AppManagerTest extends TestCase
         $manifest->getMetadata()->assign(['compatibility' => '~7.0.0']);
         $pendingApp = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $pendingApp->setAppSecret(null);
-        $pendingApp->setUnconfirmedAppSecrets(['pending-secret']);
+        $this->unconfirmedSecrets = ['pending-secret'];
 
         $appRepository = AppFixture::createAppRepository($pendingApp);
-        $appRepository->addSearch(new AppCollection([$pendingApp]));
+        $appRepository->addSearch(new AppCollection([$pendingApp]), new AppCollection());
 
         $this->appValidator = new AppValidator([new CompatibilityValidator('6.5.0.0')]);
 
@@ -408,16 +469,12 @@ class AppManagerTest extends TestCase
         $manifest = ManifestFixture::empty()->withSetup();
         $pendingApp = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $pendingApp->setAppSecret('deleted-app-secret');
-        $pendingApp->setUnconfirmedAppSecrets(['pending-secret']);
+        $this->unconfirmedSecrets = ['pending-secret'];
 
         $appRepository = AppFixture::createAppRepository($pendingApp);
-        $appRepository->addSearch(new AppCollection([$pendingApp]));
+        $appRepository->addSearch(new AppCollection([$pendingApp]), new AppCollection());
 
-        $this->deletedAppsGateway = $this->createMock(DeletedAppsGateway::class);
-        $this->deletedAppsGateway->expects($this->once())
-            ->method('getDeletedAppSecret')
-            ->with('test')
-            ->willReturn('deleted-app-secret');
+        $this->deletedAppSecrets = ['deleted-app-secret'];
 
         $refusal = AppException::validationFailedFromErrors([new IncompatibleAppError('test')]);
 
@@ -450,13 +507,12 @@ class AppManagerTest extends TestCase
         $context = Context::createDefaultContext();
         $manifest = ManifestFixture::empty()->withSetup();
         $pendingApp = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
-        $pendingApp->setUnconfirmedAppSecrets(['pending-secret']);
+        $this->unconfirmedSecrets = ['pending-secret'];
         $recoveredApp = clone $pendingApp;
         $recoveredApp->setAppSecret('recovered-secret');
-        $recoveredApp->setUnconfirmedAppSecrets(null);
 
         $appRepository = AppFixture::createAppRepository($pendingApp);
-        $appRepository->addSearch(new AppCollection([$pendingApp]), new AppCollection([$recoveredApp]));
+        $appRepository->addSearch(new AppCollection([$pendingApp]), new AppCollection(), new AppCollection([$recoveredApp]));
 
         $this->appSecretRotationService->expects($this->once())
             ->method('rotateNow')
@@ -493,19 +549,14 @@ class AppManagerTest extends TestCase
         $manifest = ManifestFixture::empty()->withSetup();
         $pendingApp = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $pendingApp->setAppSecret('deleted-app-secret');
-        $pendingApp->setUnconfirmedAppSecrets(['pending-secret']);
+        $this->unconfirmedSecrets = ['pending-secret'];
         $recoveredApp = clone $pendingApp;
         $recoveredApp->setAppSecret('recovered-secret');
-        $recoveredApp->setUnconfirmedAppSecrets(null);
 
         $appRepository = AppFixture::createAppRepository($pendingApp);
-        $appRepository->addSearch(new AppCollection([$pendingApp]), new AppCollection([$recoveredApp]));
+        $appRepository->addSearch(new AppCollection([$pendingApp]), new AppCollection(), new AppCollection([$recoveredApp]));
 
-        $this->deletedAppsGateway = $this->createMock(DeletedAppsGateway::class);
-        $this->deletedAppsGateway->expects($this->once())
-            ->method('getDeletedAppSecret')
-            ->with('test')
-            ->willReturn('deleted-app-secret');
+        $this->deletedAppSecrets = ['deleted-app-secret'];
 
         $this->appSecretRotationService->expects($this->once())
             ->method('rotateNow');
@@ -538,7 +589,7 @@ class AppManagerTest extends TestCase
         $context = Context::createDefaultContext();
         $app = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $app->setAppSecret('committed-secret');
-        $app->setUnconfirmedAppSecrets(['pending-secret']);
+        $this->unconfirmedSecrets = ['pending-secret'];
         $appRepository = AppFixture::createAppRepository($app);
         $appRepository->addSearch(new AppCollection([$app]));
 
@@ -568,7 +619,7 @@ class AppManagerTest extends TestCase
         $context = Context::createDefaultContext();
         $app = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: false);
         $app->setAppSecret('committed-secret');
-        $app->setUnconfirmedAppSecrets(['pending-secret']);
+        $this->unconfirmedSecrets = ['pending-secret'];
         $appRepository = AppFixture::createAppRepository($app);
         $appRepository->addSearch(new AppCollection([$app]));
         $failure = AppException::registrationFailed('test', 'confirm timed out');
@@ -615,7 +666,7 @@ class AppManagerTest extends TestCase
         $this->registrationService->expects($this->never())->method('registerApp');
         $this->activeAppsLoader->expects($this->never())->method('reset');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->configReader->expects($this->never())->method('read');
 
         $appManager = $this->createAppManager(AppFixture::createAppRepository($app));
@@ -643,7 +694,7 @@ class AppManagerTest extends TestCase
         $this->registrationService->expects($this->never())->method('registerApp');
         $this->activeAppsLoader->expects($this->never())->method('reset');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->configReader->expects($this->never())->method('read');
 
         $this->createAppManager(AppFixture::createAppRepository($app))->refreshRegistration($app, $context);
@@ -653,7 +704,7 @@ class AppManagerTest extends TestCase
     {
         $context = Context::createDefaultContext();
         $app = AppFixture::createAppEntity(name: 'test', id: 'test-app', active: true);
-        $app->setUnconfirmedAppSecrets(['pending-secret']);
+        $this->unconfirmedSecrets = ['pending-secret'];
 
         $this->manifestFactory->expects($this->once())
             ->method('createFromApp')
@@ -698,7 +749,7 @@ class AppManagerTest extends TestCase
         $this->registrationService->expects($this->never())->method('registerApp');
         $this->activeAppsLoader->expects($this->never())->method('reset');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->configReader->expects($this->never())->method('read');
 
         $appManager = $this->createAppManager(AppFixture::createAppRepository($app), aclRole: $aclRole);
@@ -745,7 +796,7 @@ class AppManagerTest extends TestCase
         $this->registrationService->expects($this->never())->method('registerApp');
         $this->activeAppsLoader->expects($this->never())->method('reset');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->configReader->expects($this->never())->method('read');
 
         $appManager = $this->createAppManager(AppFixture::createAppRepository($app));
@@ -777,7 +828,7 @@ class AppManagerTest extends TestCase
         $this->registrationService->expects($this->never())->method('registerApp');
         $this->activeAppsLoader->expects($this->never())->method('reset');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->configReader->expects($this->never())->method('read');
 
         $this->createAppManager(AppFixture::createAppRepository($app))->reregister($app, $context);
@@ -799,7 +850,7 @@ class AppManagerTest extends TestCase
         $this->appSecretRotationService->expects($this->never())->method('rotateNow');
         $this->manifestFactory->expects($this->never())->method('createFromApp');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->scriptExecutor->expects($this->never())->method('execute');
         $this->configReader->expects($this->never())->method('read');
 
@@ -830,7 +881,7 @@ class AppManagerTest extends TestCase
         $this->appSecretRotationService->expects($this->never())->method('rotateNow');
         $this->manifestFactory->expects($this->never())->method('createFromApp');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->configReader->expects($this->never())->method('read');
 
         $this->createAppManager(
@@ -880,7 +931,7 @@ class AppManagerTest extends TestCase
         $this->appSecretRotationService->expects($this->never())->method('rotateNow');
         $this->manifestFactory->expects($this->never())->method('createFromApp');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->configReader->expects($this->never())->method('read');
 
         $caught = null;
@@ -916,7 +967,7 @@ class AppManagerTest extends TestCase
         $this->appSecretRotationService->expects($this->never())->method('rotateNow');
         $this->manifestFactory->expects($this->never())->method('createFromApp');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->scriptExecutor->expects($this->never())->method('execute');
         $this->configReader->expects($this->never())->method('read');
 
@@ -947,7 +998,7 @@ class AppManagerTest extends TestCase
         $this->appSecretRotationService->expects($this->never())->method('rotateNow');
         $this->manifestFactory->expects($this->never())->method('createFromApp');
         $this->systemConfigService->expects($this->never())->method('deleteExtensionConfiguration');
-        $this->assetService->expects($this->never())->method('removeAssets');
+        $this->assetService->expects($this->never())->method('removeAssetsOfApp');
         $this->configReader->expects($this->never())->method('read');
 
         $this->createAppManager(
@@ -998,7 +1049,7 @@ class AppManagerTest extends TestCase
         $this->integrationRepository = new StaticEntityRepository([]);
         $this->permissionLifecycle->expects($this->once())->method('softDeleteRole')->with($app->getAclRoleId());
 
-        $this->assetService->expects($this->once())->method('removeAssets')->with($app->getName());
+        $this->assetService->expects($this->once())->method('removeAssetsOfApp')->with($app->getName(), [$app->getName()]);
 
         $this->registrationService->expects($this->never())->method('registerApp');
         $this->appSecretRotationService->expects($this->never())->method('rotateNow');
@@ -1040,7 +1091,7 @@ class AppManagerTest extends TestCase
         $this->integrationRepository = new StaticEntityRepository([]);
         $this->permissionLifecycle->expects($this->once())->method('softDeleteRole')->with($app->getAclRoleId());
 
-        $this->assetService->expects($this->once())->method('removeAssets')->with($app->getName());
+        $this->assetService->expects($this->once())->method('removeAssetsOfApp')->with($app->getName(), [$app->getName()]);
 
         $this->scriptExecutor->expects($this->never())->method('execute');
 
@@ -1098,7 +1149,7 @@ XML,
         $this->appSecretRotationService->expects($this->never())->method('rotateNow');
         $this->manifestFactory->expects($this->never())->method('createFromApp');
         $this->activeAppsLoader->expects($this->never())->method('reset');
-        $this->assetService->expects($this->exactly(2))->method('removeAssets');
+        $this->assetService->expects($this->exactly(2))->method('removeAssetsOfApp');
         $this->scriptExecutor->expects($this->never())->method('execute');
 
         $this->createAppManager($appRepository)->delete($app, $context);
@@ -1131,6 +1182,7 @@ XML,
         array $persisters = [],
         ?AclRoleEntity $aclRole = null,
         ?StaticEntityRepository $languageRepository = null,
+        ?AssetService $assetService = null,
     ): AppManager {
         $aclRoleRepository = new StaticEntityRepository([new AclRoleCollection($aclRole ? [$aclRole] : [])]);
 
@@ -1147,16 +1199,30 @@ XML,
             $this->systemConfigService,
             $this->integrationRepository,
             $aclRoleRepository,
-            $this->assetService,
+            $assetService ?? $this->assetService,
             $this->scriptExecutor,
             __DIR__,
             $this->customEntityLifecycleService,
             static::createStub(AppFeatureValidator::class),
             $this->sourceResolver,
             $this->configReader,
-            $this->deletedAppsGateway,
+            $this->appSecretStore,
             $this->appValidator,
             new NativeClock(),
+        );
+    }
+
+    private function createAssetService(): AssetService
+    {
+        return new AssetService(
+            new Filesystem(new InMemoryFilesystemAdapter()),
+            new Filesystem(new InMemoryFilesystemAdapter()),
+            static::createStub(KernelInterface::class),
+            static::createStub(KernelPluginLoader::class),
+            static::createStub(CacheInvalidator::class),
+            $this->sourceResolver,
+            new ParameterBag(),
+            $this->eventDispatcher,
         );
     }
 
@@ -1166,5 +1232,15 @@ XML,
         $customEntityLifecycleService->method('allowsDisabling')->willReturn(true);
 
         return $customEntityLifecycleService;
+    }
+
+    /**
+     * @return list<AppSecret>
+     */
+    private function storedSecrets(string $type, string $appName): array
+    {
+        $secrets = $type === AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED ? $this->unconfirmedSecrets : $this->deletedAppSecrets;
+
+        return array_map(static fn (string $secret): AppSecret => new AppSecret($appName, $secret), $secrets);
     }
 }

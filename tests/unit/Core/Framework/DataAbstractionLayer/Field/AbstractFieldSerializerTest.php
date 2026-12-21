@@ -91,6 +91,9 @@ class TestFieldSerializer extends AbstractFieldSerializer
         return $value;
     }
 
+    /**
+     * @return list<NotBlank>
+     */
     protected function getConstraints(Field $field): array
     {
         ++$this->getConstraintsCallCounter;

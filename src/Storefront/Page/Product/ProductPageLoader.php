@@ -165,7 +165,7 @@ class ProductPageLoader
     {
         $metaInformation = $page->getMetaInformation();
 
-        if (!$metaInformation) {
+        if ($metaInformation === null) {
             return;
         }
 
@@ -174,6 +174,9 @@ class ProductPageLoader
         $metaInformation->setMetaDescription((string) $metaDescription);
 
         $metaInformation->setMetaKeywords((string) $page->getProduct()->getTranslation('keywords'));
+
+        $canonical = $this->seoUrlReplacer->generate(ProductPageSeoUrlRoute::ROUTE_NAME, ['productId' => $page->getProduct()->getCanonicalProductId() ?? $page->getProduct()->getId()]);
+        $metaInformation->setCanonical($canonical);
 
         if ((string) $page->getProduct()->getTranslation('metaTitle') !== '') {
             $metaInformation->setMetaTitle((string) $page->getProduct()->getTranslation('metaTitle'));
@@ -190,9 +193,6 @@ class ProductPageLoader
         $metaTitleParts[] = $page->getProduct()->getProductNumber();
 
         $metaInformation->setMetaTitle(implode(' | ', $metaTitleParts));
-
-        $canonical = $this->seoUrlReplacer->generate(ProductPageSeoUrlRoute::ROUTE_NAME, ['productId' => $page->getProduct()->getCanonicalProductId() ?? $page->getProduct()->getId()]);
-        $metaInformation->setCanonical($canonical);
     }
 
     /**

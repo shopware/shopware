@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Promotion\DataAbstractionLayer;
 
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Framework\Context;
@@ -26,13 +27,12 @@ class PromotionValidatorTest extends TestCase
         $this->ids = new IdsCollection();
     }
 
+    #[DoesNotPerformAssertions]
     public function testAnUnusedPromotionCanBeDeleted(): void
     {
         $this->createPromotion(orderCount: 0);
 
         static::getContainer()->get('promotion.repository')->delete([['id' => $this->ids->get('promotion')]], Context::createDefaultContext());
-
-        $this->expectNotToPerformAssertions();
     }
 
     public function testAPromotionUsedInAnOrderCannotBeDeleted(): void
@@ -44,13 +44,12 @@ class PromotionValidatorTest extends TestCase
         static::getContainer()->get('promotion.repository')->delete([['id' => $this->ids->get('promotion')]], Context::createDefaultContext());
     }
 
+    #[DoesNotPerformAssertions]
     public function testAPromotionUsedInAnOrderCanBeUpdated(): void
     {
         $this->createPromotion(orderCount: 1);
 
         static::getContainer()->get('promotion.repository')->update([['id' => $this->ids->get('promotion'), 'active' => false]], Context::createDefaultContext());
-
-        $this->expectNotToPerformAssertions();
     }
 
     private function createPromotion(int $orderCount): void

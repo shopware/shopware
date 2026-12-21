@@ -1,6 +1,8 @@
 import template from './sw-category-entry-point-modal.html.twig';
 import './sw-category-entry-point-modal.scss';
 
+const { CMS } = Shopware.Constants;
+
 /**
  * @sw-package discovery
  */
@@ -25,7 +27,7 @@ export default {
             salesChannelOptions: [],
             selectedSalesChannelId: '',
             showLayoutSelectionModal: false,
-            pageTypes: ['page', 'landingpage', 'product_list'],
+            pageTypes: [CMS.PAGE_TYPES.SHOP, CMS.PAGE_TYPES.LANDING, CMS.PAGE_TYPES.LISTING],
             nextRoute: null,
             isDisplayingLeavePageWarning: false,
         };
@@ -43,6 +45,12 @@ export default {
 
     methods: {
         createdComponent() {
+            // Export channels have no home page
+            const unsupportedTypeIds = [
+                Shopware.Defaults.productComparisonTypeId,
+                Shopware.Defaults.agenticCommerceTypeId,
+            ];
+
             this.salesChannelCollection.forEach((salesChannel) => {
                 this.temporaryCollection.push({
                     id: salesChannel.id,
@@ -57,13 +65,17 @@ export default {
                     translated: salesChannel.translated ? { ...salesChannel.translated } : null,
                 });
 
+                if (unsupportedTypeIds.includes(salesChannel.typeId)) {
+                    return;
+                }
+
                 this.salesChannelOptions.push({
                     value: salesChannel.id,
                     label: salesChannel.translated ? salesChannel.translated.name : salesChannel.name,
                 });
             });
 
-            if (this.salesChannelCollection.length > 0) {
+            if (this.salesChannelOptions.length > 0) {
                 this.selectedSalesChannelId = this.salesChannelOptions[0].value;
             }
         },

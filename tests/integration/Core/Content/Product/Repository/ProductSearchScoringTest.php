@@ -260,7 +260,7 @@ class ProductSearchScoringTest extends TestCase
         $groupId = Uuid::randomHex();
 
         $product = $this->buildProduct($parentId, $name);
-        $product['children'] = array_map(static fn (string $variantId) => [
+        $product['children'] = array_map(static fn (string $variantId): array => [
             'id' => $variantId,
             'productNumber' => Uuid::randomHex(),
             'stock' => 10,

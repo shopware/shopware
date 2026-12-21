@@ -334,6 +334,13 @@
                     {% endblock %}
                 </template>
 
+                <template v-else-if="isCaptionFile">
+                    <sw-media-caption-preview
+                        class="sw-media-quickinfo__caption-preview"
+                        :media-id="item.id"
+                    />
+                </template>
+
                 <template v-else>
                     <sw-media-preview-v2
                         class="sw-media-quickinfo__media-preview"
@@ -347,6 +354,23 @@
         </template>
         {% endblock %}
     </sw-media-collapse>
+    {% endblock %}
+
+    {% block sw_media_quickinfo_captions %}
+    <sw-media-quickinfo-captions
+        v-if="isVideoMedia && item.hasFile"
+        :item="item"
+        :editable="editable"
+    />
+    {% endblock %}
+
+    {% block sw_media_quickinfo_caption_link %}
+    <sw-media-quickinfo-caption-link
+        v-if="canLinkToVideo && item.hasFile"
+        :item="item"
+        :editable="editable"
+        @link-change="onCaptionLinkChange"
+    />
     {% endblock %}
 
     {% block sw_media_quickinfo_metadata %}
@@ -429,6 +453,21 @@
                 </sw-media-quickinfo-metadata-item>
 
                 <sw-media-quickinfo-metadata-item
+                    v-if="item.mediaType?.name === 'IMAGE'"
+                    class="sw-media-quickinfo-metadata-ai-origin"
+                    :label-name="$t('sw-media.aiOrigin.label')"
+                    :truncated="false"
+                >
+                    <mt-select
+                        :disabled="!editable || !acl.can('media.editor')"
+                        :model-value="item.aiOrigin"
+                        :options="aiOriginOptions"
+                        :placeholder="$t('sw-media.aiOrigin.placeholder')"
+                        @update:model-value="onChangeAiOrigin"
+                    />
+                </sw-media-quickinfo-metadata-item>
+
+                <sw-media-quickinfo-metadata-item
                     class="sw-media-quickinfo-metadata-mimeType"
                     :label-name="$t('sw-media.sidebar.metadata.mimeType')"
                 >
@@ -495,7 +534,7 @@
 
     {% block sw_media_quickinfo_usage %}
     <sw-media-collapse
-        v-if="editable && item.hasFile"
+        v-if="editable && item.hasFile && !isLinkedCaptionFile"
         :expand-on-loading="true"
         :title="$t('sw-media.sidebar.sections.usage')"
     >

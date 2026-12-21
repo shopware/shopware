@@ -18,11 +18,7 @@
         {% block sw_settings_country_list_smart_bar_header_title %}
         <h2>
             {% block sw_settings_country_list_smart_bar_header_title_text %}
-            {{ $t('sw-settings.index.title') }}
-            <mt-icon
-                name="regular-chevron-right-xs"
-                size="12px"
-            /> {{ $t('sw-settings-country.list.textHeadline') }}
+            {{ $t('sw-settings-country.list.textHeadline') }}
             {% endblock %}
 
             {% block sw_settings_country_list_smart_bar_header_amount %}
@@ -82,6 +78,9 @@
                         :data-source="country"
                         :columns="getCountryColumns()"
                         :repository="countryRepository"
+                        :sort-by="currentSortBy"
+                        :sort-direction="sortDirection"
+                        :disable-data-fetching="true"
                         :full-page="false"
                         detail-route="sw.settings.country.detail"
                         :show-selection="true"
@@ -91,6 +90,8 @@
                         :allow-inline-edit="acl.can('country.editor') || undefined"
                         :allow-delete="acl.can('country.deleter') || undefined"
                         @inline-edit-save="onInlineEditSave"
+                        @column-sort="onSortColumn"
+                        @page-change="onPageChange"
                     >
 
                         <template #column-active="{ item, isInlineEdit }">

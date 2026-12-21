@@ -9,6 +9,7 @@ import { plainCssShimPlugin } from './build/vite/plain-css-shim-plugin';
 import { scopedSubpathExportsPlugin } from './build/vite/scoped-subpath-exports-plugin';
 import { resolveStorefrontDevUpdate } from './build/vite/storefront-dev-update';
 import { themeScssWatcherPlugin } from './build/vite/theme-scss-watcher-plugin';
+import { storefrontSbomPlugin } from './build/vite/storefront-sbom.mjs';
 import { twigHmrPlugin } from './build/vite/twig-hmr-plugin';
 import {
     extensionComponentAliasesPlugin,
@@ -121,6 +122,11 @@ export default defineConfig(async ({ command, mode }): Promise<UserConfig> => {
             },
         },
         plugins: [
+            storefrontSbomPlugin({
+                bundleName: 'Storefront',
+                bundleRoot: path.resolve(import.meta.dirname, '../../..'),
+                target: 'components',
+            }),
             extensionComponentAliasesPlugin(extensionAliases, coreAliases),
             componentMapPlugin(),
             devImportMapPlugin(projectRoot, scssLoadPaths, { devUpdate }),

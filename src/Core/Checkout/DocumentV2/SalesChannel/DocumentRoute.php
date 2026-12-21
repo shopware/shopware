@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Checkout\DocumentV2\SalesChannel;
 
+use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
 use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Checkout\Document\Renderer\ZugferdRenderer;
@@ -30,6 +31,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -121,7 +123,7 @@ final class DocumentRoute extends AbstractDocumentRoute
 
         $supportedRequestedFormats = array_filter(
             $requestedTypesMapping,
-            static fn (string $fileType) => isset($supportedTypesMapping[$fileType]),
+            static fn (string $fileType): bool => isset($supportedTypesMapping[$fileType]),
             \ARRAY_FILTER_USE_KEY
         );
 
@@ -264,7 +266,7 @@ final class DocumentRoute extends AbstractDocumentRoute
             throw DocumentException::customerNotLoggedIn();
         }
 
-        $cacheKey = strtolower($documentId) . '-' . ($request->getClientIp() ?? '');
+        $cacheKey = strtolower($documentId) . '-' . RateLimitKey::getNetworkKey($request->getClientIp());
 
         try {
             $this->rateLimiter->ensureAccepted(RateLimiter::GUEST_LOGIN, $cacheKey);
@@ -314,7 +316,7 @@ final class DocumentRoute extends AbstractDocumentRoute
             if ($billingAddress === null
                 || !\is_string($email)
                 || !\is_string($zipcode)
-                || strtolower($email) !== strtolower($orderCustomer->getEmail())
+                || strtolower(EmailIdnConverter::encode($email)) !== strtolower(EmailIdnConverter::encode($orderCustomer->getEmail()))
                 || strtoupper($zipcode) !== strtoupper($billingAddress->getZipcode() ?: '')) {
                 throw DocumentException::wrongGuestCredentials();
             }

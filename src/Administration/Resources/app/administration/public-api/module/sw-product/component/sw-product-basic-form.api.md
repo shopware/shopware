@@ -55,4 +55,7 @@ blocks
     sw_product_basic_form_manufacturer_field
     sw_product_basic_form_title_field
     sw_product_settings_form_mark_as_topseller_field
+
+position-ids
+  sw-product-generated-description-button  teaserPopover  host=sw-extension-teaser-popover  block=sw_product_basic_form
 ```

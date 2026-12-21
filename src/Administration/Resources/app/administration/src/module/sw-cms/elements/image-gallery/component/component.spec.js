@@ -151,7 +151,7 @@ describe('src/module/sw-cms/elements/image-gallery/component', () => {
 
     it('should map to product media if the component is in a product page', async () => {
         Shopware.Store.get('cmsPage').setCurrentPage({
-            type: 'product_detail',
+            type: Shopware.Constants.CMS.PAGE_TYPES.PRODUCT_DETAIL,
         });
 
         const wrapper = await createWrapper();

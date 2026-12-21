@@ -152,7 +152,7 @@ class ExtensionsResource
     private function filterNamesByType(array $extensions, string $type): array
     {
         return array_values(array_column(
-            array_filter($extensions, static fn (array $e) => $e['type'] === $type),
+            array_filter($extensions, static fn (array $e): bool => $e['type'] === $type),
             'name',
         ));
     }

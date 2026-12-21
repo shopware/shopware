@@ -193,11 +193,13 @@ export default {
                 source = source.parentNode;
             }
 
-            if (path.some((element) => element.classList?.contains('sw-popover__wrapper'))) {
-                return;
-            }
-
-            if (path.some((element) => element.classList?.contains('mt-select-result-list-popover-wrapper'))) {
+            // Popovers of the link menu, such as select results, render outside the toolbar.
+            const popoverClasses = [
+                'sw-popover__wrapper',
+                'mt-select-result-list-popover-wrapper',
+                'mt-floating-ui__content',
+            ];
+            if (path.some((element) => popoverClasses.some((popoverClass) => element.classList?.contains(popoverClass)))) {
                 return;
             }
 
@@ -335,8 +337,9 @@ export default {
                 });
             }
 
-            // The search input of a searchable dropdown holds the focus, so the live selection is not in the editor.
-            this.keepSelection(!!parent?.searchable);
+            // The search input of a searchable dropdown and the number fields of the table menu hold the focus,
+            // so the live selection is not in the editor.
+            this.keepSelection(!!parent?.searchable || button.type === 'table');
 
             if (button.handler) {
                 button.handler(button, parent);

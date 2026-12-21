@@ -150,7 +150,7 @@ async function createWrapper() {
                 'sw-extension-component-section': true,
                 'sw-empty-state': true,
                 'sw-context-menu-item': true,
-                'sw-loader': true,
+                'mt-loader': true,
                 'sw-ai-copilot-badge': true,
                 'sw-data-grid-settings': true,
                 'sw-data-grid-column-boolean': true,
@@ -260,6 +260,10 @@ describe('module/sw-property/component/sw-property-option-list', () => {
         expect(nameColumn.naturalSorting).toBe(true);
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/9943
+     */
     it('should reset selection state after deleting selected options', async () => {
         const wrapper = await createWrapper();
         await flushPromises();

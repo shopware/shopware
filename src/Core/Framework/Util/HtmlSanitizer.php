@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Shopware\Core\Framework\Util;
 
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -21,6 +22,32 @@ use Symfony\Contracts\Service\ResetInterface;
 class HtmlSanitizer implements ResetInterface
 {
     /**
+     * @deprecated tag:v6.8.0 - Will be removed together with the repair of double-encoded entities
+     *
+     * One or more `&amp;` directly followed by a named, decimal or hexadecimal entity, e.g. `&amp;ouml;` or `&amp;amp;#246;`
+     */
+    private const DOUBLE_ENCODED_ENTITY_PATTERN = '/&amp;(?:amp;)*(#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);/i';
+
+    /**
+     * Exact HTMLPurifier_Encoder::cleanUTF8() character set minus `<`, `>`, `&`, and `\r`.
+     * Strings matching this pattern contain no markup, entities, line-ending normalization targets,
+     * control characters, or invalid UTF-8 and are returned verbatim by HTMLPurifier under default options.
+     */
+    private const SAFE_PLAIN_TEXT_PATTERN = '/^[\x{9}\x{A}\x{20}-\x{25}\x{27}-\x{3B}\x{3D}\x{3F}-\x{7E}\x{A0}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]*$/Du';
+
+    private const PLAIN_TEXT_SAFE_OPTION_PREFIXES = [
+        'Attr.',
+        'Cache.',
+        'CSS.',
+        'URI.',
+    ];
+
+    private const PLAIN_TEXT_SAFE_OPTIONS = [
+        'HTML.Forms' => true,
+        'HTML.Trusted' => true,
+    ];
+
+    /**
      * @var \HTMLPurifier[]
      */
     private array $purifiers = [];
@@ -30,6 +57,18 @@ class HtmlSanitizer implements ResetInterface
     private readonly string $cacheDir;
 
     private readonly HtmlPurifierConfigProvider $configProvider;
+
+    private readonly bool $providerAllowsPlainTextBypass;
+
+    /**
+     * @var array<string, bool>
+     */
+    private array $plainTextBypassAllowed = [];
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, double-encoded input is no longer repaired
+     */
+    private readonly bool $repairDoubleEncodedEntities;
 
     /**
      * @internal
@@ -47,6 +86,8 @@ class HtmlSanitizer implements ResetInterface
     ) {
         $this->cacheDir = (string) $cacheDir;
         $this->configProvider = $configProvider ?? new HtmlPurifierConfigProvider();
+        $this->providerAllowsPlainTextBypass = $this->configProvider->allowsPlainTextBypass();
+        $this->repairDoubleEncodedEntities = !Feature::isActive('v6.8.0.0');
     }
 
     /**
@@ -58,10 +99,16 @@ class HtmlSanitizer implements ResetInterface
             return $text;
         }
 
-        /** Fix double encoding
-         * @see \Shopware\Tests\Unit\Core\Framework\Util\HtmlSanitizerTest::testSanitizeHtmlEntities()
+        if ($this->canBypassForPlainText($override, $field) && $this->isSafePlainText($text)) {
+            return $text;
+        }
+
+        /**
+         * @deprecated tag:v6.8.0 - Double-encoded entities are no longer repaired, the sender has to send single-encoded HTML
          */
-        $text = htmlspecialchars_decode($text, \ENT_QUOTES | \ENT_HTML5);
+        if ($this->repairDoubleEncodedEntities) {
+            $text = $this->collapseDoubleEncodedEntities($text);
+        }
 
         $options ??= [];
 
@@ -103,6 +150,99 @@ class HtmlSanitizer implements ResetInterface
     public function reset(): void
     {
         $this->purifiers = [];
+    }
+
+    private function canBypassForPlainText(bool $override, ?string $field): bool
+    {
+        if (!$this->providerAllowsPlainTextBypass) {
+            return false;
+        }
+
+        if ($override) {
+            return true;
+        }
+
+        $fieldKey = (string) $field;
+        if (isset($this->plainTextBypassAllowed[$fieldKey])) {
+            return $this->plainTextBypassAllowed[$fieldKey];
+        }
+
+        $sets = $this->fieldSets[$fieldKey]['sets'] ?? ['basic'];
+
+        foreach ($sets as $set) {
+            if (!isset($this->sets[$set]['options'])) {
+                continue;
+            }
+
+            foreach (array_keys($this->sets[$set]['options']) as $optionKey) {
+                if (!$this->isPlainTextSafeOption($optionKey)) {
+                    return $this->plainTextBypassAllowed[$fieldKey] = false;
+                }
+            }
+        }
+
+        return $this->plainTextBypassAllowed[$fieldKey] = true;
+    }
+
+    private function isPlainTextSafeOption(string $optionKey): bool
+    {
+        if (isset(self::PLAIN_TEXT_SAFE_OPTIONS[$optionKey])) {
+            return true;
+        }
+
+        foreach (self::PLAIN_TEXT_SAFE_OPTION_PREFIXES as $prefix) {
+            if (str_starts_with($optionKey, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isSafePlainText(string $text): bool
+    {
+        if ($text === '') {
+            return true;
+        }
+
+        if (\strpbrk($text, "<>&\r") !== false) {
+            return false;
+        }
+
+        if (\PHP_EOL !== "\n" && str_contains($text, "\n")) {
+            return false;
+        }
+
+        return preg_match(self::SAFE_PLAIN_TEXT_PATTERN, $text) === 1;
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, double-encoded input is no longer repaired
+     *
+     * Repairs double-encoded input from a sender, e.g. `&amp;ouml;`, to `&ouml;`.
+     * Only the extra `&amp;` layers in front of a known entity are removed, the entity itself is left to HTMLPurifier.
+     * The result never contains a decoded `<`, `>` or `"`, so escaped text like `&lt;b&gt;` can't turn into markup.
+     */
+    private function collapseDoubleEncodedEntities(string $text): string
+    {
+        if (!str_contains($text, '&amp;')) {
+            return $text;
+        }
+
+        return preg_replace_callback(
+            self::DOUBLE_ENCODED_ENTITY_PATTERN,
+            static function (array $match): string {
+                $entity = '&' . $match[1] . ';';
+
+                // An unknown name like in `AT&amp;T;` is plain text, not an entity
+                if (html_entity_decode($entity, \ENT_QUOTES | \ENT_HTML5, 'UTF-8') === $entity) {
+                    return $match[0];
+                }
+
+                return $entity;
+            },
+            $text
+        ) ?? $text;
     }
 
     private function getBaseConfig(): \HTMLPurifier_Config
@@ -162,7 +302,7 @@ class HtmlSanitizer implements ResetInterface
                     $allowedElements = array_merge($allowedElements, $this->sets[$set]['tags']);
                 }
                 if (isset($this->sets[$set]['custom_tags'])) {
-                    $allowedTags = array_map(static fn ($customElement) => $customElement['tag'], $this->sets[$set]['custom_tags']);
+                    $allowedTags = array_map(static fn (array $customElement) => $customElement['tag'], $this->sets[$set]['custom_tags']);
                     $allowedElements = array_merge($allowedElements, $allowedTags);
                     foreach ($this->sets[$set]['custom_tags'] as $customTag) {
                         $allowedAttributes = array_merge($allowedAttributes, $customTag['attributes']);

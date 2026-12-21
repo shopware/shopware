@@ -15,7 +15,7 @@ below).
 | `admin-types.d.ts` | The one type surface: imports the live `global.types.ts`, the generated `entity-schema-definition.d.ts`, `html-shim.d.ts`, and `shopware-virtual-modules.d.ts`. Injected into every extension program via `files`. |
 | `eslint.mjs` | Parameterized flat-config factory `shopwareAdminExtension(options)`. All plugins resolve from the Administration's `node_modules`. |
 | `jest.mjs` | Jest config factory `shopwareAdminJest(options)`: the Administration's test harness with every path resolved into the installed Administration. The Administration's own Jest config composes it too. |
-| `legacy-twig.mjs` | Lint preset for legacy `.html.twig` component templates (Twig-Vue processor). |
+| `legacy-twig.mjs` | Lint preset for legacy Twig component templates (Twig-Vue processor): `.html.twig`, `.vue.twig` and a name without another extension such as `index.twig`. A server-side template such as `body.xml.twig` is not linted. |
 | `codemods.mjs` | Flat-config factory `shopwareAdminCodemods(rules)` used by `administration:upgrade-extensions`. Enables only the given codemod rules. |
 | `host-modules.json` | Declares the bare modules the Administration host provides to extensions at runtime. v1: `vue` only — the Vite externals plugin replaces exactly the bare `vue` import. If a module is added there, it must be added here and to `tsconfig.base.json` `paths` in the same change. |
 
@@ -124,7 +124,56 @@ generated configs.
 - A bridge that cannot be written (a read-only vendor directory, say) degrades to
   a warning — those sources stay covered by the root `tsconfig.json`.
 
+## Uses of the Administration that it does not have
+
+`administration:check-extensions` looks the uses of the Administration in your extension up in the `public-api.json` that setup writes for the installed Administration.
+It also covers the Administration components of the installed Storefront, such as `sw-theme-manager-detail`, when `var/plugins.json` lists the Storefront bundle.
+Two ESLint rules of the preset read it:
+
+- `sw-deprecation-rules/no-unknown-public-api` is on by default. It warns about a block your override template overrides that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core, such as `sw-order.…`, that neither the core nor your extension defines.
+  When none of the blocks of a template is in its component, the warning says that the whole template has no effect: the Administration then renders the template of the component as it is.
+  It also hints at the override of a private component, once per file, and at each use of a private member of a public component, with the prefix `Private API, no compatibility promise:`.
+  This is the check that still works after an update, when the removed names and their deprecations are gone.
+- `sw-deprecation-rules/no-removed-public-api` only runs with `--target`, see [Upgrading to a new Shopware major](#upgrading-to-a-new-shopware-major).
+
+Both report warnings, so they never fail the check and never go into the baseline.
+When one of them finds something, the check shows the ESLint output of the extension, which a passing run hides otherwise, and a line such as `Installed Administration: 2 use(s) not found or private.`
+Pass `publicApiSeverity: 'off'` to `shopwareAdminExtension()` to switch the check against the installed Administration off, or `'error'` to fail on it.
+
+The hints on private components and members are shown by default.
+To hide them and keep the other warnings, pass `publicApiPrivateHints: false`:
+
+```js
+export default shopwareAdminExtension({
+    tsconfigRootDir: import.meta.dirname,
+    publicApiPrivateHints: false,
+});
+```
+
+The check lints with this config, so an extension whose only findings are such hints prints the same as one without findings.
+If you configure the rule yourself, the option is `privateHints: false`.
+Without a `public-api.json`, for example in an editor before the first setup run, neither rule reports anything.
+
+What the check cannot know:
+
+- **Names of other extensions.** It only knows the core and the Storefront. A block that another extension adds to a core component, and that your extension overrides, is reported as not found. A component that is no core component, such as one of another extension, is never checked.
+- **Keys outside your snippet files.** A snippet key counts as your own when an `administration.json` or `<locale>.json` file below your `main.js` or `main.ts` defines it, the files the server loads for your extension. It also counts when a script below that folder passes the default import of a `.json` file to `Shopware.Locale.extend()` or to `Locale.extend()` of `const { Locale } = Shopware`, wherever the `.json` file lies. A key that another bundle of the same plugin or another extension defines is reported, and so is a key that a script outside that folder registers, or that reaches `Locale.extend()` another way, for example as an inline object, a JavaScript module or through `const sw = Shopware`.
+- **What the Administration model does not read.** Members that a component gets from a mixin or from the component it extends are not part of it, so `$super` of such a name is reported. Uses in `<script setup>` components are not found.
+- **Unresolved targets.** A file whose override target cannot be resolved, for example a registration through a function of your own, gives no block and no member use.
+- **Dynamic names.** A snippet key built at runtime, such as `` `sw-order.${name}` ``, is not checked.
+
 ## Upgrading to a new Shopware major
+
+`administration:check-extensions -- --target=6.8` also warns about every use of the Administration in your extension that the next major removes or changes:
+the components you override or extend, the members your overrides declare or read, the blocks you override, and snippet keys, position identifiers and data sets.
+It looks each use up in the `public-api.json` that setup writes, so it only knows what the installed Administration announces.
+`--target` accepts only the next major of the installed Administration.
+The findings are ESLint warnings of the rule `sw-deprecation-rules/no-removed-public-api`. They never fail the check and never go into the baseline.
+Each extension gets a line such as `6.8: 2 use(s) removed or changed` or `6.8: ok`.
+A use of private API carries the prefix `Private API, no compatibility promise:`.
+To see the warnings in your editor all the time, pass `apiTarget: '6.8'` to `shopwareAdminExtension()` in your ESLint config.
+
+`administration:test-extensions -- --target=6.8` runs your specs with the version flag of that major switched on, and every flag that names it as its major.
 
 `administration:upgrade-extensions` runs the codemods that prepare your Administration code for a Shopware major.
 
@@ -161,7 +210,7 @@ The report lists every spot a codemod found but could not rewrite safely.
 Fix those by hand, then run `administration:check-extensions`.
 The ESLint codemods run with their own config that enables only the codemod rules.
 Your extension's ESLint config does not change what gets rewritten.
-In `.html.twig` templates, `{{ … }}` is Twig syntax, so the `$tc` codemod only rewrites bindings like `:label="$tc(…)"` there.
+In Twig templates, `{{ … }}` is Twig syntax, so the `$tc` codemod only rewrites bindings like `:label="$tc(…)"` there.
 
 ## Native-setup components
 
@@ -386,6 +435,7 @@ re-running setup restores them.
 | File | Kind | Commit? | Notes |
 | --- | --- | --- | --- |
 | `var/admin-extension-tooling/manifest.json` | disposable host state | no | Rewritten every run; git-ignored in a shop. |
+| `var/admin-extension-tooling/public-api.json` | disposable host state | no | The public API of the installed Administration for `--target`, see below. Rewritten every run. |
 | Project-root `tsconfig.json` / `eslint.config.mjs` / `.vscode/` / `.zed/` | disposable host projections | no | The shop-wide IDE/CLI view; the tsconfig covers whatever no extension config governs. Marker-owned and git-ignored (the platform monorepo commits its own, so setup stands down there). |
 | `<plugin>/…/.shopware/` (`tsconfig.json`, `eslint.mjs`, `jest.mjs`, `.gitignore`, `README.md`) | git-ignored bridge | **no** | Machine-specific paths into the installed Administration; self-ignoring (`*`) and self-explaining. One per directory that owns a config. |
 | `<plugin>/…/tsconfig.json` + `eslint.config.mjs` (scaffolded when absent) | plugin config | **yes** under `custom/plugins/` | Small files that extend/compose the bridge. Edit freely; keep the `extends`/import. |
@@ -401,6 +451,13 @@ roots each one covers, so they are stated even on a re-run that changes nothing.
 With `--check` (or the `:check` alias) you see that whole split before anything is
 written.
 
+`public-api.json` lists the components, services and other units of the installed
+Administration with their blocks, members, snippet keys, position identifiers and
+data sets, and what the next major removes or changes of them.
+Setup builds it from the Administration sources on every run, which takes a few seconds.
+When the sources cannot be read, setup warns, deletes the file of an earlier run
+and goes on, and only `--target` is unavailable.
+
 ## Troubleshooting
 
 | Symptom | Cause → fix |
@@ -411,6 +468,8 @@ written.
 | `⊘ blocked (entity schema missing)` | Run `composer admin:generate-entity-schema-types`; TypeScript checks refuse to run against the empty-schema stub. |
 | `Duplicate identifier` errors after bridging | Your plugin's own `global.types.ts` re-declares parts of the preset surface — prune the duplicates. |
 | `Cannot find module 'axios'` (or another host package) | The preset drops the old `"*" → node_modules` fallback. Map the package in `tsconfig.aliases.json` (see above). |
+| `'v-slot' directive must be owned by a custom element, but 'template' is not` on a Twig block override | The linter does not see the core component around a `<template #slot>` at the root of the block. Put `<!-- eslint-disable-next-line vue/valid-v-slot -->` above the `<template>`. |
+| `vue/valid-v-on` or `vue/valid-v-slot` errors on a tag with a Twig comment between its attributes | The linter reads words such as `@deprecated` in the `{# … #}` comment as attributes. Move the comment in front of the tag and name the attribute in it. |
 | Trailing `Script …` lines after a failing check | Composer echoes the script chain on a non-zero exit (the command flattens this to the minimum two lines). The check's own summary line above them is the verdict. |
 
 ## The type surface

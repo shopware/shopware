@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Twig\Extension\NodeExtension;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -193,12 +194,12 @@ class TwigSwExtendsTest extends TestCase
             $twig,
             $loader,
             $this->cacheDir,
-            new NamespaceHierarchyBuilder([
+            new CurrentNamespaceHierarchy(new NamespaceHierarchyBuilder([
                 new BundleHierarchyBuilder(
                     $kernel,
                     static::getContainer()->get(Connection::class)
                 ),
-            ]),
+            ]), $scopeDetector),
             $scopeDetector,
         );
 

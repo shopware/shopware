@@ -69,7 +69,6 @@ export const COMPONENTS = {
     GOODS_COUNT: 'sw-condition-goods-count',
     GOODS_PRICE: 'sw-condition-goods-price',
     DATE_RANGE: 'sw-condition-date-range',
-    TIME_RANGE: 'sw-condition-time-range',
     IS_ALWAYS_VALID: 'sw-condition-is-always-valid',
 } as const;
 
@@ -116,7 +115,7 @@ export const CONDITIONS: ConditionDefinition[] = [
     },
     {
         type: 'timeRange',
-        component: COMPONENTS.TIME_RANGE,
+        component: COMPONENTS.GENERIC,
         label: 'global.sw-condition.condition.timeRangeRule',
         scopes: [SCOPES.GLOBAL],
         group: GROUPS.GENERAL,
@@ -608,6 +607,13 @@ export const CONDITIONS: ConditionDefinition[] = [
         type: 'cartLineItemDimensionLongestAndGirth',
         component: COMPONENTS.GENERIC_LINE_ITEM,
         label: 'global.sw-condition.condition.lineItemDimensionLongestAndGirthRule',
+        scopes: [SCOPES.LINE_ITEM],
+        group: GROUPS.ITEM,
+    },
+    {
+        type: 'cartLineItemDimensionLongestAndShortest',
+        component: COMPONENTS.GENERIC_LINE_ITEM,
+        label: 'global.sw-condition.condition.lineItemDimensionLongestAndShortestRule',
         scopes: [SCOPES.LINE_ITEM],
         group: GROUPS.ITEM,
     },

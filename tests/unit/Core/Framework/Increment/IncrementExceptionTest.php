@@ -72,4 +72,12 @@ class IncrementExceptionTest extends TestCase
         static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
         static::assertSame('Increment gateway with id test_service_id, expected service instance of test_required_class', $exception->getMessage());
     }
+
+    public function testRedisConnectionNotConfigured(): void
+    {
+        $exception = IncrementException::redisConnectionNotConfigured('test_pool');
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame(IncrementException::REDIS_CONNECTION_NOT_CONFIGURED, $exception->getErrorCode());
+        static::assertSame('Parameter "shopware.increment.test_pool.config.connection" is required for redis increment storage. Set it to the name of a connection defined under "shopware.redis.connections".', $exception->getMessage());
+    }
 }

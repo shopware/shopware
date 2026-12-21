@@ -97,6 +97,11 @@ blocks
       sw_customer_detail_addresses_toolbar
         sw_customer_detail_addresses_add_button
 
+position-ids
+  sw-customer-detail-addresses  card  host=mt-card  block=sw_customer_detail_addresses_card
+  sw-customer-detail-addresses__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_addresses_card
+  sw-customer-detail-addresses__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_addresses_card
+
 refs
   addressGrid  -> sw-one-to-many-grid  block=sw_customer_detail_addresses_grid
 ```

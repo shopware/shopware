@@ -7,15 +7,23 @@
 
     {% block sw_settings_product_feature_sets_modal_first_page %}
     <template v-if="showPageOne">
-        <sw-radio-field
-            v-model:value="selectedFeatureType"
-            :label="$t('sw-settings-product-feature-sets.modal.labelTitlePageOne')"
-            block
+        <mt-radio-group-root
+            v-model="selectedFeatureType"
             class="sw-settings-product-feature-sets-modal__options"
-            identification="fieldType"
-            :options="settingOptions"
-            @update:value="onChangeOption"
-        />
+            :label="$t('sw-settings-product-feature-sets.modal.labelTitlePageOne')"
+            @update:model-value="onChangeOption"
+        >
+            <mt-radio-group-list>
+                <mt-radio-group-card-item
+                    v-for="(option, index) in settingOptions"
+                    :id="`sw-settings-product-feature-sets-modal__option-${index}`"
+                    :key="index"
+                    :value="option.value"
+                    :label="option.name"
+                    :disabled="option.disabled"
+                />
+            </mt-radio-group-list>
+        </mt-radio-group-root>
     </template>
     {% endblock %}
 

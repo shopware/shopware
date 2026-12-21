@@ -1,0 +1,18 @@
+{
+    "components": {},
+    "services": {
+        "cacheApiService": {
+            "file": "core/service/api/cache.api.service",
+            "visibility": "public"
+        }
+    },
+    "stores": {},
+    "globals": {},
+    "mixins": {},
+    "modules": {},
+    "positionIdentifiers": {},
+    "dynamicPositionIdentifiers": {},
+    "dataSets": {},
+    "virtualModules": {},
+    "announcements": []
+}

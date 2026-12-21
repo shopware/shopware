@@ -63,6 +63,23 @@ describe('src/app/component/structure/sw-admin-menu', () => {
         expect(wrapper.vm.shopName).toBe('Shopware');
     });
 
+    it('should not load the shop name without the system config read privilege', async () => {
+        const getValues = jest.fn(() => Promise.resolve({ 'core.basicInformation.shopName': 'My Shop' }));
+
+        wrapper = await createWrapper({
+            provide: {
+                acl: {
+                    can: (privilege) => privilege !== 'system_config:read',
+                },
+                systemConfigApiService: { getValues },
+            },
+        });
+        await flushPromises();
+
+        expect(getValues).not.toHaveBeenCalled();
+        expect(wrapper.find('.sw-admin-menu__shop-name').text()).toBe('Shopware');
+    });
+
     it('should keep the branch with the active child open when another branch is opened', async () => {
         const branches = wrapper.vm.mainMenuEntries.filter((entry) => (entry.children?.length ?? 0) > 0);
         expect(branches.length).toBeGreaterThanOrEqual(2);
@@ -189,6 +206,25 @@ describe('src/app/component/structure/sw-admin-menu', () => {
         const userTitle = wrapper.find('.sw-admin-menu__user-type');
 
         expect(userTitle.text()).toBe('Copyreader');
+    });
+
+    /**
+     * Users with several roles saw only the first role, without a hint that there are more.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22795
+     */
+    it('should hint at further acl roles when the user has more than one', async () => {
+        Shopware.Store.get('session').setCurrentUser({
+            admin: false,
+            title: null,
+            aclRoles: [{ name: 'Copyreader' }, { name: 'Editor' }],
+        });
+
+        await flushPromises();
+
+        const userTitle = wrapper.find('.sw-admin-menu__user-type');
+
+        expect(userTitle.text()).toBe('global.sw-admin-menu.firstRoleAndMore');
     });
 
     it('should suppress the menu transitions while the viewport is resizing', async () => {

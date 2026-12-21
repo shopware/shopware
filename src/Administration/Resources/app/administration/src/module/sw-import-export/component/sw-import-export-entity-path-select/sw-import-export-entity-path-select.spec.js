@@ -95,6 +95,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
                 label: 'price.EUR.listPrice.linked',
                 value: 'price.EUR.listPrice.linked',
             },
+            {
+                label: 'price.EUR.regulationPrice.net',
+                value: 'price.EUR.regulationPrice.net',
+            },
+            {
+                label: 'price.EUR.regulationPrice.gross',
+                value: 'price.EUR.regulationPrice.gross',
+            },
+            {
+                label: 'price.EUR.regulationPrice.linked',
+                value: 'price.EUR.regulationPrice.linked',
+            },
             { label: 'price.USD.net', value: 'price.USD.net' },
             { label: 'price.USD.gross', value: 'price.USD.gross' },
             { label: 'price.USD.currencyId', value: 'price.USD.currencyId' },
@@ -110,6 +122,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             {
                 label: 'price.USD.listPrice.linked',
                 value: 'price.USD.listPrice.linked',
+            },
+            {
+                label: 'price.USD.regulationPrice.net',
+                value: 'price.USD.regulationPrice.net',
+            },
+            {
+                label: 'price.USD.regulationPrice.gross',
+                value: 'price.USD.regulationPrice.gross',
+            },
+            {
+                label: 'price.USD.regulationPrice.linked',
+                value: 'price.USD.regulationPrice.linked',
             },
             {
                 label: 'purchasePrices.EUR.net',
@@ -140,6 +164,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
                 value: 'purchasePrices.EUR.listPrice.linked',
             },
             {
+                label: 'purchasePrices.EUR.regulationPrice.net',
+                value: 'purchasePrices.EUR.regulationPrice.net',
+            },
+            {
+                label: 'purchasePrices.EUR.regulationPrice.gross',
+                value: 'purchasePrices.EUR.regulationPrice.gross',
+            },
+            {
+                label: 'purchasePrices.EUR.regulationPrice.linked',
+                value: 'purchasePrices.EUR.regulationPrice.linked',
+            },
+            {
                 label: 'purchasePrices.USD.net',
                 value: 'purchasePrices.USD.net',
             },
@@ -166,6 +202,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             {
                 label: 'purchasePrices.USD.listPrice.linked',
                 value: 'purchasePrices.USD.listPrice.linked',
+            },
+            {
+                label: 'purchasePrices.USD.regulationPrice.net',
+                value: 'purchasePrices.USD.regulationPrice.net',
+            },
+            {
+                label: 'purchasePrices.USD.regulationPrice.gross',
+                value: 'purchasePrices.USD.regulationPrice.gross',
+            },
+            {
+                label: 'purchasePrices.USD.regulationPrice.linked',
+                value: 'purchasePrices.USD.regulationPrice.linked',
             },
         ];
 
@@ -207,6 +255,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
                 label: 'parent.price.EUR.listPrice.linked',
                 value: 'parent.price.EUR.listPrice.linked',
             },
+            {
+                label: 'parent.price.EUR.regulationPrice.net',
+                value: 'parent.price.EUR.regulationPrice.net',
+            },
+            {
+                label: 'parent.price.EUR.regulationPrice.gross',
+                value: 'parent.price.EUR.regulationPrice.gross',
+            },
+            {
+                label: 'parent.price.EUR.regulationPrice.linked',
+                value: 'parent.price.EUR.regulationPrice.linked',
+            },
             { label: 'parent.price.USD.net', value: 'parent.price.USD.net' },
             {
                 label: 'parent.price.USD.gross',
@@ -231,6 +291,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             {
                 label: 'parent.price.USD.listPrice.linked',
                 value: 'parent.price.USD.listPrice.linked',
+            },
+            {
+                label: 'parent.price.USD.regulationPrice.net',
+                value: 'parent.price.USD.regulationPrice.net',
+            },
+            {
+                label: 'parent.price.USD.regulationPrice.gross',
+                value: 'parent.price.USD.regulationPrice.gross',
+            },
+            {
+                label: 'parent.price.USD.regulationPrice.linked',
+                value: 'parent.price.USD.regulationPrice.linked',
             },
             {
                 label: 'parent.purchasePrices.EUR.net',
@@ -261,6 +333,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
                 value: 'parent.purchasePrices.EUR.listPrice.linked',
             },
             {
+                label: 'parent.purchasePrices.EUR.regulationPrice.net',
+                value: 'parent.purchasePrices.EUR.regulationPrice.net',
+            },
+            {
+                label: 'parent.purchasePrices.EUR.regulationPrice.gross',
+                value: 'parent.purchasePrices.EUR.regulationPrice.gross',
+            },
+            {
+                label: 'parent.purchasePrices.EUR.regulationPrice.linked',
+                value: 'parent.purchasePrices.EUR.regulationPrice.linked',
+            },
+            {
                 label: 'parent.purchasePrices.USD.net',
                 value: 'parent.purchasePrices.USD.net',
             },
@@ -287,6 +371,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             {
                 label: 'parent.purchasePrices.USD.listPrice.linked',
                 value: 'parent.purchasePrices.USD.listPrice.linked',
+            },
+            {
+                label: 'parent.purchasePrices.USD.regulationPrice.net',
+                value: 'parent.purchasePrices.USD.regulationPrice.net',
+            },
+            {
+                label: 'parent.purchasePrices.USD.regulationPrice.gross',
+                value: 'parent.purchasePrices.USD.regulationPrice.gross',
+            },
+            {
+                label: 'parent.purchasePrices.USD.regulationPrice.linked',
+                value: 'parent.purchasePrices.USD.regulationPrice.linked',
             },
         ];
 
@@ -319,6 +415,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
                 value: 'price.DEFAULT.listPrice.linked',
             },
             {
+                label: 'price.DEFAULT.regulationPrice.net',
+                value: 'price.DEFAULT.regulationPrice.net',
+            },
+            {
+                label: 'price.DEFAULT.regulationPrice.gross',
+                value: 'price.DEFAULT.regulationPrice.gross',
+            },
+            {
+                label: 'price.DEFAULT.regulationPrice.linked',
+                value: 'price.DEFAULT.regulationPrice.linked',
+            },
+            {
                 label: 'purchasePrices.DEFAULT.net',
                 value: 'purchasePrices.DEFAULT.net',
             },
@@ -345,6 +453,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             {
                 label: 'purchasePrices.DEFAULT.listPrice.linked',
                 value: 'purchasePrices.DEFAULT.listPrice.linked',
+            },
+            {
+                label: 'purchasePrices.DEFAULT.regulationPrice.net',
+                value: 'purchasePrices.DEFAULT.regulationPrice.net',
+            },
+            {
+                label: 'purchasePrices.DEFAULT.regulationPrice.gross',
+                value: 'purchasePrices.DEFAULT.regulationPrice.gross',
+            },
+            {
+                label: 'purchasePrices.DEFAULT.regulationPrice.linked',
+                value: 'purchasePrices.DEFAULT.regulationPrice.linked',
             },
         ];
 
@@ -553,6 +673,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
                 value: 'parent.parent.price.DEFAULT.net',
             },
             {
+                label: 'parent.parent.price.DEFAULT.regulationPrice.gross',
+                value: 'parent.parent.price.DEFAULT.regulationPrice.gross',
+            },
+            {
+                label: 'parent.parent.price.DEFAULT.regulationPrice.linked',
+                value: 'parent.parent.price.DEFAULT.regulationPrice.linked',
+            },
+            {
+                label: 'parent.parent.price.DEFAULT.regulationPrice.net',
+                value: 'parent.parent.price.DEFAULT.regulationPrice.net',
+            },
+            {
                 label: 'parent.parent.purchasePrices.DEFAULT.currencyId',
                 value: 'parent.parent.purchasePrices.DEFAULT.currencyId',
             },
@@ -579,6 +711,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             {
                 label: 'parent.parent.purchasePrices.DEFAULT.net',
                 value: 'parent.parent.purchasePrices.DEFAULT.net',
+            },
+            {
+                label: 'parent.parent.purchasePrices.DEFAULT.regulationPrice.gross',
+                value: 'parent.parent.purchasePrices.DEFAULT.regulationPrice.gross',
+            },
+            {
+                label: 'parent.parent.purchasePrices.DEFAULT.regulationPrice.linked',
+                value: 'parent.parent.purchasePrices.DEFAULT.regulationPrice.linked',
+            },
+            {
+                label: 'parent.parent.purchasePrices.DEFAULT.regulationPrice.net',
+                value: 'parent.parent.purchasePrices.DEFAULT.regulationPrice.net',
             },
         ];
 
@@ -920,6 +1064,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
                 value: 'price.DEFAULT.listPrice.linked',
             },
             {
+                label: 'price.DEFAULT.regulationPrice.net',
+                value: 'price.DEFAULT.regulationPrice.net',
+            },
+            {
+                label: 'price.DEFAULT.regulationPrice.gross',
+                value: 'price.DEFAULT.regulationPrice.gross',
+            },
+            {
+                label: 'price.DEFAULT.regulationPrice.linked',
+                value: 'price.DEFAULT.regulationPrice.linked',
+            },
+            {
                 label: 'purchasePrices.DEFAULT.net',
                 value: 'purchasePrices.DEFAULT.net',
             },
@@ -946,6 +1102,18 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
             {
                 label: 'purchasePrices.DEFAULT.listPrice.linked',
                 value: 'purchasePrices.DEFAULT.listPrice.linked',
+            },
+            {
+                label: 'purchasePrices.DEFAULT.regulationPrice.net',
+                value: 'purchasePrices.DEFAULT.regulationPrice.net',
+            },
+            {
+                label: 'purchasePrices.DEFAULT.regulationPrice.gross',
+                value: 'purchasePrices.DEFAULT.regulationPrice.gross',
+            },
+            {
+                label: 'purchasePrices.DEFAULT.regulationPrice.linked',
+                value: 'purchasePrices.DEFAULT.regulationPrice.linked',
             },
         ]);
     });
@@ -1070,81 +1238,96 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         expect(actual).toEqual(expected);
     });
 
-    it('should show transactions of an order on search', async () => {
-        jest.useFakeTimers();
+    /**
+     * Order transactions and deliveries were missing from the export field selection, so state could not be exported.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/6399
+     */
+    describe('order transactions and deliveries', () => {
+        /** @regression */
+        it('should show transactions of an order on search', async () => {
+            jest.useFakeTimers();
 
-        const wrapper = await createWrapper('order');
-        await flushPromises();
+            const wrapper = await createWrapper('order');
+            await flushPromises();
 
-        const input = wrapper.find('.sw-import-export-entity-path-select__selection-input');
-        await input.trigger('click');
-        await input.setValue('transactions');
-        jest.advanceTimersByTime(300);
-        await flushPromises();
+            const input = wrapper.find('.sw-import-export-entity-path-select__selection-input');
+            await input.trigger('click');
+            await input.setValue('transactions');
+            jest.advanceTimersByTime(300);
+            await flushPromises();
 
-        const selectResults = new DOMWrapper(document.body).findAll('.sw-select-result').map((element) => element.text());
-        expect(selectResults).toStrictEqual([
-            'sw-import-export.profile.mapping.notMapped',
-            'transactions.amount',
-            'transactions.captures',
-            'transactions.createdAt',
-            'transactions.customFields',
-            'transactions.id',
-            'transactions.order',
-            'transactions.orderId',
-            'transactions.orderVersionId',
-            'transactions.payload',
-            'transactions.paymentMethod',
-            'transactions.paymentMethodId',
-            'transactions.primaryOrder',
-            'transactions.stateId',
-            'transactions.stateMachineState',
-            'transactions.updatedAt',
-            'transactions.validationData',
-            'transactions.versionId',
-        ]);
-    });
+            const selectResults = new DOMWrapper(document.body)
+                .findAll('.sw-select-result')
+                .map((element) => element.text());
+            expect(selectResults).toStrictEqual([
+                'sw-import-export.profile.mapping.notMapped',
+                'transactions.amount',
+                'transactions.captures',
+                'transactions.createdAt',
+                'transactions.customFields',
+                'transactions.id',
+                'transactions.identifier',
+                'transactions.order',
+                'transactions.orderId',
+                'transactions.orderVersionId',
+                'transactions.payload',
+                'transactions.paymentMethod',
+                'transactions.paymentMethodId',
+                'transactions.primaryOrder',
+                'transactions.stateId',
+                'transactions.stateMachineState',
+                'transactions.updatedAt',
+                'transactions.validationData',
+                'transactions.versionId',
+            ]);
+        });
 
-    it('should show deliveries of an order on search', async () => {
-        jest.useFakeTimers();
+        /** @regression */
+        it('should show deliveries of an order on search', async () => {
+            jest.useFakeTimers();
 
-        const wrapper = await createWrapper('order');
-        await flushPromises();
+            const wrapper = await createWrapper('order');
+            await flushPromises();
 
-        const input = wrapper.find('.sw-import-export-entity-path-select__selection-input');
+            const input = wrapper.find('.sw-import-export-entity-path-select__selection-input');
 
-        await input.trigger('click');
-        await input.setValue('deliveries');
-        jest.advanceTimersByTime(300);
-        await flushPromises();
+            await input.trigger('click');
+            await input.setValue('deliveries');
+            jest.advanceTimersByTime(300);
+            await flushPromises();
 
-        const selectResults = new DOMWrapper(document.body).findAll('.sw-select-result').map((element) => element.text());
-        expect(selectResults).toStrictEqual([
-            'sw-import-export.profile.mapping.notMapped',
-            'deliveries.createdAt',
-            'deliveries.customFields',
-            'deliveries.id',
-            'deliveries.order',
-            'deliveries.orderId',
-            'deliveries.orderVersionId',
-            'deliveries.payload',
-            'deliveries.position',
-            'deliveries.positions',
-            'deliveries.primaryOrder',
-            'deliveries.shippingCosts',
-            'deliveries.shippingDateEarliest',
-            'deliveries.shippingDateLatest',
-            'deliveries.shippingMethod',
-            'deliveries.shippingMethodId',
-            'deliveries.shippingOrderAddress',
-            'deliveries.shippingOrderAddressId',
-            'deliveries.shippingOrderAddressVersionId',
-            'deliveries.stateId',
-            'deliveries.stateMachineState',
-            'deliveries.trackingCodes',
-            'deliveries.updatedAt',
-            'deliveries.versionId',
-        ]);
+            const selectResults = new DOMWrapper(document.body)
+                .findAll('.sw-select-result')
+                .map((element) => element.text());
+            expect(selectResults).toStrictEqual([
+                'sw-import-export.profile.mapping.notMapped',
+                'deliveries.createdAt',
+                'deliveries.customFields',
+                'deliveries.id',
+                'deliveries.identifier',
+                'deliveries.order',
+                'deliveries.orderId',
+                'deliveries.orderVersionId',
+                'deliveries.payload',
+                'deliveries.position',
+                'deliveries.positions',
+                'deliveries.primaryOrder',
+                'deliveries.shippingCosts',
+                'deliveries.shippingDateEarliest',
+                'deliveries.shippingDateLatest',
+                'deliveries.shippingMethod',
+                'deliveries.shippingMethodId',
+                'deliveries.shippingOrderAddress',
+                'deliveries.shippingOrderAddressId',
+                'deliveries.shippingOrderAddressVersionId',
+                'deliveries.stateId',
+                'deliveries.stateMachineState',
+                'deliveries.trackingCodes',
+                'deliveries.updatedAt',
+                'deliveries.versionId',
+            ]);
+        });
     });
 
     it('should add popover classes to the result list', async () => {
@@ -1199,6 +1382,10 @@ describe('module/sw-import-export/components/sw-import-export-entity-path-select
         expect(possibleSelectionResult).not.toContain('user');
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/14069
+     */
     it('should not filter out read-only properties', async () => {
         const wrapper = await createWrapper('customer');
         await flushPromises();

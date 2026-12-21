@@ -54,6 +54,7 @@ use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistr
 use Shopware\Tests\Integration\Core\Framework\DataAbstractionLayer\fixture\AttributeEntityAgg;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\_fixtures\CascadingManyToOneEntity;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionStub;
+use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithCascadingAssociationStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithInheritedAssociationsStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithInheritedFlagWithoutInheritanceStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithNonStorageAwarePrimaryKeyStub;
@@ -471,6 +472,23 @@ class DefinitionValidatorTest extends TestCase
         );
     }
 
+    public function testForeignKeyOnDeleteBehaviourIsValidatedForAssociationDeleteFlags(): void
+    {
+        $definition = new DefinitionWithCascadingAssociationStub();
+
+        $table = $this->createTable(DefinitionStub::ENTITY_NAME, ['id', 'parent_id']);
+        $table = $this->withForeignKey($table, 'fk_children_parent_id', ['parent_id'], DefinitionStub::ENTITY_NAME, ['id']);
+
+        $violations = $this->createValidatorWithSchema($definition, $table)->validate();
+
+        $messages = implode("\n", array_merge(...array_values($violations)));
+
+        static::assertStringContainsString(
+            'ForeignKey "fk_children_parent_id" on entity "' . DefinitionStub::ENTITY_NAME . '" has wrong OnDelete behaviour',
+            $messages
+        );
+    }
+
     public function testMessagesNameAttributeEntitiesByTheirEntityClass(): void
     {
         $violations = $this->createValidatorWithTable(
@@ -827,6 +845,11 @@ class DefinitionValidatorTest extends TestCase
 
         $table = new Table('definition_validator_test', $columns, primaryKeyConstraint: $pkConstraint);
 
+        return $this->createValidatorWithSchema($definition, $table, ...$references);
+    }
+
+    private function createValidatorWithSchema(EntityDefinition $definition, Table $table, EntityDefinition ...$references): DefinitionValidator
+    {
         $schema = static::createStub(Schema::class);
         $schema->method('hasTable')->willReturn(true);
         $schema->method('getTable')->willReturn($table);

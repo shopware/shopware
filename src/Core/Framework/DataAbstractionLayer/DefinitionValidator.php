@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Index\IndexType;
+use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\DefinitionNotFoundException;
@@ -1429,8 +1430,13 @@ class DefinitionValidator
             ?? $association->getFlag(SetNullOnDelete::class);
 
         foreach ($fks as $fk) {
-            if ($fk->getReferencedTableName()->toString() !== $definition->getEntityName()
-                || !\in_array($association->getReferenceField(), $fk->getReferencingColumnNames(), true)
+            $referencingColumnNames = array_map(
+                static fn (UnqualifiedName $column): string => $column->getIdentifier()->getValue(),
+                $fk->getReferencingColumnNames()
+            );
+
+            if ($fk->getReferencedTableName()->getUnqualifiedName()->getValue() !== $definition->getEntityName()
+                || !\in_array($association->getReferenceField(), $referencingColumnNames, true)
             ) {
                 continue;
             }

@@ -32,12 +32,19 @@ function deprecatedVersions(matches) {
 }
 
 /**
+ * The `@deprecated tag:` versions a comment of a script announces, like `['v6.8.0']`.
+ */
+function commentMarkerVersions(comment) {
+    return deprecatedVersions(parseMarkers(comment.value));
+}
+
+/**
  * The `@deprecated tag:` versions of the comments directly above a script node, or above the export of it.
  */
 function leadingMarkerVersions(sourceCode, node) {
     const commented = node.parent?.type.startsWith('Export') ? node.parent : node;
 
-    return sourceCode.getCommentsBefore(commented).flatMap((comment) => deprecatedVersions(parseMarkers(comment.value)));
+    return sourceCode.getCommentsBefore(commented).flatMap(commentMarkerVersions);
 }
 
 /**
@@ -120,6 +127,7 @@ function scriptMarkerAnchor(condition) {
 module.exports = {
     isFunction,
     deprecatedVersions,
+    commentMarkerVersions,
     leadingMarkerVersions,
     functionMarkerVersions,
     memberMarkerVersions,

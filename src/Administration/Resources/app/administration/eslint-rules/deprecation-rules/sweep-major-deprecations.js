@@ -1,0 +1,887 @@
+/**
+ * @sw-package framework
+ *
+ * The sweep of a major as an autofix: it keeps the side of each branch that runs with the major flag on, and removes
+ * the `it.deprecated()` tests, guarded or private members and marked template attributes of the major. With
+ * `removeUnused` it also removes the declarations these removals leave unused. What it cannot remove, it reports.
+ * `npm run codemod:sweep-major` runs it, the lint never; technical-docs/05-global-object/02-feature-flags-deprecations.md
+ * says what it changes and what it leaves to a person.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const {
+    featureCheckOf,
+    majorVersionOf,
+    conditionOf,
+    majorTruth,
+    directiveMajorTruth,
+} = require('./utils/flag-conditions');
+const { USAGE, usageOf, interpolatedMajorChecks } = require('./utils/flag-branches');
+const { commentMarkerVersions, leadingMarkerVersions, scriptMarkerAnchor } = require('./utils/script-markers');
+const { templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
+const { jestTestOf, isTestFile, isSpecFile, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
+const { staticName } = require('./utils/script-scopes');
+const { keyName, optionVersion } = require('./utils/deprecation-index');
+const { unusedDeclarations } = require('./utils/unused-declarations');
+const { escapeRegExp } = require('./utils/escape-reg-exp');
+const {
+    lineStart,
+    indentAt,
+    startsLine,
+    removalRange,
+    reindent,
+    attachedCommentsStart,
+    removeStatements,
+    statementListOf,
+    replaceStatement,
+    ternarySideText,
+} = require('./utils/branch-fixes');
+
+/** The guard call a deprecated member starts with. */
+const GUARD_NAME = 'triggerDeprecationOrThrow';
+
+/** Nodes whose doc comment documents the node itself, so it stays when a branch in them goes. */
+const DOCUMENTED_NODES = new Set([
+    'Property',
+    'MethodDefinition',
+    'PropertyDefinition',
+    'FunctionDeclaration',
+    'ClassDeclaration',
+]);
+
+/** The directives of template attributes that bind or handle, which a marker can name for removal. */
+const BINDING_DIRECTIVES = new Set([
+    'bind',
+    'on',
+    'model',
+]);
+
+/** A Twig or HTML comment of a template, which says nothing to the code. */
+const TEMPLATE_COMMENT = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
+
+/**
+ * The wordings of an element marker that tell the sweep to remove what it names, with the names in group 1:
+ * ``Remove `:rule-filter`.`` and ``The `agentic-commerce-export-config` binding will be removed.``
+ */
+const REMOVAL_WORDINGS = [
+    /@deprecated\s+tag:\S+\s+-\s+remove\s+(`[^`]+`(?:\s*(?:,|and)\s*`[^`]+`)*)/i,
+    /@deprecated\s+tag:\S+\s+-\s+the\s+(`[^`]+`(?:\s*(?:,|and)\s*`[^`]+`)*)\s+(?:binding|handler|attribute|element)s?\s+(?:is|are|will\s+be)\s+removed/i,
+];
+
+/**
+ * The names an element marker asks the sweep to remove, like `[':rule-filter']`. `null` when its wording asks for
+ * something else, like a replacement.
+ */
+function removalNamesOf(comment) {
+    const match = REMOVAL_WORDINGS.map((wording) => wording.exec(comment)).find(Boolean);
+
+    return match ? [...match[1].matchAll(/`([^`]+)`/g)].map(([, name]) => name) : null;
+}
+
+/**
+ * Whether a statement or a block ends by leaving its function, so nothing after it runs.
+ */
+function endsWithExit(statement) {
+    if (statement?.type === 'BlockStatement') {
+        return endsWithExit(statement.body.at(-1));
+    }
+
+    return statement?.type === 'ReturnStatement' || statement?.type === 'ThrowStatement';
+}
+
+/**
+ * Whether `statement` is a `return;` without a value.
+ */
+function isBareReturn(statement) {
+    return statement?.type === 'ReturnStatement' && statement.argument === null;
+}
+
+/**
+ * Whether `block` is the body of a function, where a `return;` at its end does nothing.
+ */
+function isFunctionBody(block) {
+    return block.type === 'BlockStatement' && /Function/.test(block.parent.type);
+}
+
+/**
+ * The text of a string literal, `null` for any other node.
+ */
+function stringOf(node) {
+    return node?.type === 'Literal' && typeof node.value === 'string' ? node.value : null;
+}
+
+/**
+ * The major whose runtime guard `fn` starts with, like `v6.8.0` for
+ * `Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', '…')`. `null` when it starts with none.
+ */
+function guardVersionOf(fn) {
+    const first = fn?.body?.type === 'BlockStatement' ? fn.body.body[0] : null;
+    const call = first?.type === 'ExpressionStatement' ? first.expression : null;
+    const callee = call?.type === 'CallExpression' ? staticName(call.callee) : null;
+    const flag = callee?.split('.').at(-1) === GUARD_NAME ? stringOf(call.arguments[0]) : null;
+
+    return flag ? majorVersionOf(flag) : null;
+}
+
+/**
+ * The major whose runtime guard a member has: the guard its function starts with, also inside a wrapper like
+ * `debounce()` or in the getter of a computed, or the `deprecated` option of a prop. `null` without one.
+ */
+function memberGuardVersion(member) {
+    const { value } = member;
+
+    if (value?.type === 'CallExpression') {
+        return value.arguments.map(guardVersionOf).find(Boolean) ?? null;
+    }
+
+    if (value?.type !== 'ObjectExpression') {
+        return guardVersionOf(value);
+    }
+
+    const option = (name) => value.properties.find((property) => keyName(property.key) === name)?.value;
+    const deprecated = option('deprecated');
+
+    return deprecated ? optionVersion(deprecated) : guardVersionOf(option('get'));
+}
+
+/**
+ * Whether two ranges share text.
+ */
+function overlaps(a, b) {
+    return a[0] < b[1] && b[0] < a[1];
+}
+
+/**
+ * Whether `outer` holds all of `inner`.
+ */
+function contains(outer, inner) {
+    return outer[0] <= inner[0] && inner[1] <= outer[1];
+}
+
+/**
+ * Whether two of `fixes` change the same text, which ESLint refuses to apply as one fix.
+ */
+function overlapEachOther(fixes) {
+    const sorted = [...fixes].sort((a, b) => a.range[0] - b.range[0]);
+
+    return sorted.some((fix, index) => index > 0 && fix.range[0] < sorted[index - 1].range[1]);
+}
+
+/**
+ * The range all fixes of a plan touch.
+ */
+function spanOf(fixes) {
+    return [Math.min(...fixes.map((fix) => fix.range[0])), Math.max(...fixes.map((fix) => fix.range[1]))];
+}
+
+/**
+ * The directive `name` of an element, like its `v-if`. `undefined` when it has none.
+ */
+function directiveOf(element, name) {
+    return element.startTag.attributes.find(
+        (attribute) => attribute.directive && attribute.key.name.name === name && !attribute.key.argument,
+    );
+}
+
+/**
+ * The elements that follow `element` in its `v-if` chain, the `v-else-if` and `v-else` links. Only whitespace and
+ * comments may stand between the links of a chain.
+ */
+function chainAfter(element) {
+    const siblings = element.parent.children;
+    const links = [];
+
+    for (const sibling of siblings.slice(siblings.indexOf(element) + 1)) {
+        if (sibling.type === 'VText' && sibling.value.replace(TEMPLATE_COMMENT, '').trim() === '') {
+            continue;
+        }
+
+        const isLink = sibling.type === 'VElement' && (directiveOf(sibling, 'else-if') || directiveOf(sibling, 'else'));
+
+        if (!isLink) {
+            break;
+        }
+
+        links.push(sibling);
+
+        if (directiveOf(sibling, 'else')) {
+            break;
+        }
+    }
+
+    return links;
+}
+
+/**
+ * The `v-if` element that starts the chain `element` is a later link of. `null` for an element outside a chain.
+ */
+function chainHeadOf(element) {
+    if (!directiveOf(element, 'else') && !directiveOf(element, 'else-if')) {
+        return null;
+    }
+
+    const siblings = element.parent.children.slice(0, element.parent.children.indexOf(element));
+    const head = siblings.reverse().find((sibling) => sibling.type === 'VElement' && directiveOf(sibling, 'if'));
+
+    return head ?? null;
+}
+
+/** @type {import('eslint').Rule.RuleModule} */
+module.exports = {
+    meta: {
+        type: 'suggestion',
+
+        docs: {
+            description: 'Removes what a major deprecated once its flag is on for good. A codemod, not a lint rule.',
+            recommended: false,
+            url: 'https://github.com/shopware/shopware/blob/trunk/src/Administration/Resources/app/administration/technical-docs/05-global-object/02-feature-flags-deprecations.md#sweeping-a-major',
+        },
+
+        fixable: 'code',
+
+        schema: [
+            {
+                type: 'object',
+                properties: {
+                    version: { type: 'string', pattern: '^v\\d+\\.\\d+\\.0$' },
+                    removeUnused: { type: 'boolean' },
+                },
+                required: ['version'],
+                additionalProperties: false,
+            },
+        ],
+
+        messages: {
+            branch: '{{version}} keeps only the side of this branch that runs with {{flag}} on.',
+            deprecatedTest: '{{version}} removes this `it.deprecated()` test.',
+            emptyDescribe: 'This `describe()` has no test left, so it goes with its hooks.',
+            member: '{{version}} removes `{{name}}`, which is marked for it.',
+            binding: '{{version}} removes `{{name}}`, which the marker above the element names.',
+            unusedDeclaration: '`{{name}}` is unused once the code of the major is gone.',
+            undetermined:
+                'The sweep leaves this branch: `{{condition}}` stays open with {{flag}} on. Rewrite it by hand.',
+            flagAsValue: 'The sweep leaves this check of {{flag}}, which is read as a value. Replace it by hand.',
+            elseIfLink:
+                'The sweep leaves this check of {{flag}} on a later link of an else-if chain. Rewrite the chain by hand.',
+            memberInUse:
+                'The sweep keeps `{{name}}`, marked for {{version}}, because this file or its template still uses it. ' +
+                'Remove the uses first.',
+            unresolvedMarker:
+                'The marker names `{{name}}`, which is no binding, handler or tag of this element. Remove it by hand.',
+            tangled: 'The sweep cannot change this in one edit. Change it by hand.',
+            emptySpecFile:
+                'This spec has no test. `npm run codemod:sweep-major` deletes it when it removed the last one, ' +
+                'delete it by hand otherwise.',
+        },
+    },
+
+    create(context) {
+        const { sourceCode } = context;
+        const { text } = sourceCode;
+        const { version, removeUnused = false } = context.options[0];
+        const isSpec = isSpecFile(context.filename);
+        const scriptPlans = [];
+        const templatePlans = [];
+        const checkedConditions = new Set();
+        let templateText;
+
+        /**
+         * Plans a report: one with `fixes` touches their span, one without is left for a person, and so is one whose
+         * fixes overlap.
+         */
+        function plan(plans, report, fixes = null) {
+            if (fixes && overlapEachOther(fixes)) {
+                plans.push({ range: report.node.range, report: { node: report.node, messageId: 'tangled' } });
+
+                return;
+            }
+
+            if (!fixes) {
+                plans.push({ range: report.node?.range ?? [0, 0], report });
+
+                return;
+            }
+
+            plans.push({ range: spanOf(fixes), report: { ...report, fix: () => fixes } });
+        }
+
+        /**
+         * Reports the planned changes that do not touch each other, outer ones first. The others come in the next
+         * pass, after the outer ones changed the text. Reports without a fix inside a planned change are dropped.
+         */
+        function flush(plans) {
+            const fixable = plans
+                .filter(({ report }) => report.fix)
+                .sort((a, b) => a.range[0] - b.range[0] || b.range[1] - a.range[1]);
+            const accepted = [];
+
+            fixable.forEach((candidate) => {
+                if (!accepted.some((other) => overlaps(other.range, candidate.range))) {
+                    accepted.push(candidate);
+                }
+            });
+
+            accepted.forEach(({ report }) => context.report(report));
+            plans
+                .filter(({ report, range }) => !report.fix && !accepted.some((other) => contains(other.range, range)))
+                .forEach(({ report }) => context.report(report));
+        }
+
+        /**
+         * The marker comments of `version` directly above the anchor of a script branch. A member keeps its doc
+         * comment, which documents the member rather than the branch.
+         */
+        function scriptMarkersAbove(anchor) {
+            if (DOCUMENTED_NODES.has(anchor.type)) {
+                return [];
+            }
+
+            return sourceCode
+                .getCommentsBefore(anchor)
+                .filter((comment) => commentMarkerVersions(comment).includes(version));
+        }
+
+        /**
+         * The fix that deletes the marker comments of a branch whose code stays, from the first one to `anchor`.
+         */
+        function removeScriptMarkers(anchor) {
+            const [first] = scriptMarkersAbove(anchor);
+
+            if (!first) {
+                return [];
+            }
+
+            if (!startsLine(text, first.range[0]) || !startsLine(text, anchor.range[0])) {
+                return [{ range: [first.range[0], anchor.range[0]], text: '' }];
+            }
+
+            return [{ range: [lineStart(text, first.range[0]), lineStart(text, anchor.range[0])], text: '' }];
+        }
+
+        /**
+         * The fixes that keep the side of an `if` that runs in the major. After a side that exits, the statements
+         * that follow in the same list are dead and go too, except function declarations, which are hoisted.
+         */
+        function ifFixes(statement, kept) {
+            const list = statementListOf(statement);
+            const exits = kept && endsWithExit(kept) && list;
+            const after = exits ? list.slice(list.indexOf(statement) + 1) : [];
+            const dead = after.filter((other) => other.type !== 'FunctionDeclaration');
+            const keepsHoisted = dead.length !== after.length;
+            const [marker] = scriptMarkersAbove(statement);
+            const options = { replaceFrom: marker?.range[0] ?? statement.range[0] };
+            let keptSide = kept;
+
+            if (exits && !keepsHoisted && isFunctionBody(statement.parent)) {
+                const statements = kept.type === 'BlockStatement' ? kept.body : [kept];
+
+                keptSide = isBareReturn(statements.at(-1)) && statements.length === 1 ? null : kept;
+                options.statements = isBareReturn(statements.at(-1)) ? statements.slice(0, -1) : undefined;
+            }
+
+            const deadRuns = dead.reduce((runs, other) => {
+                const run = runs.at(-1);
+                const follows = run && after.indexOf(other) === after.indexOf(run.at(-1)) + 1;
+
+                return follows ? [...runs.slice(0, -1), [...run, other]] : [...runs, [other]];
+            }, []);
+
+            if (!keptSide && dead.length > 0) {
+                // As one removal, because two would tidy the same blank line and overlap.
+                const start = Math.min(options.replaceFrom, attachedCommentsStart(sourceCode, statement));
+
+                return [{ range: removalRange(text, start, dead.at(-1).range[1]), text: '' }];
+            }
+
+            return [
+                replaceStatement(sourceCode, statement, keptSide, options),
+                ...deadRuns.map((run) => removeStatements(sourceCode, run)),
+            ];
+        }
+
+        /**
+         * Plans the sweep of a script branch the major flag decides: an `if`, a ternary or a short-circuit statement.
+         */
+        function planScriptBranch(condition, value, data) {
+            const { parent } = condition;
+            const report = { node: condition, messageId: 'branch', data };
+
+            if (parent.type === 'IfStatement') {
+                plan(scriptPlans, report, ifFixes(parent, value ? parent.consequent : parent.alternate));
+
+                return;
+            }
+
+            if (parent.type === 'ConditionalExpression') {
+                const side = value ? parent.consequent : parent.alternate;
+                const replacement = { range: parent.range, text: ternarySideText(text, parent, side) };
+
+                plan(scriptPlans, report, [replacement, ...removeScriptMarkers(scriptMarkerAnchor(condition))]);
+
+                return;
+            }
+
+            // A short-circuit statement the flag decides only evaluates the flag in the major.
+            plan(scriptPlans, report, [removeStatements(sourceCode, [parent])]);
+        }
+
+        /**
+         * Where the template comments directly above `offset` start, without a blank line between them.
+         */
+        function attachedTemplateCommentsStart(offset) {
+            let start = offset;
+
+            for (const comment of templateCommentsAbove(text, offset).reverse()) {
+                if (/\n[ \t]*\r?\n/.test(text.slice(comment.end, start))) {
+                    break;
+                }
+
+                start = comment.start;
+            }
+
+            return start;
+        }
+
+        /**
+         * The fix that removes an element with the template comments directly above it.
+         */
+        function removeElement(element) {
+            const start = attachedTemplateCommentsStart(element.range[0]);
+
+            return { range: removalRange(text, start, element.range[1]), text: '' };
+        }
+
+        /**
+         * The fix that deletes the marker comments of `version` directly above an element that stays, from the first
+         * one to the element.
+         */
+        function removeTemplateMarkers(element) {
+            const start = attachedTemplateCommentsStart(element.range[0]);
+            const first = templateCommentsAbove(text, element.range[0]).find(
+                (comment) => comment.start >= start && comment.versions.includes(version),
+            );
+
+            if (!first) {
+                return [];
+            }
+
+            const from = startsLine(text, first.start) ? lineStart(text, first.start) : first.start;
+            const end = startsLine(text, element.range[0]) ? lineStart(text, element.range[0]) : element.range[0];
+
+            return [{ range: [from, end], text: '' }];
+        }
+
+        /**
+         * The fix that removes an attribute with the whitespace before it.
+         */
+        function removeAttribute(attribute) {
+            const before = text.slice(0, attribute.range[0]);
+
+            return { range: [before.trimEnd().length, attribute.range[1]], text: '' };
+        }
+
+        /**
+         * The fix that keeps an element whose condition is gone: a `<template>` that only carried `attribute`
+         * gives way to its content, one level up; any other element only loses `attribute`.
+         */
+        function keepElement(element, attribute) {
+            const isBareTemplate =
+                element.name === 'template' && element.endTag && element.startTag.attributes.length === 1;
+
+            if (!isBareTemplate) {
+                return removeAttribute(attribute);
+            }
+
+            const contentStart = element.startTag.range[1];
+            const contentEnd = element.endTag.range[0];
+            const content = text.slice(contentStart, contentEnd);
+
+            if (content.trim() === '') {
+                return removeElement(element);
+            }
+
+            const innerStart = contentStart + /^\s*/.exec(content)[0].length;
+            const innerEnd = contentStart + content.trimEnd().length;
+            const inner = text.slice(innerStart, innerEnd);
+            const indent = indentAt(text, element.range[0]);
+            const reindented = reindent(inner, innerStart, indentAt(text, innerStart), indent, []);
+            const ownsLine = startsLine(text, element.range[0]);
+            const start = ownsLine ? lineStart(text, element.range[0]) : element.range[0];
+
+            return { range: [start, element.range[1]], text: `${ownsLine ? indent : ''}${reindented}` };
+        }
+
+        /**
+         * The fixes of a `v-if` the major flag decides: keep the element and drop the rest of its chain, or remove
+         * it and let the next link of the chain take its place.
+         */
+        function vIfFixes(element, attribute, value) {
+            const [next, ...rest] = chainAfter(element);
+
+            if (value) {
+                return [
+                    ...removeTemplateMarkers(element),
+                    keepElement(element, attribute),
+                    ...[next, ...rest].filter(Boolean).map(removeElement),
+                ];
+            }
+
+            if (!next) {
+                return [removeElement(element)];
+            }
+
+            const elseAttribute = directiveOf(next, 'else');
+
+            if (elseAttribute) {
+                return [removeElement(element), keepElement(next, elseAttribute)];
+            }
+
+            const elseIf = directiveOf(next, 'else-if');
+
+            return [removeElement(element), { range: elseIf.key.range, text: 'v-if' }];
+        }
+
+        /**
+         * Plans the sweep of a template branch the major flag decides: `v-if`, `v-show`, or a ternary in a binding.
+         */
+        function planTemplateBranch(condition, value, data) {
+            const report = { node: condition, messageId: 'branch', data };
+
+            if (condition.parent.type === 'ConditionalExpression') {
+                const ternary = condition.parent;
+                const side = value ? ternary.consequent : ternary.alternate;
+                const replacement = { range: ternary.range, text: ternarySideText(text, ternary, side) };
+                const anchor = templateMarkerAnchor(condition);
+                const markers = anchor.type === 'VElement' ? removeTemplateMarkers(anchor) : [];
+
+                plan(templatePlans, report, [replacement, ...markers]);
+
+                return;
+            }
+
+            const attribute = condition.parent.parent;
+            const element = attribute.parent.parent;
+
+            if (attribute.key.name.name === 'show') {
+                const fixes = value
+                    ? [...removeTemplateMarkers(element), removeAttribute(attribute)]
+                    : [removeElement(element)];
+
+                plan(templatePlans, report, fixes);
+
+                return;
+            }
+
+            plan(templatePlans, report, vIfFixes(element, attribute, value));
+        }
+
+        /**
+         * Plans the sweep of a feature check of the major: the branch it decides, or a report of a shape the sweep
+         * cannot remove.
+         */
+        function planCheck(call, inTemplate) {
+            const check = featureCheckOf(call);
+
+            if (!check?.flag || majorVersionOf(check.flag) !== version) {
+                return;
+            }
+
+            const condition = conditionOf(call);
+
+            if (checkedConditions.has(condition)) {
+                return;
+            }
+
+            checkedConditions.add(condition);
+
+            const plans = inTemplate ? templatePlans : scriptPlans;
+            const usage = usageOf(condition);
+            const data = { flag: check.flag, version };
+
+            if (usage !== USAGE.branch) {
+                plan(plans, { node: condition, messageId: usage === USAGE.value ? 'flagAsValue' : 'elseIfLink', data });
+
+                return;
+            }
+
+            const { value } = majorTruth(condition, version);
+
+            if (value === null) {
+                const shown = sourceCode.getText(condition).replace(/\s+/g, ' ');
+
+                plan(plans, { node: condition, messageId: 'undetermined', data: { ...data, condition: shown } });
+
+                return;
+            }
+
+            if (inTemplate) {
+                planTemplateBranch(condition, value, data);
+            } else {
+                planScriptBranch(condition, value, data);
+            }
+        }
+
+        /**
+         * Plans the removal of an `it.deprecated()` test of the major.
+         */
+        function planDeprecatedTest(call) {
+            const test = jestTestOf(call);
+            const isOfMajor =
+                test?.kind === 'deprecated' && test.flags.some((flag) => flag && majorVersionOf(flag) === version);
+
+            if (isOfMajor && call.parent.type === 'ExpressionStatement') {
+                const report = { node: call, messageId: 'deprecatedTest', data: { version } };
+
+                plan(scriptPlans, report, [removeStatements(sourceCode, [call.parent])]);
+            }
+        }
+
+        /**
+         * Plans the removal of a `describe()` without a test, unless a suite around it is empty too and goes as a
+         * whole.
+         */
+        function planEmptySuite(statement) {
+            const isEmpty = (candidate) => {
+                const body = suiteBodyOf(candidate);
+
+                return body !== null && isEmptySuite(body.body, sourceCode.visitorKeys);
+            };
+
+            if (!isEmpty(statement)) {
+                return;
+            }
+
+            for (let current = statement.parent; current; current = current.parent) {
+                if (current.type === 'ExpressionStatement' && isEmpty(current)) {
+                    return;
+                }
+            }
+
+            const report = { node: statement, messageId: 'emptyDescribe' };
+
+            plan(scriptPlans, report, [removeStatements(sourceCode, [statement])]);
+        }
+
+        /**
+         * The text of the template the script imports from a relative path, without its comments. An empty text
+         * when it imports none; `null` when the file cannot be read, so nothing counts as unused.
+         */
+        function importedTemplateText() {
+            if (templateText !== undefined) {
+                return templateText;
+            }
+
+            const source = sourceCode.ast.body
+                .filter((statement) => statement.type === 'ImportDeclaration')
+                .map((statement) => statement.source.value)
+                .find((value) => value.startsWith('.') && value.endsWith('.html.twig'));
+
+            try {
+                const file = source ? path.resolve(path.dirname(context.filename), source) : null;
+
+                templateText = file ? fs.readFileSync(file, 'utf8').replace(TEMPLATE_COMMENT, '') : '';
+            } catch {
+                templateText = null;
+            }
+
+            return templateText;
+        }
+
+        /**
+         * Whether the script outside `member`, or the template it imports, still names `name`.
+         */
+        function isUsedOutside(name, member) {
+            const isOutside = (token) => token.range[1] <= member.range[0] || token.range[0] >= member.range[1];
+            const namesIt = (token) =>
+                (token.type === 'Identifier' && token.value === name) ||
+                (token.type === 'String' && token.value.slice(1, -1) === name);
+            const template = importedTemplateText();
+            const word = new RegExp(`(?<![\\w$-])${escapeRegExp(name)}(?![\\w$-])`);
+            const inTemplate = template === null || word.test(template);
+
+            return inTemplate || sourceCode.ast.tokens.some((token) => isOutside(token) && namesIt(token));
+        }
+
+        /**
+         * Plans the removal of a member marked for the major that has a runtime guard or is `@private`, with its doc
+         * comment and the comma after it.
+         */
+        function planMember(member) {
+            const isMember = member.type !== 'Property' || member.parent.type === 'ObjectExpression';
+            const name = isMember ? keyName(member.key) : null;
+
+            if (!name || !leadingMarkerVersions(sourceCode, member).includes(version)) {
+                return;
+            }
+
+            const isPrivate = sourceCode.getCommentsBefore(member).some((comment) => /@private\b/.test(comment.value));
+
+            if (memberGuardVersion(member) !== version && !isPrivate) {
+                return;
+            }
+
+            if (isUsedOutside(name, member)) {
+                plan(scriptPlans, { node: member.key, messageId: 'memberInUse', data: { name, version } });
+
+                return;
+            }
+
+            const comma = sourceCode.getTokenAfter(member);
+            const end = comma?.value === ',' ? comma.range[1] : member.range[1];
+            const start = attachedCommentsStart(sourceCode, member);
+            const report = { node: member.key, messageId: 'member', data: { name, version } };
+
+            plan(scriptPlans, report, [{ range: removalRange(text, start, end), text: '' }]);
+        }
+
+        /**
+         * Whether a template attribute binds or handles under `name`, like `:rule-filter` or `@loading-change`, which
+         * a marker may name by its whole key or its argument.
+         */
+        function isNamedAttribute(attribute, name) {
+            if (!attribute.directive) {
+                return attribute.key.rawName === name;
+            }
+
+            const { argument } = attribute.key;
+            const binds = BINDING_DIRECTIVES.has(attribute.key.name.name);
+
+            return binds && (sourceCode.getText(attribute.key) === name || argument?.rawName === name);
+        }
+
+        /**
+         * Whether the `v-if`, `v-else-if` or `v-show` of an element, or of the head of its chain, checks the major
+         * flag. A marker above such an element belongs to the branch.
+         */
+        function isFlagBranch(element) {
+            const checks = (candidate) =>
+                ['if', 'else-if', 'show'].some((name) => directiveMajorTruth(directiveOf(candidate, name), version));
+            const head = chainHeadOf(element);
+
+            return checks(element) || (head !== null && checks(head));
+        }
+
+        /**
+         * Plans the removal of what a marker above an element names for the major, `` `<tag>` `` for the element
+         * itself, or a report of the names that match nothing.
+         */
+        function planElementMarkers(element) {
+            const markers = templateCommentsAbove(text, element.range[0])
+                .filter((comment) => comment.versions.includes(version))
+                .map((comment) => ({ comment, names: removalNamesOf(comment.text) }))
+                .filter(({ names }) => names !== null);
+
+            if (markers.length === 0 || isFlagBranch(element)) {
+                return;
+            }
+
+            markers.forEach(({ comment, names }) => {
+                const resolved = names.map((name) => ({
+                    name,
+                    removesElement: name === `<${element.rawName}>`,
+                    attributes: element.startTag.attributes.filter((attribute) => isNamedAttribute(attribute, name)),
+                }));
+                const unresolved = resolved.find(
+                    ({ removesElement, attributes }) => !removesElement && attributes.length === 0,
+                );
+                const loc = {
+                    start: sourceCode.getLocFromIndex(comment.start),
+                    end: sourceCode.getLocFromIndex(comment.end),
+                };
+
+                if (unresolved) {
+                    templatePlans.push({
+                        range: [comment.start, comment.end],
+                        report: { loc, messageId: 'unresolvedMarker', data: { name: unresolved.name } },
+                    });
+
+                    return;
+                }
+
+                const report = { loc, messageId: 'binding', data: { name: names.join('`, `'), version } };
+                const fixes = resolved.some(({ removesElement }) => removesElement)
+                    ? [removeElement(element)]
+                    : [
+                          { range: removalRange(text, comment.start, comment.end), text: '' },
+                          ...resolved.flatMap(({ attributes }) => attributes).map(removeAttribute),
+                      ];
+
+                plan(templatePlans, report, fixes);
+            });
+        }
+
+        /**
+         * Plans the removal of the declarations the sweep left unused.
+         */
+        function planUnused() {
+            unusedDeclarations(sourceCode).forEach(({ statement, names, edit }) => {
+                const report = { node: statement, messageId: 'unusedDeclaration', data: { name: names.join('`, `') } };
+
+                plan(scriptPlans, report, [edit ?? removeStatements(sourceCode, [statement])]);
+            });
+        }
+
+        /**
+         * Reports a spec without a test, which the sweep runner deletes.
+         */
+        function checkSpecFile(program) {
+            if (isTestFile(context.filename) && isEmptySuite(program.body, sourceCode.visitorKeys)) {
+                context.report({ loc: { line: 1, column: 0 }, messageId: 'emptySpecFile' });
+            }
+        }
+
+        const scriptVisitor = {
+            CallExpression(call) {
+                planCheck(call, false);
+                planDeprecatedTest(call);
+            },
+            ExpressionStatement(statement) {
+                if (isSpec) {
+                    planEmptySuite(statement);
+                }
+            },
+            'Property, MethodDefinition, PropertyDefinition'(member) {
+                if (!isSpec) {
+                    planMember(member);
+                }
+            },
+            'Program:exit'(program) {
+                if (removeUnused) {
+                    planUnused();
+                }
+
+                flush(scriptPlans);
+                checkSpecFile(program);
+            },
+        };
+
+        if (!sourceCode.parserServices?.defineTemplateBodyVisitor || !sourceCode.ast.templateBody) {
+            return scriptVisitor;
+        }
+
+        return sourceCode.parserServices.defineTemplateBodyVisitor(
+            {
+                CallExpression: (call) => planCheck(call, true),
+                VElement(element) {
+                    if (element !== sourceCode.ast.templateBody) {
+                        planElementMarkers(element);
+                    }
+                },
+                VText(textNode) {
+                    interpolatedMajorChecks(textNode)
+                        .filter(({ flag }) => majorVersionOf(flag) === version)
+                        .forEach(({ flag }) => {
+                            plan(templatePlans, { node: textNode, messageId: 'flagAsValue', data: { flag, version } });
+                        });
+                },
+                'VElement:exit'(element) {
+                    if (element === sourceCode.ast.templateBody) {
+                        flush(templatePlans);
+                    }
+                },
+            },
+            scriptVisitor,
+        );
+    },
+};

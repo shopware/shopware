@@ -21,6 +21,34 @@ const PLAIN_MODIFIERS = new Set([
     'concurrent',
 ]);
 
+/** Every function a spec registers a test with, also the skipped and focused ones of the Jasmine style. */
+const ANY_TEST_FUNCTION = new Set([
+    'it',
+    'test',
+    'xit',
+    'xtest',
+    'fit',
+]);
+
+/** The functions that register a hook around the tests of a suite. */
+const HOOK_FUNCTIONS = new Set([
+    'beforeAll',
+    'beforeEach',
+    'afterAll',
+    'afterEach',
+]);
+
+/** Statements that declare something, which registers no test on its own. */
+const DECLARATIONS = new Set([
+    'ImportDeclaration',
+    'VariableDeclaration',
+    'FunctionDeclaration',
+    'ClassDeclaration',
+    'TSTypeAliasDeclaration',
+    'TSInterfaceDeclaration',
+    'EmptyStatement',
+]);
+
 /** The flag helpers of a test function: `it.deprecated(flag)` and `it.activeFeatureFlags([flags])`. */
 const FLAG_HELPERS = new Set([
     'deprecated',
@@ -183,7 +211,101 @@ function jestTestOf(call) {
     return helper ? { kind: helper, flags: helperFlags(registrar), body } : null;
 }
 
+/**
+ * Whether Jest runs a file as a spec, like `x.spec.js` or `x.spec/loading.spec.ts`, but not a helper in `x.spec/`.
+ */
+function isTestFile(file) {
+    return /\.spec\.[jt]s$/.test(file);
+}
+
+/**
+ * Whether a file is test code: a spec, or a helper in the folder of a split spec, like `x.spec/create-wrapper.ts`.
+ */
+function isSpecFile(file) {
+    return isTestFile(file) || /\.spec[\\/]/.test(file);
+}
+
+/**
+ * The name a chain of calls and members starts with, like `it` for `it.deprecated('v6.8.0.0').each(rows)`.
+ */
+function calleeRoot(node) {
+    let current = node;
+
+    while (current?.type === 'CallExpression' || current?.type === 'MemberExpression') {
+        current = current.type === 'CallExpression' ? current.callee : current.object;
+    }
+
+    return current?.type === 'Identifier' ? current.name : null;
+}
+
+/**
+ * Whether `node` holds a call that registers a Jest test in any form, like `it.skip('…')` or `test.each(rows)(…)`.
+ */
+function holdsTest(node, visitorKeys) {
+    if (node.type === 'CallExpression' && ANY_TEST_FUNCTION.has(calleeRoot(node.callee))) {
+        return true;
+    }
+
+    return (visitorKeys[node.type] ?? [])
+        .flatMap((key) => node[key])
+        .some((child) => typeof child?.type === 'string' && holdsTest(child, visitorKeys));
+}
+
+/**
+ * The block a `describe()` statement builds its suite in, also of `describe.each(rows)(…)` and `describe.skip(…)`.
+ * `null` for any other statement.
+ */
+function suiteBodyOf(statement) {
+    const call = statement.type === 'ExpressionStatement' ? statement.expression : null;
+
+    if (call?.type !== 'CallExpression' || calleeRoot(call.callee) !== 'describe') {
+        return null;
+    }
+
+    const builder = call.arguments.find((argument) =>
+        [
+            'ArrowFunctionExpression',
+            'FunctionExpression',
+        ].includes(argument.type),
+    );
+
+    return builder?.body.type === 'BlockStatement' ? builder.body : null;
+}
+
+/**
+ * Whether a statement of a spec or a suite can register no test: a declaration, a hook, a `jest.*()` call, or a
+ * suite that is empty itself. Any other call might register tests through a helper.
+ */
+function isInert(statement, visitorKeys) {
+    if (DECLARATIONS.has(statement.type)) {
+        return true;
+    }
+
+    const suite = suiteBodyOf(statement);
+
+    if (suite) {
+        return isEmptySuite(suite.body, visitorKeys);
+    }
+
+    const call = statement.type === 'ExpressionStatement' ? statement.expression : null;
+    const root = call?.type === 'CallExpression' ? calleeRoot(call.callee) : null;
+
+    return HOOK_FUNCTIONS.has(root) || root === 'jest';
+}
+
+/**
+ * Whether the statements of a spec or of a suite register no test, so the suite only runs its hooks for nothing.
+ * Use it to find a `describe()` or a spec file that the removal of its tests left empty.
+ */
+function isEmptySuite(statements, visitorKeys) {
+    return statements.every((statement) => isInert(statement, visitorKeys) && !holdsTest(statement, visitorKeys));
+}
+
 module.exports = {
+    isTestFile,
+    isSpecFile,
+    suiteBodyOf,
+    isEmptySuite,
     specHomeDirectory,
     directoryOf,
     subjectUnitsOf,

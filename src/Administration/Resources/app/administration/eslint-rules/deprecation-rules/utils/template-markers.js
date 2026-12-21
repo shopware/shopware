@@ -38,6 +38,24 @@ function commentRunStart(text, offset) {
 }
 
 /**
+ * The Twig and HTML comments directly above `offset` of a template, as `{ start, end, text, versions, names }`:
+ * the range of each comment, its text, the versions of its well-formed `@deprecated tag:` markers and the names it
+ * quotes in backticks. Use it to change or remove a marker, `templateMarkersAbove()` to read one.
+ */
+function templateCommentsAbove(text, offset) {
+    const start = commentRunStart(text, offset);
+    const run = text.slice(start, offset);
+
+    return [...run.matchAll(TEMPLATE_COMMENT)].map(({ 0: comment, index }) => ({
+        start: start + index,
+        end: start + index + comment.length,
+        text: comment,
+        versions: deprecatedVersions(parseTemplateMarkers(comment)),
+        names: [...comment.matchAll(QUOTED_NAME)].map(([, name]) => name),
+    }));
+}
+
+/**
  * The well-formed `@deprecated tag:` markers of the comments directly above `offset` of a template, as
  * `{ version, names }` with the names their comment quotes in backticks. Use it for the marker above an element.
  *
@@ -46,13 +64,9 @@ function commentRunStart(text, offset) {
  * templateMarkersAbove(text, element.range[0]); // [{ version: 'v6.8.0', names: ['@loading-change'] }]
  */
 function templateMarkersAbove(text, offset) {
-    const run = text.slice(commentRunStart(text, offset), offset);
-
-    return [...run.matchAll(TEMPLATE_COMMENT)].flatMap(([comment]) => {
-        const names = [...comment.matchAll(QUOTED_NAME)].map(([, name]) => name);
-
-        return deprecatedVersions(parseTemplateMarkers(comment)).map((version) => ({ version, names }));
-    });
+    return templateCommentsAbove(text, offset).flatMap(({ versions, names }) =>
+        versions.map((version) => ({ version, names })),
+    );
 }
 
 /**
@@ -75,6 +89,7 @@ function templateMarkerAnchor(condition) {
 }
 
 module.exports = {
+    templateCommentsAbove,
     templateMarkersAbove,
     templateMarkerAnchor,
 };

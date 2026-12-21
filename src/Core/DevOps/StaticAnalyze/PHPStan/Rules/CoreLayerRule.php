@@ -39,6 +39,11 @@ class CoreLayerRule
      */
     private const TEST_NAMESPACE_PATTERN = '/^Shopware\\\\.*\\\\Test\\\\/';
 
+    /**
+     * Matches the classes of the Shopware bundles and their tests, so extensions that run these rules with the Shopware PHPStan config are not checked.
+     */
+    private const SHOPWARE_BUNDLES_PATTERN = '/^Shopware\\\\(Core|Administration|Storefront|Elasticsearch|Tests)\\\\/';
+
     #[TestRule]
     public function frameworkShouldNotDependOnBusinessDomains(): Rule
     {
@@ -98,7 +103,7 @@ class CoreLayerRule
     public function migrationsShouldNotUseEntityLayer(): Rule
     {
         return PHPat::rule()
-            ->classes(Selector::extends(MigrationStep::class))
+            ->classes(Selector::AllOf(Selector::extends(MigrationStep::class), self::shopwareBundles()))
             ->shouldNot()
             ->dependOn()
             ->classes(
@@ -127,10 +132,13 @@ class CoreLayerRule
     public function dataObjectsShouldNotDependOnServices(): Rule
     {
         return PHPat::rule()
-            ->classes(
-                Selector::extends(Entity::class),
-                Selector::implements(ShopwareEvent::class),
-            )
+            ->classes(Selector::AllOf(
+                Selector::AnyOf(
+                    Selector::extends(Entity::class),
+                    Selector::implements(ShopwareEvent::class),
+                ),
+                self::shopwareBundles(),
+            ))
             ->excluding(self::testCode())
             ->shouldNot()
             ->dependOn()
@@ -164,5 +172,10 @@ class CoreLayerRule
     private static function testCode(): SelectorInterface
     {
         return Selector::classname(self::TEST_NAMESPACE_PATTERN, true);
+    }
+
+    private static function shopwareBundles(): SelectorInterface
+    {
+        return Selector::classname(self::SHOPWARE_BUNDLES_PATTERN, true);
     }
 }

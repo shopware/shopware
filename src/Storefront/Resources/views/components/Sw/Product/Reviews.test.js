@@ -22,7 +22,11 @@ function createReviews() {
 function createReviewFilters() {
     const el = document.createElement('div');
     el.innerHTML = `
-        <input type="checkbox" class="js-reviews-language-toggle" value="filter-language">
+        <div class="sw-filter">
+            <input type="checkbox" class="js-reviews-points" value="5">
+            <input type="checkbox" class="js-reviews-points" value="2">
+            <input type="checkbox" class="js-reviews-language-toggle" value="filter-language">
+        </div>
         <select class="js-reviews-sort"><option value="createdAt" selected></option><option value="points"></option></select>
     `;
     document.body.append(el);
@@ -78,6 +82,49 @@ describe('Sw:Product:Reviews', () => {
 
         component.destroy();
         window.location.hash = '';
+    });
+
+    it('drops the star ratings again when the review filters no longer report them', async () => {
+        const component = createReviews();
+
+        listener('ReviewFilters:Change')({ productId: 'p1', params: { sort: 'createdAt', points: '5|2' } });
+
+        await vi.waitFor(() => expect(fetchReviews).toHaveBeenCalledOnce());
+        expect(fetchReviews.mock.calls[0][0].searchParams.get('points')).toBe('5|2');
+
+        listener('ReviewFilters:Change')({ productId: 'p1', params: { sort: 'createdAt' } });
+
+        await vi.waitFor(() => expect(fetchReviews).toHaveBeenCalledTimes(2));
+        expect(fetchReviews.mock.calls[1][0].searchParams.has('points')).toBe(false);
+
+        component.destroy();
+    });
+
+    it('reports the star ratings with the other review filters and counts the active ones in the badge', async () => {
+        const { component, el } = createReviewFilters();
+        const badge = vi.fn();
+        el.querySelector('.sw-filter').addEventListener('Filter:UpdateBadge', (event) => badge(event.detail.content));
+
+        // Reported once the filter item around the filters had the time to start listening.
+        await Promise.resolve();
+        expect(badge).toHaveBeenLastCalledWith('');
+
+        el.querySelectorAll('.js-reviews-points').forEach((points) => { points.checked = true; });
+        el.querySelector('.js-reviews-language-toggle').checked = true;
+        el.querySelector('.js-reviews-points').dispatchEvent(new Event('change'));
+
+        expect(Shopware.emit).toHaveBeenCalledWith('ReviewFilters:Change', {
+            productId: 'p1',
+            params: { sort: 'createdAt', language: 'filter-language', points: '5|2' },
+        });
+        expect(badge).toHaveBeenLastCalledWith('3');
+
+        listener('ReviewForm:Submitted')({ productId: 'p1' });
+
+        expect(el.querySelectorAll(':checked:not(option)')).toHaveLength(0);
+        expect(badge).toHaveBeenLastCalledWith('');
+
+        component.destroy();
     });
 
     it('reports the review filters together with their product', () => {

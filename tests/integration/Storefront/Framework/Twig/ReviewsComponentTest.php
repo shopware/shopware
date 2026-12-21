@@ -379,6 +379,13 @@ class ReviewsComponentTest extends TestCase
         static::assertStringContainsString('js-reviews-sort', $html);
         static::assertStringContainsString('js-reviews-language-toggle', $html);
         static::assertMatchesRegularExpression('/<option value="points"[^>]*selected/', $html);
+
+        // The star ratings and the language toggle are in the dropdown of a filter item, as in the product listing.
+        static::assertStringContainsString('data-component="Sw:Filter:Item"', $html);
+        static::assertSame(5, substr_count($html, 'js-reviews-points'));
+        // Only a rating somebody gave can be chosen.
+        static::assertMatchesRegularExpression('/<input[^>]*name="points" value="5"\s*>/', $html);
+        static::assertMatchesRegularExpression('/<input[^>]*name="points" value="4"\s*disabled="disabled">/', $html);
     }
 
     public function testFiltersElementRendersNothingWithoutReviews(): void

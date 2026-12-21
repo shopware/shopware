@@ -6,6 +6,7 @@
     filterName = '',
     slots = [],
     displayType = 'inline',
+    icon = null,
 %}
 
 {% set filterItemId = 'filter-item-' ~ random() %}
@@ -58,8 +59,13 @@
     <twig:Sw:Button {{ ...attributes.nested('button').defaults(buttonAttributes) }}>
         {{ filterName }}
         <span class="sw-filter-item__count badge text-bg-secondary is--hidden">0</span>
-        <twig:Sw:Icon name="arrow-head-down" size="xs" />
-        <twig:Sw:Icon name="arrow-head-up" size="xs" />
+        {# An icon replaces the arrows that show the open state. #}
+        {% if icon %}
+            <twig:Sw:Icon name="{{ icon }}" size="xs" />
+        {% else %}
+            <twig:Sw:Icon name="arrow-head-down" size="xs" />
+            <twig:Sw:Icon name="arrow-head-up" size="xs" />
+        {% endif %}
     </twig:Sw:Button>
 
     <div {{ attributes.nested('content').defaults(contentAttributes) }}>

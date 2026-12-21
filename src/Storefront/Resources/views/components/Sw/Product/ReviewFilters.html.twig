@@ -6,12 +6,19 @@
     reviews = null,
 %}
 
+{% set matrix = reviews ? reviews.matrix : null %}
 {% set productReviewCount = reviews ? reviews.total : 0 %}
-{# All reviews of the product, whatever the language filter leaves of them. #}
-{% set hasReviews = reviews and reviews.matrix and reviews.matrix.totalReviewCount > 0 %}
-{% set totalInCurrentLanguage = reviews and reviews.totalReviewsInCurrentLanguage ? reviews.totalReviewsInCurrentLanguage : productReviewCount %}
-{% set foreignReviewCount = productReviewCount - totalInCurrentLanguage %}
+{# All reviews of the product, whatever the filters leave of them. #}
+{% set totalReviewCount = matrix ? matrix.totalReviewCount : 0 %}
+{% set hasReviews = totalReviewCount > 0 %}
+{% set maxPoints = matrix ? matrix.maxPoints : 5 %}
+{# Counted from all reviews as well, so the star filter does not change whether the language toggle has something to hide. #}
+{% set totalInCurrentLanguage = reviews and reviews.totalReviewsInCurrentLanguage ? reviews.totalReviewsInCurrentLanguage : totalReviewCount %}
+{% set foreignReviewCount = totalReviewCount - totalInCurrentLanguage %}
 {% set currentSort = reviews and reviews.criteria.sorting|length > 0 ? reviews.criteria.sorting[0].field : 'createdAt' %}
+{# Several star ratings come as one value, separated like the options of a listing filter. The legacy reviews send a list. #}
+{% set requestPoints = app.request.get('points') %}
+{% set activePoints = requestPoints is iterable ? requestPoints : (requestPoints ? requestPoints|split('|') : []) %}
 
 {% set attributeDefaults = {
     class: 'sw-product-reviews__filters',
@@ -22,33 +29,72 @@
 {# Without reviews there is nothing to sort or filter. An element without output takes no cell in a grid either. #}
 {% if hasReviews %}
     <div {{ attributes.defaults(attributeDefaults) }}>
-        {% block language %}
-            <div class="sw-product-reviews__language form-check form-switch">
-                <input type="checkbox" class="form-check-input js-reviews-language-toggle"
-                       id="sw-reviews-foreign" name="language" value="filter-language"
-                       {% if app.request.get('language') %}checked="checked"{% endif %}
-                       {% if foreignReviewCount is same as(0) and not app.request.get('language') %}disabled="disabled"{% endif %}>
-                <label class="form-check-label form-label" for="sw-reviews-foreign">
-                    <small>{{ 'detail.reviewLanguageFilterLabel'|trans|sw_sanitize }}</small>
-                </label>
-            </div>
+        {% block filter %}
+            {# The dropdown of the listing filters. Its badge shows how many filters are active. #}
+            <twig:Sw:Filter:Item
+                class="sw-product-reviews__filter-item"
+                button:class="sw-product-reviews__filter-btn"
+                icon="sliders-horizontal"
+                filterName="{{ 'listing.filterTitle'|trans|striptags }}"
+            >
+                {# The filter item listens on this element for the number in its badge. #}
+                <div class="sw-product-reviews__filter sw-filter">
+                    <fieldset class="sw-product-reviews__filter-group">
+                        <legend class="sw-product-reviews__filter-title">{{ 'detail.reviewLanguageFilterTitle'|trans|sw_sanitize }}</legend>
+
+                        <div class="sw-product-reviews__filter-option">
+                            <input type="checkbox" class="sw-product-reviews__filter-checkbox form-check-input js-reviews-language-toggle"
+                                   id="sw-reviews-foreign" name="language" value="filter-language"
+                                   {% if app.request.get('language') %}checked="checked"{% endif %}
+                                   {% if foreignReviewCount is same as(0) and not app.request.get('language') %}disabled="disabled"{% endif %}>
+                            <label class="sw-product-reviews__filter-label form-check-label" for="sw-reviews-foreign">
+                                {{ 'detail.reviewLanguageFilterOption'|trans|sw_sanitize }}
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="sw-product-reviews__filter-group">
+                        <legend class="sw-product-reviews__filter-title">{{ 'detail.reviewRatingFilterTitle'|trans|sw_sanitize }}</legend>
+
+                        <ul class="sw-product-reviews__filter-list">
+                            {% for element in matrix.matrix %}
+                                {% set pointsId = 'sw-reviews-points-' ~ element.points %}
+                                {% set isActive = element.points in activePoints %}
+
+                                <li class="sw-product-reviews__filter-option">
+                                    {# A rating nobody gave cannot be chosen, unless it is active and has to be switched off again. #}
+                                    <input type="checkbox" class="sw-product-reviews__filter-checkbox form-check-input js-reviews-points"
+                                           id="{{ pointsId }}" name="points" value="{{ element.points }}"
+                                           {% if isActive %}checked="checked"{% endif %}
+                                           {% if element.count < 1 and not isActive %}disabled="disabled"{% endif %}>
+                                    <label class="sw-product-reviews__filter-label form-check-label" for="{{ pointsId }}">
+                                        <twig:Sw:Rating:Stars
+                                            class="sw-product-reviews__points-stars"
+                                            :stars="element.points"
+                                            :maxStars="maxPoints"
+                                            altText="{{ 'detail.reviewRatingAltText'|trans({ '%points%': element.points, '%maxPoints%': maxPoints }) }}"
+                                        />
+                                        <span class="sw-product-reviews__points-count">({{ element.count }})</span>
+                                    </label>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </fieldset>
+                </div>
+            </twig:Sw:Filter:Item>
         {% endblock %}
 
         {% block sort %}
             {% if productReviewCount > 0 %}
-                <div class="sw-product-reviews__sort">
-                    <label class="form-label small sw-product-reviews__sort-label" for="sw-reviews-sort">
-                        {{ 'detail.reviewSortLabel'|trans|sw_sanitize }}
-                    </label>
-                    <select class="form-select form-select-sm js-reviews-sort" name="sort" id="sw-reviews-sort">
-                        <option value="createdAt"{% if currentSort == 'createdAt' %} selected{% endif %}>
-                            {{ 'detail.reviewSortNewLabel'|trans|sw_sanitize }}
-                        </option>
-                        <option value="points"{% if currentSort == 'points' %} selected{% endif %}>
-                            {{ 'detail.reviewSortTopRatedLabel'|trans|sw_sanitize }}
-                        </option>
-                    </select>
-                </div>
+                <select class="sw-product-reviews__sort form-select js-reviews-sort" name="sort" id="sw-reviews-sort"
+                        aria-label="{{ 'detail.reviewSortLabel'|trans|striptags }}">
+                    <option value="createdAt"{% if currentSort == 'createdAt' %} selected{% endif %}>
+                        {{ 'detail.reviewSortNewLabel'|trans|sw_sanitize }}
+                    </option>
+                    <option value="points"{% if currentSort == 'points' %} selected{% endif %}>
+                        {{ 'detail.reviewSortTopRatedLabel'|trans|sw_sanitize }}
+                    </option>
+                </select>
             {% endif %}
         {% endblock %}
     </div>

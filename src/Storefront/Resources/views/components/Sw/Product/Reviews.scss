@@ -96,6 +96,7 @@
 
 // Sw:Rating:Stars ships a bottom margin utility; the flex gap handles spacing here.
 .sw-product-reviews__summary-stars,
+.sw-product-reviews__points-stars,
 .sw-product-reviews__item-points .sw-rating-stars {
     margin-bottom: 0 !important;
 }
@@ -175,27 +176,84 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--spacer-sm);
 }
 
-.sw-product-reviews__language {
-    margin-bottom: 0;
+// The icon of the filter button has the size of the one on the "More filters" button of the product listing.
+.sw-product-reviews__filter-btn.btn-filter {
+    --sw-btn-filter-icon-size: 1.1rem;
 }
 
-.sw-product-reviews__sort {
+// The filter dropdown: one group per filter, each under a headline. A line sets it apart from the next group.
+// The line is at the bottom, because a fieldset draws its top border behind the legend.
+.sw-product-reviews__filter-group:not(:last-child) {
+    border-bottom: var(--bs-border-width) solid var(--bs-gray-300);
+}
+
+.sw-product-reviews__filter-title {
+    // Bootstrap floats a legend, which would take it out of the group, and sizes it like a page headline.
+    float: none;
+    margin: 0;
+    padding: var(--spacer-md) 0.75rem var(--spacer-sm);
+    font-size: var(--bs-body-font-size);
+    font-weight: var(--font-weight-semibold);
+}
+
+.sw-product-reviews__filter-list {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+// The rows follow the multi select filter of the product listing.
+.sw-product-reviews__filter-option {
+    display: flex;
+    align-items: center;
+    padding: 0.375rem 0.75rem;
+    border-bottom: var(--bs-border-width) solid var(--bs-gray-300);
+
+    &:last-child {
+        border-bottom: 0;
+    }
+
+    &:hover {
+        background-color: var(--bs-tertiary-bg);
+    }
+}
+
+.sw-product-reviews__filter-checkbox {
+    flex-shrink: 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.sw-product-reviews__filter-label {
     display: flex;
     align-items: center;
     gap: var(--spacer-sm);
+    width: 100%;
+    margin-left: var(--spacer-sm);
+    cursor: pointer;
 }
 
-.sw-product-reviews__sort-label {
-    margin-bottom: 0;
-    white-space: nowrap;
+.sw-product-reviews__points-count {
+    color: var(--bs-gray-700);
+    font-variant-numeric: tabular-nums;
 }
 
-.sw-product-reviews__sort .form-select {
+// The sorting sits next to the filter button and looks like it.
+.sw-product-reviews__sort {
+    flex: 0 0 auto;
     width: auto;
+    max-width: 100%;
+    border-color: transparent;
+    color: var(--bs-body-color);
+    background-color: var(--bs-gray-200);
+
+    &:hover {
+        border-color: var(--bs-border-color);
+        background-color: var(--bs-white);
+    }
 }
 
 // List + item

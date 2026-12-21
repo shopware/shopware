@@ -39,11 +39,11 @@
         {% block empty_state %}
             {% if reviews and not hasReviews and not customerReview %}
                 <div class="sw-product-review-form__empty">
-                    {# Looks like the headlines of the neighbouring content, such as the product description. #}
-                    {# Not a heading element, because the level that fits depends on where the element is placed. #}
-                    <p class="sw-product-review-form__empty-title h2">
+                    {# Heads the reviews of a product without any, on the level of the neighbouring content headlines, #}
+                    {# such as the one of the product description. #}
+                    <h2 class="sw-product-review-form__empty-title">
                         {{ 'detail.reviewEmptyStateTitle'|trans|sw_sanitize }}
-                    </p>
+                    </h2>
                     <p class="sw-product-review-form__empty-text">
                         {{ 'detail.reviewTeaserText'|trans|sw_sanitize }}
                     </p>

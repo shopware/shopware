@@ -68,7 +68,7 @@ export default class ProductReviews extends ShopwareComponent {
 
     withoutReviewParams() {
         const preserved = { ...this.activeParams };
-        ['sort', 'language', 'p'].forEach((key) => delete preserved[key]);
+        ['sort', 'language', 'points', 'p'].forEach((key) => delete preserved[key]);
 
         return preserved;
     }

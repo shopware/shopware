@@ -23,9 +23,9 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: pagination
     describe('beyond the first page', () => {
         const state = (technicalName) => ({ technicalName, translated: { name: technicalName } });
 
-        const transaction = (id, currentState) => ({
+        const transaction = (id, currentState, createdAt = '2022-10-10T10:00:00.000+00:00') => ({
             id,
-            createdAt: '2022-10-10T10:00:00.000+00:00',
+            createdAt,
             stateMachineState: state(currentState),
             getEntityName: () => 'order_transaction',
         });
@@ -44,7 +44,11 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: pagination
             id: '1',
             orderDateTime: '2022-10-10T10:00:00.000+00:00',
             stateMachineState: state('order-now'),
-            transactions: getCollection('order_transaction', [transaction('t1', 'tx1-now'), transaction('t2', 'tx2-now')]),
+            // `t2` replaces `t1` after the delivery shipped
+            transactions: getCollection('order_transaction', [
+                transaction('t1', 'tx1-now'),
+                transaction('t2', 'tx2-now', '2022-10-11T10:30:00.000+00:00'),
+            ]),
             deliveries: getCollection('order_delivery', [
                 {
                     id: 'd1',

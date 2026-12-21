@@ -224,10 +224,12 @@ export default Component.wrapComponentConfig({
             });
 
             const followsShipmentsOnly = Shopware.Feature.isActive('v6.8.0.0');
+            // Creations go first, so they stay ahead of a change with the same timestamp
             const timeline = [
                 ...this.getShipmentCreations(allEntries),
+                ...this.getTransactionCreations(allEntries),
                 ...allEntries,
-            ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+            ].sort((a, b) => this.getEntryTime(a) - this.getEntryTime(b));
             const shipmentStates = followsShipmentsOnly ? this.getStartShipmentStates(timeline) : [];
 
             const states = {
@@ -244,7 +246,6 @@ export default Component.wrapComponentConfig({
             // Prepend start state
             entries.push(this.createEntry(states, this.order));
 
-            const knownTransactionIds: string[] = [];
             timeline.forEach((entry: Entity<'state_machine_history'>) => {
                 if (entry.entityName === 'order_delivery' && followsShipmentsOnly) {
                     const shipmentIndex = this.getShipmentIndex(entry.referencedId);
@@ -256,49 +257,11 @@ export default Component.wrapComponentConfig({
                     states.shipmentStates = states.shipmentStates.with(shipmentIndex, entry.toStateMachineState);
                 }
 
-                if (entry.entityName === 'order_transaction' && !knownTransactionIds.includes(entry.referencedId)) {
-                    if (knownTransactionIds.length > 0) {
-                        const transaction = this.order.transactions?.get(entry.referencedId);
-
-                        entries.push(
-                            this.createEntry(
-                                {
-                                    ...states,
-                                    // @ts-expect-error - states exists
-                                    order_transaction: entry.fromStateMachineState,
-                                },
-                                transaction ?? entry,
-                                true,
-                            ),
-                        );
-                    }
-
-                    knownTransactionIds.push(entry.referencedId);
-                }
-
                 // @ts-expect-error - the entityName has to be order, order_transaction or order_delivery
                 states[entry.entityName] = entry.toStateMachineState;
                 // @ts-expect-error - states exists
                 entries.push(this.createEntry(states, entry));
             });
-
-            const lastTransaction = this.order.transactions?.last();
-            if (
-                !!lastTransaction &&
-                !knownTransactionIds.includes(lastTransaction.id) &&
-                (this.order.transactions?.length ?? 0) > 1
-            ) {
-                entries.push(
-                    this.createEntry(
-                        {
-                            ...states,
-                            // @ts-expect-error - states exists
-                            order_transaction: lastTransaction?.stateMachineState,
-                        },
-                        lastTransaction,
-                    ),
-                );
-            }
 
             return entries;
         },
@@ -387,6 +350,60 @@ export default Component.wrapComponentConfig({
                     } as Entity<'state_machine_history'>,
                 ];
             });
+        },
+
+        /**
+         * Rows for payments added after the first one, dated by their creation so they sort into
+         * the timeline. Without a creation date they fall back to their first own change, or to
+         * the end of the history.
+         *
+         * @private
+         */
+        getTransactionCreations(allEntries: EntityCollection<'state_machine_history'>): Entity<'state_machine_history'>[] {
+            const transactionIds = [
+                ...new Set(
+                    allEntries
+                        .filter((entry) => entry.entityName === 'order_transaction')
+                        .map((entry) => entry.referencedId as string),
+                ),
+            ];
+
+            // The first payment exists from the start, its initial state is the order's start row
+            const laterTransactionIds = transactionIds.slice(1);
+
+            // The current payment has no history yet, but still has to show up
+            const lastTransaction = this.order.transactions?.last();
+            if (
+                !!lastTransaction &&
+                (this.order.transactions?.length ?? 0) > 1 &&
+                !transactionIds.includes(lastTransaction.id as string)
+            ) {
+                laterTransactionIds.push(lastTransaction.id as string);
+            }
+
+            return laterTransactionIds.map((transactionId) => {
+                const transaction = this.order.transactions?.get(transactionId);
+                const firstOwnChange = allEntries.find((entry) => entry.referencedId === transactionId);
+                const firstChangeAt = firstOwnChange?.createdAt;
+                const createdAt = transaction?.createdAt ?? firstChangeAt;
+                // A payment cannot be created after its first change
+                const createdAfterFirstChange =
+                    !!firstChangeAt && !!createdAt && Date.parse(firstChangeAt) < Date.parse(createdAt);
+
+                return {
+                    entityName: 'order_transaction',
+                    referencedId: transactionId,
+                    createdAt: createdAfterFirstChange ? firstChangeAt : createdAt,
+                    toStateMachineState: firstOwnChange?.fromStateMachineState ?? transaction?.stateMachineState,
+                } as Entity<'state_machine_history'>;
+            });
+        },
+
+        /** @private */
+        getEntryTime(entry: Entity<'state_machine_history'>): number {
+            const time = Date.parse(entry.createdAt);
+
+            return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
         },
 
         getStartShipmentStates(

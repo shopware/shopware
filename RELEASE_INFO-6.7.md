@@ -1006,9 +1006,6 @@ When an app deletes the record, they say so and open the module's listing.
 The layout editor is one of these pages: it reloads the layout with all its sections, blocks and elements.
 It follows `cms_page` changes only, so an app that changes a section, block or element reports it as a `cms_page` change with the layout's ID, and needs a privilege on `cms_page` for that.
 While it shows a draft version of a layout, it ignores these changes.
-The promotion detail page refetches its promotion when an app changes it.
-If the promotion has unsaved edits, a notification offers to reload it instead.
-If an app deletes the promotion, the page opens the promotion listing.
 The promotion detail page is one of these pages.
 Switching its language now also discards removed product sets and code type changes that are not saved yet.
 Unsaved product set removals and code type changes no longer carry over to the next promotion that is opened and saved.

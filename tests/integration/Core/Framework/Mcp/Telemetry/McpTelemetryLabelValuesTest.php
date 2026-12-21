@@ -56,7 +56,7 @@ class McpTelemetryLabelValuesTest extends TestCase
     {
         $allowed = $this->labelValues(McpOperationTelemetrySubscriber::ERROR_METRIC, 'error_type');
         $codes = (new \ReflectionClass(McpToolError::class))->getConstants();
-        static::assertNotEmpty($codes);
+        static::assertNotSame([], $codes);
 
         foreach ($codes as $name => $code) {
             static::assertContains($code, $allowed, \sprintf('The error code McpToolError::%s is missing from the `error_type` label in telemetry.yaml.', $name));
@@ -72,7 +72,7 @@ class McpTelemetryLabelValuesTest extends TestCase
         static::assertIsArray($definitions);
         $definition = $definitions[$metric] ?? null;
         static::assertIsArray($definition);
-        $labels = $definition['labels'] ?? null;
+        $labels = $definition['labels'];
         static::assertIsArray($labels);
         $values = $labels[$label] ?? null;
         static::assertIsArray($values);

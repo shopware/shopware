@@ -75,15 +75,20 @@ function memberLabel(unitName, name, section) {
 }
 
 /**
- * The majors that stop a use of a template from running. A use that runs in the `v-if` or `v-else-if` of its own
- * element is reached before that condition decides; a wrapper or a mere reference there goes with the element.
+ * The majors that remove a use of a template. A use that runs in the `v-if` or `v-else-if` of its own element is
+ * reached before that condition decides, so only the operands after a check of the major count. A wrapper or a mere
+ * reference there also goes with the element, and with an operand the major skips.
  */
 function templateUseRemovingMajors(use) {
     const inOwnCondition = use.attribute && CONDITION_DIRECTIVES.has(use.attribute.key.name.name);
 
-    return inOwnCondition && use.runs && !use.wrapper
-        ? conditionRemovingMajors(use.element, use.at.node)
-        : templateRemovingMajors(use.element);
+    if (!inOwnCondition) {
+        return templateRemovingMajors(use.element);
+    }
+
+    const operandMajors = conditionRemovingMajors(use.element, use.at.node);
+
+    return use.runs && !use.wrapper ? operandMajors : [...operandMajors, ...templateRemovingMajors(use.element)];
 }
 
 /**

@@ -89,8 +89,8 @@ if (!Shopware.Feature.isActive('V6_8_0_0')) {
 }
 ```
 
-A ternary takes the marker above the statement around it, or directly before the ternary itself.
-Put it before the ternary when the ternary is the value of a member, like a `data()` entry, `provide` or a computed,
+A ternary takes the marker directly before itself, or above the innermost statement or object property around it.
+Put it before the ternary when the ternary is the value of a member, like a `data()` entry or `provide`,
 because the public API snapshot reads a marker above the member as the member's own deprecation:
 
 ```js

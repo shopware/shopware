@@ -962,6 +962,32 @@ When the wizard is opened again from the settings, the option is disabled and on
 On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
 The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
 `translationService` got the method `setSource(useReleasePackage)`.
+
+### Apps can tell the Administration which entities they changed
+
+Apps can report the entities they changed through the Admin SDK function `data.notifyEntitiesChanged`,
+so that the Administration can show the new data without a page reload.
+The Administration only accepts a change from the active app whose base URL has exactly the origin of the message,
+and only for entities that app holds a privilege on: create, read, update, delete or `*`.
+Invalid changes are dropped and logged to the browser console.
+
+List pages built on the `listing` mixin or the `useListing` composable opt in by setting `refetchOnChangeOf` to the entity they list.
+When an app changes that entity, they reload with their current filters, search term, sorting and page through their own `getList({ silent: true })`,
+so that the page can keep its rows instead of showing its loader.
+If deletions empty the current page, the listing goes back one page.
+
+The product and promotion listings follow these changes.
+While the merchant edits a row inline, they reload only after the edit is saved or cancelled.
+Items that an app deletes leave their selection, so bulk actions only target items that still exist.
+Plugins that override `getList` of `sw-product-list` or `sw-promotion-v2-list` should pass its options argument through, for example `this.$super('getList', options)`.
+Otherwise the listing shows its loader on every reload after an app change, and `sw-product-list` also clears its selection.
+Plugins that override the block `sw_product_list_grid` or `sw_promotion_v2_list_grid` should keep the grid's `@inline-edit-save` and `@inline-edit-cancel` handlers.
+Otherwise the listing shows the changes that apps make during an inline edit only on its next load.
+
+Detail pages of the Administration that follow these changes reload their record when an app changes it.
+If the merchant has unsaved edits, they show a notification with a Reload action instead.
+When an app deletes the record, they say so and open the module's listing.
+
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.
@@ -1052,6 +1078,28 @@ Without the flag, the card keeps its current order and labels.
 The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.
 `Shopware.Context.api.language` is already loaded at startup and on every language switch, so the page stops calling `loadLanguage()` on a language switch with v6.8.0.
 Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
+
+### Product detail page shows all tabs, cards and fields
+
+The advanced mode switch of the product detail page was removed in 6.7.9.0, but an advanced mode setting saved before still hid tabs, cards and fields.
+The page now always shows all of them: the getters `showModeSetting` and `advanceModeEnabled` and the action `showProductCard()` of the `swProductDetail` store always return `true`.
+An extension that overrides `showModeSetting` of a component below to hide a tab, card or field keeps doing so until v6.8.0, and one that overrides `showProductCard()` until v6.9.0.
+While the MultiWarehouse feature of SwagCommercial is active, an override of `showModeSetting` of `sw-product-deliverability-form` no longer hides its fields.
+An override of `advanceModeEnabled` of `sw-product-detail` keeps sending the back button of a variant to the *General* tab of its main product until v6.8.0.
+Overrides of `modeSettings` no longer hide anything.
+Overrides of `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` or `getAdvancedModeDefaultSetting()` of `sw-product-detail` no longer change which cards show.
+The members that read the advanced mode report their deprecation and will be removed without replacement.
+These go with v6.8.0:
+
+- `sw-product-detail`: `showModeSetting` and `advanceModeEnabled`
+- `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form`, `sw-product-category-form` and `sw-product-price-form`: `showModeSetting`
+- the `swProductDetail` store: the getters `showModeSetting` and `advanceModeEnabled`
+
+These are deprecated now and go with v6.9.0:
+
+- `sw-product-detail`: `modeSettings`
+- `sw-product-detail-base` and `sw-product-detail-specifications`: `showProductCard()`
+- the `swProductDetail` store: the state `modeSettings` and the action `showProductCard()`
 
 ### Core popovers render with `mt-floating-ui` before 6.8
 

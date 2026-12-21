@@ -11,6 +11,7 @@ import '@shopware-ag/meteor-admin-sdk';
 import type FeatureService from 'src/app/service/feature.service';
 import type { Deprecation } from 'src/app/plugin/deprecation.plugin';
 import type CacheService from 'src/app/service/cache.service';
+import type EntityChangeService from 'src/app/service/entity-change.service';
 import type { LoginService } from 'src/core/service/login.service';
 import type { HttpClient } from 'src/core/factory/http-client.types';
 import type { ShopwareClass } from 'src/core/shopware';
@@ -276,6 +277,7 @@ declare global {
         documentV2ApiService: DocumentV2ApiService;
         documentV2Service: DocumentV2Service;
         companyAccountNameFieldsService: CompanyAccountNameFieldsApiService;
+        entityChangeService: EntityChangeService;
         entityFactory: $TSFixMe;
         entityHydrator: $TSFixMe;
         entityMappingService: $TSFixMe;

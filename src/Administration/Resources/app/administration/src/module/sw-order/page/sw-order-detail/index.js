@@ -496,6 +496,7 @@ export default {
 
         onCancelEditing() {
             Store.get('swOrderDetail').setLoading(['order', true]);
+            Store.get('error').resetApiErrors();
 
             const oldVersionContext = this.versionContext;
             Store.get('swOrderDetail').versionContext = Shopware.Context.api;
@@ -535,7 +536,7 @@ export default {
                     .then(this.handleCartErrors.bind(this));
                 await this.reloadEntityData();
             } catch (error) {
-                this.onError(error);
+                this.onError(error, true);
             } finally {
                 Store.get('swOrderDetail').setLoading(['recalculation', false]);
             }
@@ -556,14 +557,17 @@ export default {
         async saveAndReload(afterSaveFn = null) {
             Store.get('swOrderDetail').setLoading(['recalculation', true]);
 
+            let isRecalculation = false;
+
             try {
                 await this.orderRepository.save(this.order, this.versionContext);
                 if (afterSaveFn) {
+                    isRecalculation = true;
                     await afterSaveFn();
                 }
                 await this.reloadEntityData();
             } catch (error) {
-                this.onError(error);
+                this.onError(error, isRecalculation);
             } finally {
                 Store.get('swOrderDetail').setLoading(['recalculation', false]);
             }
@@ -595,17 +599,23 @@ export default {
             this.isEditing = editingValue;
         },
 
-        onError(error) {
-            let errorDetails = null;
+        onError(error, isRecalculation = false) {
+            const apiError = error?.response?.data?.errors?.[0];
+            const translationKey = `global.error-codes.${apiError?.code}`;
+            const details = this.$te(translationKey) ? this.$t(translationKey) : (apiError?.detail ?? '');
 
-            try {
-                errorDetails = error.response.data.errors[0].detail;
-            } catch (_e) {
-                errorDetails = '';
+            if (isRecalculation) {
+                this.createNotificationError({
+                    message: this.$t('sw-order.detail.messageRecalculationError') + details,
+                });
+
+                return;
             }
 
+            const message = this.$t('sw-order.detail.messageSaveError');
+
             this.createNotificationError({
-                message: this.$t('sw-order.detail.messageRecalculationError') + errorDetails,
+                message: details ? `${message}: ${details}` : message,
             });
         },
 

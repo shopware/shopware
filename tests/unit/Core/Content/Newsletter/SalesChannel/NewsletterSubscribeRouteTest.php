@@ -362,7 +362,7 @@ class NewsletterSubscribeRouteTest extends TestCase
 
         $requestStack = new RequestStack();
         $request = new Request();
-        $request->server->set('REMOTE_ADDR', '127.0.0.1');
+        $request->server->set('REMOTE_ADDR', '2001:db8:1:2::7');
         $requestStack->push($request);
 
         $rateLimiterMock = $this->createMock(RateLimiter::class);
@@ -371,7 +371,7 @@ class NewsletterSubscribeRouteTest extends TestCase
             ->method('ensureAccepted')
             ->willReturnCallback(static function (string $route, string $key): void {
                 static::assertSame($route, RateLimiter::NEWSLETTER_FORM);
-                static::assertSame($key, '127.0.0.1');
+                static::assertSame('2001:db8:1:2::', $key);
             });
 
         $newsletterSubscribeRoute = new NewsletterSubscribeRoute(

@@ -6,6 +6,7 @@ use OpenSearchDSL\Aggregation\Bucketing\CompositeAggregation;
 use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\Specialized\ScriptQuery;
+use OpenSearchDSL\Query\TermLevel\TermQuery;
 use OpenSearchDSL\Sort\FieldSort;
 use OpenSearchDSL\Sort\NestedSort;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -431,6 +432,162 @@ class CriteriaParserTest extends TestCase
             'cheapest_price_rulesale_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
             'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
         ], $script['params']['fields']);
+    }
+
+    public function testCheapestPriceScoreQueryTakesTheFirstPriceFieldThatExists(): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+        $context = new Context(new SystemSource(), ['vip'], 'foo', currencyFactor: 1.25);
+        $function = static fn (string $field, int|float $factor): array => [
+            'filter' => ['exists' => ['field' => $field]],
+            'field_value_factor' => ['field' => $field, 'factor' => $factor, 'missing' => 0],
+        ];
+
+        $query = $parser->buildCheapestPriceScoreQuery(new TermQuery('active', true), $context);
+
+        static::assertNotNull($query);
+        static::assertSame([
+            'function_score' => [
+                'query' => ['term' => ['active' => true]],
+                'functions' => [
+                    $function('cheapest_price_rulevip_currencyfoo_gross', 1),
+                    $function('cheapest_price_rulevip_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross', 1.25),
+                    $function('cheapest_price_ruledefault_currencyfoo_gross', 1),
+                    $function('cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross', 1.25),
+                    ['weight' => 0.0],
+                ],
+                'score_mode' => 'first',
+                'boost_mode' => 'replace',
+            ],
+        ], $query->toArray());
+    }
+
+    public function testCheapestPriceScoreQueryIsNotBuiltAboveHundredPriceFields(): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+        $rules = array_map(static fn (int $rule): string => 'rule' . $rule, range(1, 99));
+        $context = Context::createDefaultContext();
+        $context->setRuleIds($rules);
+
+        $query = $parser->buildCheapestPriceScoreQuery(new TermQuery('active', true), $context);
+
+        static::assertNotNull($query);
+        static::assertCount(101, $query->toArray()['function_score']['functions']);
+
+        $context->setRuleIds([...$rules, 'rule100']);
+
+        static::assertNull($parser->buildCheapestPriceScoreQuery(new TermQuery('active', true), $context));
+    }
+
+    public function testCheapestPriceSearchReturnsTheFirstHitWithItsPriceFields(): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+        $query = new TermQuery('active', true);
+        $context = Context::createDefaultContext();
+        $context->setRuleIds(['vip']);
+
+        $search = $parser->buildCheapestPriceSearch($query, FieldSort::DESC, $context);
+        $score = $parser->buildCheapestPriceScoreQuery($query, $context);
+
+        static::assertNotNull($search);
+        static::assertNotNull($score);
+        static::assertSame([
+            'query' => $score->toArray(),
+            'sort' => [['_score' => ['order' => 'desc']]],
+            'size' => 1,
+            '_source' => false,
+            'docvalue_fields' => [
+                'cheapest_price_rulevip_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+                'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+            ],
+            'track_total_hits' => false,
+        ], $search->toArray());
+
+        $context->setRuleIds(array_map(static fn (int $rule): string => 'rule' . $rule, range(1, 100)));
+
+        static::assertNull($parser->buildCheapestPriceSearch($query, FieldSort::DESC, $context));
+    }
+
+    public function testIsCheapestPriceScriptOnlyAcceptsTheScriptOfTheContext(): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+        $definition = $this->getDefinition();
+        $context = Context::createDefaultContext();
+        $context->setRuleIds(['vip']);
+
+        $script = $parser->parseSorting(new FieldSorting('cheapestPrice'), $definition, $context)->getParameter('script');
+        $stats = $parser->parseAggregation(new StatsAggregation('price', 'cheapestPrice'), $definition, $context);
+        static::assertInstanceOf(\OpenSearchDSL\Aggregation\Metric\StatsAggregation::class, $stats);
+
+        static::assertTrue($parser->isCheapestPriceScript($script, $context));
+        static::assertTrue($parser->isCheapestPriceScript($stats->toArray()['stats']['script'], $context));
+
+        static::assertFalse($parser->isCheapestPriceScript($script, Context::createDefaultContext()));
+        static::assertFalse($parser->isCheapestPriceScript(
+            $parser->parseSorting(new FieldSorting('cheapestPrice.percentage'), $definition, $context)->getParameter('script'),
+            $context
+        ));
+        static::assertIsArray($script);
+        static::assertFalse($parser->isCheapestPriceScript(['source' => 'return 1;'] + $script, $context));
+        static::assertFalse($parser->isCheapestPriceScript(null, $context));
+    }
+
+    /**
+     * @param array<string, list<float>> $fields
+     */
+    #[DataProvider('cheapestPriceHitProvider')]
+    public function testReadCheapestPriceRoundsLikeTheScript(Context $context, array $fields, float $expected): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+
+        static::assertSame($expected, $parser->readCheapestPrice(['_id' => 'product', 'fields' => $fields], $context));
+    }
+
+    /**
+     * @return iterable<string, array{Context, array<string, list<float>>, float}>
+     */
+    public static function cheapestPriceHitProvider(): iterable
+    {
+        $default = 'cheapest_price_ruledefault_currency' . Defaults::CURRENCY . '_gross';
+        $vip = 'cheapest_price_rulevip_currency' . Defaults::CURRENCY . '_gross';
+
+        $context = Context::createDefaultContext();
+        $context->setRuleIds(['sale', 'vip']);
+
+        yield 'first rule with a price before the default price' => [$context, [$default => [20.0], $vip => [12.344]], 12.34];
+
+        yield 'rounds a half cent up' => [Context::createDefaultContext(), [$default => [2.675]], 2.68];
+
+        yield 'float noise below the half cent rounds down' => [Context::createDefaultContext(), [$default => [1.005]], 1.0];
+
+        yield 'product without a price field' => [Context::createDefaultContext(), [], 0.0];
+
+        $context = new Context(new SystemSource(), currencyId: 'foo', currencyFactor: 1.137);
+
+        yield 'price in the context currency before the converted price' => [
+            $context,
+            [$default => [70.0], 'cheapest_price_ruledefault_currencyfoo_gross' => [75.5]],
+            75.5,
+        ];
+
+        yield 'converted price' => [$context, [$default => [70.0]], 79.59];
+
+        $context = new Context(new SystemSource(), currencyId: 'foo', currencyFactor: 1.137);
+        $context->getRounding()->setInterval(0.05);
+
+        yield 'converted price with cash rounding' => [$context, [$default => [70.0]], 79.6];
+
+        $context = new Context(new SystemSource(), taxState: CartPrice::TAX_STATE_NET);
+        $context->getRounding()->setInterval(0.05);
+        $context->getRounding()->setRoundForNet(false);
+
+        yield 'net price without cash rounding' => [$context, ['cheapest_price_ruledefault_currency' . Defaults::CURRENCY . '_net' => [79.59]], 79.59];
+
+        $context = Context::createDefaultContext();
+        $context->getRounding()->setDecimals(3);
+        $context->getRounding()->setInterval(0.05);
+
+        yield 'three decimals without cash rounding' => [$context, [$default => [1.23456]], 1.235];
     }
 
     /**

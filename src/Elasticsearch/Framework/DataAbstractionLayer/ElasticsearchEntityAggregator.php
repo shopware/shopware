@@ -3,12 +3,17 @@
 namespace Shopware\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
+use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Search;
+use OpenSearchDSL\Sort\FieldSort;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntityAggregatorSearchedEvent;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntityAggregatorSearchEvent;
@@ -31,7 +36,8 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
         private readonly AbstractElasticsearchAggregationHydrator $hydrator,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly string $timeout,
-        private readonly string $searchType
+        private readonly string $searchType,
+        private readonly CriteriaParser $criteriaParser,
     ) {
     }
 
@@ -55,11 +61,14 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
             $searchArray = $search->toArray();
             $searchArray['timeout'] = $this->timeout;
 
-            $result = $this->client->search([
+            $params = [
                 'index' => $this->helper->getIndexName($definition),
                 'body' => $searchArray,
                 'search_type' => $this->searchType,
-            ]);
+            ];
+
+            $result = $this->aggregateByCheapestPriceScore($params['index'], $searchArray, $search, $definition, $criteria, $context)
+                ?? $this->client->search($params);
 
             $result = $this->hydrator->hydrate($definition, $criteria, $context, $result);
 
@@ -77,6 +86,103 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
 
             return $this->decorated->aggregate($definition, $criteria, $context);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>|null
+     */
+    private function aggregateByCheapestPriceScore(string $index, array $body, Search $search, EntityDefinition $definition, Criteria $criteria, Context $context): ?array
+    {
+        $ranges = isset($body['min_score']) ? [] : $this->getCheapestPriceRanges($body, $criteria, $context);
+
+        if ($ranges === []) {
+            return null;
+        }
+
+        $header = ['index' => $index, 'search_type' => $this->searchType];
+        $searches = [];
+
+        foreach ($ranges as $name => $filters) {
+            unset($body['aggregations'][$name]);
+
+            $query = new BoolQuery();
+            if (isset($body['query'])) {
+                $query->add($search->getQueries());
+            }
+            foreach ($filters as $filter) {
+                $query->add($this->criteriaParser->parseFilter($filter, $definition, $definition->getEntityName(), $context), BoolQuery::FILTER);
+            }
+
+            foreach ([FieldSort::ASC, FieldSort::DESC] as $order) {
+                $hit = $this->criteriaParser->buildCheapestPriceSearch($query, $order, $context);
+
+                if ($hit === null) {
+                    return null;
+                }
+
+                $searches[] = $header + ['allow_partial_search_results' => false];
+                $searches[] = $hit->toArray() + ['timeout' => $this->timeout];
+            }
+        }
+
+        if ($body['aggregations'] !== []) {
+            $searches[] = $header;
+            $searches[] = $body;
+        }
+
+        $responses = $this->client->msearch(['body' => $searches])['responses'];
+
+        if (array_column($responses, 'error') !== []) {
+            return null;
+        }
+
+        $response = $body['aggregations'] !== [] ? array_pop($responses) : [];
+
+        foreach (array_keys($ranges) as $position => $name) {
+            $response['aggregations'][$name] = ['avg' => null, 'sum' => null];
+
+            foreach (['min', 'max'] as $offset => $key) {
+                $hit = $responses[2 * $position + $offset]['hits']['hits'][0] ?? null;
+                $response['aggregations'][$name][$key] = $hit === null ? null : $this->criteriaParser->readCheapestPrice($hit, $context);
+            }
+        }
+
+        return $response;
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, array<Filter>>
+     */
+    private function getCheapestPriceRanges(array $body, Criteria $criteria, Context $context): array
+    {
+        $ranges = [];
+
+        foreach ($criteria->getAggregations() as $name => $aggregation) {
+            $filters = [];
+            while ($aggregation instanceof FilterAggregation) {
+                $filters = [...$filters, ...$aggregation->getFilter()];
+                $aggregation = $aggregation->getAggregation();
+            }
+
+            if (!$aggregation instanceof StatsAggregation || $aggregation->fetchAvg() || $aggregation->fetchSum()) {
+                continue;
+            }
+
+            $node = $body['aggregations'][$name] ?? [];
+            while (\count($node['aggregations'] ?? []) === 1) {
+                $node = current($node['aggregations']);
+            }
+
+            if ($this->criteriaParser->isCheapestPriceScript($node['stats']['script'] ?? null, $context)) {
+                $ranges[$name] = $filters;
+            }
+        }
+
+        return $ranges;
     }
 
     private function createSearch(EntityDefinition $definition, Criteria $criteria, Context $context): Search

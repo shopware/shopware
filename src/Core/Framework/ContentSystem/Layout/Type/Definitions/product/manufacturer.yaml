@@ -19,7 +19,7 @@ properties:
     required: false
     title: "Product"
     titleSnippet: "sw-experience-studio.elements.product-manufacturer.product.title"
-    description: "Hydrated product that provides the manufacturer data; resolved from the current product context. Optional because a product context may be unavailable, for example outside a product detail page. Without a product or manufacturer, the component displays a fallback only in the content-system preview and otherwise renders no manufacturer content."
+    description: "Hydrated product that provides the manufacturer data; resolved from the current product context. Optional because a product context may be unavailable, for example outside a product detail page. Without a product or manufacturer, the component renders no manufacturer content."
     resolvedBy: productId
     mappable: true
     defaultMapping:

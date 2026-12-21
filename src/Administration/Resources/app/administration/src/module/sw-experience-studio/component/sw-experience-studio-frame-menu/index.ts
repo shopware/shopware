@@ -13,13 +13,27 @@ export default Shopware.Component.wrapComponentConfig({
             type: String,
             required: true,
         },
+        /** A layout that was never saved has no saved state that a preview tab could show. */
+        canOpenPreview: {
+            type: Boolean,
+            required: false,
+            default: true,
+        },
     },
 
-    emits: ['open-another', 'translate'],
+    emits: ['open-another', 'open-preview', 'translate'],
 
     data() {
         return {
             popoverClass: `experience-studio-frame-menu-${Shopware.Utils.createId()}-entity-results`,
         };
+    },
+
+    computed: {
+        openPreviewTooltip(): string {
+            return this.canOpenPreview
+                ? this.$t('sw-experience-studio.detail.canvas.openPreviewInNewTab')
+                : this.$t('sw-experience-studio.detail.canvas.openPreviewInNewTabUnsaved');
+        },
     },
 });

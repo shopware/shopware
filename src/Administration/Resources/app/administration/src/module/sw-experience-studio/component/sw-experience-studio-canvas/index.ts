@@ -83,6 +83,7 @@ export default Shopware.Component.wrapComponentConfig({
         'frame-activate',
         'frame-close',
         'frame-open-another',
+        'frame-open-preview',
         'frame-translate',
         'frame-viewport-change',
         'settings-resize-start',

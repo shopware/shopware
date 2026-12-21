@@ -10,7 +10,7 @@
             <div class="sw-experience-studio-detail__content">
             {% block sw_experience_studio_detail_toolbar %}
                 <sw-experience-studio-toolbar
-                    :is-loading="isLoading || isWorkspaceTransitioning || openLayouts.some(item => item.isSaving)"
+                    :is-loading="isBusy || isWorkspaceTransitioning || openLayouts.some(item => item.isSaving)"
                     :allow-save="allowSave"
                     :preview-sales-channel-id="previewSalesChannelId"
                     :is-saving-all="isSavingAll"
@@ -21,7 +21,7 @@
                 >
                     <template #workspace-switcher>
                         <sw-experience-studio-workspace-switcher
-                            :disabled="isLoading || isWorkspaceTransitioning || isSavingAll || openLayouts.some(item => item.isSaving)"
+                            :disabled="isBusy || isWorkspaceTransitioning || isSavingAll || openLayouts.some(item => item.isSaving)"
                             @select="requestWorkspaceAction({ type: 'open', id: $event })"
                             @browse="isWorkspacePickerOpen = true"
                             @create="onWorkspaceCreate"
@@ -57,6 +57,7 @@
                         @frame-activate="activateFrame"
                         @frame-close="closeFrame"
                         @frame-open-another="openAnotherPreview"
+                        @frame-open-preview="openPreviewInNewTab"
                         @frame-translate="onFrameTranslate"
                         @settings-resize-start="onElementSettingsResizeStart"
                         @settings-resize-keydown="onElementSettingsResizeKeydown"
@@ -132,7 +133,7 @@
                                 :popover-classes="[popoverClass]"
                                 :placeholder="$t('sw-experience-studio.detail.toolbar.previewEntityPlaceholder')"
                                 :show-clearable-button="false"
-                                :disabled="isLoading || undefined"
+                                :disabled="isBusy || undefined"
                                 @pointerdown.stop
                                 @update:value="onFramePreviewEntityChange(frame.id, $event)"
                             />
@@ -142,7 +143,7 @@
                                 :model-value="frame.languageId"
                                 :options="previewLanguageOptions"
                                 :label="$t('sw-experience-studio.detail.toolbar.previewLanguage')"
-                                :disabled="isLoading || !isPreviewLanguageContextReady"
+                                :disabled="isBusy || !isPreviewLanguageContextReady"
                                 small
                                 hide-clearable-button
                                 @pointerdown.stop
@@ -240,7 +241,7 @@
                                 class="sw-experience-studio-detail__open-layouts"
                                 :items="layoutTreeItems"
                                 :frames="canvasFrames"
-                                :is-loading="isLoading"
+                                :is-loading="isBusy"
                                 @select-layout="openStructure(getLayoutFrameId($event))"
                                 @select-frame="openStructure"
                                 @close-layout="closeLayout"
@@ -264,7 +265,7 @@
                                     :label="$t('sw-experience-studio.detail.toolbar.previewLanguage')"
                                     :model-value="activeLanguageId"
                                     :options="previewLanguageOptions"
-                                    :disabled="isLoading || !isPreviewLanguageContextReady"
+                                    :disabled="isBusy || !isPreviewLanguageContextReady"
                                     small
                                     hide-clearable-button
                                     @update:model-value="onFrameLanguageChange(activeFrameId, $event)"
@@ -393,7 +394,7 @@
                         </mt-button>
                         <mt-button
                             variant="critical"
-                            :disabled="isWorkspaceTransitioning || isSavingAll || isLoading || openLayouts.some(item => item.isSaving)"
+                            :disabled="isWorkspaceTransitioning || isSavingAll || isBusy || openLayouts.some(item => item.isSaving)"
                             @click="onWorkspaceDeleteConfirm"
                         >
                             {{ $t('global.default.delete') }}
@@ -434,7 +435,7 @@
                 <sw-experience-studio-layout-picker
                     v-if="isLayoutPickerOpen"
                     :open-layout-ids="layoutPickerOpenIds"
-                    :disabled="isLoading || isSavingAll || isWorkspaceTransitioning || openLayouts.some(item => item.isSaving)"
+                    :disabled="isBusy || isSavingAll || isWorkspaceTransitioning || openLayouts.some(item => item.isSaving)"
                     @select="onLayoutPickerSelect"
                     @delete="removeOpenLayout"
                     @close="isLayoutPickerOpen = false"

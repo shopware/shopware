@@ -27,6 +27,7 @@ emits
   labels-changed()  [private]
   open(item: Item)  [private]
   open-workspace(workspaceId: string)  [private]
+  preview(item: Item)  [private]
 
 slots
   actions  {}  block=sw_experience_studio_overview_details  [private]

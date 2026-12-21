@@ -6,6 +6,13 @@ type Frame = { id: string; x: number; y: number; width: number; height: number }
 
 async function createWrapper(frames: Frame[] = [], width = 1200, height = 800, activeFrameId: string | null = null) {
     const wrapper = shallowMount((await wrapTestComponent('sw-experience-studio-canvas', { sync: true })) as Component, {
+        global: {
+            stubs: {
+                'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
+                    sync: true,
+                }),
+            },
+        },
         slots: { preview: '<div class="test-preview"></div>' },
         props: {
             frames: frames.map((frame) => ({
@@ -170,6 +177,13 @@ describe('Experience Studio canvas zoom toolbar', () => {
         expect(savedConfiguration).toMatchObject({ canvas: { zoom: fittedZoom } });
         wrapper.unmount();
         wrapper = shallowMount((await wrapTestComponent('sw-experience-studio-canvas', { sync: true })) as Component, {
+            global: {
+                stubs: {
+                    'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
+                        sync: true,
+                    }),
+                },
+            },
             props: {
                 workspaceConfiguration: savedConfiguration,
                 frames: savedConfiguration?.frames.map((frame) => ({

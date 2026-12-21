@@ -4,6 +4,7 @@ import detailComponent from '../index';
 
 describe('Experience Studio structural draft mutations', () => {
     const methods = (detailComponent as unknown as { methods: Record<string, (...args: unknown[]) => unknown> }).methods;
+    const computed = (detailComponent as unknown as { computed: Record<string, (this: unknown) => unknown> }).computed;
 
     it('records history and applies latest successful draft mutation response', async () => {
         const pushToHistory = jest.fn();
@@ -164,5 +165,97 @@ describe('Experience Studio structural draft mutations', () => {
             secondMapping,
         ]);
         expect(vm.isLoading).toBe(false);
+    });
+
+    /**
+     * The loader covers the canvas and with it the preview, which a change only refreshes.
+     * @characterization
+     */
+    it('keeps the editor busy without the canvas loader while a structural change is on its way', async () => {
+        let resolveRequest!: (response: ContentLayoutDraftMutationResponse) => void;
+        const layout = { id: 'layout-1', layout: [{ id: 'element-1', component: 'Sw:Content:Text' }] };
+        const vm = {
+            layout,
+            openLayouts: [{ layout }],
+            frames: [],
+            clearInvalidFrameSelections: methods.clearInvalidFrameSelections,
+            syncActiveLayoutState: jest.fn(),
+            resolveMutationRootSource: () => null,
+            allowSave: true,
+            mutationQueue: Promise.resolve(),
+            pendingMutationCount: 0,
+            isLoading: false,
+            selectedElementId: 'element-1',
+            editorStore: { pushToHistory: jest.fn() },
+            requestDraftMutation: jest.fn(
+                () =>
+                    new Promise<ContentLayoutDraftMutationResponse>((resolve) => {
+                        resolveRequest = resolve;
+                    }),
+            ),
+            notifyMutationError: jest.fn(),
+            extractMutationErrorCodes: jest.fn().mockReturnValue([]),
+        };
+
+        const mutation = methods.executeStructuralDraftMutation.call(
+            vm,
+            'insert',
+            { type: 'Sw:Content:Text' },
+            () => 'element-1',
+        );
+        await flushPromises();
+
+        expect(vm.isLoading).toBe(false);
+        expect(computed.isBusy.call(vm)).toBe(true);
+
+        resolveRequest({
+            layout: layout.layout,
+            resolutions: {},
+            diagnostics: { wellFormed: true, resolvable: true, violations: [] },
+            affectedElementIds: ['element-1'],
+            orphaned: [],
+            droppedWiring: [],
+            droppedProperties: {},
+        });
+        await mutation;
+        await flushPromises();
+
+        expect(computed.isBusy.call(vm)).toBe(false);
+    });
+
+    /** @characterization */
+    it('keeps the loader of a layout that opens while a structural change finishes', async () => {
+        const layout = { id: 'layout-1', layout: [{ id: 'element-1', component: 'Sw:Content:Text' }] };
+        const vm = {
+            layout,
+            openLayouts: [{ layout }],
+            frames: [],
+            clearInvalidFrameSelections: methods.clearInvalidFrameSelections,
+            syncActiveLayoutState: jest.fn(),
+            resolveMutationRootSource: () => null,
+            allowSave: true,
+            mutationQueue: Promise.resolve(),
+            pendingMutationCount: 0,
+            isLoading: true,
+            selectedElementId: 'element-1',
+            editorStore: { pushToHistory: jest.fn() },
+            requestDraftMutation: jest.fn().mockResolvedValue({
+                layout: layout.layout,
+                resolutions: {},
+                diagnostics: { wellFormed: true, resolvable: true, violations: [] },
+                affectedElementIds: ['element-1'],
+                orphaned: [],
+                droppedWiring: [],
+                droppedProperties: {},
+            }),
+            notifyMutationError: jest.fn(),
+            extractMutationErrorCodes: jest.fn().mockReturnValue([]),
+        };
+
+        await methods.executeStructuralDraftMutation.call(vm, 'insert', { type: 'Sw:Content:Text' }, () => 'element-1');
+        await flushPromises();
+
+        expect(vm.pendingMutationCount).toBe(0);
+        expect(vm.isLoading).toBe(true);
     });
 });

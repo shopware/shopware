@@ -70,7 +70,8 @@ function referenceFinder(fileName: string): ((content: string) => FoundReference
         return findPhpReferences;
     }
 
-    return /\.spec\.(js|ts)$/.test(fileName) ? findJsReferences : null;
+    // The Administration and Playwright name their tests `*.spec.*`, the Storefront names them `*.test.js`.
+    return /\.(spec|test)\.(js|ts)$/.test(fileName) ? findJsReferences : null;
 }
 
 function lineOf(content: string, offset: number): number {

@@ -20,15 +20,21 @@ const frames = [
     },
 ];
 
-async function createWrapper() {
+async function createWrapper(props: { frames?: typeof frames } = {}) {
     const wrapper = shallowMount((await wrapTestComponent('sw-experience-studio-canvas', { sync: true })) as Component, {
-        props: { frames },
+        props: { frames, ...props },
         slots: {
             'frame-controls': '<button class="test-history">Undo</button>',
         },
         global: {
             stubs: {
                 'sw-experience-studio-frame-menu': await wrapTestComponent('sw-experience-studio-frame-menu', {
+                    sync: true,
+                }),
+                'sw-experience-studio-viewport-switch': await wrapTestComponent('sw-experience-studio-viewport-switch', {
+                    sync: true,
+                }),
+                'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
                     sync: true,
                 }),
             },
@@ -133,5 +139,34 @@ describe('Experience Studio floating frame toolbar', () => {
 
         expect(world.attributes('style')).not.toBe(previousTransform);
         expect(wrapper.findAll('.sw-experience-studio-canvas__frame-toolbar')).toHaveLength(1);
+    });
+});
+
+/**
+ * The behaviour is agreed in specs/content/experience-studio/preview-tab.md.
+ * @behavior
+ * @see https://github.com/shopware/shopware/issues/23856
+ * @seeException The decision is the agreed spec in specs/content/experience-studio, which the issue tracks.
+ */
+describe('Experience Studio floating frame toolbar of a layout that was never saved', () => {
+    let wrapper: Awaited<ReturnType<typeof createWrapper>>;
+
+    afterEach(() => {
+        wrapper?.unmount();
+    });
+
+    /** @behavior */
+    it('offers the preview tab of a layout only after its first save @spec:ES-PREVIEW-TAB-028', async () => {
+        const canOpenPreview = () =>
+            (
+                wrapper.getComponent('.sw-experience-studio-frame-menu') as unknown as { props: (key: string) => unknown }
+            ).props('canOpenPreview');
+        wrapper = await createWrapper({ frames: frames.map((frame) => ({ ...frame, isNew: true })) });
+
+        expect(canOpenPreview()).toBe(false);
+
+        await wrapper.setProps({ frames: frames.map((frame) => ({ ...frame, isNew: false })) });
+
+        expect(canOpenPreview()).toBe(true);
     });
 });

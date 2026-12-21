@@ -184,10 +184,16 @@ class ContentSystemPreviewControllerTest extends TestCase
         static::assertStringContainsString('data-element-id="' . $textId . '"', $content);
         // `element.component` picked the Text component and `element.properties` fed it.
         static::assertStringContainsString('Preview body', $content);
-        // The shared element renderer marks preview components without making the manufacturer component
-        // depend on the request global itself.
-        static::assertStringContainsString('data-element-id="' . $manufacturerId . '"', $content);
-        static::assertStringContainsString('Manufacturer not available', $content);
+        static::assertMatchesRegularExpression(
+            '/<div[^>]*\sdata-element-id="' . $manufacturerId . '"[^>]*>\s*<\/div>/',
+            $content,
+            'A manufacturer element without a manufacturer renders nothing in the preview, as in the storefront.'
+        );
+        static::assertDoesNotMatchRegularExpression(
+            '/<[^>]*\sdata-element-id="[0-9a-f]{32}"(?:\s+[^\s"=>\/]+(?:="[^"]*")?)*\s+preview(?=[\s=>\/])/',
+            $content,
+            'The preview renders an element with the properties the storefront gives it, without a preview flag.'
+        );
         // The buy button stores no properties; its form can only name the product if its root-scope consumer
         // received the page's product.
         static::assertStringContainsString('data-element-id="' . $buyButtonId . '"', $content);

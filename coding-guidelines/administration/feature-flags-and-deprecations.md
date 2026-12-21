@@ -105,8 +105,9 @@ In a template the marker is a Twig comment `{# … #}` or an HTML comment `<!-- 
 A branch directly inside a member whose doc comment marks it `@deprecated` for the same major needs no marker of its own, because the major deletes the whole member.
 A member marked for another major does not mark the branch, so the branch needs its own marker.
 
-A `// @deprecated tag:` comment above a plain statement in a function removes nothing, so `sw-deprecation-rules/require-deprecation-guard` reports it.
-Put the statement into a branch of that major's flag with the comment above the branch, as above, or directly into a member marked `@deprecated` for that major.
+A `@deprecated tag:` comment above a plain statement in a function removes nothing, so `sw-deprecation-rules/require-deprecation-guard` reports it.
+Put the statement into a branch of that major's flag with the comment above the branch, as above, or into a member marked `@deprecated` for that major, also into a callback in it or the `get` or `set` of a marked computed.
+The rule leaves out a comment above a branch of a major flag, a runtime guard or an `if` that starts with one, a local function or class, which needs a guard of its own, and `this.x = …` in a constructor, which declares a class member.
 
 ## Deprecations
 

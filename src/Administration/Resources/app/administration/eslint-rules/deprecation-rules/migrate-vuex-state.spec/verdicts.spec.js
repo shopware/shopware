@@ -73,6 +73,14 @@ describe('vuex-migration verdicts', () => {
         expect(blockers({})).toEqual([]);
     });
 
+    it('reads the script of a .vue file as script, whatever case and spacing its closing tag has', () => {
+        expect(
+            blockers({
+                'component/acme-card.vue': ['<template><div /></template>', '<SCRIPT>', '// Reads $store.state.acmeFlow.warning.', "export default { computed: { warning() { return this.$store.state.acmeFlow.warning; } } };", '</script >'],
+            }),
+        ).toEqual([]);
+    });
+
     it('lets a module through that components map with the mapVuex helpers', () => {
         expect(
             blockers({

@@ -949,6 +949,22 @@ export default [
             'sw-deprecation-rules/require-deprecation-guard': 'error',
         },
     },
+    {
+        files: [
+            'src/**/*.js',
+            'src/**/*.ts',
+        ],
+        ignores: [
+            'src/**/*.spec.js',
+            'src/**/*.spec.ts',
+            'src/**/*.spec/**',
+            // Forwards the major flag of the `deprecated…` computeds that call it
+            'src/core/helper/read-deprecated-computed.helper.ts',
+        ],
+        rules: {
+            'sw-deprecation-rules/silence-callback-shape': 'error',
+        },
+    },
 
     // Source files only, tests may cast mocks and swallow errors
     {

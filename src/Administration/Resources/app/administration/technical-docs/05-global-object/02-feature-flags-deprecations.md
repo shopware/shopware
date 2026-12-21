@@ -164,7 +164,9 @@ of it still report:
 
 ```typescript
 if (!Shopware.Feature.isActive('V6_8_0_0')) {
-    Shopware.Feature.silence('V6_8_0_0', () => this.initModuleLocales());
+    Shopware.Feature.silence('V6_8_0_0', () => {
+        this.initModuleLocales();
+    });
 } else {
     registerModuleLocales();
 }
@@ -205,6 +207,20 @@ silences nothing and logs an error. `Feature.silence()` only covers synchronous 
 callback returns, so a returned promise throws. The component does not reach the bindings the template evaluates
 itself, like `:value="deprecatedComputed"`, nor event handlers, watchers that are not `immediate`, and code after an
 `await`, which run while Vue knows no running component. Wrap those in `Feature.silence()`.
+
+`sw-deprecation-rules/silence-callback-shape` keeps core's `Feature.silence()` calls in this shape.
+The flag is a major flag as a string literal, like `'V6_8_0_0'` or `'v6.8.0.0'`, and the callback is written in place and is not `async`.
+A callback whose result is unused has a block body, because an override of the method it calls may return a promise.
+The autofix turns `() => this.oldMethod()` into `() => { this.oldMethod(); }`.
+An old path that is async assigns its promise inside the callback and awaits it outside:
+
+```typescript
+let loading;
+Shopware.Feature.silence('V6_8_0_0', () => {
+    loading = this.loadSalesChannels();
+});
+await loading;
+```
 
 Components and props carry a `deprecated` option instead, which `src/app/plugin/deprecation.plugin.ts`
 checks in a global `beforeCreate()` hook: a deprecated component on every creation, a deprecated prop

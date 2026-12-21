@@ -118,6 +118,13 @@ ${marker}
             '<sw-field :label="newLabel" />',
         ),
         swept(
+            'a v-if of the new element keeps the marker that names a binding to remove',
+            `{# @deprecated tag:v6.8.0 - Remove \`:rule-filter\`. #}
+<sw-select v-if="feature.isActive('v6.8.0.0')" :rule-filter="ruleFilterDeprecated" />`,
+            `{# @deprecated tag:v6.8.0 - Remove \`:rule-filter\`. #}
+<sw-select :rule-filter="ruleFilterDeprecated" />`,
+        ),
+        swept(
             'an element marker that names bindings and handlers to remove',
             `{# @deprecated tag:v6.8.0 - Remove \`:rule-filter\` and \`@loading-change\`, the defaults apply. #}
 <sw-select

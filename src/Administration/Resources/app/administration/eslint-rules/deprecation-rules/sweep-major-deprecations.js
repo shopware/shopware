@@ -521,13 +521,15 @@ module.exports = {
         }
 
         /**
-         * The ranges of the marker comments of `version` directly above an element, up to a blank line.
+         * The ranges of the marker comments of `version` directly above an element, up to a blank line. A marker
+         * that names what to remove stays for `planElementMarkers()`.
          */
         function templateMarkerRanges(element) {
             const start = attachedTemplateCommentsStart(element.range[0]);
 
             return templateCommentsAbove(text, element.range[0])
                 .filter((comment) => comment.start >= start && comment.versions.includes(version))
+                .filter((comment) => removalNamesOf(comment.text) === null)
                 .map((comment) => [comment.start, comment.end]);
         }
 

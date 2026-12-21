@@ -146,22 +146,6 @@ function startsWithGuard(statement) {
 }
 
 /**
- * The name of the member or function `fn` is, like `save` for the method `async save() {}`. `''` for a function
- * without a name of its own, like the one `debounce()` wraps.
- */
-function functionName(fn) {
-    const { parent } = fn;
-    const isMemberValue =
-        ['Property', 'MethodDefinition', 'PropertyDefinition'].includes(parent.type) && parent.value === fn;
-
-    if (isMemberValue) {
-        return keyName(parent.key);
-    }
-
-    return keyName(fn.id ?? (parent.type === 'VariableDeclarator' ? parent.id : null));
-}
-
-/**
  * Whether `statement` is `await Promise.resolve();`, which ends a caller's `Feature.silence()` before the rest of an
  * async function runs.
  */
@@ -622,11 +606,14 @@ module.exports = {
 
             const indent = sourceCode.lines[guardStatement.loc.start.line - 1].match(/^\s*/)[0];
             const hop = HOP_LINES.map((line) => `\n${indent}${line}`).join('');
+            // A method of a deprecated class is reported by its own key, any other function by its declaration, so an
+            // accessor by the name of its computed.
+            const name = fn.parent.type === 'MethodDefinition' ? keyName(fn.parent.key) : declaration.name;
 
             context.report({
                 node: guardStatement,
                 messageId: 'asyncGuardHop',
-                data: { name: functionName(fn) || declaration.name },
+                data: { name },
                 // A suggestion, so `--fix` never moves the body of an existing member a microtask later.
                 suggest: [{ messageId: 'insertHop', fix: (fixer) => fixer.insertTextAfter(guardStatement, hop) }],
             });

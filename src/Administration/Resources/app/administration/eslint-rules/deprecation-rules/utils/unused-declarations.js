@@ -261,5 +261,6 @@ function unusedDeclarations(sourceCode) {
 }
 
 module.exports = {
+    isPure,
     unusedDeclarations,
 };

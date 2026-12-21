@@ -358,6 +358,13 @@ load();
             ],
         },
         {
+            name: 'a condition that calls code before the flag check stays',
+            options,
+            code: `${marker}\nif (this.load() && !Shopware.Feature.isActive('V6_8_0_0')) {\n    loadOld();\n}\n`,
+            output: null,
+            errors: [{ messageId: 'sideEffectBeforeCheck' }],
+        },
+        {
             name: 'a flag read as a value stays',
             options,
             code: "const followsShipmentsOnly = Shopware.Feature.isActive('v6.8.0.0');",

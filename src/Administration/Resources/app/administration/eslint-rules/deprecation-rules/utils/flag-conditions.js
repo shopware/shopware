@@ -148,7 +148,7 @@ function conditionOf(node) {
 }
 
 /**
- * The operands of a condition, with `!`, `&&`, `||`, ternaries and wrappers taken apart.
+ * The operands of a condition in the order they run, with `!`, `&&`, `||`, ternaries and wrappers taken apart.
  */
 function operandsOf(node) {
     const current = unwrap(node);
@@ -353,6 +353,7 @@ module.exports = {
     majorVersionOf,
     isAtOrBefore,
     conditionOf,
+    operandsOf,
     majorTruth,
     directiveMajorTruth,
     endsWithExit,

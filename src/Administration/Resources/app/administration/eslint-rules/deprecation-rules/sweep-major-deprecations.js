@@ -15,6 +15,7 @@ const {
     featureCheckOf,
     majorVersionOf,
     conditionOf,
+    operandsOf,
     majorTruth,
     directiveMajorTruth,
     endsWithExit,
@@ -25,7 +26,7 @@ const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = requir
 const { jestTestOf, isTestFile, isSpecFile, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
 const { staticName } = require('./utils/script-scopes');
 const { keyName, optionVersion } = require('./utils/deprecation-index');
-const { unusedDeclarations } = require('./utils/unused-declarations');
+const { isPure, unusedDeclarations } = require('./utils/unused-declarations');
 const { escapeRegExp } = require('./utils/escape-reg-exp');
 const {
     lineStart,
@@ -96,6 +97,21 @@ function isBareReturn(statement) {
  */
 function isFunctionBody(block) {
     return block.type === 'BlockStatement' && /Function/.test(block.parent.type);
+}
+
+/**
+ * Whether every operand of `condition` that runs before its last check of `version` is free of side effects, so
+ * removing the decided condition drops no code that ran.
+ */
+function isPureBeforeCheck(condition, version) {
+    const operands = operandsOf(condition);
+    const lastCheck = operands.findLastIndex((operand) => {
+        const flag = featureCheckOf(operand)?.flag;
+
+        return flag ? majorVersionOf(flag) === version : false;
+    });
+
+    return operands.slice(0, lastCheck).every(isPure);
 }
 
 /**
@@ -248,6 +264,9 @@ module.exports = {
             unusedDeclaration: '`{{name}}` is unused once the code of the major is gone.',
             undetermined:
                 'The sweep leaves this branch: `{{condition}}` stays open with {{flag}} on. Rewrite it by hand.',
+            sideEffectBeforeCheck:
+                'The sweep leaves this branch: `{{condition}}` runs code before it checks {{flag}}, which removing ' +
+                'the branch would drop. Rewrite it by hand.',
             flagAsValue: 'The sweep leaves this check of {{flag}}, which is read as a value. Replace it by hand.',
             elseIfLink:
                 'The sweep leaves this check of {{flag}} on a later link of an else-if chain. Rewrite the chain by hand.',
@@ -599,10 +618,11 @@ module.exports = {
 
             const { value } = majorTruth(condition, version);
 
-            if (value === null) {
+            if (value === null || !isPureBeforeCheck(condition, version)) {
                 const shown = sourceCode.getText(condition).replace(/\s+/g, ' ');
+                const messageId = value === null ? 'undetermined' : 'sideEffectBeforeCheck';
 
-                plan(plans, { node: condition, messageId: 'undetermined', data: { ...data, condition: shown } });
+                plan(plans, { node: condition, messageId, data: { ...data, condition: shown } });
 
                 return;
             }

@@ -2239,5 +2239,44 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             },
         );
 
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'reports only the card members when an extension calls createDocument and openDocument itself',
+            async () => {
+                Shopware.Component.override('sw-order-document-card', {
+                    methods: {
+                        async onOpenDocument(id, deepLink, fileType) {
+                            await this.createDocument(this.order.id, 'invoice', {}, null, null);
+                            this.openDocument(id, deepLink, fileType);
+                        },
+                    },
+                });
+                global.activeAclRoles = ['document.viewer'];
+                URL.createObjectURL = jest.fn().mockReturnValue('blob:legacy-document');
+                const dispatchEvent = jest
+                    .spyOn(HTMLAnchorElement.prototype, 'dispatchEvent')
+                    .mockImplementation(() => true);
+                const post = jest.fn().mockResolvedValue({ data: { documentId: 'legacy-document' } });
+                const get = jest.fn().mockResolvedValue({ data: 'legacy-document' });
+
+                wrapper = await createWrapper();
+                useLegacyDocumentRequests({ post, get });
+                await wrapper.setData({ documents: getCollection('document', [documentFixture]) });
+
+                await wrapper.find('.sw-order-document-card__context-button-open-pdf').trigger('click');
+                await flushPromises();
+
+                expect(post).toHaveBeenCalledTimes(1);
+                expect(get).toHaveBeenCalledTimes(1);
+                expect(deprecations).toHaveTriggered('sw-order-document-card.createDocument() is deprecated.');
+                expect(deprecations).toHaveTriggered('sw-order-document-card.openDocument() is deprecated.');
+                expect(deprecations).not.toHaveTriggered('documentService.');
+
+                dispatchEvent.mockRestore();
+            },
+        );
     });
 });

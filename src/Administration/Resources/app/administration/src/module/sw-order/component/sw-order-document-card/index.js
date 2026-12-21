@@ -497,15 +497,21 @@ export default {
                 'sw-order-document-card.createDocument() is deprecated. Removed with document generation v1.',
             );
 
-            return this.documentService.createDocument(
-                orderId,
-                documentTypeName,
-                params,
-                referencedDocumentId,
-                {},
-                {},
-                file,
-            );
+            // `silence()` throws on a returned promise.
+            let documentCreation;
+            Shopware.Feature.silence('V6_9_0_0', () => {
+                documentCreation = this.documentService.createDocument(
+                    orderId,
+                    documentTypeName,
+                    params,
+                    referencedDocumentId,
+                    {},
+                    {},
+                    file,
+                );
+            });
+
+            return documentCreation;
         },
 
         getDocumentFileFormats(document) {
@@ -598,17 +604,27 @@ export default {
                 'sw-order-document-card.openDocument() is deprecated. Removed with document generation v1.',
             );
 
-            this.documentService
-                .getDocument(documentId, documentDeepLink, Shopware.Context.api, true, fileType)
-                .then((response) => {
-                    if (response.data) {
-                        const link = document.createElement('a');
-                        link.href = URL.createObjectURL(response.data);
-                        link.target = '_blank';
-                        link.dispatchEvent(new MouseEvent('click'));
-                        link.remove();
-                    }
-                });
+            // `silence()` throws on a returned promise.
+            let documentRequest;
+            Shopware.Feature.silence('V6_9_0_0', () => {
+                documentRequest = this.documentService.getDocument(
+                    documentId,
+                    documentDeepLink,
+                    Shopware.Context.api,
+                    true,
+                    fileType,
+                );
+            });
+
+            documentRequest.then((response) => {
+                if (response.data) {
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(response.data);
+                    link.target = '_blank';
+                    link.dispatchEvent(new MouseEvent('click'));
+                    link.remove();
+                }
+            });
         },
 
         downloadDocument(documentId, documentDeepLink, fileType) {

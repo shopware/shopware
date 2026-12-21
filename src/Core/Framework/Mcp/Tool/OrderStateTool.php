@@ -36,9 +36,9 @@ use Shopware\Core\System\StateMachine\Transition;
 )]
 #[McpToolGroup('order', description: 'Change the status of an order, its payment or its delivery, for example cancel, mark as paid, refund or ship. Reading orders is in the entity toolset.')]
 #[McpToolRequires('order:read')]
-#[McpToolRequires('order:update')]
-#[McpToolRequires('order_transaction:update')]
-#[McpToolRequires('order_delivery:update')]
+#[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+#[McpToolRequires('order_transaction:update', whenArgument: 'transactionAction', exceptDryRun: true)]
+#[McpToolRequires('order_delivery:update', whenArgument: 'deliveryAction', exceptDryRun: true)]
 class OrderStateTool extends McpToolResponse
 {
     /**
@@ -69,27 +69,6 @@ class OrderStateTool extends McpToolResponse
         }
 
         $context = $this->contextProvider->getContext();
-
-        if ($error = $this->requirePrivilegeResult($context, OrderDefinition::ENTITY_NAME . ':read')) {
-            return $error;
-        }
-
-        if (!$dryRun) {
-            $writePrivileges = [];
-            if ($orderAction !== '') {
-                $writePrivileges[] = OrderDefinition::ENTITY_NAME . ':update';
-            }
-            if ($transactionAction !== '') {
-                $writePrivileges[] = OrderTransactionDefinition::ENTITY_NAME . ':update';
-            }
-            if ($deliveryAction !== '') {
-                $writePrivileges[] = OrderDeliveryDefinition::ENTITY_NAME . ':update';
-            }
-
-            if ($writePrivileges !== [] && ($error = $this->requirePrivilegeResult($context, ...$writePrivileges))) {
-                return $error;
-            }
-        }
 
         $order = $this->loadOrder($orderId, $orderNumber, $context);
 

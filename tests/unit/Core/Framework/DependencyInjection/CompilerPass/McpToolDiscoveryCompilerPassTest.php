@@ -212,6 +212,19 @@ class McpToolDiscoveryCompilerPassTest extends TestCase
 
         static::assertTrue($container->hasParameter('shopware.mcp.tool_privileges'));
         static::assertSame([], $container->getParameter('shopware.mcp.tool_privileges'));
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_names'));
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_argument_defaults'));
+    }
+
+    public function testEntityParamsWithoutPrivilegeParameterIsAlwaysInitialized(): void
+    {
+        $container = new ContainerBuilder();
+
+        $pass = new McpToolDiscoveryCompilerPass();
+        $pass->process($container);
+
+        static::assertSame([], $container->getParameter('shopware.mcp.tool_entity_params_without_privilege'));
+        static::assertSame([], $container->getParameter('shopware.store_api_mcp.tool_entity_params_without_privilege'));
     }
 
     public function testAdvertisedToolsParameterIsAlwaysInitialized(): void

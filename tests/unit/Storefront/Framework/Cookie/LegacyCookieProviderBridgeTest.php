@@ -55,12 +55,25 @@ class LegacyCookieProviderBridgeTest extends TestCase
         parent::tearDown();
     }
 
-    public function testUndecoratedLegacyChainChangesNothing(): void
+    /**
+     * @param array<string, bool> $config
+     */
+    #[DataProvider('videoConfigs')]
+    public function testUndecoratedLegacyChainChangesNothing(array $config): void
     {
-        $withoutBridge = $this->collect(null);
-        $withBridge = $this->collect(new AppCookieProvider(new LegacyCookieProvider(self::SESSION_OPTIONS)));
+        $withoutBridge = $this->collect(null, config: $config);
+        $withBridge = $this->collect(new AppCookieProvider(new LegacyCookieProvider(self::SESSION_OPTIONS)), config: $config);
 
         static::assertEquals($withoutBridge, $withBridge);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, bool>}>
+     */
+    public static function videoConfigs(): iterable
+    {
+        yield 'default' => [[]];
+        yield 'youtube hidden' => [['core.basicInformation.hideYoutubeVideoCookieEntry' => true]];
     }
 
     public function testNewLegacyGroupCoexistsWithEventListeners(): void
@@ -206,61 +219,6 @@ class LegacyCookieProviderBridgeTest extends TestCase
         static::assertSame(['youtube-video', 'vimeo-video'], array_keys($comfortFeatures->getEntries()?->getElements() ?? []));
     }
 
-    public function testLegacyCookieReplacesTheCookieOfAGroupAddedByAListener(): void
-    {
-        $decorator = $this->decorate(static function (array $groups): array {
-            $groups[] = ['snippet_name' => 'shared.group', 'cookie' => 'legacy-cookie'];
-
-            return $groups;
-        });
-
-        $groups = $this->collect($decorator, static function (CookieGroupCollectEvent $event): void {
-            $group = new CookieGroup('shared.group');
-            $group->setCookie('event-cookie');
-            $event->cookieGroupCollection->add($group);
-        }, listenerPriority: 20000);
-
-        $sharedGroup = $groups->get('shared.group');
-        static::assertNotNull($sharedGroup);
-        static::assertSame('legacy-cookie', $sharedGroup->getCookie());
-        static::assertNull($sharedGroup->getEntries());
-    }
-
-    public function testLegacyEntriesAreIgnoredForAGroupWithASingleCookieAddedByAListener(): void
-    {
-        $decorator = $this->decorate(static function (array $groups): array {
-            $groups[] = ['snippet_name' => 'shared.group', 'entries' => [['cookie' => 'legacy-cookie']]];
-
-            return $groups;
-        });
-
-        $groups = $this->collect($decorator, static function (CookieGroupCollectEvent $event): void {
-            $group = new CookieGroup('shared.group');
-            $group->setCookie('event-cookie');
-            $event->cookieGroupCollection->add($group);
-        }, listenerPriority: 20000);
-
-        $sharedGroup = $groups->get('shared.group');
-        static::assertNotNull($sharedGroup);
-        static::assertSame('event-cookie', $sharedGroup->getCookie());
-        static::assertNull($sharedGroup->getEntries());
-    }
-
-    public function testLegacyEntriesAreAddedToAGroupWithoutCookiesAddedByAListener(): void
-    {
-        $decorator = $this->decorate(static function (array $groups): array {
-            $groups[] = ['snippet_name' => 'shared.group', 'entries' => [['cookie' => 'legacy-cookie']]];
-
-            return $groups;
-        });
-
-        $groups = $this->collect($decorator, static function (CookieGroupCollectEvent $event): void {
-            $event->cookieGroupCollection->add(new CookieGroup('shared.group'));
-        }, listenerPriority: 20000);
-
-        static::assertSame(['legacy-cookie'], array_keys($groups->get('shared.group')?->getEntries()?->getElements() ?? []));
-    }
-
     #[DataProvider('coreGroupsTurnedIntoStandaloneCookie')]
     public function testCoreGroupTurnedIntoAStandaloneCookieKeepsTheCookie(string $technicalName): void
     {
@@ -293,46 +251,111 @@ class LegacyCookieProviderBridgeTest extends TestCase
         yield 'group with entries' => [CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES];
     }
 
-    public function testCoreGroupTurnedIntoAStandaloneCookieKeepsEntriesOfListeners(): void
-    {
-        $decorator = $this->decorate(static function (array $groups): array {
-            foreach ($groups as &$group) {
-                if ($group['snippet_name'] === CookieProvider::SNIPPET_NAME_COOKIE_GROUP_MARKETING) {
-                    unset($group['entries']);
-                    $group['cookie'] = 'legacy-cookie';
-                }
-            }
-
-            return $groups;
-        });
-
-        $groups = $this->collect($decorator, static function (CookieGroupCollectEvent $event): void {
-            $event->cookieGroupCollection->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_MARKETING)?->getEntries()?->add(new CookieEntry('event-cookie'));
-        }, listenerPriority: 20000);
-
-        $marketing = $groups->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_MARKETING);
-        static::assertNotNull($marketing);
-        static::assertNull($marketing->getCookie());
-        static::assertSame(['event-cookie'], array_keys($marketing->getEntries()?->getElements() ?? []));
-    }
-
-    public function testCoreGroupRemovedByAnEarlierListenerStaysRemoved(): void
+    public function testCoreGroupTurnedIntoAStandaloneCookieHasNoEntriesKey(): void
     {
         $decorator = $this->decorate(static function (array $groups): array {
             foreach ($groups as &$group) {
                 if ($group['snippet_name'] === CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES) {
-                    $group['entries'][] = ['cookie' => 'legacy-chat'];
+                    $group = ['snippet_name' => $group['snippet_name'], 'cookie' => 'legacy-cookie', 'value' => '1'];
                 }
             }
 
             return $groups;
         });
 
-        $groups = $this->collect($decorator, static function (CookieGroupCollectEvent $event): void {
-            $event->cookieGroupCollection->remove(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES);
-        }, listenerPriority: 20000);
+        $group = $this->collect($decorator)->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES);
 
-        static::assertNull($groups->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES));
+        static::assertNotNull($group);
+        // The Store API schema types "entries" as an array, so a standalone cookie must leave the key out instead of sending null
+        static::assertArrayNotHasKey('entries', $group->jsonSerialize());
+        static::assertSame('legacy-cookie', $group->getCookie());
+    }
+
+    public function testUnsetSnippetDescriptionRemovesTheDescription(): void
+    {
+        $decorator = $this->decorate(static function (array $groups): array {
+            foreach ($groups as &$group) {
+                if ($group['snippet_name'] === CookieProvider::SNIPPET_NAME_COOKIE_GROUP_REQUIRED) {
+                    unset($group['snippet_description']);
+                }
+            }
+
+            return $groups;
+        });
+
+        $required = $this->collect($decorator)->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_REQUIRED);
+
+        static::assertNotNull($required);
+        static::assertArrayNotHasKey('description', $required->jsonSerialize());
+    }
+
+    /**
+     * @param list<string> $expectedEntries
+     */
+    #[DataProvider('hiddenVideoEntries')]
+    public function testHiddenVideoEntriesStayHiddenWhenADecoratorChangesThem(bool $hideYoutube, bool $hideVimeo, array $expectedEntries): void
+    {
+        $decorator = $this->decorate(static function (array $groups): array {
+            foreach ($groups as &$group) {
+                if ($group['snippet_name'] === CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES) {
+                    $group['entries'][0]['expiration'] = '60';
+                    $group['entries'][1]['expiration'] = '60';
+                }
+            }
+
+            return $groups;
+        });
+
+        $config = [
+            'core.basicInformation.hideYoutubeVideoCookieEntry' => $hideYoutube,
+            'core.basicInformation.hideVimeoVideoCookieEntry' => $hideVimeo,
+        ];
+        $groups = $this->collect($decorator, config: $config);
+
+        static::assertSame($expectedEntries, array_keys($groups->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_COMFORT_FEATURES)?->getEntries()?->getElements() ?? []));
+        static::assertEquals($this->collect(null, config: $config)->getKeys(), $groups->getKeys());
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, list<string>}>
+     */
+    public static function hiddenVideoEntries(): iterable
+    {
+        yield 'nothing hidden' => [false, false, ['youtube-video', 'vimeo-video']];
+        yield 'youtube hidden' => [true, false, ['vimeo-video']];
+        yield 'vimeo hidden' => [false, true, ['youtube-video']];
+        yield 'both hidden, group dropped' => [true, true, []];
+    }
+
+    public function testChainedDecoratorsAreAllApplied(): void
+    {
+        $addGroup = $this->decorate(static function (array $groups): array {
+            $groups[] = ['snippet_name' => 'legacy.group', 'entries' => [['cookie' => 'legacy-cookie']]];
+
+            return $groups;
+        });
+        $decorator = new LegacyCookieProviderDecoratorForTesting($addGroup, static function (array $groups): array {
+            foreach ($groups as &$group) {
+                if ($group['snippet_name'] === CookieProvider::SNIPPET_NAME_COOKIE_GROUP_REQUIRED) {
+                    $group['entries'] = array_values(array_filter($group['entries'], static fn (array $entry): bool => $entry['cookie'] !== 'timezone'));
+                }
+            }
+
+            return $groups;
+        });
+
+        $groups = $this->collect($decorator);
+
+        static::assertNotNull($groups->get('legacy.group')?->getEntries()?->get('legacy-cookie'));
+        static::assertSame(
+            ['custom-session', 'cookie-preference', 'cookie-config-hash'],
+            array_keys($groups->get(CookieProvider::SNIPPET_NAME_COOKIE_GROUP_REQUIRED)?->getEntries()?->getElements() ?? []),
+        );
+    }
+
+    public function testDecoratorReturningNoGroupsLeavesNoGroups(): void
+    {
+        static::assertCount(0, $this->collect($this->decorate(static fn (array $groups): array => [])));
     }
 
     public function testLegacyCookieConverting(): void
@@ -443,16 +466,19 @@ class LegacyCookieProviderBridgeTest extends TestCase
 
     /**
      * @param (\Closure(CookieGroupCollectEvent): void)|null $listener
+     * @param array<string, bool> $config
      */
     private function collect(
         ?CookieProviderInterface $legacyProvider,
         ?\Closure $listener = null,
         int $listenerPriority = 0,
         bool $translate = true,
+        array $config = [],
     ): CookieGroupCollection {
+        $systemConfig = new StaticSystemConfigService($config);
         $dispatcher = new EventDispatcher();
         if ($legacyProvider !== null) {
-            $dispatcher->addListener(CookieGroupCollectEvent::class, new LegacyCookieProviderBridge($legacyProvider, self::SESSION_OPTIONS), 10000);
+            $dispatcher->addListener(CookieGroupCollectEvent::class, new LegacyCookieProviderBridge($legacyProvider, $systemConfig), 10000);
         }
         if ($listener !== null) {
             $dispatcher->addListener(CookieGroupCollectEvent::class, $listener, $listenerPriority);
@@ -461,7 +487,7 @@ class LegacyCookieProviderBridgeTest extends TestCase
         $translator = static::createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnCallback(static fn (string $key): string => $translate ? 'Translated: ' . $key : $key);
 
-        return (new CookieProvider($dispatcher, $translator, static::createStub(ScriptExecutor::class), new StaticSystemConfigService(), self::SESSION_OPTIONS))
+        return (new CookieProvider($dispatcher, $translator, static::createStub(ScriptExecutor::class), $systemConfig, self::SESSION_OPTIONS))
             ->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
     }
 }

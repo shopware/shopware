@@ -5,15 +5,22 @@ namespace Shopware\Tests\Unit\Storefront\DependencyInjection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Cookie\Event\CookieGroupCollectEvent;
+use Shopware\Core\Content\Cookie\Struct\CookieGroupCollection;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Storefront\DependencyInjection\LegacyCookieProviderBridgePass;
 use Shopware\Storefront\Framework\Cookie\AppCookieProvider;
 use Shopware\Storefront\Framework\Cookie\CookieProvider;
 use Shopware\Storefront\Framework\Cookie\CookieProviderInterface;
 use Shopware\Storefront\Framework\Cookie\LegacyCookieProviderBridge;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * @internal
@@ -22,24 +29,22 @@ use Symfony\Component\DependencyInjection\Reference;
 #[CoversClass(LegacyCookieProviderBridgePass::class)]
 class LegacyCookieProviderBridgePassTest extends TestCase
 {
-    public function testBridgeIsRemovedWithoutThirdPartyDecorators(): void
+    public function testNothingIsReportedAndTheBridgeIsKeptWithoutThirdPartyDecorators(): void
     {
         $container = $this->createContainer();
 
-        (new LegacyCookieProviderBridgePass())->process($container);
-
-        static::assertFalse($container->hasDefinition(LegacyCookieProviderBridge::class));
+        static::assertSame([], $this->collectDeprecations(static fn () => (new LegacyCookieProviderBridgePass())->process($container)));
+        static::assertTrue($container->hasDefinition(LegacyCookieProviderBridge::class));
     }
 
-    public function testNothingHappensWhenTheBridgeIsAlreadyRemoved(): void
+    public function testNothingIsReportedWhenTheBridgeIsAlreadyRemoved(): void
     {
         $container = $this->createContainer();
         $container->removeDefinition(LegacyCookieProviderBridge::class);
         $container->register('extension.cookie_provider', 'Extension\CookieProvider')
             ->setDecoratedService(CookieProviderInterface::class);
 
-        (new LegacyCookieProviderBridgePass())->process($container);
-
+        static::assertSame([], $this->collectDeprecations(static fn () => (new LegacyCookieProviderBridgePass())->process($container)));
         static::assertFalse($container->hasDefinition(LegacyCookieProviderBridge::class));
     }
 
@@ -114,6 +119,54 @@ class LegacyCookieProviderBridgePassTest extends TestCase
         static::assertTrue($container->hasDefinition(LegacyCookieProviderBridge::class));
     }
 
+    public function testDecoratorOfTheInnerAppCookieProviderIsAppliedAlthoughItIsNotReported(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register(CookieProviderInterface::class, CookieProvider::class)->addArgument([]);
+        $container->register(AppCookieProvider::class, AppCookieProvider::class)
+            ->setDecoratedService(CookieProviderInterface::class)
+            ->addArgument(new Reference('.inner'));
+        // Decorating the renamed inner service is only resolved after this pass ran, so the pass cannot report it
+        $container->register(InnerAppCookieProviderDecoratorForTesting::class, InnerAppCookieProviderDecoratorForTesting::class)
+            ->setDecoratedService(AppCookieProvider::class . '.inner')
+            ->addArgument(new Reference('.inner'));
+        $container->register(SystemConfigService::class, StaticSystemConfigService::class);
+        $container->register(LegacyCookieProviderBridge::class, LegacyCookieProviderBridge::class)
+            ->setPublic(true)
+            ->setArguments([new Reference(CookieProviderInterface::class), new Reference(SystemConfigService::class)]);
+        $container->addCompilerPass(new LegacyCookieProviderBridgePass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, -100);
+
+        static::assertSame([], $this->collectDeprecations(static fn () => $container->compile()));
+
+        $bridge = $container->get(LegacyCookieProviderBridge::class);
+        static::assertInstanceOf(LegacyCookieProviderBridge::class, $bridge);
+        $event = new CookieGroupCollectEvent(new CookieGroupCollection(), new Request(), Generator::generateSalesChannelContext());
+        $bridge($event);
+
+        static::assertNotNull($event->cookieGroupCollection->get('extension.group')?->getEntries()?->get('extension-cookie'));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function collectDeprecations(\Closure $closure): array
+    {
+        $deprecations = [];
+        set_error_handler(static function (int $errno, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, \E_USER_DEPRECATED);
+
+        try {
+            $closure();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
+    }
+
     private function createContainer(): ContainerBuilder
     {
         $container = new ContainerBuilder();
@@ -127,5 +180,23 @@ class LegacyCookieProviderBridgePassTest extends TestCase
         );
 
         return $container;
+    }
+}
+
+/**
+ * @internal
+ */
+class InnerAppCookieProviderDecoratorForTesting implements CookieProviderInterface
+{
+    public function __construct(private readonly CookieProviderInterface $inner)
+    {
+    }
+
+    public function getCookieGroups(): array
+    {
+        $groups = $this->inner->getCookieGroups();
+        $groups[] = ['snippet_name' => 'extension.group', 'entries' => [['cookie' => 'extension-cookie']]];
+
+        return $groups;
     }
 }

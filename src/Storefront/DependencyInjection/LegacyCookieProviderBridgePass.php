@@ -14,9 +14,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 /**
  * @internal
  *
- * Registers the {@see LegacyCookieProviderBridge} only when an extension still decorates or replaces the deprecated {@see CookieProviderInterface}.
- * Each of these services is reported once as a container build deprecation,
+ * Reports each service that still decorates or replaces the deprecated {@see CookieProviderInterface} once as a container build deprecation,
  * so the affected extension shows up in `debug:container --deprecations` and the profiler instead of in every request log.
+ * It only reports: the {@see LegacyCookieProviderBridge} always runs, so a decorator this pass cannot see keeps working.
  *
  * Remove together with {@see CookieProviderInterface} in v6.9.0.0.
  */
@@ -29,14 +29,8 @@ class LegacyCookieProviderBridgePass implements CompilerPassInterface
             return;
         }
 
-        $legacyProviders = $this->findLegacyProviders($container);
-        if ($legacyProviders === []) {
-            $container->removeDefinition(LegacyCookieProviderBridge::class);
-
-            return;
-        }
-
-        foreach ($legacyProviders as $serviceId => $class) {
+        // The bridge is removed together with the legacy provider once the v6.9.0.0 flag is active, then there is nothing to report
+        foreach ($this->findLegacyProviders($container) as $serviceId => $class) {
             trigger_deprecation(
                 'shopware/storefront',
                 '6.7.18.0',

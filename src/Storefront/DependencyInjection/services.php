@@ -768,11 +768,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('shopware.inactiveFeature', ['flag' => 'v6.9.0.0']);
 
-    // Removed by LegacyCookieProviderBridgePass when no extension decorates the legacy cookie provider
     $services->set(LegacyCookieProviderBridge::class)
         ->args([
             service(CookieProviderInterface::class),
-            param('session.storage.options'),
+            service(SystemConfigService::class),
         ])
         ->tag('kernel.event_listener', ['event' => CookieGroupCollectEvent::class, 'priority' => 10000])
         ->tag('shopware.inactiveFeature', ['flag' => 'v6.9.0.0']);

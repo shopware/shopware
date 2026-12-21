@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\DependencyInjection\CompilerPass;
 
 use Mcp\Capability\Attribute\McpTool;
+use Mcp\Capability\Discovery\ElementMetadataResolver;
 use Shopware\Core\Framework\DependencyInjection\DependencyInjectionException;
 use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
@@ -10,8 +11,10 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
+use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 
 /**
  * @experimental stableVersion:v6.8.0
@@ -128,51 +131,247 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
     }
 
     /**
-     * Reads #[McpToolRequires] attributes from every registered tool and stores the resolved
-     * privilege map as a container parameter for the API endpoint and CLI command.
+     * Reads #[McpToolRequires] attributes from every registered tool and stores them as container parameters. A class
+     * declares the privileges of every tool it provides, see toolsOf().
      *
-     * The map is purely informational — it does NOT enforce privileges at runtime.
+     * `tool_privileges` lists every privilege a tool can need, conditional ones included, for the API
+     * endpoint, the CLI command and the Admin UI. `tool_privilege_rules` keeps each attribute with its
+     * conditions, and McpToolPrivilegeEnforcer enforces it before the tool runs. `tool_names` lists every class-based
+     * tool, so the enforcer tells them from app tools, which have no class and are read from the app storage.
+     * `tool_argument_defaults` keeps the PHP defaults of the parameters of the tool method the rules read, see
+     * argumentDefaults().
      */
     private function buildToolPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
     {
         /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $privilegeMap */
         $privilegeMap = [];
 
+        /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, modeArgument: ?string}>> $ruleMap */
+        $ruleMap = [];
+
+        /** @var list<string> $toolNames */
+        $toolNames = [];
+
+        /** @var array<string, array<string, mixed>> $defaultMap tool-name => argument => default */
+        $defaultMap = [];
+
         foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
             $definition = $container->getDefinition($serviceId);
             $class = $definition->getClass() ?? $serviceId;
-            $toolInfo = McpToolAttributeReader::resolveInfo($class, McpTool::class, ['name', 'description']);
-
-            if ($toolInfo === null || $toolInfo['name'] === null || !class_exists($class)) {
+            if (!class_exists($class)) {
                 continue;
             }
 
-            $static = [];
-            $entityParam = null;
-            $operations = [];
+            /** @var list<McpToolRequires> $instances */
+            $instances = array_map(
+                static fn (\ReflectionAttribute $attr): McpToolRequires => $attr->newInstance(),
+                (new \ReflectionClass($class))->getAttributes(McpToolRequires::class),
+            );
 
-            foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequires::class) as $attr) {
-                /** @var McpToolRequires $instance */
-                $instance = $attr->newInstance();
+            foreach ($this->toolsOf($definition, $class) as $toolName => $method) {
+                $toolNames[] = $toolName;
 
-                if ($instance->privilege !== null) {
-                    $static[] = $instance->privilege;
-                } elseif ($instance->entityParam !== null) {
-                    $entityParam = $instance->entityParam;
-                    $operations = array_merge($operations, $instance->operations);
+                if ($instances === []) {
+                    continue;
                 }
-            }
 
-            if ($static !== [] || $entityParam !== null) {
-                $privilegeMap[$toolInfo['name']] = [
+                $this->assertArgumentsExist($toolName, $method, $instances);
+
+                $static = [];
+                $entityParam = null;
+                $operations = [];
+                $rules = [];
+
+                foreach ($instances as $instance) {
+                    $rules[] = [
+                        'privilege' => $instance->privilege,
+                        'entityParam' => $instance->entityParam,
+                        'operations' => $instance->operations,
+                        'whenArgument' => $instance->whenArgument,
+                        'whenArgumentEquals' => $instance->whenArgumentEquals,
+                        'exceptDryRun' => $instance->exceptDryRun,
+                        'recordsArgument' => $instance->recordsArgument,
+                        'operationsArgument' => $instance->operationsArgument,
+                        'modeArgument' => $instance->modeArgument,
+                    ];
+
+                    if ($instance->privilege !== null) {
+                        $static[] = $instance->privilege;
+                    } elseif ($instance->entityParam !== null) {
+                        $entityParam = $instance->entityParam;
+                        $operations = array_merge($operations, $instance->operations);
+                    }
+                }
+
+                if ($static === [] && $entityParam === null) {
+                    continue;
+                }
+
+                $privilegeMap[$toolName] = [
                     'static' => $static,
                     'entityParam' => $entityParam,
                     'operations' => array_values(array_unique($operations)),
                 ];
+                $ruleMap[$toolName] = $rules;
+
+                $defaults = $this->argumentDefaults($method, $instances);
+                if ($defaults !== []) {
+                    $defaultMap[$toolName] = $defaults;
+                }
             }
         }
 
         $container->setParameter($paramPrefix . 'tool_privileges', $privilegeMap);
+        $container->setParameter($paramPrefix . 'tool_privilege_rules', $ruleMap);
+        $container->setParameter($paramPrefix . 'tool_names', $toolNames);
+        $container->setParameter($paramPrefix . 'tool_argument_defaults', $defaultMap);
+    }
+
+    /**
+     * The tools a service provides, by the name the MCP SDK gives them, with the method each one runs.
+     *
+     * Mirrors the bundle's McpPass, which registers one tool per `mcp.tool` tag: the tag names the method, `__invoke`
+     * when it names none, and the method carries #[McpTool], or the class does for `__invoke`. A tool without a name
+     * is named after its class when it is invokable and after its method otherwise, see ElementMetadataResolver.
+     * A tool must be found under the name the SDK calls it by, or McpToolPrivilegeEnforcer takes it for an app tool
+     * and enforces none of the privileges its class declares.
+     *
+     * @param class-string $class
+     *
+     * @return array<string, \ReflectionMethod> tool-name => method
+     */
+    private function toolsOf(Definition $definition, string $class): array
+    {
+        $tags = $definition->getTag('mcp.tool');
+        if ($tags === []) {
+            // A Store API tool in a container where McpToolDiscoveryCompilerPass has not added the SDK tag yet.
+            $tags = [[]];
+        }
+
+        $tools = [];
+        foreach ($tags as $tagAttributes) {
+            $methodName = $tagAttributes['method'] ?? '__invoke';
+            if (!\is_string($methodName) || !method_exists($class, $methodName)) {
+                continue;
+            }
+
+            $method = new \ReflectionMethod($class, $methodName);
+            $attributes = $method->getAttributes(McpTool::class, \ReflectionAttribute::IS_INSTANCEOF);
+            if ($attributes === [] && $methodName === '__invoke') {
+                $attributes = $method->getDeclaringClass()->getAttributes(McpTool::class, \ReflectionAttribute::IS_INSTANCEOF);
+            }
+
+            if ($attributes === []) {
+                continue;
+            }
+
+            $tools[ElementMetadataResolver::resolveName($method, $attributes[0]->newInstance()->name)] = $method;
+        }
+
+        return $tools;
+    }
+
+    /**
+     * A condition that names an argument the tool does not have would never apply, and the privilege would silently
+     * not be enforced for `whenArgument`, `recordsArgument` or `operationsArgument`, so the container build fails
+     * instead. A misspelled `modeArgument` would silently fall back to the record lookup, so it fails the build too.
+     * `exceptDryRun` reads the `dryRun` argument.
+     *
+     * A misspelled `entityParam` would name no entity, so no privilege of the rule would be enforced; it fails the
+     * build as well. With `operationsArgument` it names a key inside each operation instead of a parameter, so it is
+     * not checked there.
+     *
+     * @param list<McpToolRequires> $instances
+     */
+    private function assertArgumentsExist(string $toolName, \ReflectionMethod $method, array $instances): void
+    {
+        $parameters = [];
+        foreach ($method->getParameters() as $parameter) {
+            $parameters[$parameter->getName()] = true;
+        }
+
+        foreach ($instances as $instance) {
+            $arguments = [
+                $instance->whenArgument,
+                $instance->operationsArgument === null ? $instance->entityParam : null,
+                $instance->recordsArgument,
+                $instance->operationsArgument,
+                $instance->modeArgument,
+                $instance->exceptDryRun ? McpToolPrivilegeEnforcer::DRY_RUN_ARGUMENT : null,
+            ];
+
+            foreach ($arguments as $argument) {
+                if ($argument !== null && !isset($parameters[$argument])) {
+                    throw DependencyInjectionException::unknownMcpToolPrivilegeArgument($toolName, $method->getName(), $argument);
+                }
+            }
+        }
+    }
+
+    /**
+     * The MCP SDK calls the tool method with the PHP default of every parameter the call leaves out or sets to null.
+     * McpToolPrivilegeEnforcer must decide on the same values, or a tool with, for example, `bool $dryRun = false`
+     * would write while the enforcer assumed a dry run. So this keeps the default of every parameter a rule reads.
+     *
+     * A parameter without a default, or with `null`, is left out: the call then carries no value, as before. A default
+     * becomes a value the container can dump, in the form a client would send it, see normalizeDefault().
+     *
+     * @param list<McpToolRequires> $instances
+     *
+     * @return array<string, mixed> argument => default
+     */
+    private function argumentDefaults(\ReflectionMethod $method, array $instances): array
+    {
+        $arguments = [];
+        foreach ($instances as $instance) {
+            $arguments[] = $instance->whenArgument;
+            $arguments[] = $instance->exceptDryRun ? McpToolPrivilegeEnforcer::DRY_RUN_ARGUMENT : null;
+            $arguments[] = $instance->entityParam;
+            $arguments[] = $instance->recordsArgument;
+            $arguments[] = $instance->operationsArgument;
+            $arguments[] = $instance->modeArgument;
+        }
+        $arguments = array_flip(array_filter($arguments, static fn (?string $argument): bool => $argument !== null));
+
+        $defaults = [];
+        foreach ($method->getParameters() as $parameter) {
+            if (!isset($arguments[$parameter->getName()]) || !$parameter->isDefaultValueAvailable()) {
+                continue;
+            }
+
+            $default = $this->normalizeDefault($parameter->getDefaultValue());
+            if ($default !== null) {
+                $defaults[$parameter->getName()] = $default;
+            }
+        }
+
+        return $defaults;
+    }
+
+    /**
+     * A backed enum becomes its value and a unit enum its name, which the SDK casts back to the case. An object, such
+     * as one created by `new` in the parameter list, cannot be dumped and is replaced by a non-empty array, which no
+     * condition reads as unset, so every privilege of the rule stays required.
+     */
+    private function normalizeDefault(mixed $default): mixed
+    {
+        if ($default === null || \is_scalar($default)) {
+            return $default;
+        }
+
+        if ($default instanceof \BackedEnum) {
+            return $default->value;
+        }
+
+        if ($default instanceof \UnitEnum) {
+            return $default->name;
+        }
+
+        if (\is_array($default)) {
+            return array_map($this->normalizeDefault(...), $default);
+        }
+
+        return ['object' => get_debug_type($default)];
     }
 
     /**

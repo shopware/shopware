@@ -878,12 +878,19 @@ Create a lazy repository with the native lazy objects of PHP:
 ```php
 // Before
 $repository = EntityRepository::createLazyGhost($initializer);
+$initialized = $repository->isLazyObjectInitialized();
+$repository->initializeLazyObject();
+$repository->resetLazyObject();
 
 // After
-$repository = (new \ReflectionClass(EntityRepository::class))->newLazyGhost($initializer);
+$reflection = new \ReflectionClass(EntityRepository::class);
+$repository = $reflection->newLazyGhost($initializer);
+$initialized = !$reflection->isUninitializedLazyObject($repository);
+$reflection->initializeLazyObject($repository);
+$reflection->resetAsLazyGhost($repository, $initializer);
 ```
 
-For the other methods, use `ReflectionClass::initializeLazyObject()`, `ReflectionClass::isUninitializedLazyObject()` and `ReflectionClass::resetAsLazyGhost()`.
+Note that `ReflectionClass::isUninitializedLazyObject()` returns the inverse of `isLazyObjectInitialized()`, and `ReflectionClass::resetAsLazyGhost()` requires `$initializer` again and returns `void` instead of `bool`.
 
 ## `ThumbnailService::updateThumbnails()` received a new optional `$force` parameter
 

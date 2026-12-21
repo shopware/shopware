@@ -3,13 +3,8 @@
  */
 
 import { nextTick } from 'vue';
-import {
-    advancedModeSettings,
-    createWrapper,
-    registerCmsPageStoreStub,
-    setupProductDetailPage,
-    silenceBaselinedPageDeprecations,
-} from './setup';
+import { deprecations } from 'test/_helper_/deprecations';
+import { createWrapper, registerCmsPageStoreStub, setupProductDetailPage, silenceBaselinedPageDeprecations } from './setup';
 
 describe('module/sw-product/page/sw-product-detail', () => {
     let wrapper;
@@ -35,58 +30,64 @@ describe('module/sw-product/page/sw-product-detail', () => {
         restoreConsoleError();
     });
 
-    it.deprecated('v6.8.0.0')('should show item tabs when advanced mode deactivate', async () => {
+    /**
+     * The advanced mode switch is gone, so a stored advanced mode setting that is off must not hide anything.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14272
+     * @deprecated tag:v6.8.0 - Test will be removed together with the `advancedModeSetting` store state.
+     */
+    it.deprecated('v6.8.0.0')('shows all tabs although the stored advanced mode setting is off', async () => {
         Shopware.Store.get('swProductDetail').product = { parentId: '' };
         await wrapper.setProps({
             productId: '1234',
         });
 
         Shopware.Store.get('swProductDetail').advancedModeSetting = {
-            value: {
-                ...advancedModeSettings.value,
-                advancedMode: {
-                    enabled: false,
-                },
-            },
+            value: { advancedMode: { enabled: false } },
         };
+        await nextTick();
 
-        const tabItemClassName = [
+        [
+            '.sw-product-detail__tab-advanced-prices',
             '.sw-product-detail__tab-variants',
             '.sw-product-detail__tab-layout',
             '.sw-product-detail__tab-seo',
             '.sw-product-detail__tab-cross-selling',
             '.sw-product-detail__tab-reviews',
-        ];
-
-        await nextTick();
-
-        tabItemClassName.forEach((item) => {
-            expect(wrapper.find(item).attributes().style).toBe('display: none;');
+        ].forEach((item) => {
+            expect(wrapper.get(item).attributes().style).toBeFalsy();
         });
     });
 
-    it('should always show the correct menu, even with the defaults not matching the userConfig', async () => {
-        const keys = ['general_information', 'prices', 'deliverability'];
-        const mockKey = 'mock_key_without_result';
-        const settings = [...keys].map((key) => {
-            return {
-                enabled: false,
-                key,
-                label: key,
-                name: 'general',
-            };
-        });
-        await flushPromises();
+    /**
+     * @characterization
+     * @deprecated tag:v6.9.0 - Test will be removed together with `modeSettings`.
+     */
+    it.deprecated('v6.9.0.0')('reports `modeSettings` as deprecated', () => {
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- reading the deprecated computed directly is what reports it
+        expect(wrapper.vm.modeSettings).toEqual(Shopware.Store.get('swProductDetail').modeSettings);
 
-        settings.forEach((entry) => {
-            expect(entry.enabled).toBe(!keys.includes(entry.key));
-        });
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail.modeSettings is deprecated. Will be removed without replacement.',
+        );
+    });
 
-        keys.forEach((key) => {
-            expect(settings.some((entry) => entry.key === key)).toBe(true);
-        });
+    /**
+     * @characterization
+     * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting` and `advanceModeEnabled`.
+     */
+    it.deprecated('v6.8.0.0')('reports `showModeSetting` and `advanceModeEnabled` as deprecated', () => {
+        /* eslint-disable sw-test-rules/no-vm-access -- reading the deprecated computeds directly is what reports them */
+        expect(wrapper.vm.showModeSetting).toBe(true);
+        expect(wrapper.vm.advanceModeEnabled).toBe(true);
+        /* eslint-enable sw-test-rules/no-vm-access */
 
-        expect(settings.some((entry) => entry.key === mockKey)).toBeFalsy();
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail.showModeSetting is deprecated. Will be removed without replacement.',
+        );
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail.advanceModeEnabled is deprecated. Will be removed without replacement.',
+        );
     });
 
     /**
@@ -103,7 +104,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
 
         await flushPromises();
 
-        expect(wrapper.vm.modeSettings).toEqual([
+        expect(Shopware.Store.get('swProductDetail').modeSettings).toEqual([
             'general_information',
             'prices',
             'deliverability',
@@ -158,7 +159,7 @@ describe('module/sw-product/page/sw-product-detail', () => {
         await flushPromises();
 
         // 'prices' should be missing from modeSettings
-        expect(wrapper.vm.modeSettings).toEqual([
+        expect(Shopware.Store.get('swProductDetail').modeSettings).toEqual([
             'general_information',
             'deliverability',
             'visibility_structure',
@@ -171,5 +172,43 @@ describe('module/sw-product/page/sw-product-detail', () => {
             'custom_fields',
         ]);
         expect(Shopware.Service('userConfigService').search).toHaveBeenCalledWith(['mode.setting.advancedModeSettings']);
+    });
+
+    describe('core use of the deprecated advanced mode members', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-detail');
+        });
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.8.0 - Test will be removed together with `showModeSetting`.
+         */
+        it.deprecated('v6.8.0.0')('hides the tabs that an override of `showModeSetting` hides', async () => {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                Shopware.Component.override('sw-product-detail', {
+                    computed: {
+                        showModeSetting() {
+                            return false;
+                        },
+                    },
+                });
+            });
+
+            wrapper.unmount();
+            wrapper = await createWrapper();
+            await flushPromises();
+
+            [
+                '.sw-product-detail__tab-advanced-prices',
+                '.sw-product-detail__tab-variants',
+                '.sw-product-detail__tab-layout',
+                '.sw-product-detail__tab-seo',
+                '.sw-product-detail__tab-cross-selling',
+                '.sw-product-detail__tab-reviews',
+            ].forEach((item) => {
+                expect(wrapper.get(item).attributes().style).toBe('display: none;');
+            });
+            expect(wrapper.get('.sw-product-detail__tab-general').attributes().style).toBeFalsy();
+        });
     });
 });

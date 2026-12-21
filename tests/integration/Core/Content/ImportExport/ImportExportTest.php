@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Content\ImportExport;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -771,13 +772,36 @@ class ImportExportTest extends AbstractImportExportTestCase
         static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
 
         static::assertSame(
-            ['VAR-A' => ['variantOptions' => ['M', 'S'], 'configuratorSettings' => ['M', 'S']]],
-            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'])
+            ['M', 'S'],
+            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'])['VAR-A']['configuratorSettings']
         );
         static::assertSame(
-            ['VAR-A' => ['variantOptions' => ['L', 'M'], 'configuratorSettings' => ['L', 'M']]],
-            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'], $draftContext)
+            ['L', 'M'],
+            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'], $draftContext)['VAR-A']['configuratorSettings']
         );
+
+        $connection = static::getContainer()->get(Connection::class);
+        $fetchOptionNames = static fn (string $versionId): array => $connection->fetchFirstColumn(
+            'SELECT t.`name`
+             FROM `product_option` po
+             INNER JOIN `product` p ON p.`id` = po.`product_id` AND p.`version_id` = po.`product_version_id`
+             INNER JOIN `property_group_option_translation` t ON t.`property_group_option_id` = po.`property_group_option_id` AND t.`language_id` = :languageId
+             WHERE p.`parent_id` = :parentId AND po.`product_version_id` = :versionId
+             ORDER BY t.`name` ASC',
+            [
+                'parentId' => Uuid::fromHexToBytes($parentId),
+                'versionId' => Uuid::fromHexToBytes($versionId),
+                'languageId' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+            ],
+            [
+                'parentId' => ParameterType::BINARY,
+                'versionId' => ParameterType::BINARY,
+                'languageId' => ParameterType::BINARY,
+            ]
+        );
+
+        static::assertSame(['M', 'S'], $fetchOptionNames(Defaults::LIVE_VERSION));
+        static::assertSame(['L', 'M'], $fetchOptionNames($draftVersionId));
     }
 
     public function testImportKeepsConfiguratorSettingsThatEarlierImportsWrote(): void

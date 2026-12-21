@@ -348,6 +348,7 @@ function removingMajors(node) {
 
 module.exports = {
     unwrap,
+    stringValue,
     featureCheckOf,
     majorVersionOf,
     isAtOrBefore,

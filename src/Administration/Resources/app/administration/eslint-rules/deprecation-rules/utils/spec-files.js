@@ -6,6 +6,7 @@
  */
 
 const path = require('path');
+const { stringValue } = require('./flag-conditions');
 
 /** The functions a spec registers a test with. */
 const TEST_FUNCTIONS = new Set([
@@ -85,17 +86,6 @@ function subjectUnitsOf(index, file) {
 }
 
 /**
- * The text of a string literal or of a template literal without placeholders, `null` for any other node.
- */
-function stringOf(node) {
-    if (node?.type === 'Literal') {
-        return typeof node.value === 'string' ? node.value : null;
-    }
-
-    return node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
-}
-
-/**
  * The callee that registers a test, with a table of `.each(rows)` taken off: `it` for `it.each(rows)`,
  * `it.deprecated('v6.8.0.0')` for `it.deprecated('v6.8.0.0').each(rows)`.
  */
@@ -149,7 +139,7 @@ function helperFlags(helperCall) {
     const [argument] = helperCall.arguments;
     const flags = argument?.type === 'ArrayExpression' ? argument.elements : [argument];
 
-    return flags.map(stringOf);
+    return flags.map(stringValue);
 }
 
 /**
@@ -187,6 +177,5 @@ module.exports = {
     specHomeDirectory,
     directoryOf,
     subjectUnitsOf,
-    stringOf,
     jestTestOf,
 };

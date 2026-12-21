@@ -11,10 +11,10 @@
  */
 
 const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');
-const { unwrap, featureCheckOf, majorVersionOf, isAtOrBefore } = require('./utils/flag-conditions');
+const { unwrap, stringValue, featureCheckOf, majorVersionOf, isAtOrBefore } = require('./utils/flag-conditions');
 const { leadingMarkerVersions } = require('./utils/script-markers');
 const { staticName } = require('./utils/script-scopes');
-const { subjectUnitsOf, stringOf, jestTestOf } = require('./utils/spec-files');
+const { subjectUnitsOf, jestTestOf } = require('./utils/spec-files');
 
 /** A named feature flag, like `DOCUMENT_GENERATION_REWORK`. A major flag matches it too, so check that first. */
 const NAMED_FLAG = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
@@ -93,7 +93,7 @@ function flagLiteralsIn(sourceCode, node) {
     const flags = { majors: [], named: [] };
 
     forEachNode(sourceCode, node, (current) => {
-        const text = current.type === 'Property' && !current.computed ? (current.key.name ?? null) : stringOf(current);
+        const text = current.type === 'Property' && !current.computed ? (current.key.name ?? null) : stringValue(current);
 
         if (text !== null && majorVersionOf(text)) {
             flags.majors.push(text);
@@ -267,9 +267,9 @@ function touchOf(members, node) {
 
     const isSpy = node.type === 'CallExpression' && staticName(node.callee)?.endsWith('spyOn');
     const [object, method] = isSpy ? node.arguments : [];
-    const found = isSpy ? memberReachedBy(members, object, stringOf(method)) : null;
+    const found = isSpy ? memberReachedBy(members, object, stringValue(method)) : null;
 
-    return found ? { name: stringOf(method), found, how: 'spy' } : null;
+    return found ? { name: stringValue(method), found, how: 'spy' } : null;
 }
 
 /** @type {import('eslint').Rule.RuleModule} */
@@ -443,8 +443,8 @@ module.exports = {
         function noteCall(current, call) {
             const callee = staticName(call.callee);
 
-            if (COMPONENT_BUILDERS.has(callee) && stringOf(call.arguments[0])) {
-                current.builds.add(stringOf(call.arguments[0]));
+            if (COMPONENT_BUILDERS.has(callee) && stringValue(call.arguments[0])) {
+                current.builds.add(stringValue(call.arguments[0]));
             }
 
             current.callees.add(callee);
@@ -477,10 +477,10 @@ module.exports = {
          * Reports a local `feature` or `$feature` object whose `isActive` decides a major flag.
          */
         function checkLocalFeatureMock(property) {
-            const key = property.key?.name ?? stringOf(property.key);
+            const key = property.key?.name ?? stringValue(property.key);
             const isActive =
                 FEATURE_KEYS.has(key) && property.value.type === 'ObjectExpression'
-                    ? property.value.properties.find((entry) => (entry.key?.name ?? stringOf(entry.key)) === 'isActive')
+                    ? property.value.properties.find((entry) => (entry.key?.name ?? stringValue(entry.key)) === 'isActive')
                     : null;
 
             if (isActive && decidesMajor(sourceCode, isActive.value)) {
@@ -515,7 +515,7 @@ module.exports = {
                 callee.endsWith('spyOn') &&
                 Boolean(object) &&
                 /(?:^|\.)Feature$/.test(staticName(object) ?? '') &&
-                stringOf(method) === 'isActive';
+                stringValue(method) === 'isActive';
 
             if (isSpy && mocksResult(chainOf(call)) && decidesMajor(sourceCode, chainOf(call))) {
                 context.report({ node: call, messageId: 'manualFlag', data: { what: '`spyOn(Feature, "isActive")`' } });
@@ -538,8 +538,8 @@ module.exports = {
             forEachNode(sourceCode, fn.body, (node) => {
                 const isBuilder = node.type === 'CallExpression' && COMPONENT_BUILDERS.has(staticName(node.callee));
 
-                if (isBuilder && stringOf(node.arguments[0])) {
-                    built.push(stringOf(node.arguments[0]));
+                if (isBuilder && stringValue(node.arguments[0])) {
+                    built.push(stringValue(node.arguments[0]));
                 }
             });
             mountersByName.set(name, built);

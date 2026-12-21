@@ -23,6 +23,7 @@ const {
     SILENCE_ELEMENT,
     propNameOf,
     templateRemovingMajors,
+    conditionRemovingMajors,
     silencingMajor,
     passesTruthy,
     interpolatedIdentifiers,
@@ -37,6 +38,12 @@ const STRUCTURAL_DIRECTIVES = new Set([
     'else',
     'for',
     'slot',
+]);
+
+/** The directives whose condition decides whether their own element renders. */
+const CONDITION_DIRECTIVES = new Set([
+    'if',
+    'else-if',
 ]);
 
 /**
@@ -65,6 +72,18 @@ function isCallee(node) {
  */
 function memberLabel(unitName, name, section) {
     return `\`${unitName}.${name}${section === 'methods' ? '()' : ''}\``;
+}
+
+/**
+ * The majors that stop a use of a template from running. A use that runs in the `v-if` or `v-else-if` of its own
+ * element is reached before that condition decides; a wrapper or a mere reference there goes with the element.
+ */
+function templateUseRemovingMajors(use) {
+    const inOwnCondition = use.attribute && CONDITION_DIRECTIVES.has(use.attribute.key.name.name);
+
+    return inOwnCondition && use.runs && !use.wrapper
+        ? conditionRemovingMajors(use.element, use.at.node)
+        : templateRemovingMajors(use.element);
 }
 
 /**
@@ -337,7 +356,7 @@ module.exports = {
          */
         function checkTemplateUse(use) {
             const majors = [
-                ...templateRemovingMajors(use.element),
+                ...templateUseRemovingMajors(use),
                 ...hostVersions,
             ];
 

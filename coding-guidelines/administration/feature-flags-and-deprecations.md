@@ -186,6 +186,7 @@ It reads the deprecations from the public API snapshot and the guards from the s
 - `unguarded`: the use still runs once the major flag is active.
   Move it into a branch that the flag of its major or an earlier one removes, like `if (!Shopware.Feature.isActive('V6_8_0_0')) { … }` or `<template v-if="!feature.isActive('v6.8.0.0')">`, or into a member marked `@deprecated` for that major.
   A named flag removes nothing at the major, and `v-show` still renders.
+  The `v-if` or `v-else-if` of an element runs before it decides, so a use in it counts as removed only after the check, like `oldTotal` in `v-if="!feature.isActive('v6.8.0.0') && oldTotal"`.
 - `unsilenced`: the use only runs before the major, but reports its deprecation there.
 
 A use is silenced:

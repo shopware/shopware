@@ -428,7 +428,7 @@ function objectStateEdits(sourceCode, definition, object, moduleId) {
     }
 
     const propertyIndentation = indentationAt(text, lineStartIndex(text, object.range[0]));
-    const body = text.slice(object.range[0], object.range[1]).replace(new RegExp(`\n${propertyIndentation}`, 'g'), '\n');
+    const body = text.slice(object.range[0], object.range[1]).split(`\n${propertyIndentation}`).join('\n');
     const statementStart = lineStartIndex(text, statement.range[0]);
 
     return [

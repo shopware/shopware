@@ -7,17 +7,9 @@
  * coding-guidelines/administration/feature-flags-and-deprecations.md.
  */
 
-const { createJiti } = require('jiti');
 const { featureCheckOf, majorVersionOf, conditionOf, majorTruth } = require('./utils/flag-conditions');
-const {
-    deprecatedVersions,
-    leadingMarkerVersions,
-    memberMarkerVersions,
-    scriptMarkerAnchor,
-} = require('./utils/script-markers');
-
-// The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
-const { parseTemplateMarkers } = createJiti(__filename)('./utils/api-markers.ts');
+const { leadingMarkerVersions, memberMarkerVersions, scriptMarkerAnchor } = require('./utils/script-markers');
+const { templateMarkersAbove } = require('./utils/template-markers');
 
 /** The directives that render or show an element on a condition of their own. */
 const BRANCH_DIRECTIVES = new Set([
@@ -120,26 +112,6 @@ function suggestedShape(checkText, inTemplate) {
     return `if (!${checkText}) { …; return; }`;
 }
 
-/**
- * Where the Twig and HTML comments right before `offset` start, with only whitespace between them.
- * `offset` itself when no comment stands right before it.
- */
-function commentRunStart(text, offset) {
-    let start = offset;
-
-    for (;;) {
-        const before = text.slice(0, start).trimEnd();
-        const opener = before.endsWith('#}') ? '{#' : before.endsWith('-->') ? '<!--' : null;
-        const openerStart = opener ? before.lastIndexOf(opener) : -1;
-
-        if (openerStart < 0) {
-            return start;
-        }
-
-        start = openerStart;
-    }
-}
-
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
     meta: {
@@ -186,9 +158,7 @@ module.exports = {
          */
         function markerVersionsAbove(anchor, inTemplate) {
             if (inTemplate) {
-                const start = commentRunStart(sourceCode.text, anchor.range[0]);
-
-                return deprecatedVersions(parseTemplateMarkers(sourceCode.text.slice(start, anchor.range[0])));
+                return templateMarkersAbove(sourceCode.text, anchor.range[0]).map((marker) => marker.version);
             }
 
             const own = leadingMarkerVersions(sourceCode, anchor);

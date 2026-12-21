@@ -85,8 +85,18 @@ final class PlatformRequest
     public const ATTRIBUTE_ACL = '_acl';
     public const ATTRIBUTE_CAPTCHA = '_captcha';
     public const ATTRIBUTE_ROUTE_SCOPE = '_routeScope';
+
+    /**
+     * Set on a fragment sub-request after the Twig controller allowlist accepted the action.
+     * Route scope validation skips that request, because the template cannot choose the action or its route attributes.
+     */
+    public const ATTRIBUTE_TWIG_ALLOWED_CONTROLLER = 'sw-twig-allowed-controller';
     public const ATTRIBUTE_ENTITY = '_entity';
     public const ATTRIBUTE_OPENAPI = '_openapi';
+    /**
+     * @internal
+     */
+    public const ATTRIBUTE_SENSITIVE_REQUEST = '_sensitiveRequest';
     public const ATTRIBUTE_NO_STORE = '_noStore';
     public const ATTRIBUTE_HTTP_CACHE = '_httpCache';
     public const ATTRIBUTE_CONTEXT_TOKEN_REQUIRED = '_contextTokenRequired';
@@ -97,6 +107,12 @@ final class PlatformRequest
     public const ATTRIBUTE_CLEAR_SITE_DATA = '_clearSiteData';
 
     /**
+     * Marks a synthetic request made by a system check probe. The HTTP cache is bypassed for it:
+     * nothing is read from or written to the cache, so the probe always renders the page itself.
+     */
+    public const ATTRIBUTE_SYSTEM_CHECK_PROBE = '_systemCheckProbe';
+
+    /**
      * Opts a read-only Store API route in to being evaluated against an existing order, given as `orderId`
      */
     public const ATTRIBUTE_ALLOW_ORDER_RESTORATION = '_allowOrderRestoration';
@@ -104,6 +120,7 @@ final class PlatformRequest
     public const ATTRIBUTE_INTERNAL_ROUTE_PARAMS = [
         self::ATTRIBUTE_CAPTCHA,
         self::ATTRIBUTE_ROUTE_SCOPE,
+        self::ATTRIBUTE_SENSITIVE_REQUEST,
         self::ATTRIBUTE_ENTITY,
         self::ATTRIBUTE_NO_STORE,
         self::ATTRIBUTE_HTTP_CACHE,

@@ -56,7 +56,8 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly InitialStateIdLoader $initialStateIdLoader,
         private readonly AbstractCheckoutGatewayRoute $checkoutGatewayRoute,
-        private readonly ExtensionDispatcher $extensions
+        private readonly ExtensionDispatcher $extensions,
+        private readonly OrderPromotionPaymentChecker $promotionPaymentChecker,
     ) {
     }
 
@@ -106,6 +107,8 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
         $this->validateRequest($request, $restored);
 
         $this->validatePaymentState($order);
+
+        $this->validatePromotions($order, $paymentMethodId, $context->getContext());
 
         $this->setPaymentMethod($paymentMethodId, $order, $restored->context);
 
@@ -307,6 +310,25 @@ class SetPaymentOrderRoute extends AbstractSetPaymentOrderRoute
         }
 
         throw OrderException::paymentMethodNotChangeable();
+    }
+
+    private function validatePromotions(OrderEntity $order, string $paymentMethodId, Context $context): void
+    {
+        $lastTransaction = $order->getPrimaryOrderTransaction();
+
+        if (!Feature::isActive('v6.8.0.0')) {
+            $lastTransaction = $order->getTransactions()?->last();
+        }
+
+        if ($lastTransaction?->getPaymentMethodId() === $paymentMethodId) {
+            return;
+        }
+
+        if ($this->promotionPaymentChecker->isPaymentChangeable($order, $context)) {
+            return;
+        }
+
+        throw OrderException::paymentMethodLockedByPromotion();
     }
 
     private function hasChangedAmount(CartPrice $original, CalculatedPrice $transactionAmount): bool

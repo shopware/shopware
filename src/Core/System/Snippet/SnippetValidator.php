@@ -86,7 +86,7 @@ readonly class SnippetValidator implements SnippetValidatorInterface
 
     protected function getAllFiles(): SnippetFileCollection
     {
-        $snippetFiles = $this->loadedSnippetFiles->filter(static function (AbstractSnippetFile $snippetFile) {
+        $snippetFiles = $this->loadedSnippetFiles->filter(static function (AbstractSnippetFile $snippetFile): bool {
             return $snippetFile instanceof GenericSnippetFile;
         });
 
@@ -121,7 +121,7 @@ readonly class SnippetValidator implements SnippetValidatorInterface
                     'availableValue' => $value,
                 ];
 
-                $validationData = $this->hasInvalidPluralization($value, $path);
+                $validationData = $this->hasInvalidPluralization($value, $domain);
 
                 if ($validationData['isInvalid']) {
                     $invalidPluralization->set($key, new InvalidPluralizationStruct(
@@ -335,11 +335,11 @@ readonly class SnippetValidator implements SnippetValidatorInterface
     /**
      * @return array{isInvalid: bool, isFixable: bool}
      */
-    private function hasInvalidPluralization(string $snippetContent, string $filePath): array
+    private function hasInvalidPluralization(string $snippetContent, string $domain): array
     {
         $unformattedSnippet = strtolower(preg_replace('/\s+/', '', $snippetContent) ?: '');
 
-        $isSymfonyTranslationFile = preg_match('/storefront|messages/i', $filePath);
+        $isSymfonyTranslationFile = $domain === self::DOMAIN_STOREFRONT;
         $hasPluralization = str_contains($snippetContent, '|');
 
         if (!$isSymfonyTranslationFile || !$hasPluralization) {

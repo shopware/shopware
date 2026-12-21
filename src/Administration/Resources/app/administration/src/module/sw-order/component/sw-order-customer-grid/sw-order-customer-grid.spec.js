@@ -132,7 +132,7 @@ async function createWrapper() {
                         </li>`,
                     methods: {
                         onClickResult() {
-                            this.$parent.$parent.$emit('item-select', this.item);
+                            Shopware.Utils.EventBus.emit('item-select', this.item);
                         },
                     },
                 },
@@ -147,8 +147,9 @@ async function createWrapper() {
                 'sw-ai-copilot-badge': true,
                 'sw-help-text': true,
                 'sw-field-error': true,
-                'sw-popover': {
-                    template: '<div class="sw-popover"><slot></slot></div>',
+                'mt-floating-ui': {
+                    props: ['isOpened'],
+                    template: '<div><slot v-if="isOpened"></slot></div>',
                 },
                 'sw-provide': { template: '<slot/>', inheritAttrs: false },
             },
@@ -237,6 +238,16 @@ describe('src/module/sw-order/view/sw-order-customer-grid', () => {
         }
 
         Shopware.Store.register(contextState);
+    });
+
+    it('should sort the name column by the company after the person name', async () => {
+        setCustomerData(customers);
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const columns = wrapper.findComponent('.sw-order-customer-grid__content').props('columns');
+        expect(columns.find((column) => column.property === 'firstName').dataIndex).toBe('lastName,firstName,company');
     });
 
     it('should show empty state view when there is no customer', async () => {

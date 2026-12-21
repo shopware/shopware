@@ -4,6 +4,7 @@ import { MILESTONE_LABEL_PREFIX, SKIP_CHECK_LABEL as MILESTONE_SKIP_LABEL } from
 import {
     addedLineNumbers,
     checkReleaseInfoSections,
+    contentAddedLineNumbers,
     evaluateReleaseInfoSections,
     repeatedHeadings,
     sectionByLine,
@@ -181,6 +182,34 @@ test('addedLineNumbers walks hunks, removals, and context correctly', () => {
     ].join('\n');
 
     assert.deepEqual(addedLineNumbers(patch), [2, 4, 12]);
+});
+
+test('contentAddedLineNumbers skips whitespace-only edits and blank lines', () => {
+    const patch = [
+        '@@ -1,5 +1,6 @@',
+        ' context',
+        '-trailing space ',
+        '+trailing space',
+        '-  indented',
+        '+indented',
+        '+',
+        '-old text',
+        '+new text',
+        ' context',
+    ].join('\n');
+
+    assert.deepEqual(contentAddedLineNumbers(patch), [5]);
+});
+
+test('contentAddedLineNumbers does not match a removal across a context line', () => {
+    const patch = [
+        '@@ -1,3 +1,3 @@',
+        '-same',
+        ' context',
+        '+same',
+    ].join('\n');
+
+    assert.deepEqual(contentAddedLineNumbers(patch), [2]);
 });
 
 test('sectionByLine assigns the heading line to its own section', () => {
@@ -427,6 +456,27 @@ test('a diff too large for the API to return is invalid, not silently green', ()
 
     assert.equal(verdict.status, 'invalid');
     assert.match(verdict.message, /too large/);
+});
+
+test('stripping trailing whitespace in a shipped section is fine', () => {
+    const patch = ['@@ -13 +13 @@', '-Shipped entry. ', '+Shipped entry.'].join('\n');
+    const verdict = evaluate(
+        [`${MILESTONE_LABEL_PREFIX}6.7.14.0`],
+        [{ filename: 'RELEASE_INFO-6.7.md', patch, headContent: HEAD_CONTENT }],
+    );
+
+    assert.equal(verdict.status, 'ok');
+});
+
+test('rewording a line in a shipped section is still invalid', () => {
+    const patch = ['@@ -13 +13 @@', '-Shipped entry. ', '+Shipped entry, reworded.'].join('\n');
+    const verdict = evaluate(
+        [`${MILESTONE_LABEL_PREFIX}6.7.14.0`],
+        [{ filename: 'RELEASE_INFO-6.7.md', patch, headContent: HEAD_CONTENT }],
+    );
+
+    assert.equal(verdict.status, 'invalid');
+    assert.match(verdict.message, /`6\.7\.13\.0` section/);
 });
 
 test('without a single valid milestone label the verdict is left to the milestone check', () => {

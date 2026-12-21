@@ -118,7 +118,28 @@ test(
         });
 
         await ShopCustomer.goesTo(StorefrontProductDetail.url(product));
+
+        // After the off-canvas cart opens, the header cart widget recalculates the cart. If the stock
+        // changes while that request is running, it consumes the one-time "stock reached" error.
+        // Only the widget request sent after the off-canvas request counts: the one from the page
+        // load can still be running and must not be mistaken for it.
+        let offCanvasRequested = false;
+        const cartWidgetRefreshed = StorefrontProductDetail.page
+            .waitForRequest(
+                (request) => {
+                    if (request.url().includes('/checkout/offcanvas')) {
+                        offCanvasRequested = true;
+                    }
+
+                    return offCanvasRequested && request.url().includes('/widgets/checkout/info');
+                },
+                { timeout: 15_000 },
+            )
+            .then((request) => request.response());
         await ShopCustomer.attemptsTo(AddProductToCart(product, '2'));
+
+        const cartWidgetResponse = await cartWidgetRefreshed;
+        expect(cartWidgetResponse?.ok(), 'Header cart widget refresh after opening the off-canvas cart').toBe(true);
 
         await test.step('Set the stock of the product to 1.', async () => {
             const changeStockResponse = await AdminApiContext.patch(`product/${product.id}`, {

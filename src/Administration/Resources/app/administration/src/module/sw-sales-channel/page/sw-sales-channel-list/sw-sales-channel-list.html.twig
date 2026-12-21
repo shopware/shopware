@@ -74,9 +74,12 @@
                         :show-selection="false"
                         :sort-by="currentSortBy"
                         :sort-direction="sortDirection"
+                        :disable-data-fetching="true"
                         :plain-appearance="true"
                         :show-settings="true"
                         :allow-column-edit="true"
+                        @column-sort="onSortColumn"
+                        @page-change="onPageChange"
                     >
                         {% block sw_sales_channel_list_grid_column_name %}
                         <template #column-name="{ item }">

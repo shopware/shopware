@@ -372,9 +372,26 @@ export default {
             );
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `onChangeLanguage`
+         *
+         * Calls `onChangeLanguage` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedOnChangeLanguage(languageId) {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.onChangeLanguage(languageId);
+            });
+        },
+
         saveEditsFinish() {
             this.isSaveSuccessful = false;
-            this.isEditing = false;
+
+            // @deprecated tag:v6.8.0 - Will be removed, the editing state moved to the `swOrderDetail` store
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                this.isEditing = false;
+            }
         },
 
         /**
@@ -561,7 +578,9 @@ export default {
                 'sw-order-detail.onUpdateLoading() is deprecated. Use loading.order instead.',
             );
 
-            this.isLoading = loadingValue;
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.isLoading = loadingValue;
+            });
         },
 
         /**

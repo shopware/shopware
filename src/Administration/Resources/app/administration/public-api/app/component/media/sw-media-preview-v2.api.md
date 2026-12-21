@@ -28,6 +28,7 @@ emits
   media-preview-play(...args: any[])
 
 data
+  captionTracks: any
   dataUrl: any
   imagePreviewFailed: any
   trueSource: any
@@ -35,6 +36,8 @@ data
   width: any
 
 computed
+  aiOriginIsCompact: any
+  aiOriginIsVisible: any
   alt: any
   assetFilter: any
   canBeTransparent: any
@@ -57,6 +60,8 @@ computed
   showUnsupportedFormatWarning: any
   sourceSet: any
   transparencyClass: any
+  videoCaptions: any
+  videoCaptionsKey: any
   videoCoverMedia: any
   videoCoverPoster: any
   videoPreloadValue: any
@@ -70,21 +75,25 @@ methods
   getCurrentMediaId(): any
   getDataUrlFromFile(): Promise<any>
   getVideoCoverMediaId(mediaEntity: any): any
+  loadCaptionTracks(): Promise<any>
   mountedComponent(): any
   onMediaLibraryItemUpdated(mediaId: any): any
   onPlayClick(originalDomEvent: any): any
+  releaseCaptionTracks(): any
   reloadMediaElement(): any
   removeUrlPreview(): any
   showEvent(): any
 
 blocks
   sw_media_preview_v2
+    sw_media_preview_v2_ai_origin
     sw_media_preview_v2_file_types  [after v-if]
       sw_media_preview_v2_file_type_check
         sw_media_preview_v2_file_type_audio
         sw_media_preview_v2_file_type_image
         sw_media_preview_v2_file_type_placeholder
         sw_media_preview_v2_file_type_video
+          sw_media_preview_v2_video_captions
         sw_media_preview_v2_unsupported_format_warning
     sw_media_preview_v2_no_media
       sw_media_preview_v2_no_media_icon

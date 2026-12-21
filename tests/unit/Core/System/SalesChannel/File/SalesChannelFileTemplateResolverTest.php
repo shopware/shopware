@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\System\SalesChannel\File;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\TemplateNamespaceHierarchyBuilderInterface;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
@@ -135,9 +136,9 @@ class SalesChannelFileTemplateResolverTest extends TestCase
                 $twig,
                 $loader,
                 '',
-                new NamespaceHierarchyBuilder([
+                new CurrentNamespaceHierarchy(new NamespaceHierarchyBuilder([
                     $hierarchyBuilder,
-                ]),
+                ]), $scopeDetector),
                 $scopeDetector,
             ),
             new NamespaceHierarchyBuilder([

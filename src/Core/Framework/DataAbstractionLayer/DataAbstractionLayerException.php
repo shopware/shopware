@@ -8,6 +8,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\FieldAccessorBui
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\InvalidSortingDirectionException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\ParentAssociationCanNotBeFetched;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Projection;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\ApiProtectionException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\DefinitionNotFoundException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\EntityRepositoryNotFoundException;
@@ -49,6 +50,7 @@ use Symfony\Component\Validator\Exception\ValidatorException;
 class DataAbstractionLayerException extends HttpException
 {
     public const INVALID_FIELD_SERIALIZER_CODE = 'FRAMEWORK__INVALID_FIELD_SERIALIZER';
+    public const INVALID_PROJECTION = 'FRAMEWORK__INVALID_PROJECTION';
     public const INVALID_CRON_INTERVAL_CODE = 'FRAMEWORK__INVALID_CRON_INTERVAL_FORMAT';
     public const INVALID_DATE_INTERVAL_CODE = 'FRAMEWORK__INVALID_DATE_INTERVAL_FORMAT';
     public const INVALID_CRITERIA_IDS = 'FRAMEWORK__INVALID_CRITERIA_IDS';
@@ -62,6 +64,7 @@ class DataAbstractionLayerException extends HttpException
     public const VERSION_NOT_EXISTS = 'FRAMEWORK__VERSION_NOT_EXISTS';
     public const ENTITY_NOT_VERSION_AWARE = 'FRAMEWORK__ENTITY_NOT_VERSION_AWARE';
     public const MIGRATION_STUB_NOT_FOUND = 'FRAMEWORK__MIGRATION_STUB_NOT_FOUND';
+    public const DAL_MIGRATION_PLUGIN_NOT_UNIQUE = 'FRAMEWORK__DAL_MIGRATION_PLUGIN_NOT_UNIQUE';
     /**
      * @deprecated tag:v6.8.0 - Will be removed with the next major as it is unused
      */
@@ -72,6 +75,7 @@ class DataAbstractionLayerException extends HttpException
      */
     public const PLUGIN_NOT_FOUND = 'FRAMEWORK__PLUGIN_NOT_FOUND';
     public const INVALID_FILTER_QUERY = 'FRAMEWORK__INVALID_FILTER_QUERY';
+    public const INVALID_GROUPING_QUERY = 'FRAMEWORK__INVALID_GROUPING_QUERY';
     public const INVALID_RANGE_FILTER_PARAMS = 'FRAMEWORK__INVALID_RANGE_FILTER_PARAMS';
     public const INVALID_SORT_QUERY = 'FRAMEWORK__INVALID_SORT_QUERY';
     /**
@@ -153,6 +157,8 @@ class DataAbstractionLayerException extends HttpException
     public const TREE_UPDATER_ERROR = 'FRAMEWORK__DAL_TREE_UPDATER_ERROR';
     public const ASSOCIATION_NOT_INHERITED = 'FRAMEWORK__DAL_ASSOCIATION_NOT_INHERITED';
     public const ENTITY_HYDRATOR_ERROR = 'FRAMEWORK__DAL_ENTITY_HYDRATOR_ERROR';
+    public const TRANSLATION_DEFINITION_PARENT_MISSING = 'FRAMEWORK__DAL_TRANSLATION_DEFINITION_PARENT_MISSING';
+    public const TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED = 'FRAMEWORK__DAL_TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED';
     public const UNABLE_TO_LOAD_PATH = 'FRAMEWORK__DAL_UNABLE_TO_LOAD_PATH';
 
     public const CRITERIA_FIELDS_AND_EXCLUDED_FIELDS_MUTUALLY_EXCLUSIVE = 'FRAMEWORK__DAL_CRITERIA_FIELDS_AND_EXCLUDED_FIELDS_MUTUALLY_EXCLUSIVE';
@@ -220,6 +226,16 @@ class DataAbstractionLayerException extends HttpException
         );
     }
 
+    public static function invalidProjection(string $serviceId): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::INVALID_PROJECTION,
+            'Projection service "{{ serviceId }}" must implement the "{{ interface }}" interface and be tagged with "shopware.dal.projection".',
+            ['serviceId' => $serviceId, 'interface' => Projection::class],
+        );
+    }
+
     public static function invalidCronIntervalFormat(string $cronIntervalString): self
     {
         return new self(
@@ -239,6 +255,28 @@ class DataAbstractionLayerException extends HttpException
             $definition,
             $expectedClass,
             $actualClass
+        );
+    }
+
+    /**
+     * Like writeTypeIntendError(), but names the record whose write command does not match.
+     *
+     * @param string $path the path of the record in the written payload, e.g. "/0/children/1"
+     * @param array<string, string> $primaryKey the primary key of the record by property name, ids as hex, versions excluded
+     */
+    public static function writeTypeIntendErrorForRecord(
+        EntityDefinition $definition,
+        string $expectedClass,
+        string $actualClass,
+        string $path,
+        array $primaryKey
+    ): WriteTypeIntendException {
+        return new WriteTypeIntendException(
+            $definition,
+            $expectedClass,
+            $actualClass,
+            $path,
+            $primaryKey
         );
     }
 
@@ -332,6 +370,16 @@ class DataAbstractionLayerException extends HttpException
         return new InvalidFilterQueryException(
             Response::HTTP_BAD_REQUEST,
             self::INVALID_FILTER_QUERY,
+            $message,
+            ['path' => $path]
+        );
+    }
+
+    public static function invalidGroupingQuery(string $message, string $path = ''): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_GROUPING_QUERY,
             $message,
             ['path' => $path]
         );
@@ -434,6 +482,23 @@ class DataAbstractionLayerException extends HttpException
             self::MIGRATION_STUB_NOT_FOUND,
             'Unable to load stub file from: {{ path }}.',
             ['path' => $path]
+        );
+    }
+
+    /**
+     * @param list<string> $matchingPluginNames
+     */
+    public static function migrationPluginNotUnique(string $pluginName, array $matchingPluginNames): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::DAL_MIGRATION_PLUGIN_NOT_UNIQUE,
+            'Expected exactly one plugin matching "{{ pluginName }}", but found {{ count }}: {{ plugins }}',
+            [
+                'pluginName' => $pluginName,
+                'count' => \count($matchingPluginNames),
+                'plugins' => implode(';', $matchingPluginNames),
+            ],
         );
     }
 
@@ -1352,6 +1417,24 @@ class DataAbstractionLayerException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::ENTITY_HYDRATOR_ERROR,
             $message,
+        );
+    }
+
+    public static function translationDefinitionParentMissing(): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::TRANSLATION_DEFINITION_PARENT_MISSING,
+            'Translation entity definitions always need a parent definition',
+        );
+    }
+
+    public static function translationDefinitionParentClassNotImplemented(): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED,
+            '`getParentDefinitionClass` not implemented',
         );
     }
 

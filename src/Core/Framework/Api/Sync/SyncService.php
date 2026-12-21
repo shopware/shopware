@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriterInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 #[Package('framework')]
@@ -78,7 +79,12 @@ class SyncService implements SyncServiceInterface
             $writes->addEvent(...$deletes->getEvents()->getElements());
         }
 
-        $context->scope(Context::SYSTEM_SCOPE, fn () => $this->eventDispatcher->dispatch($writes), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
+        $behavior->getWrittenCallback()?->__invoke($writes);
+
+        // A dry-run is rolled back, so there is nothing for the listeners to react to, see EntityRepository.
+        if (!DryRunScope::appliesTo($context)) {
+            $context->scope(Context::SYSTEM_SCOPE, fn (): object => $this->eventDispatcher->dispatch($writes), [Context::SYSTEM_SCOPE_DAL_WRITE_EVENT]);
+        }
 
         $ids = $this->getWrittenEntities($result->getWritten());
 
@@ -179,7 +185,7 @@ class SyncService implements SyncServiceInterface
         if (\count($primaries) === 1) {
             $first = $primaries->first();
             \assert($first instanceof IdField); // we already checked with the count
-            $values = \array_map(static fn ($id) => [$first->getPropertyName() => $id], $values);
+            $values = \array_map(static fn (string $id): array => [$first->getPropertyName() => $id], $values);
         }
 
         $operation->replacePayload($values);

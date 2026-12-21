@@ -33,4 +33,9 @@ methods
   getUnitOptionsByType(type: any): any
   labelUnitCallback(item: any): any
   onChangeMeasurementSystem(technicalName: any): any
+
+position-ids
+  sw-settings-measurement-default-units  card  host=mt-card  block=(root)
+  sw-settings-measurement-default-units__after  componentSection  host=mt-card>sw-extension-component-section  block=(root)
+  sw-settings-measurement-default-units__before  componentSection  host=mt-card>sw-extension-component-section  block=(root)
 ```

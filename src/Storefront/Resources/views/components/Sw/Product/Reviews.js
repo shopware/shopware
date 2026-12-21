@@ -1,5 +1,4 @@
 import ContentElementUtil from 'src/utility/content-element/content-element.util';
-import ElementLoadingIndicatorUtil from 'src/utility/loading-indicator/element-loading-indicator.util';
 
 export default class ProductReviews extends ShopwareComponent {
     static options = {
@@ -78,53 +77,17 @@ export default class ProductReviews extends ShopwareComponent {
     }
 
     /**
-     * Turns each review card into a skeleton of the same height. Without cards it shows the loading indicator.
-     *
-     * @returns {Function} restores the cards, for a failed reload
+     * The templates render a hidden Sw:Product:ReviewItemPlaceholder for each review item, and one for an empty list.
+     * Their styles show it while this element is loading.
      */
-    startLoading() {
-        this.el.setAttribute('aria-busy', 'true');
+    setLoading(loading) {
+        this.el.classList.toggle('is--loading', loading);
 
-        const cards = Array.from(this.el.querySelectorAll('.sw-product-review-item'));
-
-        if (cards.length === 0) {
-            ElementLoadingIndicatorUtil.create(this.el);
-
-            return () => {};
+        if (loading) {
+            this.el.setAttribute('aria-busy', 'true');
+        } else {
+            this.el.removeAttribute('aria-busy');
         }
-
-        const originals = cards.map((card) => ({
-            card,
-            className: card.className,
-            content: [...card.childNodes],
-        }));
-
-        cards.forEach((card) => {
-            const ownClass = card.classList.contains('is--own') ? ' is--own' : '';
-
-            card.style.height = `${card.getBoundingClientRect().height}px`;
-            card.className = `sw-product-review-item is--loading placeholder-glow${ownClass}`;
-            card.setAttribute('aria-hidden', 'true');
-            card.innerHTML = this.getSkeletonTemplate();
-        });
-
-        return () => originals.forEach(({ card, className, content }) => {
-            card.style.height = '';
-            card.className = className;
-            card.removeAttribute('aria-hidden');
-            card.replaceChildren(...content);
-        });
-    }
-
-    getSkeletonTemplate() {
-        return `
-            <div class="sw-product-review-item__info">
-                <span class="placeholder col-3 col-md-2"></span>
-                <span class="placeholder col-3 col-md-2"></span>
-            </div>
-            <div class="sw-product-review-item__title"><span class="placeholder col-6 col-md-4"></span></div>
-            <div><span class="placeholder col-12 mb-1"></span><span class="placeholder col-8"></span></div>
-        `;
     }
 
     async reload() {
@@ -132,7 +95,7 @@ export default class ProductReviews extends ShopwareComponent {
             return;
         }
 
-        const restore = this.startLoading();
+        this.setLoading(true);
 
         // contentUrl already has the base path and elementId.
         const url = new URL(this.options.contentUrl, window.location.origin);
@@ -149,12 +112,9 @@ export default class ProductReviews extends ShopwareComponent {
             console.error('[Sw:Product:Reviews]: Reload failed.', error);
         }
 
-        this.el.removeAttribute('aria-busy');
-        ElementLoadingIndicatorUtil.remove(this.el);
+        this.setLoading(false);
 
         if (!fresh) {
-            restore();
-
             return;
         }
 

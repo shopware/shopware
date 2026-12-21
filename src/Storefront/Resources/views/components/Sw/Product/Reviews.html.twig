@@ -77,16 +77,21 @@
                     {% endif %}
                 {% endblock %}
 
-            {# Reviews exist, but the active filters match none. #}
-            {% elseif matrix and matrix.totalReviewCount > 0 %}
-                {% block empty_state %}
-                    <twig:Sw:Alert
-                        variant="info"
-                        class="sw-product-reviews__empty"
-                    >
-                        {{ 'detail.reviewListEmpty'|trans|sw_sanitize }}
-                    </twig:Sw:Alert>
-                {% endblock %}
+            {% elseif reviews %}
+                {# Reviews exist, but the active filters match none. #}
+                {% if matrix and matrix.totalReviewCount > 0 %}
+                    {% block empty_state %}
+                        <twig:Sw:Alert
+                            variant="info"
+                            class="sw-product-reviews__empty"
+                        >
+                            {{ 'detail.reviewListEmpty'|trans|sw_sanitize }}
+                        </twig:Sw:Alert>
+                    {% endblock %}
+                {% endif %}
+
+                {# Placeholder for review lists that do not have review items yet. #}
+                <twig:Sw:Product:ReviewItemPlaceholder class="sw-product-reviews__placeholder"/>
             {% endif %}
         {% endblock %}
     {% endblock %}

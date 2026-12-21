@@ -23,6 +23,9 @@
 } %}
 
 <article {{ attributes.defaults(attributeDefaults) }}>
+    {# Covers the content while an ancestor is loading. First, so the last content element stays the last child. #}
+    <twig:Sw:Product:ReviewItemPlaceholder class="sw-product-review-item__placeholder"/>
+
     {% block info %}
         <div class="sw-product-review-item__info">
             <div class="sw-product-review-item__points">

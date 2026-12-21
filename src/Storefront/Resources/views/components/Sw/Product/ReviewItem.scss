@@ -3,6 +3,7 @@
 @import 'bootstrap/scss/mixins';
 
 .sw-product-review-item {
+    position: relative;
     padding: var(--spacer-md) 0;
     border-bottom: var(--bs-border-width) solid var(--bs-border-color-translucent);
 
@@ -20,9 +21,20 @@
     }
 }
 
-// Skeleton while Sw:Product:Reviews reloads its list. Its JS sets a fixed height.
-.sw-product-review-item.is--loading {
+.sw-product-review-item__placeholder {
+    position: absolute;
+    inset: 0;
+    padding: inherit;
     overflow: hidden;
+    visibility: hidden;
+}
+
+.is--loading .sw-product-review-item__placeholder {
+    visibility: visible;
+}
+
+.is--loading .sw-product-review-item > :not(.sw-product-review-item__placeholder) {
+    visibility: hidden;
 }
 
 .sw-product-review-item__info {

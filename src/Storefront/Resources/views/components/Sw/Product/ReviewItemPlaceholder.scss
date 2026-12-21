@@ -1,0 +1,19 @@
+.sw-product-review-item-placeholder {
+    pointer-events: none;
+}
+
+.sw-product-review-item-placeholder__info {
+    display: flex;
+    gap: var(--spacer-sm);
+    margin-bottom: var(--spacer-sm);
+}
+
+.sw-product-review-item-placeholder__title {
+    margin-bottom: var(--spacer-xs);
+}
+
+.sw-product-review-item-placeholder__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacer-xs);
+}

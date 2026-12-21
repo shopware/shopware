@@ -3,7 +3,6 @@
 
 .sw-product-review-summary {
     display: block;
-    margin-bottom: var(--spacer-lg);
 }
 
 .sw-product-review-summary__rating {
@@ -51,7 +50,7 @@
 }
 
 .sw-product-review-summary__breakdown-fill {
-    background-color: var(--sw-rating-color, #fbbc04);
+    background-color: var(--sw-rating-color);
     transform-origin: left center;
     animation: sw-product-review-summary-breakdown-grow 0.6s ease-out 0.3s backwards;
 
@@ -86,7 +85,7 @@
 
 .sw-product-review-summary__breakdown-star {
     --sw-icon-base-size: 1em;
-    color: var(--sw-rating-color, #fbbc04);
+    color: var(--sw-rating-color);
 }
 
 .sw-product-review-summary__breakdown-count {

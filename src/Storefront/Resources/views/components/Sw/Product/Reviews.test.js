@@ -153,12 +153,13 @@ describe('Sw:Product:Reviews', () => {
         component.destroy();
     });
 
-    it('shows one skeleton per review card while reloading and puts the cards back when the reload fails', async () => {
+    it('marks itself as loading while reloading, leaves the reviews in place and clears the state when the reload fails', async () => {
         const component = createReviews();
         component.el.innerHTML = `
             <article class="sw-product-review-item is--own"><h5>First</h5></article>
             <article class="sw-product-review-item"><h5>Second</h5></article>
         `;
+        const markup = component.el.innerHTML;
         let failRequest;
         fetchReviews.mockReturnValue(new Promise((resolve, reject) => { failRequest = reject; }));
         vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -166,24 +167,28 @@ describe('Sw:Product:Reviews', () => {
         listener('ReviewForm:Submitted')({ productId: 'p1' });
         await vi.waitFor(() => expect(fetchReviews).toHaveBeenCalledOnce());
 
-        const cards = component.el.querySelectorAll('.sw-product-review-item');
-        expect(cards).toHaveLength(2);
-        cards.forEach((card) => {
-            expect(card.classList.contains('is--loading')).toBe(true);
-            expect(card.querySelector('.placeholder')).not.toBeNull();
-            expect(card.querySelector('h5')).toBeNull();
-        });
-        // Only the own review keeps its highlight box while loading.
-        expect(cards[0].classList.contains('is--own')).toBe(true);
-        expect(cards[1].classList.contains('is--own')).toBe(false);
+        // The styles show the placeholders of the templates. The reviews stay untouched.
+        expect(component.el.classList.contains('is--loading')).toBe(true);
         expect(component.el.getAttribute('aria-busy')).toBe('true');
+        expect(component.el.innerHTML).toBe(markup);
 
         failRequest(new Error('offline'));
 
         await vi.waitFor(() => expect(component.el.hasAttribute('aria-busy')).toBe(false));
-        expect(cards[0].className).toBe('sw-product-review-item is--own');
-        expect(cards[0].querySelector('h5').textContent).toBe('First');
-        expect(cards[1].querySelector('.placeholder')).toBeNull();
+        expect(component.el.classList.contains('is--loading')).toBe(false);
+        expect(component.el.innerHTML).toBe(markup);
+
+        component.destroy();
+    });
+
+    it('clears the loading state after a successful reload', async () => {
+        const component = createReviews();
+
+        listener('ReviewForm:Submitted')({ productId: 'p1' });
+
+        await vi.waitFor(() => expect(window.history.pushState).toHaveBeenCalledOnce());
+        expect(component.el.classList.contains('is--loading')).toBe(false);
+        expect(component.el.hasAttribute('aria-busy')).toBe(false);
 
         component.destroy();
     });

@@ -4,11 +4,11 @@
 }
 
 .sw-rating-stars {
-    color: var(--sw-rating-color, #fbbc04);
+    color: var(--sw-rating-color);
 }
 
 .sw-rating-stars__empty {
-    color: var(--sw-rating-empty-color, #798490);
+    color: var(--sw-rating-empty-color);
 }
 
 .sw-rating-stars__half {
@@ -20,6 +20,6 @@
     position: absolute;
     top: 0;
     left: 0;
-    // Reveal only the left fraction of the solid star; --sw-rating-stars-fill is the clipped-away right inset.
+    // Reveal only the left fraction of the solid star. --sw-rating-stars-fill is the clipped-away right inset.
     clip-path: inset(0 var(--sw-rating-stars-fill, 50%) 0 0);
 }

@@ -10,7 +10,7 @@ const { createJiti } = require('jiti');
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS module.
 const { parseMarkers } = createJiti(__filename)('./api-markers.ts');
 
-/** Statements and members a marker of a ternary goes above, the innermost one around the ternary. */
+/** Statements and members a marker of a ternary may go above, the innermost one around the ternary. */
 const MARKER_HOLDER = /Statement$|Declaration$|^Property$|^PropertyDefinition$/;
 
 /**
@@ -32,12 +32,19 @@ function deprecatedVersions(matches) {
 }
 
 /**
- * The `@deprecated tag:` versions of the comments directly above a script node, or above the export of it.
+ * The comments directly above a script node, or above the export of it.
  */
-function leadingMarkerVersions(sourceCode, node) {
+function leadingComments(sourceCode, node) {
     const commented = node.parent?.type.startsWith('Export') ? node.parent : node;
 
-    return sourceCode.getCommentsBefore(commented).flatMap((comment) => deprecatedVersions(parseMarkers(comment.value)));
+    return sourceCode.getCommentsBefore(commented);
+}
+
+/**
+ * The versions of the well-formed `@deprecated tag:` markers in `comments` of a script.
+ */
+function commentMarkerVersions(comments) {
+    return comments.flatMap((comment) => deprecatedVersions(parseMarkers(comment.value)));
 }
 
 /**
@@ -80,37 +87,54 @@ function memberMarkerVersions(sourceCode, node) {
     const fn = enclosingFunction(node);
     const member = fn ? memberOf(fn) : null;
 
-    return member ? leadingMarkerVersions(sourceCode, member) : [];
+    return member ? commentMarkerVersions(leadingComments(sourceCode, member)) : [];
 }
 
 /**
- * The node of a script the marker of a branch goes above: the `if` or the short-circuit statement itself, and for a
- * ternary the innermost statement or member around it. A ternary in an arrow body carries the marker itself.
- * `condition` is the whole condition around a feature check, see `conditionOf()` of `flag-conditions.js`.
+ * The innermost statement or member around a ternary, `null` when a function comes first, like an arrow body.
  */
-function scriptMarkerAnchor(condition) {
-    const { parent } = condition;
-
-    if (parent.type !== 'ConditionalExpression') {
-        return parent;
-    }
-
-    for (let current = parent.parent; current; current = current.parent) {
-        if (isFunction(current)) {
-            return parent;
-        }
-
+function holderOf(ternary) {
+    for (let current = ternary.parent; current && !isFunction(current); current = current.parent) {
         if (MARKER_HOLDER.test(current.type)) {
             return current;
         }
     }
 
-    return parent;
+    return null;
+}
+
+/**
+ * The nodes of a script the marker of a branch may go directly above: the `if` or the short-circuit statement itself.
+ * A ternary may carry it itself, before its test, or on the innermost statement or member around it.
+ * `condition` is the whole condition around a feature check, see `conditionOf()` of `flag-conditions.js`.
+ */
+function scriptMarkerAnchors(condition) {
+    const { parent } = condition;
+
+    if (parent.type !== 'ConditionalExpression') {
+        return [parent];
+    }
+
+    return [
+        parent,
+        condition,
+        holderOf(parent),
+    ].filter(Boolean);
+}
+
+/**
+ * The `@deprecated tag:` versions of the comments directly above the script branch of `condition` itself, see
+ * `scriptMarkerAnchors()`.
+ */
+function branchMarkerVersions(sourceCode, condition) {
+    // A ternary and its test start at the same token unless the test has parentheses, so dedupe the comments.
+    const comments = new Set(scriptMarkerAnchors(condition).flatMap((anchor) => leadingComments(sourceCode, anchor)));
+
+    return commentMarkerVersions([...comments]);
 }
 
 module.exports = {
     deprecatedVersions,
-    leadingMarkerVersions,
     memberMarkerVersions,
-    scriptMarkerAnchor,
+    branchMarkerVersions,
 };

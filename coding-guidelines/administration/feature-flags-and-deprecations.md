@@ -74,6 +74,7 @@ These shapes are rejected, because the sweep would have to rewrite logic:
   Branch on the flag alone and keep `hasTabs` inside the branch.
 - the flag read as a value: returned, assigned, passed as an argument, bound to a prop, or used as a `??` default.
   The sweep cannot follow the value to the code it switches, so branch where that code is.
+  A check inside a `{{ }}` interpolation is always rejected, also as the test of a ternary, so branch around the markup with `v-if` and `v-else`.
 - the flag on a later link of an `else if` or `v-else-if` chain
 - a flag that is not a string literal, because lint cannot tell which major it checks
 
@@ -86,8 +87,23 @@ if (!Shopware.Feature.isActive('V6_8_0_0')) {
 }
 ```
 
-In a template the marker is a Twig comment directly above the element with the condition, inside its block.
+A ternary takes the marker above the statement around it, or directly before the ternary itself.
+Put it before the ternary when the ternary is the value of a member, like a `data()` entry, `provide` or a computed,
+because the public API snapshot reads a marker above the member as the member's own deprecation:
+
+```js
+data() {
+    return {
+        label:
+            // @deprecated tag:v6.8.0 - The old label will be removed.
+            Shopware.Feature.isActive('V6_8_0_0') ? this.newLabel : this.oldLabel,
+    };
+},
+```
+
+In a template the marker is a Twig comment `{# … #}` or an HTML comment `<!-- … -->` directly above the element with the condition, inside its block.
 A branch directly inside a member whose doc comment marks it `@deprecated` for the same major needs no marker of its own, because the major deletes the whole member.
+A member marked for another major does not mark the branch, so the branch needs its own marker.
 
 A `// @deprecated tag:` comment above a plain statement in a function removes nothing, so `sw-deprecation-rules/require-deprecation-guard` reports it.
 Put the statement into a branch of that major's flag with the comment above the branch, as above, or directly into a member marked `@deprecated` for that major.

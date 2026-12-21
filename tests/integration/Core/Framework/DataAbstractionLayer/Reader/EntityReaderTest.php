@@ -3308,12 +3308,12 @@ class EntityReaderTest extends TestCase
         $product1 = (new ProductBuilder($ids, 'p1'))
             ->price(100)
             ->tag('live-tag')
-            ->option('size', 'live-option');
+            ->option('live-option', 'size');
 
         $product2 = (new ProductBuilder($ids, 'p2'))
             ->price(100)
             ->tag('p2-live-tag')
-            ->option('size', 'p2-live-option');
+            ->option('p2-live-option', 'size');
 
         $this->productRepository->create([$product1->build(), $product2->build()], $liveContext);
 

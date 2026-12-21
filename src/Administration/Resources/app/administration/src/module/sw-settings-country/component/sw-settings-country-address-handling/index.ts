@@ -114,8 +114,11 @@ export default Component.wrapComponentConfig({
     },
 
     computed: {
+        /**
+         * @private
+         * The preview loads a customer with its salutation and billing address.
+         */
         canPreviewWithCustomer(): boolean {
-            // The preview loads a customer with its salutation and billing address
             return ['customer', 'salutation', 'customer_address'].every((entity) => this.acl.can(`${entity}:read`));
         },
 

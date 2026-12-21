@@ -1403,14 +1403,12 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
-### Country viewers no longer read customers
+### Customer reads of country viewers are deprecated
 
-The `country.viewer` permission no longer grants reads on customers, salutations and customer addresses.
-These reads existed only for the customer select of the address format preview in the country detail page, and they let a country viewer read customer data.
-The preview select is now only shown when the user can read customers, salutations and customer addresses, for example with `customer.viewer`.
-Without these reads, the *Address handling* tab shows a hint instead of the select, and everything else in the country settings works as before.
-Stored roles keep their privileges until an admin saves the role again.
-Extensions that rely on these reads through `country.viewer` must request them in their own privilege mapping.
+The reads on customers, salutations and customer addresses that `country.viewer` grants are deprecated and will be removed in 6.8.
+They exist only for the customer select of the address format preview in the country detail page, and they let a country viewer read customer data.
+The *Address handling* tab now shows the customer select only when the user can read customers, salutations and customer addresses, and a hint otherwise.
+Extensions that rely on these reads through `country.viewer` should request them in their own privilege mapping, for example through a dependency on `customer.viewer`.
 
 ## Storefront
 

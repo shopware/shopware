@@ -2329,6 +2329,14 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 - `sw-order-send-document-modal.onMailTemplateChange()` no longer writes the order into `mailTemplate.mailTemplateType.templateData`.
   The preview loads the order through the `entities` of `previewMailTemplate()`.
 
+## `country.viewer` no longer grants customer reads
+
+The `country.viewer` privilege no longer grants `customer:read`, `salutation:read` and `customer_address:read`.
+Without them, the *Address handling* tab of the country detail page shows a hint instead of the customer select of the address format preview.
+Roles that need customer data get it from `customer.viewer`.
+Extensions that relied on these reads through `country.viewer` must request them in their own privilege mapping.
+Stored roles keep their privileges until an admin saves the role again.
+
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.

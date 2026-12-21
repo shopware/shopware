@@ -73,18 +73,26 @@ class DocumentApiService extends ApiService {
                 const errors = response.data?.errors;
 
                 if (errors && errors.hasOwnProperty(orderId)) {
-                    this.$listener(this.createDocumentEvent(DocumentEvents.DOCUMENT_FAILED, errors[orderId].pop()));
+                    this.$listener(
+                        Shopware.Feature.silence('V6_9_0_0', () =>
+                            this.createDocumentEvent(DocumentEvents.DOCUMENT_FAILED, errors[orderId].pop()),
+                        ),
+                    );
 
                     return;
                 }
 
-                this.$listener(this.createDocumentEvent(DocumentEvents.DOCUMENT_FINISHED));
+                this.$listener(
+                    Shopware.Feature.silence('V6_9_0_0', () => this.createDocumentEvent(DocumentEvents.DOCUMENT_FINISHED)),
+                );
                 return Promise.resolve(responseDoc);
             })
             .catch((error) => {
                 if (error.response?.data?.errors) {
                     this.$listener(
-                        this.createDocumentEvent(DocumentEvents.DOCUMENT_FAILED, error.response.data.errors.pop()),
+                        Shopware.Feature.silence('V6_9_0_0', () =>
+                            this.createDocumentEvent(DocumentEvents.DOCUMENT_FAILED, error.response.data.errors.pop()),
+                        ),
                     );
                 }
             });
@@ -107,7 +115,11 @@ class DocumentApiService extends ApiService {
             .catch(async (error) => {
                 const errorObject = JSON.parse(await error.response.data.text());
                 if (errorObject.errors) {
-                    this.$listener(this.createDocumentEvent('create-document-fail', errorObject.errors.pop()));
+                    this.$listener(
+                        Shopware.Feature.silence('V6_9_0_0', () =>
+                            this.createDocumentEvent('create-document-fail', errorObject.errors.pop()),
+                        ),
+                    );
                 }
             });
     }

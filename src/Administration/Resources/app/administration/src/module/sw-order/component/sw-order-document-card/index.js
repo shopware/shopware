@@ -353,7 +353,11 @@ export default {
             // @deprecated tag:v6.9.0 - Will be removed with document generation v1.
             if (!Shopware.Feature.isActive('DOCUMENT_GENERATION_REWORK')) {
                 Shopware.Feature.silence('V6_9_0_0', () => {
-                    this.documentService.setListener(this.convertStoreEventToVueEvent);
+                    this.documentService.setListener((event) => {
+                        Shopware.Feature.silence('V6_9_0_0', () => {
+                            this.convertStoreEventToVueEvent(event);
+                        });
+                    });
                 });
             }
         },
@@ -561,6 +565,19 @@ export default {
         },
 
         /**
+         * @private
+         * @deprecated tag:v6.9.0 - Will be removed with `onCancelCreation()`
+         *
+         * Calls `onCancelCreation()` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedOnCancelCreation() {
+            Shopware.Feature.silence('V6_9_0_0', () => {
+                this.onCancelCreation();
+            });
+        },
+
+        /**
          * @deprecated tag:v6.9.0 - Removed with document generation v1.
          */
         onPrepareDocument() {
@@ -615,18 +632,28 @@ export default {
             }
 
             // @deprecated tag:v6.9.0 - Removed with document generation v1.
-            this.documentService
-                .getDocument(documentId, documentDeepLink, Shopware.Context.api, true, fileType)
-                .then((response) => {
-                    if (response.data) {
-                        const filename = fileReaderUtils.getFilenameFromResponse(response);
-                        const link = document.createElement('a');
-                        link.href = URL.createObjectURL(response.data);
-                        link.download = filename;
-                        link.dispatchEvent(new MouseEvent('click'));
-                        link.remove();
-                    }
-                });
+            // `silence()` throws on a returned promise.
+            let documentRequest;
+            Shopware.Feature.silence('V6_9_0_0', () => {
+                documentRequest = this.documentService.getDocument(
+                    documentId,
+                    documentDeepLink,
+                    Shopware.Context.api,
+                    true,
+                    fileType,
+                );
+            });
+
+            documentRequest.then((response) => {
+                if (response.data) {
+                    const filename = fileReaderUtils.getFilenameFromResponse(response);
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(response.data);
+                    link.download = filename;
+                    link.dispatchEvent(new MouseEvent('click'));
+                    link.remove();
+                }
+            });
         },
 
         downloadDocumentArchive(documentId) {
@@ -772,13 +799,18 @@ export default {
             await this.$nextTick();
 
             try {
-                const response = await this.createDocument(
-                    this.order.id,
-                    this.currentDocumentType.technicalName,
-                    params,
-                    referencedDocumentId,
-                    file,
-                );
+                // `silence()` throws on a returned promise.
+                let documentCreation;
+                Shopware.Feature.silence('V6_9_0_0', () => {
+                    documentCreation = this.createDocument(
+                        this.order.id,
+                        this.currentDocumentType.technicalName,
+                        params,
+                        referencedDocumentId,
+                        file,
+                    );
+                });
+                const response = await documentCreation;
 
                 if (!response) {
                     return;
@@ -908,10 +940,19 @@ export default {
             }
 
             // @deprecated tag:v6.9.0 - Removed with document generation v1.
-            return this.documentService
-                .getDocumentPreview(this.order.id, this.order.deepLinkCode, this.currentDocumentType.technicalName, params, {
-                    fileType,
-                })
+            // `silence()` throws on a returned promise.
+            let documentPreview;
+            Shopware.Feature.silence('V6_9_0_0', () => {
+                documentPreview = this.documentService.getDocumentPreview(
+                    this.order.id,
+                    this.order.deepLinkCode,
+                    this.currentDocumentType.technicalName,
+                    params,
+                    { fileType },
+                );
+            });
+
+            return documentPreview
                 .then((response) => {
                     if (response.data) {
                         const link = document.createElement('a');
@@ -949,7 +990,9 @@ export default {
             }
 
             // @deprecated tag:v6.9.0 - Removed with document generation v1.
-            this.openDocument(id, deepLink, fileType);
+            Shopware.Feature.silence('V6_9_0_0', () => {
+                this.openDocument(id, deepLink, fileType);
+            });
         },
 
         onDownload(id, deepLink, fileType) {
@@ -1037,8 +1080,13 @@ export default {
         onCloseSelectDocumentTypeModal(persist) {
             this.showSelectDocumentTypeModal = false;
 
-            if (persist) {
-                this.onPrepareDocument();
+            // @deprecated tag:v6.9.0 - Will be removed with document generation v1.
+            if (!Shopware.Feature.isActive('DOCUMENT_GENERATION_REWORK')) {
+                if (persist) {
+                    Shopware.Feature.silence('V6_9_0_0', () => {
+                        this.onPrepareDocument();
+                    });
+                }
             }
         },
 

@@ -454,7 +454,7 @@
                 :is-loading-preview="isLoadingPreview"
                 @loading-document="onLoadingDocument"
                 @loading-preview="onLoadingPreview"
-                @page-leave="onCancelCreation"
+                @page-leave="deprecatedOnCancelCreation"
                 @document-create="onCreateDocument"
                 @preview-show="onPreview"
             />
@@ -484,12 +484,16 @@
     />
 
     {# @deprecated tag:v6.9.0 - Removed with document generation v1. #}
-    <sw-order-select-document-type-modal
+    <sw-silence-deprecations
         v-else-if="showSelectDocumentTypeModal"
-        v-model:value="currentDocumentType"
-        :order="order"
-        @modal-close="onCloseSelectDocumentTypeModal"
-    />
+        flag="V6_9_0_0"
+    >
+        <sw-order-select-document-type-modal
+            v-model:value="currentDocumentType"
+            :order="order"
+            @modal-close="onCloseSelectDocumentTypeModal"
+        />
+    </sw-silence-deprecations>
     {% endblock %}
 
     {% block sw_order_document_card_grid_column_document_send_modal %}

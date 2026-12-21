@@ -284,7 +284,7 @@ async function createWrapper(props = defaultProps, routeName = 'sw.order.detail.
                             return Promise.resolve({});
                         },
                         save: () => Promise.resolve({}),
-                        searchIds: () => Promise.resolve([]),
+                        searchIds: () => Promise.resolve({ total: 0, data: [] }),
                         delete: (...args) => documentDeleteMock(...args),
                     }),
                 },
@@ -348,8 +348,6 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
 
     beforeEach(() => {
         allowDeprecation('sw-order-document-card.convertStoreEventToVueEvent() is deprecated');
-        allowDeprecation('sw-order-document-card.createDocument() is deprecated');
-        allowDeprecation('sw-order-document-card.openDocument() is deprecated');
     });
 
     afterEach(() => {
@@ -1971,6 +1969,22 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
     );
 
     describe('core use of the deprecated document generation v1 members', () => {
+        const legacyInvoiceType = {
+            id: '1',
+            name: 'Invoice',
+            technicalName: DOCUMENT_TYPES.INVOICE,
+            translated: { name: 'Invoice' },
+        };
+
+        /**
+         * Lets the legacy document service run its own guarded methods, with their requests answered by `httpClient`.
+         */
+        function useLegacyDocumentRequests(httpClient) {
+            delete documentService.createDocument;
+            delete documentService.getDocument;
+            documentService.httpClient = httpClient;
+        }
+
         afterEach(() => {
             Shopware.Component.getOverrideRegistry().delete('sw-order-document-card');
         });
@@ -2013,6 +2027,205 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 expect(deprecations).not.toHaveTriggered('documentService.setListener()');
 
                 setListener.mockRestore();
+            },
+        );
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'applies an override of onPrepareDocument and offers the legacy document types without reporting them',
+            async () => {
+                const onPrepareDocument = jest.fn();
+                Shopware.Component.override('sw-order-document-card', {
+                    methods: {
+                        onPrepareDocument() {
+                            onPrepareDocument();
+
+                            return this.$super('onPrepareDocument');
+                        },
+                    },
+                });
+                global.activeAclRoles = ['order.editor', 'document.viewer'];
+                Shopware.Store.get('swOrderDetail').editing = false;
+
+                wrapper = await createWrapper(defaultProps, 'sw.order.detail.details', {
+                    'sw-order-select-document-type-modal': await wrapTestComponent('sw-order-select-document-type-modal', {
+                        sync: true,
+                    }),
+                });
+
+                await wrapper.find('.sw-order-document-grid-button').trigger('click');
+                await flushPromises();
+                await wrapper.find('[data-analytics-id="sw-order-select-document-type-modal.select"]').trigger('click');
+                await flushPromises();
+
+                expect(onPrepareDocument).toHaveBeenCalledTimes(1);
+                expect(wrapper.find('.sw-order-document-settings-modal').exists()).toBe(true);
+                expect(deprecations).not.toHaveTriggered('sw-order-document-card.');
+                expect(deprecations).not.toHaveTriggered('sw-order-select-document-type-modal');
+            },
+        );
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'applies an override of onCancelCreation and closes the legacy document modal without reporting it',
+            async () => {
+                const onCancelCreation = jest.fn();
+                Shopware.Component.override('sw-order-document-card', {
+                    methods: {
+                        onCancelCreation() {
+                            onCancelCreation();
+
+                            return this.$super('onCancelCreation');
+                        },
+                    },
+                });
+
+                wrapper = await createWrapper();
+                await wrapper.setData({ currentDocumentType: legacyInvoiceType, showModal: true });
+
+                await wrapper
+                    .find('[data-analytics-id="sw-order-document-settings-modal.cancel-and-close-modal"]')
+                    .trigger('click');
+                await flushPromises();
+
+                expect(onCancelCreation).toHaveBeenCalledTimes(1);
+                expect(wrapper.find('.sw-order-document-settings-modal').exists()).toBe(false);
+                expect(deprecations).not.toHaveTriggered('sw-order-document-card.');
+            },
+        );
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'applies overrides of createDocument and convertStoreEventToVueEvent and creates a legacy document without reporting them',
+            async () => {
+                const createDocument = jest.fn();
+                const convertStoreEventToVueEvent = jest.fn();
+                Shopware.Component.override('sw-order-document-card', {
+                    methods: {
+                        createDocument(...args) {
+                            createDocument(...args);
+
+                            return this.$super('createDocument', ...args);
+                        },
+                        convertStoreEventToVueEvent(event) {
+                            convertStoreEventToVueEvent(event);
+
+                            return this.$super('convertStoreEventToVueEvent', event);
+                        },
+                    },
+                });
+                global.activeAclRoles = ['order.editor'];
+                const post = jest.fn().mockResolvedValue({
+                    data: { data: [{ documentId: '1234', documentDeepLink: '12341234' }] },
+                });
+
+                wrapper = await createWrapper();
+                useLegacyDocumentRequests({ post });
+                await wrapper.setData({ currentDocumentType: legacyInvoiceType, showModal: true });
+
+                await wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').setValue('1000');
+                await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
+                await flushPromises();
+
+                expect(createDocument).toHaveBeenCalledTimes(1);
+                expect(post).toHaveBeenCalledWith(
+                    '_action/order/document/invoice/create',
+                    expect.any(Array),
+                    expect.any(Object),
+                );
+                expect(convertStoreEventToVueEvent).toHaveBeenCalledWith(
+                    expect.objectContaining({ action: 'create-document-finished' }),
+                );
+                expect(wrapper.emitted('document-save')).toHaveLength(1);
+                expect(deprecations).not.toHaveTriggered('sw-order-document-card.');
+                expect(deprecations).not.toHaveTriggered('documentService.');
+            },
+        );
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'previews a legacy document without reporting the legacy document service',
+            async () => {
+                global.activeAclRoles = ['order.editor'];
+                URL.createObjectURL = jest.fn().mockReturnValue('blob:legacy-preview');
+                const dispatchEvent = jest
+                    .spyOn(HTMLAnchorElement.prototype, 'dispatchEvent')
+                    .mockImplementation(() => true);
+                const get = jest.fn().mockResolvedValue({ data: 'legacy-preview' });
+
+                wrapper = await createWrapper();
+                useLegacyDocumentRequests({ get });
+                await wrapper.setData({ currentDocumentType: legacyInvoiceType, showModal: true });
+
+                await wrapper.find('.sw-order-document-settings-invoice-modal__document-number input').setValue('1000');
+                await wrapper.find('.sw-order-document-settings-modal__preview-button').trigger('click');
+                await flushPromises();
+
+                expect(get).toHaveBeenCalledWith(
+                    `/_action/order/${orderFixture.id}/${orderFixture.deepLinkCode}/document/invoice/preview`,
+                    expect.any(Object),
+                );
+                expect(dispatchEvent).toHaveBeenCalledTimes(1);
+                expect(deprecations).not.toHaveTriggered('documentService.');
+
+                dispatchEvent.mockRestore();
+            },
+        );
+
+        /**
+         * @characterization
+         * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+         */
+        it.deprecated('DOCUMENT_GENERATION_REWORK')(
+            'applies an override of openDocument and opens and downloads a legacy document without reporting them',
+            async () => {
+                const openDocument = jest.fn();
+                Shopware.Component.override('sw-order-document-card', {
+                    methods: {
+                        openDocument(...args) {
+                            openDocument(...args);
+
+                            return this.$super('openDocument', ...args);
+                        },
+                    },
+                });
+                global.activeAclRoles = ['document.viewer'];
+                URL.createObjectURL = jest.fn().mockReturnValue('blob:legacy-document');
+                const dispatchEvent = jest
+                    .spyOn(HTMLAnchorElement.prototype, 'dispatchEvent')
+                    .mockImplementation(() => true);
+                const get = jest.fn().mockResolvedValue({
+                    data: 'legacy-document',
+                    headers: { 'content-disposition': 'attachment; filename=dummy.pdf' },
+                });
+
+                wrapper = await createWrapper();
+                useLegacyDocumentRequests({ get });
+                await wrapper.setData({ documents: getCollection('document', [documentFixture]) });
+
+                await wrapper.find('.sw-order-document-card__context-button-open-pdf').trigger('click');
+                await wrapper.find('.sw-order-document-card__context-button-download-pdf').trigger('click');
+                await flushPromises();
+
+                expect(openDocument).toHaveBeenCalledTimes(1);
+                expect(get).toHaveBeenCalledTimes(2);
+                expect(dispatchEvent).toHaveBeenCalledTimes(2);
+                expect(deprecations).not.toHaveTriggered('sw-order-document-card.');
+                expect(deprecations).not.toHaveTriggered('documentService.');
+
+                dispatchEvent.mockRestore();
             },
         );
     });

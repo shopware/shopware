@@ -16999,6 +16999,10 @@
             "file": "app/service/customer-vat-id.service",
             "visibility": "private"
         },
+        "dashboardNewsService": {
+            "file": "core/service/api/dashboard-news.api.service",
+            "visibility": "public"
+        },
         "documentService": {
             "file": "core/service/api/document.api.service",
             "visibility": "public"

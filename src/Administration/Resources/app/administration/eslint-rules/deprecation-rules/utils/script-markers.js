@@ -38,6 +38,13 @@ function deprecatedVersions(matches) {
 }
 
 /**
+ * The `@deprecated tag:` versions a comment of a script announces, like `['v6.8.0']`.
+ */
+function commentMarkerVersions(comment) {
+    return deprecatedVersions(parseMarkers(comment.value));
+}
+
+/**
  * The comments directly above a script node, or above the export of it.
  */
 function leadingComments(sourceCode, node) {
@@ -47,10 +54,10 @@ function leadingComments(sourceCode, node) {
 }
 
 /**
- * The versions of the well-formed `@deprecated tag:` markers in `comments` of a script.
+ * The `@deprecated tag:` versions of the comments directly above a script node, or above the export of it.
  */
-function commentMarkerVersions(comments) {
-    return comments.flatMap((comment) => deprecatedVersions(parseMarkers(comment.value)));
+function leadingMarkerVersions(sourceCode, node) {
+    return leadingComments(sourceCode, node).flatMap(commentMarkerVersions);
 }
 
 /**
@@ -93,7 +100,7 @@ function memberMarkerVersions(sourceCode, node) {
     const fn = enclosingFunction(node);
     const member = fn ? memberOf(fn) : null;
 
-    return member ? commentMarkerVersions(leadingComments(sourceCode, member)) : [];
+    return member ? leadingMarkerVersions(sourceCode, member) : [];
 }
 
 /**
@@ -127,7 +134,7 @@ function enclosingMemberMarkerVersions(sourceCode, node) {
         const member = memberOf(fn);
 
         if (member) {
-            versions.push(...commentMarkerVersions(leadingComments(sourceCode, computedOf(member))));
+            versions.push(...leadingMarkerVersions(sourceCode, computedOf(member)));
         }
     }
 
@@ -174,7 +181,7 @@ function branchMarkerVersions(sourceCode, condition) {
     // A ternary and its test start at the same token unless the test has parentheses, so dedupe the comments.
     const comments = new Set(scriptMarkerAnchors(condition).flatMap((anchor) => leadingComments(sourceCode, anchor)));
 
-    return commentMarkerVersions([...comments]);
+    return [...comments].flatMap(commentMarkerVersions);
 }
 
 module.exports = {

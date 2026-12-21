@@ -1,5 +1,3 @@
-/* eslint-disable sw-test-rules/test-file-max-lines-warning */
-
 /**
  * @sw-package inventory
  */
@@ -208,54 +206,6 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
             ],
             configuratorSettings: [],
             children: [],
-        };
-        store.modeSettings = [
-            'general_information',
-            'prices',
-            'deliverability',
-            'visibility_structure',
-            'media',
-            'labelling',
-        ];
-        store.advancedModeSetting = {
-            value: {
-                settings: [
-                    {
-                        key: 'general_information',
-                        label: 'sw-product.detailBase.cardTitleProductInfo',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'prices',
-                        label: 'sw-product.detailBase.cardTitlePrices',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'deliverability',
-                        label: 'sw-product.detailBase.cardTitleDeliverabilityInfo',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'visibility_structure',
-                        label: 'sw-product.detailBase.cardTitleVisibilityStructure',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'labelling',
-                        label: 'sw-product.detailBase.cardTitleSettings',
-                        enabled: true,
-                        name: 'general',
-                    },
-                ],
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
         };
         if (!Shopware.Feature.isActive('v6.8.0.0')) {
             store.creationStates = 'is-physical';

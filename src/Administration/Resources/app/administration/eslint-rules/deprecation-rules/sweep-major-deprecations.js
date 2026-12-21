@@ -11,15 +11,17 @@
 const fs = require('fs');
 const path = require('path');
 const {
+    stringValue,
     featureCheckOf,
     majorVersionOf,
     conditionOf,
     majorTruth,
     directiveMajorTruth,
+    endsWithExit,
 } = require('./utils/flag-conditions');
 const { USAGE, usageOf, interpolatedMajorChecks } = require('./utils/flag-branches');
 const { commentMarkerVersions, leadingMarkerVersions, scriptMarkerAnchors } = require('./utils/script-markers');
-const { templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
+const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
 const { jestTestOf, isTestFile, isSpecFile, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
 const { staticName } = require('./utils/script-scopes');
 const { keyName, optionVersion } = require('./utils/deprecation-index');
@@ -57,9 +59,6 @@ const BINDING_DIRECTIVES = new Set([
     'model',
 ]);
 
-/** A Twig or HTML comment of a template, which says nothing to the code. It ends at the first close marker. */
-const TEMPLATE_COMMENT = /\{#(?:[^#]|#(?!\}))*#\}|<!--(?:[^-]|-(?!->))*-->/g;
-
 /** Template text of only whitespace and comments, which may stand between the links of a `v-if` chain. */
 const BLANK_TEMPLATE_TEXT = new RegExp(`^(?:\\s|${TEMPLATE_COMMENT.source})*$`);
 
@@ -83,17 +82,6 @@ function removalNamesOf(comment) {
 }
 
 /**
- * Whether a statement or a block ends by leaving its function, so nothing after it runs.
- */
-function endsWithExit(statement) {
-    if (statement?.type === 'BlockStatement') {
-        return endsWithExit(statement.body.at(-1));
-    }
-
-    return statement?.type === 'ReturnStatement' || statement?.type === 'ThrowStatement';
-}
-
-/**
  * Whether `statement` is a `return;` without a value.
  */
 function isBareReturn(statement) {
@@ -108,13 +96,6 @@ function isFunctionBody(block) {
 }
 
 /**
- * The text of a string literal, `null` for any other node.
- */
-function stringOf(node) {
-    return node?.type === 'Literal' && typeof node.value === 'string' ? node.value : null;
-}
-
-/**
  * The major whose runtime guard `fn` starts with, like `v6.8.0` for
  * `Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', '…')`. `null` when it starts with none.
  */
@@ -122,7 +103,7 @@ function guardVersionOf(fn) {
     const first = fn?.body?.type === 'BlockStatement' ? fn.body.body[0] : null;
     const call = first?.type === 'ExpressionStatement' ? first.expression : null;
     const callee = call?.type === 'CallExpression' ? staticName(call.callee) : null;
-    const flag = callee?.split('.').at(-1) === GUARD_NAME ? stringOf(call.arguments[0]) : null;
+    const flag = callee?.split('.').at(-1) === GUARD_NAME ? stringValue(call.arguments[0]) : null;
 
     return flag ? majorVersionOf(flag) : null;
 }

@@ -11,8 +11,8 @@ const { deprecatedVersions } = require('./script-markers');
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS module.
 const { parseTemplateMarkers } = createJiti(__filename)('./api-markers.ts');
 
-/** A Twig or an HTML comment of a template. */
-const TEMPLATE_COMMENT = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
+/** A Twig or an HTML comment of a template. It ends at the first close marker, without backtracking. */
+const TEMPLATE_COMMENT = /\{#(?:[^#]|#(?!\}))*#\}|<!--(?:[^-]|-(?!->))*-->/g;
 
 /** A name a marker quotes in backticks, like `` `:rule-filter` ``. */
 const QUOTED_NAME = /`([^`]+)`/g;
@@ -89,6 +89,7 @@ function templateMarkerAnchor(condition) {
 }
 
 module.exports = {
+    TEMPLATE_COMMENT,
     templateCommentsAbove,
     templateMarkersAbove,
     templateMarkerAnchor,

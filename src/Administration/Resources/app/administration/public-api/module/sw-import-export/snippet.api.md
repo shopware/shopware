@@ -113,7 +113,7 @@ keys
   sw-import-export.profile.addMappingLabel
   sw-import-export.profile.addMappingTooltipText
   sw-import-export.profile.addNewProfileLabel
-  sw-import-export.profile.addNewProfileTooltipLanguage
+  sw-import-export.profile.addNewProfileTooltipLanguage  [deprecated tag:v6.8.0]
   sw-import-export.profile.addProfileLabel
   sw-import-export.profile.advancedDescription
   sw-import-export.profile.advancedTab

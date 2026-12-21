@@ -5,6 +5,7 @@ namespace Shopware\Tests\Integration\Elasticsearch\Admin\Indexer;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingMessage;
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
@@ -172,6 +173,60 @@ class ProductAdminSearchIndexerTest extends TestCase
 
         Feature::fake(['ENABLE_OPENSEARCH_FOR_ADMIN_API'], function () use ($event): void {
             static::assertSame([], $this->getIndexer()->getUpdatedIds($event));
+        });
+    }
+
+    public function testAddingAVisibilityToTheParentUpdatesItsVariants(): void
+    {
+        $event = static::getContainer()->get('product_visibility.repository')->create([[
+            'productId' => $this->ids->get('drill'),
+            'salesChannelId' => $this->visibleSalesChannelId,
+            'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL,
+        ]], $this->context);
+
+        Feature::fake(['ENABLE_OPENSEARCH_FOR_ADMIN_API'], function () use ($event): void {
+            static::assertEqualsCanonicalizing(
+                array_values($this->ids->getList(['drill', 'drill.blue', 'drill.red'])),
+                $this->getIndexer()->getUpdatedIds($event)
+            );
+
+            $documents = $this->getIndexer()->fetch($this->ids->getList(['drill.blue']));
+
+            static::assertSame(
+                [$this->visibleSalesChannelId],
+                array_column($documents[$this->ids->get('drill.blue')]['visibilities'], 'salesChannelId')
+            );
+        });
+    }
+
+    public function testDeactivatingTheParentUpdatesItsVariants(): void
+    {
+        $productRepository = static::getContainer()->get('product.repository');
+        $productRepository->update([['id' => $this->ids->get('drill.blue'), 'active' => null]], $this->context);
+
+        $event = $productRepository->update([['id' => $this->ids->get('drill'), 'active' => false]], $this->context);
+
+        Feature::fake(['ENABLE_OPENSEARCH_FOR_ADMIN_API'], function () use ($event): void {
+            static::assertEqualsCanonicalizing(
+                array_values($this->ids->getList(['drill', 'drill.blue', 'drill.red'])),
+                $this->getIndexer()->getUpdatedIds($event)
+            );
+
+            $documents = $this->getIndexer()->fetch($this->ids->getList(['drill.blue', 'drill.red']));
+
+            static::assertFalse($documents[$this->ids->get('drill.blue')]['active']);
+            static::assertTrue($documents[$this->ids->get('drill.red')]['active']);
+        });
+    }
+
+    public function testChangingTheProductNumberOfTheParentDoesNotUpdateItsVariants(): void
+    {
+        $event = static::getContainer()->get('product.repository')->update([
+            ['id' => $this->ids->get('drill'), 'productNumber' => 'DRILL-2'],
+        ], $this->context);
+
+        Feature::fake(['ENABLE_OPENSEARCH_FOR_ADMIN_API'], function () use ($event): void {
+            static::assertSame([$this->ids->get('drill')], $this->getIndexer()->getUpdatedIds($event));
         });
     }
 

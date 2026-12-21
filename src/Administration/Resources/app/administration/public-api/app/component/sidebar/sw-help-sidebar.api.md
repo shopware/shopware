@@ -5,7 +5,7 @@
 API report of component `sw-help-sidebar` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-help-sidebar  private  ts  [private]
+component sw-help-sidebar  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/sidebar/sw-help-sidebar/index.ts  [private]
   template src/app/component/sidebar/sw-help-sidebar/sw-help-sidebar.html.twig  [private]

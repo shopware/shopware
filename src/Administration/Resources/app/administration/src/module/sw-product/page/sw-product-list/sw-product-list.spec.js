@@ -401,8 +401,9 @@ describe('module/sw-product/page/sw-product-list', () => {
     });
 
     it('should sort grid when sorting for price', async () => {
-        // load content of grid
+        // load content of grid; the route watcher's later load writes the rows
         await wrapper.vm.getList();
+        await flushPromises();
 
         // get header which sorts grid when clicking on it
         const currencyColumnHeader = wrapper.find('.sw-data-grid__cell--header.sw-data-grid__cell--5');

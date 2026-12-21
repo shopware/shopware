@@ -7,6 +7,7 @@ use Shopware\Core\Framework\Api\Controller\Exception\AuthThrottledException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -33,15 +34,22 @@ class AuthController extends AbstractController
     {
         $response = new Response();
 
-        try {
-            $cacheKey = mb_strtolower(mb_trim($request->request->getString('username'))) . '-' . $request->getClientIp();
+        $psr7Request = $this->psrHttpFactory->createRequest($request);
+        $body = (array) $psr7Request->getParsedBody();
+        $grantType = $body['grant_type'] ?? null;
+        $username = $body['username'] ?? null;
+        $usernameKey = $grantType === 'password' && \is_scalar($username)
+            ? RateLimitKey::getIdentifierKey(trim((string) $username))
+            : null;
+        $clientIpKey = RateLimitKey::getNetworkKey($request->getClientIp());
+        $cacheKey = ($usernameKey ?? 'client') . '-' . $clientIpKey;
 
+        try {
             $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH, $cacheKey);
         } catch (RateLimitExceededException $exception) {
             throw new AuthThrottledException($exception->getWaitTime(), $exception);
         }
 
-        $psr7Request = $this->psrHttpFactory->createRequest($request);
         $psr7Response = $this->psrHttpFactory->createResponse($response);
 
         $response = $this->authorizationServer->respondToAccessTokenRequest($psr7Request, $psr7Response);

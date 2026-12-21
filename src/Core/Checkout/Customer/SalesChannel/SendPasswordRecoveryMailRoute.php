@@ -3,19 +3,19 @@
 namespace Shopware\Core\Checkout\Customer\SalesChannel;
 
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryEntity;
-use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Event\CustomerAccountRecoverRequestEvent;
 use Shopware\Core\Checkout\Customer\Event\PasswordRecoveryUrlEvent;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Checkout\Customer\Service\EmailIdnConverter;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
@@ -45,7 +45,7 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
      * @internal
      */
     public function __construct(
-        private readonly EntityRepository $customerRepository,
+        private readonly CustomerAccountLookup $accounts,
         private readonly EntityRepository $customerRecoveryRepository,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly DataValidator $validator,
@@ -67,17 +67,16 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
 
         $this->validateRecoverEmail($data, $context, $validateStorefrontUrl);
 
+        $email = (string) $data->get('email');
+        $customerId = $this->accounts->findId($email, $context);
         if (($request = $this->requestStack->getMainRequest()) !== null) {
-            $this->rateLimiter->ensureAccepted(RateLimiter::RESET_PASSWORD, mb_strtolower(mb_trim((string) $data->get('email'))) . '-' . $request->getClientIp());
+            $accountKey = $customerId ?? 'email-' . RateLimitKey::getIdentifierKey($email);
+            $this->rateLimiter->ensureAccepted(RateLimiter::RESET_PASSWORD, $accountKey . '-' . RateLimitKey::getNetworkKey($request->getClientIp()));
         }
 
-        try {
-            $customer = $this->getCustomerByEmail($data->get('email'), $context);
-        } catch (CustomerException) {
+        if ($customerId === null) {
             return new SuccessResponse();
         }
-
-        $customerId = $customer->getId();
 
         $customerIdCriteria = new Criteria();
         $customerIdCriteria->addFilter(new EqualsFilter('customerId', $customerId));
@@ -196,33 +195,6 @@ class SendPasswordRecoveryMailRoute extends AbstractSendPasswordRecoveryMailRout
         $violations->add(new ConstraintViolation($message, $equalityValidation->message, [], '', $field, $data[$field]));
 
         throw new ConstraintViolationException($violations, $data);
-    }
-
-    private function getCustomerByEmail(string $email, SalesChannelContext $context): CustomerEntity
-    {
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('customer.active', 1));
-        $criteria->addFilter(new EqualsFilter('customer.email', $email));
-        $criteria->addFilter(new EqualsFilter('customer.guest', 0));
-
-        $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
-            new EqualsFilter('customer.boundSalesChannelId', null),
-            new EqualsFilter('customer.boundSalesChannelId', $context->getSalesChannelId()),
-        ]));
-
-        $result = $this->customerRepository->search($criteria, $context->getContext());
-
-        if ($result->count() !== 1) {
-            throw CustomerException::customerNotFound($email);
-        }
-
-        $customer = $result->first();
-
-        if (!$customer instanceof CustomerEntity) {
-            throw CustomerException::customerNotFound($email);
-        }
-
-        return $customer;
     }
 
     private function deleteRecoveryForCustomer(CustomerRecoveryEntity $existingRecovery, Context $context): void

@@ -74,6 +74,15 @@ class UserRecoveryStorageTest extends TestCase
         static::assertNotNull($this->storage->findRecovery($token));
     }
 
+    public function testCheckingAndClaimingRequireTheExactToken(): void
+    {
+        static::assertNotNull($this->storage->issueToken($this->userId, 'RecoveryToken'));
+
+        static::assertNull($this->storage->findRecovery('recoveryToken'));
+        static::assertFalse($this->storage->claim('recoveryToken', static fn (): never => static::fail('An inexact token was accepted.')));
+        static::assertTrue($this->storage->claim('RecoveryToken', static function (): void {}));
+    }
+
     public function testRotationReplacesTheOutstandingLinkAndItsRowId(): void
     {
         $first = $this->storage->issueToken($this->userId, 'first');

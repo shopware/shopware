@@ -376,7 +376,9 @@ export default class VueAdapter extends ViewAdapter {
 
         // initialize all module locales
         if (!Shopware.Feature.isActive('V6_8_0_0')) {
-            Shopware.Feature.silence('V6_8_0_0', () => this.initModuleLocales());
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.initModuleLocales();
+            });
         }
 
         // initialize all module routes

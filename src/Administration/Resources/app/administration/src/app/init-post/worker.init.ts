@@ -30,7 +30,9 @@ export default function initializeWorker() {
 
     if (!Shopware.Feature.isActive('V6_8_0_0')) {
         const workerNotificationFactory = Shopware.Application.getContainer('factory').workerNotification;
-        Shopware.Feature.silence('V6_8_0_0', () => registerThumbnailMiddleware(workerNotificationFactory));
+        Shopware.Feature.silence('V6_8_0_0', () => {
+            registerThumbnailMiddleware(workerNotificationFactory);
+        });
     }
 
     function getConfig() {
@@ -43,9 +45,9 @@ export default function initializeWorker() {
             });
 
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                Shopware.Feature.silence('V6_8_0_0', () =>
-                    enableWorkerNotificationListener(loginService, Shopware.Context.api),
-                );
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    enableWorkerNotificationListener(loginService, Shopware.Context.api);
+                });
             }
 
             // Enable worker notification listener regardless of the config
@@ -221,7 +223,7 @@ function registerThumbnailMiddleware(factory: typeof WorkerNotificationFactory) 
     // Runs only the notification silenced, so a deprecation of the middlewares after it stays visible.
     const silencedNotification: typeof messageQueueNotification = (key, queueIds, next, ...rest) => {
         let callsNext = false;
-        Shopware.Feature.silence('V6_8_0_0', () =>
+        Shopware.Feature.silence('V6_8_0_0', () => {
             messageQueueNotification(
                 key,
                 queueIds,
@@ -229,8 +231,8 @@ function registerThumbnailMiddleware(factory: typeof WorkerNotificationFactory) 
                     callsNext = true;
                 },
                 ...rest,
-            ),
-        );
+            );
+        });
 
         if (callsNext) {
             next();

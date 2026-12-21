@@ -19,13 +19,11 @@
         {% block rating %}
             <div class="sw-product-reviews__summary-rating">
                 {# Hidden from screen readers: Sw:Rating:Stars already reads the rating. #}
-                {# The CSS count-up animation needs an integer, so 4.25 becomes 425. #}
                 <p
                     class="sw-product-reviews__summary-rating-value"
                     aria-hidden="true"
-                    style="--sw-review-rating-target: {{ (avgRating * 100)|round }};"
                 >
-                    <span class="sw-product-reviews__summary-rating-text">{{ avgRating }}</span>
+                    {{ avgRating }}
                 </p>
 
                 <twig:Sw:Rating:Stars

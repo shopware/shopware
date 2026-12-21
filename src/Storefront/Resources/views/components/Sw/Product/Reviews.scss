@@ -30,74 +30,9 @@
     letter-spacing: -0.02em;
 }
 
-// Count-up of the average rating without JavaScript.
-// An integer property animates from 0 to the rating times 100.
-// A pseudo-element prints it with two counters and covers the real text while the animation runs.
-// Browsers without the CSS math functions skip this and show the text right away.
-@property --sw-review-rating {
-    syntax: '<integer>';
-    initial-value: 0;
-    inherits: false;
-}
-
-@supports (width: round(down, 10px, 3px)) {
-    @media (prefers-reduced-motion: no-preference) {
-        .sw-product-reviews__summary-rating-value {
-            position: relative;
-            font-variant-numeric: tabular-nums;
-
-            &::before {
-                content: counter(sw-review-rating-int) '.' counter(sw-review-rating-frac, decimal-leading-zero);
-                position: absolute;
-                inset: 0;
-                visibility: hidden;
-                counter-reset:
-                    sw-review-rating-int calc(round(down, var(--sw-review-rating) / 100, 1))
-                    sw-review-rating-frac calc(mod(var(--sw-review-rating), 100));
-                animation:
-                    sw-product-reviews-rating-count 0.6s ease-out 0.3s backwards,
-                    sw-product-reviews-rating-cover 0.6s step-end 0.3s backwards;
-            }
-        }
-
-        .sw-product-reviews__summary-rating-text {
-            animation: sw-product-reviews-rating-reveal 0.6s step-end 0.3s backwards;
-        }
-    }
-}
-
-@keyframes sw-product-reviews-rating-count {
-    from {
-        --sw-review-rating: 0;
-    }
-
-    to {
-        --sw-review-rating: var(--sw-review-rating-target);
-    }
-}
-
-@keyframes sw-product-reviews-rating-cover {
-    from {
-        visibility: visible;
-    }
-}
-
-@keyframes sw-product-reviews-rating-reveal {
-    from {
-        visibility: hidden;
-    }
-}
-
 .sw-product-reviews__summary-count {
     margin-bottom: 0;
     color: var(--bs-secondary-color);
-}
-
-// Overrides the "mb-2" utility of Sw:Rating:Stars.
-.sw-product-reviews__summary-stars,
-.sw-product-reviews__points-stars,
-.sw-product-reviews__item-points .sw-rating-stars {
-    margin-bottom: 0 !important;
 }
 
 // One shared grid, so the columns line up across all rows.
@@ -284,6 +219,13 @@
     align-items: center;
     gap: var(--spacer-xs) var(--spacer-sm);
     margin-bottom: 0.75rem;
+}
+
+// Resets the legacy `.badge` margin. The gap of the row sets the spacing.
+.badge.sw-product-reviews__item-badge {
+    --bs-badge-padding-x: var(--spacer-sm);
+
+    margin: 0;
 }
 
 .sw-product-reviews__item-date {

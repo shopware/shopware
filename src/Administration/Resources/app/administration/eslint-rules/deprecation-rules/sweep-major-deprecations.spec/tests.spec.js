@@ -136,6 +136,20 @@ describe('sw-example', () => {
             errors: [{ messageId: 'headerMarker', data: { version: 'v6.8.0' } }, { messageId: 'deprecatedTest' }],
         },
         {
+            name: 'a spec without a test that still makes calls is reported without a fix',
+            options,
+            filename,
+            code: "import { runSharedTests } from './shared';\n\nrunSharedTests();",
+            output: null,
+            errors: [
+                {
+                    message:
+                        'This spec has no test of its own, only calls that may register some. ' +
+                        'Delete it by hand if they register none.',
+                },
+            ],
+        },
+        {
             name: 'a spec without a test is reported for the runner to delete',
             options,
             filename: 'src/app/sw-example/sw-example.spec/loading.spec.ts',

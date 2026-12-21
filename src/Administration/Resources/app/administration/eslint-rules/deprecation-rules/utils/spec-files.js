@@ -295,6 +295,7 @@ function isEmptySuite(statements, visitorKeys) {
 module.exports = {
     isTestFile,
     isSpecFile,
+    holdsTest,
     suiteBodyOf,
     isEmptySuite,
     specHomeDirectory,

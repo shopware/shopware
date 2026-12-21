@@ -92,15 +92,25 @@ export function label(entity: Entity): string {
 `,
     'src/app/sw-split/sw-split.spec/rendering.spec.js': `import './setup';
 `,
+    'src/app/sw-shared/sw-shared.spec.js': `import { runSharedTests } from './shared';
+
+runSharedTests();
+
+it.deprecated('v6.8.0.0')('renders the old way', () => {});
+`,
+    'src/app/sw-cms/sw-cms.spec.js': `import { runSharedTests } from './shared';
+
+runSharedTests();
+`,
 };
 
 /**
- * Writes the fixture into a new temporary folder and returns that folder.
+ * Writes `files` into a new temporary folder and returns that folder.
  */
-function writeFixture(): string {
+function writeFixture(files: Record<string, string>): string {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sweep-major-'));
 
-    Object.entries(FIXTURE).forEach(([file, text]) => {
+    Object.entries(files).forEach(([file, text]) => {
         fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
         fs.writeFileSync(path.join(root, file), text);
     });
@@ -139,7 +149,7 @@ describe('scripts/codemods/sweep-major', () => {
     let result: SweepResult;
 
     beforeAll(() => {
-        root = writeFixture();
+        root = writeFixture(FIXTURE);
         result = runSweep(root, 'v6.8.0') as SweepResult;
     });
 
@@ -205,6 +215,16 @@ export function label(entity: Entity): string {
     });
 
     /** @characterization */
+    it('keeps a spec whose calls may still register tests, and lists it once it removed its own', () => {
+        expect(read(root, 'src/app/sw-shared/sw-shared.spec.js')).toBe(`import { runSharedTests } from './shared';
+
+runSharedTests();
+`);
+        expect(result.left.map(({ file }) => file)).toContain('src/app/sw-shared/sw-shared.spec.js');
+        expect(result.left.map(({ file }) => file)).not.toContain('src/app/sw-cms/sw-cms.spec.js');
+    });
+
+    /** @characterization */
     it('keeps a spec that had no test before and the helpers of a split spec', () => {
         expect(fs.existsSync(path.join(root, 'src/app/sw-split/sw-split.spec/rendering.spec.js'))).toBe(true);
         expect(fs.existsSync(path.join(root, 'src/app/sw-split/sw-split.spec/setup.js'))).toBe(true);
@@ -216,7 +236,7 @@ export function label(entity: Entity): string {
             branch: 2,
             binding: 1,
             member: 1,
-            deprecatedTest: 2,
+            deprecatedTest: 3,
             emptyDescribe: 1,
             unusedDeclaration: 2,
         });
@@ -225,14 +245,17 @@ export function label(entity: Entity): string {
             'src/app/sw-example/label.ts',
             'src/app/sw-example/sw-example.html.twig',
             'src/app/sw-example/sw-example.spec.js',
+            'src/app/sw-shared/sw-shared.spec.js',
         ]);
         expect(result.left.map(({ file, line, column, fatal }) => ({ file, line, column, fatal }))).toEqual([
             { file: 'src/app/sw-example/index.js', line: 15, column: 17, fatal: false },
+            { file: 'src/app/sw-shared/sw-shared.spec.js', line: 1, column: 1, fatal: false },
             { file: 'src/app/sw-split/sw-split.spec/rendering.spec.js', line: 1, column: 1, fatal: false },
         ]);
         expect(result.left[0].message).toContain('The sweep leaves this branch');
-        expect(result.left[1].message).toContain('This spec has no test.');
-        expect(formatSummary('v6.8.0', result)).toContain('Swept v6.8.0: 9 changes in 4 files.');
+        expect(result.left[1].message).toContain('This spec has no test of its own');
+        expect(result.left[2].message).toContain('This spec has no test.');
+        expect(formatSummary('v6.8.0', result)).toContain('Swept v6.8.0: 10 changes in 5 files.');
     });
 
     /** @characterization */

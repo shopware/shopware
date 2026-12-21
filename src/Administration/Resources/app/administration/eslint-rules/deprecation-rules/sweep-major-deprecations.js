@@ -23,7 +23,7 @@ const {
 const { USAGE, usageOf, interpolatedMajorChecks } = require('./utils/flag-branches');
 const { commentMarkerVersions, leadingMarkerVersions, scriptMarkerAnchors } = require('./utils/script-markers');
 const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
-const { jestTestOf, isTestFile, isSpecFile, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
+const { jestTestOf, isTestFile, isSpecFile, holdsTest, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
 const { staticName, fileHeaderComment, fileMarkerVersions } = require('./utils/script-scopes');
 const { keyName, sectionOf, optionVersion } = require('./utils/deprecation-index');
 const { isPure, unusedDeclarations } = require('./utils/unused-declarations');
@@ -325,6 +325,9 @@ module.exports = {
             emptySpecFile:
                 'This spec has no test. `npm run codemod:sweep-major` deletes it when it removed the last one, ' +
                 'delete it by hand otherwise.',
+            specWithoutTest:
+                'This spec has no test of its own, only calls that may register some. ' +
+                'Delete it by hand if they register none.',
         },
     },
 
@@ -935,11 +938,19 @@ module.exports = {
         }
 
         /**
-         * Reports a spec without a test, which the sweep runner deletes.
+         * Reports a spec without a test: one the sweep runner deletes, or one whose calls may register tests.
          */
         function checkSpecFile(program) {
-            if (isTestFile(context.filename) && isEmptySuite(program.body, sourceCode.visitorKeys)) {
+            const { visitorKeys } = sourceCode;
+
+            if (!isTestFile(context.filename)) {
+                return;
+            }
+
+            if (isEmptySuite(program.body, visitorKeys)) {
                 context.report({ loc: { line: 1, column: 0 }, messageId: 'emptySpecFile' });
+            } else if (!program.body.some((statement) => holdsTest(statement, visitorKeys))) {
+                context.report({ loc: { line: 1, column: 0 }, messageId: 'specWithoutTest' });
             }
         }
 

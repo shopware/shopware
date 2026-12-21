@@ -30,6 +30,9 @@ const BYTE_ORDER_MARK = '﻿';
 /** The fixes that remove a test, after which a spec may be left with none. */
 const TEST_REMOVALS = new Set(['deprecatedTest', 'emptyDescribe']);
 
+/** The report of a spec whose tests may come from a helper, which matters only once the sweep removed some. */
+const CALLS_WITHOUT_TEST = 'specWithoutTest';
+
 /**
  * What the passes of a sweep collect: the applied fixes by kind, the changed files, the files the sweep removed a test
  * from, and the last messages of every linted file.
@@ -223,11 +226,13 @@ export async function sweepMajor({
 
     const deleted = deleteEmptySpecs(state);
     const relative = (file: string) => path.relative(root, file).split(path.sep).join('/');
+    const isLeft = (file: string, message: Linter.LintMessage) =>
+        !message.fix && (message.messageId !== CALLS_WITHOUT_TEST || state.testsRemoved.has(file));
     const left = [...state.messages]
         .filter(([file]) => !deleted.includes(file))
         .flatMap(([file, messages]) =>
             messages
-                .filter((message) => !message.fix)
+                .filter((message) => isLeft(file, message))
                 .map(({ line, column, message, fatal = false }) => ({ file: relative(file), line, column, message, fatal })),
         );
 

@@ -117,6 +117,13 @@ ruleTester.run('require-deprecation-guard', rule, {
             }`,
         },
         {
+            name: 'a note above a statement that nothing removes while the check is off',
+            code: `function load() {
+                ${note}
+                ${statement}
+            }`,
+        },
+        {
             name: 'a note at the top level of the file',
             options: withStatementMarkers,
             code: `${note}\nShopware.Component.register('sw-old', () => import('./sw-old'));`,

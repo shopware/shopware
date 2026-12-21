@@ -3,7 +3,7 @@
  */
 
 const { createJiti } = require('jiti');
-const { featureCheckOf, majorVersionOf, conditionOf, removingMajors } = require('./utils/flag-conditions');
+const { featureCheckOf, majorVersionOf, conditionOf, statementsOf, removingMajors } = require('./utils/flag-conditions');
 const { memberMarkerVersions } = require('./utils/script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
@@ -22,14 +22,6 @@ const HOP_LINES = [
 
 /** A statement in the body of a function, or in a block or a `case` inside it. It also matches the test of a `case`. */
 const STATEMENT_IN_FUNCTION = ':function :matches(BlockStatement, SwitchCase) > *';
-
-/** Nodes whose statements run one after the other, so each statement among them can carry a marker of its own. */
-const STATEMENT_LISTS = new Set([
-    'BlockStatement',
-    'SwitchCase',
-    'StaticBlock',
-    'Program',
-]);
 
 const DECLARATIONS = [
     'Property',
@@ -189,7 +181,7 @@ function isHop(statement) {
  */
 function statementOf(node) {
     for (let current = node; current.parent; current = current.parent) {
-        if (STATEMENT_LISTS.has(current.parent.type)) {
+        if (statementsOf(current.parent).includes(current)) {
             return current;
         }
 
@@ -784,7 +776,7 @@ module.exports = {
             }
         }
 
-        return {
+        const visitors = {
             Program(program) {
                 const tag = parseTag(headers);
 
@@ -810,18 +802,18 @@ module.exports = {
                 if (isGuardCall(call)) {
                     checkMarkerOfGuard(call);
                 }
-
-                if (statementMarkers) {
-                    noteBranch(call);
-                }
             },
+        };
 
-            // On exit, so the branches inside the statement are noted.
-            [`${STATEMENT_IN_FUNCTION}:exit`](statement) {
-                if (statementMarkers) {
-                    checkStatementMarkers(statement);
-                }
-            },
+        if (!statementMarkers) {
+            return visitors;
+        }
+
+        return {
+            ...visitors,
+            // A call exits before the statement around it, so the statement's exit sees the branches inside it.
+            'CallExpression:exit': noteBranch,
+            [`${STATEMENT_IN_FUNCTION}:exit`]: checkStatementMarkers,
         };
     },
 };

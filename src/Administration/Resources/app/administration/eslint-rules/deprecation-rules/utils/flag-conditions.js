@@ -247,6 +247,7 @@ function endsWithExit(statement) {
 
 /**
  * The statements of a block, a `case` or the file, in order. Empty for any other node.
+ * Use it to tell whether a node is a statement of its own, which can carry a marker, or part of one.
  */
 function statementsOf(node) {
     switch (node.type) {
@@ -338,5 +339,6 @@ module.exports = {
     conditionOf,
     majorTruth,
     directiveMajorTruth,
+    statementsOf,
     removingMajors,
 };

@@ -64,6 +64,9 @@ class UserValidationService
         return $this->userRepo->searchIds($criteria, $context)->getTotal() === 0;
     }
 
+    /**
+     * @internal
+     */
     public function isAdminUser(string $userId, Context $context): bool
     {
         $criteria = new Criteria([$userId]);

@@ -4,30 +4,32 @@
 import CmsPageTypeService from './cms-page-type.service';
 import initCmsPageTypes from '../init/cmsPageTypes.init';
 
+const { CMS } = Shopware.Constants;
+
 const expectedTypes = {
     page: {
-        name: 'page',
+        name: CMS.PAGE_TYPES.SHOP,
         icon: 'regular-lightbulb',
         title: 'sw-cms.detail.label.pageType.page',
         class: ['sw-cms-create-wizard__page-type-page'],
         hideInList: false,
     },
     landingpage: {
-        name: 'landingpage',
+        name: CMS.PAGE_TYPES.LANDING,
         icon: 'regular-dashboard',
         title: 'sw-cms.detail.label.pageType.landingpage',
         class: ['sw-cms-create-wizard__page-type-landingpage'],
         hideInList: false,
     },
     product_list: {
-        name: 'product_list',
+        name: CMS.PAGE_TYPES.LISTING,
         icon: 'regular-shopping-basket',
         title: 'sw-cms.detail.label.pageType.productList',
         class: ['sw-cms-create-wizard__page-type-product-list'],
         hideInList: false,
     },
     product_detail: {
-        name: 'product_detail',
+        name: CMS.PAGE_TYPES.PRODUCT_DETAIL,
         icon: 'regular-tag',
         title: 'sw-cms.detail.label.pageType.productDetail',
         class: ['sw-cms-create-wizard__page-type-product-detail'],

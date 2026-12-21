@@ -1,4 +1,5 @@
 import { isPlayableMediaFormat, shouldShowUnsupportedFormatWarning } from 'src/app/service/media-format.service';
+import { isCaptionFile, isSubRipFile } from 'src/app/service/video-caption.service';
 import template from './sw-media-quickinfo.html.twig';
 import './sw-media-quickinfo.scss';
 import 'src/module/sw-media/mixin/video-cover.mixin';
@@ -60,12 +61,20 @@ export default {
             arPlacementOptions: [],
             showCoverSelectionModal: false,
             showModelEditorModal: false,
+            isLinkedCaptionFile: false,
         };
     },
 
     computed: {
         mediaRepository() {
             return this.repositoryFactory.create('media');
+        },
+
+        aiOriginOptions() {
+            return ['ai_generated', 'ai_modified'].map((aiOrigin) => ({
+                value: aiOrigin,
+                label: this.$t(`sw-media.aiOrigin.${aiOrigin}`),
+            }));
         },
 
         isMediaObject() {
@@ -122,6 +131,15 @@ export default {
             return this.isVideoMedia && this.isPlayable;
         },
 
+        isCaptionFile() {
+            return isCaptionFile(this.item);
+        },
+
+        // SubRip files have no text preview, but can be linked to a video as a WebVTT copy
+        canLinkToVideo() {
+            return this.isCaptionFile || isSubRipFile(this.item);
+        },
+
         editorTooltip() {
             const isDisabled = !this.acl.can('media.editor');
             return {
@@ -153,6 +171,7 @@ export default {
             handler() {
                 this.fetchSpatialItemConfig();
                 this.fileNameError = null;
+                this.isLinkedCaptionFile = false;
             },
         },
     },
@@ -182,12 +201,41 @@ export default {
                 this.defaultArPlacement = values['core.media.defaultARPlacement'];
             });
 
-            this.systemConfigApiService.getConfig('core.media').then((config) => {
-                config
-                    .flat()[0]
-                    .elements.filter((element) => element.name === 'core.media.defaultARPlacement')
-                    .forEach((element) => {
-                        this.arPlacementOptions = element.config.options.map((option) => {
+            const getConfig = this.systemConfigApiService.getConfig;
+            const usesOwnGetConfig = getConfig !== Object.getPrototypeOf(this.systemConfigApiService)?.getConfig;
+
+            if (Shopware.Feature.isActive('V6_8_0_0') || !usesOwnGetConfig) {
+                this.systemConfigApiService.getSchema('core.media').then((schema) => {
+                    const placementElement = schema
+                        .flatMap((tab) => tab.cards)
+                        .flatMap((card) => card.elements)
+                        .find((element) => element.name === 'core.media.defaultARPlacement');
+
+                    if (!placementElement) {
+                        return;
+                    }
+
+                    this.arPlacementOptions = placementElement.config.options.map((option) => {
+                        return {
+                            id: option.id,
+                            value: option.id,
+                            label: this.$t(`sw-media.sidebar.actions.${option.id}`),
+                        };
+                    });
+                });
+            } else {
+                // @deprecated tag:v6.8.0 - An extension's getConfig override stays the source until then.
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.systemConfigApiService.getConfig('core.media').then((cards) => {
+                        const placementElement = cards
+                            .flatMap((card) => card.elements)
+                            .find((element) => element.name === 'core.media.defaultARPlacement');
+
+                        if (!placementElement) {
+                            return;
+                        }
+
+                        this.arPlacementOptions = placementElement.config.options.map((option) => {
                             return {
                                 id: option.id,
                                 value: option.id,
@@ -195,7 +243,8 @@ export default {
                             };
                         });
                     });
-            });
+                });
+            }
 
             this.mediaRepository.get(this.item.id, Shopware.Context.api).then((entity) => {
                 this.arReady = entity?.config?.spatial?.arReady;
@@ -279,6 +328,12 @@ export default {
 
         onSubmitTitle(value) {
             this.item.title = value;
+
+            return this.onSave();
+        },
+
+        onChangeAiOrigin(value) {
+            this.item.aiOrigin = value || null;
 
             return this.onSave();
         },
@@ -430,6 +485,10 @@ export default {
                 mimeType,
                 fileSize,
             });
+        },
+
+        onCaptionLinkChange(isLinked) {
+            this.isLinkedCaptionFile = isLinked;
         },
 
         openModelEditorModal() {

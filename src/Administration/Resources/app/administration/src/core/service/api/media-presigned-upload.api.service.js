@@ -2,6 +2,7 @@
  * @sw-package discovery
  */
 import Axios from 'axios';
+import detectAiOrigin from 'src/core/helper/ai-origin.helper';
 import { fileReader } from 'src/core/service/util.service';
 import { UploadEvents } from './media.api.service';
 import ApiService from '../api.service';
@@ -101,8 +102,8 @@ class MediaPresignedUploadApiService extends ApiService {
     /**
      * @returns {Promise<{mediaId: EntityKey<'media'>}>}
      */
-    finalizeUpload(mediaId, { fileName, extension, mimeType, path, width = null, height = null }) {
-        const body = { fileName, extension, mimeType, path };
+    finalizeUpload(mediaId, { fileName, extension, mimeType, path, width = null, height = null, aiOrigin = null }) {
+        const body = { fileName, extension, mimeType, path, ...(aiOrigin ? { aiOrigin } : {}) };
 
         if (width !== null && height !== null) {
             body.width = width;
@@ -174,7 +175,7 @@ class MediaPresignedUploadApiService extends ApiService {
                 let result = null;
 
                 try {
-                    const [prepareResult, dimensions] = await Promise.all([
+                    const [prepareResult, dimensions, aiOrigin] = await Promise.all([
                         this.prepareUpload({
                             fileName,
                             extension,
@@ -183,6 +184,7 @@ class MediaPresignedUploadApiService extends ApiService {
                             ...options,
                         }),
                         this.getImageDimensions(fileHandle),
+                        detectAiOrigin(fileHandle),
                     ]);
 
                     result = prepareResult;
@@ -211,6 +213,7 @@ class MediaPresignedUploadApiService extends ApiService {
                         path: result.path,
                         width: dimensions?.width ?? null,
                         height: dimensions?.height ?? null,
+                        aiOrigin,
                     });
 
                     successCount += 1;

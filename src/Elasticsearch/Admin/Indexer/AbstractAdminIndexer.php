@@ -59,6 +59,11 @@ abstract class AbstractAdminIndexer
 
     abstract public function getEntity(): string;
 
+    public function isEnabled(): bool
+    {
+        return true;
+    }
+
     /**
      * @param array{ properties?: array<string, array<mixed>>, dynamic_templates?: list<array<string, mixed>> } $mapping
      *
@@ -204,7 +209,7 @@ abstract class AbstractAdminIndexer
             return [];
         }
 
-        return array_map(static fn (string $tagId) => [
+        return array_map(static fn (string $tagId): array => [
             'id' => $tagId,
             '_count' => 1,
         ], explode(' ', (string) $row[$key]));

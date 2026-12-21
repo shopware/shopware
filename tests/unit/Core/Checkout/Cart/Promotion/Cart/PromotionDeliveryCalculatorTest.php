@@ -22,6 +22,8 @@ use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscountPrice\PromotionDiscountPriceCollection;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscountPrice\PromotionDiscountPriceEntity;
@@ -31,9 +33,14 @@ use Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Checkout\Promotion\PromotionEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
+use Shopware\Core\Content\Rule\RuleCollection;
+use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Rule\Rule;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\Stub\Rule\FalseRule;
@@ -97,13 +104,13 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
         $this->percentagePriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (float $percentage, PriceCollection $prices, SalesChannelContext $context) {
+            ->willReturnCallback(static function (float $percentage, PriceCollection $prices, SalesChannelContext $context): CalculatedPrice {
                 $price = $prices->getTotalPriceAmount() * ($percentage / 100);
 
                 return new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection());
@@ -130,7 +137,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -156,7 +164,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -174,7 +182,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(5.0, 5.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(5.0, 5.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -197,7 +206,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -234,7 +243,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(5.0, 5.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(5.0, 5.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -275,7 +285,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(1.0, 1.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(1.0, 1.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -320,7 +331,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -362,7 +374,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -388,7 +401,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -423,7 +436,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -458,7 +472,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -491,7 +505,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         // Prepare products to the cart
@@ -516,11 +531,45 @@ class PromotionDeliveryCalculatorTest extends TestCase
         static::assertSame(20.0, $cart->getShippingCosts()->getTotalPrice(), 'Should set shipping to lowest fixed price of 20');
     }
 
+    public function testFixedDeliveryDiscountsWithTheSamePriceKeepTheirOrder(): void
+    {
+        $this->quantityPriceCalculator
+            ->method('calculate')
+            ->willReturnCallback(static fn (QuantityPriceDefinition $definition): CalculatedPrice => new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $first = $this->getDiscountItem('first-fixed')
+            ->setPayloadValue('code', 'FIRST')
+            ->setPayloadValue('discountType', PromotionDiscountEntity::TYPE_FIXED_UNIT)
+            ->setPayloadValue('value', 20)
+            ->setPriceDefinition(new AbsolutePriceDefinition(20));
+        $second = $this->getDiscountItem('second-fixed')
+            ->setPayloadValue('code', 'SECOND')
+            ->setPayloadValue('discountType', PromotionDiscountEntity::TYPE_FIXED_UNIT)
+            ->setPayloadValue('value', 20)
+            ->setPriceDefinition(new AbsolutePriceDefinition(20));
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([$this->createDelivery('warehouse', 100.0)]));
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$first, $second]),
+            $cart,
+            $cart,
+            static::createStub(SalesChannelContext::class)
+        );
+
+        static::assertSame(
+            ['warehouse', 'warehouse-first-fixed'],
+            array_values($cart->getDeliveries()->map(static fn (Delivery $delivery): ?string => $delivery->getIdentifier()))
+        );
+        static::assertSame(20.0, $cart->getShippingCosts()->getTotalPrice());
+    }
+
     public function testNotApplicableFixedDeliveryDiscountDoesNotSuppressApplicableOne(): void
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -545,7 +594,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -565,7 +615,7 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -590,7 +640,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -621,7 +672,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -646,13 +698,13 @@ class PromotionDeliveryCalculatorTest extends TestCase
     {
         $this->quantityPriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context) {
+            ->willReturnCallback(static function (QuantityPriceDefinition $definition, SalesChannelContext $context): CalculatedPrice {
                 return new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
         $this->percentagePriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (float $percentage, PriceCollection $prices, SalesChannelContext $context) {
+            ->willReturnCallback(static function (float $percentage, PriceCollection $prices, SalesChannelContext $context): CalculatedPrice {
                 $price = $prices->getTotalPriceAmount() * ($percentage / 100);
 
                 return new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection());
@@ -679,7 +731,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -708,7 +761,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -730,6 +784,114 @@ class PromotionDeliveryCalculatorTest extends TestCase
         static::assertSame('promotion-not-eligible-not-logged-in', $error->getMessageKey());
     }
 
+    public function testGuestGetsGenericErrorWhenOnlyCartRuleFailsForDeliveryDiscount(): void
+    {
+        $discountItem = $this->getDiscountItem('delivery-promotion')
+            ->setPayloadValue('code', 'SHIP10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRule(new TrueRule(), new FalseRule()));
+
+        $delivery = new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
+            new ShippingMethodEntity(),
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
+        );
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([$delivery]));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible', $error->getMessageKey());
+    }
+
+    public function testGuestGetsNotLoggedInErrorWhenPersonaRuleFailsForDeliveryDiscount(): void
+    {
+        $discountItem = $this->getDiscountItem('delivery-promotion')
+            ->setPayloadValue('code', 'SHIP10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRule(new FalseRule(), new TrueRule()));
+
+        $delivery = new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
+            new ShippingMethodEntity(),
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
+        );
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([$delivery]));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible-not-logged-in', $error->getMessageKey());
+    }
+
+    public function testGuestGetsGenericErrorWhenPersonaCustomersAssignedWithoutRestrictionForDeliveryDiscount(): void
+    {
+        $discountItem = $this->getDiscountItem('delivery-promotion')
+            ->setPayloadValue('code', 'SHIP10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRuleWithPersonaCustomers(new FalseRule()));
+
+        $delivery = new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
+            new ShippingMethodEntity(),
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
+        );
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([$delivery]));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible', $error->getMessageKey());
+    }
+
     public function testRuleIdsPassedForDeliveryDiscountError(): void
     {
         $discountItem = $this->getDiscountItem('delivery-promotion')
@@ -743,7 +905,8 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             new ShippingMethodEntity(),
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
         );
 
         $cart = new Cart('promotion-test');
@@ -764,6 +927,103 @@ class PromotionDeliveryCalculatorTest extends TestCase
         static::assertInstanceOf(PromotionNotEligibleError::class, $error);
         static::assertSame('promotion-not-eligible', $error->getMessageKey());
         static::assertSame(['rule-id-1', 'rule-id-2'], $error->getRuleIds());
+    }
+
+    public function testShippingDiscountDeliveriesAreNamedAfterTheDiscountedDeliveryAndTheDiscount(): void
+    {
+        $this->quantityPriceCalculator
+            ->method('calculate')
+            ->willReturnCallback(static fn (QuantityPriceDefinition $definition): CalculatedPrice => new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([
+            $this->createDelivery('warehouse-1', 10.0),
+            $this->createDelivery('warehouse-2', 10.0),
+        ]));
+
+        $spreadOverBothDeliveries = $this->getDiscountItem('discount-a')
+            ->setPayloadValue('code', 'code-a')
+            ->setPriceDefinition(new AbsolutePriceDefinition(-15.0));
+        $onTheFirstDelivery = $this->getDiscountItem('discount-b')
+            ->setPayloadValue('code', 'code-b')
+            ->setPriceDefinition(new AbsolutePriceDefinition(-2.0));
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$spreadOverBothDeliveries, $onTheFirstDelivery]),
+            $cart,
+            $cart,
+            static::createStub(SalesChannelContext::class)
+        );
+
+        static::assertSame(
+            ['warehouse-1', 'warehouse-2', 'warehouse-1-discount-a', 'warehouse-2-discount-a', 'warehouse-1-discount-b'],
+            array_values($cart->getDeliveries()->map(static fn (Delivery $delivery): ?string => $delivery->getIdentifier()))
+        );
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testShippingDiscountDeliveryOfADeliveryWithoutIdentifierHasNone(): void
+    {
+        $this->quantityPriceCalculator
+            ->method('calculate')
+            ->willReturnCallback(static fn (QuantityPriceDefinition $definition): CalculatedPrice => new CalculatedPrice($definition->getPrice(), $definition->getPrice(), new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([$this->createDelivery(null, 10.0)]));
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$this->getDiscountItem('discount-a')->setPayloadValue('code', 'code-a')]),
+            $cart,
+            $cart,
+            static::createStub(SalesChannelContext::class)
+        );
+
+        static::assertCount(2, $cart->getDeliveries());
+        static::assertNull($cart->getDeliveries()->last()?->getIdentifier());
+    }
+
+    private function createDelivery(?string $identifier, float $shippingCosts): Delivery
+    {
+        return new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
+            new ShippingMethodEntity(),
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            $identifier
+        );
+    }
+
+    private function getPreconditionRule(Rule $personaRule, Rule $cartRule): Rule
+    {
+        $promotion = new PromotionEntity();
+        $promotion->setPersonaRules(new RuleCollection([$this->getRuleEntity($personaRule)]));
+        $promotion->setCartRules(new RuleCollection([$this->getRuleEntity($cartRule)]));
+
+        return $promotion->getPreconditionRule();
+    }
+
+    private function getPreconditionRuleWithPersonaCustomers(Rule $cartRule): Rule
+    {
+        $customer = new CustomerEntity();
+        $customer->setUniqueIdentifier(Uuid::randomHex());
+        $customer->setCustomerNumber('1000');
+
+        $promotion = new PromotionEntity();
+        $promotion->setCustomerRestriction(false);
+        $promotion->setPersonaCustomers(new CustomerCollection([$customer]));
+        $promotion->setCartRules(new RuleCollection([$this->getRuleEntity($cartRule)]));
+
+        return $promotion->getPreconditionRule();
+    }
+
+    private function getRuleEntity(Rule $rule): RuleEntity
+    {
+        $ruleEntity = new RuleEntity();
+        $ruleEntity->setUniqueIdentifier(Uuid::randomHex());
+        $ruleEntity->setPayload($rule);
+
+        return $ruleEntity;
     }
 
     private function getDiscountItem(string $promotionId): LineItem

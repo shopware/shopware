@@ -44,6 +44,7 @@ computed
   customFieldSetCriteria: any  [deprecated tag:v6.8.0]
   customFieldSetRepository: any  [deprecated tag:v6.8.0]
   delivery: any
+  deprecatedShippingCosts: any  [deprecated tag:v6.8.0] [private]
   isLoading: any  [deprecated tag:v6.8.0]
   order: any
   orderAddressIds: any
@@ -61,6 +62,7 @@ computed
 
 methods
   createdComponent(): any
+  deprecatedOnShippingChargeEdited(amount: any): any  [deprecated tag:v6.8.0] [private]
   getSelectedShippingAddressId(delivery: any): any
   loadingChange(loading: any): any
   onChangeOrderAddress(value: any): any
@@ -87,7 +89,7 @@ blocks
       sw_order_detail_details_order_internal_comment
       sw_order_detail_details_order_language
       sw_order_detail_details_order_phone_number
-      sw_order_detail_details_order_promotion
+      sw_order_detail_details_order_promotion  [deprecated tag:v6.8.0]
       sw_order_detail_details_order_sales_channel
     sw_order_detail_details_payment
       sw_order_detail_details_payment_billing_address
@@ -100,4 +102,11 @@ blocks
       sw_order_detail_details_shipping_date  [after v-if] [scope: index, shipment]
       sw_order_detail_details_shipping_method_select  [scope: index, shipment]
       sw_order_detail_details_shipping_tracking_codes  [scope: index, shipment]
+
+position-ids
+  sw-order-detail-base-custom-fields__after  componentSection  host=sw-extension-component-section  block=sw_order_detail_details_custom_fields
+  sw-order-detail-base-custom-fields__before  componentSection  host=sw-extension-component-section  block=sw_order_detail_details_custom_fields
+  sw-order-detail-details-custom-fields  card  host=mt-card  block=sw_order_detail_details_custom_fields
+  sw-order-detail-details-custom-fields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_details_custom_fields
+  sw-order-detail-details-custom-fields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_detail_details_custom_fields
 ```

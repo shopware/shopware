@@ -1,0 +1,19 @@
+{
+  "global": {
+    "sw-example": {
+      "labelExample": "Example"
+    }
+  },
+  "sw-example": {
+    "list": {
+      "title": "Examples",
+      "columnName": "Name",
+      "legacyHint": "Use the new list instead.",
+      "productsCount": "No products | One product | {count} products"
+    },
+    "detail": {
+      "messageSaveSuccess": "Example \"{name}\" has been saved.",
+      "imitateTitle": "Log in as {firstname} {lastname}"
+    }
+  }
+}

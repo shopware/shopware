@@ -16,12 +16,6 @@ async function createWrapper(variantListingConfig) {
         },
         global: {
             stubs: {
-                'sw-radio-field': {
-                    name: 'sw-radio-field',
-                    props: ['value', 'options', 'disabled'],
-                    emits: ['update:value'],
-                    template: '<div class="sw-radio-field"></div>',
-                },
                 'mt-checkbox': {
                     name: 'mt-checkbox',
                     props: ['checked', 'disabled', 'label'],
@@ -38,10 +32,18 @@ async function createWrapper(variantListingConfig) {
     return { wrapper, product };
 }
 
-function getRadioFields(wrapper) {
-    const [listingModeField, variantModeField] = wrapper.findAllComponents({ name: 'sw-radio-field' });
+function getCheckedOptions(wrapper) {
+    return {
+        listingMode: wrapper.get('.sw-product-variants-delivery-listing-mode input:checked').element.value,
+        variantMode: wrapper.get('.sw-product-variants-delivery-listing_variant-selection input:checked').element.value,
+    };
+}
 
-    return { listingModeField, variantModeField };
+async function selectListingMode(wrapper, listingMode) {
+    const option = wrapper.get(`.sw-product-variants-delivery-listing-mode input[value="${listingMode}"]`);
+
+    await option.trigger('click');
+    await option.trigger('change');
 }
 
 describe('src/module/sw-product/component/sw-product-variants/sw-product-variants-delivery/sw-product-variants-delivery-listing', () => {
@@ -102,43 +104,57 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         'should show the storefront presentation when %s',
         async (_, variantListingConfig, expectedListingMode, expectedMainProduct) => {
             const { wrapper, product } = await createWrapper(variantListingConfig);
-            const { listingModeField, variantModeField } = getRadioFields(wrapper);
+            const { listingMode, variantMode } = getCheckedOptions(wrapper);
 
             expect(product.listingMode).toBe(expectedListingMode);
-            expect(listingModeField.props('value')).toBe(expectedListingMode);
-            expect(variantModeField.props('value')).toBe(expectedMainProduct);
+            expect(listingMode).toBe(expectedListingMode);
+            expect(variantMode).toBe(String(expectedMainProduct));
         },
     );
 
-    it('should not change the saved configuration when the tab is opened', async () => {
-        const { product } = await createWrapper({
-            displayParent: null,
-            mainVariantId: null,
-            configuratorGroupConfig: [expandedGroup],
+    /**
+     * The product listings tab changed the saved storefront listing configuration.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/21036
+     */
+    describe('saved listing configuration', () => {
+        /**
+         * Opening the product listings tab changed the storefront listing configuration.
+         * @regression
+         */
+        it('should not change the saved configuration when the tab is opened', async () => {
+            const { product } = await createWrapper({
+                displayParent: null,
+                mainVariantId: null,
+                configuratorGroupConfig: [expandedGroup],
+            });
+
+            expect(product.variantListingConfig).toEqual({
+                displayParent: null,
+                mainVariantId: null,
+                configuratorGroupConfig: [expandedGroup],
+            });
         });
 
-        expect(product.variantListingConfig).toEqual({
-            displayParent: null,
-            mainVariantId: null,
-            configuratorGroupConfig: [expandedGroup],
+        /**
+         * Switching the listing mode overwrote the saved variant choice.
+         * @regression
+         */
+        it('should keep the variant choice when the listing mode is switched', async () => {
+            const { wrapper, product } = await createWrapper({
+                displayParent: false,
+                mainVariantId: null,
+                configuratorGroupConfig: [],
+            });
+
+            await selectListingMode(wrapper, 'expanded');
+            await selectListingMode(wrapper, 'single');
+            await flushPromises();
+
+            expect(product.listingMode).toBe('single');
+            expect(product.variantListingConfig.displayParent).toBe(false);
+            expect(getCheckedOptions(wrapper).variantMode).toBe('false');
         });
-    });
-
-    it('should keep the variant choice when the listing mode is switched', async () => {
-        const { wrapper, product } = await createWrapper({
-            displayParent: false,
-            mainVariantId: null,
-            configuratorGroupConfig: [],
-        });
-        const { listingModeField, variantModeField } = getRadioFields(wrapper);
-
-        listingModeField.vm.$emit('update:value', 'expanded');
-        listingModeField.vm.$emit('update:value', 'single');
-        await flushPromises();
-
-        expect(product.listingMode).toBe('single');
-        expect(product.variantListingConfig.displayParent).toBe(false);
-        expect(variantModeField.props('value')).toBe(false);
     });
 
     it('should enable a property for listings', async () => {
@@ -148,7 +164,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
             configuratorGroupConfig: [],
         });
 
-        getRadioFields(wrapper).listingModeField.vm.$emit('update:value', 'expanded');
+        await selectListingMode(wrapper, 'expanded');
         await flushPromises();
         wrapper.findComponent({ name: 'mt-checkbox' }).vm.$emit('update:checked', true);
         await flushPromises();

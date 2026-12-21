@@ -19,6 +19,7 @@ use Shopware\Core\Framework\Script\Execution\ScriptExecutor;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Storefront\Framework\Cookie\AppCookieProvider;
 use Shopware\Storefront\Framework\Cookie\CookieProvider as LegacyCookieProvider;
 use Shopware\Storefront\Framework\Cookie\CookieProviderInterface;
@@ -460,7 +461,7 @@ class LegacyCookieProviderBridgeTest extends TestCase
         $translator = static::createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnCallback(static fn (string $key): string => $translate ? 'Translated: ' . $key : $key);
 
-        return (new CookieProvider($dispatcher, $translator, static::createStub(ScriptExecutor::class), self::SESSION_OPTIONS))
+        return (new CookieProvider($dispatcher, $translator, static::createStub(ScriptExecutor::class), new StaticSystemConfigService(), self::SESSION_OPTIONS))
             ->getCookieGroups(new Request(), Generator::generateSalesChannelContext());
     }
 }

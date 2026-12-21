@@ -36,7 +36,7 @@ class ProductDescriptionTeaserIndexer extends PostUpdateIndexer
 
     public function iterate(?array $offset): ?EntityIndexingMessage
     {
-        $iterator = $this->iteratorFactory->createIterator('product', $offset);
+        $iterator = $this->iteratorFactory->createIndexingIterator('product', $offset);
 
         $ids = $iterator->fetch();
         if ($ids === []) {
@@ -56,16 +56,13 @@ class ProductDescriptionTeaserIndexer extends PostUpdateIndexer
         // Rebuild each teaser from the current description and rewrite only rows whose stored value is
         // missing or stale. Live writes stay in sync via ProductDescriptionTeaserSubscriber; this also
         // repairs rows changed outside the DAL (raw SQL) or after the html_sanitizer rules changed —
-        // cases the subscriber never sees. The `<=>` pre-filter drops rows already trivially equal in
-        // the database; the builder check below is still required, since SQL cannot reproduce the HTML
-        // stripping.
+        // cases the subscriber never sees.
         $rows = $this->connection->fetchAllAssociative(
             <<<'SQL'
                 SELECT product_id, product_version_id, language_id, description, description_teaser
                 FROM product_translation
                 WHERE product_id IN (:ids)
                   AND description IS NOT NULL
-                  AND NOT (description <=> description_teaser)
             SQL,
             ['ids' => Uuid::fromHexToBytesList($ids)],
             ['ids' => ArrayParameterType::BINARY]
@@ -98,7 +95,7 @@ class ProductDescriptionTeaserIndexer extends PostUpdateIndexer
 
     public function getTotal(): int
     {
-        return $this->iteratorFactory->createIterator('product')->fetchCount();
+        return $this->iteratorFactory->createIndexingIterator('product')->fetchCount();
     }
 
     public function getDecorated(): EntityIndexer

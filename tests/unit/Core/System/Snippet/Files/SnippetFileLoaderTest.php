@@ -35,6 +35,7 @@ use Shopware\Core\System\Snippet\Files\SnippetFileCollection;
 use Shopware\Core\System\Snippet\Files\SnippetFileLoader;
 use Shopware\Core\System\Snippet\Files\StorefrontSnippetStorage;
 use Shopware\Core\System\Snippet\Service\TranslationLoader;
+use Shopware\Core\System\Snippet\Service\TranslationSourceResolver;
 use Shopware\Core\System\Snippet\SnippetDefinition;
 use Shopware\Core\System\Snippet\Struct\TranslationConfig;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -414,7 +415,7 @@ class SnippetFileLoaderTest extends TestCase
         $platformPath = mb_ltrim($platformPath, '/\\');
         $activePluginPath = Path::join($loader->getLocalePath('es-ES'), 'Plugins', 'activePlugin');
         $activePluginPath = mb_ltrim($activePluginPath, '/\\');
-        $actualPaths = array_map(static fn (RemoteSnippetFile $file) => $file->getPath(), $files);
+        $actualPaths = array_map(static fn (RemoteSnippetFile $file): string => $file->getPath(), $files);
 
         $expectedPaths = [
             Path::join($platformPath, 'storefront.json'),
@@ -782,6 +783,7 @@ class SnippetFileLoaderTest extends TestCase
             client: static::createStub(ClientInterface::class),
             config: $this->config,
             eventDispatcher: new EventDispatcher(),
+            sourceResolver: static::createStub(TranslationSourceResolver::class),
         );
     }
 }

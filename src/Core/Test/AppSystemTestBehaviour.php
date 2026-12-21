@@ -12,6 +12,7 @@ use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycleIterator;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
 use Shopware\Core\Framework\App\Lifecycle\Parameters\AppInstallParameters;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\Context;
@@ -45,6 +46,7 @@ trait AppSystemTestBehaviour
             new AppLifecycleIterator(
                 static::getContainer()->get('app.repository'),
                 $this->getAppLoader($appDir),
+                static::getContainer()->get(AppSecretStore::class),
             ),
             static::getContainer()->get(AppLifecycle::class)
         );

@@ -9,7 +9,7 @@ import Criteria from 'src/core/data/criteria.data';
 let repositoryFactoryMock;
 let repositoryFactoryCreateMock;
 
-async function createWrapper(propsOverride = {}, repositoryFactoryOverride = {}) {
+async function createWrapper(propsOverride = {}, repositoryFactoryOverride = {}, stubsOverride = {}) {
     const productMediaRepositoryMock = {
         create: jest.fn(() => {
             return {
@@ -152,6 +152,7 @@ async function createWrapper(propsOverride = {}, repositoryFactoryOverride = {})
                 'sw-context-menu-divider': true,
                 'sw-media-modal-v2': true,
                 'sw-provide': { template: '<slot/>', inheritAttrs: false },
+                ...stubsOverride,
             },
         },
     });
@@ -248,11 +249,77 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         });
     });
 
+    it('should apply a checked filter option right away and show the number of applied filters', async () => {
+        Shopware.Store.get('swProductDetail').product.configuratorSettings = [
+            {
+                isDeleted: false,
+                position: 1,
+                option: { id: 'option-red', groupId: 'group-color', name: 'Red', translated: { name: 'Red' } },
+            },
+        ];
+
+        const wrapper = await createWrapper(
+            {
+                selectedGroups: [{ id: 'group-color', name: 'Color', translated: { name: 'Color' }, position: 1 }],
+            },
+            {},
+            {
+                'sw-tree-item': await wrapTestComponent('sw-tree-item', { sync: true }),
+                'sw-vnode-renderer': await wrapTestComponent('sw-vnode-renderer', { sync: true }),
+            },
+        );
+        const filterButton = wrapper.find('.sw-product-variants-overview__filter-button');
+        const findBadge = () => filterButton.find('.sw-product-variants-overview__filter-badge');
+        const findMenuButton = (text) =>
+            wrapper
+                .findAll('.sw-product-variants-overview__filter-buttons .mt-button')
+                .find((button) => button.text() === text);
+
+        expect(findBadge().exists()).toBe(false);
+
+        await filterButton.trigger('click');
+        await wrapper.find('[data-item-id="group-color"] .sw-tree-item__toggle').trigger('click');
+        await wrapper.find('[data-item-id="option-red"] .sw-tree-item__selection input').setValue(true);
+        await flushPromises();
+        expect(findBadge().text()).toBe('1');
+
+        await findMenuButton('sw-product.variations.overview.filterReset').trigger('click');
+        await flushPromises();
+        expect(findBadge().exists()).toBe(false);
+    });
+
+    it('should close the filter menu on a click outside of it', async () => {
+        const wrapper = await createWrapper();
+        const menu = wrapper.find('.sw-product-variants-overview__filter-list-button .sw-context-menu');
+
+        await wrapper.find('.sw-product-variants-overview__filter-button').trigger('click');
+        expect(menu.attributes('style')).toBeFalsy();
+
+        document.body.click();
+        await flushPromises();
+
+        expect(menu.attributes('style')).toBe('display: none;');
+    });
+
     it('should have an disabled generate variants button', async () => {
         const wrapper = await createWrapper();
         const generateVariantsButton = wrapper.find('.sw-product-variants__generate-action');
         expect(generateVariantsButton.exists()).toBeTruthy();
-        expect(generateVariantsButton.attributes('disabled')).toBeDefined();
+        // Inside mt-tooltip, mt-button uses aria-disabled instead of the native attribute so hovering still works
+        expect(generateVariantsButton.attributes('aria-disabled')).toBe('true');
+        expect(generateVariantsButton.attributes('aria-describedby')).toMatch(/^mt-tooltip--/);
+
+        await generateVariantsButton.trigger('click');
+        expect(wrapper.emitted('generator-open')).toBeUndefined();
+    });
+
+    it('should open the variant generator when clicking the enabled generate variants button', async () => {
+        global.activeAclRoles = ['product.creator'];
+
+        const wrapper = await createWrapper();
+        await wrapper.find('.sw-product-variants__generate-action').trigger('click');
+
+        expect(wrapper.emitted('generator-open')).toHaveLength(1);
     });
 
     it('should have an enabled generate variants button', async () => {
@@ -262,6 +329,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         const generateVariantsButton = wrapper.find('.sw-product-variants__generate-action');
         expect(generateVariantsButton.exists()).toBeTruthy();
         expect(generateVariantsButton.attributes('disabled')).toBeUndefined();
+        expect(generateVariantsButton.attributes('aria-describedby')).toBeUndefined();
     });
 
     it('should enable selection deleting of list variants', async () => {
@@ -320,6 +388,11 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         expect(deleteVariantsButton.exists()).toBeFalsy();
     });
 
+    /**
+     * Double clicking another variant row silently discarded the unsaved inline edit.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/5258
+     */
     it('should keep the current inline edit row when another variant is double clicked before saving', async () => {
         global.activeAclRoles = ['product.editor'];
 
@@ -525,37 +598,57 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         expect(criteria.queries[2].score).toBe(5000);
     });
 
-    it('buildSearchQuery ignores empty terms from leading or repeated whitespace', async () => {
-        const criteria = new Criteria();
-        const wrapper = await createWrapper();
+    /**
+     * Whitespace in the search term produced empty contains filters and a 400 error.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16838
+     */
+    describe('whitespace in the search term', () => {
+        /**
+         * Leading or repeated whitespace produced empty contains filters and a 400 error.
+         * @regression
+         */
+        it('buildSearchQuery ignores empty terms from leading or repeated whitespace', async () => {
+            const criteria = new Criteria();
+            const wrapper = await createWrapper();
 
-        // Regression test for issue #16838: a leading space produced an empty
-        // term, which built a `contains` filter with an empty value and made the
-        // API reject the whole query with FRAMEWORK__INVALID_FILTER_QUERY.
-        wrapper.vm.term = ' red';
-        wrapper.vm.buildSearchQuery(criteria);
+            // Regression test for issue #16838: a leading space produced an empty
+            // term, which built a `contains` filter with an empty value and made the
+            // API reject the whole query with FRAMEWORK__INVALID_FILTER_QUERY.
+            wrapper.vm.term = ' red';
+            wrapper.vm.buildSearchQuery(criteria);
 
-        // Only the non-empty term "red" yields option queries (+1 productNumber query).
-        expect(criteria.queries).toHaveLength(3);
-        criteria.queries.forEach((query) => {
-            expect(query.query.value).not.toBe('');
+            // Only the non-empty term "red" yields option queries (+1 productNumber query).
+            expect(criteria.queries).toHaveLength(3);
+            criteria.queries.forEach((query) => {
+                expect(query.query.value).not.toBe('');
+            });
+            expect(criteria.queries[0].query.value).toBe('red');
+            expect(criteria.queries[1].query.value).toBe('red');
+            // The productNumber query uses the trimmed term, not the raw " red".
+            expect(criteria.queries[2].query.value).toBe('red');
         });
-        expect(criteria.queries[0].query.value).toBe('red');
-        expect(criteria.queries[1].query.value).toBe('red');
-        // The productNumber query uses the trimmed term, not the raw " red".
-        expect(criteria.queries[2].query.value).toBe('red');
+
+        /**
+         * A whitespace-only search term produced an empty contains filter and a 400 error.
+         * @regression
+         */
+        it('buildSearchQuery returns an unmodified criteria for a whitespace-only term', async () => {
+            const criteria = new Criteria();
+            const wrapper = await createWrapper();
+
+            wrapper.vm.term = '   ';
+            wrapper.vm.buildSearchQuery(criteria);
+
+            expect(criteria.queries).toHaveLength(0);
+        });
     });
 
-    it('buildSearchQuery returns an unmodified criteria for a whitespace-only term', async () => {
-        const criteria = new Criteria();
-        const wrapper = await createWrapper();
-
-        wrapper.vm.term = '   ';
-        wrapper.vm.buildSearchQuery(criteria);
-
-        expect(criteria.queries).toHaveLength(0);
-    });
-
+    /**
+     * Deleting variants left a stale variant listing config, hiding products in listings.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4543
+     */
     it('should update variant listing config of product when deleting variant', async () => {
         global.activeAclRoles = ['product.deleter'];
 
@@ -700,6 +793,11 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         );
     });
 
+    /**
+     * Removing variant media inheritance created product media without its media.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/8790
+     */
     it('should correctly create a new product_media entity when media inheritance is removed', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -779,5 +877,28 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         expect(createNotificationErrorSpy).toHaveBeenCalledWith({
             message: 'sw-product.variations.generatedListMessageDeleteError',
         });
+    });
+
+    /**
+     * The price fields of all currency columns got the same default name and thereby the same input id.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1379
+     */
+    it('should give the inline edit price field of every currency column a unique name', async () => {
+        global.activeAclRoles = ['product.editor'];
+        Shopware.Store.get('swProductDetail').currencies = [
+            { id: 'euro-id', name: 'Euro', isoCode: 'EUR', isSystemDefault: true, translated: { name: 'Euro' } },
+            { id: 'dollar-id', name: 'Dollar', isoCode: 'USD', isSystemDefault: true, translated: { name: 'Dollar' } },
+        ];
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        await wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell').trigger('dblclick');
+        await flushPromises();
+
+        const names = wrapper.findAll('sw-price-field-stub').map((priceField) => priceField.attributes('name'));
+
+        expect(names).toEqual(['1-EUR', '1-USD']);
     });
 });

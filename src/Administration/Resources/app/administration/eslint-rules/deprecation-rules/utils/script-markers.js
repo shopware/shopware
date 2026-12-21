@@ -14,7 +14,7 @@ const { parseMarkers } = createJiti(__filename)('./api-markers.ts');
 const MARKER_HOLDER = /Statement$|Declaration$|^Property$|^PropertyDefinition$/;
 
 /**
- * Whether `node` is a function, where a ternary in an expression body has no statement to carry its marker.
+ * Whether `node` is a function of any form: a declaration, an expression or an arrow.
  */
 function isFunction(node) {
     return ['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node.type);
@@ -72,15 +72,24 @@ function memberOf(fn) {
 }
 
 /**
+ * The `@deprecated tag:` versions of the member that the function `fn` is, like a method marked
+ * `@deprecated tag:v6.8.0`. Empty for a callback or another inline function.
+ */
+function functionMarkerVersions(sourceCode, fn) {
+    const member = memberOf(fn);
+
+    return member ? leadingMarkerVersions(sourceCode, member) : [];
+}
+
+/**
  * The `@deprecated tag:` versions of the member whose function directly holds `node`, like a method marked
  * `@deprecated tag:v6.8.0`. Empty when `node` runs in a callback or another inline function, or at the top level.
  * The major deletes such a member as a whole, so it removes `node` with it.
  */
 function memberMarkerVersions(sourceCode, node) {
     const fn = enclosingFunction(node);
-    const member = fn ? memberOf(fn) : null;
 
-    return member ? leadingMarkerVersions(sourceCode, member) : [];
+    return fn ? functionMarkerVersions(sourceCode, fn) : [];
 }
 
 /**
@@ -109,8 +118,10 @@ function scriptMarkerAnchor(condition) {
 }
 
 module.exports = {
+    isFunction,
     deprecatedVersions,
     leadingMarkerVersions,
+    functionMarkerVersions,
     memberMarkerVersions,
     scriptMarkerAnchor,
 };

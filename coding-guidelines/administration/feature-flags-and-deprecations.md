@@ -45,8 +45,9 @@ This is the pattern [Rename](#rename) for blocks:
   Core calls them from the old path on purpose, so wrap these calls in `Shopware.Feature.silence('V6_8_0_0', () => { ... })`.
   The callback must be synchronous, so also silence deprecated calls inside a `.then()` of the old path.
   `sw-deprecation-rules/silence-callback-shape` checks the flag and the callback.
-- A deprecated member that the old markup calls directly, like a `@search` handler, runs on every use before the major.
+- A deprecated member that the old markup calls directly, like a `@search` handler, runs on every use before the major, and no template can silence it.
   It has no guard and states why, see [Runtime guards](#runtime-guards).
+  Bound outside of the old branch, its element carries a marker that names the attribute, see [Using deprecated APIs](#using-deprecated-apis).
 - Test the new markup with `it.activeFeatureFlags(['v6.8.0.0'])` and the old one with `it.deprecated('v6.8.0.0')`, see the [Jest helper ADR](../../adr/2026-08-06-administration-jest-feature-flag-helpers.md).
   Tests of the old markup can live in a separate `<component>.legacy.spec.js` next to the main spec.
 - Document the new blocks and the switch in the release notes and the removed markup in the upgrade notes.
@@ -156,6 +157,40 @@ See the [ADR](../../adr/2026-08-10-administration-javascript-deprecation-guards.
 For now, only specs inside the platform's `src/` fail on unasserted deprecations.
 In the Jest run of an extension that reuses core's test setup, they are still recorded, so `toHaveTriggered()` works, and majors a test activates still throw.
 See the [ADR](../../adr/2026-10-23-fail-on-administration-deprecations-only-in-core-tests.md).
+
+### Using deprecated APIs
+
+Core code that still uses a deprecated API keeps the use in a branch that the major removes, and silences it there.
+`sw-deprecation-rules/no-unguarded-deprecated-use` checks every use that reports at runtime:
+a call or read of a member with a runtime guard, of the component itself, a component it extends, an injected or `Shopware.Service()` service or the `Shopware` object,
+and in a template a deprecated component, a deprecated prop or the old usage of a component.
+It reads the deprecations from the public API snapshot and the guards from the sources.
+
+- `unguarded`: the use still runs once the major flag is active.
+  Move it into a branch that the flag of its major or an earlier one removes, like `if (!Shopware.Feature.isActive('V6_8_0_0')) { … }` or `<template v-if="!feature.isActive('v6.8.0.0')">`, or into a member marked `@deprecated` for that major.
+  A named flag removes nothing at the major, and `v-show` still renders.
+- `unsilenced`: the use only runs before the major, but reports its deprecation there.
+
+A use is silenced:
+
+- synchronously inside `Shopware.Feature.silence()` of its major, up to the first `await` or a callback that runs later, like a `.then()`;
+- in the body of a member marked `@deprecated` for its major, whose caller silences the call, up to the first `await`;
+- through a private `deprecated…` wrapper, which reads the member inside `Feature.silence()` or with `readDeprecatedComputed()`;
+- as a component or a passed prop on the first level of `<sw-silence-deprecations flag="V6_8_0_0">`, which the editor offers to wrap around the element.
+
+A component that is itself deprecated still silences its deprecated children.
+
+A binding or a handler outside of a flag branch, like `:rule-filter="ruleFilterDeprecated"`, runs only what its member allows, but the major leaves the attribute behind when it deletes the member.
+Name the attribute or the member in backticks, in a marker of the member's major directly above the element:
+
+```twig
+{# @deprecated tag:v6.8.0 - Remove `@loading-change`. #}
+<sw-order-promotion-field
+    @loading-change="updateLoading"
+/>
+```
+
+What only runtime knows stays the job of Jest: `<component :is>`, `<router-view>`, `this[name]`, `$refs`, mixins, decorated services, and which handler a deprecated emit reaches.
 
 ### Deprecation baseline
 

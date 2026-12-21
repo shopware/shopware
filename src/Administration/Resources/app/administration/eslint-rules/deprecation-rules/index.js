@@ -19,6 +19,7 @@ module.exports = {
         'require-deprecation-guard': require('./require-deprecation-guard'),
         'silence-callback-shape': require('./silence-callback-shape'),
         'deprecation-branch-shape': require('./deprecation-branch-shape'),
+        'no-unguarded-deprecated-use': require('./no-unguarded-deprecated-use'),
         'valid-api-markers': require('./valid-api-markers'),
         // The check of `admin:check-extensions --target`, switched on by the extension preset.
         'no-removed-public-api': require('./no-removed-public-api'),

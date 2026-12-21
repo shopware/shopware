@@ -54,8 +54,7 @@ env:
 jobs:
   report:
     if: >-
-      github.actor != 'dependabot[bot]' &&
-      (github.event_name == 'pull_request') == (github.event.pull_request.head.repo.full_name == github.repository)
+      github.actor != 'dependabot[bot]' && (github.event_name == 'pull_request') == (github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     # The compare page counts a report that is building for longer than BUILDING_AT_MOST in compare-request.ts as failed.
     timeout-minutes: 15

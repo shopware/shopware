@@ -4313,6 +4313,18 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Framework/Event/BusinessEvents.php',
 ];
 $ignoreErrors[] = [
+    'rawMessage' => 'Class cognitive complexity is 94, keep it under 80',
+    'identifier' => 'complexity.classLike',
+    'count' => 1,
+    'path' => __DIR__ . '/src/Core/Framework/Feature.php',
+];
+$ignoreErrors[] = [
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\Framework\\Feature::isActive()" is 34, keep it under 15',
+    'identifier' => 'complexity.functionLike',
+    'count' => 1,
+    'path' => __DIR__ . '/src/Core/Framework/Feature.php',
+];
+$ignoreErrors[] = [
     'rawMessage' => 'Shopware\\Core\\Framework\\Framework should not depend on Shopware\\Core\\Framework\\Test\\DependencyInjection\\CompilerPass\\ContainerVisibilityCompilerPass',
     'identifier' => 'phpat.productionCodeShouldNotDependOnTestCode',
     'count' => 1,

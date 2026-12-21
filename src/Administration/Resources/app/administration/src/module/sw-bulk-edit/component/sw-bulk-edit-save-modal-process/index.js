@@ -213,12 +213,12 @@ export default {
         },
 
         /**
-         * @deprecated tag:v6.9.0 - Removed with document generation v1.
+         * @deprecated tag:v6.9.0 - Removed with document generation v1, use `createDocumentV2()` instead.
          */
         async createDocument(documentType, payload) {
             Shopware.Feature.triggerDeprecationOrThrow(
                 'V6_9_0_0',
-                'sw-bulk-edit-save-modal-process.createDocument() is deprecated. Removed with document generation v1.',
+                'sw-bulk-edit-save-modal-process.createDocument() is deprecated. Removed with document generation v1; use createDocumentV2() instead.',
             );
 
             if (this.feature.isActive('DOCUMENT_GENERATION_REWORK')) {

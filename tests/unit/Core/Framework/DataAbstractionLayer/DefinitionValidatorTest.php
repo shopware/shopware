@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Index\IndexType;
 use Doctrine\DBAL\Schema\Name\Identifier;
@@ -58,6 +59,7 @@ use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithInheritedAssociationsStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithInheritedFlagWithoutInheritanceStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithNonStorageAwarePrimaryKeyStub;
+use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithRestrictedAssociationStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\NonSkippingDefinitionValidatorStub;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -486,6 +488,33 @@ class DefinitionValidatorTest extends TestCase
         static::assertStringContainsString(
             'ForeignKey "fk_children_parent_id" on entity "' . DefinitionStub::ENTITY_NAME . '" has wrong OnDelete behaviour',
             $messages
+        );
+    }
+
+    public function testRestrictDeleteAcceptsNoActionAndRejectsCascade(): void
+    {
+        $definition = new DefinitionWithRestrictedAssociationStub();
+
+        $noActionTable = $this->createTable(DefinitionStub::ENTITY_NAME, ['id', 'parent_id']);
+        $noActionTable = $this->withForeignKey($noActionTable, 'fk_children_parent_id', ['parent_id'], DefinitionStub::ENTITY_NAME, ['id'], ReferentialAction::NO_ACTION);
+
+        $noActionViolations = $this->createValidatorWithSchema($definition, $noActionTable)->validate();
+        $noActionMessages = implode("\n", array_merge(...array_values($noActionViolations)));
+
+        static::assertStringNotContainsString(
+            'ForeignKey "fk_children_parent_id" on entity "' . DefinitionStub::ENTITY_NAME . '" has wrong OnDelete behaviour',
+            $noActionMessages
+        );
+
+        $cascadeTable = $this->createTable(DefinitionStub::ENTITY_NAME, ['id', 'parent_id']);
+        $cascadeTable = $this->withForeignKey($cascadeTable, 'fk_children_parent_id', ['parent_id'], DefinitionStub::ENTITY_NAME, ['id'], ReferentialAction::CASCADE);
+
+        $cascadeViolations = $this->createValidatorWithSchema($definition, $cascadeTable)->validate();
+        $cascadeMessages = implode("\n", array_merge(...array_values($cascadeViolations)));
+
+        static::assertStringContainsString(
+            'ForeignKey "fk_children_parent_id" on entity "' . DefinitionStub::ENTITY_NAME . '" has wrong OnDelete behaviour',
+            $cascadeMessages
         );
     }
 
@@ -1025,13 +1054,20 @@ class DefinitionValidatorTest extends TestCase
      * @param non-empty-string $referencedTable
      * @param non-empty-list<non-empty-string> $referencedColumns
      */
-    private function withForeignKey(Table $table, string $name, array $columns, string $referencedTable, array $referencedColumns): Table
-    {
+    private function withForeignKey(
+        Table $table,
+        string $name,
+        array $columns,
+        string $referencedTable,
+        array $referencedColumns,
+        ReferentialAction $onDeleteAction = ReferentialAction::NO_ACTION
+    ): Table {
         $foreignKey = ForeignKeyConstraint::editor()
             ->setUnquotedName($name)
             ->setUnquotedReferencingColumnNames(...$columns)
             ->setUnquotedReferencedTableName($referencedTable)
             ->setUnquotedReferencedColumnNames(...$referencedColumns)
+            ->setOnDeleteAction($onDeleteAction)
             ->create();
 
         return $table->edit()->addForeignKeyConstraint($foreignKey)->create();

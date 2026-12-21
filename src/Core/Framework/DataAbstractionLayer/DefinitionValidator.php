@@ -130,7 +130,7 @@ class DefinitionValidator
 
     private const DELETE_FLAG_TO_ACTION_MAPPING = [
         CascadeDelete::class => ['CASCADE'],
-        RestrictDelete::class => ['RESTRICT', null, false],
+        RestrictDelete::class => ['RESTRICT', 'NO ACTION'],
         SetNullOnDelete::class => ['SET NULL'],
     ];
 

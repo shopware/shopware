@@ -101,7 +101,7 @@ data() {
 },
 ```
 
-In a template the marker is a Twig comment directly above the element with the condition, inside its block.
+In a template the marker is a Twig comment `{# … #}` or an HTML comment `<!-- … -->` directly above the element with the condition, inside its block.
 A branch directly inside a member whose doc comment marks it `@deprecated` for the same major needs no marker of its own, because the major deletes the whole member.
 A member marked for another major does not mark the branch, so the branch needs its own marker.
 

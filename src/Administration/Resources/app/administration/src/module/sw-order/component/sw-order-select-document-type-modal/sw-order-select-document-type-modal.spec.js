@@ -102,6 +102,7 @@ async function createWrapper(props = defaultProps) {
 describe('src/module/sw-order/component/sw-order-select-document-type-modal', () => {
     beforeEach(() => {
         allowDeprecation('The component "sw-order-select-document-type-modal" is deprecated');
+        // eslint-disable-next-line sw-deprecation-rules/restrict-allow-deprecation -- the deprecated modal still renders the deprecated radio field until its template silences it
         allowDeprecation('The component "sw-radio-field" is deprecated');
     });
 

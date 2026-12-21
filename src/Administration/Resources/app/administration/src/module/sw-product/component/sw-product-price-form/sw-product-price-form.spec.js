@@ -122,6 +122,7 @@ describe('module/sw-product/component/sw-product-price-form', () => {
 
     beforeEach(() => {
         allowDeprecation('The component "sw-product-price-form" is deprecated');
+        // eslint-disable-next-line sw-deprecation-rules/restrict-allow-deprecation -- the deprecated form still passes the deprecated prop until its template silences it
         allowDeprecation('The prop "purchasePrices" of the component "sw-list-price-field" is deprecated');
     });
 

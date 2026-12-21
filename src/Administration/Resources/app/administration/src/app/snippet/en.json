@@ -1170,6 +1170,17 @@
       "recently_searched": "Recently searched",
       "flow_sequence": "Flow"
     },
+    "entity-change": {
+      "titleChanged": "Changed by {app}",
+      "titleChangedByAnApp": "Changed by an app",
+      "messageChanged": "{app} changed this {entityInSentence}. Reload to see the changes; your unsaved edits will be discarded. If you save instead, your edits overwrite these changes.",
+      "messageChangedByAnApp": "An app changed this {entityInSentence}. Reload to see the changes; your unsaved edits will be discarded. If you save instead, your edits overwrite these changes.",
+      "titleDeleted": "Deleted by {app}",
+      "titleDeletedByAnApp": "Deleted by an app",
+      "messageDeleted": "This {entityInSentence} was deleted by {app}.",
+      "messageDeletedByAnApp": "This {entityInSentence} was deleted by an app.",
+      "buttonReload": "Reload"
+    },
     "day-of-week": {
       "monday": "Monday",
       "tuesday": "Tuesday",

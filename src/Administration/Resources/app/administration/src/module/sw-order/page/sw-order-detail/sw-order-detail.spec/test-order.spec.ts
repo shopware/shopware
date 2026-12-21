@@ -127,7 +127,7 @@ describe('src/module/sw-order/page/sw-order-detail test order', () => {
      */
     it('should stamp a test order within the scrolling card view', async () => {
         const wrapper = await createWrapper(true);
-        const stamp = wrapper.find('.sw-card-view > .sw-order-detail__test-order-stamp');
+        const stamp = wrapper.find('.sw-card-view .sw-order-detail__content .sw-order-detail__test-order-stamp');
 
         expect(stamp.exists()).toBe(true);
         expect(stamp.attributes('aria-hidden')).toBe('true');

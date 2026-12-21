@@ -278,6 +278,44 @@ second\`);
             errors: [{ messageId: 'branch' }],
         },
         {
+            name: 'a decided short-circuit statement as the body of an if without braces leaves an empty block',
+            options,
+            code: "if (ready) !Shopware.Feature.isActive('V6_8_0_0') && loadOld();\nload();\n",
+            output: 'if (ready) {}\nload();\n',
+            errors: [{ messageId: 'branch' }],
+        },
+        {
+            name: 'a kept branch loses its own marker only, not the file header or another comment',
+            options,
+            code: `/**
+ * @sw-package framework
+ * @deprecated tag:v6.8.0 - The whole file goes.
+ */
+
+${marker}
+// Loads what the page shows.
+if (Shopware.Feature.isActive('V6_8_0_0')) {
+    load();
+}
+`,
+            output: `/**
+ * @sw-package framework
+ * @deprecated tag:v6.8.0 - The whole file goes.
+ */
+
+// Loads what the page shows.
+load();
+`,
+            errors: [{ messageId: 'branch' }],
+        },
+        {
+            name: 'a marker after the code of the line above goes without joining the lines',
+            options,
+            code: `start(); ${marker}\nconst label = Feature.isActive('V6_8_0_0') ? 'new' : 'old';\n`,
+            output: "start();\nconst label = 'new';\n",
+            errors: [{ messageId: 'branch' }],
+        },
+        {
             name: 'a branch inside a kept branch comes in the next pass',
             options,
             code: `function load() {

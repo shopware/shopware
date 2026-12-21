@@ -64,6 +64,20 @@ function startsLine(text, offset) {
 }
 
 /**
+ * Whether a blank line stands in `text` between `start` and `end`, which parts a comment from the code below it.
+ */
+function hasBlankLine(text, start, end) {
+    return /\n[ \t]*\r?\n/.test(text.slice(start, end));
+}
+
+/**
+ * Whether a comment belongs to the file rather than to the code below it, like the `@sw-package` header.
+ */
+function isFileComment(comment) {
+    return FILE_COMMENT.test(comment.value);
+}
+
+/**
  * Extends a removal of whole lines `[from, to)` by one blank line next to it, so the removal neither leaves two blank
  * lines in a row nor a blank line right after an opening or before a closing line.
  */
@@ -98,6 +112,25 @@ function removalRange(text, start, end) {
     }
 
     return [start, end + /^[ \t]*/.exec(text.slice(end))[0].length];
+}
+
+/**
+ * The fix that deletes the comment at `[start, end)` of `text` and nothing else: its lines when nothing else stands on
+ * them, or else the comment with the spaces between it and the code on its line, so no two lines join.
+ */
+function removeComment(text, start, end) {
+    const lineEnd = nextLineStart(text, end);
+    const endsLine = text.slice(end, lineEnd).trim() === '';
+
+    if (endsLine && startsLine(text, start)) {
+        return { range: [lineStart(text, start), lineEnd], text: '' };
+    }
+
+    if (endsLine) {
+        return { range: [text.slice(0, start).trimEnd().length, end], text: '' };
+    }
+
+    return { range: [start, end + /^[ \t]*/.exec(text.slice(end))[0].length], text: '' };
 }
 
 /**
@@ -145,9 +178,7 @@ function attachedCommentsStart(sourceCode, node) {
     let start = node.range[0];
 
     for (const comment of sourceCode.getCommentsBefore(node).reverse()) {
-        const between = text.slice(comment.range[1], start);
-
-        if (/\n[ \t]*\r?\n/.test(between) || !startsLine(text, comment.range[0]) || FILE_COMMENT.test(comment.value)) {
+        if (hasBlankLine(text, comment.range[1], start) || !startsLine(text, comment.range[0]) || isFileComment(comment)) {
             break;
         }
 
@@ -249,10 +280,9 @@ function keptText(sourceCode, kept, indent, statements = kept.body) {
  * The fix that replaces `statement` with what `kept` holds: unwrapped one level up, or with its braces when one of
  * its declarations would clash with the code around it. `null` for `kept`, or an empty block, removes `statement`
  * with its comments, or leaves `{}` where a statement has to stand, like the body of a loop without braces.
- * `replaceFrom` starts the replaced range earlier, like at a marker comment above `statement`.
  * `statements` limits a kept block to some of its statements, like without a trailing `return;`.
  */
-function replaceStatement(sourceCode, statement, kept, { replaceFrom = statement.range[0], statements } = {}) {
+function replaceStatement(sourceCode, statement, kept, { statements } = {}) {
     const { text } = sourceCode;
     const keptStatements = statements ?? (kept?.type === 'BlockStatement' ? kept.body : null);
     const list = statementListOf(statement);
@@ -263,9 +293,7 @@ function replaceStatement(sourceCode, statement, kept, { replaceFrom = statement
     }
 
     if (keepsNothing) {
-        const start = Math.min(replaceFrom, attachedCommentsStart(sourceCode, statement));
-
-        return { range: removalRange(text, start, statement.range[1]), text: '' };
+        return removeStatements(sourceCode, [statement]);
     }
 
     const indent = indentAt(text, statement.range[0]);
@@ -274,8 +302,9 @@ function replaceStatement(sourceCode, statement, kept, { replaceFrom = statement
         kept.type === 'BlockStatement' &&
         (!container || clashes(sourceCode, kept, statement, container, statement.range[1]));
     const replacement = keepsBraces ? sourceCode.getText(kept) : keptText(sourceCode, kept, indent, keptStatements);
-    const start = startsLine(text, replaceFrom) ? lineStart(text, replaceFrom) : replaceFrom;
-    const prefix = startsLine(text, replaceFrom) ? indent : '';
+    const ownsLine = startsLine(text, statement.range[0]);
+    const start = ownsLine ? lineStart(text, statement.range[0]) : statement.range[0];
+    const prefix = ownsLine ? indent : '';
 
     return { range: [start, statement.range[1]], text: `${prefix}${replacement}` };
 }
@@ -320,7 +349,10 @@ module.exports = {
     lineStart,
     indentAt,
     startsLine,
+    hasBlankLine,
+    isFileComment,
     removalRange,
+    removeComment,
     reindent,
     attachedCommentsStart,
     removeStatements,

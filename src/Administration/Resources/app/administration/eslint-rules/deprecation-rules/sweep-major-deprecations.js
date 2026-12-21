@@ -31,7 +31,10 @@ const {
     lineStart,
     indentAt,
     startsLine,
+    hasBlankLine,
+    isFileComment,
     removalRange,
+    removeComment,
     reindent,
     attachedCommentsStart,
     removeStatements,
@@ -313,34 +316,39 @@ module.exports = {
         }
 
         /**
-         * The marker comments of `version` directly above the anchor of a script branch. A member keeps its doc
-         * comment, which documents the member rather than the branch.
+         * The marker comments of `version` directly above `anchor`, up to a blank line or the file header. A member
+         * keeps its doc comment, which documents the member rather than the branch.
          */
         function scriptMarkersAbove(anchor) {
             if (DOCUMENTED_NODES.has(anchor.type)) {
                 return [];
             }
 
-            return sourceCode
-                .getCommentsBefore(anchor)
-                .filter((comment) => commentMarkerVersions(comment).includes(version));
+            const markers = [];
+            let start = anchor.range[0];
+
+            for (const comment of sourceCode.getCommentsBefore(anchor).reverse()) {
+                if (hasBlankLine(text, comment.range[1], start) || isFileComment(comment)) {
+                    break;
+                }
+
+                if (commentMarkerVersions(comment).includes(version)) {
+                    markers.push(comment);
+                }
+
+                start = comment.range[0];
+            }
+
+            return markers;
         }
 
         /**
-         * The fix that deletes the marker comments of a branch whose code stays, from the first one to `anchor`.
+         * `fixes` and the fixes that delete the marker comments at `markerRanges`, except those `fixes` remove already.
          */
-        function removeScriptMarkers(anchor) {
-            const [first] = scriptMarkersAbove(anchor);
+        function withoutMarkers(fixes, markerRanges) {
+            const left = markerRanges.filter((range) => !fixes.some((fix) => contains(fix.range, range)));
 
-            if (!first) {
-                return [];
-            }
-
-            if (!startsLine(text, first.range[0]) || !startsLine(text, anchor.range[0])) {
-                return [{ range: [first.range[0], anchor.range[0]], text: '' }];
-            }
-
-            return [{ range: [lineStart(text, first.range[0]), lineStart(text, anchor.range[0])], text: '' }];
+            return [...fixes, ...left.map(([start, end]) => removeComment(text, start, end))];
         }
 
         /**
@@ -353,8 +361,7 @@ module.exports = {
             const after = exits ? list.slice(list.indexOf(statement) + 1) : [];
             const dead = after.filter((other) => other.type !== 'FunctionDeclaration');
             const keepsHoisted = dead.length !== after.length;
-            const [marker] = scriptMarkersAbove(statement);
-            const options = { replaceFrom: marker?.range[0] ?? statement.range[0] };
+            const options = {};
             let keptSide = kept;
 
             if (exits && !keepsHoisted && isFunctionBody(statement.parent)) {
@@ -373,7 +380,7 @@ module.exports = {
 
             if (!keptSide && dead.length > 0) {
                 // As one removal, because two would tidy the same blank line and overlap.
-                const start = Math.min(options.replaceFrom, attachedCommentsStart(sourceCode, statement));
+                const start = attachedCommentsStart(sourceCode, statement);
 
                 return [{ range: removalRange(text, start, dead.at(-1).range[1]), text: '' }];
             }
@@ -385,31 +392,37 @@ module.exports = {
         }
 
         /**
-         * Plans the sweep of a script branch the major flag decides: an `if`, a ternary or a short-circuit statement.
+         * The fixes that keep the side of a script branch that runs in the major: of an `if`, a ternary or a
+         * short-circuit statement.
          */
-        function planScriptBranch(condition, value, data) {
+        function scriptBranchFixes(condition, value) {
             const { parent } = condition;
-            const report = { node: condition, messageId: 'branch', data };
 
             if (parent.type === 'IfStatement') {
-                plan(scriptPlans, report, ifFixes(parent, value ? parent.consequent : parent.alternate));
-
-                return;
+                return ifFixes(parent, value ? parent.consequent : parent.alternate);
             }
 
             if (parent.type === 'ConditionalExpression') {
                 const side = value ? parent.consequent : parent.alternate;
-                const replacement = { range: parent.range, text: ternarySideText(text, parent, side) };
-                const anchor = scriptMarkerAnchors(condition).find((node) => scriptMarkersAbove(node).length > 0);
-                const markers = anchor ? removeScriptMarkers(anchor) : [];
 
-                plan(scriptPlans, report, [replacement, ...markers]);
-
-                return;
+                return [{ range: parent.range, text: ternarySideText(text, parent, side) }];
             }
 
-            // A short-circuit statement the flag decides only evaluates the flag in the major.
-            plan(scriptPlans, report, [removeStatements(sourceCode, [parent])]);
+            // A short-circuit statement the flag decides does nothing in the major.
+            return [replaceStatement(sourceCode, parent, null)];
+        }
+
+        /**
+         * Plans the sweep of a script branch the major flag decides, with the marker comments above it.
+         */
+        function planScriptBranch(condition, value, data) {
+            const markers = [...new Set(scriptMarkerAnchors(condition).flatMap(scriptMarkersAbove))];
+            const fixes = withoutMarkers(
+                scriptBranchFixes(condition, value),
+                markers.map((comment) => comment.range),
+            );
+
+            plan(scriptPlans, { node: condition, messageId: 'branch', data }, fixes);
         }
 
         /**
@@ -419,7 +432,7 @@ module.exports = {
             let start = offset;
 
             for (const comment of templateCommentsAbove(text, offset).reverse()) {
-                if (/\n[ \t]*\r?\n/.test(text.slice(comment.end, start))) {
+                if (hasBlankLine(text, comment.end, start)) {
                     break;
                 }
 
@@ -439,23 +452,14 @@ module.exports = {
         }
 
         /**
-         * The fix that deletes the marker comments of `version` directly above an element that stays, from the first
-         * one to the element.
+         * The ranges of the marker comments of `version` directly above an element, up to a blank line.
          */
-        function removeTemplateMarkers(element) {
+        function templateMarkerRanges(element) {
             const start = attachedTemplateCommentsStart(element.range[0]);
-            const first = templateCommentsAbove(text, element.range[0]).find(
-                (comment) => comment.start >= start && comment.versions.includes(version),
-            );
 
-            if (!first) {
-                return [];
-            }
-
-            const from = startsLine(text, first.start) ? lineStart(text, first.start) : first.start;
-            const end = startsLine(text, element.range[0]) ? lineStart(text, element.range[0]) : element.range[0];
-
-            return [{ range: [from, end], text: '' }];
+            return templateCommentsAbove(text, element.range[0])
+                .filter((comment) => comment.start >= start && comment.versions.includes(version))
+                .map((comment) => [comment.start, comment.end]);
         }
 
         /**
@@ -507,7 +511,6 @@ module.exports = {
 
             if (value) {
                 return [
-                    ...removeTemplateMarkers(element),
                     keepElement(element, attribute),
                     ...[next, ...rest].filter(Boolean).map(removeElement),
                 ];
@@ -529,37 +532,40 @@ module.exports = {
         }
 
         /**
-         * Plans the sweep of a template branch the major flag decides: `v-if`, `v-show`, or a ternary in a binding.
+         * The fixes that keep the side of a template branch that runs in the major: of a `v-if`, a `v-show`, or a
+         * ternary in a binding.
          */
-        function planTemplateBranch(condition, value, data) {
-            const report = { node: condition, messageId: 'branch', data };
-
+        function templateBranchFixes(condition, value) {
             if (condition.parent.type === 'ConditionalExpression') {
                 const ternary = condition.parent;
                 const side = value ? ternary.consequent : ternary.alternate;
-                const replacement = { range: ternary.range, text: ternarySideText(text, ternary, side) };
-                const anchor = templateMarkerAnchor(condition);
-                const markers = anchor.type === 'VElement' ? removeTemplateMarkers(anchor) : [];
 
-                plan(templatePlans, report, [replacement, ...markers]);
-
-                return;
+                return [{ range: ternary.range, text: ternarySideText(text, ternary, side) }];
             }
 
             const attribute = condition.parent.parent;
             const element = attribute.parent.parent;
 
-            if (attribute.key.name.name === 'show') {
-                const fixes = value
-                    ? [...removeTemplateMarkers(element), removeAttribute(attribute)]
-                    : [removeElement(element)];
-
-                plan(templatePlans, report, fixes);
-
-                return;
+            if (attribute.key.name.name !== 'show') {
+                return vIfFixes(element, attribute, value);
             }
 
-            plan(templatePlans, report, vIfFixes(element, attribute, value));
+            if (value) {
+                return [removeAttribute(attribute)];
+            }
+
+            return [removeElement(element)];
+        }
+
+        /**
+         * Plans the sweep of a template branch the major flag decides, with the marker comments above its element.
+         */
+        function planTemplateBranch(condition, value, data) {
+            const fixes = templateBranchFixes(condition, value);
+            const anchor = templateMarkerAnchor(condition);
+            const markers = anchor.type === 'VElement' ? templateMarkerRanges(anchor) : [];
+
+            plan(templatePlans, { node: condition, messageId: 'branch', data }, withoutMarkers(fixes, markers));
         }
 
         /**

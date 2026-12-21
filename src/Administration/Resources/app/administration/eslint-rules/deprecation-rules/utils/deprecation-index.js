@@ -44,7 +44,7 @@ const path = require('path');
 const espree = require('espree');
 const tsParser = require('@typescript-eslint/parser');
 const { majorVersionOf, isAtOrBefore, removingMajors } = require('./flag-conditions');
-const { isFunction } = require('./script-markers');
+const { isFunction, computedOf } = require('./script-markers');
 
 /** The file whose folder holds a snapshot, which makes the folder above it an Administration root. */
 const SNAPSHOT_INDEX = path.join('public-api', 'index.json');
@@ -331,13 +331,9 @@ function memberOfFunction(fn) {
     }
 
     if (parent.type === 'Property' && parent.value === fn) {
-        const name = keyName(parent.key);
-        const computed = propertyHolding(parent.parent);
-        const isAccessor = (name === 'get' || name === 'set') && computed !== null;
+        const member = computedOf(parent);
 
-        return isAccessor
-            ? { name: keyName(computed.key), section: sectionOf(computed) }
-            : { name, section: sectionOf(parent) };
+        return { name: keyName(member.key), section: sectionOf(member) };
     }
 
     if (fn.type === 'FunctionDeclaration') {

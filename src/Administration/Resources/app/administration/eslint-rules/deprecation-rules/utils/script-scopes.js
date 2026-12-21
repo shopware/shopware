@@ -140,17 +140,6 @@ function awaitsBefore(sourceCode, fn, node) {
 }
 
 /**
- * The `@deprecated tag:` versions of the member that `fn` is, also for the accessor of a marked computed.
- */
-function memberVersionsOf(sourceCode, fn) {
-    const property = fn.parent;
-    const computed = property?.type === 'Property' && property.parent?.parent;
-    const isAccessor = ['get', 'set'].includes(property?.key?.name) && computed?.type === 'Property';
-
-    return isAccessor ? leadingMarkerVersions(sourceCode, computed) : functionMarkerVersions(sourceCode, fn);
-}
-
-/**
  * The `@deprecated tag:` versions of the file header, the doc comment with `@sw-package` at the top of the file,
  * which marks the whole file.
  */
@@ -190,7 +179,7 @@ function isScriptSilenced(sourceCode, node, version) {
             continue;
         }
 
-        if (silencedMajorOf(current) === version || memberVersionsOf(sourceCode, current).includes(version)) {
+        if (silencedMajorOf(current) === version || functionMarkerVersions(sourceCode, current).includes(version)) {
             return !awaitsBefore(sourceCode, current, node);
         }
 

@@ -92,24 +92,15 @@ function memberOf(fn) {
 }
 
 /**
- * The `@deprecated tag:` versions of the member that the function `fn` is, like a method marked
- * `@deprecated tag:v6.8.0`. Empty for a callback or another inline function.
- */
-function functionMarkerVersions(sourceCode, fn) {
-    const member = memberOf(fn);
-
-    return member ? leadingMarkerVersions(sourceCode, member) : [];
-}
-
-/**
  * The `@deprecated tag:` versions of the member whose function directly holds `node`, like a method marked
  * `@deprecated tag:v6.8.0`. Empty when `node` runs in a callback or another inline function, or at the top level.
  * The major deletes such a member as a whole, so it removes `node` with it.
  */
 function memberMarkerVersions(sourceCode, node) {
     const fn = enclosingFunction(node);
+    const member = fn ? memberOf(fn) : null;
 
-    return fn ? functionMarkerVersions(sourceCode, fn) : [];
+    return member ? leadingMarkerVersions(sourceCode, member) : [];
 }
 
 /**
@@ -132,6 +123,16 @@ function computedOf(member) {
 }
 
 /**
+ * The `@deprecated tag:` versions of the member that the function `fn` is, like a method marked
+ * `@deprecated tag:v6.8.0`, with a computed's `get` and `set` read as the computed. Empty for a callback.
+ */
+function functionMarkerVersions(sourceCode, fn) {
+    const member = memberOf(fn);
+
+    return member ? leadingMarkerVersions(sourceCode, computedOf(member)) : [];
+}
+
+/**
  * The `@deprecated tag:` versions of every member around `node`, innermost first: the member whose function holds
  * it, and the members around the callbacks that hold it, with a computed's `get` and `set` read as the computed.
  * The major deletes such a member as a whole, with every callback inside it, so it removes `node` with it.
@@ -140,11 +141,7 @@ function enclosingMemberMarkerVersions(sourceCode, node) {
     const versions = [];
 
     for (let fn = enclosingFunction(node); fn; fn = enclosingFunction(fn)) {
-        const member = memberOf(fn);
-
-        if (member) {
-            versions.push(...leadingMarkerVersions(sourceCode, computedOf(member)));
-        }
+        versions.push(...functionMarkerVersions(sourceCode, fn));
     }
 
     return versions;
@@ -197,6 +194,7 @@ module.exports = {
     isFunction,
     deprecatedVersions,
     leadingMarkerVersions,
+    computedOf,
     functionMarkerVersions,
     memberMarkerVersions,
     enclosingMemberMarkerVersions,

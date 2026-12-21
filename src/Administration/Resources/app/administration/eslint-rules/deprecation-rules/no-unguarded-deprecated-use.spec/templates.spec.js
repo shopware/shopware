@@ -281,6 +281,11 @@ describe('no-unguarded-deprecated-use in templates', () => {
                 errors: [{ messageId: 'unsilenced' }],
             },
             {
+                name: 'a guarded read in the v-if of an element inside the old branch',
+                ...template(`${oldBranch}\n<p v-if="oldTotal" />\n</template>`),
+                errors: [{ messageId: 'unsilenced' }],
+            },
+            {
                 name: 'a guarded computed read in the old branch, which only a wrapper silences',
                 ...template(`${oldBranch}\n<p>{{ oldTotal }}</p>\n</template>`),
                 errors: [

@@ -1240,6 +1240,26 @@
         "name": "Kategorieseite - volle Breite",
         "description": "Kategorieseite in voller Breite mit Produktliste und Filtern."
       },
+      "cms-block-gallery-buybox": {
+        "name": "Galerie & Buybox",
+        "description": "Die Bildergalerie des Produkts neben seiner Buybox, auf kleineren Bildschirmen untereinander."
+      },
+      "cms-block-image-simple-grid": {
+        "name": "Bilderraster",
+        "description": "Zwei übereinanderliegende Bilder neben einem hohen Bild, auf kleinen Bildschirmen untereinander."
+      },
+      "cms-block-image-text-gallery": {
+        "name": "Bild & Text als Karten",
+        "description": "Drei umrahmte Karten mit je einem Bild über einem zentrierten Text, auf kleinen Bildschirmen untereinander."
+      },
+      "cms-block-image-text-row": {
+        "name": "Bild & Text in einer Reihe",
+        "description": "Drei Spalten mit je einem Bild über einem Text, auf kleinen Bildschirmen untereinander."
+      },
+      "cms-block-text-teaser-section": {
+        "name": "Text-Teaser-Abschnitt",
+        "description": "Eine kurze Teaser-Überschrift neben einem längeren Text, auf kleinen Bildschirmen untereinander."
+      },
       "image-slider": {
         "name": "Bild-Slider",
         "description": "Eine Mediengalerie als Bild-Slider ohne Vorschaubilder, Lupe oder Vollbildansicht."

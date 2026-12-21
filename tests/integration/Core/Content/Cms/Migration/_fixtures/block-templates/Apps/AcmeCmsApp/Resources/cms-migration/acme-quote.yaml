@@ -1,0 +1,5 @@
+# A quote element of the app, migrated into a text.
+layout:
+  - component: Sw:Content:Text
+    properties:
+      text: { config: quote }

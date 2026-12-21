@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="128" viewBox="0 0 200 128" fill="none">
+  <defs>
+    <linearGradient id="paper" x1="30" y1="18" x2="160" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" />
+      <stop offset="1" stop-color="#f3f8ff" />
+    </linearGradient>
+    <linearGradient id="wash" x1="40" y1="30" x2="160" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#eaf5ff" />
+      <stop offset="1" stop-color="#d3eaff" />
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#62b8ff" />
+      <stop offset="1" stop-color="#1895ff" />
+    </linearGradient>
+    <filter id="frame-shadow" x="0" y="0" width="200" height="128" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#24436b" flood-opacity="0.14" />
+    </filter>
+  </defs>
+  <g stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="16" y="14" width="168" height="100" rx="8" fill="url(#paper)" stroke="#9eb3ce" filter="url(#frame-shadow)" />
+    <g>
+      <rect x="30" y="28" width="42" height="72" rx="4" fill="white" stroke="#adc8e7" />
+      <rect x="35" y="33" width="32" height="28" rx="4" fill="url(#wash)" stroke="#1895ff" />
+      <circle cx="59.32" cy="40.56" r="3.36" fill="#54afff" stroke="none" />
+      <path d="M36 60l9.6 -13.72 8 7.84 5.12 -5.32 7.28 11.2Z" fill="url(#blue)" stroke="none" />
+      <path d="M40 71h22" fill="none" stroke="#17265c" stroke-width="4" />
+      <path d="M36 82h30" fill="none" stroke="#a7b8cf" stroke-width="3" />
+      <path d="M39 91h24" fill="none" stroke="#c4d5e8" stroke-width="3" />
+      <rect x="78" y="28" width="42" height="72" rx="4" fill="white" stroke="#adc8e7" />
+      <rect x="83" y="33" width="32" height="28" rx="4" fill="url(#wash)" stroke="#1895ff" />
+      <circle cx="107.32" cy="40.56" r="3.36" fill="#54afff" stroke="none" />
+      <path d="M84 60l9.6 -13.72 8 7.84 5.12 -5.32 7.28 11.2Z" fill="url(#blue)" stroke="none" />
+      <path d="M88 71h22" fill="none" stroke="#17265c" stroke-width="4" />
+      <path d="M84 82h30" fill="none" stroke="#a7b8cf" stroke-width="3" />
+      <path d="M87 91h24" fill="none" stroke="#c4d5e8" stroke-width="3" />
+      <rect x="126" y="28" width="42" height="72" rx="4" fill="white" stroke="#adc8e7" />
+      <rect x="131" y="33" width="32" height="28" rx="4" fill="url(#wash)" stroke="#1895ff" />
+      <circle cx="155.32" cy="40.56" r="3.36" fill="#54afff" stroke="none" />
+      <path d="M132 60l9.6 -13.72 8 7.84 5.12 -5.32 7.28 11.2Z" fill="url(#blue)" stroke="none" />
+      <path d="M136 71h22" fill="none" stroke="#17265c" stroke-width="4" />
+      <path d="M132 82h30" fill="none" stroke="#a7b8cf" stroke-width="3" />
+      <path d="M135 91h24" fill="none" stroke="#c4d5e8" stroke-width="3" />
+    </g>
+  </g>
+</svg>

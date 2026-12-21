@@ -43,4 +43,13 @@ class CmsExceptionTest extends TestCase
         static::assertSame('The source of the provided field config "my-config" is invalid. It should be from type string.', $exception->getMessage());
         static::assertSame(['name' => 'my-config'], $exception->getParameters());
     }
+
+    public function testMigrationElementNotMapped(): void
+    {
+        $exception = CmsException::migrationElementNotMapped('acme-teaser');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(CmsException::MIGRATION_ELEMENT_NOT_MAPPED, $exception->getErrorCode());
+        static::assertStringContainsString('"acme-teaser"', $exception->getMessage());
+    }
 }

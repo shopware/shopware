@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\App;
 
+use Shopware\Core\Content\Cms\Migration\App\AppCmsMigrationMappingCollection;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleEntity;
 use Shopware\Core\Framework\App\Aggregate\ActionButton\ActionButtonCollection;
 use Shopware\Core\Framework\App\Aggregate\AppContentSystemBindingSpecification\AppContentSystemBindingSpecificationCollection;
@@ -143,6 +144,8 @@ class AppEntity extends Entity
      * @internal
      */
     protected ?AppCmsBlockCollection $cmsBlocks = null;
+
+    protected ?AppCmsMigrationMappingCollection $cmsMigrationMappings = null;
 
     protected ?AppFlowActionCollection $flowActions = null;
 
@@ -610,6 +613,16 @@ class AppEntity extends Entity
     public function setCmsBlocks(AppCmsBlockCollection $cmsBlocks): void
     {
         $this->cmsBlocks = $cmsBlocks;
+    }
+
+    public function getCmsMigrationMappings(): ?AppCmsMigrationMappingCollection
+    {
+        return $this->cmsMigrationMappings;
+    }
+
+    public function setCmsMigrationMappings(AppCmsMigrationMappingCollection $cmsMigrationMappings): void
+    {
+        $this->cmsMigrationMappings = $cmsMigrationMappings;
     }
 
     public function getFlowActions(): ?AppFlowActionCollection

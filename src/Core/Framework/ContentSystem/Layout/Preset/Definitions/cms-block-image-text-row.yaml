@@ -1,0 +1,46 @@
+name: "Image & text row"
+nameSnippet: "sw-experience-studio.presets.cms-block-image-text-row.name"
+description: "Three columns, each an image above a text, stacked on small screens."
+descriptionSnippet: "sw-experience-studio.presets.cms-block-image-text-row.description"
+icon: "regular-image-text"
+illustration: "preset-cms-block-image-text-row"
+category: "content"
+layout:
+  - component: Sw:Grid:Container
+    properties:
+      gridLayout:
+        lg:
+          columns: [{ type: auto }, { type: auto }, { type: auto }]
+          areas: [[a1, a2, a3]]
+        sm:
+          columns: [{ type: auto }]
+          areas: [[a1]]
+    slots:
+      content:
+        - component: Sw:Grid:Container
+          properties:
+            alignContent: start
+          slots:
+            content:
+              - component: Sw:Media:Image
+              - component: Sw:Content:Text
+                properties:
+                  text: "<p>Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.</p>"
+        - component: Sw:Grid:Container
+          properties:
+            alignContent: start
+          slots:
+            content:
+              - component: Sw:Media:Image
+              - component: Sw:Content:Text
+                properties:
+                  text: "<p>Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.</p>"
+        - component: Sw:Grid:Container
+          properties:
+            alignContent: start
+          slots:
+            content:
+              - component: Sw:Media:Image
+              - component: Sw:Content:Text
+                properties:
+                  text: "<p>Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.</p>"

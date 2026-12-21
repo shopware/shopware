@@ -5381,7 +5381,8 @@
             "extends": null,
             "blocks": [
                 "sw_experience_studio_create_wizard",
-                "sw_experience_studio_create_wizard_additional_fields"
+                "sw_experience_studio_create_wizard_additional_fields",
+                "sw_experience_studio_create_wizard_content"
             ]
         },
         "sw-experience-studio-detail": {
@@ -19948,6 +19949,9 @@
         "sw-entity-advanced-selection-modal-content__before": [
             "sw-entity-advanced-selection-modal"
         ],
+        "sw-experience-studio-create-wizard": [
+            "sw-experience-studio-create-wizard"
+        ],
         "sw-experience-studio-element-settings": [
             "sw-experience-studio-element-settings"
         ],
@@ -29427,6 +29431,27 @@
         "sw-cms.elements.youtubeVideo.label": [
             "sw-cms"
         ],
+        "sw-cms.extension.sw-experience-studio-create-wizard.blankTab": [
+            "sw-cms"
+        ],
+        "sw-cms.extension.sw-experience-studio-create-wizard.cmsPageLabel": [
+            "sw-cms"
+        ],
+        "sw-cms.extension.sw-experience-studio-create-wizard.cmsPagePlaceholder": [
+            "sw-cms"
+        ],
+        "sw-cms.extension.sw-experience-studio-create-wizard.migrationDescription": [
+            "sw-cms"
+        ],
+        "sw-cms.extension.sw-experience-studio-create-wizard.migrationElementNotMapped": [
+            "sw-cms"
+        ],
+        "sw-cms.extension.sw-experience-studio-create-wizard.migrationError": [
+            "sw-cms"
+        ],
+        "sw-cms.extension.sw-experience-studio-create-wizard.migrationTab": [
+            "sw-cms"
+        ],
         "sw-cms.general.createNewLayout": [
             "sw-cms"
         ],
@@ -32947,6 +32972,36 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.presets.category-page.name": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-gallery-buybox.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-gallery-buybox.name": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-image-simple-grid.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-image-simple-grid.name": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-image-text-gallery.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-image-text-gallery.name": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-image-text-row.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-image-text-row.name": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-text-teaser-section.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.presets.cms-block-text-teaser-section.name": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.presets.image-slider.description": [

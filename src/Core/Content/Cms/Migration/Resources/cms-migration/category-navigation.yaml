@@ -1,0 +1,4 @@
+layout:
+  - component: Sw:Navigation:Tree
+    properties:
+      displayType: collapse

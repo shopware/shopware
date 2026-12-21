@@ -110,12 +110,13 @@ class DeleteThemeFilesTaskHandlerTest extends TestCase
     public function testUnusedDirectoryIsKeptWithinGracePeriod(): void
     {
         $this->filesystem->write('theme/oldPrefix/css/all.css', 'css');
-        $this->filesystem->write('theme/oldPrefix/.retired', (string) $this->timestamp('-23 hours'));
+        $retiredAt = (string) $this->timestamp('-23 hours');
+        $this->filesystem->write('theme/oldPrefix/.retired', $retiredAt);
 
         $this->handler->run();
 
         static::assertTrue($this->filesystem->fileExists('theme/oldPrefix/css/all.css'));
-        static::assertSame((string) $this->timestamp('-23 hours'), $this->filesystem->read('theme/oldPrefix/.retired'));
+        static::assertSame($retiredAt, $this->filesystem->read('theme/oldPrefix/.retired'));
     }
 
     public function testUnusedDirectoryIsDeletedAfterGracePeriod(): void

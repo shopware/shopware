@@ -80,6 +80,11 @@ export const TEMPLATE_CODEMOD_FIXTURE: Record<string, string[]> = {
         '        :label="$t(\'acme-product.basicForm.labelShortDescription\')"',
         '        sanitize-input',
         '    />',
+        '',
+        '    <sw-text-editor',
+        '        v-model:value="product.customFields.acme_teaser"',
+        '        :allow-inline-data-mapping="true"',
+        '    />',
         '{% endblock %}',
     ],
     // removed-form-components: sw-select-number-field

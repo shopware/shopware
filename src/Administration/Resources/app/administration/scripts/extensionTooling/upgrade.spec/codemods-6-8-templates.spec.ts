@@ -62,9 +62,15 @@ const CASES: TemplateCodemodCase[] = [
     },
     {
         id: 'sw-text-editor',
-        behaviour: 'marks sw-text-editor',
-        writes: {},
-        manual: ['extension/sw-product-basic-form/sw-product-basic-form.html.twig:5'],
+        behaviour: 'converts sw-text-editor and marks a tag it can not convert',
+        writes: {
+            'extension/sw-product-basic-form/sw-product-basic-form.html.twig': [
+                '<mt-text-editor',
+                'v-model="product.customFields.acme_short_description"',
+                'mt-text-editor has no replacement for sanitize-input',
+            ],
+        },
+        manual: ['extension/sw-product-basic-form/sw-product-basic-form.html.twig:11'],
     },
     {
         id: 'removed-form-components',
@@ -183,7 +189,7 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
             'mt-components-6.8': { changes: 3, files: 1 },
             'mt-loader': { changes: 2, files: 2 },
             'mt-tabs': { changes: 3, files: 2 },
-            'sw-text-editor': { changes: 1, files: 1 },
+            'sw-text-editor': { changes: 3, files: 1 },
             'removed-form-components': { changes: 6, files: 5 },
             'order-state-select-props': { changes: 2, files: 1 },
             'sw-popover': { changes: 2, files: 1 },

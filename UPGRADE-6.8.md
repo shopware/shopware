@@ -2703,6 +2703,9 @@ The toolbar sub-components have no tag replacement.
 Configure the toolbar of `mt-text-editor` with `custom-buttons`, `excluded-buttons` and the `#button_<name>` slots instead.
 `mt-text-editor` supports tables itself and edits links with `sw-text-editor-toolbar-button-link` in its `#button_link` slot.
 
+`bin/console administration:upgrade-extensions -- --only=YourPlugin --target=6.8 --write` rewrites a `sw-text-editor` tag when each of its attributes is in the table above and removes the props without replacement.
+It marks every other tag, the toolbar sub-components and overrides of them with a `TODO Codemod(6.8, sw-text-editor)` comment.
+
 ## Removed form components `sw-select-number-field`, `sw-entity-many-to-many-select` and `sw-help-sidebar`
 
 The deprecated Administration components `sw-select-number-field`, `sw-entity-many-to-many-select` and `sw-help-sidebar` have been removed.

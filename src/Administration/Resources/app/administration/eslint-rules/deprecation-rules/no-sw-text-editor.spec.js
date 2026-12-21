@@ -9,9 +9,44 @@ const components = require('./no-sw-text-editor.data');
 const EDITOR = components['sw-text-editor'];
 const TOOLBAR = components['sw-text-editor-toolbar'];
 const LINK_MENU = components['sw-text-editor-link-menu'];
+const CONVERTED = 'sw-text-editor is removed. Use mt-text-editor instead.';
 
 const scriptTodo = (message) => `// TODO Codemod(6.8, sw-text-editor): ${message}`;
 const twigTodo = (message) => `{# TODO Codemod(6.8, sw-text-editor): ${message} #}`;
+const manual = (reason) => `${EDITOR} Not converted automatically because of ${reason}.`;
+const droppedNote = (names) => `Converted from sw-text-editor. mt-text-editor has no replacement for ${names}, so the codemod removed them.`;
+const template = (...lines) => ['<template>', ...lines, '</template>'].join('\n');
+
+/**
+ * Tags the rule keeps, as `[reason, tag]`: an attribute, listener, directive or content that may rely on what only
+ * `sw-text-editor` or an override of it does.
+ */
+const UNCONVERTIBLE = [
+    [
+        'allow-inline-data-mapping, which becomes a custom button the component script has to provide',
+        '<sw-text-editor v-model:value="element.config.content.value" :allow-inline-data-mapping="true" />',
+    ],
+    ['button-config, which becomes custom-buttons with CustomButton objects', '<sw-text-editor v-model:value="text" :button-config="buttons" />'],
+    ['v-model without :value, which sw-text-editor does not read', '<sw-text-editor v-model="text" />'],
+    ['the modifiers of v-model:value.trim', '<sw-text-editor v-model:value.trim="text" />'],
+    ['v-model:content', '<sw-text-editor v-model:content="text" />'],
+    ['the @blur listener', '<sw-text-editor v-model:value="text" @blur="save" />'],
+    ['the @input listener', '<sw-text-editor :value="text" @input="onInput" />'],
+    ['the @update:Value listener', '<sw-text-editor :value="text" @update:Value="onInput" />'],
+    ['the v-on listener', '<sw-text-editor :value="text" v-on="listeners" />'],
+    ['v-bind without an argument', '<sw-text-editor v-bind="editorProps" />'],
+    ['a dynamic attribute name', '<sw-text-editor :[prop]="text" />'],
+    ['the modifiers of :value.prop', '<sw-text-editor :value.prop="text" />'],
+    ['the :Value attribute', '<sw-text-editor :Value="text" />'],
+    ['the ref attribute', '<sw-text-editor ref="editor" v-model:value="text" />'],
+    ['the :custom-buttons attribute', '<sw-text-editor v-model:value="text" :custom-buttons="buttons" />'],
+    ['the :help-text attribute', '<sw-text-editor v-model:value="text" :help-text="helpText" />'],
+    ['the required attribute', '<sw-text-editor v-model:value="text" required />'],
+    ['the v-tooltip directive', '<sw-text-editor v-model:value="text" v-tooltip="tooltip" />'],
+    ['more than one value binding', '<sw-text-editor v-model:value="text" :value="fallback" />'],
+    ['content inside the tag, like the label slot', '<sw-text-editor v-model:value="text"><template #label>Text</template></sw-text-editor>'],
+    ['Twig syntax in the tag', '<sw-text-editor v-model:value="text" {% if editable %}disabled{% endif %} />'],
+];
 
 new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } }).run('no-sw-text-editor (script)', rule, {
     valid: [
@@ -46,26 +81,90 @@ new RuleTester({ languageOptions: { parser: require('vue-eslint-parser'), ecmaVe
     ],
     invalid: [
         {
-            name: 'marks the tags in Twig templates',
+            name: 'converts v-model:value and keeps the props both components share',
             filename: 'test.html.twig',
-            code: [
-                '<template>',
-                '    <sw-text-editor v-model:value="item.text" sanitize-input />',
-                '    <sw-text-editor-toolbar :editor="editor" />',
-                '</template>',
-            ].join('\n'),
-            output: [
-                '<template>',
-                `    ${twigTodo(EDITOR)}`,
-                '    <sw-text-editor v-model:value="item.text" sanitize-input />',
-                `    ${twigTodo(TOOLBAR)}`,
-                '    <sw-text-editor-toolbar :editor="editor" />',
-                '</template>',
-            ].join('\n'),
-            errors: [{ message: EDITOR }, { message: TOOLBAR }],
+            code: template(
+                '    <sw-text-editor',
+                '        v-if="showDescription"',
+                '        v-model:value="product.description"',
+                '        class="acme-description"',
+                '        :label="$t(\'acme.description\')"',
+                '        :placeholder="placeholder"',
+                '        :disabled="!acl.can(\'product.editor\')"',
+                '        :error="productDescriptionError"',
+                '        :isInlineEdit="true"',
+                '        data-testid="acme-description"',
+                '    />',
+            ),
+            output: template(
+                '    <mt-text-editor',
+                '        v-if="showDescription"',
+                '        v-model="product.description"',
+                '        class="acme-description"',
+                '        :label="$t(\'acme.description\')"',
+                '        :placeholder="placeholder"',
+                '        :disabled="!acl.can(\'product.editor\')"',
+                '        :error="productDescriptionError"',
+                '        :isInlineEdit="true"',
+                '        data-testid="acme-description"',
+                '    />',
+            ),
+            errors: [{ message: CONVERTED }],
         },
         {
-            name: 'marks the tags and the script of .vue files',
+            name: 'converts :value, value and @update:value, also with an end tag and in PascalCase',
+            filename: 'test.vue',
+            code: template(
+                '    <SwTextEditor :value="text" @update:value="onChange"></SwTextEditor>',
+                '    <sw-text-editor value="<p>Hello</p>" disabled />',
+            ),
+            output: template(
+                '    <mt-text-editor :model-value="text" @update:model-value="onChange"></mt-text-editor>',
+                '    <mt-text-editor model-value="<p>Hello</p>" disabled />',
+            ),
+            errors: [{ message: CONVERTED }, { message: CONVERTED }],
+        },
+        {
+            name: 'removes the props without replacement and names them in a TODO',
+            filename: 'test.html.twig',
+            code: template(
+                '    <sw-text-editor',
+                '        v-model:value="item.text"',
+                '        sanitize-input',
+                '        :vertical-align="verticalAlign"',
+                '    />',
+            ),
+            output: template(
+                `    ${twigTodo(droppedNote('sanitize-input, vertical-align'))}`,
+                '    <mt-text-editor',
+                '        v-model="item.text"',
+                '    />',
+            ),
+            errors: [{ message: CONVERTED }, { message: droppedNote('sanitize-input, vertical-align') }],
+        },
+        ...UNCONVERTIBLE.map(([reason, tag]) => ({
+            name: `keeps the tag with a TODO because of ${reason}`,
+            filename: 'test.html.twig',
+            code: template(`    ${tag}`),
+            output: template(`    ${twigTodo(manual(reason))}`, `    ${tag}`),
+            errors: [{ message: manual(reason) }],
+        })),
+        {
+            name: 'reports a marked tag again without writing a second TODO',
+            filename: 'test.html.twig',
+            code: template(`    ${twigTodo(manual('the @blur listener'))}`, '    <sw-text-editor v-model:value="text" @blur="save" />'),
+            output: null,
+            errors: [{ message: manual('the @blur listener') }],
+        },
+        {
+            name: 'marks the sub-component tags',
+            filename: 'test.html.twig',
+            code: template('    <sw-text-editor-toolbar :editor="editor" />'),
+            output: template(`    ${twigTodo(TOOLBAR)}`, '    <sw-text-editor-toolbar :editor="editor" />'),
+            errors: [{ message: TOOLBAR }],
+        },
+        {
+            name: 'converts the tag and marks the script of .vue files',
             filename: 'test.vue',
             code: [
                 '<template>',
@@ -77,15 +176,14 @@ new RuleTester({ languageOptions: { parser: require('vue-eslint-parser'), ecmaVe
             ].join('\n'),
             output: [
                 '<template>',
-                `    <!-- TODO Codemod(6.8, sw-text-editor): ${EDITOR} -->`,
-                '    <SwTextEditor v-model:value="text" />',
+                '    <mt-text-editor v-model="text" />',
                 '</template>',
                 '<script>',
                 scriptTodo(EDITOR),
                 "Component.extend('acme-editor', 'sw-text-editor', {});",
                 '</script>',
             ].join('\n'),
-            errors: [{ message: EDITOR }, { message: EDITOR }],
+            errors: [{ message: CONVERTED }, { message: EDITOR }],
         },
     ],
 });

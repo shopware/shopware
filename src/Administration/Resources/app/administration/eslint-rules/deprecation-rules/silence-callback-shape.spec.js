@@ -32,7 +32,7 @@ ruleTester.run('silence-callback-shape', rule, {
         },
         {
             name: 'a function expression as callback',
-            code: "Shopware.Feature.silence('V6_8_0_0', function () { this.oldMethod(); });",
+            code: "Shopware.Feature.silence('V6_8_0_0', function () { oldFunction(); });",
         },
         {
             name: 'a silence() of something other than Feature',

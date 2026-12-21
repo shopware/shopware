@@ -132,7 +132,7 @@ const checkDeprecationUsages = (path: string, base: Baseline, head: Baseline): s
 
     return added.map(
         (usage) =>
-            `${path}: new usage ${usage}. The baseline only shrinks: guard the use and silence it instead, see ${DEPRECATION_BASELINE_DOC}.`,
+            `${path}: new usage ${usage}. The baseline only shrinks, and a reworded message or renamed usage site is a new usage: guard the use and silence it instead, see ${DEPRECATION_BASELINE_DOC}.`,
     );
 };
 

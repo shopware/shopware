@@ -496,6 +496,34 @@ class ProductControllerTest extends TestCase
         static::assertArrayNotHasKey('shippingDetails', $productJsonLd['offers']);
     }
 
+    public function testProductJsonLdNamesTheAuthorOfAReviewWithoutExternalUser(): void
+    {
+        Feature::skipTestIfInActive('JSON_LD_DATA', $this);
+
+        $productId = $this->createProductWithAnonymousReview();
+        $response = $this->request('GET', '/my-product/' . $productId, []);
+        $this->checkStatusCode($response);
+
+        $productJsonLd = $this->extractProductJsonLd(new Crawler((string) $response->getContent()));
+
+        static::assertSame('Anonymous', $productJsonLd['review'][0]['author']['name']);
+    }
+
+    public function testProductPageMicrodataNamesTheAuthorOfAReviewWithoutExternalUser(): void
+    {
+        Feature::skipTestIfActive('JSON_LD_DATA', $this);
+
+        $productId = $this->createProductWithAnonymousReview();
+        $response = $this->request('GET', '/my-product/' . $productId, []);
+        $this->checkStatusCode($response);
+
+        $authorName = (new Crawler((string) $response->getContent()))
+            ->filter('[itemprop="review"] [itemprop="author"] meta[itemprop="name"]');
+
+        static::assertCount(1, $authorName);
+        static::assertSame('Anonymous', $authorName->attr('content'));
+    }
+
     public function testProductPageDepthMicrodataUsesDepthItemProp(): void
     {
         Feature::skipTestIfActive('JSON_LD_DATA', $this);
@@ -772,6 +800,18 @@ class ProductControllerTest extends TestCase
         static::fail('Product JSON-LD was not found.');
     }
 
+    private function createProductWithAnonymousReview(): string
+    {
+        $productId = $this->createProduct();
+
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE product_review SET external_user = NULL WHERE product_id = :productId',
+            ['productId' => Uuid::fromHexToBytes($productId)],
+        );
+
+        return $productId;
+    }
+
     /**
      * @param array<string, mixed> $overrides
      */
@@ -791,7 +831,7 @@ class ProductControllerTest extends TestCase
             'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 9, 'linked' => false]],
             'tax' => ['id' => Uuid::randomHex(), 'name' => 'test', 'taxRate' => 19],
             'manufacturer' => ['name' => 'test'],
-            'visibilities' => array_map(static fn ($id) => ['salesChannelId' => $id, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL], $ids),
+            'visibilities' => array_map(static fn ($id): array => ['salesChannelId' => $id, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL], $ids),
             'productReviews' => [
                 [
                     'id' => Uuid::randomHex(),

@@ -33,7 +33,7 @@ class MeasurementUnitProvider extends AbstractMeasurementUnitProvider implements
     {
         $units = $this->getUnits();
 
-        $availableUnits = $units->map(static function (MeasurementDisplayUnitEntity $unit) {
+        $availableUnits = $units->map(static function (MeasurementDisplayUnitEntity $unit): string {
             return $unit->shortName;
         });
 

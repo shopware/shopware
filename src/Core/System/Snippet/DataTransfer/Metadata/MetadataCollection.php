@@ -42,7 +42,7 @@ class MetadataCollection extends Collection
 
     public function jsonSerialize(): array
     {
-        return $this->map(static function (MetadataEntry $entry) {
+        return $this->map(static function (MetadataEntry $entry): array {
             $serialized = $entry->jsonSerialize();
             unset($serialized['isUpdateRequired']);
 

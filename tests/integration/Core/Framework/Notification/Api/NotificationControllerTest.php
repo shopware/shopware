@@ -7,9 +7,13 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Notification\NotificationCollection;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Tests\Integration\Core\Framework\App\GuzzleTestClientBehaviour;
 use Symfony\Component\HttpFoundation\Response;
@@ -69,12 +73,17 @@ class NotificationControllerTest extends TestCase
         $json = \json_encode($data, \JSON_THROW_ON_ERROR);
         static::assertNotFalse($json);
 
+        // An updated shop already has notifications, a migration adds one for example
+        $existingIds = $this->notificationRepository->searchIds(new Criteria(), $this->context)->getIds();
+        $criteria = new Criteria();
+        if ($existingIds !== []) {
+            $criteria->addFilter(new NotFilter(MultiFilter::CONNECTION_AND, [new EqualsAnyFilter('id', $existingIds)]));
+        }
+
         $client->request('POST', $url, [], [], [], $json);
 
         if (!$isSuccess) {
             static::assertSame(Response::HTTP_BAD_REQUEST, $client->getResponse()->getStatusCode());
-
-            $criteria = (new Criteria())->setLimit(1);
 
             $notifications = $this->notificationRepository->search($criteria, $this->context)->getEntities();
             static::assertCount(0, $notifications);
@@ -83,8 +92,6 @@ class NotificationControllerTest extends TestCase
         }
 
         static::assertSame(200, $this->getBrowser()->getResponse()->getStatusCode());
-
-        $criteria = (new Criteria())->setLimit(1);
 
         $notifications = $this->notificationRepository->search($criteria, $this->context)->getEntities();
         static::assertCount(1, $notifications);
@@ -123,7 +130,9 @@ class NotificationControllerTest extends TestCase
         ?array $userPrivileges,
         int $resultQuantity
     ): void {
+        $id = Uuid::randomHex();
         $data = [
+            'id' => $id,
             'status' => 'success',
             'message' => 'This is a successful message',
             'adminOnly' => $adminOnly,
@@ -142,16 +151,20 @@ class NotificationControllerTest extends TestCase
 
         $content = \json_decode($this->getBrowser()->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
 
+        // An updated shop already has notifications, a migration adds one for example
+        $notifications = array_column($content['notifications'], null, 'id');
+
         if ($resultQuantity === 0) {
-            static::assertCount(0, $content['notifications']);
+            static::assertArrayNotHasKey($id, $notifications);
 
             return;
         }
 
-        static::assertSame($data['status'], $content['notifications'][0]['status']);
-        static::assertSame($data['message'], $content['notifications'][0]['message']);
-        static::assertSame($data['adminOnly'], $content['notifications'][0]['adminOnly']);
-        static::assertSame($data['requiredPrivileges'], $content['notifications'][0]['requiredPrivileges']);
+        static::assertArrayHasKey($id, $notifications);
+        static::assertSame($data['status'], $notifications[$id]['status']);
+        static::assertSame($data['message'], $notifications[$id]['message']);
+        static::assertSame($data['adminOnly'], $notifications[$id]['adminOnly']);
+        static::assertSame($data['requiredPrivileges'], $notifications[$id]['requiredPrivileges']);
         static::assertIsString($content['timestamp']);
         static::assertNotSame('', $content['timestamp']);
     }

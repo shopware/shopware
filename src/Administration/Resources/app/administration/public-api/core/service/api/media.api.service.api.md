@@ -49,6 +49,6 @@ methods
   removeListener(uploadTag: any, callback: any): any
   renameMedia(id: any, fileName: any): Promise<any>
   runUploads(tag: any): Promise<any>
-  uploadMediaById(id: any, mimeType: any, data: any, extension: any, fileName?: any = id, uploadTag?: any = null): Promise<any>
+  uploadMediaById(id: any, mimeType: any, data: any, extension: any, fileName?: any = id, uploadTag?: any = null, aiOrigin?: any = null): Promise<any>
   uploadMediaFromUrl(id: any, url: any, extension: any, fileName?: any = id): Promise<any>
 ```

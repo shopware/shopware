@@ -54,7 +54,8 @@ class Migration1795597750AddMediaIdScanIndexTest extends TestCase
         static::assertSame($expectedIds, $after->fetch());
 
         $query = $after->getQuery();
-        $plan = $connection->fetchAssociative('EXPLAIN ' . $query->getSQL(), $query->getParameters(), $query->getParameterTypes());
+        // MySQL 9.7 explains in the tree format by default, which has no key column
+        $plan = $connection->fetchAssociative('EXPLAIN FORMAT=TRADITIONAL ' . $query->getSQL(), $query->getParameters(), $query->getParameterTypes());
         static::assertIsArray($plan);
         static::assertSame('idx_media_id_only', $plan['key']);
         static::assertStringContainsString('Using index', $plan['Extra']);

@@ -8,14 +8,14 @@ use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerEmailUnique;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -59,7 +59,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $email = Uuid::randomHex() . '@example.com';
         $this->createCustomer($email);
 
-        $this->expectCustomerEmailViolation(fn () => $this->createCustomer($email));
+        $this->expectCustomerEmailViolation(fn (): string => $this->createCustomer($email));
     }
 
     public function testAdminApiCreateRejectsDuplicateEmailWhenCustomersAreNotBoundToSalesChannel(): void
@@ -151,7 +151,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $email = Uuid::randomHex() . '@example.com';
         $this->createCustomer($email, ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]);
 
-        $this->expectCustomerEmailViolation(fn () => $this->createCustomer($email, ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]));
+        $this->expectCustomerEmailViolation(fn (): string => $this->createCustomer($email, ['boundSalesChannelId' => TestDefaults::SALES_CHANNEL]));
     }
 
     public function testRepositoryCreateAllowsDuplicateGuestEmail(): void
@@ -173,7 +173,7 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         $this->createCustomer($email);
         $customerId = $this->createCustomer(Uuid::randomHex() . '@example.com');
 
-        $this->expectCustomerEmailViolation(fn () => $this->customerRepository->update([[
+        $this->expectCustomerEmailViolation(fn (): EntityWrittenContainerEvent => $this->customerRepository->update([[
             'id' => $customerId,
             'email' => $email,
         ]], $this->context));
@@ -185,10 +185,10 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
 
         $email = Uuid::randomHex() . '@example.com';
 
-        $this->expectCustomerEmailViolation(fn () => $this->customerRepository->create([
+        $this->expectCustomerEmailViolation(fn (): EntityWrittenContainerEvent => $this->customerRepository->create([
             $this->createCustomerPayload($email),
             $this->createCustomerPayload($email),
-        ], $this->context));
+        ], $this->context), ['/0/email', '/1/email']);
     }
 
     public function testRepositoryUpdateAllowsEmailSwapInSameWriteBatch(): void
@@ -262,17 +262,12 @@ class CustomerEmailUniqueSubscriberTest extends TestCase
         ], $overrides);
     }
 
-    private function expectCustomerEmailViolation(\Closure $callback): void
+    /**
+     * @param non-empty-list<string> $pointers
+     */
+    private function expectCustomerEmailViolation(\Closure $callback, array $pointers = ['/0/email']): void
     {
-        try {
-            $callback();
-            static::fail('Expected a customer email uniqueness violation.');
-        } catch (WriteException $exception) {
-            $writeException = $exception->getExceptions()[0] ?? null;
-
-            static::assertInstanceOf(WriteConstraintViolationException::class, $writeException);
-            static::assertSame(CustomerEmailUnique::CUSTOMER_EMAIL_NOT_UNIQUE, $writeException->getViolations()->get(0)->getCode());
-        }
+        WriteViolations::assertRejectedAt(array_fill_keys($pointers, CustomerEmailUnique::CUSTOMER_EMAIL_NOT_UNIQUE), $callback);
     }
 
     private function setCustomerBoundToSalesChannel(bool $value): void

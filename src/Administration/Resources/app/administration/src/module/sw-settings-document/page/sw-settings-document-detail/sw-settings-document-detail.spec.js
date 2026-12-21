@@ -67,6 +67,15 @@ const documentBaseConfigRepositoryMock = {
             });
         }
 
+        if (id.startsWith('documentConfigOfType-')) {
+            return Promise.resolve({
+                id: id,
+                documentTypeId: 'documentTypeId1',
+                salesChannels: salesChannels,
+                documentType: { id: 'documentTypeId1', technicalName: id.replace('documentConfigOfType-', '') },
+            });
+        }
+
         if (id === 'documentConfigWithFormats') {
             return Promise.resolve({
                 id: id,
@@ -337,6 +346,22 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
     });
 
+    it.each([
+        ['invoice', true],
+        ['storno', true],
+        ['delivery_note', true],
+        ['credit_note', true],
+        ['receipt', false],
+    ])('should offer the intra-community note and customer VAT ID switches for %s: %s', async (technicalName, isShown) => {
+        const wrapper = await createWrapper({ props: { documentConfigId: `documentConfigOfType-${technicalName}` } }, [
+            'document.editor',
+        ]);
+        await flushPromises();
+
+        expect(wrapper.find('.sw-settings-document-detail__field_additional_note_delivery').exists()).toBe(isShown);
+        expect(wrapper.find('.sw-settings-document-detail__field_customer_vat_id').exists()).toBe(isShown);
+    });
+
     it('should render the company settings layout with feature flag', async () => {
         const wrapper = await createWrapper(
             {
@@ -475,7 +500,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
         await flushPromises();
 
-        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner > button').trigger('click');
+        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner .mt-banner__close').trigger('click');
 
         expect(wrapper.find('.sw-settings-document-detail__company-settings-moved-banner').exists()).toBe(false);
         expect(localStorage.getItem(COMPANY_SETTINGS_MOVED_BANNER_STORAGE_KEY)).toBe('true');
@@ -491,7 +516,7 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
         );
         await flushPromises();
 
-        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner > button').trigger('click');
+        await wrapper.find('.sw-settings-document-detail__company-settings-moved-banner .mt-banner__close').trigger('click');
 
         const remountedWrapper = await createWrapper(
             {
@@ -963,8 +988,9 @@ describe('src/module/sw-settings-document/page/sw-settings-document-detail', () 
 
                 expect(repository.search).toHaveBeenCalledTimes(1);
                 expect(repository.create).toHaveBeenCalled();
+                expect(deprecations).toHaveTriggered('deprecated computed "documentBaseConfigSalesChannelRepository"');
                 expect(deprecations).not.toHaveTriggered(
-                    'sw-settings-document-detail.documentBaseConfigSalesChannelRepository is deprecated',
+                    /^sw-settings-document-detail\.documentBaseConfigSalesChannelRepository is deprecated/,
                 );
             },
         );

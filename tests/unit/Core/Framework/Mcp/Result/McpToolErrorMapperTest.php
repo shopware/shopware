@@ -450,9 +450,8 @@ class McpToolErrorMapperTest extends TestCase
         $error = $this->mapper()->map($exception);
 
         static::assertSame(McpToolError::WRITE_FAILED, $error->code);
-        static::assertArrayHasKey('details', $error->details['violations'][0]);
-        static::assertArrayHasKey('usages', $error->details['violations'][0]['details']);
-        static::assertArrayNotHasKey('details', $error->details['violations'][1]);
+        static::assertArrayHasKey('usages', $error->details['violations'][0]);
+        static::assertArrayNotHasKey('usages', $error->details['violations'][1]);
     }
 
     public function testABatchWithManyFailuresIsCapped(): void
@@ -619,6 +618,59 @@ class McpToolErrorMapperTest extends TestCase
 
         static::assertSame(McpToolError::INTERNAL_ERROR, $error->code);
         static::assertStringNotContainsString('Broken invariant', $error->message);
+    }
+
+    public function testCombineKeepsASingleErrorAndListsSeveral(): void
+    {
+        $mapper = $this->mapper();
+        $single = $mapper->located('Unknown field.', McpToolError::UNKNOWN_FIELD, '/a', 2, ['suggestion' => 'b']);
+
+        static::assertSame($single, $mapper->combine([$single]));
+        static::assertSame('record 2, /a: Unknown field.', $single->message);
+        static::assertSame(['suggestion' => 'b'], $single->details);
+
+        $combined = $mapper->combine([$single, $mapper->located('Read-only.', McpToolError::READ_ONLY_FIELD, '/c', 3, ['reason' => 'timestamp', 'nested' => ['a' => 1]])]);
+
+        static::assertSame(McpToolError::WRITE_FAILED, $combined->code);
+        static::assertSame(
+            [
+                ['code' => 'unknown_field', 'message' => 'record 2, /a: Unknown field.', 'pointer' => '/a', 'recordIndex' => 2, 'suggestion' => 'b'],
+                ['code' => 'read_only_field', 'message' => 'record 3, /c: Read-only.', 'pointer' => '/c', 'recordIndex' => 3, 'reason' => 'timestamp', 'nested' => ['a' => 1]],
+            ],
+            $combined->details['violations'],
+        );
+    }
+
+    public function testAWriteThatHasItsOwnPathSchemeSuppliesWhereTheErrorHappened(): void
+    {
+        $error = $this->mapper()->map(
+            $this->writeException(new WriteConstraintViolationException(new ConstraintViolationList([
+                new ConstraintViolation('This value is not valid.', null, [], null, '/name', null, null, 'x'),
+            ]), '/products/2')),
+            locate: static fn (string $path): array => $path === '/products/2/name' ? [7, '/name', ['operation' => 'products']] : [null, $path, []],
+        );
+
+        static::assertSame(McpToolError::VALIDATION_FAILED, $error->code);
+        static::assertSame('/name', $error->pointer);
+        static::assertSame(7, $error->recordIndex);
+        static::assertSame(['operation' => 'products'], $error->details);
+        static::assertSame('operation "products", record 7, /name: This value is not valid.', $error->message);
+    }
+
+    public function testAnOperationOfAnErrorIsKeptInTheViolationsOfSeveralErrors(): void
+    {
+        $mapper = $this->mapper();
+
+        $error = $mapper->combine([
+            $mapper->located('is wrong', McpToolError::VALIDATION_FAILED, '/a', 1, ['operation' => 'first']),
+            $mapper->located('is wrong too', McpToolError::VALIDATION_FAILED, '/b', 2),
+        ]);
+
+        static::assertSame(McpToolError::WRITE_FAILED, $error->code);
+        static::assertSame([
+            ['code' => 'validation_failed', 'message' => 'operation "first", record 1, /a: is wrong', 'pointer' => '/a', 'recordIndex' => 1, 'operation' => 'first'],
+            ['code' => 'validation_failed', 'message' => 'record 2, /b: is wrong too', 'pointer' => '/b', 'recordIndex' => 2],
+        ], $error->details['violations']);
     }
 
     private function mapper(?LoggerInterface $logger = null): McpToolErrorMapper

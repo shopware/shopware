@@ -50,6 +50,18 @@ class RequestBaseUrlResolverTest extends TestCase
         static::assertSame('http://server.example', (new RequestBaseUrlResolver())->resolve());
     }
 
+    public function testResolvesTheBaseUrlWithoutRequestOnce(): void
+    {
+        $this->setEnvVars(['HTTP_HOST' => 'first.example']);
+        $resolver = new RequestBaseUrlResolver(new RequestStack());
+
+        static::assertSame('http://first.example', $resolver->resolve());
+
+        $this->setEnvVars(['HTTP_HOST' => 'second.example']);
+
+        static::assertSame('http://first.example', $resolver->resolve());
+    }
+
     public function testFallsBackToAppUrlWithoutHost(): void
     {
         $this->setEnvVars(['APP_URL' => 'https://app.example/']);

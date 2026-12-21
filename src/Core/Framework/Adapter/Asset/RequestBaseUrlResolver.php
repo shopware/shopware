@@ -14,9 +14,15 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * @internal
  */
 #[Package('framework')]
-final readonly class RequestBaseUrlResolver
+final class RequestBaseUrlResolver
 {
-    public function __construct(private ?RequestStack $requestStack = null)
+    /**
+     * The base URL outside of a request only depends on the process environment, so it is resolved once.
+     * This keeps CLI runs that build many URLs, like product exports and sitemaps, from parsing `$_SERVER` per URL.
+     */
+    private ?string $withoutRequest = null;
+
+    public function __construct(private readonly ?RequestStack $requestStack = null)
     {
     }
 
@@ -26,8 +32,17 @@ final readonly class RequestBaseUrlResolver
      */
     public function resolve(): string
     {
-        $request = $this->requestStack?->getMainRequest() ?? new Request(server: $_SERVER);
+        $request = $this->requestStack?->getMainRequest();
 
+        if ($request === null) {
+            return $this->withoutRequest ??= $this->resolveFor(new Request(server: $_SERVER));
+        }
+
+        return $this->resolveFor($request);
+    }
+
+    private function resolveFor(Request $request): string
+    {
         if ($request->getHost() === '') {
             return rtrim((string) EnvironmentHelper::getVariable('APP_URL'), '/');
         }

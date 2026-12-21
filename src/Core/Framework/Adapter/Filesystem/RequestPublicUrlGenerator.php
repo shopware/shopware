@@ -3,7 +3,6 @@
 namespace Shopware\Core\Framework\Adapter\Filesystem;
 
 use League\Flysystem\Config;
-use League\Flysystem\UrlGeneration\PrefixPublicUrlGenerator;
 use League\Flysystem\UrlGeneration\PublicUrlGenerator;
 use Shopware\Core\Framework\Adapter\Asset\RequestBaseUrlResolver;
 use Shopware\Core\Framework\Log\Package;
@@ -23,6 +22,7 @@ final readonly class RequestPublicUrlGenerator implements PublicUrlGenerator
 
     public function publicUrl(string $path, Config $config): string
     {
-        return (new PrefixPublicUrlGenerator($this->baseUrlResolver->resolve() . '/'))->publicUrl($path, $config);
+        // Same result as Flysystem's PrefixPublicUrlGenerator, without creating one per URL
+        return rtrim($this->baseUrlResolver->resolve(), '\\/') . '/' . ltrim($path, '\\/');
     }
 }

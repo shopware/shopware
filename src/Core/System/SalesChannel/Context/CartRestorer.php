@@ -218,6 +218,9 @@ class CartRestorer
         string $token,
         string $customerId
     ): SalesChannelContext {
+        // like createCustomerContext(): the stored context comes from the factory, so it lacks the states of the request
+        $customerContext->addState(...$currentContext->getStates());
+
         if (!$customerContext->getDomainId()) {
             $customerContext->setDomainId($currentContext->getDomainId());
         }

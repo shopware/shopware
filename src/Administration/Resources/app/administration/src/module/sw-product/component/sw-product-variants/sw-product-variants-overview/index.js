@@ -68,6 +68,12 @@ export default {
             showBulkEditModal: false,
             toBeDeletedVariantIds: [],
             productDownloadFolderId: null,
+            // Variants are products, so any product change refetches the list.
+            refetchOnChangeOf: 'product',
+            /** @private Counts the variants searches; only the latest one writes its rows. */
+            variantsSearchCount: 0,
+            /** @private Whether a silent refetch waits for the open inline edit. */
+            hasDeferredRefetch: false,
         };
     },
 
@@ -312,15 +318,25 @@ export default {
             });
         },
 
-        getList() {
-            // Promise needed for inline edit error handling
-            return new Promise((resolve) => {
-                if (!this.product?.id || this.product.parentId) {
-                    return;
-                }
+        // Settles on every path (inline edit error handling, refetches); a silent load keeps the rows and shows no loader
+        async getList(options = {}) {
+            if (!this.product?.id || this.product.parentId) {
+                return;
+            }
 
+            // A silent refetch would replace the row in inline edit, so it waits until the edit is saved or cancelled.
+            if (options.silent && this.showsInlineEdit()) {
+                this.hasDeferredRefetch = true;
+                return;
+            }
+
+            this.hasDeferredRefetch = false;
+
+            if (!options.silent) {
                 Shopware.Store.get('swProductDetail').setLoading(['variants', true]);
+            }
 
+            try {
                 // Get criteria for search and for option sorting
                 const searchCriteria = new Criteria(1, 25);
 
@@ -369,14 +385,34 @@ export default {
                 }
 
                 // Start search
-                this.productRepository.search(searchCriteria).then((res) => {
-                    this.total = res.total;
-                    Shopware.Store.get('swProductDetail').variants = res;
+                this.variantsSearchCount += 1;
+                const search = this.variantsSearchCount;
+                const res = await this.productRepository.search(searchCriteria);
+                // An earlier search that ends later must not replace the rows of a newer one.
+                if (search !== this.variantsSearchCount) {
+                    return;
+                }
+
+                this.total = res.total;
+                Shopware.Store.get('swProductDetail').variants = res;
+                this.$emit('variants-finish-update', this.variants);
+            } finally {
+                if (!options.silent) {
                     Shopware.Store.get('swProductDetail').setLoading(['variants', false]);
-                    this.$emit('variants-finish-update', this.variants);
-                    resolve();
-                });
-            });
+                }
+            }
+        },
+
+        /** @private The grid keeps the id of an edit once paging, sorting or filtering removed its row. */
+        showsInlineEdit() {
+            // While the grid loads, its rows are unmounted, and the rows it shows next may not have the edit.
+            if (this.isLoading) {
+                return false;
+            }
+
+            const editedId = this.$refs.variantGrid?.currentInlineEditId;
+
+            return this.variants.some((variant) => variant.id === editedId);
         },
 
         buildSearchQuery(criteria) {
@@ -659,6 +695,11 @@ export default {
         onInlineEditSave(variation) {
             // check for changes
             if (!this.productRepository.hasChanges(variation)) {
+                // The grid still shows the edit, so a silent refetch would wait again.
+                if (this.hasDeferredRefetch) {
+                    this.getList();
+                }
+
                 return;
             }
 

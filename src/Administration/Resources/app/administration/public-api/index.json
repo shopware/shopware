@@ -27457,6 +27457,9 @@
         "sw-category.general.mainMenuItemList": [
             "sw-category"
         ],
+        "sw-category.general.messageCategoryNotFound": [
+            "sw-category"
+        ],
         "sw-category.general.messageSaveSuccess": [
             "sw-category"
         ],

@@ -5,6 +5,7 @@ namespace Shopware\Core\Installer\Configuration;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Maintenance\System\Command\SystemGenerateAppSecretCommand;
+use Shopware\Core\Maintenance\System\Service\InstallationSecrets;
 use Shopware\Core\Maintenance\System\Struct\DatabaseConnectionInformation;
 
 /**
@@ -94,7 +95,7 @@ EOT;
 
         $newEnv = [];
 
-        $newEnv[] = 'APP_SECRET=' . $secret;
+        $newEnv[] = rtrim(InstallationSecrets::buildEnvEntries($this->projectDir . '/.env.local', $secret));
         $newEnv[] = 'APP_URL=' . $shop['schema'] . '://' . $shop['host'] . $shop['basePath'];
         $newEnv[] = 'DATABASE_URL=' . $info->asDsn();
 

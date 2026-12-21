@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\Maintenance\MaintenanceException;
+use Shopware\Core\Maintenance\System\Service\InstallationSecrets;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -115,7 +116,7 @@ class SystemSetupCommand extends Command
             $env['DATABASE_SSL_DONT_VERIFY_SERVER_CERT'] = '1';
         }
 
-        if (empty($env['COMPOSER_HOME'])) {
+        if (\in_array($env['COMPOSER_HOME'], [null, '', '0'], true)) {
             $env['COMPOSER_HOME'] = $this->projectDir . '/var/cache/composer';
         }
 
@@ -252,6 +253,8 @@ class SystemSetupCommand extends Command
 
         $envVars = '';
         $envFile = $this->projectDir . '/.env';
+        $appSecret = (string) $configuration['APP_SECRET'];
+        unset($configuration['APP_SECRET']);
 
         foreach ($configuration as $key => $value) {
             $envVars .= $key . '="' . str_replace('"', '\\"', (string) $value) . '"' . \PHP_EOL;
@@ -269,6 +272,7 @@ class SystemSetupCommand extends Command
 
         $output->note('Writing into ' . $envFile);
 
+        $envVars .= InstallationSecrets::buildEnvEntries($envFile, $appSecret);
         file_put_contents($envFile, $envVars);
 
         if (!$input->getOption('dump-env')) {

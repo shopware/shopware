@@ -345,19 +345,28 @@ class McpToolResultReferenceHandlerTest extends TestCase
         static::assertNull($recorder->errorCode($call));
     }
 
-    public function testRecordsTheToolBeforeTheCallSoAThrowingToolKeepsItsOrigin(): void
+    public function testRecordsTheOriginAndTheMappedCodeOfAThrowingTool(): void
     {
         $recorder = new McpToolCallRecorder();
         $call = new CallToolRequest('t', []);
-        $inner = static::createStub(ReferenceHandlerInterface::class);
-        $inner->method('handle')->willThrowException(new \RuntimeException('boom'));
-        $renderer = new McpToolResultRenderer(new MockClock(), static::createStub(ToolResultCacheStorage::class), new RequestStack(), new NullLogger());
+
+        $this->handler(new \RuntimeException('boom'), recorder: $recorder)
+            ->handle($this->toolReference(), ['_request' => $call]);
+
+        static::assertSame(McpToolCallRecorder::ORIGIN_APP, $recorder->origin($call));
+        static::assertSame(McpToolError::INTERNAL_ERROR, $recorder->errorCode($call));
+    }
+
+    public function testRecordsTheToolBeforeTheCallSoAnSdkExceptionKeepsItsOrigin(): void
+    {
+        $recorder = new McpToolCallRecorder();
+        $call = new CallToolRequest('t', []);
 
         try {
-            (new McpToolResultReferenceHandler($inner, $renderer, new McpToolResultParser(), $recorder))
+            $this->handler(new ToolCallException('boom'), recorder: $recorder)
                 ->handle($this->toolReference(), ['_request' => $call]);
-            static::fail('The exception of the tool must reach the SDK');
-        } catch (\RuntimeException) {
+            static::fail('The exception of the MCP SDK must reach the SDK');
+        } catch (ToolCallException) {
         }
 
         static::assertSame(McpToolCallRecorder::ORIGIN_APP, $recorder->origin($call));

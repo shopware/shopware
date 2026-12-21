@@ -21,6 +21,7 @@ class ThemeTemplateToolTest extends TestCase
         $path = 'storefront/layout/header/header.html.twig';
 
         $matches = $tool('layout/header/header')->data;
+        static::assertIsArray($matches['paths']);
         static::assertContains($path, $matches['paths']);
         static::assertSame(\count($matches['paths']), $matches['total']);
 

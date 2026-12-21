@@ -72,7 +72,7 @@ class ThemeAppDraftTest extends TestCase
         yield 'stylesheet not in UTF-8' => [new ThemeAppDraft('Store', "\xff", []), 'Use UTF-8 for the stylesheet.'];
         yield 'short brand color' => [new ThemeAppDraft('Store', '', [], '#fff'), 'Enter a six-digit hex brand color, for example #12685b.'];
         yield 'nothing to export' => [new ThemeAppDraft('Store', '', []), 'Supply a stylesheet, a template or a brand color.'];
-        yield 'too many templates' => [new ThemeAppDraft('Store', '', array_map(static fn (int $i) => ['path' => 'storefront/t' . $i . '.html.twig', 'source' => 'x'], range(1, 33))), 'Supply a list of up to 32 Storefront templates.'];
+        yield 'too many templates' => [new ThemeAppDraft('Store', '', array_map(static fn (int $i): array => ['path' => 'storefront/t' . $i . '.html.twig', 'source' => 'x'], range(1, 33))), 'Supply a list of up to 32 Storefront templates.'];
         yield 'templates keyed by path' => [new ThemeAppDraft('Store', '', ['storefront/base.html.twig' => ['path' => 'storefront/base.html.twig', 'source' => 'x']]), 'Supply a list of up to 32 Storefront templates.'];
         yield 'own meta template next to the stylesheet' => [new ThemeAppDraft('Store', '.a {}', [['path' => 'storefront/layout/meta.html.twig', 'source' => 'x']]), 'The supplied stylesheet uses storefront/layout/meta.html.twig. Include your own stylesheet link when overriding that template.'];
         yield 'sources above 256 KiB' => [new ThemeAppDraft('Store', str_repeat('a', 262145), []), 'The combined Twig and CSS source exceeds 256 KiB.'];

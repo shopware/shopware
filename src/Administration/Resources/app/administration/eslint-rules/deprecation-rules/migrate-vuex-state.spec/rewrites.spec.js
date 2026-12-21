@@ -204,6 +204,31 @@ describe('vuex-migration rewrites', () => {
     /**
      * @behavior
      */
+    it('gives the moved state object a name the file does not use yet', () => {
+        project = createProject({
+            'main.js': [
+                "const acmeFlowState = 'taken';",
+                '',
+                "Shopware.State.registerModule('acmeFlow', { namespaced: true, state: { warning: acmeFlowState } });",
+            ],
+        });
+        project.run();
+
+        expect(project.read('main.js')).toBe(
+            text([
+                "const acmeFlowState = 'taken';",
+                '',
+                '// Vuex used this object as the state of every registration, so its values outlived unregistering.',
+                'const acmeFlowState2 = { warning: acmeFlowState };',
+                '',
+                "Shopware.Store.register({ id: 'acmeFlow', state: () => acmeFlowState2 });",
+            ]),
+        );
+    });
+
+    /**
+     * @behavior
+     */
     it('starts a module registered inside a function fresh on every registration, as Vuex did', () => {
         project = createProject({
             'component/acme-panel/index.js': [

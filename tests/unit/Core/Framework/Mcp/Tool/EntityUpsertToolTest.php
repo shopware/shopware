@@ -4,10 +4,14 @@ namespace Shopware\Tests\Unit\Core\Framework\Mcp\Tool;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Category\Aggregate\CategoryTag\CategoryTagDefinition;
+use Shopware\Core\Content\Category\CategoryDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -21,18 +25,30 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\InsertCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\UpdateCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\WriteTypeIntendException;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
+use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Tag\TagDefinition;
 use Shopware\Core\System\Tax\TaxDefinition;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -56,11 +72,12 @@ class EntityUpsertToolTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturn(true);
         $registry->method('getRepository')->willReturn($repository);
+        $registry->method('getByEntityName')->willReturn($this->definition());
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
         // Payload without id — only create privilege needed
         $result = ($tool)('product', '{"name": "Test"}', false);
 
@@ -82,11 +99,12 @@ class EntityUpsertToolTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturn(true);
         $registry->method('getRepository')->willReturn($repository);
+        $registry->method('getByEntityName')->willReturn($this->definition());
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($context);
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
         // Payload with id — only update privilege needed
         $result = ($tool)('product', '{"id": "' . Defaults::CURRENCY . '", "name": "Test"}', false);
 
@@ -174,6 +192,49 @@ class EntityUpsertToolTest extends TestCase
         static::assertFalse($result->meta['dryRun']);
     }
 
+    #[DataProvider('dryRunProvider')]
+    public function testAnUnknownFieldFailsTheCallBeforeAnythingIsWritten(bool $dryRun): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('beginTransaction');
+
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('upsert');
+
+        $tool = $this->createTool($repository, $connection);
+        $result = ($tool)('product', '[{"name": "Test"}, {"nmae": "Typo"}]', $dryRun);
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::UNKNOWN_FIELD, $result->error->code);
+        static::assertSame('/nmae', $result->error->pointer);
+        static::assertSame(1, $result->error->recordIndex);
+        static::assertSame(['suggestion' => 'name'], $result->error->details);
+    }
+
+    #[DataProvider('dryRunProvider')]
+    public function testAReadOnlyFieldFailsTheCall(bool $dryRun): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects($this->never())->method('upsert');
+
+        $tool = $this->createTool($repository);
+        $result = ($tool)('product', '{"name": "Test", "updatedAt": "2026-01-01T00:00:00+00:00"}', $dryRun);
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::READ_ONLY_FIELD, $result->error->code);
+        static::assertSame('/updatedAt', $result->error->pointer);
+        static::assertSame(0, $result->error->recordIndex);
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function dryRunProvider(): iterable
+    {
+        yield 'dry run' => [true];
+        yield 'write' => [false];
+    }
+
     public function testUnknownEntityReturnsError(): void
     {
         $registry = $this->createMock(DefinitionInstanceRegistry::class);
@@ -183,7 +244,7 @@ class EntityUpsertToolTest extends TestCase
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher());
         $result = ($tool)('unknown_entity', '{"name": "Test"}');
 
         static::assertTrue($result->isError());
@@ -346,12 +407,33 @@ class EntityUpsertToolTest extends TestCase
         );
     }
 
+    public function testAnUnknownEntityNamesTheEntityTheCallerMeant(): void
+    {
+        $registry = new StaticDefinitionInstanceRegistry(
+            [ProductDefinition::class, ProductManufacturerDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+        );
+
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
+
+        $tool = new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence(static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class)), new EventDispatcher());
+        $result = ($tool)('manufacturer', '{"name": "Acme"}');
+
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+        static::assertStringContainsString('Did you mean "product_manufacturer"?', $result->error->message);
+        static::assertSame(['suggestion' => 'product_manufacturer'], $result->error->details);
+    }
+
     public function testKeepsTheRequestContextWithoutEnablingInheritance(): void
     {
         $requestContext = Context::createDefaultContext();
         $seen = [];
 
         $repository = static::createStub(EntityRepository::class);
+        $repository->method('getDefinition')->willReturn($this->taxDefinition());
         $repository->method('upsert')->willReturnCallback(static function (array $data, Context $context) use (&$seen): void {
             $seen[] = $context;
 
@@ -361,13 +443,13 @@ class EntityUpsertToolTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturn(true);
         $registry->method('getRepository')->willReturn($repository);
-        $registry->method('getByEntityName')->willReturn(new ProductDefinition());
+        $registry->method('getByEntityName')->willReturn($this->taxDefinition());
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($requestContext);
 
         try {
-            (new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher()))('product', '{"name":"x"}', false);
+            (new EntityUpsertTool($registry, $contextProvider, static::createStub(Connection::class), $this->validator(), new McpRecordExistence($registry, static::createStub(Connection::class)), new EventDispatcher()))('tax', '{"name":"x"}', false);
         } catch (\RuntimeException) {
         }
 
@@ -401,15 +483,65 @@ class EntityUpsertToolTest extends TestCase
         $registry = static::createStub(DefinitionInstanceRegistry::class);
         $registry->method('has')->willReturn(true);
         $registry->method('getRepository')->willReturn($repository);
-        $registry->method('getByEntityName')->willReturnCallback(static fn (string $entity): EntityDefinition => match ($entity) {
-            'category_tag' => new CategoryTagDefinition(),
-            'product' => new ProductDefinition(),
-            default => new TaxDefinition(),
+        $registry->method('getByEntityName')->willReturnCallback(fn (string $entity): EntityDefinition => match ($entity) {
+            'category_tag' => $this->categoryTagDefinition(),
+            'product' => $this->definition(),
+            default => $this->taxDefinition(),
         });
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn(Context::createDefaultContext());
 
-        return new EntityUpsertTool($registry, $contextProvider, $connection, new McpRecordExistence($registry, $connection), new EventDispatcher());
+        return new EntityUpsertTool($registry, $contextProvider, $connection, $this->validator(), new McpRecordExistence($registry, $connection), new EventDispatcher());
+    }
+
+    private function validator(): McpWritePayloadValidator
+    {
+        return new McpWritePayloadValidator(new McpToolErrorMapper(static::createStub(LoggerInterface::class), static::createStub(DefinitionInstanceRegistry::class)), new McpRecordExistence(static::createStub(DefinitionInstanceRegistry::class), static::createStub(Connection::class)));
+    }
+
+    private function definition(): EntityDefinition
+    {
+        /** @phpstan-ignore method.deprecated */
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'product';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+                    new StringField('name', 'name'),
+                    new CreatedAtField(),
+                ]);
+            }
+        };
+        $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        return $definition;
+    }
+
+    private function taxDefinition(): TaxDefinition
+    {
+        new StaticDefinitionInstanceRegistry(
+            [$definition = new TaxDefinition()],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+        );
+
+        return $definition;
+    }
+
+    private function categoryTagDefinition(): CategoryTagDefinition
+    {
+        new StaticDefinitionInstanceRegistry(
+            [$definition = new CategoryTagDefinition(), new CategoryDefinition(), new TagDefinition()],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class),
+        );
+
+        return $definition;
     }
 }

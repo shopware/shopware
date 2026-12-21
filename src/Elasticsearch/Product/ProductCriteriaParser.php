@@ -35,8 +35,29 @@ class ProductCriteriaParser extends CriteriaParser
         private readonly AbstractKeyValueStorage $storage,
         private readonly CriteriaParser $decorated,
         ?int $precisionThreshold = null,
+        private readonly ?DisplayGroupKeySwitch $displayGroupKeySwitch = null,
     ) {
         parent::__construct($helper, $customFieldService, $storage, $precisionThreshold);
+    }
+
+    // @deprecated tag:v6.8.0 - Remove this override and the switch once the product index rebuild is mandatory.
+    public function buildAccessor(EntityDefinition $definition, string $fieldName, Context $context): string
+    {
+        $accessor = parent::buildAccessor($definition, $fieldName, $context);
+        if ($accessor === 'displayGroupKey'
+            && $definition instanceof ProductDefinition
+            && !Feature::isActive('v6.8.0.0')
+            && !$this->displayGroupKeySwitch?->isActive()
+        ) {
+            // Decorators extending this parser may still call the constructor without the switch.
+            if ($this->displayGroupKeySwitch === null && $this->decorated instanceof self) {
+                return $this->decorated->buildAccessor($definition, $fieldName, $context);
+            }
+
+            return 'displayGroup';
+        }
+
+        return $accessor;
     }
 
     public function parseFilter(Filter $filter, EntityDefinition $definition, string $root, Context $context): BuilderInterface

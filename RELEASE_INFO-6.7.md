@@ -150,6 +150,15 @@ Such fields now use the column type of their closest registered parent, so the c
 Filters nested in a `MultiFilter` and post filters are not checked.
 `Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
 
+### Faster product listing grouping
+
+Product listings group variants using a compact key.
+MySQL generates the key from the existing display group.
+The update schedules an asynchronous product index rebuild for OpenSearch shops.
+Restart indexing workers with the updated code before processing the queue.
+Listings continue to use the previous field until the new index becomes active.
+Complete this rebuild before enabling the 6.8 feature flag or serving storefront traffic on 6.8.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.

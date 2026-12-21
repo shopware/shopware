@@ -112,6 +112,30 @@ it('loads', () => {});`,
             errors: [{ messageId: 'emptyDescribe' }],
         },
         {
+            name: 'the marker of the major in the file header goes with the deprecated tests it marks',
+            options,
+            filename,
+            code: `/**
+ * @sw-package framework
+ *
+ * @deprecated tag:v6.8.0 - The old loading goes.
+ */
+
+describe('sw-example', () => {
+    ${plainTest}
+
+    ${deprecatedTest}
+});`,
+            output: `/**
+ * @sw-package framework
+ */
+
+describe('sw-example', () => {
+    ${plainTest}
+});`,
+            errors: [{ messageId: 'headerMarker', data: { version: 'v6.8.0' } }, { messageId: 'deprecatedTest' }],
+        },
+        {
             name: 'a spec without a test is reported for the runner to delete',
             options,
             filename: 'src/app/sw-example/sw-example.spec/loading.spec.ts',

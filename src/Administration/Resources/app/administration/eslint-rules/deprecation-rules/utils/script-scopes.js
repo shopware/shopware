@@ -6,8 +6,7 @@
  */
 
 const { createJiti } = require('jiti');
-const { majorVersionOf, removingMajors } = require('./flag-conditions');
-const { isAtOrBefore } = require('./deprecation-index');
+const { majorVersionOf, isAtOrBefore, endsWithExit, removingMajors } = require('./flag-conditions');
 const { isFunction, deprecatedVersions, leadingMarkerVersions, functionMarkerVersions } = require('./script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS module.
@@ -94,17 +93,6 @@ function isSyncCallback(fn) {
     const method = isArgument && call.callee.type === 'MemberExpression' ? call.callee.property.name : null;
 
     return SYNC_CALLBACK_METHODS.has(method) || silencedMajorOf(fn) !== null;
-}
-
-/**
- * Whether a statement or a block ends by leaving its function, so nothing after it runs.
- */
-function endsWithExit(statement) {
-    if (statement?.type === 'BlockStatement') {
-        return endsWithExit(statement.body.at(-1));
-    }
-
-    return statement?.type === 'ReturnStatement' || statement?.type === 'ThrowStatement';
 }
 
 /**

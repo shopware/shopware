@@ -97,6 +97,17 @@ function majorVersionOf(flag) {
 }
 
 /**
+ * Whether the major `a` comes before or with the major `b`, like `v6.8.0` before `v6.9.0`.
+ */
+function isAtOrBefore(a, b) {
+    const left = a.slice(1).split('.').map(Number);
+    const right = b.slice(1).split('.').map(Number);
+    const difference = left.map((part, position) => part - right[position]).find((delta) => delta !== 0);
+
+    return (difference ?? 0) <= 0;
+}
+
+/**
  * The version of the major flag `node` checks, `null` when it is no feature check of a major flag string.
  */
 function checkedMajorVersion(node) {
@@ -338,9 +349,11 @@ function removingMajors(node) {
 module.exports = {
     featureCheckOf,
     majorVersionOf,
+    isAtOrBefore,
     conditionOf,
     majorTruth,
     directiveMajorTruth,
+    endsWithExit,
     statementsOf,
     removingMajors,
 };

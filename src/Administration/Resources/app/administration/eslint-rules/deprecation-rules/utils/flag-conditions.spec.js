@@ -6,6 +6,7 @@ const { AST, parseForESLint } = require('vue-eslint-parser');
 const {
     featureCheckOf,
     majorVersionOf,
+    isAtOrBefore,
     conditionOf,
     majorTruth,
     directiveMajorTruth,
@@ -95,6 +96,18 @@ describe('majorVersionOf', () => {
         ['DOCUMENT_GENERATION_REWORK', null],
     ])('reads %s as %s', (flag, version) => {
         expect(majorVersionOf(flag)).toBe(version);
+    });
+});
+
+describe('isAtOrBefore', () => {
+    /** @characterization */
+    it.each([
+        ['v6.8.0', 'v6.8.0', true],
+        ['v6.8.0', 'v6.9.0', true],
+        ['v6.9.0', 'v6.8.0', false],
+        ['v6.10.0', 'v6.9.0', false],
+    ])('%s is at or before %s: %s', (a, b, expected) => {
+        expect(isAtOrBefore(a, b)).toBe(expected);
     });
 });
 

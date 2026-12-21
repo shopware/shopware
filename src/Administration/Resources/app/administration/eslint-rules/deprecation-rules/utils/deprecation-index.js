@@ -43,7 +43,8 @@ const fs = require('fs');
 const path = require('path');
 const espree = require('espree');
 const tsParser = require('@typescript-eslint/parser');
-const { majorVersionOf, removingMajors } = require('./flag-conditions');
+const { majorVersionOf, isAtOrBefore, removingMajors } = require('./flag-conditions');
+const { isFunction } = require('./script-markers');
 
 /** The file whose folder holds a snapshot, which makes the folder above it an Administration root. */
 const SNAPSHOT_INDEX = path.join('public-api', 'index.json');
@@ -139,17 +140,6 @@ function filesBelow(directory, extensions) {
  */
 function relativePath(root, file) {
     return path.relative(root, file).split(path.sep).join('/');
-}
-
-/**
- * Whether the major `a` comes before or with the major `b`, like `v6.8.0` before `v6.9.0`.
- */
-function isAtOrBefore(a, b) {
-    const left = a.slice(1).split('.').map(Number);
-    const right = b.slice(1).split('.').map(Number);
-    const difference = left.map((part, position) => part - right[position]).find((delta) => delta !== 0);
-
-    return (difference ?? 0) <= 0;
 }
 
 /**
@@ -304,17 +294,6 @@ function keyName(node) {
     }
 
     return node?.type === 'Literal' ? String(node.value) : null;
-}
-
-/**
- * Whether a node is a function of any form, whose body can start with a guard.
- */
-function isFunction(node) {
-    return [
-        'FunctionExpression',
-        'ArrowFunctionExpression',
-        'FunctionDeclaration',
-    ].includes(node?.type);
 }
 
 /**
@@ -831,5 +810,4 @@ module.exports = {
     relativePath,
     findMember,
     componentGuardOf,
-    isAtOrBefore,
 };

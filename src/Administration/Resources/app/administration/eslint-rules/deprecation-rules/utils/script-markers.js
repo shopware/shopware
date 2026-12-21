@@ -23,7 +23,7 @@ const COMPUTED_ACCESSORS = new Set([
  * Whether `node` is a function of any form: a declaration, an expression or an arrow.
  */
 function isFunction(node) {
-    return ['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node.type);
+    return ['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node?.type);
 }
 
 /**

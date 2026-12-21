@@ -237,8 +237,8 @@ test('fails on every deprecation usage when the base commit has no baseline', ()
 });
 
 test('fails when a baseline exists neither at the base commit nor in the checkout', () => {
-    const result = check('admin/src/core/deprecation-baselines.json');
+    const result = check('admin/missing-baseline.json');
 
     assert.equal(result.status, 1);
-    assert.match(result.output, /deprecation-baselines.json: exists neither at [0-9a-f]+ nor in the checkout/);
+    assert.match(result.output, /missing-baseline.json: exists neither at [0-9a-f]+ nor in the checkout/);
 });

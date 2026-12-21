@@ -50,6 +50,18 @@ new RuleTester({
             code: "const label = () => /* @deprecated tag:v6.8.0 - x */ Feature.isActive('V6_8_0_0') ? 'new' : 'old';",
         },
         {
+            name: 'a ternary in a callback body, marked on itself',
+            code: "items.forEach((item) => {\nitem.label = /* @deprecated tag:v6.8.0 - x */ Feature.isActive('V6_8_0_0') ? 'new' : 'old';\n});",
+        },
+        {
+            name: 'a ternary as the value of a data() entry, marked on itself instead of on the entry',
+            code: "export default { data() { return {\nlabel:\n// @deprecated tag:v6.8.0 - x\nthis.feature.isActive('v6.8.0.0') ? 'new' : 'old',\n}; } };",
+        },
+        {
+            name: 'a ternary marked before its test in parentheses',
+            code: "const label = (/* @deprecated tag:v6.8.0 - x */ !Feature.isActive('V6_8_0_0')) ? 'old' : 'new';",
+        },
+        {
             name: 'a flag that decides an or on its own',
             code: `${marker}\nif (Shopware.Feature.isActive('V6_8_0_0') || !usesOwnGetConfig) { this.load(); }`,
         },
@@ -228,9 +240,9 @@ new RuleTester({
             errors: [{ messageId: 'missingMarker' }],
         },
         {
-            name: 'a branch in a member deprecated for another major',
+            name: 'a branch in a member deprecated for another major, which the member does not mark',
             code: "export default { methods: {\n/** @deprecated tag:v6.9.0 - x */\nload() { if (!Shopware.Feature.isActive('V6_8_0_0')) { this.loadOld(); } },\n} };",
-            errors: [{ messageId: 'markerVersion' }],
+            errors: [{ messageId: 'missingMarker' }],
         },
         {
             name: "a branch with a marker of another major in a member of the flag's major",

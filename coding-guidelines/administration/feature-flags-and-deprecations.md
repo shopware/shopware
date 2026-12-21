@@ -86,8 +86,23 @@ if (!Shopware.Feature.isActive('V6_8_0_0')) {
 }
 ```
 
+A ternary takes the marker above the statement around it, or directly before the ternary itself.
+Put it before the ternary when the ternary is the value of a member, like a `data()` entry, `provide` or a computed,
+because the public API snapshot reads a marker above the member as the member's own deprecation:
+
+```js
+data() {
+    return {
+        label:
+            // @deprecated tag:v6.8.0 - The old label will be removed.
+            Shopware.Feature.isActive('V6_8_0_0') ? this.newLabel : this.oldLabel,
+    };
+},
+```
+
 In a template the marker is a Twig comment directly above the element with the condition, inside its block.
 A branch directly inside a member whose doc comment marks it `@deprecated` for the same major needs no marker of its own, because the major deletes the whole member.
+A member marked for another major does not mark the branch, so the branch needs its own marker.
 
 ## Deprecations
 

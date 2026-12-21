@@ -29,7 +29,7 @@ const ELSE_IF_DIRECTIVE = 'else-if';
 const INTERPOLATION = /\{\{([\s\S]*?)\}\}/g;
 const INTERPOLATED_CHECK = /(?<![\w$])\$?feature\??\.isActive(?:\?\.)?\(\s*(['"`])([^'"`]+)\1\s*\)/i;
 
-/** Statements and members a marker of a ternary goes above, the innermost one around the ternary. */
+/** Statements and members a marker of a ternary may go above, the innermost one around the ternary. */
 const MARKER_HOLDER = /Statement$|Declaration$|^Property$|^PropertyDefinition$/;
 
 /**
@@ -96,27 +96,34 @@ function usageOf(condition) {
 }
 
 /**
- * The node of a script the marker of a branch goes above: the `if` or the short-circuit statement itself, and for a
- * ternary the innermost statement or member around it. A ternary in an arrow body carries the marker itself.
+ * The innermost statement or member around a ternary, `null` when a function comes first, like an arrow body.
  */
-function scriptMarkerAnchor(condition) {
-    const { parent } = condition;
-
-    if (parent.type !== 'ConditionalExpression') {
-        return parent;
-    }
-
-    for (let current = parent.parent; current; current = current.parent) {
-        if (isFunction(current)) {
-            return parent;
-        }
-
+function holderOf(ternary) {
+    for (let current = ternary.parent; current && !isFunction(current); current = current.parent) {
         if (MARKER_HOLDER.test(current.type)) {
             return current;
         }
     }
 
-    return parent;
+    return null;
+}
+
+/**
+ * The nodes of a script the marker of a branch may go directly above: the `if` or the short-circuit statement itself.
+ * A ternary may carry it itself, before its test, or on the innermost statement or member around it.
+ */
+function scriptMarkerAnchors(condition) {
+    const { parent } = condition;
+
+    if (parent.type !== 'ConditionalExpression') {
+        return [parent];
+    }
+
+    return [
+        parent,
+        condition,
+        holderOf(parent),
+    ].filter(Boolean);
 }
 
 /**
@@ -210,6 +217,13 @@ function deprecatedVersions(matches) {
         .map((marker) => marker.version);
 }
 
+/**
+ * The versions of the well-formed `@deprecated tag:` markers in `comments` of a script.
+ */
+function commentMarkerVersions(comments) {
+    return comments.flatMap((comment) => deprecatedVersions(parseMarkers(comment.value)));
+}
+
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
     meta: {
@@ -251,45 +265,47 @@ module.exports = {
         const checkedConditions = new Set();
 
         /**
-         * The `@deprecated tag:` versions of the comments directly above a script node, or above the export of it.
+         * The comments directly above a script node, or above the export of it.
          */
-        function leadingMarkerVersions(node) {
+        function commentsAbove(node) {
             const commented = node.parent?.type.startsWith('Export') ? node.parent : node;
 
-            return sourceCode
-                .getCommentsBefore(commented)
-                .flatMap((comment) => deprecatedVersions(parseMarkers(comment.value)));
+            return sourceCode.getCommentsBefore(commented);
         }
 
         /**
-         * The `@deprecated tag:` versions that mark the branch at `anchor`: the comments directly above it, or else
-         * the doc comment of the member the branch runs in, which the major deletes as a whole.
+         * The `@deprecated tag:` versions of the comments directly above the branch of `condition` itself.
          */
-        function markerVersionsAbove(anchor, inTemplate) {
+        function ownMarkerVersions(condition, inTemplate) {
             if (inTemplate) {
+                const anchor = templateMarkerAnchor(condition);
                 const start = commentRunStart(sourceCode.text, anchor.range[0]);
 
                 return deprecatedVersions(parseTemplateMarkers(sourceCode.text.slice(start, anchor.range[0])));
             }
 
-            const own = leadingMarkerVersions(anchor);
+            // A ternary and its test start at the same token unless the test has parentheses, so dedupe the comments.
+            const comments = new Set(scriptMarkerAnchors(condition).flatMap(commentsAbove));
 
-            if (own.length > 0) {
-                return own;
-            }
+            return commentMarkerVersions([...comments]);
+        }
 
-            const fn = enclosingFunction(anchor);
+        /**
+         * Whether the script branch runs directly in a member whose doc comment marks it `@deprecated` for `version`,
+         * so the major deletes the branch with the whole member. A member of another major does not mark the branch.
+         */
+        function isRemovedWithMember(branch, version) {
+            const fn = enclosingFunction(branch);
             const member = fn ? memberOf(fn) : null;
 
-            return member ? leadingMarkerVersions(member) : [];
+            return member !== null && commentMarkerVersions(commentsAbove(member)).includes(version);
         }
 
         /**
          * Reports a decided branch whose marker is missing or names another major than the flag.
          */
         function checkMarker(condition, check, version, inTemplate) {
-            const anchor = inTemplate ? templateMarkerAnchor(condition) : scriptMarkerAnchor(condition);
-            const versions = markerVersionsAbove(anchor, inTemplate);
+            const versions = ownMarkerVersions(condition, inTemplate);
 
             if (versions.includes(version)) {
                 return;
@@ -302,6 +318,10 @@ module.exports = {
                     data: { flag: check.flag, version, announced: versions.join(', ') },
                 });
 
+                return;
+            }
+
+            if (!inTemplate && isRemovedWithMember(condition.parent, version)) {
                 return;
             }
 

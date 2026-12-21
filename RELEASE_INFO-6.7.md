@@ -669,6 +669,13 @@ This already works in 6.7.
 
 ## API
 
+### Session-resolved Store API requests use the currency of the storefront domain
+
+A Store API request resolved from the storefront session (`sw-context-source: session`) now resolves its context with the currency of the storefront domain the session last browsed, as the storefront page does.
+Before, such a request used the default currency of the sales channel unless the shopper had switched the currency.
+On a domain configured for another currency, the prices differed from the page, and the `sw-cache-hash` cookie shared with the page was rewritten on every call.
+A `sw-currency-id` header on the request still takes precedence.
+
 ### App template priority requires a value when set explicitly
 
 Stored `template_load_priority` `null` values of the `app` database table are replaced with `0`.

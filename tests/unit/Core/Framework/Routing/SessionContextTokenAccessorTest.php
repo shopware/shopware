@@ -106,6 +106,48 @@ class SessionContextTokenAccessorTest extends TestCase
         static::assertFalse($session->has(self::SUFFIXED_KEY));
     }
 
+    public function testStartRemembersTheCurrencyOfTheStorefrontDomain(): void
+    {
+        $request = $this->storefrontRequest();
+        $request->attributes->set(SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID, 'domain-currency');
+        $session = $this->session('a-session');
+        $request->setSession($session);
+
+        $this->accessor()->start($request);
+
+        static::assertSame(
+            [self::SALES_CHANNEL => 'domain-currency'],
+            $session->get(SessionContextTokenAccessor::DOMAIN_CURRENCY_KEY)
+        );
+    }
+
+    public function testStartKeepsTheDomainCurrenciesOfOtherSalesChannels(): void
+    {
+        $request = $this->storefrontRequest();
+        $request->attributes->set(SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID, 'domain-currency');
+        $session = $this->session('a-session');
+        $session->set(SessionContextTokenAccessor::DOMAIN_CURRENCY_KEY, ['another-sales-channel' => 'another-currency']);
+        $request->setSession($session);
+
+        $this->accessor()->start($request);
+
+        static::assertSame(
+            ['another-sales-channel' => 'another-currency', self::SALES_CHANNEL => 'domain-currency'],
+            $session->get(SessionContextTokenAccessor::DOMAIN_CURRENCY_KEY)
+        );
+    }
+
+    public function testStartWithoutADomainCurrencyLeavesTheSessionsCurrenciesAlone(): void
+    {
+        $request = $this->storefrontRequest();
+        $session = $this->session('a-session');
+        $request->setSession($session);
+
+        $this->accessor()->start($request);
+
+        static::assertFalse($session->has(SessionContextTokenAccessor::DOMAIN_CURRENCY_KEY));
+    }
+
     public function testReadReturnsNullWhenTheSessionIsNotDeclaredAsSource(): void
     {
         $request = $this->storeApiRequest();
@@ -166,6 +208,30 @@ class SessionContextTokenAccessorTest extends TestCase
         $request = $this->storeApiRequest([PlatformRequest::HEADER_CONTEXT_TOKEN => 'the-sessions-token']);
 
         static::assertSame('the-sessions-token', $this->accessor()->read($request, self::SALES_CHANNEL));
+    }
+
+    public function testReadHandsTheStorefrontDomainCurrencyToTheRequest(): void
+    {
+        $request = $this->storeApiRequest([
+            PlatformRequest::HEADER_CONTEXT_TOKEN => 'the-sessions-token',
+            SessionContextTokenAccessor::DOMAIN_CURRENCY_KEY => [self::SALES_CHANNEL => 'domain-currency'],
+        ]);
+
+        $this->accessor()->read($request, self::SALES_CHANNEL);
+
+        static::assertSame('domain-currency', $request->attributes->get(SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID));
+    }
+
+    public function testReadKeepsAnotherSalesChannelsDomainCurrencyOffTheRequest(): void
+    {
+        $request = $this->storeApiRequest([
+            PlatformRequest::HEADER_CONTEXT_TOKEN => 'the-sessions-token',
+            SessionContextTokenAccessor::DOMAIN_CURRENCY_KEY => ['another-sales-channel' => 'another-currency'],
+        ]);
+
+        $this->accessor()->read($request, self::SALES_CHANNEL);
+
+        static::assertFalse($request->attributes->has(SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID));
     }
 
     public function testReadUnderBindingPrefersTheSalesChannelKey(): void
@@ -273,7 +339,7 @@ class SessionContextTokenAccessorTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $sessionData
+     * @param array<string, mixed> $sessionData
      */
     private function storeApiRequest(array $sessionData = []): Request
     {

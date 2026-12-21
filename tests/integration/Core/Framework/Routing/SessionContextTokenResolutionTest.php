@@ -2,11 +2,13 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Routing;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Event\CustomerLoginEvent;
 use Shopware\Core\Checkout\Customer\Event\CustomerLogoutEvent;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Routing\SalesChannelRequestContextResolver;
@@ -16,6 +18,7 @@ use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Util\Random;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\SalesChannelRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\TestDefaults;
@@ -25,6 +28,7 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
@@ -74,6 +78,40 @@ class SessionContextTokenResolutionTest extends TestCase
         static::assertSame($sessionToken, $request->headers->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
         static::assertSame($sessionToken, $this->resolvedContext($request)->getToken());
         static::assertTrue($request->attributes->getBoolean(SessionContextTokenAccessor::ATTRIBUTE_TOKEN_FROM_SESSION));
+    }
+
+    public function testAStoreApiRequestResolvesTheCurrencyOfTheStorefrontDomain(): void
+    {
+        $domainCurrencyId = $this->addCurrencyToTheSalesChannel('USD');
+
+        // the storefront page starts the session on a domain configured for USD, the sales channel default is EUR
+        $storefrontRequest = new Request(attributes: [
+            SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST => true,
+            PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID => TestDefaults::SALES_CHANNEL,
+            SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID => $domainCurrencyId,
+        ]);
+        $session = $this->attachSession($storefrontRequest, []);
+        $this->onStack($storefrontRequest, function () use ($storefrontRequest): void {
+            $this->subscriber->startSession(new RequestEvent(
+                static::getContainer()->get('kernel'),
+                $storefrontRequest,
+                HttpKernelInterface::MAIN_REQUEST
+            ));
+        });
+
+        $request = $this->createStoreApiRequest();
+        $request->setSession($session);
+        $request->cookies->set($this->sessionName, self::SESSION_ID);
+
+        $this->resolve($request);
+
+        $context = $this->resolvedContext($request);
+        static::assertSame($storefrontRequest->headers->get(PlatformRequest::HEADER_CONTEXT_TOKEN), $context->getToken());
+        static::assertSame(
+            $domainCurrencyId,
+            $context->getCurrencyId(),
+            'a Store API client embedded in the page sees the prices of the page, not the sales channel default'
+        );
     }
 
     public function testUnderCustomerBindingTheSalesChannelKeyIsAuthoritative(): void
@@ -314,6 +352,23 @@ class SessionContextTokenResolutionTest extends TestCase
         $request->cookies->set($this->sessionName, $cookieValue);
 
         return $session;
+    }
+
+    /**
+     * @return string the id of the currency, which is now available in the test sales channel
+     */
+    private function addCurrencyToTheSalesChannel(string $isoCode): string
+    {
+        $currencyId = static::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT LOWER(HEX(id)) FROM currency WHERE iso_code = :isoCode', ['isoCode' => $isoCode]);
+        static::assertIsString($currencyId);
+
+        static::getContainer()->get('sales_channel.repository')->update([[
+            'id' => TestDefaults::SALES_CHANNEL,
+            'currencies' => [['id' => $currencyId]],
+        ]], Context::createDefaultContext());
+
+        return $currencyId;
     }
 
     private function enableCustomerBinding(): void

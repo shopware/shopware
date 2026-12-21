@@ -21,6 +21,9 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
  * With `core.systemWideLoginRegistration.isCustomerBoundToSalesChannel` the token lives under a
  * sales channel suffixed key; the plain key mirrors the channel currently browsed.
  *
+ * The session also remembers the currency of the storefront domain it was last used on, so a Store
+ * API request resolved from it sees the same prices as the page, although it has no domain URL.
+ *
  * @internal
  */
 #[Package('framework')]
@@ -39,6 +42,11 @@ class SessionContextTokenAccessor
     public const ATTRIBUTE_NEW_CONTEXT_TOKEN = 'sw-new-context-token';
 
     public const SESSION_ID_KEY = 'sessionId';
+
+    /**
+     * The currency of the storefront domain the session last browsed, per sales channel.
+     */
+    public const DOMAIN_CURRENCY_KEY = 'sw-domain-currency-id';
 
     private const BINDING_CONFIG_KEY = 'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel';
 
@@ -89,6 +97,10 @@ class SessionContextTokenAccessor
         // under binding the plain key may still hold another channel's token
         $session->set(PlatformRequest::HEADER_CONTEXT_TOKEN, $token);
 
+        if ($salesChannelId !== null) {
+            $this->rememberDomainCurrency($session, $salesChannelId, $mainRequest);
+        }
+
         $mainRequest->headers->set(PlatformRequest::HEADER_CONTEXT_TOKEN, $token);
 
         if ($currentRequest !== null && $currentRequest !== $mainRequest) {
@@ -104,6 +116,10 @@ class SessionContextTokenAccessor
      * Declaring the session as context source is a contract: an unusable session fails the request
      * instead of falling back to a fresh token, which a session based client would only see as an
      * empty cart.
+     *
+     * The request also receives the currency of the storefront domain the session last browsed in this
+     * sales channel (SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID), as the storefront resolves
+     * its currency from the domain URL, which a Store API request lacks.
      *
      * @return string|null null when the request does not declare the session as its context source
      */
@@ -125,10 +141,12 @@ class SessionContextTokenAccessor
 
         $session = $this->resume($request);
         $token = null;
+        $domainCurrencyId = null;
 
         if ($session !== null) {
             try {
                 $token = $this->readToken($session, $salesChannelId);
+                $domainCurrencyId = $this->readDomainCurrency($session, $salesChannelId);
             } finally {
                 $this->release($session);
             }
@@ -138,6 +156,10 @@ class SessionContextTokenAccessor
             throw RoutingException::sessionContextNotResolvable(
                 'the session cookie does not resume a storefront session holding a context token for this sales channel'
             );
+        }
+
+        if ($domainCurrencyId !== null && !$request->attributes->has(SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID)) {
+            $request->attributes->set(SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID, $domainCurrencyId);
         }
 
         return $token;
@@ -259,6 +281,46 @@ class SessionContextTokenAccessor
     {
         $session->set($this->tokenKey($salesChannelId), $token);
         $session->set(PlatformRequest::HEADER_CONTEXT_TOKEN, $token);
+    }
+
+    private function rememberDomainCurrency(SessionInterface $session, string $salesChannelId, Request $request): void
+    {
+        $currencyId = $request->attributes->get(SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID);
+
+        if (!\is_string($currencyId) || $currencyId === '') {
+            return;
+        }
+
+        $currencies = $this->readDomainCurrencies($session);
+
+        if (($currencies[$salesChannelId] ?? null) === $currencyId) {
+            return;
+        }
+
+        $currencies[$salesChannelId] = $currencyId;
+        $session->set(self::DOMAIN_CURRENCY_KEY, $currencies);
+    }
+
+    private function readDomainCurrency(SessionInterface $session, string $salesChannelId): ?string
+    {
+        return $this->readDomainCurrencies($session)[$salesChannelId] ?? null;
+    }
+
+    /**
+     * @return array<string, string> currency id by sales channel id
+     */
+    private function readDomainCurrencies(SessionInterface $session): array
+    {
+        $stored = $session->get(self::DOMAIN_CURRENCY_KEY);
+        $currencies = [];
+
+        foreach (\is_array($stored) ? $stored : [] as $salesChannelId => $currencyId) {
+            if (\is_string($salesChannelId) && \is_string($currencyId)) {
+                $currencies[$salesChannelId] = $currencyId;
+            }
+        }
+
+        return $currencies;
     }
 
     /**

@@ -39,8 +39,9 @@ class ContentInlineMappingParseController
         foreach ($this->parser->parse($payload->text) as $token) {
             $tokens[] = [
                 'path' => $token->path,
+                'scope' => $token->scope->value,
                 'match' => $token->match,
-                'canonicalToken' => $token->malformed ? null : $this->parser->canonicalToken($token->path),
+                'canonicalToken' => $token->malformed ? null : $this->parser->canonicalToken($token->path, $token->scope),
                 'offset' => $token->offset,
                 'insideMarkup' => $token->insideMarkup,
                 'malformed' => $token->malformed,

@@ -14,6 +14,9 @@ The module holds a layout write to resolvability. `ContentLayoutWriteValidator` 
 
 Why: A draft under construction is legitimately unresolved, whether it is unsaved or stored. A served layout with an unfilled required property always renders empty.
 
+Exceptions: A mutation that takes an element reading the current item out of its item source is rejected on a draft too, see [mutation.md](mutation.md#a-mutation-never-takes-an-item-binding-out-of-its-item-source).
+Outside every repeated slot an item mapping has no item to resolve against, and in a slot that repeats other items it reads values the author never chose, so admitting the edit would break more than it fixes.
+
 In code:
 
 - `DraftLayoutChecker` keeps only well-formedness errors.
@@ -23,7 +26,8 @@ In code:
 - The integration test `LayoutAdmissionParityTest::testDraftAndLayoutWriteRejectTheSameTreeAlike` pins that a draft revision rejects a tree with the same codes, pointers and messages, in the same order, as a layout write.
 - See [Diagnostics/README.md](../../Diagnostics/README.md).
 
-Explicit `map-property` actions validate the requested source immediately, including property opt-in and exact catalogue admission. Rejecting an invalid requested operation with 400 does not require every other mapping in an unbound draft to be resolvable. Source-less diagnosis can still report explicit inline tokens as binding findings, see [mapping checks](../../Diagnostics/README.md#mapping-checks).
+Explicit `map-property` actions validate the requested source immediately, including property opt-in and exact catalogue admission against the catalogue of the requested scope.
+Rejecting an invalid requested operation with 400 does not require every other mapping in an unbound draft to be resolvable. Source-less diagnosis can still report explicit inline tokens as binding findings, see [mapping checks](../../Diagnostics/README.md#mapping-checks).
 
 ## Draft and persisted paths decode and check through the same components
 

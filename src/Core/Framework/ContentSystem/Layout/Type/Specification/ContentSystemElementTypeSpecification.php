@@ -76,6 +76,29 @@ final readonly class ContentSystemElementTypeSpecification
         return $this->slots;
     }
 
+    public function withoutSlotDefaultContent(string $slotName): self
+    {
+        return new self(
+            $this->name,
+            $this->label,
+            $this->description,
+            $this->icon,
+            $this->category,
+            $this->copilot,
+            $this->properties,
+            array_map(
+                static fn (SlotSpecification $slot): SlotSpecification => $slot->name() === $slotName ? $slot->withoutDefaultContent() : $slot,
+                $this->slots,
+            ),
+            $this->source,
+            $this->priority,
+            $this->illustration,
+            $this->labelSnippet,
+            $this->descriptionSnippet,
+            $this->previewProperty,
+        );
+    }
+
     /**
      * @return ElementTypeSchema
      */

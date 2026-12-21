@@ -403,4 +403,135 @@ class RenderedElementTest extends TestCase
 
         static::fail('Expected the constructor to reject an unsupported property value');
     }
+
+    /**
+     * @return iterable<string, array{array<array-key, mixed>, ContentSystemException}>
+     */
+    public static function malformedItemPropertiesProvider(): iterable
+    {
+        yield 'overlays keyed by name instead of listed per item' => [
+            ['first' => ['price' => 1]],
+            ContentSystemException::invalidMapValue('Rendered element item properties', 'itemProperties', 'list', 'map'),
+        ];
+        yield 'overlay that is no property map' => [
+            ['price'],
+            ContentSystemException::invalidMapValue('Rendered element item properties', '0', 'property map', 'string'),
+        ];
+        yield 'overlay with a numeric property key' => [
+            [['12' => 'value']],
+            ContentSystemException::invalidMapKey('Rendered element property map', 'int'),
+        ];
+        yield 'overlay with a value outside the property value domain' => [
+            [['payload' => new \stdClass()]],
+            ContentSystemException::unsupportedPropertyValueType('payload', 'stdClass'),
+        ];
+    }
+
+    /**
+     * @return iterable<string, array{callable(RenderedElement): RenderedElement}>
+     */
+    public static function itemPropertiesKeepingWithMethodProvider(): iterable
+    {
+        yield 'withProperty' => [
+            static fn (RenderedElement $element): RenderedElement => $element->withProperty('headline', 'Changed'),
+        ];
+        yield 'withProperties' => [
+            static fn (RenderedElement $element): RenderedElement => $element->withProperties(['headline' => 'Changed']),
+        ];
+        yield 'withSlots' => [
+            static fn (RenderedElement $element): RenderedElement => $element->withSlots(['sidebar' => []]),
+        ];
+    }
+
+    #[TestDox('defaults to no item overlays')]
+    public function testConstructionDefaultsToNoItemProperties(): void
+    {
+        static::assertSame([], (new RenderedElement('element-1', 'core:text'))->itemProperties);
+    }
+
+    /**
+     * @param array<array-key, mixed> $itemProperties
+     */
+    #[DataProvider('malformedItemPropertiesProvider')]
+    #[TestDox('rejects item overlays that are not a list of property maps in the property value domain')]
+    public function testConstructorRejectsMalformedItemProperties(array $itemProperties, ContentSystemException $expected): void
+    {
+        $this->expectExceptionObject($expected);
+
+        /** @phpstan-ignore argument.type (SAFETY: the malformed shape is the input under test) */
+        new RenderedElement('element-1', 'core:text', [], [], new ElementStyle(), $itemProperties);
+    }
+
+    /**
+     * @param callable(RenderedElement): RenderedElement $mutate
+     */
+    #[DataProvider('itemPropertiesKeepingWithMethodProvider')]
+    #[TestDox('keeps the item overlays through a with-method that does not name them')]
+    public function testWithMethodKeepsTheItemProperties(callable $mutate): void
+    {
+        $element = new RenderedElement('element-1', 'core:text', itemProperties: [['price' => 1], ['price' => 2]]);
+
+        static::assertSame([['price' => 1], ['price' => 2]], $mutate($element)->itemProperties);
+    }
+
+    #[TestDox('replaces every item overlay at once and leaves the other fields in place')]
+    public function testWithItemPropertiesReplacesTheOverlays(): void
+    {
+        $style = new ElementStyle(['col-span' => 6]);
+        $element = new RenderedElement('element-1', 'core:text', ['headline' => 'Hello'], [], $style, [['price' => 1]]);
+
+        $replaced = $element->withItemProperties([['price' => 3], []]);
+
+        static::assertNotSame($element, $replaced);
+        static::assertSame([['price' => 3], []], $replaced->itemProperties);
+        static::assertSame(['headline' => 'Hello'], $replaced->properties);
+        static::assertSame($style, $replaced->style);
+        static::assertSame([['price' => 1]], $element->itemProperties);
+    }
+
+    #[TestDox('rejects an overlay outside the property value domain on withItemProperties')]
+    public function testWithItemPropertiesRejectsAnUnsupportedValue(): void
+    {
+        $this->expectExceptionObject(ContentSystemException::unsupportedPropertyValueType('payload', 'stdClass'));
+
+        (new RenderedElement('element-1', 'core:text'))->withItemProperties([['payload' => new \stdClass()]]);
+    }
+
+    #[TestDox('merges the overlay of one item over the shared properties, through every descendant, and drops the overlays')]
+    public function testForItemMergesTheItemOverlayRecursively(): void
+    {
+        $price = new RenderedElement('price-1', 'core:price', ['large' => true], [], new ElementStyle(), [
+            ['product' => 'first'],
+            ['product' => 'second'],
+        ]);
+        $container = new RenderedElement('container-1', 'core:grid', ['gap' => 16], ['content' => [$price]]);
+
+        $second = $container->forItem(1);
+
+        static::assertSame(['gap' => 16], $second->properties);
+        static::assertSame([], $second->itemProperties);
+        $specializedPrice = $second->slots['content'][0];
+        static::assertSame(['large' => true, 'product' => 'second'], $specializedPrice->properties);
+        static::assertSame([], $specializedPrice->itemProperties);
+        static::assertSame([['product' => 'first'], ['product' => 'second']], $price->itemProperties);
+    }
+
+    #[TestDox('lets an overlay value win over a shared value under the same key')]
+    public function testForItemOverlayWinsOverASharedValue(): void
+    {
+        $element = new RenderedElement('element-1', 'core:text', ['text' => 'fallback', 'size' => 1], itemProperties: [['text' => 'item']]);
+
+        static::assertSame(['text' => 'item', 'size' => 1], $element->forItem(0)->properties);
+    }
+
+    #[TestDox('yields the shared properties alone for an index without an overlay')]
+    public function testForItemWithoutAnOverlayYieldsTheSharedProperties(): void
+    {
+        $element = new RenderedElement('element-1', 'core:text', ['text' => 'shared'], itemProperties: [['text' => 'item']]);
+
+        $specialized = $element->forItem(5);
+
+        static::assertSame(['text' => 'shared'], $specialized->properties);
+        static::assertSame([], $specialized->itemProperties);
+    }
 }

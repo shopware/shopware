@@ -21,6 +21,7 @@ Produces a `LayoutAnalysis` for a layout element tree: per-element property reso
 | `MismatchedReferenceType` | Intrinsic | Error |
 | `MismatchedPropertyType` | Intrinsic | Error |
 | `UnknownStyleOption` | Intrinsic | Error |
+| `NestedRepeatedSlot` | Intrinsic | Error |
 | `OrphanedProvider` | Intrinsic | Warning |
 | `DanglingLanguage` | Intrinsic | Warning |
 | `UnresolvedRequired` | Binding | Error |
@@ -30,16 +31,16 @@ Produces a `LayoutAnalysis` for a layout element tree: per-element property reso
 | `InvalidMapping` | Binding | Error |
 | `UnresolvedOptional` | Binding | Warning |
 
-The per-violation reporting rules, `MismatchedReferenceType`, `DanglingLanguage` and `UnfilledRequiredInput` included, are in [docs/violation-rules.md](docs/violation-rules.md).
+The per-violation reporting rules, `MismatchedReferenceType`, `DanglingLanguage`, `UnfilledRequiredInput` and `NestedRepeatedSlot` included, are in [docs/violation-rules.md](docs/violation-rules.md).
 
 ## Mapping checks
 
-`InvalidMapping` flags stored whole-field or inline mappings not admitted by the bound source's catalogue: missing opt-in, an unavailable source, incompatible cardinality, or an incompatible effective type. Findings are keyed on the mapped property.
+`InvalidMapping` flags stored whole-field or inline mappings not admitted by the bound source's catalogue: missing opt-in, an unavailable source, incompatible cardinality, or an incompatible effective type. An item-scoped mapping or item token is judged against the catalogue of the enclosing repeated slot's item source, and one outside every repeated slot is flagged too. Findings are keyed on the mapped property.
 
-The catalogue lookup needs a root source ID, which cannot be inferred from the resolved root context. Without a source ID, whole-field mappings remain unjudged. Explicit inline tokens in opted-in properties report that a bound source is required only when the root context is also null. With a supplied root context and no source ID, no mapping checks run.
+The catalogue lookup needs a root source ID, which cannot be inferred from the resolved root context. Without a source ID, root-scoped whole-field mappings remain unjudged. Explicit root inline tokens in opted-in properties report that a bound source is required only when the root context is also null. Item-scoped mappings and item tokens are judged against their repeated slot's item source with or without a source ID.
 
-Mapped references select a `Root` source before stored loader wiring, so they do not require a manual picker input. The shared mapping predicate also guards the Stored-only required-input check. Required primitives still need authored values; diagnostics does not read source values.
+Mapped references select a `Root` source, or an `Item` source for an item-scoped mapping, before stored loader wiring, so they do not require a manual picker input. The shared mapping predicate also guards the Stored-only required-input check. Required primitives still need authored values; diagnostics does not read source values.
 
 Admission rules live in `Mapping/StoredMappingInspector`: diagnostics reports findings, while `Validation/StoredMappingValidator` refuses writes with specific `CONTENT_SYSTEM__*` codes. See [data mapping](../Mapping/README.md) for runtime behavior.
 
-For provider backing, analysis forwards the explicit source ID to `AvailableContextResolver`, which admits mapped reference values from catalogue metadata without reading them. The write gate also supplies the source but sets `reportMappingProblems: false` so the separate `StoredMappingValidator` retains its specific error codes. Editor diagnosis and mutation responses keep mapping-problem reporting enabled.
+For provider backing, analysis forwards the explicit source ID to `AvailableContextResolver`, which admits mapped reference values from catalogue metadata without reading them. An item-mapped value backs no provider, because it differs per item and never reaches the element's children. The write gate also supplies the source but sets `reportMappingProblems: false` so the separate `StoredMappingValidator` retains its specific error codes. Editor diagnosis and mutation responses keep mapping-problem reporting enabled.

@@ -20,10 +20,12 @@ final readonly class ElementMintResult
 {
     /**
      * @param array<string, ValueProvenance> $provenance property key => which member produced it
+     * @param list<array<string, ValueProvenance>> $itemProvenance per item overlay, property key => which member produced it
      */
     public function __construct(
         public RenderedElement $element,
         public array $provenance,
+        public array $itemProvenance = [],
     ) {
     }
 }

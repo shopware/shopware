@@ -27,6 +27,11 @@ export interface ContentSystemMappingCandidate {
     inlineMappable: boolean;
     /** Canonical server-generated token text, or null when the path is not valid inline token syntax. */
     canonicalToken: string | null;
+    /**
+     * Canonical server-generated token text for the current item of a repeated slot, or null when the path is not
+     * valid inline token syntax.
+     */
+    canonicalItemToken: string | null;
     contextType: 'single' | 'collection';
     labelTranslations?: Record<string, string>;
     descriptionTranslations?: Record<string, string>;
@@ -46,6 +51,8 @@ interface ContentSystemMappingCandidateResponse {
  */
 export interface ContentSystemInlineMappingToken {
     path: string;
+    /** Whether the token resolves against the layout's root entity or the current item of the enclosing repeated slot. */
+    scope: 'root' | 'item';
     match: string;
     /** Canonical server-generated token text, or null for a malformed token. */
     canonicalToken: string | null;
@@ -72,7 +79,7 @@ interface PendingInlineMappingParse {
 const MAX_CONCURRENT_INLINE_MAPPING_PARSES = 3;
 
 /**
- * Gateway for the content system mapping candidate catalogue, keyed by root source.
+ * Gateway for the content system mapping candidate catalogue, keyed by root source and by repeated-slot item source.
  */
 class ContentSystemMappingCandidateApiService extends ApiService {
     private pendingInlineMappingParses: PendingInlineMappingParse[] = [];

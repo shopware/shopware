@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\ContentSystem\SalesChannel;
 
+use Doctrine\DBAL\Connection;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Helper;
@@ -10,6 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\StoreApiGenerator;
@@ -134,6 +136,38 @@ class ContentRouteResponseSchemaConformanceTest extends TestCase
             [],
             $this->schemaViolations($schemaPath, $body),
             \sprintf('The empty-case body of "%s" does not validate against %s.', $schemaPath, $this->declaredResponseSchemaRef($schemaPath)),
+        );
+    }
+
+    /**
+     * The main-section formats a page with item values reaches, each with the item member it carries; the
+     * skeleton carries none and is checked for conformance alone.
+     *
+     * @return \Generator<string, array{string, string|null}>
+     */
+    public static function itemValuedRouteProvider(): \Generator
+    {
+        yield 'full, ContentPage' => ['/content/{path}', 'itemProperties'];
+        yield 'decomposed, ContentDecomposedPage' => ['/content-decomposed/{path}', 'itemAssignments'];
+        yield 'skeleton, ContentSkeletonPage' => ['/content-skeleton/{path}', null];
+        yield 'data, ContentDataPage' => ['/content-data/{path}', 'itemAssignments'];
+    }
+
+    #[DataProvider('itemValuedRouteProvider')]
+    #[TestDox('validates a body carrying item values against the schema its own route entry declares')]
+    public function testItemValuedBodyValidatesAgainstTheSchemaItsRouteDeclares(string $schemaPath, ?string $itemMember): void
+    {
+        $this->createItemValuedLayout();
+
+        $body = $this->servedBody($schemaPath);
+
+        if ($itemMember !== null) {
+            static::assertStringContainsString('"' . $itemMember . '"', (string) json_encode($body), 'The fixture must serve the item member it validates.');
+        }
+        static::assertSame(
+            [],
+            $this->schemaViolations($schemaPath, $body),
+            \sprintf('The item-valued body of "%s" does not validate against %s.', $schemaPath, $this->declaredResponseSchemaRef($schemaPath)),
         );
     }
 
@@ -361,6 +395,62 @@ class ContentRouteResponseSchemaConformanceTest extends TestCase
                 ],
             ],
         ]]);
+    }
+
+    /**
+     * A product listing over two products of the category, whose `product-card` slot holds a price display bound
+     * to the current product by an item-scoped mapping, so the page renders one item overlay per product.
+     */
+    private function createItemValuedLayout(): void
+    {
+        $visibilities = array_map(
+            static fn (string $salesChannelId): array => ['salesChannelId' => $salesChannelId, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL],
+            static::getContainer()->get(Connection::class)->fetchFirstColumn('SELECT LOWER(HEX(id)) FROM sales_channel'),
+        );
+        $products = [];
+        foreach ([0, 1] as $index) {
+            $products[] = [
+                'id' => $this->ids->create('product-' . $index),
+                'productNumber' => $this->ids->get('product-' . $index),
+                'name' => 'Schema item product ' . $index,
+                'active' => true,
+                'stock' => 10,
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 15 + $index, 'net' => 10, 'linked' => false]],
+                'tax' => ['id' => $this->ids->create('tax-' . $index), 'name' => 'schema-item-tax', 'taxRate' => 19],
+                'visibilities' => $visibilities,
+            ];
+        }
+        $this->repository('category.repository')->create([[
+            'id' => $this->ids->create('category'),
+            'name' => 'Content route schema item category',
+            'active' => true,
+            'products' => $products,
+        ]], Context::createDefaultContext());
+
+        $this->persistContentLayout($this->ids->get('layout'), self::LAYOUT_NAME, self::LAYOUT_VERSION, 'category', [[
+            'id' => $this->ids->get('listing'),
+            'component' => 'Sw:Product:Listing',
+            'properties' => ['navigationId' => $this->ids->get('category')],
+            'dataRequirements' => [
+                'listing' => ['source' => 'product_listing', 'config' => ['property' => 'navigationId']],
+            ],
+            'slots' => [
+                'product-card' => [[
+                    'id' => $this->ids->get('item-price'),
+                    'component' => 'Sw:Product:PriceDisplay',
+                    'acceptsContext' => [
+                        'product' => ['type' => 'single', 'required' => false, 'scope' => 'item', 'source' => ['type' => 'root', 'id' => 'product']],
+                    ],
+                ]],
+            ],
+        ]]);
+
+        $this->repository('category_content_layout.repository')->create([[
+            'id' => $this->ids->get('assignment'),
+            'contentLayoutId' => $this->ids->get('layout'),
+            'categoryId' => $this->ids->get('category'),
+            'salesChannelId' => null,
+        ]], Context::createDefaultContext());
     }
 
     /**

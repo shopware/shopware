@@ -64,7 +64,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             parseInlineMappingTokens: (text: string, revision: number) =>
                 text === answeredText ? Promise.resolve({ revision, tokens }) : new Promise(() => {}),
         } as never);
-        jest.spyOn(Shopware.Store, 'get').mockReturnValue({ getByName: () => TEXT_TYPE } as never);
+        jest.spyOn(Shopware.Store, 'get').mockReturnValue({ getByName: () => TEXT_TYPE, getBySource: () => [] } as never);
         wrapper = mount(sidebarTreeNodeComponent, {
             attachTo: document.body,
             props: {

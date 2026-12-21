@@ -83,6 +83,7 @@ class ContentInlineMappingParseControllerTest extends TestCase
                 'revision' => 17,
                 'tokens' => [[
                     'path' => 'product.name',
+                    'scope' => 'root',
                     'match' => '{{ map:product.name }}',
                     'canonicalToken' => '{{map:product.name}}',
                     'offset' => 12,
@@ -94,6 +95,7 @@ class ContentInlineMappingParseControllerTest extends TestCase
             'revision' => 6,
             'tokens' => [[
                 'path' => 'product.name',
+                'scope' => 'root',
                 'match' => '{{ map:product.name }}',
                 'canonicalToken' => '{{map:product.name}}',
                 'offset' => 10,
@@ -105,6 +107,7 @@ class ContentInlineMappingParseControllerTest extends TestCase
             'revision' => 4,
             'tokens' => [[
                 'path' => 'product',
+                'scope' => 'root',
                 'match' => '{{map:product}}',
                 'canonicalToken' => null,
                 'offset' => 4,
@@ -112,10 +115,31 @@ class ContentInlineMappingParseControllerTest extends TestCase
                 'malformed' => true,
             ]],
         ]];
+        yield 'ReportsTheItemScopeAndTheItemCanonicalTokenOfAnItemToken' => ['{{map:item@product.name}} – {{ map:item@product.productNumber }}', 9, [
+            'revision' => 9,
+            'tokens' => [[
+                'path' => 'product.name',
+                'scope' => 'item',
+                'match' => '{{map:item@product.name}}',
+                'canonicalToken' => '{{map:item@product.name}}',
+                'offset' => 0,
+                'insideMarkup' => false,
+                'malformed' => false,
+            ], [
+                'path' => 'product.productNumber',
+                'scope' => 'item',
+                'match' => '{{ map:item@product.productNumber }}',
+                'canonicalToken' => '{{map:item@product.productNumber}}',
+                'offset' => 30,
+                'insideMarkup' => false,
+                'malformed' => false,
+            ]],
+        ]];
         yield 'MarksMarkupBearingPathAsMalformed' => ['{{map:x" onmouseover="alert(1)}}', 5, [
             'revision' => 5,
             'tokens' => [[
                 'path' => 'x" onmouseover="alert(1)',
+                'scope' => 'root',
                 'match' => '{{map:x" onmouseover="alert(1)}}',
                 'canonicalToken' => null,
                 'offset' => 0,

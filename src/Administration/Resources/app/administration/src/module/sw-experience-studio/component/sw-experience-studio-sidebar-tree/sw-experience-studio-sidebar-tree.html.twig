@@ -123,5 +123,14 @@
         />
     </div>
     {% endblock %}
+
+    {% block sw_experience_studio_sidebar_tree_drop_blocked_reason %}
+    <!-- Stays rendered while empty, so screen readers announce the reason once it appears -->
+    <p
+        class="sw-experience-studio-sidebar-tree__drop-blocked-reason"
+        :class="{ 'is--visible': dropBlockedReason !== '' }"
+        role="status"
+    >{{ dropBlockedReason }}</p>
+    {% endblock %}
 </div>
 {% endblock %}

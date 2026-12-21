@@ -754,6 +754,13 @@
                 },
                 "additionalProperties": false
             },
+            "ContentLayoutMappingScope": {
+                "title": "Mapping scope",
+                "type": "string",
+                "enum": ["root", "item"],
+                "default": "root",
+                "description": "What the mapping resolves against. `root` maps the property against the layout's root source. `item` maps it against the current item of the repeated slot enclosing the element; the source must be one the item source's catalogue offers, and an element outside every repeated slot is rejected with CONTENT_SYSTEM__ITEM_MAPPING_OUTSIDE_REPEATED_SLOT."
+            },
             "ContentLayoutMapPropertyRequest": {
                 "title": "Map property request (draft)",
                 "type": "object",
@@ -766,7 +773,8 @@
                             "elementId": { "$ref": "#/components/schemas/ContentElementId" },
                             "propertyKey": { "type": "string", "minLength": 1 },
                             "source": { "$ref": "#/components/schemas/ContentSystemMappingSourceReference" },
-                            "rootSource": { "type": "string", "minLength": 1, "example": "product" }
+                            "rootSource": { "type": "string", "minLength": 1, "example": "product" },
+                            "scope": { "$ref": "#/components/schemas/ContentLayoutMappingScope" }
                         }
                     }
                 ]
@@ -797,7 +805,8 @@
                         "properties": {
                             "elementId": { "$ref": "#/components/schemas/ContentElementId" },
                             "propertyKey": { "type": "string", "minLength": 1 },
-                            "source": { "$ref": "#/components/schemas/ContentSystemMappingSourceReference" }
+                            "source": { "$ref": "#/components/schemas/ContentSystemMappingSourceReference" },
+                            "scope": { "$ref": "#/components/schemas/ContentLayoutMappingScope" }
                         }
                     }
                 ]

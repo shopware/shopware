@@ -171,6 +171,50 @@ class StoredElementWiringDecoderTest extends StoredElementCodecTestCase
         }
     }
 
+    #[TestDox('rejects an item-scoped consumer without a mapping source')]
+    public function testDecodeRejectsAnItemScopedConsumerWithoutSource(): void
+    {
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType(
+            'acceptsContext[product].scope',
+            'parent|root for a consumer without source',
+            'item'
+        ));
+
+        $this->codec()->decode(self::baseWire(['acceptsContext' => [
+            'product' => ['type' => 'single', 'required' => false, 'scope' => 'item'],
+        ]]));
+    }
+
+    #[TestDox('rejects a parent-scoped mapping consumer')]
+    public function testDecodeRejectsAParentScopedMapping(): void
+    {
+        $this->expectExceptionObject(ContentSystemException::invalidFieldValueType(
+            'acceptsContext[product].source',
+            'an optional, root- or item-scoped, unaliased, non-redistributing mapping',
+            'incompatible consumer shape'
+        ));
+
+        $this->codec()->decode(self::baseWire(['acceptsContext' => [
+            'product' => ['type' => 'single', 'required' => false, 'source' => MappingSourceReference::root('product')->jsonSerialize()],
+        ]]));
+    }
+
+    #[TestDox('decodes and writes back an item-scoped mapping')]
+    public function testDecodeReadsAnItemScopedMapping(): void
+    {
+        $wire = [
+            'type' => 'single',
+            'required' => false,
+            'scope' => 'item',
+            'source' => MappingSourceReference::root('product')->jsonSerialize(),
+        ];
+
+        $element = $this->codec()->decode(self::baseWire(['acceptsContext' => ['product' => $wire]]));
+
+        static::assertSame(ConsumerScope::Item, $element->contextDefinitions->getAllConsumers()['product']->scope);
+        static::assertSame($wire, $element->contextDefinitions->getAllConsumers()['product']->jsonSerialize());
+    }
+
     #[TestDox('decodes and writes back a mapped consumer')]
     public function testDecodeReadsAMappingSource(): void
     {

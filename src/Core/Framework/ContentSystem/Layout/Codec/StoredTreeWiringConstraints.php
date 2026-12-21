@@ -238,9 +238,10 @@ final class StoredTreeWiringConstraints
     }
 
     /**
-     * The combination rule {@see StoredElementWiringDecoder} enforces on decode beside the two alias rules: a
+     * The combination rules {@see StoredElementWiringDecoder} enforces on decode beside the two alias rules: a
      * root-scoped consumer takes the layout's root-ambient context directly, so it has nothing to relay and
-     * cannot declare `redistribute`. Reported on the consumer's own `scope`, the field that decides it.
+     * cannot declare `redistribute`, and an item-scoped consumer exists only as a mapping, so it needs a
+     * `source`. Reported on the consumer's own `scope`, the field that decides it.
      */
     private function validateConsumerScope(mixed $value, ExecutionContextInterface $context): void
     {
@@ -248,7 +249,17 @@ final class StoredTreeWiringConstraints
             return;
         }
 
-        if (($value['scope'] ?? null) !== ConsumerScope::Root->value || ($value['redistribute'] ?? false) !== true) {
+        $scope = $value['scope'] ?? null;
+
+        if ($scope === ConsumerScope::Item->value && !isset($value['source'])) {
+            $context->buildViolation('This value requires a mapping "source".')
+                ->atPath('[scope]')
+                ->addViolation();
+
+            return;
+        }
+
+        if ($scope !== ConsumerScope::Root->value || ($value['redistribute'] ?? false) !== true) {
             return;
         }
 
@@ -273,9 +284,9 @@ final class StoredTreeWiringConstraints
             || ($value['redistribute'] ?? false) === true
             || ($value['consumerAlias'] ?? null) !== null
             || ($value['propertyAlias'] ?? null) !== null
-            || ($value['scope'] ?? null) !== ConsumerScope::Root->value
+            || !\in_array($value['scope'] ?? null, [ConsumerScope::Root->value, ConsumerScope::Item->value], true)
         ) {
-            $context->buildViolation('A mapping must be optional, root-scoped, unaliased and non-redistributing.')
+            $context->buildViolation('A mapping must be optional, root- or item-scoped, unaliased and non-redistributing.')
                 ->atPath('[source]')
                 ->addViolation();
         }

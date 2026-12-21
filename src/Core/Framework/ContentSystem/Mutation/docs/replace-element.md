@@ -30,9 +30,12 @@ maps the new type's default specification's `resolves` entries whose loader is o
 loaders (`Binding/ResolvedByLoaderBranch`) to their storage keys. It carries a value forward
 only when its shape strictly matches that branch (a string for `entity`, a list of strings for `entity_collection`). A shape mismatch is dropped and reported like any other uncarryable value.
 
-With a bound source, whole-field mapping consumers survive only when they remain valid for the new type; invalid mappings are removed and reported as dropped wiring. An intentionally unbound tree drops mapping consumers without source-specific inspection, while compatible authored properties remain. Inline tokens remain authored property text rather than consumer wiring.
+With a bound source, whole-field mapping consumers survive only when they remain valid for the new type; invalid mappings are removed and reported as dropped wiring. An intentionally unbound tree drops root-scoped mapping consumers without source-specific inspection, while compatible authored properties remain. An item-scoped mapping does not depend on the root source: it survives when it remains valid for the new type against the catalogue of the repeated slot enclosing the replaced element, bound tree or not, and is dropped and reported otherwise, also when no repeated slot encloses the element. Inline tokens remain authored property text rather than consumer wiring.
 
-Mapping cleanup applies only to the replaced element. Carried descendants keep their mapping consumers, and their mapping problems are reported against those descendants by normal diagnostics. A descendant's finding cannot remove a same-named consumer from the replacement or add a dropped-wiring entry for it.
+Carried descendants keep all their mapping consumers, and their problems are reported against those descendants by normal diagnostics.
+The new type may repeat other slots than the old one, so the item source above a carried descendant can change or vanish.
+A carried descendant that reads the current item, through an item-scoped mapping or an item token, then makes the pipeline reject the replace ([item bindings](runners.md#item-bindings)).
+`droppedWiring()` therefore lists only keys of the replacement itself.
 
 ## The default overlay
 
@@ -52,4 +55,6 @@ is reported and never re-filled, because the default overlay is keyed by the new
 `affected = subtreeIds($replacement)`; `created = [$elementId]` only, because the carried-over children keep their own
 nodes while the replaced node is re-scaffolded under the same id.
 
-`freshlyScaffolded = [$elementId]` makes only the replacement eligible for default mappings and consumer mirroring; retained descendants keep their authored state. Mapping admission reads `StoredTree::$rootSource`.
+`freshlyScaffolded = [$elementId]` makes only the replacement eligible for [default slot content](runners.md#default-slot-content), default mappings and consumer mirroring; retained descendants keep their authored state.
+A slot of the new type that holds no carried-over child receives its declared default content.
+Mapping admission reads `StoredTree::$rootSource`, and the item source of the enclosing repeated slot for item-scoped mappings.

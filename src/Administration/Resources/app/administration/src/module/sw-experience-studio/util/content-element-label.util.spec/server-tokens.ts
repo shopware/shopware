@@ -16,7 +16,8 @@ export function serverTokens(text: string): ContentSystemInlineMappingToken[] {
         throw new Error(`No parser response fixture for "${text}".`);
     }
 
-    return response.tokens;
+    // JSON infers the scope as a string; the PHP test pins it to the server values.
+    return response.tokens as ContentSystemInlineMappingToken[];
 }
 
 /**
@@ -24,9 +25,15 @@ export function serverTokens(text: string): ContentSystemInlineMappingToken[] {
  *
  * @private
  */
-export function validToken(text: string, match: string, path: string): ContentSystemInlineMappingToken {
+export function validToken(
+    text: string,
+    match: string,
+    path: string,
+    scope: ContentSystemInlineMappingToken['scope'] = 'root',
+): ContentSystemInlineMappingToken {
     return {
         path,
+        scope,
         match,
         canonicalToken: match,
         offset: Buffer.byteLength(text.slice(0, text.indexOf(match))),

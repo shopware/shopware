@@ -5,6 +5,7 @@ import type {
 import type { ContentSystemInlineMappingToken } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import { getPropertyControlType, resolveTranslatableEntry } from './element-settings.util';
+import type { MappingScope } from './element-mapping.util';
 import { replaceInlineMappingTokens } from './inline-mapping.util';
 
 type LabelledElementType = Pick<ContentSystemElementTypeSpecification, 'properties' | 'previewProperty'>;
@@ -30,8 +31,8 @@ const TEXT_SEPARATING_ELEMENTS = 'address, blockquote, br, div, h1, h2, h3, h4, 
  */
 export type ContentElementLabelSegment = { kind: 'text'; text: string } | { kind: 'mapping'; text: string };
 
-/** Answers the readable label of a mapping path; the path itself when the catalogue does not describe it. */
-type MappingLabelResolver = (path: string) => string;
+/** Answers the readable label of a mapping path in its scope; the path when the catalogue does not describe it. */
+type MappingLabelResolver = (path: string, scope: MappingScope) => string;
 
 /**
  * Names an element instance in editor UIs: the content of the type's preview property, else an authored name,
@@ -39,7 +40,7 @@ type MappingLabelResolver = (path: string) => string;
  *
  * `tokens` are the spans in the text of `getInlineMappingPreviewText`, parsed by the server or provisional until it
  * answers; without them that text stays as authored. Like in the storefront, a valid token is replaced, here by a mapping segment named by
- * `resolveMappingLabel` or else by its path, a malformed token is removed, and a token inside markup stays text.
+ * `resolveMappingLabel` from its path and scope or else by its path, a malformed token is removed, and a token inside markup stays text.
  *
  * A translatable value is read like the storefront serves it, along `languageIdChain` from the selected language on.
  * A translatable value in no valid stored shape throws, see `resolveTranslatableEntry`.
@@ -197,13 +198,13 @@ function toMappedSegments(
         .map((part, position) =>
             position % 2 === 0
                 ? { kind: 'text', text: part }
-                : { kind: 'mapping', text: mappingLabel(tokens[Number(part)].path, resolveMappingLabel) },
+                : { kind: 'mapping', text: mappingLabel(tokens[Number(part)], resolveMappingLabel) },
         );
 }
 
 /** Names a mapping by its path when its label is blank, so no mapping disappears from the line. */
-function mappingLabel(path: string, resolveMappingLabel: MappingLabelResolver): string {
-    const label = resolveMappingLabel(path);
+function mappingLabel({ path, scope }: ContentSystemInlineMappingToken, resolveMappingLabel: MappingLabelResolver): string {
+    const label = resolveMappingLabel(path, scope);
 
     return label.trim() === '' ? path : label;
 }

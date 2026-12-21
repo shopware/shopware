@@ -4,7 +4,7 @@ type ExperienceStudioMappingCandidateState = {
     isLoading: boolean;
     hasLoaded: boolean;
     loadError: string | null;
-    candidatesByRootSource: Record<string, ContentSystemMappingCandidate[]>;
+    candidatesBySource: Record<string, ContentSystemMappingCandidate[]>;
 };
 
 /**
@@ -18,17 +18,20 @@ const experienceStudioMappingCandidateStore = Shopware.Store.register({
         isLoading: false,
         hasLoaded: false,
         loadError: null,
-        candidatesByRootSource: {},
+        candidatesBySource: {},
     }),
 
     getters: {
-        getByRootSource: (state) => {
-            return (rootSource: string | null): ContentSystemMappingCandidate[] => {
-                if (rootSource === null) {
+        /**
+         * The catalogue of a layout's root source or of the item source of a repeated slot; both are keyed alike.
+         */
+        getBySource: (state) => {
+            return (source: string | null): ContentSystemMappingCandidate[] => {
+                if (source === null) {
                     return [];
                 }
 
-                return state.candidatesByRootSource[rootSource] ?? [];
+                return state.candidatesBySource[source] ?? [];
             };
         },
     },
@@ -48,10 +51,10 @@ const experienceStudioMappingCandidateStore = Shopware.Store.register({
 
             try {
                 const service = Shopware.Service('contentSystemMappingCandidateService');
-                this.candidatesByRootSource = await service.getMappingCandidates();
+                this.candidatesBySource = await service.getMappingCandidates();
                 this.hasLoaded = true;
             } catch (error) {
-                this.candidatesByRootSource = {};
+                this.candidatesBySource = {};
                 this.hasLoaded = false;
                 this.loadError = (error as Error)?.message ?? 'Failed to load content system mapping candidates.';
             } finally {

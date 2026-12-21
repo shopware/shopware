@@ -46,6 +46,7 @@ class ContentDataPageEncoder
             'version' => $result->reference->version,
             'data' => $index['data'],
             'assignments' => $index['assignments'],
+            ...(isset($index['itemAssignments']) ? ['itemAssignments' => $index['itemAssignments']] : []),
         ], self::PAGE_API_ALIAS);
     }
 }

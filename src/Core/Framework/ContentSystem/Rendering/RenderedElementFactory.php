@@ -78,11 +78,19 @@ final readonly class RenderedElementFactory
      * key under. Reordering these loops for readability would silently recategorise index entries while every
      * value stayed correct, so a provenance assertion guards the order, not only a value assertion.
      *
+     * An item-mapped destination is absent from the shared property map, because no item-independent delivery
+     * fills it. Each item's overlay composes the same members once more for the item-mapped destinations alone,
+     * from that item's delivery: the resolved value, or the authored or loader-resolved fallback when the item's
+     * source was missing or empty. A property expanded per item is absent from the shared map too, and its overlay
+     * reads the text expanded for that item as its authored value.
+     *
      * @param array<string, ResolvedLoaderValue> $resolvedLoaderValues keyed by requirement key
      * @param array<string, mixed> $deliveredContext keyed by the key context was delivered under
      * @param list<string> $distributionReferencedKeys stored keys a parent's distribution config names
      * @param array<string, list<RenderedElement>> $slots already-minted children
      * @param list<string> $mappingFallbackKeys mapped destinations whose missing or empty source permits fallback
+     * @param list<ItemDelivery> $itemDeliveries one per item of the enclosing repeated slot, in item order
+     * @param list<string> $itemExpandedKeys inline-mappable properties expanded per item
      */
     public function create(
         StoredElement $stored,
@@ -91,9 +99,91 @@ final readonly class RenderedElementFactory
         array $distributionReferencedKeys,
         array $slots,
         array $mappingFallbackKeys,
+        array $itemDeliveries,
+        array $itemExpandedKeys,
     ): ElementMintResult {
-        $storedProperties = $stored->properties();
         $declaredProperties = $this->declaredProperties($stored->component);
+        $itemExpandedKeySet = array_fill_keys($itemExpandedKeys, true);
+
+        [$properties, $provenance] = $this->compose(
+            $stored,
+            $declaredProperties,
+            $resolvedLoaderValues,
+            $deliveredContext,
+            $distributionReferencedKeys,
+            $mappingFallbackKeys,
+            withheldKeys: $itemExpandedKeySet,
+        );
+
+        // INVARIANT: An item-expanded key carries no whole-field mapping, because `InlineMappableTypeValidator` keeps
+        // `inlineMappable` and `mappable` exclusive, so an overlay needs no element-level mapping fallback keys.
+        $itemKeys = $this->itemMappedKeys($stored) + $itemExpandedKeySet;
+        $itemProperties = [];
+        $itemProvenance = [];
+        foreach ($itemDeliveries as $itemDelivery) {
+            $expandedValues = array_map(StoredValue::ofString(...), $itemDelivery->expandedProperties);
+
+            [$itemProperties[], $itemProvenance[]] = $this->compose(
+                $expandedValues === [] ? $stored : $stored->withProperties(array_replace($stored->properties(), $expandedValues)),
+                $declaredProperties,
+                $resolvedLoaderValues,
+                $itemDelivery->context,
+                $distributionReferencedKeys,
+                $itemDelivery->mappingFallbackKeys,
+                $itemKeys,
+            );
+        }
+
+        // INVARIANT: An element whose every overlay is empty carries none, so only an element with a value that
+        // differs per item has item properties.
+        if (array_filter($itemProperties) === []) {
+            $itemProperties = [];
+            $itemProvenance = [];
+        }
+
+        return new ElementMintResult(
+            new RenderedElement($stored->id, $stored->component, $properties, $slots, $stored->style, $itemProperties),
+            $provenance,
+            $itemProvenance,
+        );
+    }
+
+    /**
+     * The skeleton shape: structure only, no properties at all — and therefore no provenance, because
+     * provenance describes property keys and there are none.
+     *
+     * @param array<string, list<RenderedElement>> $slots
+     */
+    public function createStructural(StoredElement $stored, array $slots): ElementMintResult
+    {
+        return new ElementMintResult(
+            new RenderedElement($stored->id, $stored->component, [], $slots, $stored->style),
+            [],
+        );
+    }
+
+    /**
+     * @param array<string, PropertySpecification> $declaredProperties
+     * @param array<string, ResolvedLoaderValue> $resolvedLoaderValues
+     * @param array<string, mixed> $deliveredContext
+     * @param list<string> $distributionReferencedKeys
+     * @param list<string> $mappingFallbackKeys
+     * @param array<string, true>|null $onlyKeys the keys an item overlay composes, null for the shared property map
+     * @param array<string, true> $withheldKeys keys no stored or loader-resolved member writes, because only item overlays carry them
+     *
+     * @return array{array<string, mixed>, array<string, ValueProvenance>}
+     */
+    private function compose(
+        StoredElement $stored,
+        array $declaredProperties,
+        array $resolvedLoaderValues,
+        array $deliveredContext,
+        array $distributionReferencedKeys,
+        array $mappingFallbackKeys,
+        ?array $onlyKeys = null,
+        array $withheldKeys = [],
+    ): array {
+        $storedProperties = $stored->properties();
         $properties = [];
         $provenance = [];
 
@@ -112,7 +202,9 @@ final readonly class RenderedElementFactory
             }
         }
 
-        foreach ($distributionReferencedKeys as $key) {
+        $omittedMappingKeys += $withheldKeys;
+
+        foreach ($this->restrictedTo($distributionReferencedKeys, $onlyKeys) as $key) {
             if (isset($omittedMappingKeys[$key]) || $this->isDeclaredReference($declaredProperties, $key)) {
                 continue;
             }
@@ -123,7 +215,7 @@ final readonly class RenderedElementFactory
             }
         }
 
-        foreach ($this->declaredAuthoredKeys($declaredProperties) as $key) {
+        foreach ($this->restrictedTo($this->declaredAuthoredKeys($declaredProperties), $onlyKeys) as $key) {
             if (isset($omittedMappingKeys[$key])) {
                 continue;
             }
@@ -134,8 +226,8 @@ final readonly class RenderedElementFactory
             }
         }
 
-        foreach (array_keys($stored->dataRequirements) as $key) {
-            if (\in_array($key, $mappedPropertyKeys, true) && !\in_array($key, $mappingFallbackKeys, true)) {
+        foreach ($this->restrictedTo(array_keys($stored->dataRequirements), $onlyKeys) as $key) {
+            if (isset($withheldKeys[$key]) || (\in_array($key, $mappedPropertyKeys, true) && !\in_array($key, $mappingFallbackKeys, true))) {
                 continue;
             }
 
@@ -157,24 +249,39 @@ final readonly class RenderedElementFactory
             $provenance[$key] = new ValueProvenance(ValueOrigin::DeliveredContext);
         }
 
-        return new ElementMintResult(
-            new RenderedElement($stored->id, $stored->component, $properties, $slots, $stored->style),
-            $provenance,
-        );
+        return [$properties, $provenance];
     }
 
     /**
-     * The skeleton shape: structure only, no properties at all — and therefore no provenance, because
-     * provenance describes property keys and there are none.
+     * @param list<string> $keys
+     * @param array<string, true>|null $onlyKeys
      *
-     * @param array<string, list<RenderedElement>> $slots
+     * @return list<string>
      */
-    public function createStructural(StoredElement $stored, array $slots): ElementMintResult
+    private function restrictedTo(array $keys, ?array $onlyKeys): array
     {
-        return new ElementMintResult(
-            new RenderedElement($stored->id, $stored->component, [], $slots, $stored->style),
-            [],
-        );
+        if ($onlyKeys === null) {
+            return $keys;
+        }
+
+        return array_values(array_filter($keys, static fn (string $key): bool => isset($onlyKeys[$key])));
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function itemMappedKeys(StoredElement $stored): array
+    {
+        $mappingConsumers = new MappingConsumers();
+        $keys = [];
+
+        foreach ($stored->contextDefinitions->getAllConsumers() as $consumerKey => $consumer) {
+            if ($mappingConsumers->isItemMapping($consumer)) {
+                $keys[(string) $consumerKey] = true;
+            }
+        }
+
+        return $keys;
     }
 
     /**

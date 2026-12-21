@@ -90,6 +90,63 @@ class ContentLayoutMutationControllerTest extends TestCase
         static::assertSame('250px', $saved->property('height')?->asString());
     }
 
+    #[TestDox('writes an item-scoped mapping for an element inside a repeated slot')]
+    public function testMapPropertyPersistsAnItemMapping(): void
+    {
+        $layoutId = $this->createLayout([$this->listing([$this->image('card-image')])]);
+        $source = ['type' => 'root', 'id' => 'product', 'path' => 'cover'];
+        $this->getBrowser(permissions: ['content_layout:read', 'content_layout:update']);
+
+        $body = $this->mutate('map-property', $layoutId, [
+            'elementId' => 'card-image',
+            'propertyKey' => 'media',
+            'source' => $source,
+            'scope' => 'item',
+            'expectedHeadRevisionId' => $this->live($layoutId),
+        ]);
+
+        static::assertSame(['card-image'], $body['affectedElementIds']);
+        $consumer = $this->reload($layoutId)->getLayout()[0]->slots['product-card'][0]->contextDefinitions->getAllConsumers()['media'];
+        static::assertSame('item', $consumer->scope->value);
+        static::assertSame($source, $consumer->source?->jsonSerialize());
+    }
+
+    #[TestDox('rejects an item-scoped mapping outside every repeated slot without writing')]
+    public function testMapPropertyRejectsAnItemMappingOutsideARepeatedSlot(): void
+    {
+        $layoutId = $this->createLayout([$this->image('page-image')]);
+
+        $this->request('map-property', $layoutId, [
+            'elementId' => 'page-image',
+            'propertyKey' => 'media',
+            'source' => ['type' => 'root', 'id' => 'product', 'path' => 'cover'],
+            'scope' => 'item',
+            'expectedHeadRevisionId' => $this->live($layoutId),
+        ]);
+        $response = $this->getBrowser()->getResponse();
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+        $body = json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertContains(ContentSystemException::ITEM_MAPPING_OUTSIDE_REPEATED_SLOT, array_column($body['errors'], 'code'));
+        static::assertSame([], $this->reload($layoutId)->getLayout()[0]->contextDefinitions->getAllConsumers());
+    }
+
+    public function testMapPropertyRejectsAScopeAMappingCannotHave(): void
+    {
+        $layoutId = $this->createLayout([$this->listing([$this->image('card-image')])]);
+
+        $this->request('map-property', $layoutId, [
+            'elementId' => 'card-image',
+            'propertyKey' => 'media',
+            'source' => ['type' => 'root', 'id' => 'product', 'path' => 'cover'],
+            'scope' => 'parent',
+            'expectedHeadRevisionId' => $this->live($layoutId),
+        ]);
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $this->getBrowser()->getResponse()->getStatusCode());
+        static::assertSame([], $this->reload($layoutId)->getLayout()[0]->slots['product-card'][0]->contextDefinitions->getAllConsumers());
+    }
+
     public function testMapPropertyRequiresUpdatePrivilege(): void
     {
         $layoutId = $this->createLayout([$this->element('image', TestElementTypeLoader::RESOLVABLE)]);
@@ -1307,6 +1364,35 @@ class ContentLayoutMutationControllerTest extends TestCase
     private function element(string $id, string $component): array
     {
         return ['id' => $id, 'component' => $component, 'properties' => []];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $cardContent
+     *
+     * @return array<string, mixed>
+     */
+    private function listing(array $cardContent): array
+    {
+        return [
+            'id' => 'listing',
+            'component' => 'Sw:Product:Listing',
+            'properties' => ['navigationId' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a41'],
+            'dataRequirements' => ['listing' => ['source' => 'product_listing', 'config' => ['property' => 'navigationId']]],
+            'slots' => ['product-card' => $cardContent],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function image(string $id): array
+    {
+        return [
+            'id' => $id,
+            'component' => 'Sw:Media:Image',
+            'properties' => ['mediaId' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a40'],
+            'dataRequirements' => ['media' => ['key' => 'media', 'source' => 'entity', 'config' => ['entity' => 'media', 'property' => 'mediaId']]],
+        ];
     }
 
     private function live(string $layoutId): string

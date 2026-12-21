@@ -46,6 +46,7 @@ Container accepts `featuredProduct`, children receive `product`.
 - `redistribute: true` cannot be used with dotted context keys (e.g., `"product.cover": {"redistribute": true}` is invalid). Use full `providesContext` configuration for nested path redistribution.
 - `redistribute: true` cannot coexist with an explicit `providesContext` entry for the same key on the same element.
 - `redistribute: true` cannot be combined with `scope: "root"`: [context-wiring.md](../../../../docs/principles/context-wiring.md#context-flows-only-between-adjacent-elements).
+- `redistribute: true` cannot be combined with `scope: "item"`, which exists only on a mapping: [consumers.md](consumers.md#item-mappings).
 
 **Property Alias vs Consumer Alias:**
 
@@ -106,3 +107,4 @@ Three sites judge wiring. The decoder `Layout/Codec/StoredElementWiringDecoder` 
 - `propertyAlias` collision (base-key uniqueness): the base key is the first segment of `propertyAlias ?? contextKey`, split by `ConsumerBaseKeyResolver` so every site calls one split. The decoder throws `ContentSystemException::propertyAliasCollision()`; the descriptor reports every colliding consumer on its own `acceptsContext` entry; the planner judges it too. On the DAL write path the decode throw in `StoredElementListFieldSerializer::normalize()` precedes the constraint pass, so the descriptor fires only where the constraints run without a prior decode.
 - `redistributeWithDottedPath` and `redistributeConflict` (the derived provider key `propertyAlias ?? contextKey` is one an authored provider already holds; a `consumerAlias` renames only what children match on and never enters that comparison): the decoder throws, the descriptor reports on `acceptsContext[<contextKey>][redistribute]`, the planner judges both.
 - `rootScopeWithRedistribute`: the decoder throws, the descriptor reports on `acceptsContext[<contextKey>][scope]`, the planner judges it. `scope: root` with a `consumerAlias` is rejected transitively, because `consumerAlias` requires `redistribute: true`.
+- `scope: item` on anything but an optional, unaliased, non-redistributing mapping: the decoder throws `invalidFieldValueType()` on `acceptsContext[<contextKey>].scope` for a missing `source` and on `.source` for any other shape, the descriptor reports on `[scope]` and `[source]`, and `WiringPlanner::plan()` throws `invalidFieldValueType()` on `acceptsContext[<contextKey>].scope`.

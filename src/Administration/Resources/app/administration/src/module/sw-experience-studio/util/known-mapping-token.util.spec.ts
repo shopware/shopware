@@ -6,7 +6,7 @@ const NAME_TOKEN = '{{map:product.name}}';
 const NUMBER_TOKEN = '{{map:product.productNumber}}';
 
 function known(match: string, path: string): KnownMappingToken {
-    return { path, match, canonicalToken: match, insideMarkup: false, malformed: false };
+    return { path, scope: 'root', match, canonicalToken: match, insideMarkup: false, malformed: false };
 }
 
 const PRODUCT_TOKENS = [known(NUMBER_TOKEN, 'product.productNumber'), known(NAME_TOKEN, 'product.name')];

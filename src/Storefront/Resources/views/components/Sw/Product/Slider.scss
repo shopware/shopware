@@ -73,8 +73,9 @@
     scroll-snap-align: start;
 }
 
+/* WHY: A card in a filled product-card slot may have siblings in its item; letting it shrink keeps them inside the item, while its basis stays the full item height, so a card without siblings still fills it. */
 .sw-product-slider__item > .sw-product-card {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
     height: 100%;
     min-width: 100%;
 }

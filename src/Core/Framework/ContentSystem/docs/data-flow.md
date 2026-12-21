@@ -35,4 +35,5 @@ graph LR
     class R,B,C,M,D hydr
 ```
 
-Token spans are captured after language reduction and before placeholder substitution. After loading, inline expansion precedes distribution and keyed selection. Full stage ordering: [pipeline-steps.md](pipeline-steps.md).
+Token spans are captured after language reduction and before placeholder substitution. After loading, inline expansion precedes distribution and keyed selection.
+A text holding an item token is expanded per item during context delivery instead. Full stage ordering: [pipeline-steps.md](pipeline-steps.md).

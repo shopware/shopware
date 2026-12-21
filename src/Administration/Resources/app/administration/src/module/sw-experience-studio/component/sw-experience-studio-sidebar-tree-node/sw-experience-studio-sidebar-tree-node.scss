@@ -296,6 +296,27 @@
         }
     }
 
+    &__slot-repeat {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: var(--scale-size-4);
+        font-size: var(--font-size-2xs);
+        font-weight: var(--font-weight-regular);
+        line-height: var(--font-line-height-2xs);
+        color: var(--color-text-secondary-default);
+        white-space: nowrap;
+    }
+
+    &__slot-repeat-icon {
+        flex: none;
+        width: var(--scale-size-16);
+        height: var(--scale-size-16);
+        fill: none;
+        stroke: currentcolor;
+        stroke-width: 1.3;
+    }
+
     &__slot-elements {
         position: relative;
         padding-left: var(--scale-size-12);

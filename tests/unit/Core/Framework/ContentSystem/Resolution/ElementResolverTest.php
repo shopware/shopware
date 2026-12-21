@@ -118,6 +118,30 @@ class ElementResolverTest extends TestCase
         yield 'plugin mapping' => [new MappingSourceReference('AcmePlugin', 'message', path: 'text')];
     }
 
+    #[TestDox('resolves an item-scoped mapping of a primitive or a reference to an item candidate naming the mapped path')]
+    public function testResolvesAnItemScopedMappingToAnItemCandidate(): void
+    {
+        $source = MappingSourceReference::root('product', 'name');
+        $element = StoredElementBuilder::create('Sw:Block', 'el-1')
+            ->withConsumer('headline', ContextType::Single, scope: ConsumerScope::Item, source: $source)
+            ->withConsumer('product', ContextType::Single, scope: ConsumerScope::Item, source: MappingSourceReference::root('product'))
+            ->build();
+        $loader = static::createStub(AbstractContentDataLoader::class);
+        $loader->method('resolveProducedType')->willReturn(SalesChannelProductEntity::class);
+
+        $reference = $this->appliedWiringResolver($loader, mappable: true)->resolve($element, new ResolutionContext('el-1', []))[0];
+
+        static::assertSame(CandidateOrigin::Item, $reference->resolved?->origin);
+        static::assertSame('product', $reference->resolved->contextKey);
+
+        $primitive = $this->resolveElement(
+            $element,
+            ContentSystemElementTypeSpecificationBuilder::create()->primitive('headline', 'string')->build(),
+        );
+        static::assertSame(CandidateOrigin::Item, $primitive[0]->resolved?->origin);
+        static::assertSame('product.name', $primitive[0]->resolved->contextKey);
+    }
+
     #[DataProvider('mappedReferenceElements')]
     #[TestDox('resolves a mapped reference to its root mapping beside two parent candidates: $_dataName')]
     public function testMappedReferenceOverridesOtherSources(StoredElement $element, MappingSourceReference $source): void

@@ -15,11 +15,13 @@ use Shopware\Core\Framework\ContentSystem\Cache\RenderingCacheContext;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Element\StoredElement;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\RepeatedSlotResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpansionBudget;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingConsumers;
+use Shopware\Core\Framework\ContentSystem\Mapping\MappingRuntimeResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceReference;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingSourceResolution;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingTypeCompatibility;
@@ -258,6 +260,50 @@ class InlineMappingInterpolatorTest extends TestCase
         static::assertNull($this->interpolator()->interpolate('product.media', $ambient, 'product', $this->element(), cacheContext: new RenderingCacheContext(), loaderValues: [], budget: new InlineMappingExpansionBudget()));
     }
 
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, string|null}>
+     */
+    public static function admittedProvider(): iterable
+    {
+        yield 'a resolved value is escaped' => [self::NAME_PATH, ['product' => new StubPathStruct(name: 'Bob & Co')], 'Bob &amp; Co'];
+        yield 'an empty string stays empty text' => [self::NAME_PATH, ['product' => new StubPathStruct(name: '')], ''];
+        yield 'a missing value answers null' => [self::NAME_PATH, [], null];
+        yield 'a value outside the effective type answers null' => ['product.customFields.material', ['product' => new StubPathStruct(customFields: ['material' => 42])], null];
+    }
+
+    /**
+     * @param array<string, mixed> $ambient
+     */
+    #[DataProvider('admittedProvider')]
+    #[TestDox('interpolates an already admitted candidate with the outcomes of an ordinary token')]
+    public function testInterpolatesAnAdmittedCandidate(string $path, array $ambient, ?string $expected): void
+    {
+        $candidate = $this->runtime()->admitInline('product', $path, new RenderingCacheContext());
+        static::assertInstanceOf(MappingCandidate::class, $candidate);
+
+        static::assertSame($expected, $this->interpolator()->interpolateAdmitted(
+            $candidate,
+            $ambient,
+            'product',
+            $this->element(),
+            new RenderingCacheContext(),
+            [],
+            new InlineMappingExpansionBudget(),
+        ));
+    }
+
+    public function testInterpolatingAnAdmittedCandidateUsesTheCallersBudget(): void
+    {
+        $candidate = $this->runtime()->admitInline('product', self::NAME_PATH, new RenderingCacheContext());
+        static::assertInstanceOf(MappingCandidate::class, $candidate);
+        $budget = new InlineMappingExpansionBudget();
+        $budget->consume(InlineMappingExpansionBudget::MAX_PROPERTY_BYTES - 4);
+
+        $this->expectExceptionObject(ContentSystemException::inlineMappingExpansionTooLarge(InlineMappingExpansionBudget::MAX_PROPERTY_BYTES, 'property'));
+
+        $this->interpolator()->interpolateAdmitted($candidate, ['product' => new StubPathStruct(name: 'Shirt')], 'product', $this->element(), new RenderingCacheContext(), [], $budget);
+    }
+
     #[TestDox('reads a path through nested Structs')]
     public function testResolvesANestedPath(): void
     {
@@ -344,7 +390,21 @@ class InlineMappingInterpolatorTest extends TestCase
 
     private function interpolator(bool $htmlSanitizerEnabled = true): InlineMappingInterpolator
     {
-        $candidates = new ContentSystemMappingCandidateRegistry([new InlineTestRootProvider([
+        $candidates = $this->candidates();
+
+        return MappingTestFactory::interpolator($candidates, $this->mappingInspector($candidates), $htmlSanitizerEnabled);
+    }
+
+    private function runtime(): MappingRuntimeResolver
+    {
+        $candidates = $this->candidates();
+
+        return new MappingRuntimeResolver($candidates, $this->mappingInspector($candidates));
+    }
+
+    private function candidates(): ContentSystemMappingCandidateRegistry
+    {
+        return new ContentSystemMappingCandidateRegistry([new InlineTestRootProvider([
             self::NAME_PATH => new MappingCandidate(
                 path: self::NAME_PATH,
                 label: 'a label',
@@ -374,8 +434,6 @@ class InlineMappingInterpolatorTest extends TestCase
                 valueType: MediaEntity::class,
             ),
         ])], new NullLogger());
-
-        return MappingTestFactory::interpolator($candidates, $this->mappingInspector($candidates), $htmlSanitizerEnabled);
     }
 
     private function mappingInspector(AbstractContentSystemMappingCandidateRegistry $candidates): StoredMappingInspector
@@ -389,6 +447,7 @@ class InlineMappingInterpolatorTest extends TestCase
             new MappingTypeCompatibility(),
             new MappingConsumers(),
             new InlineMappingTokenParser(),
+            new RepeatedSlotResolver($types),
         );
     }
 

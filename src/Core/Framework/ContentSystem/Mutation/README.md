@@ -26,14 +26,16 @@ routes decode the request draft upstream through the shared `Api/DraftLayoutDeco
 config-defective element with a `400`, so callers never see a serializer `500`.
 The pipeline itself is agnostic to whether the tree came from a request draft or a loaded `content_layout`:
 
-1. **Apply** the operation to the decoded tree.
-2. **Seed** compatible default mappings onto the explicit `freshlyScaffolded()` IDs.
-3. **Diagnose** the whole new tree via `Diagnostics/LayoutDiagnostics`. This pass is the authoritative correctness
+1. **Apply** the operation to the decoded tree, and reject an edit that takes an element reading the current item out of its repeated slot's item source ([item bindings](docs/runners.md#item-bindings)).
+2. **Scaffold** the declared default content into every empty slot of the explicit `freshlyScaffolded()` IDs via `SlotDefaultContentSeeder`, so a freshly inserted product listing brings its product card.
+   The seeded elements join the fresh scaffolds and the affected set.
+3. **Seed** compatible default mappings onto the fresh scaffolds, item-scoped inside a repeated slot whose item source offers them.
+4. **Diagnose** the whole new tree via `Diagnostics/LayoutDiagnostics`. This pass is the authoritative correctness
    output.
-4. **Mirror** the proven context consumers onto the elements the operation freshly scaffolded, via `ContextConsumerMirror`.
+5. **Mirror** the proven context consumers onto the fresh scaffolds, including the seeded elements, via `ContextConsumerMirror`.
    A tree that gained a consumer is diagnosed a second time, so the report and the resolutions always describe the
    tree the result carries. A tree that gained none comes back as the same instance and is diagnosed once.
-5. **Assemble** a `MutationResult`: the new layout, the resolutions restricted to the affected elements, the
+6. **Assemble** a `MutationResult`: the new layout, the resolutions restricted to the affected elements, the
    diagnostics report, the affected element ids, and the orphaned subtrees, dropped wiring, and dropped property
    values the operation reported.
 
@@ -43,7 +45,7 @@ Every operation reports these things alongside the new tree:
 
 - **affected** (`list<string>`) - element ids whose resolution may have changed. See [The affected set is a highlight hint derived from how context flows](../docs/principles/mutation.md#the-affected-set-is-a-highlight-hint-derived-from-how-context-flows).
 - **created** (`list<string>`) - element ids whose node the operation created. See [The draft pipeline writes derived wiring only where proved](../docs/principles/mutation.md#the-draft-pipeline-writes-derived-wiring-only-where-proved).
-- **freshlyScaffolded** (`list<string>`) - IDs eligible for mapping defaults and mirroring: new elements, replacement nodes, wrapping containers, and newly inserted presets. Copies and ordinary reattachments preserve authored choices.
+- **freshlyScaffolded** (`list<string>`) - IDs eligible for default slot content, mapping defaults and mirroring: new elements, replacement nodes, wrapping containers, and newly inserted presets. Copies and ordinary reattachments preserve authored choices.
 - **orphaned** (`list<StoredElement>`) - subtrees the operation detached (for example, a replace dropping the
   children of a slot the new type does not have). Returned so the caller can re-place them.
 - **droppedWiring** (`list<string>`) - wiring keys the operation could not re-home. Examples are a replace to a type

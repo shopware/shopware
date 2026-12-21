@@ -9,7 +9,7 @@ Example: A product page with title, price, and images all showing the same produ
 ## Key Classes
 
 - `ContextProvider` - Defines what context an element exposes to descendants
-- `ContextConsumer` - Defines what context an element receives; its `scope` decides the source, an ancestor (`parent`, the default) or the layout's [root context](../../../docs/principles/README.md#glossary) (`root`)
+- `ContextConsumer` - Defines what context an element receives; its `scope` decides the source, an ancestor (`parent`, the default), the layout's [root context](../../../docs/principles/README.md#glossary) (`root`) or, for a mapping, the current item of a repeated slot (`item`)
 - `ConsumerScope` - The scopes a consumer takes its value from
 - `ContextDefinitions` - Container holding providers and consumers for an element
 - `ContextDependencyAnalyzer` - Analyzes context dependencies for tree pruning, on `StoredElement`s

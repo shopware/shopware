@@ -6,8 +6,9 @@ use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * Every value one response serves, held once, plus the map saying which element property points at which of
- * them. Built by {@see ResolvedValueIndexFactory} and read back afterwards; nothing here computes on read,
+ * Every value one response serves, held once, plus the maps saying which element property points at which of
+ * them: `assignments` for the shared property map of each element, `itemAssignments` for its per-item overlays.
+ * Built by {@see ResolvedValueIndexFactory} and read back afterwards; nothing here computes on read,
  * which is what separates an index from a resolver.
  *
  * Refs are response-local: they are assigned while walking one finished tree and carry no meaning outside the
@@ -23,10 +24,12 @@ final readonly class ResolvedValueIndex
     /**
      * @param array<string, mixed> $data ref => the value it holds
      * @param array<string, array<string, string>> $assignments element id => property key => ref
+     * @param array<string, list<array<string, string>>> $itemAssignments element id => item index => property key => ref
      */
     public function __construct(
         private array $data,
         private array $assignments,
+        private array $itemAssignments = [],
     ) {
         $this->rejectDanglingRefs();
     }
@@ -45,6 +48,14 @@ final readonly class ResolvedValueIndex
     public function assignments(): array
     {
         return $this->assignments;
+    }
+
+    /**
+     * @return array<string, list<array<string, string>>>
+     */
+    public function itemAssignments(): array
+    {
+        return $this->itemAssignments;
     }
 
     /**
@@ -76,18 +87,32 @@ final readonly class ResolvedValueIndex
     private function rejectDanglingRefs(): void
     {
         foreach ($this->assignments as $elementId => $refs) {
-            foreach ($refs as $key => $ref) {
-                if (\array_key_exists($ref, $this->data)) {
-                    continue;
-                }
+            $this->rejectDanglingRefsOf((string) $elementId, $refs);
+        }
 
-                throw ContentSystemException::invalidMapValue(
-                    'Resolved value index assignment',
-                    \sprintf('%s.%s', $elementId, $key),
-                    'a ref present in the index data',
-                    \sprintf('unknown ref "%s"', $ref)
-                );
+        foreach ($this->itemAssignments as $elementId => $overlays) {
+            foreach ($overlays as $index => $refs) {
+                $this->rejectDanglingRefsOf(\sprintf('%s[%d]', $elementId, $index), $refs);
             }
+        }
+    }
+
+    /**
+     * @param array<string, string> $refs
+     */
+    private function rejectDanglingRefsOf(string $owner, array $refs): void
+    {
+        foreach ($refs as $key => $ref) {
+            if (\array_key_exists($ref, $this->data)) {
+                continue;
+            }
+
+            throw ContentSystemException::invalidMapValue(
+                'Resolved value index assignment',
+                \sprintf('%s.%s', $owner, $key),
+                'a ref present in the index data',
+                \sprintf('unknown ref "%s"', $ref)
+            );
         }
     }
 }

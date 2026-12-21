@@ -6,7 +6,10 @@ The catalogue is an exposure allowlist. Entity definitions do not establish whic
 
 Provider service classes may reference container parameters, such as `%plugin.provider.class%`. Compilation resolves these parameters before checking the provider type and stable declarations. Missing parameters, invalid provider classes, and declared-key collisions still fail the build through their normal error handling.
 
-The Admin candidate catalogue requires `content_layout:read`. Layout readers can see labels and help text for active, Store-API-visible custom fields assigned to the root entity without needing general custom-field read access.
+The Admin candidate catalogue requires `content_layout:read`.
+It is keyed by source: every known root source and every item source a registered type's [repeated slot](../../Layout/Type/docs/custom-types.md#repeated-slots) declares, each with the candidates `provide()` returns for it.
+A provider whose `supports()` claims every source is therefore offered in an element's "Current item" group as well as in the root list, and a candidate chosen there is resolved against each item.
+Layout readers can see labels and help text for active, Store-API-visible custom fields assigned to the root entity without needing general custom-field read access.
 
 Catalogue requests reject malformed catalogue-map or per-root-list structures instead of treating them as empty results. A failed load or refresh clears selectable candidates and the successful-load flag, using the existing error banner and Retry action. Valid empty maps and lists remain successful results. Existing stored mappings, server-recognized chips, and authored text are preserved; text remains editable while new mapping insertion is unavailable. A successful retry restores available choices and labels.
 

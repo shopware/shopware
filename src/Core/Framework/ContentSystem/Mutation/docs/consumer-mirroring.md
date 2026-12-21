@@ -9,7 +9,7 @@ public-surface allowlist.
 
 A resolution yields a consumer only when its `kind` is `Reference` and its `resolved` candidate is non-null, with a
 non-empty, non-integer-like `contextKey` and non-null `contextType`. The candidate's origin must be `Parent` or
-`Root` (`scope: ConsumerScope::Root`). `Loader` and `Stored` origins fill themselves and are skipped, as is a `null`
+`Root` (`scope: ConsumerScope::Root`); an `Item` resolution is an applied mapping and is skipped. `Loader` and `Stored` origins fill themselves and are skipped, as is a `null`
 `resolved`. An integer-like `contextKey` (e.g. `"0"`, `"42"`) is skipped too: PHP coerces such a key to an int on
 the consumer-map write, and `StoredElementWiringDecoder::decodeConsumers()` rejects a non-string consumer key at
 decode time.

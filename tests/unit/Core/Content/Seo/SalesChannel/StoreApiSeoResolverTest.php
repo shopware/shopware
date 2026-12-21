@@ -336,6 +336,18 @@ class StoreApiSeoResolverTest extends TestCase
             ],
         ];
 
+        yield 'inside an item overlay' => [
+            static fn (SalesChannelProductEntity $product): array => [
+                (new RenderedElement('element-1', 'product-box'))->withItemProperties([[], ['product' => $product]]),
+            ],
+        ];
+
+        yield 'inside a list in an item overlay' => [
+            static fn (SalesChannelProductEntity $product): array => [
+                (new RenderedElement('element-1', 'product-box'))->withItemProperties([['products' => [$product]]]),
+            ],
+        ];
+
         yield 'two slot levels deep' => [
             static fn (SalesChannelProductEntity $product): array => [
                 new RenderedElement('root', 'section', [], [

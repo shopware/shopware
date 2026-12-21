@@ -22,6 +22,6 @@ class ConsumerScopeTest extends TestCase
     #[TestDox('exposes the wire value of every case, in declaration order')]
     public function testValuesExposesEveryCaseValue(): void
     {
-        static::assertSame(['parent', 'root'], ConsumerScope::values());
+        static::assertSame(['parent', 'root', 'item'], ConsumerScope::values());
     }
 }

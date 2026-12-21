@@ -63,13 +63,13 @@ final class LayoutDiagnosticsResultNormalizer
     private function normalizeCandidate(ResolutionCandidate $candidate): array
     {
         // configComplete is meaningful only for a Loader candidate. A Stored candidate carries no loader-shaped
-        // fields (it is applied wiring, not an environment offer), so it serializes null. A Parent and a Root
-        // candidate are both pinned false per the documented wire contract, so neither can contradict the
+        // fields (it is applied wiring, not an environment offer), so it serializes null. A Parent, a Root and an
+        // Item candidate are pinned false per the documented wire contract, so none can contradict the
         // schema when constructed with configComplete=true.
         $configComplete = match ($candidate->origin) {
             CandidateOrigin::Stored => null,
             CandidateOrigin::Parent => false,
-            CandidateOrigin::Root => false,
+            CandidateOrigin::Root, CandidateOrigin::Item => false,
             CandidateOrigin::Loader => $candidate->configComplete,
         };
 

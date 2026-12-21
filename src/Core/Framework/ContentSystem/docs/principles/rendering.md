@@ -21,11 +21,17 @@ writes, so a tree that bypassed it or came from a listener would render unchecke
 the storefront's `data-element-id` and the decomposed format's `assignments` address an element by its id, so a repeated
 id would address two elements.
 
+Exceptions: The storefront renders the content of a [repeated slot](../../Layout/Type/docs/custom-types.md#repeated-slots) once per item, so one element's `data-element-id` occurs once per item in the DOM.
+The id stays unique in the rendered forest.
+`data-element-item` on each top-level element of the slot tells the occurrences apart.
+
 In code:
 
 - `ContentPipeline::load()` checks `prePruneForest` and the finished forest for a repeated id.
 - `WiringPlanner::plan()` validates `prePruneForest`.
 - `ContentRouteRenderingTest` pins that a wiring defect fails the render in FULL and in SKELETON.
+- `ProductListingComponentTest` pins that each item of the `product-card` slot marks its top-level elements with the item index and renders that item's values.
+- `ProductSliderComponentTest` pins the same for the slider's `product-card` slot, which loops over the whole loaded `products` collection in its iteration order.
 - See [pipeline-steps.md](../pipeline-steps.md).
 
 ## Structure is a function independent of rendering mode
@@ -41,6 +47,7 @@ slots or style from a property value.
 | Data resolution | on | off |
 | Inline mapping expansion | on | off |
 | Context delivery | on | off |
+| Per-item mapping resolution | on | off |
 
 Why: A client caches the skeleton and fills it with data later, so a structural difference from the full response breaks that fill. No runtime guard can compare the two within one request, so the identity must hold by construction, not by test.
 
@@ -93,13 +100,19 @@ An element template reads `id`, `component`, `properties`, `slots` and `style`, 
 a derived value such as a class name from the stored style. The module never stores that derived value.
 `Slot.html.twig` reads a request-scoped toggle, such as the preview marker, from the request. A request-scoped
 toggle never enters the content model. A component takes its data through the property map.
+The sixth field, `itemProperties`, holds one overlay of per-item values for each item of the enclosing [repeated slot](../../Layout/Type/docs/custom-types.md#repeated-slots).
+Among templates, only `Slot.html.twig` reads it, through `forItem()`, when the template passes an `itemIndex`.
+On the server, `Output/Encoder/ContentPageEncoder`, `Output/Index/ResolvedValueIndexFactory` and `Content/Seo/SalesChannel/StoreApiSeoResolver` read it to write the full and the decomposed formats and to resolve the SEO URLs in the overlays.
+`forItem()` merges that item's overlay into `properties` throughout the subtree, so a component template still reads one plain property map.
 
 Why: `RenderedElement` must keep every field that a template can read. A stored toggle is saved with the layout and applies to every request.
+The content of a repeated slot is stored and rendered once, so the values that differ per item need a field of their own beside the shared ones.
 
 In code:
 
-- `RenderedElement` has the five fields only.
-- `Slot.html.twig` derives the class string from `style.values` and hands the property map to the component.
+- `RenderedElement` has the six fields only.
+- `RenderedElement::forItem()` returns a copy without overlays and returns the shared map for an index without an overlay.
+- `Slot.html.twig` calls `forItem()` when `itemIndex` is set, derives the class string from `style.values` and hands the property map to the component.
 - `StoredElement` has no class field.
 - See [stored-and-rendered.md](../stored-and-rendered.md).
 

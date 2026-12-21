@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import type { ContentSystemInlineMappingToken } from 'src/core/service/api/content-system-mapping-candidate.api.service';
 import { tokensToEditorHtml } from '../../util/inline-mapping.util';
 import { createMappingTokenNode } from '../../util/mapping-token-node';
 import parserResponses from './fixtures/parser-responses.json';
@@ -27,7 +28,8 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
     const mountEditor = async (storedValue: string) => {
         const response = parserResponses.find((entry) => entry.text === storedValue);
         if (!response) throw new Error('Missing literal server response fixture');
-        const tokens = response.tokens;
+        // SAFETY: InlineMappingTokenParserTest pins every fixture token, its scope included, against the server parser.
+        const tokens = response.tokens as ContentSystemInlineMappingToken[];
         const { html: modelValue } = tokensToEditorHtml(storedValue, tokens);
 
         const wrapper = mount(await wrapTestComponent('mt-text-editor', { sync: true }), {
@@ -36,7 +38,11 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
                 tipTapConfig: {
                     extensions: [
                         createMappingTokenNode({
-                            resolveLabel: (path) => (KNOWN.has(path) ? 'Category description' : path),
+                            resolveLabel: (path, scope) => {
+                                const label = KNOWN.has(path) ? 'Category description' : path;
+
+                                return scope === 'item' ? `Current item: ${label}` : label;
+                            },
                         }),
                     ],
                 },
@@ -86,6 +92,18 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
             '<p>{{map:category.nonsense}}</p>',
         ],
         [
+            'item tokens in prose',
+            '<p>{{map:item@product.name}} – Art. no. {{map:item@product.productNumber}}</p>',
+        ],
+        [
+            'a text mapped as a whole to the current item',
+            '{{map:item@product.name}}',
+        ],
+        [
+            'a root token and an item token in one paragraph',
+            '<p>{{map:category.name}}: {{map:item@product.name}}</p>',
+        ],
+        [
             'an empty value',
             '',
         ],
@@ -115,6 +133,12 @@ describe('module/sw-experience-studio/component/sw-experience-studio-inline-text
 
         expect(chip.exists()).toBe(true);
         expect(chip.text()).toBe('Category description');
+    });
+
+    it('draws an item token as a chip that names the current item', async () => {
+        const wrapper = await mountEditor('{{map:item@product.name}}');
+
+        expect(wrapper.find('.sw-experience-studio-mapping-token').text()).toBe('Current item: product.name');
     });
 
     it('keeps a parser-recognized token editable when the candidate catalogue has no label for it', async () => {

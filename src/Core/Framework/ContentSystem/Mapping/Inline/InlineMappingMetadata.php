@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\ContentSystem\Mapping\Inline;
 
+use Shopware\Core\Framework\ContentSystem\Layout\Element\Context\ConsumerScope;
 use Shopware\Core\Framework\Log\Package;
 
 /**
@@ -28,5 +29,21 @@ final readonly class InlineMappingMetadata
     public function tokensFor(string $elementId, string $propertyKey): array
     {
         return $this->tokens[$elementId][$propertyKey] ?? [];
+    }
+
+    /**
+     * Whether any property of the element holds an item token that can resolve: well-formed and outside markup.
+     */
+    public function hasItemTokens(string $elementId): bool
+    {
+        foreach ($this->tokens[$elementId] ?? [] as $tokens) {
+            foreach ($tokens as $token) {
+                if ($token->scope === ConsumerScope::Item && !$token->malformed && !$token->insideMarkup) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

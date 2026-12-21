@@ -171,9 +171,7 @@ class DocumentMergerTest extends TestCase
         $mediaService = $this->createMock(MediaService::class);
         $mediaService->expects($this->exactly(2))
             ->method('loadFileStream')
-            ->willReturnCallback(static function (): StreamInterface {
-                return Utils::streamFor();
-            });
+            ->willReturnCallback(static fn (): StreamInterface => Utils::streamFor());
 
         $documentMerger = new DocumentMerger(
             $documentRepository,
@@ -374,9 +372,7 @@ class DocumentMergerTest extends TestCase
         $mediaService = $this->createMock(MediaService::class);
         $mediaService->expects($this->once())
             ->method('loadFileStream')
-            ->willReturnCallback(static function (): StreamInterface {
-                return Utils::streamFor();
-            });
+            ->willReturnCallback(static fn (): StreamInterface => Utils::streamFor());
 
         $documentMerger = new DocumentMerger(
             $documentRepository,

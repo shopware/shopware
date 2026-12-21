@@ -775,9 +775,7 @@ class ProductSubscriberTest extends TestCase
             ->willReturn($payload);
 
         $command->method('hasField')
-            ->willReturnCallback(static function ($field) use ($hasFieldReturns) {
-                return $hasFieldReturns[$field] ?? false;
-            });
+            ->willReturnCallback(static fn ($field) => $hasFieldReturns[$field] ?? false);
 
         if ($expectedConversions !== []) {
             $command->expects($this->exactly(\count($expectedConversions)))

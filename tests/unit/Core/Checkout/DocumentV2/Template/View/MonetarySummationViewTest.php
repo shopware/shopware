@@ -108,6 +108,30 @@ class MonetarySummationViewTest extends TestCase
         static::assertEqualsWithDelta($duePayable, $sum->duePayable, 0.001);
     }
 
+    #[TestWith([10.055, 10.06, 8.45, 1.605, 0.0])]
+    #[TestWith([10.055, 10.055, 8.45, 1.605, 0.0])]
+    #[TestWith([11.025, 11.05, 9.265, 1.76, 0.02])]
+    public function testFromOrderRoundingIsTheDifferenceOfTheTotalsWithTwoDecimals(float $rawTotal, float $total, float $net, float $taxTotal, float $rounding): void
+    {
+        $order = $this->createOrder(amountTotal: $total, amountNet: $net, currency: 'EUR');
+        $order->setPrice(new CartPrice(
+            $net,
+            $total,
+            $rawTotal,
+            new CalculatedTaxCollection(),
+            new TaxRuleCollection(),
+            CartPrice::TAX_STATE_GROSS,
+            $rawTotal,
+        ));
+
+        $sum = MonetarySummationView::fromOrder($order, [$this->createLineItem(lineTotal: $net)], []);
+
+        static::assertEqualsWithDelta($taxTotal, $sum->taxTotal, 0.0001);
+        static::assertEqualsWithDelta($rawTotal, $sum->grandTotal, 0.0001);
+        static::assertEqualsWithDelta($rounding, $sum->rounding, 0.0001);
+        static::assertEqualsWithDelta($total, $sum->duePayable, 0.0001);
+    }
+
     public function testFromOrderThrowsWhenCurrencyMissing(): void
     {
         $order = $this->createOrder(amountTotal: 0.0, amountNet: 0.0, currency: null);

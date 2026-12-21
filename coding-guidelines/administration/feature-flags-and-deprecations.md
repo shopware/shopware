@@ -47,7 +47,8 @@ This is the pattern [Rename](#rename) for blocks:
   `sw-deprecation-rules/silence-callback-shape` checks the flag and the callback.
 - A deprecated member that the old markup calls directly, like a `@search` handler, runs on every use before the major, and no template can silence it.
   It has no guard and states why, see [Runtime guards](#runtime-guards).
-  Bound outside of the old branch, its element carries a marker that names the attribute, see [Using deprecated APIs](#using-deprecated-apis).
+  Bound outside of the old branch, give its element a marker that names the attribute, see [Using deprecated APIs](#using-deprecated-apis).
+  Lint does not check this marker, because the member has no guard.
 - Test the new markup with `it.activeFeatureFlags(['v6.8.0.0'])` and the old one with `it.deprecated('v6.8.0.0')`, see the [Jest helper ADR](../../adr/2026-08-06-administration-jest-feature-flag-helpers.md).
   Tests of the old markup can live in a separate `<component>.legacy.spec.js` next to the main spec.
 - Document the new blocks and the switch in the release notes and the removed markup in the upgrade notes.

@@ -7,7 +7,7 @@
  * member, or the `deprecated` option of a component or a prop that the deprecation plugin reads.
  *
  * The index is built once per process, on first use, for the Administration a linted file belongs to: the closest
- * folder above it with `public-api/index.json`.
+ * folder above it with `public-api/index.json`. An editor's ESLint server keeps it until the server restarts.
  *
  * ESLint's `--cache` reuses the result of a file whose content and config are unchanged, so a deprecation added to
  * or removed from another file does not re-lint it. `npm run lint` uses the cache; delete

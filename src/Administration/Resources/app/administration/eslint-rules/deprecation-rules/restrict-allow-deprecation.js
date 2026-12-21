@@ -7,7 +7,8 @@
  * with `toHaveTriggered()`, or that code guards its use.
  *
  * An exception is an `eslint-disable-next-line` comment with a reason of at least 20 characters. The rule reports a
- * shorter reason on the comment itself, which the disable does not cover.
+ * shorter reason on the comment itself, which that disable does not cover. An `eslint-disable-line` or a block
+ * `eslint-disable` covers its own line, so it hides a short reason.
  */
 
 const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');
@@ -18,6 +19,18 @@ const HELPER = 'allowDeprecation';
 
 /** What the deprecation index writes for a placeholder of a message, which stands for any text at runtime. */
 const PLACEHOLDER = '${…}';
+
+/**
+ * What the deprecation plugin writes after the subject of a component or prop message, see `deprecation.plugin.ts`.
+ * The placeholder stands for the removal version, the comment of the `deprecated` option and `Used in: …`.
+ */
+const OPTION_MESSAGE_TAIL = ` and will be removed in Shopware ${PLACEHOLDER}`;
+
+/** The kinds of indexed message that hold only the subject of the message the deprecation plugin reports. */
+const SUBJECT_KINDS = new Set([
+    'component',
+    'prop',
+]);
 
 /** The shortest reason a disable of this rule takes, as for `@seeException` of `sw-test-rules/test-annotation`. */
 const MIN_REASON_LENGTH = 20;
@@ -155,11 +168,18 @@ function occursIn(text, message) {
 }
 
 /**
- * Whether `allowDeprecation(expected)` allows the indexed `message`. A RegExp is tested on the message as the index
- * writes it, with `${…}` for each placeholder.
+ * The text of an indexed message as the runtime reports it, with `${…}` for each part that lint does not know.
  */
-function allows(expected, message) {
-    return typeof expected === 'string' ? occursIn(expected, message) : message.search(expected) !== -1;
+function runtimeTextOf(entry) {
+    return SUBJECT_KINDS.has(entry.kind) ? `${entry.message}${OPTION_MESSAGE_TAIL}` : entry.message;
+}
+
+/**
+ * Whether `allowDeprecation(expected)` allows the message whose `runtimeTextOf()` is `text`. A RegExp is tested on
+ * `text` itself, with `${…}` for each placeholder.
+ */
+function allows(expected, text) {
+    return typeof expected === 'string' ? occursIn(expected, text) : text.search(expected) !== -1;
 }
 
 /**
@@ -239,7 +259,7 @@ module.exports = {
             }
 
             const shown = shorten(sourceCode.getText(expected.node));
-            const allowed = messages.filter((entry) => allows(expected.value, entry.message));
+            const allowed = messages.filter((entry) => allows(expected.value, runtimeTextOf(entry)));
             const foreign = allowed.find((entry) => directoryOf(entry.file) !== home);
 
             if (allowed.length === 0) {

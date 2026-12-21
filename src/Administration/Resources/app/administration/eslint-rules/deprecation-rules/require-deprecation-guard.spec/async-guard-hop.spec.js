@@ -106,6 +106,23 @@ ruleTester.run('require-deprecation-guard', rule, {
             ],
         },
         {
+            name: 'an async accessor of a deprecated computed without the hop, named after the computed',
+            options: withAsyncGuardHop,
+            code: `export default { computed: { ${deprecated} total: { async set(value) { ${guard} await this.save(value); } } } };`,
+            errors: [
+                {
+                    messageId: 'asyncGuardHop',
+                    data: { name: 'total' },
+                    suggestions: [
+                        {
+                            messageId: 'insertHop',
+                            output: `export default { computed: { ${deprecated} total: { async set(value) { ${guard}\n// Ends the caller's \`Feature.silence()\` before the body, so it silences only this guard.\nawait Promise.resolve(); await this.save(value); } } } };`,
+                        },
+                    ],
+                },
+            ],
+        },
+        {
             name: 'a deprecated async member without a guard, which only misses the guard',
             options: withAsyncGuardHop,
             code: `export default { methods: { ${deprecated} async save() { await this.repository.save(this.entity); } } };`,

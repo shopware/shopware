@@ -88,6 +88,14 @@ describe('no-unguarded-deprecated-use in templates', () => {
                 ),
             },
             {
+                name: 'a handler with a marker of an earlier major, which removes the attribute first',
+                ...template('{# @deprecated tag:v6.8.0 - Remove `@click`. #}\n<mt-button @click="onLaterSave" />'),
+            },
+            {
+                name: 'a wrapper before the check in the v-if of its own element, which the major removes with it',
+                ...template('<p v-if="deprecatedOldTotal && !feature.isActive(\'v6.8.0.0\')" />'),
+            },
+            {
                 name: 'a wrapper binding in the old branch, which needs no marker',
                 ...template(`${oldBranch}\n<mt-text :total="deprecatedOldTotal" />\n</template>`),
             },
@@ -212,6 +220,22 @@ describe('no-unguarded-deprecated-use in templates', () => {
                 ],
             },
             {
+                name: 'an old usage that the major never reaches, outside of a branch',
+                ...template('<sw-tip />'),
+                errors: [
+                    {
+                        messageId: 'unsilenced',
+                        data: { what: 'The old usage of `<sw-tip>`', version: 'v6.8.0', shape: silenceShape },
+                        suggestions: [
+                            {
+                                messageId: 'wrapInSilence',
+                                output: '<template>\n<sw-silence-deprecations flag="V6_8_0_0">\n<sw-tip />\n</sw-silence-deprecations>\n</template>',
+                            },
+                        ],
+                    },
+                ],
+            },
+            {
                 name: 'a guarded computed read in the major, in a directive and in an interpolation',
                 ...template('<p v-if="oldTotal">{{ oldTotal }}</p>'),
                 errors: [
@@ -221,6 +245,36 @@ describe('no-unguarded-deprecated-use in templates', () => {
                     },
                     { messageId: 'unguarded', line: 2, column: 23 },
                 ],
+            },
+            {
+                name: 'a guarded read before the check in the v-if of its own element, which runs in the major',
+                ...template('<p v-if="oldTotal && !feature.isActive(\'v6.8.0.0\')" />'),
+                errors: [
+                    {
+                        messageId: 'unguarded',
+                        data: { what: '`sw-host.oldTotal`', version: 'v6.8.0', shape: unguardedShape },
+                    },
+                ],
+            },
+            {
+                name: 'a guarded read after the check in the v-if of its own element, which only runs before the major',
+                ...template('<p v-if="!feature.isActive(\'v6.8.0.0\') && oldTotal" />'),
+                errors: [
+                    {
+                        messageId: 'unsilenced',
+                        data: { what: '`sw-host.oldTotal`', version: 'v6.8.0', shape: wrapperShape },
+                    },
+                ],
+            },
+            {
+                name: 'a guarded read before the check in the v-else-if of its own element',
+                ...template('<p v-if="total" />\n<p v-else-if="oldTotal && !feature.isActive(\'v6.8.0.0\')" />'),
+                errors: [{ messageId: 'unguarded' }],
+            },
+            {
+                name: 'a guarded read in a v-else-if after a link that is always true in the major',
+                ...template('<p v-if="feature.isActive(\'v6.8.0.0\')" />\n<p v-else-if="oldTotal" />'),
+                errors: [{ messageId: 'unsilenced' }],
             },
             {
                 name: 'a guarded computed read in the old branch, which only a wrapper silences',
@@ -247,7 +301,7 @@ describe('no-unguarded-deprecated-use in templates', () => {
                 ],
             },
             {
-                name: 'a handler with a marker of another major',
+                name: 'a handler with a marker of a later major',
                 ...template('{# @deprecated tag:v6.9.0 - Remove `@click`. #}\n<mt-button @click="onOldSave" />'),
                 errors: [{ messageId: 'unmarkedBinding' }],
             },

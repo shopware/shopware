@@ -5,13 +5,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const {
-    buildDeprecationIndex,
-    deprecationIndexFor,
-    findMember,
-    componentGuardOf,
-    isAtOrBefore,
-} = require('./deprecation-index');
+const { buildDeprecationIndex, deprecationIndexFor, findMember, componentGuardOf } = require('./deprecation-index');
 
 /** A snapshot and sources of a small Administration, by path below its root. */
 const FIXTURE = {
@@ -309,17 +303,5 @@ describe('deprecation-index', () => {
         expect(deprecationIndexFor(filename).root).toBe(root);
         expect(deprecationIndexFor(filename)).toBe(deprecationIndexFor(path.join(root, 'src/core/foo.service.ts')));
         expect(deprecationIndexFor(path.join(os.tmpdir(), 'outside', 'file.js'))).toBeNull();
-    });
-});
-
-describe('isAtOrBefore', () => {
-    /** @characterization */
-    it.each([
-        ['v6.8.0', 'v6.8.0', true],
-        ['v6.8.0', 'v6.9.0', true],
-        ['v6.9.0', 'v6.8.0', false],
-        ['v6.10.0', 'v6.9.0', false],
-    ])('%s is at or before %s: %s', (a, b, expected) => {
-        expect(isAtOrBefore(a, b)).toBe(expected);
     });
 });

@@ -63,6 +63,10 @@ const FILES = {
         'props',
         '  useNew?: boolean  default=false',
     ]),
+    'public-api/app/sw-tip.api.md': report([
+        'component sw-tip  public  ts',
+        '  source src/app/sw-tip/index.ts',
+    ]),
     'public-api/app/sw-retired.api.md': report([
         'component sw-retired  public  js  [deprecated tag:v6.8.0]',
         '  source src/app/sw-retired/index.js',
@@ -119,6 +123,21 @@ export default {
                 return true;
             }
             Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', 'The old usage of "sw-switch" is deprecated.', {
+                _blame: 'author',
+            });
+            return false;
+        },
+    },
+};
+`,
+    'src/app/sw-tip/index.ts': `
+export default {
+    computed: {
+        useMeteorComponent(): boolean {
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return true;
+            }
+            Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'The old usage of "sw-tip" is deprecated.', {
                 _blame: 'author',
             });
             return false;

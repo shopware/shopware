@@ -194,6 +194,10 @@ beforeEach(() => {
 - it matches a message that a guard or a `deprecated` option in `src/` reports;
 - every message it matches is reported from the directory of the spec, or for a split spec in `<name>.spec/`, from the directory that holds that folder.
 
+Lint reads each message from the source, with a placeholder for every part that only the runtime fills in, like a value in a template literal, or the version, comment and `Used in:` path of a `deprecated` option.
+A string can be any part of the runtime message that covers some text outside of the placeholders, like its whole first line.
+A RegExp is tested on the message with the literal text `${…}` for each placeholder.
+
 A spec that runs into a deprecation of other code asserts it with `toHaveTriggered()`, or that code guards its use, see [Using deprecated APIs](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md#using-deprecated-apis).
 Where neither fits, like in a spec that mounts every condition type, a disable comment says why in at least 20 characters:
 

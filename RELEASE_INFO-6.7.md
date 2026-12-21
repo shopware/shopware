@@ -1384,20 +1384,21 @@ Core marks a privilege `@private` or `@deprecated` in the comment above its role
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
-### Tag viewers no longer read other areas to show where tags are used
+### Reads of tag viewers on other areas are deprecated
 
-The `tag.viewer` permission now grants only `tag:read`.
-It no longer grants reads on products, media, customers, orders, shipping methods, newsletter recipients and landing pages, or on their tag mapping tables.
-These reads existed only to count and list the assignments of a tag.
-The tag list counts, sorts and filters only the assignments in areas the user can read, and names the areas it skipped.
+The reads that `tag.viewer` grants on products, media, customers, orders, shipping methods, newsletter recipients and landing pages, and on their tag mapping tables, are deprecated and will be removed in 6.8.
+They exist only to count and list the assignments of a tag.
+The tag list now counts, sorts and filters only the assignments in areas the user can read, and names the areas it skipped.
 Before, the list failed for a tag viewer without category and rule reads, because the search asked for every area at once.
 The *Assignments* tab of a tag offers only the readable areas.
-To assign tags to products, a user now also needs `product.viewer`, and the same applies to the other areas.
 Merging tags is only offered when the user can read every area, because a merge deletes the merged tags with all their assignments.
-Stored roles keep their privileges until an admin saves the role again.
-Extensions that rely on these reads through `tag.viewer` must request them in their own privilege mapping.
+Extensions that rely on these reads through `tag.viewer` should request them in their own privilege mapping.
+
+### Tag filter IDs check association privileges
+
 `POST /api/_admin/tag-filter-ids` now checks the criteria like the generic search does.
 A filter, sorting or aggregation on an association the user cannot read returns 403 instead of a result.
+
 ### The public API snapshot shows when a component is deprecated
 
 The report of a component in `public-api/` now shows the `@deprecated` or `@bc-change` marker of the component on its `component` line, for example `component sw-order-user-card  public  js  [deprecated tag:v6.8.0]`.
@@ -1426,14 +1427,13 @@ These reads were added to show where media is used, and no product or property s
 Stored roles keep their privileges until an admin saves the role again.
 Extensions that rely on these reads through the product or property roles must request them in their own privilege mapping.
 ### Media viewers no longer read other areas to show where media is used
+### Reads of media viewers on other areas are deprecated
 
-The `media.viewer` permission no longer grants reads on products and their documents, categories, manufacturers, email templates, documents, users, payment methods, shipping methods and layouts (`cms_page`, `cms_section`, `cms_block`).
-These reads existed only to show where a media file is used, and they let a media viewer read data from areas the role was never meant to cover, including user accounts.
-This is an intended change in a minor version: a viewer role should only read its own area.
-The *Used in* sidebar of the media library checks only the areas the user can read and names the areas it skipped.
-Roles that include `media.viewer`, such as the category, product, manufacturer, email template, payment, shipping, sales channel and theme viewers, no longer receive these reads through it.
-Stored roles keep their privileges until an admin saves the role again.
-Extensions that rely on these reads through `media.viewer` must request them in their own privilege mapping.
+The reads that `media.viewer` grants on products and their documents, categories, manufacturers, email templates, documents, users, payment methods, shipping methods and layouts (`cms_page`, `cms_section`, `cms_block`) are deprecated and will be removed in 6.8.
+They exist only to show where a media file is used, and they let a media viewer read data from areas the role is not meant to cover, including user accounts.
+The *Used in* sidebar of the media library now checks only the areas the user can read and names the areas it skipped.
+Roles that include `media.viewer`, such as the category, product, manufacturer, email template, payment, shipping, sales channel and theme viewers, keep these reads through it until 6.8.
+Extensions that rely on these reads through `media.viewer` should request them in their own privilege mapping.
 
 ## Storefront
 

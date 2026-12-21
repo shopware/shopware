@@ -7,7 +7,6 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
     key: 'media',
     roles: {
         viewer: {
-            // No reads on other areas: the usage sidebar only checks areas the user may read, see helper/media-usage-areas.ts
             privileges: [
                 'media:read',
                 'media_folder:read',
@@ -15,9 +14,39 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'media_thumbnail_size:read',
                 'media_folder_configuration:read',
                 'tag:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'product_media:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'product_document:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'product_document_translation:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'product:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'category:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'product_manufacturer:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'mail_template_media:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'mail_template:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'document_base_config:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'user:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'payment_method:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'shipping_method:read',
                 'custom_field_set:read',
                 'custom_field:read',
                 'custom_field_set_relation:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'cms_page:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'cms_section:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The usage sidebar checks only the areas the user can read. */
+                'cms_block:read',
             ],
             dependencies: [],
         },

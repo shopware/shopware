@@ -11,6 +11,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\PriceField;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\ArrayNormalizer;
 use Shopware\Core\System\Currency\CurrencyCollection;
 use Shopware\Core\System\Currency\CurrencyDefinition;
 use Shopware\Core\System\Currency\CurrencyEntity;
@@ -466,6 +467,53 @@ class PriceSerializerTest extends TestCase
         }
 
         static::assertCount(1, $currencyRepository->searchedCriteria);
+    }
+
+    public function testSerializeExportsTheRegulationPrice(): void
+    {
+        $currencyRepository = $this->getCurrencyRepository([
+            new CurrencyCollection([
+                (new CurrencyEntity())->assign([
+                    'id' => Defaults::CURRENCY,
+                    'isoCode' => 'EUR',
+                ]),
+            ]),
+        ]);
+
+        $priceSerializer = new PriceSerializer($currencyRepository);
+        $price = new Price(Defaults::CURRENCY, 10.0, 11.9, false, null, null, new Price(Defaults::CURRENCY, 8.0, 9.52, false));
+
+        $result = \iterator_to_array($priceSerializer->serialize(new Config([], [], []), new PriceField('price', 'price'), [$price]));
+
+        $flat = ArrayNormalizer::flatten($result);
+        static::assertSame(8.0, $flat['price.DEFAULT.regulationPrice.net']);
+        static::assertSame(9.52, $flat['price.DEFAULT.regulationPrice.gross']);
+        static::assertFalse($flat['price.DEFAULT.regulationPrice.linked']);
+    }
+
+    public function testDeserializeImportsTheRegulationPrice(): void
+    {
+        $priceSerializer = new PriceSerializer($this->getCurrencyRepository([[Defaults::CURRENCY]]));
+
+        $result = $priceSerializer->deserialize(new Config([], [], []), new PriceField('price', 'price'), [
+            'DEFAULT' => [
+                'net' => '10',
+                'gross' => '11.9',
+                'regulationPrice' => ['net' => '8', 'gross' => '9.52', 'linked' => '1'],
+            ],
+        ]);
+
+        static::assertIsArray($result);
+        static::assertSame([
+            'extensions' => [],
+            'currencyId' => Defaults::CURRENCY,
+            'net' => 8.0,
+            'gross' => 9.52,
+            'linked' => true,
+            'listPrice' => null,
+            'percentage' => null,
+            'regulationPrice' => null,
+        ], $result[Defaults::CURRENCY]['regulationPrice']);
     }
 
     public function testTheIdOfACurrencyIsLookedUpAgainAfterAReset(): void

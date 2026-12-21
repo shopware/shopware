@@ -331,7 +331,14 @@ class McpToolResultRenderer
     private function legacyEnvelope(McpToolResult $result): string
     {
         if ($result->error !== null) {
-            return Json::encode(['success' => false, 'error' => $result->error->message, 'code' => $result->error->code]);
+            return Json::encode(array_filter([
+                'success' => false,
+                'error' => $result->error->message,
+                'code' => $result->error->code,
+                'pointer' => $result->error->pointer,
+                'recordIndex' => $result->error->recordIndex,
+                'details' => $result->error->details ?: null,
+            ], static fn (mixed $value): bool => $value !== null));
         }
 
         $envelope = ['success' => true, 'data' => $result->data];
@@ -407,8 +414,10 @@ class McpToolResultRenderer
             return ['error' => array_filter([
                 'code' => $result->error->code,
                 'message' => $result->error->message,
+                'pointer' => $result->error->pointer,
+                'recordIndex' => $result->error->recordIndex,
                 'details' => $result->error->details,
-            ], static fn (mixed $value): bool => $value !== [])];
+            ], static fn (mixed $value): bool => $value !== [] && $value !== null)];
         }
 
         // A linked result has no `structuredContent`: its data is the stored resource. Plain text has none either.

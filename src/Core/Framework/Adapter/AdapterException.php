@@ -2,6 +2,9 @@
 
 namespace Shopware\Core\Framework\Adapter;
 
+use Shopware\Core\Framework\Adapter\Asset\Exception\AssetDirectoryInUseException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\InvalidAssetDirectoryException;
+use Shopware\Core\Framework\Adapter\Asset\Exception\InvalidAssetPathException;
 use Shopware\Core\Framework\Adapter\Filesystem\Exception\AdapterFactoryNotFoundException;
 use Shopware\Core\Framework\Adapter\Filesystem\Exception\DuplicateFilesystemFactoryException;
 use Shopware\Core\Framework\Adapter\Twig\Exception\TwigMethodCallNotAllowedException;
@@ -34,6 +37,8 @@ class AdapterException extends HttpException
     final public const CURRENCY_FILTER_ERROR = 'FRAMEWORK__CURRENCY_FILTER_ERROR';
     final public const SECURITY_FUNCTION_NOT_ALLOWED = 'FRAMEWORK__SECURITY_FUNCTION_NOT_ALLOWED';
     final public const TWIG_METHOD_CALL_NOT_ALLOWED = 'FRAMEWORK__TWIG_METHOD_CALL_NOT_ALLOWED';
+    final public const TWIG_CONTROLLER_NOT_ALLOWED = 'FRAMEWORK__TWIG_CONTROLLER_NOT_ALLOWED';
+    final public const TWIG_FRAGMENT_URI_NOT_ALLOWED = 'FRAMEWORK__TWIG_FRAGMENT_URI_NOT_ALLOWED';
     final public const CACHE_COMPRESSION_ERROR = 'FRAMEWORK__CACHE_COMPRESSION_ERROR';
     final public const PCRE_FUNCTION_ERROR = 'FRAMEWORK__PCRE_FUNCTION_ERROR';
     final public const CACHE_DIRECTORY_ERROR = 'FRAMEWORK__CACHE_DIRECTORY_ERROR';
@@ -46,6 +51,9 @@ class AdapterException extends HttpException
     final public const CIRCULAR_REFERENCE_ESI = 'FRAMEWORK__CIRCULAR_REFERENCE_ESI';
     final public const CACHE_CLEARER_LOCKED = 'FRAMEWORK__CACHE_CLEARER_LOCKED';
     final public const INVALID_CACHE_POLICY_CONFIGURATION = 'FRAMEWORK__INVALID_CACHE_POLICY_CONFIGURATION';
+    final public const INVALID_ASSET_DIRECTORY = 'FRAMEWORK__INVALID_ASSET_DIRECTORY';
+    final public const ASSET_DIRECTORY_IN_USE = 'FRAMEWORK__ASSET_DIRECTORY_IN_USE';
+    final public const INVALID_ASSET_PATH = 'FRAMEWORK__INVALID_ASSET_PATH';
 
     #[ReturnTypeNarrowing(version: 'v6.8.0', newType: 'self')]
     public static function unsupportedOperator(string $operator, string $class): self|UnsupportedOperatorException
@@ -213,6 +221,25 @@ class AdapterException extends HttpException
         );
     }
 
+    public static function twigControllerNotAllowed(string $controller): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::TWIG_CONTROLLER_NOT_ALLOWED,
+            'Twig controller "{{ controller }}" is not allowed',
+            ['controller' => $controller]
+        );
+    }
+
+    public static function twigFragmentUriNotAllowed(): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::TWIG_FRAGMENT_URI_NOT_ALLOWED,
+            'Passing a fragment URL to a Twig render function is not allowed. Use controller() for an allowed action.',
+        );
+    }
+
     public static function twigMethodCallNotAllowed(string $class, string $method): TwigMethodCallNotAllowedException
     {
         return new TwigMethodCallNotAllowedException(
@@ -347,6 +374,44 @@ class AdapterException extends HttpException
             'Used cache policy configuration is invalid: {{ error }}',
             [
                 'error' => $error,
+            ]
+        );
+    }
+
+    public static function invalidAssetDirectory(string $name): self
+    {
+        return new InvalidAssetDirectoryException(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_ASSET_DIRECTORY,
+            'The name "{{ name }}" does not resolve to an asset directory of its own.',
+            [
+                'name' => $name,
+            ]
+        );
+    }
+
+    public static function assetDirectoryInUse(string $appName, string $bundleName): self
+    {
+        return new AssetDirectoryInUseException(
+            Response::HTTP_BAD_REQUEST,
+            self::ASSET_DIRECTORY_IN_USE,
+            'The app "{{ appName }}" cannot publish its assets, because its asset directory belongs to "{{ bundleName }}".',
+            [
+                'appName' => $appName,
+                'bundleName' => $bundleName,
+            ]
+        );
+    }
+
+    public static function invalidAssetPath(string $directory, string $path): self
+    {
+        return new InvalidAssetPathException(
+            Response::HTTP_BAD_REQUEST,
+            self::INVALID_ASSET_PATH,
+            'The asset "{{ path }}" lies outside of its asset directory "{{ directory }}".',
+            [
+                'directory' => $directory,
+                'path' => $path,
             ]
         );
     }

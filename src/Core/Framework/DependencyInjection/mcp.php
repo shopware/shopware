@@ -57,6 +57,7 @@ use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotifier;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Prompt\ShopwareContextPrompt;
+use Shopware\Core\Framework\Mcp\RateLimit\McpListenStreamLimiter;
 use Shopware\Core\Framework\Mcp\RateLimit\McpRateLimiter;
 use Shopware\Core\Framework\Mcp\Resource\BusinessEventsResource;
 use Shopware\Core\Framework\Mcp\Resource\CurrencyListResource;
@@ -226,6 +227,13 @@ return static function (ContainerConfigurator $container): void {
             service(McpPrincipalResolver::class),
         ]);
 
+    $services->set(McpListenStreamLimiter::class)
+        ->args([
+            service('lock.factory'),
+            param('shopware.mcp.listen_streams_per_principal'),
+            service(McpPrincipalResolver::class),
+        ]);
+
     $services->set(McpAllowedHostsProvider::class)
         ->args([
             service(Connection::class),
@@ -256,6 +264,7 @@ return static function (ContainerConfigurator $container): void {
             service(McpAllowlistFilter::class),
             service(McpListChangedNotifier::class),
             service(McpSessionPrincipalBinding::class),
+            service(McpListenStreamLimiter::class),
         ])
         ->tag('controller.service_arguments')
         ->tag('monolog.logger', ['channel' => 'mcp']);
@@ -458,6 +467,10 @@ return static function (ContainerConfigurator $container): void {
             service(McpAllowlistProvider::class),
             service(McpToolsetRegistry::class)->nullOnInvalid(),
             service('request_stack'),
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            param('shopware.mcp.tool_privileges'),
+            param('shopware.mcp.tool_entity_params_without_privilege'),
         ])
         ->tag('mcp.tool');
 

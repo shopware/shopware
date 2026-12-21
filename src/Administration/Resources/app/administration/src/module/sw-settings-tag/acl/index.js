@@ -7,8 +7,37 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
     key: 'tag',
     roles: {
         viewer: {
-            // The list and the assignments only show areas the user can read through their own roles
-            privileges: ['tag:read'],
+            privileges: [
+                'tag:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'product:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'order:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'customer:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'media:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'newsletter_recipient:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'shipping_method:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'landing_page:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'product_tag:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'order_tag:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'customer_tag:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'media_tag:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'newsletter_recipient_tag:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'shipping_method_tag:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The tag list and assignments check only the areas the user can read. */
+                'landing_page_tag:read',
+            ],
             dependencies: [],
         },
         editor: {

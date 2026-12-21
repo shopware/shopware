@@ -2337,6 +2337,14 @@ The *Used in* sidebar of the media library checks only the areas the user can re
 Extensions that relied on these reads through `media.viewer` must request them in their own privilege mapping.
 Stored roles keep their privileges until an admin saves the role again.
 
+## `tag.viewer` no longer grants reads on other areas
+
+The `tag.viewer` privilege grants only `tag:read`.
+It no longer grants reads on products, media, customers, orders, shipping methods, newsletter recipients and landing pages, or on their tag mapping tables.
+To assign tags in an area, a user needs the viewer privilege of that area, for example `product.viewer` for products.
+Extensions that relied on these reads through `tag.viewer` must request them in their own privilege mapping.
+Stored roles keep their privileges until an admin saves the role again.
+
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.

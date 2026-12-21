@@ -387,7 +387,7 @@ class LegacyCookieProviderBridgeTest extends TestCase
         $invalidGroup = ['cookie' => 'test-cookie'];
         $decorator = $this->decorate(static fn (array $groups): array => [$invalidGroup]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
         $this->setEnvVars(['TESTS_RUNNING' => false]);
         $triggerer = $this->createMock(Triggerer::class);
         $triggerer->expects($this->never())->method('deprecation');
@@ -401,7 +401,7 @@ class LegacyCookieProviderBridgeTest extends TestCase
         $invalidGroup = ['cookie' => 'test-cookie', 'snippet_name' => 123];
         $decorator = $this->decorate(static fn (array $groups): array => [$invalidGroup]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieGroupProvided($invalidGroup)));
 
         $this->collect($decorator);
     }
@@ -411,7 +411,7 @@ class LegacyCookieProviderBridgeTest extends TestCase
         $invalidEntry = ['snippet_name' => 'test-cookie'];
         $decorator = $this->decorate(static fn (array $groups): array => [['snippet_name' => 'test-group-1', 'entries' => [$invalidEntry]]]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
         $this->setEnvVars(['TESTS_RUNNING' => false]);
         $triggerer = $this->createMock(Triggerer::class);
         $triggerer->expects($this->never())->method('deprecation');
@@ -425,7 +425,7 @@ class LegacyCookieProviderBridgeTest extends TestCase
         $invalidEntry = ['snippet_name' => 'test-cookie', 'cookie' => 123];
         $decorator = $this->decorate(static fn (array $groups): array => [['snippet_name' => 'test-group-1', 'entries' => [$invalidEntry]]]);
 
-        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn () => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
+        $this->expectExceptionObject(Feature::silent('v6.9.0.0', static fn (): CookieException => CookieException::invalidLegacyCookieEntryProvided($invalidEntry)));
 
         $this->collect($decorator);
     }

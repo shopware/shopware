@@ -85,6 +85,7 @@ methods
   loadCustomFieldSet(): Promise<any>
   loadLandingPageCustomFieldSet(): Promise<any>
   onCategoryDelete(): any
+  onCategoryNotFound(): any  [private]
   onChangeLanguage(newLanguageId: any): any
   onLandingPageDelete(): any
   onLeaveModalClose(): any

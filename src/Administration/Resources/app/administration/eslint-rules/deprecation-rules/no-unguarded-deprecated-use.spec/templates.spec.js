@@ -220,6 +220,22 @@ describe('no-unguarded-deprecated-use in templates', () => {
                 ],
             },
             {
+                name: 'an old usage that the major never reaches, outside of a branch',
+                ...template('<sw-tip />'),
+                errors: [
+                    {
+                        messageId: 'unsilenced',
+                        data: { what: 'The old usage of `<sw-tip>`', version: 'v6.8.0', shape: silenceShape },
+                        suggestions: [
+                            {
+                                messageId: 'wrapInSilence',
+                                output: '<template>\n<sw-silence-deprecations flag="V6_8_0_0">\n<sw-tip />\n</sw-silence-deprecations>\n</template>',
+                            },
+                        ],
+                    },
+                ],
+            },
+            {
                 name: 'a guarded computed read in the major, in a directive and in an interpolation',
                 ...template('<p v-if="oldTotal">{{ oldTotal }}</p>'),
                 errors: [

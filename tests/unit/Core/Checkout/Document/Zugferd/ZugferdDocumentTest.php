@@ -395,6 +395,78 @@ class ZugferdDocumentTest extends TestCase
         ];
     }
 
+    /**
+     * @param array{string, string, string, string, string, string, string} $expectedSummation
+     */
+    #[DataProvider('negativeLineTotalProvider')]
+    public function testNegativeLineTotalKeepsItsSignOnANonNegativeOrder(string $calculationType, float $shippingGross, array $expectedSummation): void
+    {
+        $itemRounding = new CashRoundingConfig(2, .01, true);
+        $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
+        $document = $this->createDocument(isGross: true);
+        $document->allowNegativeProductLineItems();
+
+        $prices = new PriceCollection();
+        foreach ([11.90, -17.85] as $index => $gross) {
+            $lineItem = $this->createOrderLineItem($gross, 19.0, true, $index + 1);
+            $document->withProductLineItem($lineItem, '');
+            $price = $lineItem->getPrice();
+            static::assertNotNull($price);
+            $prices->add($price);
+        }
+
+        $delivery = $this->createOrderDeliveryItem($shippingGross, 19.0, true);
+        $document->withDelivery(new OrderDeliveryCollection([$delivery]));
+        $prices->add($delivery->getShippingCosts());
+
+        $taxes = $calculator->calculateTaxes($prices, $calculationType, CartPrice::TAX_STATE_GROSS, $itemRounding);
+        $total = round($prices->getTotalPriceAmount(), 2);
+        $net = round($total - $taxes->getAmount(), 2);
+        $document->withTaxes(new CartPrice($net, $total, $total, $taxes, new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
+
+        $order = new OrderEntity();
+        $order->setTaxCalculationType($calculationType);
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setItemRounding($itemRounding);
+        $order->setTotalRounding($itemRounding);
+        $order->setAmountTotal($total);
+        $order->setAmountNet($net);
+
+        $dom = $document->getDomContent($order, $calculator);
+        $summation = $dom->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+
+        static::assertSame($expectedSummation, [
+            self::nodeValue($summation, 'LineTotalAmount'),
+            self::nodeValue($summation, 'ChargeTotalAmount'),
+            self::nodeValue($summation, 'AllowanceTotalAmount'),
+            self::nodeValue($summation, 'TaxBasisTotalAmount'),
+            self::nodeValue($summation, 'TaxTotalAmount'),
+            self::nodeValue($summation, 'RoundingAmount'),
+            self::nodeValue($summation, 'GrandTotalAmount'),
+        ]);
+    }
+
+    public static function negativeLineTotalProvider(): \Generator
+    {
+        yield 'horizontal calculation with a positive total' => [
+            SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
+            23.80,
+            ['-5.00', '20.00', '0.00', '15.00', '2.85', '0.00', '17.85'],
+        ];
+
+        yield 'vertical calculation with a positive total' => [
+            SalesChannelDefinition::CALCULATION_TYPE_VERTICAL,
+            23.80,
+            ['-5.00', '20.00', '0.00', '15.00', '2.85', '0.00', '17.85'],
+        ];
+
+        yield 'shipping costs that offset the lines to a total of zero' => [
+            SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL,
+            5.95,
+            ['-5.00', '5.00', '0.00', '0.00', '0.00', '0.00', '0.00'],
+        ];
+    }
+
     public function testWithDocumentInformation(): void
     {
         $document = new ZugferdDocumentMock(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3), true);

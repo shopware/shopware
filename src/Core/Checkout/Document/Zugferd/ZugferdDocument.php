@@ -647,10 +647,6 @@ class ZugferdDocument
         $chargeAmount = abs(array_sum($chargeAmounts)) + $roundingDifferences['charge'];
         $allowanceAmount = abs(array_sum($allowanceAmounts)) + $roundingDifferences['allowance'];
 
-        if ($order->getAmountTotal() >= 0.0) {
-            $lineTotal = abs($lineTotal);
-        }
-
         $this->zugferdBuilder
             ->setDocumentSummation(
                 $order->getAmountTotal(),

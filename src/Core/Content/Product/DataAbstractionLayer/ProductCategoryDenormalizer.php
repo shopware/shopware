@@ -340,7 +340,7 @@ class ProductCategoryDenormalizer
             $categoryIds
         );
 
-        $categoryIds = array_map('strtolower', $categoryIds);
+        $categoryIds = array_map(strtolower(...), $categoryIds);
 
         return array_keys(array_flip(array_filter($categoryIds)));
     }

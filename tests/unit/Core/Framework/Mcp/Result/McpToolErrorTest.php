@@ -21,6 +21,16 @@ class McpToolErrorTest extends TestCase
         static::assertSame('Something failed', $error->message);
         static::assertSame(McpToolError::TOOL_ERROR, $error->code);
         static::assertSame([], $error->details);
+        static::assertNull($error->pointer);
+        static::assertNull($error->recordIndex);
+    }
+
+    public function testKeepsThePointerAndTheRecordIndex(): void
+    {
+        $error = new McpToolError('Invalid', McpToolError::VALIDATION_FAILED, [], '/price/0/gross', 3);
+
+        static::assertSame('/price/0/gross', $error->pointer);
+        static::assertSame(3, $error->recordIndex);
     }
 
     public function testKeepsCodeAndDetails(): void

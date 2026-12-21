@@ -608,6 +608,14 @@ Previously, these routes could return unrelated records or fail because the unde
 For an invalid `type` query parameter on `/store-api/_info/openapi3.json`, the exception changed from `RoutingException` to `SalesChannelException`.
 Update error handlers to use `SYSTEM__INVALID_REQUEST_PARAMETER` in place of `FRAMEWORK__INVALID_REQUEST_PARAMETER`.
 
+## Store API search suggest computes no aggregations by default
+
+`/store-api/search-suggest` computes the listing aggregations only when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`.
+Before, it computed them unless the request set `no-aggregations`.
+Without the flag, the `aggregations` of the response are empty, also for aggregations sent in the criteria.
+If your client reads aggregations from the suggest response, send `no-aggregations` with the value `0`.
+The Storefront suggest did not compute aggregations before and is unchanged.
+
 </details>
 
 # Core

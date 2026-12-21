@@ -8,7 +8,7 @@
                     "Product"
                 ],
                 "summary": "Search for products (suggest)",
-                "description": "Can be used to implement search previews or suggestion listings, that don’t require any interaction.",
+                "description": "Can be used to implement search previews or suggestion listings, that don’t require any interaction. From the next major version on, the listing aggregations are only computed when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`.",
                 "operationId": "searchSuggest",
                 "parameters": [
                     {
@@ -98,7 +98,7 @@
                     "Product"
                 ],
                 "summary": "Search for products (suggest)",
-                "description": "Can be used to implement search previews or suggestion listings, that don’t require any interaction.",
+                "description": "Can be used to implement search previews or suggestion listings, that don’t require any interaction. From the next major version on, the listing aggregations are only computed when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`.",
                 "operationId": "searchSuggestGet",
                 "parameters": [
                     {

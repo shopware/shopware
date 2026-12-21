@@ -158,7 +158,9 @@ TWIG;
     public function testDumpFollowsTheDebugModeOfThePlatformTwig(bool $debug, bool $expectDump): void
     {
         $environment = new Environment(new ArrayLoader(), ['debug' => $debug]);
-        $environment->addExtension(new DebugExtension());
+        if ($debug) {
+            $environment->addExtension(new DebugExtension());
+        }
 
         $renderer = new StringTemplateRenderer($environment, $this->cacheDir);
         $result = $renderer->render('{{ dump(value) }}', ['value' => 'dumped-mail-value'], Context::createDefaultContext());

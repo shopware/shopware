@@ -724,7 +724,10 @@ Use it for indexers that depend on a license or a setting that can change withou
 
 Templates rendered by `StringTemplateRenderer`, such as mail templates, now use the debug mode of the platform Twig environment.
 In debug mode (`APP_ENV=dev`), `{{ dump() }}` and `{{ dump(order) }}` in a mail template print the available data.
-In production, `dump()` stays a no-op.
+In production, `dump()` prints nothing, so a `dump()` left in a template does not break the mail.
+`dump()` prints every property of an object, including values a template cannot read directly, such as the password hash of a customer.
+Do not enable debug mode in a shop with real customer data.
+
 ### Elasticsearch counts distinct values in `CountAggregation`
 
 With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct values, like the database search does.

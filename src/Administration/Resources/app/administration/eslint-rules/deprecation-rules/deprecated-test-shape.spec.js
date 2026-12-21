@@ -152,6 +152,12 @@ describe('deprecated-test-shape', () => {
                 code: `/**\n * @sw-package framework\n *\n * @deprecated tag:v6.8.0 - The spec will be removed with the legacy mode.\n */\n\nimport { deprecations } from 'test/_helper_/deprecations';\n\ndescribe('legacy', () => {\n    it.deprecated('v6.8.0.0')('works', () => {});\n});`,
             },
             {
+                name: 'an it.deprecated() test whose beforeAll() reads a deprecated computed, before the deprecation log',
+                ...hostTest(
+                    `beforeAll(() => {\n    wrapper.vm.oldTitle;\n});\n${MARKER}\nit.deprecated('v6.8.0.0')('reads', () => {});`,
+                ),
+            },
+            {
                 name: 'an it.deprecated() test with a table',
                 ...hostTest("it.deprecated('v6.8.0.0').each([1])('works for %s', () => {});", MARKER),
             },
@@ -228,6 +234,12 @@ describe('deprecated-test-shape', () => {
                 ),
             },
             {
+                name: 'a spy on the flag check that answers false for every flag but a named one',
+                ...hostTest(
+                    "beforeEach(() => {\n    jest.spyOn(Shopware.Feature, 'isActive').mockImplementation((flag) => {\n        if (flag !== 'DOCUMENT_GENERATION_REWORK') {\n            return false;\n        }\n\n        return true;\n    });\n});",
+                ),
+            },
+            {
                 name: 'a check of a named flag in a test',
                 ...hostTest(
                     "it('checks', () => {\n    if (Shopware.Feature.isActive('DOCUMENT_GENERATION_REWORK')) {}\n});",
@@ -253,6 +265,12 @@ describe('deprecated-test-shape', () => {
                 errors: [
                     { messageId: 'markerMissing', data: { flag: 'v6.8.0.0', version: 'v6.8.0' }, line: 3, column: 1 },
                 ],
+            },
+            {
+                name: 'an it.deprecated() test of another major than the file header marks',
+                filename: hostSpec,
+                code: `/**\n * @sw-package framework\n *\n * @deprecated tag:v6.8.0 - The spec will be removed with the legacy mode.\n */\n\nimport { deprecations } from 'test/_helper_/deprecations';\n\nit.deprecated('v6.9.0.0')('works', () => {});`,
+                errors: [{ messageId: 'markerMissing', data: { flag: 'v6.9.0.0', version: 'v6.9.0' } }],
             },
             {
                 name: 'a marker of another major',

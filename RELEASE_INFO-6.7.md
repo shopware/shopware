@@ -1555,6 +1555,11 @@ An ancestor is now always merged before its descendant, even if the `configInher
 
 ## Hosting & Configuration
 
+### New index on the order table
+
+The update adds the column `is_test` and the index `idx.order.is_test` to the `order` table.
+InnoDB builds the index online, but on shops with millions of orders the migration can take longer than usual.
+
 ### `translation:download` can load a specific translation package
 
 `bin/console translation:download` got three options to load a specific state of the translations instead of the newest one.
@@ -1609,11 +1614,6 @@ The new listing setting `core.listing.showDisplayedVariantUrl` ("Show URL of dis
 When it is enabled, the detail page of a main product that displays a variant, for example the main variant or the best variant, replaces the URL in the address bar with the SEO URL of that variant.
 Query string and hash are kept, and the response itself does not change.
 The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
-
-### New index on the order table
-
-The update adds the column `is_test` and the index `idx.order.is_test` to the `order` table.
-InnoDB builds the index online, but on shops with millions of orders the migration can take longer than usual.
 
 # 6.7.17.1
 

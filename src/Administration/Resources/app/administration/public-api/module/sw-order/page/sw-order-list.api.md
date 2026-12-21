@@ -38,6 +38,8 @@ computed
   adminEsEnable: any
   assetFilter: any
   currencyFilter: any
+  dateFilter: any  [deprecated tag:v6.8.0]
+  filterSelectCriteria: any  [deprecated tag:v6.8.0]
   hasActiveSearchOrFilter: any
   listFilterOptions: any
   listFilters: any
@@ -49,13 +51,19 @@ computed
 
 methods
   createdComponent(): any
+  deliveryTooltip(deliveries: OrderDelivery[]): string  [deprecated tag:v6.8.0]
   deprecatedGetDeliveryAddress(order: any): any  [deprecated tag:v6.8.0] [private]
   deprecatedGetDeliveryState(order: any): any  [deprecated tag:v6.8.0] [private]
   deprecatedGetTransactionState(order: any): any  [deprecated tag:v6.8.0] [private]
   disableDeletion(order: any): any
+  getBillingAddress(order: Order): any  [deprecated tag:v6.8.0]
+  getDelivery(order: Order): OrderDelivery | null  [deprecated tag:v6.8.0]
+  getDeliveryAddress(order: Order): any  [deprecated tag:v6.8.0]
+  getDeliveryState(order: Order): any  [deprecated tag:v6.8.0]
   getList(): Promise<any>
   getOrderColumns(): any
   getStatusCriteria(value: any): any
+  getTransactionState(order: Order): any  [deprecated tag:v6.8.0]
   getVariantFromDeliveryState(order: any): any
   getVariantFromOrderState(order: any): any
   getVariantFromPaymentState(order: any): any
@@ -66,6 +74,7 @@ methods
   onDelete(id: any): any
   onEdit(order: any): any
   onInlineEditSave(order: any): any
+  transaction(order: Order): OrderTransaction | null  [deprecated tag:v6.8.0]
   updateCriteria(criteria: any): any
 
 blocks
@@ -129,8 +138,4 @@ crossings
 refs
   bulkEditModal  -> sw-bulk-edit-modal  block=sw_order_list_bulk_edit_modal_inner
   orderGrid  -> sw-data-grid  block=sw_order_list_grid
-
-notes
-  unresolved computed ...deprecatedComputed
-  unresolved methods ...deprecatedMethods
 ```

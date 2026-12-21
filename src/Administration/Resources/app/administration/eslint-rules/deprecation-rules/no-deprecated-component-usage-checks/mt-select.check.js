@@ -190,7 +190,7 @@ const handleMtSelect = (context, node) => {
     if (updateValueEvent) {
         context.report({
             node: updateValueEvent,
-            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:mode-value" instead.`,
+            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:model-value" instead.`,
             *fix(fixer)  {
                 if (context.options.includes('disableFix')) return;
 
@@ -202,7 +202,7 @@ const handleMtSelect = (context, node) => {
     if (updateValueEventLongSyntax) {
         context.report({
             node: updateValueEventLongSyntax,
-            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:mode-value" instead.`,
+            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:model-value" instead.`,
             *fix(fixer)  {
                 if (context.options.includes('disableFix')) return;
 
@@ -546,7 +546,7 @@ const mtSelectInvalidTests = [
         }]
     },
     {
-        name: '"mt-select" event "update:value" was renamed to "update:mode-value"',
+        name: '"mt-select" event "update:value" was renamed to "update:model-value"',
         filename: 'test.html.twig',
         code: `
             <template>
@@ -557,11 +557,11 @@ const mtSelectInvalidTests = [
                 <mt-select @update:model-value="onUpdateValue" />
             </template>`,
         errors: [{
-            message: '[mt-select] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-select] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }]
     },
     {
-        name: '"mt-select" event "update:value" was renamed to "update:mode-value" [disableFix]',
+        name: '"mt-select" event "update:value" was renamed to "update:model-value" [disableFix]',
         filename: 'test.html.twig',
         options: ['disableFix'],
         code: `
@@ -569,11 +569,11 @@ const mtSelectInvalidTests = [
                 <mt-select @update:value="onUpdateValue" />
             </template>`,
         errors: [{
-            message: '[mt-select] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-select] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }]
     },
     {
-        name: '"mt-select" event "update:value" was renamed to "update:mode-value" [long syntax]',
+        name: '"mt-select" event "update:value" was renamed to "update:model-value" [long syntax]',
         filename: 'test.html.twig',
         code: `
             <template>
@@ -584,11 +584,11 @@ const mtSelectInvalidTests = [
                 <mt-select v-on:update:model-value="onUpdateValue" />
             </template>`,
         errors: [{
-            message: '[mt-select] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-select] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }]
     },
     {
-        name: '"mt-select" event "update:value" was renamed to "update:mode-value" [long syntax, disableFix]',
+        name: '"mt-select" event "update:value" was renamed to "update:model-value" [long syntax, disableFix]',
         filename: 'test.html.twig',
         options: ['disableFix'],
         code: `
@@ -596,7 +596,7 @@ const mtSelectInvalidTests = [
                 <mt-select v-on:update:value="onUpdateValue" />
             </template>`,
         errors: [{
-            message: '[mt-select] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-select] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }]
     },
 ]

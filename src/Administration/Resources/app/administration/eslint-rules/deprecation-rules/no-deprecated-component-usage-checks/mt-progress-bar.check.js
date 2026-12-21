@@ -91,7 +91,7 @@ const handleMtProgressBar = (context, node) => {
     if (updateValueEvent) {
         context.report({
             node: updateValueEvent,
-            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:mode-value" instead.`,
+            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:model-value" instead.`,
             *fix(fixer)  {
                 if (context.options.includes('disableFix')) return;
 
@@ -204,7 +204,7 @@ const mtProgressBarInvalidTests = [
         }]
     },
     {
-        name: '"mt-progress-bar" wrong "update:value" event usage should be replaced with "update:mode-value"',
+        name: '"mt-progress-bar" wrong "update:value" event usage should be replaced with "update:model-value"',
         filename: 'test.html.twig',
         code: `
             <template>
@@ -215,11 +215,11 @@ const mtProgressBarInvalidTests = [
                 <mt-progress-bar @update:model-value="updateValue" :max-value="100" />
             </template>`,
         errors: [{
-            message: '[mt-progress-bar] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-progress-bar] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {
-        name: '"mt-progress-bar" wrong "update:value" event usage should be replaced with "update:mode-value" [disableFix]',
+        name: '"mt-progress-bar" wrong "update:value" event usage should be replaced with "update:model-value" [disableFix]',
         filename: 'test.html.twig',
         options: ['disableFix'],
         code: `
@@ -227,7 +227,7 @@ const mtProgressBarInvalidTests = [
                 <mt-progress-bar @update:value="updateValue" :max-value="100" />
             </template>`,
         errors: [{
-            message: '[mt-progress-bar] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-progress-bar] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {

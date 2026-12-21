@@ -289,6 +289,7 @@
       "columnSales": "Sales",
       "columnDownloadsTooltip": "Digital products need at least one file unless \"File not required or provided externally\" is enabled.",
       "contextMenuShowVariants": "Show variants",
+      "contextMenuOpenInStorefront": "Open in Storefront",
       "variantIndicatorTooltip": "This product has variants.",
       "variantGridEmptyStateSubline": "No variants found",
       "multipleVariantsDeleteModalText": "Are you sure you want to delete {amount} variants?",

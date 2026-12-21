@@ -3,16 +3,24 @@
 namespace Shopware\Tests\Unit\Storefront\Mcp\Tool;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDO\Exception as PdoException;
+use Doctrine\DBAL\Exception\ConnectionException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolAttributeReader;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Storefront\Mcp\Tool\ThemeConfigTool;
+use Shopware\Storefront\Theme\Exception\ThemeCompileException;
 use Shopware\Storefront\Theme\ThemeService;
 
 /**
@@ -52,6 +60,7 @@ class ThemeConfigToolTest extends TestCase
             $themeService,
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId]),
+            $this->errorMapper(),
         );
 
         $output = $tool($salesChannelId, 'get');
@@ -76,6 +85,7 @@ class ThemeConfigToolTest extends TestCase
             $themeService,
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId]),
+            $this->errorMapper(),
         );
 
         $config = json_encode(['sw-color-brand-primary' => ['value' => '#0000ff']], \JSON_THROW_ON_ERROR);
@@ -104,6 +114,7 @@ class ThemeConfigToolTest extends TestCase
             $themeService,
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId]),
+            $this->errorMapper(),
         );
 
         $config = json_encode($configValues, \JSON_THROW_ON_ERROR);
@@ -133,6 +144,7 @@ class ThemeConfigToolTest extends TestCase
             $themeService,
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId]),
+            $this->errorMapper(),
         );
 
         $output = $tool('Storefront', 'get');
@@ -157,6 +169,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection(false, [], ['Storefront'], $lookupParams),
+            $this->errorMapper(),
         );
 
         $output = $tool('not-a-uuid', 'get');
@@ -176,6 +189,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection(false, [], ['Storefront', 'Headless']),
+            $this->errorMapper(),
         );
 
         $output = $tool('Storfront', 'get');
@@ -198,6 +212,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection(false, [$firstId, $secondId]),
+            $this->errorMapper(),
         );
 
         $output = $tool('Storefront', 'get');
@@ -227,6 +242,7 @@ class ThemeConfigToolTest extends TestCase
             $themeService,
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId], [], $lookupParams),
+            $this->errorMapper(),
         );
 
         $output = $tool(strtoupper($salesChannelId), 'get');
@@ -247,6 +263,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection(false, [], ['Storefront']),
+            $this->errorMapper(),
         );
 
         $output = $tool(Uuid::randomHex(), 'get');
@@ -275,6 +292,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $connection,
+            $this->errorMapper(),
         );
 
         $this->expectExceptionObject($failure);
@@ -302,6 +320,7 @@ class ThemeConfigToolTest extends TestCase
             $themeService,
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId], [], $lookupParams),
+            $this->errorMapper(),
         );
 
         $output = $tool($uuidShapedName, 'get');
@@ -323,6 +342,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection(false),
+            $this->errorMapper(),
         );
 
         $output = $tool('Storefront', 'get');
@@ -342,6 +362,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection(false, [], $names),
+            $this->errorMapper(),
         );
 
         $output = $tool('Unknown', 'get');
@@ -363,6 +384,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection(false, [$salesChannelId]),
+            $this->errorMapper(),
         );
 
         $output = $tool($salesChannelId, 'get');
@@ -384,6 +406,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId], [], $lookupParams),
+            $this->errorMapper(),
         );
 
         $output = $tool('  Storefront  ', 'get');
@@ -398,6 +421,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             static::createStub(McpContextProvider::class),
             static::createStub(Connection::class),
+            $this->errorMapper(),
         );
 
         $output = $tool(Uuid::randomHex(), 'delete');
@@ -413,7 +437,7 @@ class ThemeConfigToolTest extends TestCase
 
         $themeService = static::createStub(ThemeService::class);
         $themeService->method('getPlainThemeConfiguration')
-            ->willThrowException(new \RuntimeException('Theme config broken'));
+            ->willThrowException(new ThemeCompileException('Storefront', 'Theme config broken'));
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($this->createAdminContext(['theme:read']));
@@ -422,6 +446,7 @@ class ThemeConfigToolTest extends TestCase
             $themeService,
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId]),
+            $this->errorMapper(),
         );
 
         $output = $tool($salesChannelId, 'get');
@@ -442,6 +467,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId]),
+            $this->errorMapper(),
         );
 
         $output = $tool($salesChannelId, 'update', '{}', false);
@@ -457,7 +483,7 @@ class ThemeConfigToolTest extends TestCase
 
         $themeService = static::createStub(ThemeService::class);
         $themeService->method('updateTheme')
-            ->willThrowException(new \RuntimeException('Compilation failed'));
+            ->willThrowException(new ThemeCompileException('Storefront', 'Compilation failed'));
 
         $contextProvider = static::createStub(McpContextProvider::class);
         $contextProvider->method('getContext')->willReturn($this->createAdminContext(['theme:read', 'theme:update']));
@@ -466,6 +492,7 @@ class ThemeConfigToolTest extends TestCase
             $themeService,
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId]),
+            $this->errorMapper(),
         );
 
         $config = json_encode(['sw-color-brand-primary' => ['value' => '#ff0000']], \JSON_THROW_ON_ERROR);
@@ -473,6 +500,40 @@ class ThemeConfigToolTest extends TestCase
 
         static::assertTrue($output->isError());
         static::assertStringContainsString('Compilation failed', $output->error->message);
+    }
+
+    public function testADatabaseFailureOfTheUpdateIsCodedWithoutItsSqlMessage(): void
+    {
+        $themeId = Uuid::randomHex();
+        $salesChannelId = Uuid::randomHex();
+
+        $themeService = static::createStub(ThemeService::class);
+        $themeService->method('updateTheme')
+            ->willThrowException(new ConnectionException(new PdoException('SQLSTATE[HY000] [2002] Connection refused to db.internal:3306', 'HY000', 2002), null));
+
+        $contextProvider = static::createStub(McpContextProvider::class);
+        $contextProvider->method('getContext')->willReturn($this->createAdminContext(['theme:read', 'theme:update']));
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(static::anything(), static::callback(
+            static fn (array $context): bool => $context['name'] === 'shopware-theme-config' && $context['exception'] instanceof ConnectionException,
+        ));
+
+        $tool = new ThemeConfigTool(
+            $themeService,
+            $contextProvider,
+            $this->createConnection($themeId, [$salesChannelId]),
+            new McpToolErrorMapper($logger, static::createStub(DefinitionInstanceRegistry::class)),
+        );
+
+        $config = json_encode(['sw-color-brand-primary' => ['value' => '#ff0000']], \JSON_THROW_ON_ERROR);
+        $output = $tool($salesChannelId, 'update', $config, false);
+
+        static::assertNotNull($output->error);
+        static::assertSame(McpToolError::INTERNAL_ERROR, $output->error->code);
+        static::assertStringStartsWith('Theme update failed: ', $output->error->message);
+        static::assertStringNotContainsString('SQLSTATE', $output->error->message);
+        static::assertStringNotContainsString('db.internal', $output->error->message);
     }
 
     public function testMalformedConfigJsonReturnsError(): void
@@ -487,6 +548,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             $this->createConnection($themeId, [$salesChannelId]),
+            $this->errorMapper(),
         );
 
         $output = $tool($salesChannelId, 'update', 'not-json', false);
@@ -502,6 +564,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             static::createStub(McpContextProvider::class),
             static::createStub(Connection::class),
+            $this->errorMapper(),
         );
 
         $output = $tool('');
@@ -519,6 +582,7 @@ class ThemeConfigToolTest extends TestCase
             static::createStub(ThemeService::class),
             $contextProvider,
             static::createStub(Connection::class),
+            $this->errorMapper(),
         );
 
         $output = $tool(Uuid::randomHex(), 'get');
@@ -559,6 +623,11 @@ class ThemeConfigToolTest extends TestCase
         );
 
         return $connection;
+    }
+
+    private function errorMapper(): McpToolErrorMapper
+    {
+        return new McpToolErrorMapper(new NullLogger(), static::createStub(DefinitionInstanceRegistry::class));
     }
 
     /**

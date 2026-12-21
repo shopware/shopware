@@ -33,6 +33,11 @@ class SessionContextTokenAccessor
      */
     public const ATTRIBUTE_TOKEN_FROM_SESSION = 'sw-context-token-from-session';
 
+    /**
+     * Holds a freshly minted context token on the request that created it, so context resolution can skip guaranteed-empty DB lookups.
+     */
+    public const ATTRIBUTE_NEW_CONTEXT_TOKEN = 'sw-new-context-token';
+
     public const SESSION_ID_KEY = 'sessionId';
 
     private const BINDING_CONFIG_KEY = 'core.systemWideLoginRegistration.isCustomerBoundToSalesChannel';
@@ -74,9 +79,11 @@ class SessionContextTokenAccessor
         // without a sales channel there is no token to keep, one is minted per request
         $token = $salesChannelId === null ? null : $this->readToken($session, $salesChannelId);
 
+        $isNewToken = false;
         if ($token === null) {
             $token = Random::getAlphanumericString(32);
             $this->writeToken($session, $salesChannelId, $token);
+            $isNewToken = true;
         }
 
         // under binding the plain key may still hold another channel's token
@@ -86,6 +93,10 @@ class SessionContextTokenAccessor
 
         if ($currentRequest !== null && $currentRequest !== $mainRequest) {
             $currentRequest->headers->set(PlatformRequest::HEADER_CONTEXT_TOKEN, $token);
+        }
+
+        if ($isNewToken) {
+            ($currentRequest ?? $mainRequest)->attributes->set(self::ATTRIBUTE_NEW_CONTEXT_TOKEN, $token);
         }
     }
 

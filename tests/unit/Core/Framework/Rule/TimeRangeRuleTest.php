@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\RuleScope;
 use Shopware\Core\Framework\Rule\TimeRangeRule;
+use Shopware\Core\Test\Assert\Serialization;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -165,5 +166,25 @@ class TimeRangeRuleTest extends TestCase
         $match = $rule->match($ruleScope);
 
         static::assertTrue($match);
+    }
+
+    public function testStoredPayloadMatchesInItsTimezone(): void
+    {
+        $payload = "O:42:\"Shopware\\Core\\Framework\\Rule\\TimeRangeRule\":6:{s:13:\"\0*\0extensions\";a:0:{}s:8:\"\0*\0_name\";s:9:\"timeRange\";s:11:\"\0*\0fromTime\";s:5:\"08:00\";s:9:\"\0*\0toTime\";s:5:\"12:00\";s:11:\"\0*\0timezone\";s:13:\"Europe/Berlin\";s:62:\"\0Shopware\\Core\\Framework\\Rule\\TimeRangeRule\0validationTurnover\";b:0;}";
+        $rule = Serialization::assertUnserializedInstanceOf(TimeRangeRule::class, $payload);
+
+        $ruleScope = static::createStub(RuleScope::class);
+        $ruleScope->method('getCurrentTime')->willReturn(new \DateTimeImmutable('2024-01-01 07:30:00', new \DateTimeZone('UTC')));
+
+        static::assertTrue($rule->match($ruleScope));
+    }
+
+    public function testConfigDescribesExactlyTheValidatedFields(): void
+    {
+        $rule = new TimeRangeRule();
+        $config = $rule->getConfig()->getData();
+
+        static::assertNull($config['operatorSet']);
+        static::assertEqualsCanonicalizing(array_keys($rule->getConstraints()), array_keys($config['fields']));
     }
 }

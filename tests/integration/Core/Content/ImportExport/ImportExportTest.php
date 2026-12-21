@@ -1151,6 +1151,10 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         } finally {
             $nestingLevel = $connection->getTransactionNestingLevel();
 
+            while ($connection->isTransactionActive()) {
+                $connection->rollBack();
+            }
+
             $connection->executeStatement('DELETE FROM `import_export_log`');
             $connection->executeStatement('DELETE FROM `import_export_file`');
             $connection->executeStatement(

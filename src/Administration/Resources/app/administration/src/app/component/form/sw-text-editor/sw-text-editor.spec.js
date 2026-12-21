@@ -7,7 +7,7 @@
 import { mount } from '@vue/test-utils';
 import { MtSearch } from '@shopware-ag/meteor-component-library';
 
-async function createWrapper(allowInlineDataMapping = true) {
+async function createWrapper(allowInlineDataMapping = true, additionalStubs = {}) {
     // set body for app
     document.body.innerHTML = '<div id="app"></div>';
 
@@ -48,6 +48,7 @@ async function createWrapper(allowInlineDataMapping = true) {
                 'sw-inheritance-switch': true,
                 'sw-ai-copilot-badge': true,
                 'sw-help-text': true,
+                ...additionalStubs,
             },
             provide: {
                 validationService: {},
@@ -364,6 +365,37 @@ describe('src/app/component/form/sw-text-editor', () => {
         await flushPromises();
 
         expect(contentEditor.element.innerHTML).toBe('<p id="text-editor-content">some random {{ category.type }}</p>');
+    });
+
+    it('should insert a table with typed dimensions at the previous editor selection', async () => {
+        wrapper = await createWrapper(true, {
+            'sw-text-editor-toolbar-table-button': await wrapTestComponent('sw-text-editor-toolbar-table-button'),
+        });
+        await flushPromises();
+
+        const contentEditor = wrapper.find('.sw-text-editor__content-editor');
+
+        await addTextToEditor(wrapper, '<p id="text-editor-content">some random text</p>');
+        await addAndCheckSelection(wrapper, document.getElementById('text-editor-content'), 12, 16, 'text');
+
+        await wrapper
+            .find('.sw-text-editor-toolbar-button__type-table .sw-text-editor-toolbar-button__icon')
+            .trigger('click');
+        await flushPromises();
+
+        const numberInputs = wrapper.findAll('.sw-text-editor-toolbar-table-button__grid-input input');
+        await numberInputs[0].setValue('2');
+        await numberInputs[0].trigger('change');
+        await numberInputs[1].setValue('3');
+        await numberInputs[1].trigger('change');
+        // Typing into the number fields moves the document selection out of the editor.
+        document.getSelection().selectAllChildren(numberInputs[1].element.parentElement);
+
+        await wrapper.find('.sw-text-editor-toolbar-table-button__insert button').trigger('click');
+        await flushPromises();
+
+        expect(contentEditor.findAll('table.sw-text-editor-table tbody tr')).toHaveLength(3);
+        expect(wrapper.find('.sw-text-editor-toolbar-table-button__grid-input table').exists()).toBe(false);
     });
 
     it('should show an empty state if the inline mapping search has no results', async () => {
@@ -1030,6 +1062,11 @@ describe('src/app/component/form/sw-text-editor', () => {
         expect(wrapper.vm.getContentValue()).toBe('<span id="anchor">test</span>');
     });
 
+    /**
+     * Undo skipped pasted content in the text editor.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/21776
+     */
     it('should insert pasted content via execCommand so it is part of the native undo history', async () => {
         wrapper = await createWrapper();
 
@@ -1106,6 +1143,11 @@ describe('src/app/component/form/sw-text-editor', () => {
         expect(document.body.querySelector('.sw-text-editor-toolbar')).toBeNull();
     });
 
+    /**
+     * Right-clicking in the text editor cleared the text selection.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/5593
+     */
     it('should allow to right click and copy selected text', async () => {
         wrapper = await createWrapper();
 
@@ -1202,6 +1244,11 @@ describe('src/app/component/form/sw-text-editor', () => {
         expect(wrapper.vm.hasDirectMinorElements()).toBe(false);
     });
 
+    /**
+     * The text toolbar color picker closed immediately when clicked.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/14870
+     */
     it('should preserve selection when clicking inside popover elements', async () => {
         wrapper = await createWrapper();
         await flushPromises();

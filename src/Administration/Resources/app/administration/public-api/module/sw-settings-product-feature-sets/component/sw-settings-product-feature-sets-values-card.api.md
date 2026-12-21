@@ -59,7 +59,7 @@ blocks
     sw_product_feature_set_card_empty_state
       sw_product_feature_set_card_empty_state_button
     sw_product_feature_set_card_empty_state_image  [after v-if] [deprecated tag:v6.8.0]
-    sw_product_feature_set_card_empty_state_label  [after v-if]
+    sw_product_feature_set_card_empty_state_label  [after v-if] [deprecated tag:v6.8.0]
     sw_product_feature_set_card_grid
       sw_settings_product_feature_set_card_grid_column_name
       sw_settings_product_feature_set_card_grid_column_position
@@ -70,6 +70,11 @@ blocks
         sw_product_feature_set_toolbar_add
         sw_product_feature_set_toolbar_delete
         sw_product_feature_set_toolbar_search
+
+position-ids
+  sw-settings-product-feature-sets-values-card  card  host=mt-card  block=sw_product_feature_set_card
+  sw-settings-product-feature-sets-values-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_feature_set_card
+  sw-settings-product-feature-sets-values-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_feature_set_card
 
 refs
   columnPosition  -> sw-data-grid-column-position  block=sw_settings_product_feature_set_card_grid_column_position

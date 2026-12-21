@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\Api\Controller;
 
 use League\OAuth2\Server\AuthorizationServer;
+use League\OAuth2\Server\Entities\ScopeEntityInterface;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -19,6 +20,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Authentication\McpOAuthMetadata;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\PlatformRequest;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
@@ -80,7 +82,7 @@ class OAuthAuthorizeController extends AbstractController
     public function authorize(Request $request): Response
     {
         try {
-            $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH, (string) $request->getClientIp());
+            $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH, RateLimitKey::getNetworkKey($request->getClientIp()));
         } catch (RateLimitExceededException $exception) {
             throw ApiException::notificationThrottled($exception->getWaitTime(), $exception);
         }
@@ -92,7 +94,7 @@ class OAuthAuthorizeController extends AbstractController
             return $this->createErrorRedirect($request, $exception);
         }
 
-        $this->rateLimiter->reset(RateLimiter::OAUTH, (string) $request->getClientIp());
+        $this->rateLimiter->reset(RateLimiter::OAUTH, RateLimitKey::getNetworkKey($request->getClientIp()));
 
         return new RedirectResponse($this->getAdminUrl() . self::ADMIN_CONSENT_ROUTE . '?' . $request->getQueryString());
     }
@@ -117,7 +119,7 @@ class OAuthAuthorizeController extends AbstractController
             ],
             'redirectUri' => $authorizationRequest->getRedirectUri(),
             'scopes' => array_values(array_map(
-                static fn ($scope) => $scope->getIdentifier(),
+                static fn (ScopeEntityInterface $scope): string => $scope->getIdentifier(),
                 $authorizationRequest->getScopes()
             )),
             'resource' => $resource,

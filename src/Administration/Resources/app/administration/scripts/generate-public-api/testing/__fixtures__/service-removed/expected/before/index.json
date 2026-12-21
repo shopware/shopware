@@ -1,0 +1,26 @@
+{
+    "components": {},
+    "services": {
+        "exampleExportService": {
+            "file": "app/service/example-export.service",
+            "visibility": "public"
+        },
+        "exampleInternalService": {
+            "file": "app/service/example-internal.service",
+            "visibility": "private"
+        },
+        "exampleLegacyService": {
+            "file": "app/service/example-legacy.service",
+            "visibility": "public"
+        }
+    },
+    "stores": {},
+    "globals": {},
+    "mixins": {},
+    "modules": {},
+    "positionIdentifiers": {},
+    "dynamicPositionIdentifiers": {},
+    "dataSets": {},
+    "virtualModules": {},
+    "announcements": []
+}

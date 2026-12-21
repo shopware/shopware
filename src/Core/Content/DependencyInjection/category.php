@@ -27,8 +27,10 @@ use Shopware\Core\Content\Category\Tree\CategoryTreePathResolver;
 use Shopware\Core\Content\Category\Validation\EntryPointValidator;
 use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoader;
 use Shopware\Core\Content\Cms\Service\EntityCmsSlotConfigInheritanceBuilder;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntityRouteResolver;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
+use Shopware\Core\Framework\DataAbstractionLayer\Cache\EntityCacheKeyGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
@@ -39,6 +41,7 @@ use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
@@ -86,6 +89,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             service(CachedDefaultCategoryLevelLoader::class . '.inner'),
             service(Connection::class),
+            service(EntityCacheKeyGenerator::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -126,6 +130,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CategoryBreadcrumbUpdater::class),
             service('event_dispatcher'),
             service('messenger.default_bus'),
+            service(ProductIndexer::class),
+            service(EntityIndexerRegistry::class),
+            param('shopware.dal.indexing_batch_size'),
         ])
         // Must run before ProductIndexer so ProductCategoryDenormalizer can include parent category paths.
         ->tag('shopware.entity_indexer', ['priority' => 105]);
@@ -133,12 +140,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(CategoryBreadcrumbUpdater::class)
         ->args([
             service(Connection::class),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     $services->set(TreeUpdater::class)
         ->args([
             service(DefinitionInstanceRegistry::class),
             service(Connection::class),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     $services->set(CategoryBreadcrumbBuilder::class)

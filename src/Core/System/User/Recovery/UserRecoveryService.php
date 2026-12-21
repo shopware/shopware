@@ -2,13 +2,15 @@
 
 namespace Shopware\Core\System\User\Recovery;
 
-use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterNameChange;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Routing\TrustedOriginUrlGenerator;
@@ -18,36 +20,38 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterfac
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryCollection;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserEntity;
 use Shopware\Core\System\User\UserException;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Routing\RouterInterface;
 
+/**
+ * @final
+ */
 #[Package('fundamentals@framework')]
+#[BecomesInternal(version: 'v6.8.0')]
 class UserRecoveryService
 {
+    private const TOKEN_LENGTH = 32;
+
     /**
-     * @param EntityRepository<UserRecoveryCollection> $userRecoveryRepo
      * @param EntityRepository<UserCollection> $userRepo
      * @param EntityRepository<SalesChannelCollection> $salesChannelRepository
      *
      * @internal
      */
     public function __construct(
-        private readonly EntityRepository $userRecoveryRepo,
+        private readonly UserRecoveryStorage $storage,
         private readonly EntityRepository $userRepo,
         private readonly RouterInterface $router,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly SalesChannelContextServiceInterface $salesChannelContextService,
         private readonly EntityRepository $salesChannelRepository,
-        private readonly ClockInterface $clock,
     ) {
     }
 
-    public function generateUserRecovery(string $userEmail, Context $context): void
+    public function generateUserRecovery(#[\SensitiveParameter] string $userEmail, Context $context): void
     {
         $userId = $this->getUserIdByEmail($userEmail, $context);
 
@@ -55,32 +59,16 @@ class UserRecoveryService
             return;
         }
 
-        $userIdCriteria = new Criteria();
-        $userIdCriteria->addFilter(new EqualsFilter('userId', $userId));
-        $userIdCriteria->addAssociation('user');
+        $token = Random::getAlphanumericString(self::TOKEN_LENGTH);
 
-        $existingRecoveryId = $this->userRecoveryRepo->searchIds($userIdCriteria, $context)->firstId();
-        if ($existingRecoveryId !== null) {
-            $this->userRecoveryRepo->delete([['id' => $existingRecoveryId]], $context);
-        }
+        $recovery = $this->storage->issueToken($userId, $token);
 
-        $recoveryData = [
-            'userId' => $userId,
-            'hash' => Random::getAlphanumericString(32),
-        ];
-
-        $this->userRecoveryRepo->create([$recoveryData], $context);
-
-        $recovery = $this->getUserRecovery($userIdCriteria, $context);
-
-        if (!$recovery) {
+        if ($recovery === null) {
             return;
         }
 
-        $hash = $recovery->getHash();
-
         try {
-            $url = TrustedOriginUrlGenerator::generateAdministrationUrl($this->router);
+            $recoveryUrl = TrustedOriginUrlGenerator::generateAdministrationUrl($this->router, 'login/user-recovery/' . $token);
         } catch (RoutingException $e) {
             if ($e->getErrorCode() !== RoutingException::INVALID_APP_URL) {
                 throw $e;
@@ -88,8 +76,6 @@ class UserRecoveryService
 
             throw UserException::invalidAppUrl((string) $e->getParameter('appUrl'));
         }
-
-        $recoveryUrl = $url . '#/login/user-recovery/' . $hash;
 
         $salesChannel = $this->getSalesChannel($context);
 
@@ -111,56 +97,57 @@ class UserRecoveryService
         );
     }
 
-    public function checkHash(string $hash, Context $context): bool
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, use checkToken() instead
+     */
+    public function checkHash(#[\SensitiveParameter] string $hash, Context $context): bool
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(
-            new EqualsFilter('hash', $hash)
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'checkToken()')
         );
 
-        $recovery = $this->getUserRecovery($criteria, $context);
-
-        $validDateTime = $this->clock->now()->sub(new \DateInterval('PT2H'));
-
-        return $recovery && $validDateTime < $recovery->getCreatedAt();
+        return $this->checkToken($hash, $context);
     }
 
-    public function updatePassword(string $hash, #[\SensitiveParameter] string $password, Context $context): bool
+    public function checkToken(#[\SensitiveParameter] string $token, Context $context): bool
     {
-        if (!$this->checkHash($hash, $context)) {
-            return false;
+        return $this->storage->findRecovery($token) !== null;
+    }
+
+    #[ParameterNameChange(version: 'v6.8.0', parameterName: 'hash', newName: 'token')]
+    public function updatePassword(#[\SensitiveParameter] string $hash, #[\SensitiveParameter] string $password, Context $context): bool
+    {
+        return $this->storage->claim($hash, function (string $userId) use ($password, $context): void {
+            $this->userRepo->update([['id' => $userId, 'password' => $password]], $context);
+        });
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed, use getRecoveryByToken() instead, which returns the recovery without loading the user entity
+     */
+    public function getUserByHash(#[\SensitiveParameter] string $hash, Context $context): ?UserEntity
+    {
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0', 'getRecoveryByToken()')
+        );
+
+        $recovery = $this->storage->findRecovery($hash);
+
+        if ($recovery === null) {
+            return null;
         }
 
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $hash));
-
-        $recovery = $this->getUserRecovery($criteria, $context);
-        \assert($recovery instanceof UserRecoveryEntity); // It can't be null as we checked the hash before
-
-        $updateData = [
-            'id' => $recovery->getUserId(),
-            'password' => $password,
-        ];
-
-        $this->userRepo->update([$updateData], $context);
-
-        $this->deleteRecoveryForUser($recovery, $context);
-
-        return true;
+        return $this->userRepo->search(new Criteria([$recovery->getUserId()]), $context)->getEntities()->first();
     }
 
-    public function getUserByHash(string $hash, Context $context): ?UserEntity
+    public function getRecoveryByToken(#[\SensitiveParameter] string $token): ?UserRecoveryStruct
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $hash));
-        $criteria->addAssociation('user');
-
-        $user = $this->getUserRecovery($criteria, $context);
-
-        return $user?->getUser();
+        return $this->storage->findRecovery($token);
     }
 
-    private function getUserIdByEmail(string $userEmail, Context $context): ?string
+    private function getUserIdByEmail(#[\SensitiveParameter] string $userEmail, Context $context): ?string
     {
         $criteria = new Criteria();
 
@@ -169,20 +156,6 @@ class UserRecoveryService
         );
 
         return $this->userRepo->searchIds($criteria, $context)->firstId();
-    }
-
-    private function getUserRecovery(Criteria $criteria, Context $context): ?UserRecoveryEntity
-    {
-        return $this->userRecoveryRepo->search($criteria, $context)->getEntities()->first();
-    }
-
-    private function deleteRecoveryForUser(UserRecoveryEntity $userRecoveryEntity, Context $context): void
-    {
-        $recoveryData = [
-            'id' => $userRecoveryEntity->getId(),
-        ];
-
-        $this->userRecoveryRepo->delete([$recoveryData], $context);
     }
 
     /**

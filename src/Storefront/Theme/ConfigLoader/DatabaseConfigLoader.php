@@ -94,7 +94,7 @@ class DatabaseConfigLoader extends AbstractConfigLoader
         $baseThemeConfig = [];
 
         if ($withBase) {
-            $baseTheme = $themes->filter(fn (ThemeEntity $themeEntry) => $themeEntry->getTechnicalName() === $this->baseTheme)->first();
+            $baseTheme = $themes->filter(fn (ThemeEntity $themeEntry): bool => $themeEntry->getTechnicalName() === $this->baseTheme)->first();
             \assert($baseTheme !== null);
 
             $baseThemeConfig = $this->mergeStaticConfig($baseTheme);
@@ -119,11 +119,16 @@ class DatabaseConfigLoader extends AbstractConfigLoader
      *
      * @return array<string, ThemeEntity>
      */
-    private function getParentThemeIds(ThemeCollection $themes, ThemeEntity $mainTheme, array $parentThemes = []): array
+    private function getParentThemeIds(ThemeCollection $themes, ThemeEntity $theme, array $parentThemes = [], bool $isAncestor = false): array
     {
         // add configured parent themes
-        foreach ($this->getConfigInheritance($mainTheme) as $parentThemeName) {
-            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getTechnicalName() === str_replace('@', '', $parentThemeName))->first();
+        foreach ($this->getConfigInheritance($theme) as $parentThemeName) {
+            // The base theme is merged first anyway, from an ancestor's list it would be merged again over the themes listed before.
+            if ($isAncestor && $parentThemeName === '@' . $this->baseTheme) {
+                continue;
+            }
+
+            $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getTechnicalName() === str_replace('@', '', $parentThemeName))->first();
 
             if (!$parentTheme instanceof ThemeEntity) {
                 continue;
@@ -133,18 +138,15 @@ class DatabaseConfigLoader extends AbstractConfigLoader
                 continue;
             }
 
-            $parentThemes[$parentTheme->getId()] = $parentTheme;
-            if ($parentTheme->getParentThemeId()) {
-                $parentThemes = $this->getParentThemeIds($themes, $mainTheme, $parentThemes);
-            }
+            $parentThemes = $this->addParentThemeAfterItsAncestors($themes, $parentTheme, $parentThemes);
         }
 
-        if ($mainTheme->getParentThemeId() === null) {
+        if ($theme->getParentThemeId() === null) {
             return $parentThemes;
         }
 
         // add database defined parent theme
-        $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry) => $themeEntry->getId() === $mainTheme->getParentThemeId())->first();
+        $parentTheme = $themes->filter(static fn (ThemeEntity $themeEntry): bool => $themeEntry->getId() === $theme->getParentThemeId())->first();
 
         if (!$parentTheme instanceof ThemeEntity) {
             return $parentThemes;
@@ -154,10 +156,29 @@ class DatabaseConfigLoader extends AbstractConfigLoader
             return $parentThemes;
         }
 
+        return $this->addParentThemeAfterItsAncestors($themes, $parentTheme, $parentThemes);
+    }
+
+    /**
+     * The themes are merged in list order, so every theme has to come after its own ancestors to override them.
+     *
+     * @param array<string, ThemeEntity> $parentThemes
+     *
+     * @return array<string, ThemeEntity>
+     */
+    private function addParentThemeAfterItsAncestors(ThemeCollection $themes, ThemeEntity $parentTheme, array $parentThemes): array
+    {
+        // Listed before its ancestors are collected, so a cycle in the parent chain ends here.
         $parentThemes[$parentTheme->getId()] = $parentTheme;
-        if ($parentTheme->getParentThemeId()) {
-            $parentThemes = $this->getParentThemeIds($themes, $mainTheme, $parentThemes);
+
+        if ($parentTheme->getParentThemeId() === null) {
+            return $parentThemes;
         }
+
+        $parentThemes = $this->getParentThemeIds($themes, $parentTheme, $parentThemes, true);
+
+        unset($parentThemes[$parentTheme->getId()]);
+        $parentThemes[$parentTheme->getId()] = $parentTheme;
 
         return $parentThemes;
     }

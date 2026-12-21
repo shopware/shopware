@@ -221,7 +221,7 @@ class CmsSlotsDataResolver
             }
         }
 
-        $directReads = array_map(static fn (array $directRead) => array_merge(...$directRead), $directReads);
+        $directReads = array_map(static fn (array $directRead): array => array_merge(...$directRead), $directReads);
 
         return [
             array_filter($directReads),
@@ -356,7 +356,7 @@ class CmsSlotsDataResolver
 
                 $ids = $criteria->getIds();
                 $searchResult = $entities[$definition];
-                $filtered = $searchResult->getEntities()->filter(static fn (Entity $entity) => \in_array($entity->getUniqueIdentifier(), $ids, true));
+                $filtered = $searchResult->getEntities()->filter(static fn (Entity $entity): bool => \in_array($entity->getUniqueIdentifier(), $ids, true));
 
                 // ElementDataCollection expects the result wrapper, not the inner collection
                 $result->add($key, new EntitySearchResult(

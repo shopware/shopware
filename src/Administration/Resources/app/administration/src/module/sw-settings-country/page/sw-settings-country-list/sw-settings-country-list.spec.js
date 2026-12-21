@@ -3,7 +3,7 @@
  */
 import { mount } from '@vue/test-utils';
 
-async function createWrapper(privileges = []) {
+async function createWrapper(privileges = [], mocks = {}) {
     return mount(
         await wrapTestComponent('sw-settings-country-list', {
             sync: true,
@@ -19,6 +19,7 @@ async function createWrapper(privileges = []) {
                             limit: 25,
                         },
                     },
+                    ...mocks,
                 },
 
                 provide: {
@@ -215,5 +216,45 @@ describe('module/sw-settings-country/page/sw-settings-country-list', () => {
 
         const deleteSelection = wrapper.find('.sw-settings-country-list-grid');
         expect(deleteSelection.attributes()['show-selection']).toBeTruthy();
+    });
+
+    /**
+     * Page, limit and sorting changes never reached the URL, so a reload reset them.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23475
+     */
+    describe('when the grid changes page or sorting', () => {
+        let router;
+        let grid;
+
+        beforeEach(async () => {
+            router = { push: jest.fn(), replace: jest.fn() };
+            const wrapper = await createWrapper([], { $router: router });
+            await flushPromises();
+
+            grid = wrapper.findComponent('.sw-settings-country-list-grid');
+        });
+
+        /** @regression */
+        it('should write the page and limit into the route', async () => {
+            grid.vm.$emit('page-change', { page: 2, limit: 50 });
+
+            expect(router.push).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    query: expect.objectContaining({ page: 2, limit: 50 }),
+                }),
+            );
+        });
+
+        /** @regression */
+        it('should write the sorting into the route', async () => {
+            grid.vm.$emit('column-sort', { dataIndex: 'position', naturalSorting: false });
+
+            expect(router.push).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    query: expect.objectContaining({ sortBy: 'position', sortDirection: 'ASC' }),
+                }),
+            );
+        });
     });
 });

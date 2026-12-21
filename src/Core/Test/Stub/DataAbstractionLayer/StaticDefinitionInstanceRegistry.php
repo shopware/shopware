@@ -22,6 +22,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\ManyToManyAssoc
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\ManyToOneAssociationFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\OneToManyAssociationFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\OneToOneAssociationFieldSerializer;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\PriceFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\StringFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\UpdatedAtFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
@@ -46,12 +47,14 @@ class StaticDefinitionInstanceRegistry extends DefinitionInstanceRegistry
 
     /**
      * @param array<int|string, class-string<EntityDefinition>|EntityDefinition> $registeredDefinitions
+     * @param array<class-string<FieldAccessorBuilderInterface>, FieldAccessorBuilderInterface> $accessorBuilders fields of other builder classes use the `DefaultFieldAccessorBuilder`
      */
     public function __construct(
         array $registeredDefinitions,
         private readonly ValidatorInterface $validator,
         private readonly EntityWriteGatewayInterface $entityWriteGateway,
-        ContainerInterface $container = new ContainerBuilder()
+        ContainerInterface $container = new ContainerBuilder(),
+        private readonly array $accessorBuilders = [],
     ) {
         parent::__construct($container, [], []);
 
@@ -72,7 +75,7 @@ class StaticDefinitionInstanceRegistry extends DefinitionInstanceRegistry
 
     public function getAccessorBuilder(string $accessorBuilderClass): FieldAccessorBuilderInterface
     {
-        return new DefaultFieldAccessorBuilder();
+        return $this->accessorBuilders[$accessorBuilderClass] ?? new DefaultFieldAccessorBuilder();
     }
 
     private function setUpSerializers(): void
@@ -86,6 +89,7 @@ class StaticDefinitionInstanceRegistry extends DefinitionInstanceRegistry
             FloatFieldSerializer::class => new FloatFieldSerializer($this->validator, $this),
             BoolFieldSerializer::class => new BoolFieldSerializer($this->validator, $this),
             JsonFieldSerializer::class => new JsonFieldSerializer($this->validator, $this),
+            PriceFieldSerializer::class => new PriceFieldSerializer($this->validator, $this),
             ListFieldSerializer::class => new ListFieldSerializer($this->validator, $this),
             CreatedAtFieldSerializer::class => new CreatedAtFieldSerializer($this->validator, $this, new NativeClock()),
             UpdatedAtFieldSerializer::class => new UpdatedAtFieldSerializer($this->validator, $this, new NativeClock()),

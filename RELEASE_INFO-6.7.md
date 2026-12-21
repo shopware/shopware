@@ -1136,6 +1136,12 @@ The method `loadLanguage()` and the computed property `languageCriteria` of the 
 `Shopware.Context.api.language` is already loaded at startup and on every language switch, so the page stops calling `loadLanguage()` on a language switch with v6.8.0.
 Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
 
+### The variants view no longer passes `productStates` to the variants overview
+
+`sw-product-detail-variants` no longer passes the deprecated `productStates` prop to `sw-product-variants-overview`.
+Overrides of `sw-product-variants-overview` that read the prop get its default `['all']`; read the `productType` prop instead, which carries the active tab.
+The prop is removed in 6.8.
+
 ### Product detail page shows all tabs, cards and fields
 
 The advanced mode switch of the product detail page was removed in 6.7.9.0, but an advanced mode setting saved before still hid tabs, cards and fields.

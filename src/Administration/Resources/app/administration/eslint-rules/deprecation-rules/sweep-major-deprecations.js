@@ -57,8 +57,11 @@ const BINDING_DIRECTIVES = new Set([
     'model',
 ]);
 
-/** A Twig or HTML comment of a template, which says nothing to the code. */
-const TEMPLATE_COMMENT = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
+/** A Twig or HTML comment of a template, which says nothing to the code. It ends at the first close marker. */
+const TEMPLATE_COMMENT = /\{#(?:[^#]|#(?!\}))*#\}|<!--(?:[^-]|-(?!->))*-->/g;
+
+/** Template text of only whitespace and comments, which may stand between the links of a `v-if` chain. */
+const BLANK_TEMPLATE_TEXT = new RegExp(`^(?:\\s|${TEMPLATE_COMMENT.source})*$`);
 
 /**
  * The wordings of an element marker that tell the sweep to remove what it names, with the names in group 1:
@@ -193,7 +196,7 @@ function chainAfter(element) {
     const links = [];
 
     for (const sibling of siblings.slice(siblings.indexOf(element) + 1)) {
-        if (sibling.type === 'VText' && sibling.value.replace(TEMPLATE_COMMENT, '').trim() === '') {
+        if (sibling.type === 'VText' && BLANK_TEMPLATE_TEXT.test(sibling.value)) {
             continue;
         }
 
@@ -680,7 +683,8 @@ module.exports = {
             try {
                 const file = source ? path.resolve(path.dirname(context.filename), source) : null;
 
-                templateText = file ? fs.readFileSync(file, 'utf8').replace(TEMPLATE_COMMENT, '') : '';
+                // A space keeps the words on either side of a comment apart
+                templateText = file ? fs.readFileSync(file, 'utf8').replace(TEMPLATE_COMMENT, ' ') : '';
             } catch {
                 templateText = null;
             }

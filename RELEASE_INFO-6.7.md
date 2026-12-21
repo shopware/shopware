@@ -1040,6 +1040,10 @@ When an app deletes the record, they say so and open the module's listing.
 The layout editor is one of these pages: it reloads the layout with all its sections, blocks and elements.
 It follows `cms_page` changes only, so an app that changes a section, block or element reports it as a `cms_page` change with the layout's ID, and needs a privilege on `cms_page` for that.
 While it shows a draft version of a layout, it ignores these changes.
+The promotion detail page is one of these pages.
+Switching its language now also discards removed product sets and code type changes that are not saved yet.
+Unsaved product set removals and code type changes no longer carry over to the next promotion that is opened and saved.
+For plugin developers: after it loads a promotion, `loadEntityData()` of `sw-promotion-v2-detail` now empties `setGroupIdsDelete` of the `swPromotionDetail` store and resets the code clean-ups `cleanUpIndividualCodes` and `cleanUpFixedCode`.
 
 ### User verification before sensitive actions through `userVerificationService`
 

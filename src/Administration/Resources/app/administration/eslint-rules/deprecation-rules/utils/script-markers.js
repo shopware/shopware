@@ -195,6 +195,7 @@ module.exports = {
     enclosingFunction,
     deprecatedVersions,
     commentMarkerVersions,
+    leadingComments,
     leadingMarkerVersions,
     computedOf,
     functionMarkerVersions,

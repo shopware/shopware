@@ -25,6 +25,7 @@ const {
     isFunction,
     enclosingFunction,
     commentMarkerVersions,
+    leadingComments,
     leadingMarkerVersions,
     scriptMarkerAnchors,
 } = require('./utils/script-markers');
@@ -385,8 +386,8 @@ module.exports = {
         }
 
         /**
-         * The marker comments of `version` directly above `anchor`, up to a blank line or the file header. A member
-         * keeps its doc comment, which documents the member rather than the branch.
+         * The marker comments of `version` directly above `anchor` or its export, up to a blank line or the file
+         * header. A member keeps its doc comment, which documents the member rather than the branch.
          */
         function scriptMarkersAbove(anchor) {
             if (DOCUMENTED_NODES.has(anchor.type)) {
@@ -396,7 +397,7 @@ module.exports = {
             const markers = [];
             let start = anchor.range[0];
 
-            for (const comment of sourceCode.getCommentsBefore(anchor).reverse()) {
+            for (const comment of leadingComments(sourceCode, anchor).reverse()) {
                 if (hasBlankLine(text, comment.range[1], start) || isFileComment(comment)) {
                     break;
                 }

@@ -257,6 +257,13 @@ second\`);
             errors: [{ messageId: 'branch' }],
         },
         {
+            name: 'a ternary of an export, with its marker above the export',
+            options,
+            code: `${marker}\nexport const label = this.feature.isActive('v6.8.0.0') ? 'new' : 'old';\n`,
+            output: "export const label = 'new';\n",
+            errors: [{ messageId: 'branch' }],
+        },
+        {
             name: 'a ternary whose kept side needs its parentheses',
             options,
             code: "const pair = !Shopware.Feature.isActive('V6_8_0_0') ? old : (first, second);",

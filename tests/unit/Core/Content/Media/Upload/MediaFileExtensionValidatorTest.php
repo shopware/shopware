@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Content\Media\Upload;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Content\Media\Upload\MediaFileExtensionListProvider;
@@ -46,6 +47,7 @@ class MediaFileExtensionValidatorTest extends TestCase
         $validator->validate('pdf', true, $context);
     }
 
+    #[DoesNotPerformAssertions]
     public function testValidateIsCaseInsensitive(): void
     {
         $mediaFileExtensionListProvider = static::createStub(MediaFileExtensionListProvider::class);
@@ -53,7 +55,6 @@ class MediaFileExtensionValidatorTest extends TestCase
 
         $validator = new MediaFileExtensionValidator($mediaFileExtensionListProvider);
 
-        $this->expectNotToPerformAssertions();
         $validator->validate('jpg', false, Context::createDefaultContext());
     }
 

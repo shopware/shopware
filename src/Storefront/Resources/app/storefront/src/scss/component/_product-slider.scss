@@ -30,6 +30,16 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 .product-slider-container {
     padding-bottom: 1px; // prevents border cut-off from tiny-slider
 
+    &:not(.tns-slider) {
+        display: flex;
+        gap: 30px;
+        overflow: hidden;
+
+        > .product-slider-item {
+            flex: 0 0 min(100%, var(--product-slider-item-min-width, 300px));
+        }
+    }
+
     // tiny-slider renders the slides as `inline-block`, so each product box only gets the height of its own content.
     // As flex items the slides stretch to the tallest one, and the box grows to fill its slide.
     // `flex-grow` instead of the box's `height: 100%` keeps a margin on the box (e.g. in cross-selling) inside the slide.

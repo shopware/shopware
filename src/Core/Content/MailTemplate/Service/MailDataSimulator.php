@@ -597,7 +597,7 @@ class MailDataSimulator
                 return 'max.mustermann@example.com';
 
             case $field instanceof FloatField:
-                return Random::getInteger(100, 1000000) / 100.0;
+                return (float) Random::getInteger(100, 1000000) / 100;
 
             case $field instanceof IdField:
                 return Uuid::randomHex();

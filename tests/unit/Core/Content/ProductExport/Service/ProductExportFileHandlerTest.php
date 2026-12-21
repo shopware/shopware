@@ -6,6 +6,7 @@ use League\Flysystem\DirectoryListing;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use League\Flysystem\StorageAttributes;
 use League\Flysystem\UnableToMoveFile;
 use League\Flysystem\UnableToWriteFile;
@@ -16,6 +17,7 @@ use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
 use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -160,6 +162,69 @@ class ProductExportFileHandlerTest extends TestCase
         }
     }
 
+    public function testAppendAddsTheBatchAfterTheExistingContent(): void
+    {
+        $fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $fileSystem->write('export/feed.xml.partial', '<item>1</item>');
+
+        $handler = new ProductExportFileHandler($fileSystem, 'export', new FrozenClock());
+        $handler->writeProductExportContent('<item>2</item>', 'export/feed.xml.partial', true);
+
+        static::assertSame('<item>1</item><item>2</item>', $fileSystem->read('export/feed.xml.partial'));
+    }
+
+    public function testAppendToAMissingFileCreatesIt(): void
+    {
+        $fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
+
+        $handler = new ProductExportFileHandler($fileSystem, 'export', new FrozenClock());
+        $handler->writeProductExportContent('<item>1</item>', 'export/feed.xml.partial', true);
+
+        static::assertSame('<item>1</item>', $fileSystem->read('export/feed.xml.partial'));
+    }
+
+    public function testAppendDoesNotReadTheExistingFileIntoMemory(): void
+    {
+        $directory = sys_get_temp_dir() . '/' . Uuid::randomHex();
+        $fileSystem = new Filesystem(new LocalFilesystemAdapter($directory));
+        $fileSystem->write('export/feed.xml.partial', str_repeat('x', 32 * 1024 * 1024));
+        $handler = new ProductExportFileHandler($fileSystem, 'export', new FrozenClock());
+
+        try {
+            memory_reset_peak_usage();
+            $memoryBefore = memory_get_usage();
+
+            $handler->writeProductExportContent('<item>last</item>', 'export/feed.xml.partial', true);
+
+            static::assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $memoryBefore);
+            static::assertSame(32 * 1024 * 1024 + 17, $fileSystem->fileSize('export/feed.xml.partial'));
+        } finally {
+            $fileSystem->deleteDirectory('export');
+            rmdir($directory);
+        }
+    }
+
+    public function testFinalizeDoesNotReadThePartialFileIntoMemory(): void
+    {
+        $directory = sys_get_temp_dir() . '/' . Uuid::randomHex();
+        $fileSystem = new Filesystem(new LocalFilesystemAdapter($directory));
+        $fileSystem->write('export/feed.xml.partial', str_repeat('x', 32 * 1024 * 1024));
+        $handler = new ProductExportFileHandler($fileSystem, 'export', new FrozenClock());
+
+        try {
+            memory_reset_peak_usage();
+            $memoryBefore = memory_get_usage();
+
+            $handler->finalizePartialProductExport('export/feed.xml.partial', 'export/feed.xml', '<h>', '</h>');
+
+            static::assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $memoryBefore);
+            static::assertSame(32 * 1024 * 1024 + 7, $fileSystem->fileSize('export/feed.xml'));
+        } finally {
+            $fileSystem->deleteDirectory('export');
+            rmdir($directory);
+        }
+    }
+
     /**
      * @return list<string>
      */
@@ -297,6 +362,9 @@ class FeedWatchingFilesystem implements FilesystemOperator
     public function writeStream(string $location, $contents, array $config = []): void
     {
         $this->inner->writeStream($location, $contents, $config);
+        if ($this->failOn === 'write') {
+            throw UnableToWriteFile::atLocation($location, 'simulated failure');
+        }
         $this->check('writeStream ' . $location);
     }
 

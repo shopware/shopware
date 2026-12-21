@@ -179,6 +179,11 @@ describe('deprecated-test-shape', () => {
                 code: `${MARKER}\nit.deprecated('v6.8.0.0')('renders', async () => {\n    await mount(await wrapTestComponent('sw-old-card'));\n});`,
             },
             {
+                name: 'a deprecated component mounted in a hook that only it.deprecated() tests run',
+                filename: oldCardSpec,
+                code: `describe('sw-old-card', () => {\n    beforeEach(async () => {\n        await mount(await wrapTestComponent('sw-old-card'));\n    });\n\n    ${MARKER}\n    it.deprecated('v6.8.0.0')('renders', () => {});\n});\n\nit('renders nothing', () => {});`,
+            },
+            {
                 name: 'a local fake that only decides a named flag',
                 ...hostTest(
                     "it('renders', () => {\n    mount(component, { global: { provide: { feature: { isActive: (flag) => flag === 'DOCUMENT_GENERATION_REWORK' } } } });\n});",
@@ -300,6 +305,17 @@ describe('deprecated-test-shape', () => {
                 errors: [{ messageId: 'majorTouches', data: { what: '`sw-host.oldTitle`', flag: 'v6.8.0.0' } }],
             },
             {
+                name: 'a deprecated computed read in a hook of plain tests, reported once',
+                ...hostTest("beforeEach(() => {\n    wrapper.vm.oldTitle;\n});\nit('a', () => {});\nit('b', () => {});"),
+                errors: [
+                    {
+                        messageId: 'plainTouches',
+                        data: { what: '`sw-host.oldTitle`', version: 'v6.8.0', flag: 'v6.8.0.0' },
+                        line: 4,
+                    },
+                ],
+            },
+            {
                 name: 'an it.deprecated() test that reads a deprecation without asserting it',
                 ...hostTest("it.deprecated('v6.8.0.0')('reads', () => {\n    wrapper.vm.oldTitle;\n});", MARKER),
                 errors: [{ messageId: 'unasserted', data: { what: '`sw-host.oldTitle`' }, line: 4 }],
@@ -321,6 +337,15 @@ describe('deprecated-test-shape', () => {
                 filename: oldCardSpec,
                 code: "it('renders', async () => {\n    await createWrapper();\n});\nasync function createWrapper() {\n    return mount(await wrapTestComponent('sw-old-card'));\n}",
                 errors: [{ messageId: 'deprecatedSubjectPlain' }],
+            },
+            {
+                name: 'plain tests whose describe mounts the deprecated component in a hook, through a helper of the file',
+                filename: oldCardSpec,
+                code: "describe('sw-old-card', () => {\n    beforeEach(async () => {\n        await createWrapper();\n    });\n\n    it('renders', () => {});\n    it('closes', () => {});\n});\nasync function createWrapper() {\n    return mount(await wrapTestComponent('sw-old-card'));\n}",
+                errors: [
+                    { messageId: 'deprecatedSubjectPlain', line: 6 },
+                    { messageId: 'deprecatedSubjectPlain', line: 7 },
+                ],
             },
             {
                 name: 'a provided feature fake that answers every flag',

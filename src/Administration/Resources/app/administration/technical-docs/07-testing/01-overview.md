@@ -154,7 +154,7 @@ The major deletes every `it.deprecated(<major>)` test by the marker directly abo
 `sw-deprecation-rules/deprecated-test-shape` checks that
 
 - an `it.deprecated(<major>)` test has a marker of that major;
-- a test that still runs after a major neither uses a deprecated member that this major removes from the code its spec tests, nor mounts that code when it is a deprecated component;
+- a test that still runs after a major neither uses a deprecated member that this major removes from the code its spec tests, nor mounts that code when it is a deprecated component, also not in a `beforeEach()` or `beforeAll()` around it;
 - an `it.deprecated(<major>)` test that reads a deprecated member asserts its deprecation with `toHaveTriggered()`, unless the spec allows it with `allowDeprecation()`;
 - no test decides a major flag by hand, with a local `feature` or `$feature` fake, `global.activeFeatureFlags = […]`, a replaced or mocked `Feature.isActive`, `Feature.init()`, or an `if (Feature.isActive('v6.8.0.0'))` in the test.
 

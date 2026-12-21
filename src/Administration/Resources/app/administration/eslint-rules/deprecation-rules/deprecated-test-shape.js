@@ -12,7 +12,7 @@
 
 const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');
 const { unwrap, stringValue, featureCheckOf, majorVersionOf, isAtOrBefore } = require('./utils/flag-conditions');
-const { leadingMarkerVersions } = require('./utils/script-markers');
+const { isFunction, leadingMarkerVersions } = require('./utils/script-markers');
 const { staticName } = require('./utils/script-scopes');
 const { subjectUnitsOf, jestTestOf } = require('./utils/spec-files');
 
@@ -38,6 +38,12 @@ const MOCK_METHODS = new Set([
     'mockImplementationOnce',
     'mockReturnValue',
     'mockReturnValueOnce',
+]);
+
+/** The Jest hooks whose function runs before the tests of their `describe()`, or of the file at its top level. */
+const SETUP_HOOKS = new Set([
+    'beforeEach',
+    'beforeAll',
 ]);
 
 /** The calls that build a component for a mount, with the component name as their first argument. */
@@ -72,6 +78,37 @@ function isDescribeCall(node) {
  */
 function helperFlag(version) {
     return `${version}.0`;
+}
+
+/**
+ * Whether the source of `outer` holds `inner`.
+ */
+function holds(outer, inner) {
+    return inner.range[0] >= outer.range[0] && inner.range[1] <= outer.range[1];
+}
+
+/**
+ * The function of a `beforeEach()` or `beforeAll()` call, `null` for any other call.
+ */
+function setupHookBodyOf(call) {
+    const isHook = call.callee.type === 'Identifier' && SETUP_HOOKS.has(call.callee.name);
+
+    return isHook ? (call.arguments.find(isFunction) ?? null) : null;
+}
+
+/**
+ * Where a hook runs before every test: the function it is registered in, like the callback of its `describe()`, or
+ * the whole file at its top level.
+ */
+function hookScopeOf(sourceCode, call) {
+    return sourceCode.getAncestors(call).findLast(isFunction) ?? sourceCode.ast;
+}
+
+/**
+ * An empty record of what the code in `body`, of a test or a hook, touches, calls, builds and asserts.
+ */
+function recordOf(call, body) {
+    return { call, body, touches: [], callees: new Set(), builds: new Set(), asserts: false };
 }
 
 /**
@@ -335,11 +372,49 @@ module.exports = {
                     unit.guard.version,
                 ]),
         );
-        // The tests around the visited node, innermost last, with what each touches, calls, builds and asserts.
-        const tests = [];
+        // The tests and setup hooks around the visited node, innermost last, each with its record.
+        const open = [];
         const finishedTests = [];
+        const finishedHooks = [];
         const mountersByName = new Map();
+        const reported = new Set();
         let allowsDeprecations = false;
+
+        /**
+         * Reports a problem of `check` at a node only the first time, for a use in a hook that several tests run.
+         */
+        function reportOnce(check, descriptor) {
+            const key = `${check}:${descriptor.node.range.join(':')}`;
+
+            if (!reported.has(key)) {
+                reported.add(key);
+                context.report(descriptor);
+            }
+        }
+
+        /**
+         * A test's record with what the `beforeEach()` and `beforeAll()` hooks around it touch, call and build, since
+         * they run for the test.
+         */
+        function withSetupHooks(current) {
+            const hooks = finishedHooks.filter((hook) => holds(hook.scope, current.call));
+
+            return {
+                ...current,
+                touches: [
+                    ...current.touches,
+                    ...hooks.flatMap((hook) => hook.touches),
+                ],
+                callees: new Set([
+                    ...current.callees,
+                    ...hooks.flatMap((hook) => [...hook.callees]),
+                ]),
+                builds: new Set([
+                    ...current.builds,
+                    ...hooks.flatMap((hook) => [...hook.builds]),
+                ]),
+            };
+        }
 
         /**
          * Reports an `it.deprecated(<major>)` test without a marker of that major directly above it or above a
@@ -368,7 +443,8 @@ module.exports = {
         }
 
         /**
-         * Reports the first use of each deprecated member that a test makes, when the test outlives its removal.
+         * Reports the first use of each deprecated member that a test or its hooks make, when the test outlives its
+         * removal.
          */
         function reportTouches(current) {
             current.touches.forEach(({ node, name, found }) => {
@@ -382,7 +458,7 @@ module.exports = {
                 const what = memberLabel(found, name);
                 const data = { what, version, flag: flag ?? helperFlag(version) };
 
-                context.report({ node, messageId: flag ? 'majorTouches' : 'plainTouches', data });
+                reportOnce('touch', { node, messageId: flag ? 'majorTouches' : 'plainTouches', data });
             });
         }
 
@@ -397,12 +473,12 @@ module.exports = {
             if (isMajorTest && read && !current.asserts && !allowsDeprecations) {
                 const data = { what: memberLabel(read.found, read.name) };
 
-                context.report({ node: read.node, messageId: 'unasserted', data });
+                reportOnce('unasserted', { node: read.node, messageId: 'unasserted', data });
             }
         }
 
         /**
-         * The components a test builds, directly or through the named functions of the file that it calls.
+         * The components a test or its hooks build, directly or through the named functions of the file they call.
          */
         function mountedBy(current) {
             return [
@@ -428,17 +504,16 @@ module.exports = {
         }
 
         /**
-         * The test whose function holds `node`, `null` outside of every test.
+         * The record of the test or setup hook whose function holds `node`, `null` outside of every one.
          */
-        function testAround(node) {
-            const current = tests.at(-1);
-            const { body } = current?.test ?? {};
+        function recordAround(node) {
+            const current = open.at(-1);
 
-            return body && node.range[0] >= body.range[0] && node.range[1] <= body.range[1] ? current : null;
+            return current && holds(current.body, node) ? current : null;
         }
 
         /**
-         * Notes what a call inside a test calls, builds or asserts.
+         * Notes what a call inside a test or a hook calls, builds or asserts.
          */
         function noteCall(current, call) {
             const callee = staticName(call.callee);
@@ -452,7 +527,7 @@ module.exports = {
         }
 
         /**
-         * Notes a deprecated member that a node inside a test touches, once per member.
+         * Notes a deprecated member that a node inside a test or a hook touches, once per member.
          */
         function noteTouch(current, node) {
             const touch = touchOf(members, node);
@@ -545,25 +620,39 @@ module.exports = {
             mountersByName.set(name, built);
         }
 
+        /**
+         * Opens the record of the test or the setup hook that `call` registers, and checks the marker of an
+         * `it.deprecated()` test.
+         */
+        function openRecordOf(call) {
+            const test = jestTestOf(call);
+            const hookBody = test ? null : setupHookBodyOf(call);
+
+            if (test?.kind === 'deprecated') {
+                checkMarker(call, test);
+            }
+
+            if (test) {
+                open.push({ ...recordOf(call, test.body), test });
+            } else if (hookBody) {
+                open.push({ ...recordOf(call, hookBody), scope: hookScopeOf(sourceCode, call) });
+            }
+        }
+
         return {
             'FunctionDeclaration, VariableDeclarator > ArrowFunctionExpression, VariableDeclarator > FunctionExpression':
                 noteMounter,
             CallExpression(call) {
-                const test = jestTestOf(call);
+                openRecordOf(call);
 
-                if (test) {
-                    if (test.kind === 'deprecated') {
-                        checkMarker(call, test);
-                    }
-
-                    tests.push({ call, test, touches: [], callees: new Set(), builds: new Set(), asserts: false });
-                }
-
-                const current = testAround(call);
+                const current = recordAround(call);
 
                 if (current) {
                     noteCall(current, call);
                     noteTouch(current, call);
+                }
+
+                if (current?.test) {
                     checkFlagCheck(call);
                 }
 
@@ -571,18 +660,17 @@ module.exports = {
                 checkFeatureCall(call);
             },
             'CallExpression:exit'(call) {
-                const current = tests.at(-1);
+                const current = open.at(-1);
 
                 if (current?.call !== call) {
                     return;
                 }
 
-                tests.pop();
-                finishedTests.push(current);
-                reportTouches(current);
+                open.pop();
+                (current.test ? finishedTests : finishedHooks).push(current);
             },
             MemberExpression(node) {
-                const current = testAround(node);
+                const current = recordAround(node);
 
                 if (current) {
                     noteTouch(current, node);
@@ -590,9 +678,11 @@ module.exports = {
             },
             Property: checkLocalFeatureMock,
             AssignmentExpression: checkFlagAssignment,
-            // Waits for the whole file, which may call `allowDeprecation()` or declare a mount helper after a test.
+            // Waits for the whole file, which may call `allowDeprecation()`, or declare a hook or a mount helper, after
+            // a test.
             'Program:exit'() {
-                finishedTests.forEach((current) => {
+                finishedTests.map(withSetupHooks).forEach((current) => {
+                    reportTouches(current);
                     reportUnasserted(current);
                     reportMounts(current);
                 });

@@ -72,7 +72,8 @@ function sourceName(unit) {
 /**
  * The units of the deprecation index that a spec tests. Of the units whose source sits in its home directory, these
  * are the ones whose file the spec is named after, like `document.api.service.js` for
- * `document.api.service.spec.js`, and otherwise the ones whose source is an `index` file, like a component's.
+ * `document.api.service.spec.js`, and otherwise the components whose source is an `index` file. A global of an
+ * `index` file, like `Shopware.Store` of `src/app/store/index.ts`, is no subject of the other specs there.
  */
 function subjectUnitsOf(index, file) {
     const home = specHomeDirectory(file);
@@ -82,7 +83,7 @@ function subjectUnitsOf(index, file) {
     );
     const named = units.filter((unit) => stem === sourceName(unit) || stem.startsWith(`${sourceName(unit)}.`));
 
-    return named.length > 0 ? named : units.filter((unit) => sourceName(unit) === 'index');
+    return named.length > 0 ? named : units.filter((unit) => unit.kind === 'component' && sourceName(unit) === 'index');
 }
 
 /**

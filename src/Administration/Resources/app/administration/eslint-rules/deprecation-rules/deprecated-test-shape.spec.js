@@ -42,6 +42,13 @@ const FILES = {
         'methods',
         '  toggle(): any  [deprecated tag:v6.8.0]',
     ]),
+    'public-api/core/shopware-store.api.md': report([
+        'global Shopware.Store  public  js  instance',
+        '  source src/app/store/index.js',
+        '',
+        'methods',
+        '  get(): any  [deprecated tag:v6.8.0]',
+    ]),
     'src/app/sw-host/index.js': `
 export default {
     computed: {
@@ -62,6 +69,13 @@ export default {
 };
 `,
     'src/app/sw-old-card/index.js': "export default { template: '<div />', deprecated: '6.8' };",
+    'src/app/store/index.js': `
+export default {
+    get() {
+        Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'Shopware.Store.get() is deprecated.');
+    },
+};
+`,
     'src/core/order.service.js': `
 export default class OrderService {
     toggle() {
@@ -133,6 +147,11 @@ describe('deprecated-test-shape', () => {
                 code: `${MARKER}\ndescribe('legacy', () => {\n    it.deprecated('v6.8.0.0')('works', () => {});\n});`,
             },
             {
+                name: 'a marker in the file header',
+                filename: hostSpec,
+                code: `/**\n * @sw-package framework\n *\n * @deprecated tag:v6.8.0 - The spec will be removed with the legacy mode.\n */\n\nimport { deprecations } from 'test/_helper_/deprecations';\n\ndescribe('legacy', () => {\n    it.deprecated('v6.8.0.0')('works', () => {});\n});`,
+            },
+            {
                 name: 'an it.deprecated() test with a table',
                 ...hostTest("it.deprecated('v6.8.0.0').each([1])('works for %s', () => {});", MARKER),
             },
@@ -184,6 +203,11 @@ describe('deprecated-test-shape', () => {
                 code: `describe('sw-old-card', () => {\n    beforeEach(async () => {\n        await mount(await wrapTestComponent('sw-old-card'));\n    });\n\n    ${MARKER}\n    it.deprecated('v6.8.0.0')('renders', () => {});\n});\n\nit('renders nothing', () => {});`,
             },
             {
+                name: 'a global of an index file in the directory of a spec that is not named after it',
+                filename: path.join(root, 'src/app/store/tabs.store.spec.js'),
+                code: "it('gets the store', () => {\n    Shopware.Store.get('tabs');\n});",
+            },
+            {
                 name: 'a local fake that only decides a named flag',
                 ...hostTest(
                     "it('renders', () => {\n    mount(component, { global: { provide: { feature: { isActive: (flag) => flag === 'DOCUMENT_GENERATION_REWORK' } } } });\n});",
@@ -196,6 +220,12 @@ describe('deprecated-test-shape', () => {
             {
                 name: 'a spy on the flag check that keeps its result',
                 ...hostTest("it('checks', () => {\n    const spy = jest.spyOn(Shopware.Feature, 'isActive');\n});"),
+            },
+            {
+                name: 'a spy on the flag check that only decides a named flag',
+                ...hostTest(
+                    "it('checks', () => {\n    jest.spyOn(Shopware.Feature, 'isActive').mockImplementation((flag) => flag === 'DOCUMENT_GENERATION_REWORK');\n});",
+                ),
             },
             {
                 name: 'a check of a named flag in a test',
@@ -302,7 +332,22 @@ describe('deprecated-test-shape', () => {
             {
                 name: 'a test with the major flag active that reads a deprecated computed',
                 ...hostTest("it.activeFeatureFlags(['v6.8.0.0'])('reads', () => {\n    wrapper.vm.oldTitle;\n});"),
-                errors: [{ messageId: 'majorTouches', data: { what: '`sw-host.oldTitle`', flag: 'v6.8.0.0' } }],
+                errors: [
+                    {
+                        messageId: 'majorTouches',
+                        data: { activeFlag: 'v6.8.0.0', what: '`sw-host.oldTitle`', version: 'v6.8.0', flag: 'v6.8.0.0' },
+                    },
+                ],
+            },
+            {
+                name: 'a test with a later major flag active that reads a deprecated computed',
+                ...hostTest("it.activeFeatureFlags(['v6.9.0.0'])('reads', () => {\n    wrapper.vm.oldTitle;\n});"),
+                errors: [
+                    {
+                        messageId: 'majorTouches',
+                        data: { activeFlag: 'v6.9.0.0', what: '`sw-host.oldTitle`', version: 'v6.8.0', flag: 'v6.8.0.0' },
+                    },
+                ],
             },
             {
                 name: 'a deprecated computed read in a hook of plain tests, reported once',
@@ -318,6 +363,14 @@ describe('deprecated-test-shape', () => {
             {
                 name: 'an it.deprecated() test that reads a deprecation without asserting it',
                 ...hostTest("it.deprecated('v6.8.0.0')('reads', () => {\n    wrapper.vm.oldTitle;\n});", MARKER),
+                errors: [{ messageId: 'unasserted', data: { what: '`sw-host.oldTitle`' }, line: 4 }],
+            },
+            {
+                name: 'an it.deprecated() test that only asserts the deprecation did not trigger',
+                ...hostTest(
+                    "it.deprecated('v6.8.0.0')('reads', () => {\n    wrapper.vm.oldTitle;\n    expect(deprecations).not.toHaveTriggered('sw-host.oldTitle');\n});",
+                    MARKER,
+                ),
                 errors: [{ messageId: 'unasserted', data: { what: '`sw-host.oldTitle`' }, line: 4 }],
             },
             {
@@ -367,6 +420,11 @@ describe('deprecated-test-shape', () => {
                 errors: [{ messageId: 'manualFlag', data: { what: '`global.activeFeatureFlags`' } }],
             },
             {
+                name: 'a list of active flags set by hand on window',
+                ...hostTest("beforeEach(() => {\n    window.activeFeatureFlags = ['v6.8.0.0'];\n});"),
+                errors: [{ messageId: 'manualFlag', data: { what: '`window.activeFeatureFlags`' } }],
+            },
+            {
                 name: 'a replaced flag check',
                 ...hostTest('beforeEach(() => {\n    Shopware.Feature.isActive = () => true;\n});'),
                 errors: [{ messageId: 'manualFlag', data: { what: '`Shopware.Feature.isActive`' } }],
@@ -374,6 +432,13 @@ describe('deprecated-test-shape', () => {
             {
                 name: 'a spy on the flag check with a mocked result',
                 ...hostTest("beforeEach(() => {\n    jest.spyOn(Shopware.Feature, 'isActive').mockReturnValue(true);\n});"),
+                errors: [{ messageId: 'manualFlag', data: { what: '`spyOn(Feature, "isActive")`' } }],
+            },
+            {
+                name: 'a spy on the flag check that answers every flag but a named one',
+                ...hostTest(
+                    "beforeEach(() => {\n    jest.spyOn(Shopware.Feature, 'isActive').mockImplementation((flag) => flag !== 'DOCUMENT_GENERATION_REWORK');\n});",
+                ),
                 errors: [{ messageId: 'manualFlag', data: { what: '`spyOn(Feature, "isActive")`' } }],
             },
             {

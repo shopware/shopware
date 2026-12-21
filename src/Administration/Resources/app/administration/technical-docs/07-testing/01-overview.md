@@ -150,6 +150,7 @@ it.deprecated('v6.8.0.0')('renders the old markup', async () => {
 ```
 
 The major deletes every `it.deprecated(<major>)` test by the marker directly above it, or above a `describe()` around it.
+A marker in the file header, next to `@sw-package`, marks every test of the spec.
 
 `sw-deprecation-rules/deprecated-test-shape` checks that
 
@@ -159,7 +160,8 @@ The major deletes every `it.deprecated(<major>)` test by the marker directly abo
 - no test decides a major flag by hand, with a local `feature` or `$feature` fake, `global.activeFeatureFlags = […]`, a replaced or mocked `Feature.isActive`, `Feature.init()`, or an `if (Feature.isActive('v6.8.0.0'))` in the test.
 
 Named flags like `DOCUMENT_GENERATION_REWORK` are no major flags, so a test may still set them by hand.
-The code a spec tests is the code in its directory that it is named after, like `document.api.service.js` for `document.api.service.spec.js`, or else the `index` file of that directory.
+A fake that answers every flag but a named one, like `(flag) => flag !== 'DOCUMENT_GENERATION_REWORK'`, still turns on the major flags.
+The code a spec tests is the code in its directory that it is named after, like `document.api.service.js` for `document.api.service.spec.js`, or else the component whose `index` file sits in that directory.
 
 ## Deprecations
 

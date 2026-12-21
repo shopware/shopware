@@ -13,11 +13,17 @@
 const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');
 const { unwrap, stringValue, featureCheckOf, majorVersionOf, isAtOrBefore } = require('./utils/flag-conditions');
 const { isFunction, leadingMarkerVersions } = require('./utils/script-markers');
-const { staticName } = require('./utils/script-scopes');
+const { staticName, fileMarkerVersions } = require('./utils/script-scopes');
 const { subjectUnitsOf, jestTestOf } = require('./utils/spec-files');
 
 /** A named feature flag, like `DOCUMENT_GENERATION_REWORK`. A major flag matches it too, so check that first. */
 const NAMED_FLAG = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
+
+/** The operators of a comparison that answers `true` for every flag but the one it names. */
+const NEGATED_COMPARISONS = new Set([
+    '!==',
+    '!=',
+]);
 
 /** The keys under which a mount provides or mocks the feature service. */
 const FEATURE_KEYS = new Set([
@@ -124,10 +130,11 @@ function forEachNode(sourceCode, node, visit) {
 }
 
 /**
- * The flag literals that `node` holds, in strings and in object keys, as `{ majors, named }`.
+ * The flag literals that `node` holds, in strings and in object keys, as `{ majors, named, allBut }`. `allBut` holds
+ * the flags of comparisons like `flag !== 'DOCUMENT_GENERATION_REWORK'`, which answer every other flag with `true`.
  */
 function flagLiteralsIn(sourceCode, node) {
-    const flags = { majors: [], named: [] };
+    const flags = { majors: [], named: [], allBut: [] };
 
     forEachNode(sourceCode, node, (current) => {
         const text = current.type === 'Property' && !current.computed ? (current.key.name ?? null) : stringValue(current);
@@ -137,20 +144,29 @@ function flagLiteralsIn(sourceCode, node) {
         } else if (text !== null && NAMED_FLAG.test(text)) {
             flags.named.push(text);
         }
+
+        if (current.type === 'BinaryExpression' && NEGATED_COMPARISONS.has(current.operator)) {
+            const sides = [
+                current.left,
+                current.right,
+            ].map(stringValue);
+
+            flags.allBut.push(...sides.filter((side) => side !== null && NAMED_FLAG.test(side)));
+        }
     });
 
     return flags;
 }
 
 /**
- * Whether a fake of the feature service, or a list of active flags, decides a major flag: it names one, or, unless
- * it is a list, it names no flag at all and answers the major like any other flag. A fake or a list of named flags
- * only, and an empty list, stay allowed.
+ * Whether a fake of the feature service, or a list of active flags, decides a major flag: it names one, it answers
+ * every flag but a named one with `true`, or, unless it is a list, it names no flag at all and answers the major like
+ * any other flag. A fake or a list that decides only named flags, and an empty list, stay allowed.
  */
 function decidesMajor(sourceCode, node) {
-    const { majors, named } = flagLiteralsIn(sourceCode, node);
+    const { majors, named, allBut } = flagLiteralsIn(sourceCode, node);
 
-    if (majors.length > 0) {
+    if (majors.length > 0 || allBut.length > 0) {
         return true;
     }
 
@@ -336,7 +352,7 @@ module.exports = {
                 "Test the deprecated behaviour in an `it.deprecated('{{flag}}')` test with its marker, and keep this " +
                 'test on what stays.',
             majorTouches:
-                'This test activates {{flag}}, but uses {{what}}, which that major removes. ' +
+                'This test activates {{activeFlag}}, but uses {{what}}, which {{version}} removes. ' +
                 "Test the deprecated behaviour in an `it.deprecated('{{flag}}')` test with its marker, and keep this " +
                 'test on what stays.',
             unasserted:
@@ -350,7 +366,7 @@ module.exports = {
                 '{{what}} sets the major flags by hand, around the flag helpers. ' +
                 'Declare the major flag on the test with `it.activeFeatureFlags([…])` or `it.deprecated(…)` instead.',
             flagCheck:
-                "This test branches on {{flag}} itself. Split it into an `it.activeFeatureFlags(['{{flag}}'])` and an " +
+                "This test checks {{flag}} itself. Split it into an `it.activeFeatureFlags(['{{flag}}'])` and an " +
                 "`it.deprecated('{{flag}}')` test.",
             deprecatedSubjectPlain:
                 'This test mounts `<{{component}}>`, which {{version}} removes, so it breaks there. ' +
@@ -372,6 +388,7 @@ module.exports = {
                     unit.guard.version,
                 ]),
         );
+        const fileMarkers = fileMarkerVersions(sourceCode);
         // The tests and setup hooks around the visited node, innermost last, each with its record.
         const open = [];
         const finishedTests = [];
@@ -417,8 +434,8 @@ module.exports = {
         }
 
         /**
-         * Reports an `it.deprecated(<major>)` test without a marker of that major directly above it or above a
-         * `describe()` around it.
+         * Reports an `it.deprecated(<major>)` test without a marker of that major directly above it, above a
+         * `describe()` around it or in the file header.
          */
         function checkMarker(call, test) {
             const [flag] = test.flags;
@@ -429,9 +446,12 @@ module.exports = {
             }
 
             const versions = [
-                call,
-                ...sourceCode.getAncestors(call).filter(isDescribeCall),
-            ].flatMap((holder) => leadingMarkerVersions(sourceCode, statementOf(holder)));
+                ...fileMarkers,
+                ...[
+                    call,
+                    ...sourceCode.getAncestors(call).filter(isDescribeCall),
+                ].flatMap((holder) => leadingMarkerVersions(sourceCode, statementOf(holder))),
+            ];
 
             if (versions.length === 0) {
                 context.report({ node: call.callee, messageId: 'markerMissing', data: { flag, version } });
@@ -454,11 +474,10 @@ module.exports = {
                     return;
                 }
 
-                const flag = activatingFlag(current.test, version);
-                const what = memberLabel(found, name);
-                const data = { what, version, flag: flag ?? helperFlag(version) };
+                const activeFlag = activatingFlag(current.test, version);
+                const data = { what: memberLabel(found, name), version, flag: helperFlag(version), activeFlag };
 
-                reportOnce('touch', { node, messageId: flag ? 'majorTouches' : 'plainTouches', data });
+                reportOnce('touch', { node, messageId: activeFlag ? 'majorTouches' : 'plainTouches', data });
             });
         }
 

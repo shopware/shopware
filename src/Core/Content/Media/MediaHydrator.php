@@ -47,6 +47,9 @@ class MediaHydrator extends EntityHydrator
         if (\array_key_exists($root . '.config', $row)) {
             $entity->config = $definition->decode('config', self::value($row, $root, 'config'));
         }
+        if (\array_key_exists($root . '.aiOrigin', $row)) {
+            $entity->aiOrigin = $definition->decode('aiOrigin', self::value($row, $root, 'aiOrigin'));
+        }
         if (isset($row[$root . '.path'])) {
             $entity->path = $row[$root . '.path'];
         }

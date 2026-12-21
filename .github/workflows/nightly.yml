@@ -75,8 +75,9 @@ jobs:
   # aggregated from the junit-phpunit-* artifacts those jobs upload on failure
   report-phpunit-failures:
     # the nightly of this branch arrives as a workflow_dispatch from trunk, so do not gate on the event;
-    # the aggregation script skips branches that are neither trunk nor maintenance-shaped
-    if: always() && (needs.redis.result == 'failure' || needs.integration.result == 'failure' || needs.php.result == 'failure')
+    # the aggregation script skips branches that are neither trunk nor maintenance-shaped.
+    # integration.yml and php.yml also run non-PHPUnit jobs, so only their phpunit-failed output counts
+    if: always() && (needs.redis.result == 'failure' || needs.integration.outputs.phpunit-failed == 'true' || needs.php.outputs.phpunit-failed == 'true')
     needs:
       - redis
       - integration

@@ -12,6 +12,10 @@ on:
       nightly:
         type: string
         default: ""
+    outputs:
+      phpunit-failed:
+        description: "Whether a PHPUnit job failed; the acceptance, security and CodeQL jobs leave it false"
+        value: ${{ jobs.phpunit.result == 'failure' || jobs.blue-green-66-67.result == 'failure' }}
 
 jobs:
   acceptance:

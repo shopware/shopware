@@ -5,6 +5,10 @@ on:
   merge_group:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      phpunit-failed:
+        description: "Whether the PHPUnit job failed; the lint, PHPStan and audit jobs leave it false"
+        value: ${{ jobs.phpunit.result == 'failure' }}
 
 env:
   COMPOSER_ROOT_VERSION: 6.6.9999999.9999999

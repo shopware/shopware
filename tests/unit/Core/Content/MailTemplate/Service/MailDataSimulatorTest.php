@@ -677,7 +677,7 @@ class MailDataSimulatorTest extends TestCase
             new CalculatedPriceField('calculated_price', 'calculatedPrice'),
             static function (mixed $value): void {
                 static::assertInstanceOf(CalculatedPrice::class, $value);
-                static::assertSimulatedTaxesUseTheTaxRuleRate($value->getCalculatedTaxes(), $value->getTaxRules());
+                self::assertSimulatedTaxesUseTheTaxRuleRate($value->getCalculatedTaxes(), $value->getTaxRules());
             },
         ];
 
@@ -685,7 +685,7 @@ class MailDataSimulatorTest extends TestCase
             new CartPriceField('cart_price', 'cartPrice'),
             static function (mixed $value): void {
                 static::assertInstanceOf(CartPrice::class, $value);
-                static::assertSimulatedTaxesUseTheTaxRuleRate($value->getCalculatedTaxes(), $value->getTaxRules());
+                self::assertSimulatedTaxesUseTheTaxRuleRate($value->getCalculatedTaxes(), $value->getTaxRules());
             },
         ];
 

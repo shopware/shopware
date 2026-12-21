@@ -73,7 +73,7 @@ class NewsletterRecipientTaskHandlerTest extends TestCase
         static::assertIsString($recipientSql);
         $recipientSql = str_replace(':now', $now->format(Defaults::STORAGE_DATE_TIME_FORMAT), $recipientSql);
         // shortcut: these fixtures contain no semicolons in literals; use an SQL parser if that changes.
-        foreach (array_filter(array_map('trim', explode(';', $salutationSql . $recipientSql))) as $statement) {
+        foreach (array_filter(array_map(trim(...), explode(';', $salutationSql . $recipientSql))) as $statement) {
             static::getContainer()->get(Connection::class)->executeStatement($statement);
         }
     }
@@ -82,7 +82,7 @@ class NewsletterRecipientTaskHandlerTest extends TestCase
     {
         return new NewsletterRecipientTaskHandler(
             static::getContainer()->get('scheduled_task.repository'),
-            $this->createMock(LoggerInterface::class),
+            static::createStub(LoggerInterface::class),
             static::getContainer()->get('newsletter_recipient.repository'),
             $clock
         );

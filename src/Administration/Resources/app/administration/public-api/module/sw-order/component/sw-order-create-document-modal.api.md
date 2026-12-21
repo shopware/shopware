@@ -52,9 +52,11 @@ computed
   isModalLoading: boolean  [private]
   isReferencingOtherDocument: boolean  [private]
   isStornoDocument: boolean  [private]
+  orderDeliveryId: string  [private]
   previewFileFormatOptions: { label: string; value: string }[]  [private]
   referencedDocumentNumberErrorMessage: { detail: string } | null  [private]
   referencedDocumentNumberOptions: { label: string; value: string }[]  [private]
+  shipmentOptions: { label: string; value: string }[]  [private]
 
 methods
   createdComponent(): Promise<void>  [private]
@@ -67,4 +69,5 @@ methods
 
 blocks
   sw_order_create_document_modal  [private]
+    sw_order_create_document_modal_type_specific_fields_additional  [private]
 ```

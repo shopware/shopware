@@ -16,12 +16,15 @@ use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Command\AppPrinter;
 use Shopware\Core\Framework\App\Command\InstallAppCommand;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
 use Shopware\Core\Framework\App\Event\AppInstalledEvent;
 use Shopware\Core\Framework\App\Exception\AppRegistrationException;
 use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
+use Shopware\Core\Framework\App\Lifecycle\AppManager;
 use Shopware\Core\Framework\App\Lifecycle\AppSecretRotationService;
+use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -88,7 +91,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $rotated = $this->getInstalledApp();
         static::assertSame($rotatedSecret, $rotated->getAppSecret());
-        static::assertNull($rotated->getUnconfirmedAppSecrets());
+        static::assertSame([], $this->findUnconfirmedSecrets());
 
         // The confirm proves the app holds the new secret (the new signature) and proves we are the same shop
         // by also signing with the secret the app held before (the previous signature).
@@ -127,7 +130,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $afterRotation = $this->getInstalledApp();
         static::assertSame($committedSecret, $afterRotation->getAppSecret(), 'a timeout must not commit the new secret');
-        static::assertSame([$pendingSecret], $afterRotation->getUnconfirmedAppSecrets(), 'a timeout retains the pending secret, like a 5xx');
+        static::assertSame([$pendingSecret], $this->findUnconfirmedSecrets(), 'a timeout retains the pending secret, like a 5xx');
     }
 
     public function testAmbiguousFirstInstallKeepsTheAppSoTheSecretCanBeRecovered(): void
@@ -153,7 +156,7 @@ class AppSecretRotationEndToEndTest extends TestCase
         try {
             $halfInstalled = $this->getInstalledApp();
             static::assertNull($halfInstalled->getAppSecret(), 'a first install never commits a secret');
-            static::assertSame([$firstInstallSecret], $halfInstalled->getUnconfirmedAppSecrets());
+            static::assertSame([$firstInstallSecret], $this->findUnconfirmedSecrets());
             static::assertCount(0, $installedEvents, 'the failed attempt must not emit the installed lifecycle event');
 
             // Second CLI attempt repairs credentials and resumes the skipped lifecycle exactly once. --activate
@@ -168,7 +171,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
             $recovered = $this->getInstalledApp();
             static::assertSame($recoveredSecret, $recovered->getAppSecret());
-            static::assertNull($recovered->getUnconfirmedAppSecrets());
+            static::assertSame([], $this->findUnconfirmedSecrets());
             static::assertTrue($recovered->isActive());
             static::assertCount(1, $installedEvents);
             // The confirm proves the new secret and authenticates as the pending secret the app held.
@@ -207,7 +210,7 @@ class AppSecretRotationEndToEndTest extends TestCase
         try {
             $halfInstalled = $this->getInstalledApp();
             static::assertNull($halfInstalled->getAppSecret());
-            static::assertSame([$firstInstallSecret], $halfInstalled->getUnconfirmedAppSecrets());
+            static::assertSame([$firstInstallSecret], $this->findUnconfirmedSecrets());
 
             // A rotation only repairs credentials, and committing clears the unconfirmed list — the marker
             // the installation needs to resume. It must refuse before contacting the app rather than
@@ -222,7 +225,7 @@ class AppSecretRotationEndToEndTest extends TestCase
             }
 
             static::assertSame($requestsBeforeRotation, $this->getRequestCount(), 'the refusal must happen before the app is contacted');
-            static::assertSame([$firstInstallSecret], $this->getInstalledApp()->getUnconfirmedAppSecrets());
+            static::assertSame([$firstInstallSecret], $this->findUnconfirmedSecrets());
 
             // ...so re-running the install still completes the interrupted lifecycle.
             $recoveredSecret = 'recovered-secret';
@@ -235,7 +238,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
             $recovered = $this->getInstalledApp();
             static::assertSame($recoveredSecret, $recovered->getAppSecret());
-            static::assertNull($recovered->getUnconfirmedAppSecrets());
+            static::assertSame([], $this->findUnconfirmedSecrets());
             static::assertTrue($recovered->isActive());
             static::assertCount(1, $installedEvents, 'the skipped install lifecycle must run exactly once');
         } finally {
@@ -263,7 +266,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $afterRotation = $this->getInstalledApp();
         static::assertSame($committedSecret, $afterRotation->getAppSecret());
-        static::assertSame([$pendingSecret], $afterRotation->getUnconfirmedAppSecrets());
+        static::assertSame([$pendingSecret], $this->findUnconfirmedSecrets());
         $this->assertConfirmCarriesDualSignature(
             $this->lastConfirm(),
             newSecret: $pendingSecret,
@@ -281,7 +284,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $recovered = $this->getInstalledApp();
         static::assertSame($recoveredSecret, $recovered->getAppSecret());
-        static::assertNull($recovered->getUnconfirmedAppSecrets());
+        static::assertSame([], $this->findUnconfirmedSecrets());
 
         // Both attempts mint the same recovered secret, so only the previous-signature differs: the first
         // attempt authenticates as the pending secret, the fall-back as the committed one.
@@ -308,7 +311,7 @@ class AppSecretRotationEndToEndTest extends TestCase
         $this->enqueueReRegistrationAttempt(minting: $pendingSecret, confirmResponse: new Response(500));
         $this->rotateExpectingAmbiguousFailure($app->getId());
 
-        static::assertSame([$pendingSecret], $this->getInstalledApp()->getUnconfirmedAppSecrets());
+        static::assertSame([$pendingSecret], $this->findUnconfirmedSecrets());
 
         // The app never switched, so this handshake is signed with a secret it does not trust — and it refuses
         // with a 500, which is indistinguishable from a faulty server. The walk must still reach the committed
@@ -321,7 +324,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $recovered = $this->getInstalledApp();
         static::assertSame($recoveredSecret, $recovered->getAppSecret());
-        static::assertNull($recovered->getUnconfirmedAppSecrets());
+        static::assertSame([], $this->findUnconfirmedSecrets());
 
         // The refused candidate never reached a confirm, so the only confirm sent authenticates as the
         // committed secret — the proof that the walk advanced past the refusal instead of stopping on it.
@@ -342,7 +345,7 @@ class AppSecretRotationEndToEndTest extends TestCase
         $this->enqueueReRegistrationAttempt(minting: $pendingSecret, confirmResponse: new Response(500));
         $this->rotateExpectingAmbiguousFailure($app->getId());
 
-        static::assertSame([$pendingSecret], $this->getInstalledApp()->getUnconfirmedAppSecrets());
+        static::assertSame([$pendingSecret], $this->findUnconfirmedSecrets());
 
         // This time the app did switch to the pending secret, so it accepts the first recovery attempt.
         $recoveredSecret = 'recovered-with-pending';
@@ -353,7 +356,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $recovered = $this->getInstalledApp();
         static::assertSame($recoveredSecret, $recovered->getAppSecret());
-        static::assertNull($recovered->getUnconfirmedAppSecrets());
+        static::assertSame([], $this->findUnconfirmedSecrets());
 
         // The pending secret was accepted on the first try, so recovery never fell back to the current secret.
         static::assertSame($confirmsBeforeRecovery + 1, $this->confirmCount(), 'recovery accepted the first candidate, so it made a single attempt (no fallback)');
@@ -374,7 +377,7 @@ class AppSecretRotationEndToEndTest extends TestCase
         $this->enqueueReRegistrationAttempt(minting: $pendingSecret, confirmResponse: new Response(500));
         $this->rotateExpectingAmbiguousFailure($app->getId());
 
-        static::assertSame([$pendingSecret], $this->getInstalledApp()->getUnconfirmedAppSecrets());
+        static::assertSame([$pendingSecret], $this->findUnconfirmedSecrets());
 
         // A transient proxy/WAF 4xx can look like a definitive rejection. Recovery exhausts both candidates
         // and fails, but it must keep the pending record so the operator can retry after the transient clears.
@@ -390,7 +393,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $afterTransientFailure = $this->getInstalledApp();
         static::assertSame($committedSecret, $afterTransientFailure->getAppSecret());
-        static::assertSame([$pendingSecret], $afterTransientFailure->getUnconfirmedAppSecrets());
+        static::assertSame([$pendingSecret], $this->findUnconfirmedSecrets());
 
         // Once the transient clears, the same pending record lets recovery self-heal.
         $recoveredSecret = 'recovered-after-transient';
@@ -400,7 +403,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $recovered = $this->getInstalledApp();
         static::assertSame($recoveredSecret, $recovered->getAppSecret());
-        static::assertNull($recovered->getUnconfirmedAppSecrets());
+        static::assertSame([], $this->findUnconfirmedSecrets());
         $this->assertConfirmCarriesDualSignature(
             $this->lastConfirm(),
             newSecret: $recoveredSecret,
@@ -432,7 +435,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $recovered = $this->getInstalledApp();
         static::assertSame($recoveredSecret, $recovered->getAppSecret());
-        static::assertNull($recovered->getUnconfirmedAppSecrets());
+        static::assertSame([], $this->findUnconfirmedSecrets());
 
         // Exactly one re-registration attempt: the pending secret is the only candidate (no committed fallback).
         static::assertSame($confirmsBeforeRecovery + 1, $this->confirmCount(), 'recovery accepted the first candidate, so it made a single attempt (no fallback)');
@@ -454,7 +457,7 @@ class AppSecretRotationEndToEndTest extends TestCase
         $this->rotateExpectingAmbiguousFailure($app->getId());
 
         $afterRotation = $this->getInstalledApp();
-        static::assertSame([$pendingSecret], $afterRotation->getUnconfirmedAppSecrets());
+        static::assertSame([$pendingSecret], $this->findUnconfirmedSecrets());
         $integrationBeforeRecovery = $afterRotation->getIntegrationId();
 
         // Recovery's attempts cannot even complete the handshake (a transport failure, not a rejection): the
@@ -480,7 +483,7 @@ class AppSecretRotationEndToEndTest extends TestCase
 
         $afterRecovery = $this->getInstalledApp();
         static::assertSame($committedSecret, $afterRecovery->getAppSecret());
-        static::assertSame([$pendingSecret], $afterRecovery->getUnconfirmedAppSecrets());
+        static::assertSame([$pendingSecret], $this->findUnconfirmedSecrets());
         // No candidate got past the handshake, so no confirm handed the app the integration this attempt
         // created. Switching back leaves the app on the integration it may already hold, instead of stranding
         // it on one that a cleanup will delete.
@@ -513,7 +516,7 @@ class AppSecretRotationEndToEndTest extends TestCase
         $reverted = $this->getInstalledApp();
         // No committed secret to restore, and the pending record is retained for a retry or explicit discard.
         static::assertNull($reverted->getAppSecret());
-        static::assertSame([$rejectedPendingSecret], $reverted->getUnconfirmedAppSecrets());
+        static::assertSame([$rejectedPendingSecret], $this->findUnconfirmedSecrets());
     }
 
     // §4 — Uninstall in the middle of a rotation: the app keeps a secret this shop never committed, so the
@@ -529,7 +532,7 @@ class AppSecretRotationEndToEndTest extends TestCase
         $adoptedSecret = 'adopted-but-unconfirmed';
         $this->enqueueReRegistrationAttempt(minting: $adoptedSecret, confirmResponse: new Response(500));
         $this->rotateExpectingAmbiguousFailure($app->getId());
-        static::assertSame([$adoptedSecret], $this->getInstalledApp()->getUnconfirmedAppSecrets());
+        static::assertSame([$adoptedSecret], $this->findUnconfirmedSecrets());
 
         static::getContainer()->get(AppLifecycle::class)->uninstall(
             self::FIXTURE_APP_NAME,
@@ -537,9 +540,9 @@ class AppSecretRotationEndToEndTest extends TestCase
             $this->context
         );
 
-        $deletedApps = static::getContainer()->get(DeletedAppsGateway::class);
-        static::assertSame($committedSecret, $deletedApps->getDeletedAppSecret(self::FIXTURE_APP_NAME));
-        static::assertSame([$adoptedSecret], $deletedApps->getDeletedAppUnconfirmedSecrets(self::FIXTURE_APP_NAME));
+        $appSecretStore = static::getContainer()->get(AppSecretStore::class);
+        static::assertEquals([new AppSecret(self::FIXTURE_APP_NAME, $committedSecret)], $appSecretStore->find(AppManager::APP_SECRET_TYPE_DELETED, self::FIXTURE_APP_NAME));
+        static::assertSame([$adoptedSecret], $this->findUnconfirmedSecrets());
 
         $command = new CommandTester($this->createInstallCommand());
 
@@ -558,19 +561,19 @@ class AppSecretRotationEndToEndTest extends TestCase
 
             $recovered = $this->getInstalledApp();
             static::assertSame($recoveredSecret, $recovered->getAppSecret());
-            static::assertNull($recovered->getUnconfirmedAppSecrets());
+            static::assertSame([], $this->findUnconfirmedSecrets());
             // The previous-signature proves the reinstall authenticated as the secret the app really holds.
             $this->assertConfirmCarriesDualSignature(
                 $this->lastConfirm(),
                 newSecret: $recoveredSecret,
                 previousSecret: $adoptedSecret,
             );
-            static::assertNull($deletedApps->getDeletedAppSecret(self::FIXTURE_APP_NAME));
+            static::assertSame([], $appSecretStore->find(AppManager::APP_SECRET_TYPE_DELETED, self::FIXTURE_APP_NAME));
         } finally {
             // Reinstalled through a standalone command, so the trait's #[After] cleanup does not track this row.
             $connection = static::getContainer()->get(Connection::class);
             $connection->executeStatement('DELETE FROM app WHERE name = :name', ['name' => self::FIXTURE_APP_NAME]);
-            $connection->executeStatement('DELETE FROM deleted_apps WHERE name = :name', ['name' => self::FIXTURE_APP_NAME]);
+            $connection->executeStatement('DELETE FROM app_recovery WHERE app_name = :name', ['name' => self::FIXTURE_APP_NAME]);
         }
     }
 
@@ -601,6 +604,17 @@ class AppSecretRotationEndToEndTest extends TestCase
     }
 
     /**
+     * @return list<string>
+     */
+    private function findUnconfirmedSecrets(): array
+    {
+        return array_map(
+            static fn (AppSecret $secret): string => $secret->secret,
+            static::getContainer()->get(AppSecretStore::class)->find(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, self::FIXTURE_APP_NAME)
+        );
+    }
+
+    /**
      * Seed the row a first registration leaves when it minted a secret (the app persisted it at the handshake)
      * but the process was killed before committing: no active secret, one pending secret the app may hold. A
      * real rotation cannot produce this — it always starts from a committed secret — so the tests write it
@@ -608,13 +622,14 @@ class AppSecretRotationEndToEndTest extends TestCase
      */
     private function seedCrashedFirstRegistration(string $appId, string $seededPendingSecret): void
     {
-        $this->context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($appId, $seededPendingSecret): void {
+        $this->context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($appId): void {
             $this->appRepository->update([[
                 'id' => $appId,
                 'appSecret' => null,
-                'unconfirmedAppSecrets' => [$seededPendingSecret],
             ]], $context);
         });
+
+        static::getContainer()->get(AppSecretStore::class)->add(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, new AppSecret(self::FIXTURE_APP_NAME, $seededPendingSecret));
     }
 
     /**

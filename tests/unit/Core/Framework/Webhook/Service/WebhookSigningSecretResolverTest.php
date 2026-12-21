@@ -6,7 +6,8 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\Message\WebhookEventMessage;
@@ -72,13 +73,15 @@ class WebhookSigningSecretResolverTest extends TestCase
         $connection = static::createStub(Connection::class);
         $connection->method('fetchOne')->willReturnCallback(
             static fn (string $sql): string|false|null => match (true) {
-                str_contains($sql, 'deleted_apps') => $deletedSecret,
                 str_contains($sql, '`webhook`') => $webhookSecret,
                 default => $appSecret,
             }
         );
 
-        return new WebhookSigningSecretResolver($connection, new DeletedAppsGateway($connection));
+        $appSecretStore = static::createStub(AppSecretStore::class);
+        $appSecretStore->method('find')->willReturn($deletedSecret === false ? [] : [new AppSecret('TestApp', $deletedSecret)]);
+
+        return new WebhookSigningSecretResolver($connection, $appSecretStore);
     }
 
     private function message(?string $appId, ?string $carried, ?string $appName): WebhookEventMessage

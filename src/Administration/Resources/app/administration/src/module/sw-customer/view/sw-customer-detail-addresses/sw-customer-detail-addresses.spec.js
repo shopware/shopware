@@ -6,7 +6,21 @@ import { mount } from '@vue/test-utils';
 
 const { ShopwareError } = Shopware.Classes;
 
-async function createWrapper() {
+const defaultCustomer = () => ({
+    id: '1',
+    addresses: [
+        {
+            id: '1',
+            lastName: 'Nguyen',
+            firstName: 'Quynh',
+            city: 'Berlin',
+            street: 'Legiendamm',
+            zipcode: '550000',
+        },
+    ],
+});
+
+async function createWrapper(customer = defaultCustomer()) {
     // The grid pages server side, so it keeps its own records. This address sits on a later page
     // and is therefore not part of the pre-loaded customer.addresses collection.
     const addressOnLaterPage = {
@@ -66,6 +80,8 @@ async function createWrapper() {
                     <table>
                         <tbody>
                             <td v-for="item in collection">
+                                <slot name="column-defaultShippingAddress" v-bind="{ item }"></slot>
+                                <slot name="column-defaultBillingAddress" v-bind="{ item }"></slot>
                                 <slot name="column-lastName" v-bind="{ item }"></slot>
                                 <slot name="actions" v-bind="{ item }"></slot>
                             </td>
@@ -87,7 +103,6 @@ async function createWrapper() {
                         props: ['disabled'],
                         template: '<div class="sw-customer-address-form-options"></div>',
                     },
-                    'sw-radio-field': true,
                     'sw-address': true,
                 },
 
@@ -126,19 +141,7 @@ async function createWrapper() {
 
             props: {
                 customerEditMode: false,
-                customer: {
-                    id: '1',
-                    addresses: [
-                        {
-                            id: '1',
-                            lastName: 'Nguyen',
-                            firstName: 'Quynh',
-                            city: 'Berlin',
-                            street: 'Legiendamm',
-                            zipcode: '550000',
-                        },
-                    ],
-                },
+                customer,
             },
         },
     );
@@ -207,6 +210,11 @@ describe('module/sw-customer/view/sw-customer-detail-addresses.spec.js', () => {
         expect(Shopware.Store.get('error').getApiError(entityMock, 'street')).toBeInstanceOf(ShopwareError);
     });
 
+    /**
+     * Address required-field warnings stayed on the customer page with no way to clear them.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
     it('should clear the error of a required field once it holds a value again', async () => {
         const entityMock = {
             getEntityName: () => 'customer_address',
@@ -234,6 +242,11 @@ describe('module/sw-customer/view/sw-customer-detail-addresses.spec.js', () => {
         expect(Shopware.Store.get('error').getApiError(entityMock, 'street')).toBeNull();
     });
 
+    /**
+     * Address required-field warnings stayed on the customer page with no way to clear them.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
     it('should not leave any warnings on the customer page when closing the address modal', async () => {
         const errorStore = Shopware.Store.get('error');
 
@@ -278,6 +291,11 @@ describe('module/sw-customer/view/sw-customer-detail-addresses.spec.js', () => {
         expect(errorStore.getApiError(entityMock, 'additionalAddressLine1')).toBeInstanceOf(ShopwareError);
     });
 
+    /**
+     * Address required-field warnings stayed on the customer page with no way to clear them.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
     it('should clear pending required field errors when the view is torn down', async () => {
         const errorStore = Shopware.Store.get('error');
         const entityMock = {
@@ -329,47 +347,118 @@ describe('module/sw-customer/view/sw-customer-detail-addresses.spec.js', () => {
         expect(lines.at(1).text()).toContain('Thu');
     });
 
-    it('should edit an address that the grid loaded on a later page', async () => {
-        await wrapper.setProps({
-            customerEditMode: true,
+    /**
+     * Addresses beyond the first 25 could not be edited.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18957
+     */
+    describe('addresses on a later grid page', () => {
+        /**
+         * Editing an address beyond the first 25 opened an empty modal.
+         * @regression
+         */
+        it('should edit an address that the grid loaded on a later page', async () => {
+            await wrapper.setProps({
+                customerEditMode: true,
+            });
+
+            expect(
+                wrapper.vm.activeCustomer.addresses.find((address) => address.id === 'address-on-later-page'),
+            ).toBeUndefined();
+
+            wrapper.vm.onEditAddress('address-on-later-page');
+
+            expect(wrapper.vm.currentAddress).toEqual(
+                expect.objectContaining({
+                    id: 'address-on-later-page',
+                    firstName: 'Max',
+                    lastName: 'Mustermann',
+                    street: 'Ebbinghoff 10',
+                }),
+            );
         });
 
-        expect(
-            wrapper.vm.activeCustomer.addresses.find((address) => address.id === 'address-on-later-page'),
-        ).toBeUndefined();
+        /**
+         * Saving an address beyond the first 25 failed because it was not found.
+         * @regression
+         */
+        it('should save an address that the grid loaded on a later page', async () => {
+            await wrapper.setProps({
+                customerEditMode: true,
+            });
 
-        wrapper.vm.onEditAddress('address-on-later-page');
+            wrapper.vm.onEditAddress('address-on-later-page');
+            wrapper.vm.currentAddress.city = 'Berlin';
 
-        expect(wrapper.vm.currentAddress).toEqual(
-            expect.objectContaining({
-                id: 'address-on-later-page',
-                firstName: 'Max',
-                lastName: 'Mustermann',
-                street: 'Ebbinghoff 10',
-            }),
-        );
+            wrapper.vm.onSaveAddress();
+            await flushPromises();
+
+            expect(wrapper.vm.customerAddressRepository.save).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: 'address-on-later-page',
+                    city: 'Berlin',
+                }),
+            );
+            expect(wrapper.vm.currentAddress).toBeNull();
+        });
     });
 
-    it('should save an address that the grid loaded on a later page', async () => {
-        await wrapper.setProps({
-            customerEditMode: true,
+    describe('default addresses', () => {
+        const customerWithTwoAddresses = () => ({
+            ...defaultCustomer(),
+            defaultShippingAddressId: '1',
+            defaultBillingAddressId: '1',
+            addresses: [
+                ...defaultCustomer().addresses,
+                {
+                    id: '2',
+                    lastName: 'Vo',
+                    firstName: 'Thu',
+                    city: 'Hanoi',
+                    street: 'Pho Hue',
+                    zipcode: '100000',
+                },
+            ],
         });
 
-        wrapper.vm.onEditAddress('address-on-later-page');
-        wrapper.vm.currentAddress.city = 'Berlin';
+        it('should make another address the default shipping address', async () => {
+            wrapper = await createWrapper(customerWithTwoAddresses());
+            await wrapper.setProps({ customerEditMode: true });
 
-        wrapper.vm.onSaveAddress();
-        await flushPromises();
+            await wrapper.get('#sw-customer-detail-addresses__default-shipping-address-2').setChecked();
 
-        expect(wrapper.vm.customerAddressRepository.save).toHaveBeenCalledWith(
-            expect.objectContaining({
-                id: 'address-on-later-page',
-                city: 'Berlin',
-            }),
-        );
-        expect(wrapper.vm.currentAddress).toBeNull();
+            expect(wrapper.props('customer').defaultShippingAddressId).toBe('2');
+            expect(wrapper.props('customer').defaultBillingAddressId).toBe('1');
+        });
+
+        it('should make another address the default billing address', async () => {
+            wrapper = await createWrapper(customerWithTwoAddresses());
+            await wrapper.setProps({ customerEditMode: true });
+
+            await wrapper.get('#sw-customer-detail-addresses__default-billing-address-2').setChecked();
+
+            expect(wrapper.props('customer').defaultBillingAddressId).toBe('2');
+            expect(wrapper.props('customer').defaultShippingAddressId).toBe('1');
+        });
+
+        it('should lock the default addresses outside edit mode', async () => {
+            wrapper = await createWrapper(customerWithTwoAddresses());
+
+            expect(wrapper.get('#sw-customer-detail-addresses__default-shipping-address-1').element.checked).toBe(true);
+            expect(
+                wrapper.get('#sw-customer-detail-addresses__default-shipping-address-2').attributes('disabled'),
+            ).toBeDefined();
+            expect(
+                wrapper.get('#sw-customer-detail-addresses__default-billing-address-2').attributes('disabled'),
+            ).toBeDefined();
+        });
     });
 
+    /**
+     * Address custom fields and options stayed editable outside edit mode.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/10061
+     */
     it('should disable address form options when edit mode is off', async () => {
         await wrapper.setData({
             currentAddress: {

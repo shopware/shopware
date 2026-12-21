@@ -24,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ChildCountUpdater;
+use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\InheritanceUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
 use Shopware\Core\Framework\Event\NestedEventCollection;
@@ -78,7 +79,9 @@ class ProductIndexerTest extends TestCase
             self::getContainer()->get(ProductStreamUpdater::class),
             $this->messageBus,
             Feature::isActive('v6.8.0.0') ? null : self::getContainer()->get(StatesUpdater::class),
-            new NativeClock()
+            new NativeClock(),
+            self::getContainer()->get(EntityIndexerRegistry::class),
+            indexingBatchSize: 50,
         );
     }
 
@@ -96,12 +99,10 @@ class ProductIndexerTest extends TestCase
         static::assertContains(ProductIndexer::CHILD_COUNT_UPDATER, $message->getSkip());
         $this->messageBus->dispatch($message);
 
-        $this->runWorker();
-
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInProductIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInProductIndexer = array_filter($messages, static function (array $message): bool {
             return $message['caller']['name'] === 'ProductIndexer.php';
         });
 
@@ -151,7 +152,7 @@ class ProductIndexerTest extends TestCase
         static::assertInstanceOf(TraceableMessageBus::class, $this->messageBus);
         $messages = $this->messageBus->getDispatchedMessages();
 
-        $messagesDispatchedInProductIndexer = array_filter($messages, static function ($message) {
+        $messagesDispatchedInProductIndexer = array_filter($messages, static function (array $message): bool {
             return $message['caller']['name'] === 'ProductIndexer.php';
         });
 

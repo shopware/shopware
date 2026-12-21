@@ -20,6 +20,7 @@ use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\Cart\Discount\Composition\DiscountCompositionBuilder;
@@ -34,10 +35,14 @@ use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionExcludedError;
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionCalculator;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
+use Shopware\Core\Checkout\Promotion\PromotionEntity;
 use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Checkout\Promotion\Rule\PromotionLineItemRule;
+use Shopware\Core\Content\Rule\RuleCollection;
+use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\Stub\Rule\FalseRule;
@@ -365,27 +370,27 @@ class PromotionCalculatorTest extends TestCase
         $lineItemQuantitySplitter = static::createStub(LineItemQuantitySplitter::class);
         $lineItemQuantitySplitter
             ->method('split')
-            ->willReturnCallback(static fn (LineItem $item) => $item);
+            ->willReturnCallback(static fn (LineItem $item): LineItem => $item);
 
         $packageFilter = static::createStub(PackageFilter::class);
         $packageFilter
             ->method('filterPackages')
-            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
 
         $advancedPackagePicker = static::createStub(AdvancedPackagePicker::class);
         $advancedPackagePicker
             ->method('pickItems')
-            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
 
         $setGroupScopeFilter = static::createStub(SetGroupScopeFilter::class);
         $setGroupScopeFilter
             ->method('filter')
-            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages, SalesChannelContext $context) => $packages);
+            ->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages, SalesChannelContext $context): DiscountPackageCollection => $packages);
 
         $absolutePriceCalculator = static::createStub(AbsolutePriceCalculator::class);
         $absolutePriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static function (float $price) {
+            ->willReturnCallback(static function (float $price): CalculatedPrice {
                 return new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection());
             });
 
@@ -445,27 +450,27 @@ class PromotionCalculatorTest extends TestCase
         $lineItemQuantitySplitter = static::createStub(LineItemQuantitySplitter::class);
         $lineItemQuantitySplitter
             ->method('split')
-            ->willReturnCallback(static fn (LineItem $item) => $item);
+            ->willReturnCallback(static fn (LineItem $item): LineItem => $item);
 
         $packageFilter = static::createStub(PackageFilter::class);
         $packageFilter
             ->method('filterPackages')
-            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p) => $p);
+            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p): DiscountPackageCollection => $p);
 
         $advancedPackagePicker = static::createStub(AdvancedPackagePicker::class);
         $advancedPackagePicker
             ->method('pickItems')
-            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p) => $p);
+            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p): DiscountPackageCollection => $p);
 
         $setGroupScopeFilter = static::createStub(SetGroupScopeFilter::class);
         $setGroupScopeFilter
             ->method('filter')
-            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p) => $p);
+            ->willReturnCallback(static fn (DiscountLineItem $d, DiscountPackageCollection $p): DiscountPackageCollection => $p);
 
         $absolutePriceCalculator = static::createStub(AbsolutePriceCalculator::class);
         $absolutePriceCalculator
             ->method('calculate')
-            ->willReturnCallback(static fn (float $price) => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
+            ->willReturnCallback(static fn (float $price): CalculatedPrice => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
 
         $calculator = new PromotionCalculator(
             static::createStub(AmountCalculator::class),
@@ -525,6 +530,87 @@ class PromotionCalculatorTest extends TestCase
         $error = $cart->getErrors()->first();
         static::assertInstanceOf(PromotionNotEligibleError::class, $error);
         static::assertSame('promotion-not-eligible-not-logged-in', $error->getMessageKey());
+    }
+
+    public function testGuestGetsGenericErrorWhenOnlyCartRuleFails(): void
+    {
+        $discountItem = $this->getDiscountItem('promotion')
+            ->setPayloadValue('code', 'PROMO10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRule(new TrueRule(), new FalseRule()));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $cart = new Cart('promotion-test');
+
+        $this->promotionCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context,
+            new CartBehavior()
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible', $error->getMessageKey());
+    }
+
+    public function testGuestGetsNotLoggedInErrorWhenPersonaRuleFails(): void
+    {
+        $discountItem = $this->getDiscountItem('promotion')
+            ->setPayloadValue('code', 'PROMO10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRule(new FalseRule(), new TrueRule()));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $cart = new Cart('promotion-test');
+
+        $this->promotionCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context,
+            new CartBehavior()
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible-not-logged-in', $error->getMessageKey());
+    }
+
+    public function testGuestGetsGenericErrorWhenPersonaCustomersAssignedWithoutRestriction(): void
+    {
+        $discountItem = $this->getDiscountItem('promotion')
+            ->setPayloadValue('code', 'PROMO10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRuleWithPersonaCustomers(new FalseRule()));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $cart = new Cart('promotion-test');
+
+        $this->promotionCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context,
+            new CartBehavior()
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible', $error->getMessageKey());
     }
 
     public function testRuleIdsPassedToNotEligibleError(): void
@@ -651,15 +737,15 @@ class PromotionCalculatorTest extends TestCase
         $cartPackager->method('getMatchingItems')->willReturn($packages);
 
         $splitter = static::createStub(LineItemQuantitySplitter::class);
-        $splitter->method('split')->willReturnCallback(static fn (LineItem $item) => $item);
+        $splitter->method('split')->willReturnCallback(static fn (LineItem $item): LineItem => $item);
         $filter = static::createStub(PackageFilter::class);
-        $filter->method('filterPackages')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+        $filter->method('filterPackages')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
         $picker = static::createStub(AdvancedPackagePicker::class);
-        $picker->method('pickItems')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+        $picker->method('pickItems')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
         $rules = static::createStub(SetGroupScopeFilter::class);
-        $rules->method('filter')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages) => $packages);
+        $rules->method('filter')->willReturnCallback(static fn (DiscountLineItem $discount, DiscountPackageCollection $packages): DiscountPackageCollection => $packages);
         $priceCalculator = static::createStub(AbsolutePriceCalculator::class);
-        $priceCalculator->method('calculate')->willReturnCallback(static fn (float $price) => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
+        $priceCalculator->method('calculate')->willReturnCallback(static fn (float $price): CalculatedPrice => new CalculatedPrice($price, $price, new CalculatedTaxCollection(), new TaxRuleCollection()));
 
         return new PromotionCalculator(
             static::createStub(AmountCalculator::class),
@@ -703,6 +789,38 @@ class PromotionCalculatorTest extends TestCase
         $cart->setPrice(new CartPrice(100, 100, 100, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
 
         return $cart;
+    }
+
+    private function getPreconditionRule(Rule $personaRule, Rule $cartRule): Rule
+    {
+        $promotion = new PromotionEntity();
+        $promotion->setPersonaRules(new RuleCollection([$this->getRuleEntity($personaRule)]));
+        $promotion->setCartRules(new RuleCollection([$this->getRuleEntity($cartRule)]));
+
+        return $promotion->getPreconditionRule();
+    }
+
+    private function getPreconditionRuleWithPersonaCustomers(Rule $cartRule): Rule
+    {
+        $customer = new CustomerEntity();
+        $customer->setUniqueIdentifier(Uuid::randomHex());
+        $customer->setCustomerNumber('1000');
+
+        $promotion = new PromotionEntity();
+        $promotion->setCustomerRestriction(false);
+        $promotion->setPersonaCustomers(new CustomerCollection([$customer]));
+        $promotion->setCartRules(new RuleCollection([$this->getRuleEntity($cartRule)]));
+
+        return $promotion->getPreconditionRule();
+    }
+
+    private function getRuleEntity(Rule $rule): RuleEntity
+    {
+        $ruleEntity = new RuleEntity();
+        $ruleEntity->setUniqueIdentifier(Uuid::randomHex());
+        $ruleEntity->setPayload($rule);
+
+        return $ruleEntity;
     }
 
     private function getDiscountItem(string $promotionId): LineItem

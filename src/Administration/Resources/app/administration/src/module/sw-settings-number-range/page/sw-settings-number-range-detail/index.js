@@ -244,12 +244,27 @@ export default {
 
             this.getState();
             this.splitPattern();
-            await Promise.all([
-                this.loadSalesChannels(),
-                this.checkPatternCollision().catch((error) => {
-                    Shopware.Utils.debug.error(error);
-                }),
-            ]);
+
+            // @deprecated tag:v6.8.0 - Will be removed, `loadSalesChannels()` is replaced by `buildSelectedSalesChannelsCollection()`
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                // An override may be async, and `silence()` throws on a returned promise.
+                let salesChannelsLoading;
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    salesChannelsLoading = this.loadSalesChannels();
+                });
+                await Promise.all([
+                    salesChannelsLoading,
+                    this.checkPatternCollision().catch((error) => {
+                        Shopware.Utils.debug.error(error);
+                    }),
+                ]);
+                return;
+            }
+
+            this.buildSelectedSalesChannelsCollection();
+            await this.checkPatternCollision().catch((error) => {
+                Shopware.Utils.debug.error(error);
+            });
         },
 
         loadCustomFieldSets() {
@@ -443,7 +458,15 @@ export default {
         },
 
         onChangeType() {
-            this.loadSalesChannels();
+            // @deprecated tag:v6.8.0 - Will be removed, `loadSalesChannels()` is replaced by `buildSelectedSalesChannelsCollection()`
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.loadSalesChannels();
+                });
+                return;
+            }
+
+            this.buildSelectedSalesChannelsCollection();
         },
 
         addSalesChannel(salesChannel) {

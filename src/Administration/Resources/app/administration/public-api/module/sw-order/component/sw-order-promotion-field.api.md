@@ -35,7 +35,7 @@ emits
   save-and-reload(...args: any[])
 
 data
-  disabledAutoPromotions: any
+  disabledAutoPromotions: any  [deprecated tag:v6.8.0]
   promotionError: any
   promotionUpdates: any
 
@@ -43,6 +43,10 @@ computed
   automaticPromotions: any  [deprecated tag:v6.8.0]
   changesetGenerator: any  [deprecated tag:v6.8.0]
   currency: any
+  deprecatedAutomaticPromotions: any  [deprecated tag:v6.8.0] [private]
+  deprecatedChangesetGenerator: any  [deprecated tag:v6.8.0] [private]
+  deprecatedHasAutomaticPromotions: any  [deprecated tag:v6.8.0] [private]
+  deprecatedHasOrderUnsavedChanges: any  [deprecated tag:v6.8.0] [private]
   hasAutomaticPromotions: any  [deprecated tag:v6.8.0]
   hasLineItem: any
   hasOrderUnsavedChanges: any  [deprecated tag:v6.8.0]

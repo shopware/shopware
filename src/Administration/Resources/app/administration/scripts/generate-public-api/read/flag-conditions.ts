@@ -4,10 +4,10 @@
  * Decides in which flag states a piece of source runs or renders, from the feature checks in its conditions.
  */
 import ts from 'typescript';
-import { BOTH_STATES, perState } from '../model/flag-states';
+import { BOTH_STATES, inBothStates, perState } from '../model/flag-states';
 import type { FlagContext, FlagState, FlagStates } from '../model/flag-states';
 
-/** `null` when the value depends on something else than the major flags. */
+/** `null` when the value depends on something else than the major and the released flags. */
 type Truth = boolean | null;
 
 type Truths = Record<FlagState, Truth>;
@@ -36,7 +36,7 @@ function combine(a: Truths, b: Truths, operator: (a: Truth, b: Truth) => Truth):
     return perState((state) => operator(a[state], b[state]));
 }
 
-function featureCheck(node: ts.CallExpression, flags: FlagContext): Truths {
+function checkedFlag(node: ts.CallExpression): string | null {
     const [flag] = node.arguments;
     const isFeatureCheck =
         ts.isPropertyAccessExpression(node.expression) &&
@@ -45,20 +45,28 @@ function featureCheck(node: ts.CallExpression, flags: FlagContext): Truths {
         node.arguments.length === 1 &&
         ts.isStringLiteralLike(flag);
 
-    if (!isFeatureCheck || !flags.isMajorFlag(flag.text)) {
+    return isFeatureCheck ? flag.text : null;
+}
+
+function featureCheck(node: ts.CallExpression, flags: FlagContext): Truths {
+    const flag = checkedFlag(node);
+
+    if (flag === null) {
         return UNKNOWN;
     }
 
-    return { current: false, major: true };
+    if (flags.isReleasedFlag(flag)) {
+        return BOTH_STATES;
+    }
+
+    return flags.isMajorFlag(flag) ? { current: false, major: true } : UNKNOWN;
 }
 
 /**
- * @private
- *
- * Evaluates the feature checks of a condition per flag state. Only `feature.isActive('<major flag>')` with `!`,
- * `&&` and `||` is decided, everything else may be true in both states.
+ * Evaluates the feature checks of a condition per flag state. Only `feature.isActive()` of a major or a released
+ * flag with `!`, `&&` and `||` is decided, everything else may be true in both states.
  */
-export function conditionTruths(node: ts.Expression, flags: FlagContext): Truths {
+function conditionTruths(node: ts.Expression, flags: FlagContext): Truths {
     if (ts.isParenthesizedExpression(node)) {
         return conditionTruths(node.expression, flags);
     }
@@ -111,4 +119,26 @@ export class ConditionChain {
     public elseBranch(): FlagStates {
         return this.branch(BOTH_STATES);
     }
+}
+
+/**
+ * @private
+ *
+ * The flag states in which the `if` statements around `node` let it run.
+ */
+export function guardStates(node: ts.Node, flags: FlagContext): FlagStates {
+    let states = BOTH_STATES;
+
+    for (let child = node; child.parent !== undefined; child = child.parent) {
+        const { parent } = child;
+
+        if (ts.isIfStatement(parent) && child !== parent.expression) {
+            const chain = new ConditionChain();
+            const thenStates = chain.branch(conditionTruths(parent.expression, flags));
+
+            states = inBothStates(states, child === parent.thenStatement ? thenStates : chain.elseBranch());
+        }
+    }
+
+    return states;
 }

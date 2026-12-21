@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Elasticsearch\Product;
 
+use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\BuilderInterface;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\TermLevel\TermQuery;
@@ -19,6 +20,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
@@ -138,7 +140,7 @@ class ProductCriteriaParserTest extends TestCase
 
         // Feature::fake([]) forces the flag off so the deprecated pre-v6.8 branch is exercised
         // regardless of the suite's ambient v6.8.0.0 state (the test runs under major too).
-        $result = Feature::fake([], fn () => $parser->parseFilter($filter, $this->productDefinition, 'root', $this->context));
+        $result = Feature::fake([], fn (): BuilderInterface => $parser->parseFilter($filter, $this->productDefinition, 'root', $this->context));
 
         static::assertSame($expectedBuilder->toArray(), $result->toArray());
     }
@@ -325,7 +327,7 @@ class ProductCriteriaParserTest extends TestCase
 
         // Feature::fake([]) forces the flag off so the deprecated pre-v6.8 branch is exercised
         // regardless of the suite's ambient v6.8.0.0 state (the test runs under major too).
-        $result = Feature::fake([], fn () => $parser->parseFilter($filter, $this->productDefinition, 'root', $this->context));
+        $result = Feature::fake([], fn (): BuilderInterface => $parser->parseFilter($filter, $this->productDefinition, 'root', $this->context));
 
         static::assertSame($expectedBuilder, $result);
     }
@@ -350,6 +352,24 @@ class ProductCriteriaParserTest extends TestCase
 
         static::assertInstanceOf(TermQuery::class, $result);
         static::assertContains('test', $result->toArray()['term']);
+    }
+
+    public function testParseCountAggregationUsesTheConfiguredPrecisionThreshold(): void
+    {
+        $parser = new ProductCriteriaParser(
+            $this->helper,
+            $this->customFieldService,
+            new ArrayKeyValueStorage(),
+            $this->decoratedParser,
+            40000
+        );
+
+        $this->decoratedParser->expects($this->never())->method('parseAggregation');
+
+        $esAgg = $parser->parseAggregation(new CountAggregation('manufacturers', 'manufacturerId'), $this->productDefinition, $this->context);
+
+        static::assertInstanceOf(CardinalityAggregation::class, $esAgg);
+        static::assertSame(['cardinality' => ['field' => 'manufacturerId', 'precision_threshold' => 40000]], $esAgg->toArray());
     }
 
     private function getRegistry(): DefinitionInstanceRegistry

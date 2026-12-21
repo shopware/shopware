@@ -3,14 +3,7 @@
  */
 
 const { AST, parseForESLint } = require('vue-eslint-parser');
-const {
-    featureCheckOf,
-    majorVersionOf,
-    conditionOf,
-    majorTruth,
-    directiveMajorTruth,
-    textMajorTruth,
-} = require('./flag-conditions');
+const { featureCheckOf, majorVersionOf, conditionOf, majorTruth, directiveMajorTruth } = require('./flag-conditions');
 const { expressionTruths } = require('../../../scripts/generate-public-api/read/flag-conditions');
 const { createFlagContext } = require('../../../scripts/generate-public-api/model/flag-states');
 
@@ -138,7 +131,7 @@ describe('majorTruth', () => {
         ["feature.isActive('v6.8.0.0') ? !feature.isActive('v6.8.0.0') : hasTabs", false],
         ["hasTabs ? feature.isActive('v6.8.0.0') : true", null],
     ])('decides %s as %s once the major is active', (text, value) => {
-        expect(textMajorTruth(text)).toEqual({ version: 'v6.8.0', value });
+        expect(majorTruth(expressionOf(text))).toEqual({ version: 'v6.8.0', value });
     });
 
     /** @characterization */
@@ -154,17 +147,12 @@ describe('majorTruth', () => {
         ['feature.isActive(flag)'],
         ["isEnabled(feature.isActive('v6.8.0.0'))"],
     ])('has no truth for %s, which checks no major as an operand', (text) => {
-        expect(textMajorTruth(text)).toBeNull();
+        expect(majorTruth(expressionOf(text))).toBeNull();
     });
 
     /** @characterization */
     it('has no truth for a major the condition does not check', () => {
-        expect(textMajorTruth("feature.isActive('v6.8.0.0')", 'v6.9.0')).toBeNull();
-    });
-
-    /** @characterization */
-    it('has no truth for text that is no single expression', () => {
-        expect(textMajorTruth("feature.isActive('v6.8.0.0')); alert(1")).toBeNull();
+        expect(majorTruth(expressionOf("feature.isActive('v6.8.0.0')"), 'v6.9.0')).toBeNull();
     });
 });
 
@@ -219,6 +207,6 @@ describe('agreement with the public API generator', () => {
         ['feature.isActive(flag)'],
         ['hasTabs'],
     ])('decides %s like the generator', (text) => {
-        expect(textMajorTruth(text)?.value ?? null).toBe(expressionTruths(text, flags).major);
+        expect(majorTruth(expressionOf(text))?.value ?? null).toBe(expressionTruths(text, flags).major);
     });
 });

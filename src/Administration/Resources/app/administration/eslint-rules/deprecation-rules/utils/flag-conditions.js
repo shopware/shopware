@@ -10,8 +10,6 @@
  * that both agree. Unlike the generator, this module also follows the side of a ternary that a decided test picks.
  */
 
-const espree = require('espree');
-
 /** A major flag once written in upper snake case, like `V6_8_0_0` for `v6.8.0.0`. */
 const MAJOR_FLAG = /^V(\d+)_(\d+)_0_0$/;
 
@@ -235,30 +233,10 @@ function directiveMajorTruth(attribute, version = undefined) {
     return expression ? majorTruth(expression, version) : null;
 }
 
-/**
- * `majorTruth` of a condition given as text, like the value of a `v-if` in a template read from disk.
- * `null` also when the text is no single expression.
- */
-function textMajorTruth(text, version = undefined) {
-    let program;
-
-    try {
-        program = espree.parse(`(${text})`, { ecmaVersion: 'latest' });
-    } catch {
-        return null;
-    }
-
-    const [statement] = program.body;
-    const isExpression = program.body.length === 1 && statement.type === 'ExpressionStatement';
-
-    return isExpression ? majorTruth(statement.expression, version) : null;
-}
-
 module.exports = {
     featureCheckOf,
     majorVersionOf,
     conditionOf,
     majorTruth,
     directiveMajorTruth,
-    textMajorTruth,
 };

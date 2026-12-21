@@ -3321,10 +3321,10 @@ class EntityReaderTest extends TestCase
         $draftContext = $liveContext->createWithVersionId($draftVersionId);
 
         static::getContainer()->get('product_tag.repository')->delete([
-            ['productId' => $ids->get('p1'), 'tagId' => $ids->get('live-tag')],
+            ['productId' => $ids->get('p1'), 'productVersionId' => $draftVersionId, 'tagId' => $ids->get('live-tag')],
         ], $draftContext);
         static::getContainer()->get('product_option.repository')->delete([
-            ['productId' => $ids->get('p1'), 'optionId' => $ids->get('live-option')],
+            ['productId' => $ids->get('p1'), 'productVersionId' => $draftVersionId, 'optionId' => $ids->get('live-option')],
         ], $draftContext);
 
         $this->productRepository->update([[
@@ -3339,10 +3339,10 @@ class EntityReaderTest extends TestCase
 
         foreach ([false, true] as $restricted) {
             foreach ([
-                ['id' => $ids->get('p1'), 'context' => $liveContext, 'tagId' => $ids->get('live-tag'), 'optionId' => $ids->get('live-option')],
-                ['id' => $ids->get('p1'), 'context' => $draftContext, 'tagId' => $ids->get('draft-tag'), 'optionId' => $ids->get('draft-option')],
+                ['label' => 'p1-live', 'id' => $ids->get('p1'), 'context' => $liveContext, 'tagId' => $ids->get('live-tag'), 'optionId' => $ids->get('live-option')],
+                ['label' => 'p1-draft', 'id' => $ids->get('p1'), 'context' => $draftContext, 'tagId' => $ids->get('draft-tag'), 'optionId' => $ids->get('draft-option')],
                 // p2 was never cloned into the draft version, so draft reads must fall back to live associations.
-                ['id' => $ids->get('p2'), 'context' => $draftContext, 'tagId' => $ids->get('p2-live-tag'), 'optionId' => $ids->get('p2-live-option')],
+                ['label' => 'p2-draft', 'id' => $ids->get('p2'), 'context' => $draftContext, 'tagId' => $ids->get('p2-live-tag'), 'optionId' => $ids->get('p2-live-option')],
             ] as $case) {
                 $criteria = new Criteria([$case['id']]);
                 $criteria->addAssociation('tags');
@@ -3358,8 +3358,9 @@ class EntityReaderTest extends TestCase
                 static::assertNotNull($loaded->getTags());
                 static::assertNotNull($loaded->getOptions());
 
-                static::assertSame([$case['tagId']], array_values($loaded->getTags()->getIds()));
-                static::assertSame([$case['optionId']], array_values($loaded->getOptions()->getIds()));
+                $message = \sprintf('restricted=%d case=%s', (int) $restricted, $case['label']);
+                static::assertSame([$case['tagId']], array_values($loaded->getTags()->getIds()), $message);
+                static::assertSame([$case['optionId']], array_values($loaded->getOptions()->getIds()), $message);
             }
         }
     }

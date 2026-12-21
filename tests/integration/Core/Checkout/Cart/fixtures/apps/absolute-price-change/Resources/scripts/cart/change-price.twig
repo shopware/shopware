@@ -1,0 +1,6 @@
+{# @var services \Shopware\Core\Framework\Script\ServiceStubs #}
+{% set price = services.price.create({ 'default': { 'gross': 0.01, 'net': 0.01 } }) %}
+
+{% for product in services.cart.products %}
+    {% do product.price.change(price) %}
+{% endfor %}

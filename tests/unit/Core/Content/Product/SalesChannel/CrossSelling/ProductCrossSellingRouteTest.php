@@ -634,6 +634,94 @@ class ProductCrossSellingRouteTest extends TestCase
         static::assertSame($response, $route->load($productId, $request, $context, $criteria));
     }
 
+    public function testLoadByIdsSkipsRootProductIdQuery(): void
+    {
+        $productId = Uuid::randomHex();
+        $assignedProductId = Uuid::randomHex();
+
+        $assignedProduct = new ProductCrossSellingAssignedProductsEntity();
+        $assignedProduct->setUniqueIdentifier(Uuid::randomHex());
+        $assignedProduct->setProductId($assignedProductId);
+        $assignedProduct->setPosition(1);
+
+        $crossSelling = new ProductCrossSellingEntity();
+        $crossSelling->setUniqueIdentifier(Uuid::randomHex());
+        $crossSelling->setType(ProductCrossSellingDefinition::TYPE_PRODUCT_LIST);
+        $crossSelling->setProductId($productId);
+        $crossSelling->setLimit(10);
+        $crossSelling->setSortBy('name');
+        $crossSelling->setSortDirection('ASC');
+        $crossSelling->setAssignedProducts(new ProductCrossSellingAssignedProductsCollection([$assignedProduct]));
+
+        $this->crossSellingRepository->method('search')->willReturn(
+            new EntitySearchResult('product_cross_selling', 1, new ProductCrossSellingCollection([$crossSelling]), null, new Criteria(), Context::createDefaultContext())
+        );
+
+        $productRepository = static::createStub(SalesChannelRepository::class);
+        $productRepository->method('search')->willReturnCallback(
+            static fn (Criteria $criteria): EntitySearchResult => self::searchProducts($criteria, $assignedProductId)
+        );
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')
+            ->willThrowException(new \RuntimeException('Root product lookup should not run for product list cross-sellings.'));
+
+        $result = $this->createRoute(productRepository: $productRepository, connection: $connection)
+            ->load($productId, new Request(), Generator::generateSalesChannelContext(), new Criteria())
+            ->getResult();
+
+        static::assertCount(1, $result);
+        static::assertSame(1, $result->first()?->getTotal());
+    }
+
+    public function testLoadByMultipleStreamsFetchesRootProductIdOnlyOnce(): void
+    {
+        $productId = Uuid::randomHex();
+        $parentId = Uuid::randomHex();
+
+        $first = new ProductCrossSellingEntity();
+        $first->setUniqueIdentifier(Uuid::randomHex());
+        $first->setType(ProductCrossSellingDefinition::TYPE_PRODUCT_STREAM);
+        $first->setProductStreamId(Uuid::randomHex());
+        $first->setProductId($parentId);
+        $first->setLimit(10);
+        $first->setSortBy('name');
+        $first->setSortDirection('ASC');
+
+        $second = new ProductCrossSellingEntity();
+        $second->setUniqueIdentifier(Uuid::randomHex());
+        $second->setType(ProductCrossSellingDefinition::TYPE_PRODUCT_STREAM);
+        $second->setProductStreamId(Uuid::randomHex());
+        $second->setProductId($parentId);
+        $second->setLimit(10);
+        $second->setSortBy('name');
+        $second->setSortDirection('ASC');
+
+        $this->crossSellingRepository->method('search')->willReturn(
+            new EntitySearchResult('product_cross_selling', 2, new ProductCrossSellingCollection([$first, $second]), null, new Criteria(), Context::createDefaultContext())
+        );
+
+        $fetchCount = 0;
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')->willReturnCallback(static function () use (&$fetchCount, $parentId): string {
+            ++$fetchCount;
+
+            return $parentId;
+        });
+
+        $listingLoader = static::createStub(ProductListingLoader::class);
+        $listingLoader->method('load')->willReturn(
+            new EntitySearchResult('product', 0, new ProductCollection(), null, new Criteria(), Context::createDefaultContext())
+        );
+
+        $result = $this->createRoute(listingLoader: $listingLoader, connection: $connection)
+            ->load($productId, new Request(), Generator::generateSalesChannelContext(), new Criteria())
+            ->getResult();
+
+        static::assertCount(2, $result);
+        static::assertSame(1, $fetchCount);
+    }
+
     /**
      * Loads a single stream cross-selling of the product and returns the criteria it was loaded with.
      *

@@ -83,17 +83,23 @@ export default class ProductReviewForm extends ShopwareComponent {
             this.idInput.value = reviewId;
         }
 
-        if (this.modalEl) {
-            window.bootstrap?.Modal.getInstance(this.modalEl)?.hide();
-        }
-
         this.toggle(this.emptyText, false);
         this.setEditLabel();
         this.placeSuccessAlert();
         this.toggle(this.successAlert, true);
-        this.successAlert?.focus();
+        this.closeModal(() => this.successAlert?.focus());
 
         window.Shopware.emit('ReviewForm:Submitted', { productId: this.options.productId, form: this.formEl });
+    }
+
+    closeModal(onClosed) {
+        const modal = window.bootstrap?.Modal.getInstance(this.modalEl);
+        if (modal) {
+            this.modalEl.addEventListener('hidden.bs.modal', onClosed, { once: true });
+            modal.hide();
+        } else {
+            onClosed();
+        }
     }
 
     onFormError(payload) {

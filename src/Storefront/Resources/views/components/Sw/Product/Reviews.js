@@ -8,6 +8,8 @@ export default class ProductReviews extends ShopwareComponent {
     };
 
     init() {
+        this.contentEl = this.el.querySelector('.sw-product-reviews__content');
+        this.statusEl = this.el.querySelector('.sw-product-reviews__status');
         this.domParser = new DOMParser();
         this.activeParams = this.paramsFromUrl();
         this.debouncedReload = this.debounce(this.reload.bind(this), 200);
@@ -38,7 +40,7 @@ export default class ProductReviews extends ShopwareComponent {
 
         // Also drops the page, so the list starts at page one.
         this.activeParams = { ...this.withoutReviewParams(), ...params };
-        this.debouncedReload();
+        this.debouncedReload('announce');
     }
 
     handlePageChange({ elementId, page }) {
@@ -47,7 +49,7 @@ export default class ProductReviews extends ShopwareComponent {
         }
 
         this.activeParams.p = page;
-        this.debouncedReload();
+        this.debouncedReload('focus');
     }
 
     handleReviewSubmitted({ productId }) {
@@ -90,12 +92,16 @@ export default class ProductReviews extends ShopwareComponent {
         }
     }
 
-    async reload() {
+    /**
+     * @param {'announce'|'focus'} [after] Announce the new result, or move focus to it.
+     */
+    async reload(after) {
         if (!this.options.contentUrl) {
             return;
         }
 
         this.setLoading(true);
+        this.statusEl.textContent = '';
 
         // contentUrl already has the base path and elementId.
         const url = new URL(this.options.contentUrl, window.location.origin);
@@ -118,11 +124,25 @@ export default class ProductReviews extends ShopwareComponent {
             return;
         }
 
-        // Replace only the children, so this element and its listeners stay.
-        this.el.replaceChildren(...fresh.childNodes);
+        this.contentEl.replaceChildren(...fresh.querySelector('.sw-product-reviews__content').childNodes);
+
+        if (after === 'announce') {
+            this.statusEl.textContent = fresh.querySelector('.sw-product-reviews__status').dataset.message;
+        }
+
+        if (after === 'focus') {
+            this.focusFirstReview();
+        }
 
         // Keep the hash: it may name the tab the reviews are in.
         const query = new URLSearchParams(this.activeParams).toString();
         window.history.pushState(null, '', `${window.location.pathname}?${query}${window.location.hash}`);
+    }
+
+    focusFirstReview() {
+        const first = this.contentEl.querySelector('.sw-product-review-item');
+        first?.setAttribute('tabindex', '-1');
+        first?.focus({ preventScroll: true });
+        this.el.scrollIntoView({ block: 'start' });
     }
 }

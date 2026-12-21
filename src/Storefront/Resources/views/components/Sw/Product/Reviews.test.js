@@ -7,9 +7,22 @@ import ProductReviews from './Reviews';
 import ProductReviewFilters from './ReviewFilters';
 import ProductReviewForm from './ReviewForm';
 
+/** The children of the reviews element, as the template renders them. */
+function reviewsMarkup(message = '', content = '') {
+    return `
+        <p class="sw-product-reviews__status" role="status" data-message="${message}"></p>
+        <div class="sw-product-reviews__content">${content}</div>
+    `;
+}
+
+function reviewsResponse(message, content) {
+    return { text: async () => `<section data-element-id="reviews">${reviewsMarkup(message, content)}</section>` };
+}
+
 function createReviews() {
     const el = document.createElement('section');
     el.dataset.elementId = 'reviews';
+    el.innerHTML = reviewsMarkup();
     document.body.append(el);
 
     return mount(ProductReviews, el, {
@@ -40,8 +53,9 @@ describe('Sw:Product:Reviews', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         spyOnPushState();
-        fetchReviews = vi.fn().mockResolvedValue({ text: async () => '<section data-element-id="reviews"></section>' });
+        fetchReviews = vi.fn().mockResolvedValue(reviewsResponse());
         vi.stubGlobal('fetch', fetchReviews);
+        Element.prototype.scrollIntoView = vi.fn();
     });
 
     afterEach(() => {
@@ -155,7 +169,7 @@ describe('Sw:Product:Reviews', () => {
 
     it('marks itself as loading while reloading, leaves the reviews in place and clears the state when the reload fails', async () => {
         const component = createReviews();
-        component.el.innerHTML = `
+        component.el.querySelector('.sw-product-reviews__content').innerHTML = `
             <article class="sw-product-review-item is--own"><h5>First</h5></article>
             <article class="sw-product-review-item"><h5>Second</h5></article>
         `;
@@ -193,12 +207,52 @@ describe('Sw:Product:Reviews', () => {
         component.destroy();
     });
 
+    it('announces the result of a filter change in a status region that the reload keeps', async () => {
+        const component = createReviews();
+        const status = component.el.querySelector('.sw-product-reviews__status');
+        fetchReviews.mockResolvedValue(reviewsResponse('3 of 23 reviews', '<article class="sw-product-review-item"></article>'));
+
+        listener('ReviewFilters:Change')({ productId: 'p1', params: { points: '5' } });
+
+        await vi.waitFor(() => expect(status.textContent).toBe('3 of 23 reviews'));
+        expect(status.isConnected).toBe(true);
+        expect(component.el.querySelectorAll('.sw-product-review-item')).toHaveLength(1);
+        expect(document.activeElement).toBe(document.body);
+
+        // A saved review has its own confirmation, so the reload after it clears the status and stays silent.
+        fetchReviews.mockResolvedValue(reviewsResponse('24 of 24 reviews'));
+        listener('ReviewForm:Submitted')({ productId: 'p1' });
+
+        await vi.waitFor(() => expect(window.history.pushState).toHaveBeenCalledTimes(2));
+        expect(status.textContent).toBe('');
+
+        component.destroy();
+    });
+
+    it('moves focus and viewport to the first review of a new page instead of announcing it', async () => {
+        const component = createReviews();
+        fetchReviews.mockResolvedValue(reviewsResponse('23 of 23 reviews', `
+            <article class="sw-product-review-item"></article>
+            <article class="sw-product-review-item"></article>
+        `));
+
+        listener('Pagination:Change')({ elementId: 'reviews', page: 2 });
+
+        await vi.waitFor(() => expect(window.history.pushState).toHaveBeenCalledOnce());
+        expect(document.activeElement).toBe(component.el.querySelector('.sw-product-review-item'));
+        expect(component.el.scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+        expect(component.el.scrollIntoView.mock.contexts[0]).toBe(component.el);
+        expect(component.el.querySelector('.sw-product-reviews__status').textContent).toBe('');
+
+        component.destroy();
+    });
+
     it('reports a saved review together with its product', () => {
         const el = document.createElement('section');
         el.innerHTML = `
             <div class="sw-product-review-form__empty"><p>No reviews yet</p></div>
             <button class="sw-product-review-form__trigger">Write review</button>
-            <div class="sw-product-review-form__success d-none" hidden></div>
+            <div class="sw-product-review-form__success d-none" tabindex="-1" hidden></div>
             <div class="sw-product-review-form__modal">
                 <h2 class="sw-modal__title">Write review</h2>
                 <form class="sw-product-review-form__form"><input name="id"></form>
@@ -217,6 +271,12 @@ describe('Sw:Product:Reviews', () => {
         // The modal closes, the confirmation shows and a follow-up submit edits the saved review.
         expect(hide).toHaveBeenCalledOnce();
         expect(el.querySelector('.sw-product-review-form__success').hidden).toBe(false);
+
+        // Bootstrap focuses the trigger when the modal is hidden, so the confirmation takes the focus only after that.
+        expect(document.activeElement).toBe(document.body);
+        el.querySelector('.sw-product-review-form__modal').dispatchEvent(new Event('hidden.bs.modal'));
+        expect(document.activeElement).toBe(el.querySelector('.sw-product-review-form__success'));
+
         expect(el.querySelector('input[name="id"]').value).toBe('review-1');
         expect(el.querySelector('.sw-product-review-form__trigger').textContent).toBe('Edit review');
         expect(el.querySelector('.sw-modal__title').textContent).toBe('Edit review');
@@ -258,7 +318,7 @@ describe('Sw:Product:Reviews', () => {
     it('moves the confirmation above the review list of the same product only', () => {
         const el = document.createElement('section');
         el.innerHTML = `
-            <div class="sw-product-review-form__success d-none" hidden></div>
+            <div class="sw-product-review-form__success d-none" tabindex="-1" hidden></div>
             <form class="sw-product-review-form__form"><input name="id"></form>
         `;
         const otherList = document.createElement('section');
@@ -272,7 +332,9 @@ describe('Sw:Product:Reviews', () => {
         listener('Form:Response')({ form, payload: { id: 'review-1' } });
 
         // Without a list of its own product the confirmation stays with the form.
+        // No modal is open, so it takes the focus right away.
         expect(alert.parentElement).toBe(el);
+        expect(document.activeElement).toBe(alert);
 
         const ownList = document.createElement('section');
         ownList.dataset.component = 'Sw:Product:Reviews';

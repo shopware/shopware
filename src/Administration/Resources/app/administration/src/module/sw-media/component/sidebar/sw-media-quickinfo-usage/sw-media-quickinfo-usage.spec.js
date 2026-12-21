@@ -283,6 +283,7 @@ describe('module/sw-media/components/sw-media-quickinfo-usage', () => {
         expect(usages.some((usage) => usage.name === 'Slot Category')).toBeTruthy();
     });
 
+    /** @characterization */
     it('only searches the areas the user may read', async () => {
         await wrapper.unmount();
         global.activeAclRoles = [
@@ -308,6 +309,7 @@ describe('module/sw-media/components/sw-media-quickinfo-usage', () => {
         expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
     });
 
+    /** @characterization */
     it('names the areas it did not check and adapts the empty state', async () => {
         await wrapper.unmount();
         global.activeAclRoles = [
@@ -343,6 +345,7 @@ describe('module/sw-media/components/sw-media-quickinfo-usage', () => {
         expect(hint.text()).not.toContain('areaCategories');
     });
 
+    /** @characterization */
     it('shows no hint when the user may read every area', async () => {
         await flushPromises();
 

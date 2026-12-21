@@ -4,6 +4,7 @@
 import { getTagAssignmentAreas } from './tag-assignment-areas';
 
 describe('src/module/sw-settings-tag/helper/tag-assignment-areas', () => {
+    /** @characterization */
     it('should build one area per many-to-many association', () => {
         const areas = getTagAssignmentAreas({
             id: {},
@@ -30,6 +31,7 @@ describe('src/module/sw-settings-tag/helper/tag-assignment-areas', () => {
         ]);
     });
 
+    /** @characterization */
     it('should require the reads of the associations the list loads', () => {
         const areas = getTagAssignmentAreas({
             products: { relation: 'many_to_many', entity: 'product' },

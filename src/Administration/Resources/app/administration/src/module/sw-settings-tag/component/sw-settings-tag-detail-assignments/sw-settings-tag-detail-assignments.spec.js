@@ -490,6 +490,7 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-assignments', 
         expect(wrapper.vm.counts.bar).toBe(0);
     });
 
+    /** @characterization */
     it('should only offer the areas the user can read and name the others', async () => {
         const wrapper = await createWrapper({
             can: (privilege) => ['media:read', 'customer:read'].includes(privilege),
@@ -513,6 +514,7 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-assignments', 
         ]);
     });
 
+    /** @characterization */
     it('should treat products as unreadable without the variant option reads', async () => {
         // The product list loads `options.group`, which the API rejects without these reads
         const wrapper = await createWrapper({
@@ -523,6 +525,7 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-assignments', 
         expect(getOfferedEntities(wrapper)).toEqual(['media']);
     });
 
+    /** @characterization */
     it('should not search when the user can read no area', async () => {
         const wrapper = await createWrapper({ can: () => false });
         await flushPromises();

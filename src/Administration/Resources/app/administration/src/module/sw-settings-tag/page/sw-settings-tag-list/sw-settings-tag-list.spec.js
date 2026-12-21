@@ -436,6 +436,7 @@ describe('module/sw-settings-tag/page/sw-settings-tag-list', () => {
         expect(wrapper.find('.mt-empty-state__button').exists()).toBe(false);
     });
 
+    /** @characterization */
     it('should only count, sort and filter the areas the user can read', async () => {
         const wrapper = await createWrapper(
             [],
@@ -469,6 +470,7 @@ describe('module/sw-settings-tag/page/sw-settings-tag-list', () => {
         ]);
     });
 
+    /** @characterization */
     it('should not show the unchecked areas hint when every area is readable', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
@@ -476,6 +478,7 @@ describe('module/sw-settings-tag/page/sw-settings-tag-list', () => {
         expect(wrapper.find('.sw-settings-tag-list__unchecked-areas-hint').exists()).toBe(false);
     });
 
+    /** @characterization */
     it.each([
         ['every area is readable', allAreaReads, true],
         ['one area is not readable', allAreaReads.filter((read) => read !== 'rule:read'), false],
@@ -490,6 +493,7 @@ describe('module/sw-settings-tag/page/sw-settings-tag-list', () => {
         expect(wrapper.find('sw-modal-stub').exists()).toBe(expected);
     });
 
+    /** @characterization */
     it('should hide merging tags without the privileges to create and delete tags', async () => {
         const wrapper = await createWrapper(['tag.creator'], allAreaReads);
         await flushPromises();

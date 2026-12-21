@@ -46,6 +46,16 @@ class McpToolResultTest extends TestCase
         static::assertNull($failure->data);
     }
 
+    public function testMissingPrivilegesNamesThemInTheMessageAndTheDetails(): void
+    {
+        $result = McpToolResult::missingPrivileges(['product:read', 'order:read']);
+
+        static::assertTrue($result->isError());
+        static::assertSame('Missing privilege: product:read, order:read', $result->error->message);
+        static::assertSame(McpToolError::MISSING_PRIVILEGE, $result->error->code);
+        static::assertSame(['privileges' => ['product:read', 'order:read']], $result->error->details);
+    }
+
     public function testFailureDefaultsToTheGenericErrorCode(): void
     {
         static::assertSame(McpToolError::TOOL_ERROR, McpToolResult::failure('Nope')->error?->code);

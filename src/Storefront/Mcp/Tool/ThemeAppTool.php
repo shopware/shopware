@@ -8,7 +8,6 @@ use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
-use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
@@ -24,10 +23,8 @@ use Symfony\Component\Filesystem\Filesystem;
 #[McpToolRequires('theme:read')]
 final class ThemeAppTool extends McpToolResponse
 {
-    public function __construct(
-        private readonly McpContextProvider $contextProvider,
-        private readonly Filesystem $filesystem,
-    ) {
+    public function __construct(private readonly Filesystem $filesystem)
+    {
     }
 
     /**
@@ -45,10 +42,6 @@ final class ThemeAppTool extends McpToolResponse
         #[Schema(description: 'App version in major.minor.patch format. Increment it when uploading an update.')]
         string $version = '1.0.0',
     ): McpToolResult {
-        if ($error = $this->requirePrivilegeResult($this->contextProvider->getContext(), 'theme:read')) {
-            return $error;
-        }
-
         $draft = new ThemeAppDraft($label, $stylesheet, $templates, strtolower($primaryColor), $version);
         if (($message = $draft->error()) !== null) {
             return $this->errorResult($message, McpToolError::INVALID_ARGUMENTS);

@@ -47,7 +47,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
+use Shopware\Storefront\Mcp\Tool\ThemeAppTool;
 use Shopware\Storefront\Mcp\Tool\ThemeConfigTool;
+use Shopware\Storefront\Mcp\Tool\ThemeTemplateTool;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -229,6 +231,8 @@ class McpToolDeclaredPrivilegesTest extends TestCase
         yield 'media upload to a product' => ['shopware-media-upload', MediaUploadTool::class, ['url' => 'not-a-url', 'productId' => self::MISSING_ID], ['media:create', 'product:update', 'product_media:create']];
         yield 'theme config read' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel'], ['theme:read']];
         yield 'theme config update' => ['shopware-theme-config', ThemeConfigTool::class, ['salesChannelId' => 'No such sales channel', 'action' => 'update'], ['theme:read', 'theme:update']];
+        yield 'theme app export' => ['shopware-theme-app', ThemeAppTool::class, ['label' => 'MCP', 'stylesheet' => '.hero {}'], ['theme:read']];
+        yield 'theme template lookup' => ['shopware-theme-template', ThemeTemplateTool::class, ['query' => 'layout/header'], ['theme:read']];
     }
 
     #[After]

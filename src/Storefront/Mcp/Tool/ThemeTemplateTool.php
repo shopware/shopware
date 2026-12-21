@@ -8,7 +8,6 @@ use Mcp\Schema\ToolAnnotations;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
-use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\Mcp\Tool\McpToolResponse;
@@ -23,18 +22,10 @@ use Symfony\Component\Finder\Finder;
 #[McpToolRequires('theme:read')]
 final class ThemeTemplateTool extends McpToolResponse
 {
-    public function __construct(private readonly McpContextProvider $contextProvider)
-    {
-    }
-
     public function __invoke(
         #[Schema(description: 'Case-sensitive path fragment (for example layout/header) or exact path starting with storefront/.')]
         string $query,
     ): McpToolResult {
-        if ($error = $this->requirePrivilegeResult($this->contextProvider->getContext(), 'theme:read')) {
-            return $error;
-        }
-
         if (trim($query) === '') {
             return $this->errorResult('Enter a template name or a path fragment such as layout/header.', McpToolError::INVALID_ARGUMENTS);
         }

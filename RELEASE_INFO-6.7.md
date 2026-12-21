@@ -1412,6 +1412,7 @@ Export Twig overrides and optional browser CSS with `shopware-theme-app`.
 A user with `theme:read` can obtain the ZIP for review.
 An extension administrator reviews the source as trusted storefront code, uploads the app and assigns the theme.
 Keep the label and increment the version for subsequent uploads.
+
 ### Storefront sliders respect reduced motion
 
 Image and product sliders and image galleries skip slide animations and disable automatic rotation for shoppers who prefer reduced motion.

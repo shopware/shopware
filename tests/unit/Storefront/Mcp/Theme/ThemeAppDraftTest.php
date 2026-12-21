@@ -40,6 +40,44 @@ class ThemeAppDraftTest extends TestCase
         static::assertSame(['@Storefront'], json_decode($files['Resources/theme.json'], true, flags: \JSON_THROW_ON_ERROR)['style']);
     }
 
+    public function testABrandColorAloneBecomesThePrimaryColorOfTheTheme(): void
+    {
+        $draft = new ThemeAppDraft('Store', '', [], '#12685b');
+        static::assertNull($draft->error());
+
+        $files = $draft->files();
+        $theme = json_decode($files['Resources/theme.json'], true, flags: \JSON_THROW_ON_ERROR);
+        static::assertSame(['fields' => ['sw-color-brand-primary' => ['value' => '#12685b']]], $theme['config']);
+        static::assertSame(['@Storefront'], $theme['asset']);
+        static::assertSame(['Resources/theme.json', 'manifest.xml'], array_keys($files));
+    }
+
+    #[DataProvider('invalidDrafts')]
+    public function testRejectsInvalidDrafts(ThemeAppDraft $draft, string $message): void
+    {
+        static::assertSame($message, $draft->error());
+    }
+
+    /**
+     * @return iterable<string, array{ThemeAppDraft, string}>
+     */
+    public static function invalidDrafts(): iterable
+    {
+        $name = 'Use a single-line theme name of 1 to 80 characters.';
+        yield 'blank label' => [new ThemeAppDraft(' ', '.a {}', []), $name];
+        yield 'too long label' => [new ThemeAppDraft(str_repeat('a', 81), '.a {}', []), $name];
+        yield 'multi-line label' => [new ThemeAppDraft("Store\nTheme", '.a {}', []), $name];
+        yield 'version with a prefix' => [new ThemeAppDraft('Store', '.a {}', [], version: 'v1.0.0'), 'Use a numeric major.minor.patch version.'];
+        yield 'version with leading zero' => [new ThemeAppDraft('Store', '.a {}', [], version: '1.01.0'), 'Use a numeric major.minor.patch version.'];
+        yield 'stylesheet not in UTF-8' => [new ThemeAppDraft('Store', "\xff", []), 'Use UTF-8 for the stylesheet.'];
+        yield 'short brand color' => [new ThemeAppDraft('Store', '', [], '#fff'), 'Enter a six-digit hex brand color, for example #12685b.'];
+        yield 'nothing to export' => [new ThemeAppDraft('Store', '', []), 'Supply a stylesheet, a template or a brand color.'];
+        yield 'too many templates' => [new ThemeAppDraft('Store', '', array_map(static fn (int $i) => ['path' => 'storefront/t' . $i . '.html.twig', 'source' => 'x'], range(1, 33))), 'Supply a list of up to 32 Storefront templates.'];
+        yield 'templates keyed by path' => [new ThemeAppDraft('Store', '', ['storefront/base.html.twig' => ['path' => 'storefront/base.html.twig', 'source' => 'x']]), 'Supply a list of up to 32 Storefront templates.'];
+        yield 'own meta template next to the stylesheet' => [new ThemeAppDraft('Store', '.a {}', [['path' => 'storefront/layout/meta.html.twig', 'source' => 'x']]), 'The supplied stylesheet uses storefront/layout/meta.html.twig. Include your own stylesheet link when overriding that template.'];
+        yield 'sources above 256 KiB' => [new ThemeAppDraft('Store', str_repeat('a', 262145), []), 'The combined Twig and CSS source exceeds 256 KiB.'];
+    }
+
     /**
      * @param array<mixed> $templates
      */

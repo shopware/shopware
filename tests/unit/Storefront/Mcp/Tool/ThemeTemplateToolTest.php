@@ -5,9 +5,8 @@ namespace Shopware\Tests\Unit\Storefront\Mcp\Tool;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Storefront\Mcp\Tool\ThemeTemplateTool;
-use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * @internal
@@ -18,10 +17,33 @@ class ThemeTemplateToolTest extends TestCase
 {
     public function testTemplateLookupReturnsTheInstalledStorefrontSource(): void
     {
-        $tool = new ThemeTemplateTool(new McpContextProvider(new RequestStack()));
+        $tool = new ThemeTemplateTool();
         $path = 'storefront/layout/header/header.html.twig';
-        static::assertContains($path, $tool('layout/header/header')->data['paths']);
-        static::assertStringContainsString('block layout_header_navigation', $tool($path)->data['source']);
-        static::assertSame([], $tool('../composer.json')->data['paths']);
+
+        $matches = $tool('layout/header/header')->data;
+        static::assertContains($path, $matches['paths']);
+        static::assertSame(\count($matches['paths']), $matches['total']);
+
+        $template = $tool($path)->data;
+        static::assertSame($path, $template['path']);
+        static::assertStringContainsString('block layout_header_navigation', $template['source']);
+
+        static::assertSame(['paths' => [], 'total' => 0], $tool('../composer.json')->data);
+    }
+
+    public function testLimitsTheListedPathsButReportsTheTotal(): void
+    {
+        $result = (new ThemeTemplateTool())('storefront/')->data;
+
+        static::assertCount(50, $result['paths']);
+        static::assertGreaterThan(50, $result['total']);
+        $sorted = $result['paths'];
+        sort($sorted);
+        static::assertSame($sorted, $result['paths']);
+    }
+
+    public function testRejectsAnEmptyQuery(): void
+    {
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, (new ThemeTemplateTool())(' ')->error?->code);
     }
 }

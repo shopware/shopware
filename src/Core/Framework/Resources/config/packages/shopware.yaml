@@ -805,6 +805,7 @@ shopware:
     dompdf:
         options:
             isRemoteEnabled: true
+            fontDir: '%kernel.project_dir%/var/dompdf/fonts'
 
     stock:
         enable_stock_management: true

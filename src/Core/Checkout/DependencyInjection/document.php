@@ -198,6 +198,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DocumentTemplateRenderer::class),
             param('kernel.project_dir'),
             service(ExtensionDispatcher::class),
+            service(Filesystem::class),
         ])
         ->tag('document_type.renderer', ['key' => 'pdf']);
 

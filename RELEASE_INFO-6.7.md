@@ -1589,6 +1589,36 @@ When it is enabled, the detail page of a main product that displays a variant, f
 Query string and hash are kept, and the response itself does not change.
 The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
 
+### PDF document fonts are cached in `var/dompdf/fonts`
+
+PDF documents now cache fonts loaded via `@font-face` in `var/dompdf/fonts` instead of `vendor/dompdf/dompdf/lib/fonts`.
+`shopware.dompdf.options.fontDir` defaults to this directory, and the directory is created on the first PDF render.
+`shopware.dompdf.options.fontCache` uses the `fontDir` value unless you set it.
+Existing installations download the fonts once after the update.
+
+PDF rendering now also reads a `fontDir` set in your configuration.
+Before, it downloaded and rewrote every font on each render, and failed when the directory was not writable.
+With a filled cache, rendering now neither downloads nor writes fonts.
+
+If you installed fonts into `vendor/dompdf/dompdf/lib/fonts`, for example with dompdf's `load_font.php`, they are no longer found.
+Install them again into `var/dompdf/fonts`, or set `fontDir` back to the vendor directory.
+
+If a font file in the cache is broken, delete `var/dompdf/fonts`.
+The next render downloads the fonts again.
+
+If `var/dompdf/fonts` cannot be created, documents without `@font-face` fonts still render.
+For a read-only application, point `fontDir` to a writable directory:
+
+```yaml
+shopware:
+    dompdf:
+        options:
+            fontDir: '/mnt/writable/dompdf-fonts'
+```
+
+Alternatively, render a document at build time to fill the cache, and ship the directory read-only.
+A font that is not in the cache yet, for example from a changed template, then fails the render.
+
 # 6.7.17.1
 
 ## Security Fixes

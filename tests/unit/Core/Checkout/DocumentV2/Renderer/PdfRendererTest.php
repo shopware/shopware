@@ -22,7 +22,10 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
+use Shopware\Core\Test\Stub\Framework\Util\InMemoryUtilFilesystem;
 use Smalot\PdfParser\Parser;
+use Symfony\Component\Filesystem\Exception\IOException;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * @internal
@@ -38,7 +41,7 @@ class PdfRendererTest extends TestCase
 
     public function testConfig(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
 
         static::assertSame(DocumentFormat::PDF->value, $renderer->getFormat());
         static::assertSame([DocumentFormat::HTML->value], $renderer->getDependencies());
@@ -46,7 +49,7 @@ class PdfRendererTest extends TestCase
 
     public function testRenderToString(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
         $html = $this->htmlResult('<html><body><p>invoice body</p></body></html>');
 
         $state = new RenderState();
@@ -68,9 +71,44 @@ class PdfRendererTest extends TestCase
         static::assertSame('application/pdf', (new \finfo(\FILEINFO_MIME_TYPE))->buffer($result->content));
     }
 
+    public function testRenderToStringCreatesFontDirectories(): void
+    {
+        $filesystem = new InMemoryUtilFilesystem();
+        $renderer = new PdfRenderer(
+            [...self::DOMPDF_OPTIONS, 'fontDir' => '/var/dompdf/fonts', 'fontCache' => '/var/dompdf/font-cache'],
+            $filesystem,
+        );
+
+        $state = new RenderState();
+        $state->add($this->htmlResult('<html><body><p>invoice body</p></body></html>'));
+
+        $renderer->renderToString($this->createInput($this->createMeta()), $state, Context::createDefaultContext());
+
+        static::assertTrue($filesystem->exists('/var/dompdf/fonts'), 'dompdf does not create a missing fontDir itself');
+        static::assertTrue($filesystem->exists('/var/dompdf/font-cache'), 'dompdf does not create a missing fontCache itself');
+    }
+
+    public function testRenderToStringWorksWhenFontDirectoriesCannotBeCreated(): void
+    {
+        $filesystem = static::createStub(Filesystem::class);
+        $filesystem->method('mkdir')->willThrowException(new IOException('Failed to create "/var/dompdf/fonts"'));
+
+        $renderer = new PdfRenderer(
+            [...self::DOMPDF_OPTIONS, 'fontDir' => '/var/dompdf/fonts', 'fontCache' => '/var/dompdf/fonts'],
+            $filesystem,
+        );
+
+        $state = new RenderState();
+        $state->add($this->htmlResult('<html><body><p>invoice body</p></body></html>'));
+
+        $result = $renderer->renderToString($this->createInput($this->createMeta()), $state, Context::createDefaultContext());
+
+        static::assertStringStartsWith('%PDF-', $result->content, 'A document without @font-face does not need the font cache');
+    }
+
     public function testRenderToStringUsesConfiguredInfix(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
         $html = $this->htmlResult('<html><body><p>invoice body</p></body></html>');
 
         $state = new RenderState();
@@ -89,7 +127,7 @@ class PdfRendererTest extends TestCase
 
     public function testThrowsWhenHtmlDependencyMissing(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
 
         $this->expectExceptionObject(
             DocumentV2Exception::unknownRenderResult(DocumentFormat::HTML->value),
@@ -104,7 +142,7 @@ class PdfRendererTest extends TestCase
 
     public function testThrowsWhenMetaRenderDataMissing(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
         $html = $this->htmlResult('<html><body><p>invoice body</p></body></html>');
 
         $state = new RenderState();
@@ -127,7 +165,7 @@ class PdfRendererTest extends TestCase
     #[DataProvider('provideFontFamiliesForPageCountInjection')]
     public function testPageCountInjected(string $fontFamily): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
 
         $raw = <<<HTML
             <html><head><style>body { font-family: {$fontFamily}; }</style></head><body>
@@ -164,7 +202,7 @@ class PdfRendererTest extends TestCase
 
     public function testScreenHiddenContentRemainsVisibleInPdf(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS);
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
 
         $raw = <<<'HTML'
             <html><head>

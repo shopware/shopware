@@ -229,6 +229,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             param('shopware.dompdf.options'),
+            service(Filesystem::class),
         ])
         ->tag('shopware.document_v2.renderer');
 

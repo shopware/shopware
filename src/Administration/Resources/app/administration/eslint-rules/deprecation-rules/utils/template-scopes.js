@@ -7,7 +7,7 @@
  */
 
 const espree = require('espree');
-const { majorVersionOf, directiveMajorTruth } = require('./flag-conditions');
+const { majorVersionOf, directiveMajorTruth, removingMajors } = require('./flag-conditions');
 const { isFunction } = require('./script-markers');
 
 /** The component that silences the deprecations of the components on its first level. */
@@ -111,6 +111,19 @@ function templateRemovingMajors(element) {
     }
 
     return majors;
+}
+
+/**
+ * The majors whose flag stops `node` in the `v-if` or `v-else-if` condition of `element` itself from running: an
+ * operand the condition reaches only after a check of the major decided it, an earlier link of the chain that is
+ * always true, or an element around it. The condition runs before it decides, so it does not remove itself.
+ */
+function conditionRemovingMajors(element, node) {
+    return [
+        ...removingMajors(node),
+        directiveOf(element, 'else-if') ? chainRemovingMajor(element) : null,
+        ...templateRemovingMajors(element.parent),
+    ].filter(Boolean);
 }
 
 /**
@@ -230,6 +243,7 @@ module.exports = {
     SILENCE_ELEMENT,
     propNameOf,
     templateRemovingMajors,
+    conditionRemovingMajors,
     silencingMajor,
     passesTruthy,
     interpolatedIdentifiers,

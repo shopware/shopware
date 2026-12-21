@@ -7,7 +7,7 @@
  * member, or the `deprecated` option of a component or a prop that the deprecation plugin reads.
  *
  * The index is built once per process, on first use, for the Administration a linted file belongs to: the closest
- * folder above it with `public-api/index.json`.
+ * folder above it with `public-api/index.json`. An editor's ESLint server keeps it until the server restarts.
  *
  * ESLint's `--cache` reuses the result of a file whose content and config are unchanged, so a deprecation added to
  * or removed from another file does not re-lint it. `npm run lint` uses the cache; delete
@@ -43,7 +43,8 @@ const fs = require('fs');
 const path = require('path');
 const espree = require('espree');
 const tsParser = require('@typescript-eslint/parser');
-const { majorVersionOf, removingMajors } = require('./flag-conditions');
+const { majorVersionOf, isAtOrBefore, removingMajors } = require('./flag-conditions');
+const { isFunction, computedOf } = require('./script-markers');
 
 /** The file whose folder holds a snapshot, which makes the folder above it an Administration root. */
 const SNAPSHOT_INDEX = path.join('public-api', 'index.json');
@@ -139,17 +140,6 @@ function filesBelow(directory, extensions) {
  */
 function relativePath(root, file) {
     return path.relative(root, file).split(path.sep).join('/');
-}
-
-/**
- * Whether the major `a` comes before or with the major `b`, like `v6.8.0` before `v6.9.0`.
- */
-function isAtOrBefore(a, b) {
-    const left = a.slice(1).split('.').map(Number);
-    const right = b.slice(1).split('.').map(Number);
-    const difference = left.map((part, position) => part - right[position]).find((delta) => delta !== 0);
-
-    return (difference ?? 0) <= 0;
 }
 
 /**
@@ -307,17 +297,6 @@ function keyName(node) {
 }
 
 /**
- * Whether a node is a function of any form, whose body can start with a guard.
- */
-function isFunction(node) {
-    return [
-        'FunctionExpression',
-        'ArrowFunctionExpression',
-        'FunctionDeclaration',
-    ].includes(node?.type);
-}
-
-/**
  * The property an object is the value of, like `computed` for `computed: { … }`. `null` for any other object.
  */
 function propertyHolding(object) {
@@ -352,13 +331,9 @@ function memberOfFunction(fn) {
     }
 
     if (parent.type === 'Property' && parent.value === fn) {
-        const name = keyName(parent.key);
-        const computed = propertyHolding(parent.parent);
-        const isAccessor = (name === 'get' || name === 'set') && computed !== null;
+        const member = computedOf(parent);
 
-        return isAccessor
-            ? { name: keyName(computed.key), section: sectionOf(computed) }
-            : { name, section: sectionOf(parent) };
+        return { name: keyName(member.key), section: sectionOf(member) };
     }
 
     if (fn.type === 'FunctionDeclaration') {
@@ -831,5 +806,4 @@ module.exports = {
     relativePath,
     findMember,
     componentGuardOf,
-    isAtOrBefore,
 };

@@ -5,22 +5,23 @@
 API report of the services of `src/core/service/api/dashboard-news.api.service.ts` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-service dashboardNewsService  public  ts  typed  api-service
-  registered src/core/service/api/index.ts
-  source src/core/service/api/dashboard-news.api.service.ts
+service dashboardNewsService  private  ts  typed  api-service  [private]
+  registered src/core/service/api/index.ts  [private]
+  source src/core/service/api/dashboard-news.api.service.ts  [private]
+  visibility-source export  [private]
 
 properties
-  apiEndpoint: string
-  client: HttpClient
-  contentType: string
-  endpoint: any
-  httpClient: HttpClient
-  loginService: LoginService
-  name: any
-  type: any
+  apiEndpoint: string  [private]
+  client: HttpClient  [private]
+  contentType: string  [private]
+  endpoint: any  [private]
+  httpClient: HttpClient  [private]
+  loginService: LoginService  [private]
+  name: any  [private]
+  type: any  [private]
 
 methods
-  getApiBasePath(id?: string | number, prefix?: any = ''): string
-  getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders
-  getNews(): Promise<DashboardNewsResponse>
+  getApiBasePath(id?: string | number, prefix?: any = ''): string  [private]
+  getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders  [private]
+  getNews(): Promise<DashboardNewsResponse>  [private]
 ```

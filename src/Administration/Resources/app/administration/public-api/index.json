@@ -17037,7 +17037,7 @@
         },
         "dashboardNewsService": {
             "file": "core/service/api/dashboard-news.api.service",
-            "visibility": "public"
+            "visibility": "private"
         },
         "documentService": {
             "file": "core/service/api/document.api.service",

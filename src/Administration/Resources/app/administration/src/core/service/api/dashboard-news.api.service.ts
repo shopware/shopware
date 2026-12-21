@@ -35,8 +35,11 @@ export interface DashboardNewsResponse {
     items: DashboardNewsItem[];
 }
 
-class DashboardNewsApiService extends ApiService {
-    constructor(httpClient: HttpClient, loginService: LoginService, apiEndpoint = 'dashboard-news') {
+/**
+ * @private
+ */
+export default class DashboardNewsApiService extends ApiService {
+    constructor(httpClient: HttpClient, loginService: LoginService, apiEndpoint = '_admin/dashboard') {
         super(httpClient, loginService, apiEndpoint);
         this.name = 'dashboardNewsService';
     }
@@ -44,11 +47,8 @@ class DashboardNewsApiService extends ApiService {
     getNews(): Promise<DashboardNewsResponse> {
         const headers = this.getBasicHeaders();
 
-        return this.httpClient.get<DashboardNewsResponse>('/_admin/dashboard/news', { headers }).then((response) => {
+        return this.httpClient.get<DashboardNewsResponse>(this.getApiBasePath('news'), { headers }).then((response) => {
             return ApiService.handleResponse<DashboardNewsResponse>(response);
         });
     }
 }
-
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations -- Registered automatically as an API service, not a public API.
-export default DashboardNewsApiService;

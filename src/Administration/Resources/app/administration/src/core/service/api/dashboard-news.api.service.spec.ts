@@ -11,7 +11,7 @@ function createService() {
     const loginService = createLoginService(client, context);
     const service = new DashboardNewsService(client, loginService);
 
-    return { service, clientMock };
+    return { service, clientMock, loginService };
 }
 
 /**
@@ -28,16 +28,17 @@ describe('dashboardNewsService', () => {
 
     /** @characterization */
     it('returns the items', async () => {
-        const { service, clientMock } = createService();
-        clientMock.onGet('/_admin/dashboard/news').reply(200, fixture);
+        const { service, clientMock, loginService } = createService();
+        clientMock.onGet('_admin/dashboard/news').reply(200, fixture);
 
         await expect(service.getNews()).resolves.toEqual(fixture);
+        expect(clientMock.history.get[0].headers?.Authorization).toBe(`Bearer ${loginService.getToken()}`);
     });
 
     /** @characterization */
     it('returns an empty list', async () => {
         const { service, clientMock } = createService();
-        clientMock.onGet('/_admin/dashboard/news').reply(200, { items: [] });
+        clientMock.onGet('_admin/dashboard/news').reply(200, { items: [] });
 
         await expect(service.getNews()).resolves.toEqual({ items: [] });
     });
@@ -45,7 +46,7 @@ describe('dashboardNewsService', () => {
     /** @characterization */
     it('rejects on a server error', async () => {
         const { service, clientMock } = createService();
-        clientMock.onGet('/_admin/dashboard/news').reply(500);
+        clientMock.onGet('_admin/dashboard/news').reply(500);
 
         await expect(service.getNews()).rejects.toMatchObject({ response: { status: 500 } });
     });

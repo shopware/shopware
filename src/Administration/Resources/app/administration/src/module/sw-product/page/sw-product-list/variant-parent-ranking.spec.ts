@@ -35,7 +35,8 @@ describe('module/sw-product/page/sw-product-list/variant-parent-ranking', () => 
     });
 
     it('shares the cached variants between pages of the same search and reloads them on a silent load', async () => {
-        const search = jest.fn(() => Promise.resolve([]));
+        type CacheOptions = { cacheKey: unknown[]; forceReload: boolean };
+        const search = jest.fn<Promise<unknown[]>, [Criteria, unknown, CacheOptions]>(() => Promise.resolve([]));
         const productRepository = { search } as unknown as Repository<'product'>;
         const cacheOptions = async (page: number, term: string, silent = false) => {
             const criteria = new Criteria(page, 25).setTerm(term);
@@ -45,7 +46,7 @@ describe('module/sw-product/page/sw-product-list/variant-parent-ranking', () => 
                 silent,
             });
 
-            return search.mock.lastCall?.[2] as { cacheKey: unknown[]; forceReload: boolean };
+            return search.mock.lastCall?.[2];
         };
 
         const firstPage = await cacheOptions(1, 'shirt');
@@ -53,10 +54,10 @@ describe('module/sw-product/page/sw-product-list/variant-parent-ranking', () => 
         const otherTerm = await cacheOptions(1, 'jacket');
         const silentLoad = await cacheOptions(2, 'shirt', true);
 
-        expect(firstPage.cacheKey[0]).toBe(VARIANT_PARENTS_CACHE_KEY);
+        expect(firstPage?.cacheKey[0]).toBe(VARIANT_PARENTS_CACHE_KEY);
         expect(secondPage).toEqual(firstPage);
-        expect(otherTerm.cacheKey).not.toEqual(firstPage.cacheKey);
-        expect(firstPage.forceReload).toBe(false);
+        expect(otherTerm?.cacheKey).not.toEqual(firstPage?.cacheKey);
+        expect(firstPage?.forceReload).toBe(false);
         expect(silentLoad).toEqual({ ...firstPage, forceReload: true });
     });
 });

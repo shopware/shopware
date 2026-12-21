@@ -707,6 +707,8 @@
     "reviewSortNewLabel": "Most recent",
     "reviewCountAfter": "{1} review|[0,Inf[ reviews",
     "reviewCountBefore": "of",
+    "reviewBreakdownStars": "{1} %count% star|[0,Inf[ %count% stars",
+    "reviewBreakdownText": "{1} %stars%, %count% review|[0,Inf[ %stars%, %count% reviews",
     "reviewListEmpty": "No reviews found. Share your insights with others.",
     "reviewEmptyStateTitle": "No reviews yet",
     "reviewLoginHeader": "Login",

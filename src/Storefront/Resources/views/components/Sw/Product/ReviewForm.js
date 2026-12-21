@@ -51,7 +51,9 @@ export default class ProductReviewForm extends ShopwareComponent {
         }
     }
 
-    /** Passes the current hash to the login, so the guest returns to the same tab. */
+    /** 
+     * Passes the current hash to the login, so the guest returns to the same tab. 
+     */
     onLoginModalShow() {
         const fragment = window.location.hash.slice(1);
         if (!this.loginLink || !fragment) {

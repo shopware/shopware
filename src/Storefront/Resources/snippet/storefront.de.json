@@ -707,6 +707,8 @@
     "reviewSortNewLabel": "Neueste Bewertung",
     "reviewCountAfter": "{1} Bewertung|[0,Inf[ Bewertungen",
     "reviewCountBefore": "von",
+    "reviewBreakdownStars": "{1} %count% Stern|[0,Inf[ %count% Sterne",
+    "reviewBreakdownText": "{1} %stars%, %count% Bewertung|[0,Inf[ %stars%, %count% Bewertungen",
     "reviewListEmpty": "Keine Bewertungen gefunden. Teilen Sie Ihre Erfahrungen mit anderen.",
     "reviewEmptyStateTitle": "Noch keine Bewertungen",
     "reviewLoginHeader": "Anmelden",

@@ -108,7 +108,7 @@
                 <twig:Sw:Alert
                     variant="success"
                     class="sw-product-review-form__success d-none"
-                    aria-live="polite"
+                    role="status"
                     tabindex="-1"
                     hidden
                 >
@@ -129,7 +129,6 @@
                         <twig:Sw:Alert
                             variant="danger"
                             class="sw-product-review-form__error d-none"
-                            aria-live="assertive"
                             hidden
                         >
                             {{ 'detail.reviewFormErrorAlert'|trans|sw_sanitize }}

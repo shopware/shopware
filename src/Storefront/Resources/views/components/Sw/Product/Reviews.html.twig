@@ -32,6 +32,7 @@
 
 {% set attributeDefaults = {
     class: 'sw-product-reviews',
+    'aria-label': 'detail.tabsReview'|trans|striptags,
     'data-component': 'Sw:Product:Reviews',
     'data-component-options': reviewsOptions|json_encode,
 } %}

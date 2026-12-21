@@ -170,8 +170,8 @@ describe('Sw:Product:Reviews', () => {
     it('marks itself as loading while reloading, leaves the reviews in place and clears the state when the reload fails', async () => {
         const component = createReviews();
         component.el.querySelector('.sw-product-reviews__content').innerHTML = `
-            <article class="sw-product-review-item is--own"><h5>First</h5></article>
-            <article class="sw-product-review-item"><h5>Second</h5></article>
+            <article class="sw-product-review-item is--own"><h3>First</h3></article>
+            <article class="sw-product-review-item"><h3>Second</h3></article>
         `;
         const markup = component.el.innerHTML;
         let failRequest;

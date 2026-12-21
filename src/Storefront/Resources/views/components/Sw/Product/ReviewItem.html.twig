@@ -18,8 +18,11 @@
     },
 }) %}
 
+{% set titleId = 'sw-product-review-item-title-' ~ random() %}
+
 {% set attributeDefaults = {
     class: reviewItemCVA.apply({ isOwn }),
+    'aria-labelledby': titleId,
 } %}
 
 <article {{ attributes.defaults(attributeDefaults) }}>
@@ -65,12 +68,13 @@
             {% endif %}
         </div>
 
-        <h5
-            class="sw-product-review-item__title"
+        <h3
+            id="{{ titleId }}"
+            class="sw-product-review-item__title h5"
             {% if review.language %}lang="{{ review.language.translationCode.code }}"{% endif %}
         >
             {{ review.title }}
-        </h5>
+        </h3>
     {% endblock %}
 
     {% block content %}

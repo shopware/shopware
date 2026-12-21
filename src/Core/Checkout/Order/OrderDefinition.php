@@ -122,7 +122,7 @@ class OrderDefinition extends EntityDefinition
             (new LongTextField('internal_comment', 'internalComment'))->addFlags(new AllowEmptyString()),
             (new StringField('source', 'source'))->addFlags(new ApiAware())->setDescription('Source of orders either via normal order placement or subscriptions.'),
             (new StringField('tax_calculation_type', 'taxCalculationType'))->addFlags(new ApiAware()),
-            (new BoolField('is_test', 'isTest'))->addFlags(new ApiAware(), new WriteProtected(Context::SYSTEM_SCOPE))->setDescription('Marks a test order: placed in a test session or created as a test order in the Administration. Only the system scope writes it.'),
+            (new BoolField('is_test', 'isTest'))->addFlags(new ApiAware(), new WriteProtected(Context::SYSTEM_SCOPE))->setDescription('Whether the order is a test order.'),
 
             (new StateMachineStateField('state_id', 'stateId', OrderStates::STATE_MACHINE))->addFlags(new Required())->setDescription('Unique identity of state.'),
             (new ManyToOneAssociationField('stateMachineState', 'state_id', StateMachineStateDefinition::class, 'id'))->addFlags(new ApiAware())->setDescription('Current order state (e.g., open, in_progress, completed, cancelled)'),

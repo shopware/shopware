@@ -15,6 +15,7 @@ function aclWith(privileges: string[]) {
 const allReads = [...new Set(MEDIA_USAGE_AREAS.flatMap((area) => area.entities))].map((entity) => `${entity}:read`);
 
 describe('module/sw-media/helper/media-usage-areas', () => {
+    /** @characterization */
     it('needs a read on every entity of an area', () => {
         expect(canReadMediaUsageArea(aclWith(['product:read']), 'products')).toBe(false);
         expect(
@@ -39,10 +40,12 @@ describe('module/sw-media/helper/media-usage-areas', () => {
         ).toBe(true);
     });
 
+    /** @characterization */
     it('treats an unknown area as unreadable', () => {
         expect(canReadMediaUsageArea(aclWith(allReads), 'unknown')).toBe(false);
     });
 
+    /** @characterization */
     it('lists the areas the user may not read', () => {
         const unreadable = getUnreadableMediaUsageAreas(
             aclWith([
@@ -56,10 +59,12 @@ describe('module/sw-media/helper/media-usage-areas', () => {
         expect(unreadable).toHaveLength(MEDIA_USAGE_AREAS.length - 2);
     });
 
+    /** @characterization */
     it('returns no unreadable areas when every entity is readable', () => {
         expect(getUnreadableMediaUsageAreas(aclWith(allReads))).toEqual([]);
     });
 
+    /** @characterization */
     it('only returns associations of readable areas', () => {
         expect(
             getReadableMediaUsageAssociations(
@@ -71,6 +76,7 @@ describe('module/sw-media/helper/media-usage-areas', () => {
         ).toEqual(['categories']);
     });
 
+    /** @characterization */
     it('adds tags first when the user may read tags', () => {
         expect(
             getReadableMediaUsageAssociations(
@@ -85,6 +91,7 @@ describe('module/sw-media/helper/media-usage-areas', () => {
         ]);
     });
 
+    /** @characterization */
     it('returns every association with all reads', () => {
         expect(getReadableMediaUsageAssociations(aclWith(['tag:read', ...allReads]))).toEqual([
             'tags',

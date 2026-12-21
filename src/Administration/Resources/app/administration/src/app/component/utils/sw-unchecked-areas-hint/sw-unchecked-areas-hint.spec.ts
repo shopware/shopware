@@ -16,6 +16,7 @@ async function createWrapper(labels: string[]) {
 }
 
 describe('src/app/component/utils/sw-unchecked-areas-hint', () => {
+    /** @characterization */
     it('names every unchecked area in one translated sentence', async () => {
         const wrapper = await createWrapper([
             'sw-media.sidebar.usage.areaProducts',
@@ -27,6 +28,7 @@ describe('src/app/component/utils/sw-unchecked-areas-hint', () => {
         );
     });
 
+    /** @characterization */
     it('renders nothing without unchecked areas', async () => {
         const wrapper = await createWrapper([]);
 

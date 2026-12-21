@@ -611,6 +611,7 @@ describe('src/module/sw-media/component/sw-media-library/index', () => {
         expect(addFolderButton.exists()).toBe(true);
     });
 
+    /** @characterization */
     it('only loads the usage associations the user may read', async () => {
         global.activeAclRoles = [
             'product_media:read',
@@ -629,6 +630,7 @@ describe('src/module/sw-media/component/sw-media-library/index', () => {
         ]);
     });
 
+    /** @characterization */
     it('loads no usage associations without reads on other areas', async () => {
         global.activeAclRoles = [];
         await createWrapper();

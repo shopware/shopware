@@ -15,23 +15,15 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
+ * The removal of the compiled templates is covered by the integration test, because it needs a real Twig cache directory.
+ *
  * @internal
  */
 #[Package('framework')]
 #[CoversClass(TwigHmrCacheSubscriber::class)]
 class TwigHmrCacheSubscriberTest extends TestCase
 {
-    private string $twigCacheDir;
-
-    protected function setUp(): void
-    {
-        $this->twigCacheDir = sys_get_temp_dir() . '/twig-hmr-' . bin2hex(random_bytes(4)) . '/twig';
-    }
-
-    protected function tearDown(): void
-    {
-        (new Filesystem())->remove(\dirname($this->twigCacheDir));
-    }
+    private const TWIG_CACHE_DIR = '/var/cache/test/twig';
 
     public function testGetSubscribedEvents(): void
     {
@@ -54,7 +46,7 @@ class TwigHmrCacheSubscriberTest extends TestCase
         $request->headers->add($headers);
         $event = new HttpCacheKeyEvent($request);
 
-        (new TwigHmrCacheSubscriber($debug, $this->twigCacheDir))->bypassCache($event);
+        (new TwigHmrCacheSubscriber($debug, self::TWIG_CACHE_DIR, static::createStub(Filesystem::class)))->bypassCache($event);
 
         static::assertSame($expectedCacheable, $event->isCacheable);
     }
@@ -73,46 +65,41 @@ class TwigHmrCacheSubscriberTest extends TestCase
     /**
      * @param array<string, string> $headers
      */
-    #[DataProvider('provideResetRequests')]
-    public function testResetTwigCache(bool $debug, array $headers, int $requestType, bool $expectedRemoved): void
+    #[DataProvider('provideRequestsWithoutReset')]
+    public function testResetTwigCacheKeepsTheCache(bool $debug, array $headers, int $requestType): void
     {
-        $filesystem = new Filesystem();
-        $filesystem->dumpFile($this->twigCacheDir . '/ab/template.php', '<?php');
-        // the temporary file of a parallel render that is about to be renamed to its cache key
-        $filesystem->dumpFile($this->twigCacheDir . '/cd/other.phpAbC123', '<?php');
+        $filesystem = $this->createMock(Filesystem::class);
+        $filesystem->method('exists')->willReturn(true);
+        $filesystem->expects($this->never())->method('remove');
 
         $request = new Request();
         $request->headers->add($headers);
         $event = new RequestEvent(static::createStub(HttpKernelInterface::class), $request, $requestType);
 
-        (new TwigHmrCacheSubscriber($debug, $this->twigCacheDir))->resetTwigCache($event);
+        (new TwigHmrCacheSubscriber($debug, self::TWIG_CACHE_DIR, $filesystem))->resetTwigCache($event);
+    }
 
-        static::assertSame(!$expectedRemoved, $filesystem->exists($this->twigCacheDir . '/ab/template.php'));
-        // a parallel render can still finish its write
-        static::assertDirectoryExists($this->twigCacheDir . '/ab');
-        static::assertFileExists($this->twigCacheDir . '/cd/other.phpAbC123');
+    /**
+     * @return iterable<string, array{bool, array<string, string>, int}>
+     */
+    public static function provideRequestsWithoutReset(): iterable
+    {
+        yield 'regular request in debug mode' => [true, [], HttpKernelInterface::MAIN_REQUEST];
+        yield 'hot reload request without reset in debug mode' => [true, ['sw-twig-hmr' => '1'], HttpKernelInterface::MAIN_REQUEST];
+        yield 'reset request without debug mode' => [false, ['sw-twig-hmr-reset' => '1'], HttpKernelInterface::MAIN_REQUEST];
+        yield 'reset header on a sub request' => [true, ['sw-twig-hmr-reset' => '1'], HttpKernelInterface::SUB_REQUEST];
     }
 
     public function testResetTwigCacheWithoutCacheDirectory(): void
     {
+        $filesystem = $this->createMock(Filesystem::class);
+        $filesystem->expects($this->once())->method('exists')->with(self::TWIG_CACHE_DIR)->willReturn(false);
+        $filesystem->expects($this->never())->method('remove');
+
         $request = new Request();
         $request->headers->set('sw-twig-hmr-reset', '1');
         $event = new RequestEvent(static::createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
-        (new TwigHmrCacheSubscriber(true, $this->twigCacheDir))->resetTwigCache($event);
-
-        static::assertFalse((new Filesystem())->exists($this->twigCacheDir));
-    }
-
-    /**
-     * @return iterable<string, array{bool, array<string, string>, int, bool}>
-     */
-    public static function provideResetRequests(): iterable
-    {
-        yield 'reset request in debug mode' => [true, ['sw-twig-hmr-reset' => '1'], HttpKernelInterface::MAIN_REQUEST, true];
-        yield 'regular request in debug mode' => [true, [], HttpKernelInterface::MAIN_REQUEST, false];
-        yield 'hot reload request without reset in debug mode' => [true, ['sw-twig-hmr' => '1'], HttpKernelInterface::MAIN_REQUEST, false];
-        yield 'reset request without debug mode' => [false, ['sw-twig-hmr-reset' => '1'], HttpKernelInterface::MAIN_REQUEST, false];
-        yield 'reset header on a sub request' => [true, ['sw-twig-hmr-reset' => '1'], HttpKernelInterface::SUB_REQUEST, false];
+        (new TwigHmrCacheSubscriber(true, self::TWIG_CACHE_DIR, $filesystem))->resetTwigCache($event);
     }
 }

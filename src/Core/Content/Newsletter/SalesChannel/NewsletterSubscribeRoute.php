@@ -159,9 +159,7 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
 
         EmailIdnConverter::encodeDataBag($dataBag);
 
-        $isNewsletterDoi = $this->isNewsletterDoi($context, $dataBag->get('email'));
-
-        $validator = $this->getOptInValidator($dataBag, $context, $validateStorefrontUrl, $isNewsletterDoi);
+        $validator = $this->getOptInValidator($dataBag, $context, $validateStorefrontUrl);
 
         $this->validator->validate($dataBag->all(), $validator);
 
@@ -191,6 +189,8 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
                 return new NewsletterSubscribeRouteResponse($recipient->getStatus() ?? self::STATUS_NOT_SET);
             }
         }
+
+        $isNewsletterDoi = $this->isNewsletterDoi($context, $data['email']);
 
         $data = $this->completeData($data, $context, $recipientId, $isNewsletterDoi);
         if ($dataBag->get('customFields') instanceof RequestDataBag) {
@@ -265,11 +265,11 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
         return $customer?->getEmail();
     }
 
-    private function getOptInValidator(DataBag $dataBag, SalesChannelContext $context, bool $validateStorefrontUrl, bool $isNewsletterDoi): DataValidationDefinition
+    private function getOptInValidator(DataBag $dataBag, SalesChannelContext $context, bool $validateStorefrontUrl): DataValidationDefinition
     {
         $definition = new DataValidationDefinition('newsletter_recipient.create');
         $definition->add('email', new NotBlank(), new Email())
-            ->add('option', new NotBlank(), new Choice(choices: array_keys($this->getOptionSelection($isNewsletterDoi))));
+            ->add('option', new NotBlank(), new Choice(choices: [self::OPTION_DIRECT, self::OPTION_SUBSCRIBE, self::OPTION_CONFIRM_SUBSCRIBE, self::OPTION_UNSUBSCRIBE]));
 
         if ($dataBag->get('firstName') !== null && $dataBag->get('firstName') !== '') {
             $definition->add('firstName', new NotBlank(), new Regex(pattern: self::DOMAIN_NAME_REGEX, message: 'error.urlNotAllowed', match: false));

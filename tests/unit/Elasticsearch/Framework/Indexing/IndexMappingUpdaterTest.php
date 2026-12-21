@@ -9,9 +9,11 @@ use OpenSearch\Namespaces\IndicesNamespace;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchRegistry;
 use Shopware\Elasticsearch\Framework\Indexing\IndexMappingProvider;
@@ -226,6 +228,99 @@ class IndexMappingUpdaterTest extends TestCase
             $indexMappingProvider,
             $storage,
         );
+
+        $updater->update(Context::createDefaultContext());
+    }
+
+    public function testUpdatePersistsReindexBeforeRethrowing(): void
+    {
+        $elasticsearchHelper = $this->createMock(ElasticsearchHelper::class);
+        $elasticsearchHelper->method('getIndexName')->willReturn('index');
+        $elasticsearchHelper->method('allowIndexing')->willReturn(true);
+        $elasticsearchHelper
+            ->method('logAndThrowException')
+            ->willThrowException(ElasticsearchProductException::cannotChangeFieldType(new BadRequest400Exception('conflict')));
+
+        $definition = $this->createMock(ElasticsearchProductDefinition::class);
+        $definition
+            ->method('getEntityDefinition')
+            ->willReturn(new ProductDefinition());
+
+        $indicesNamespace = $this->createMock(IndicesNamespace::class);
+        $indicesNamespace
+            ->method('putMapping')
+            ->willThrowException(new BadRequest400Exception('mapper [price.c_b7d2554b0ce847cd82f3ac9bd1c0dfca.gross] cannot be changed from type [float] to [double]'));
+
+        $client = $this->createMock(Client::class);
+        $client->method('indices')->willReturn($indicesNamespace);
+
+        $storage = $this->createMock(AbstractKeyValueStorage::class);
+        $storage->method('get')->willReturn(['category']);
+        $storage->expects($this->once())
+            ->method('set')
+            ->with(
+                SystemUpdateListener::CONFIG_KEY,
+                ['category', 'product'],
+            );
+
+        $updater = new IndexMappingUpdater(
+            new ElasticsearchRegistry([$definition]),
+            $elasticsearchHelper,
+            $client,
+            $this->createMock(IndexMappingProvider::class),
+            $storage,
+        );
+
+        $this->expectException(ElasticsearchProductException::class);
+
+        $updater->update(Context::createDefaultContext());
+    }
+
+    public function testUpdateFinishesAllEntitiesBeforeRethrowing(): void
+    {
+        $elasticsearchHelper = $this->createMock(ElasticsearchHelper::class);
+        $elasticsearchHelper->method('allowIndexing')->willReturn(true);
+        $elasticsearchHelper
+            ->method('getIndexName')
+            ->willReturnCallback(static fn (EntityDefinition $definition) => $definition->getEntityName());
+        $elasticsearchHelper
+            ->method('logAndThrowException')
+            ->willReturnCallback(static fn (\Throwable $exception) => throw $exception);
+
+        $product = $this->createMock(ElasticsearchProductDefinition::class);
+        $product->method('getEntityDefinition')->willReturn(new ProductDefinition());
+
+        $category = $this->createMock(ElasticsearchProductDefinition::class);
+        $category->method('getEntityDefinition')->willReturn(new CategoryDefinition());
+
+        $indicesNamespace = $this->createMock(IndicesNamespace::class);
+        $indicesNamespace
+            ->expects($this->exactly(2))
+            ->method('putMapping')
+            ->willReturnCallback(static function (array $params): array {
+                if ($params['index'] === 'product') {
+                    throw new BadRequest400Exception('mapper [price] cannot be changed from type [float] to [double]');
+                }
+
+                return [];
+            });
+
+        $client = $this->createMock(Client::class);
+        $client->method('indices')->willReturn($indicesNamespace);
+
+        $storage = $this->createMock(AbstractKeyValueStorage::class);
+        $storage->method('get')->willReturn([]);
+        $storage->expects($this->once())->method('set')->with(SystemUpdateListener::CONFIG_KEY, ['product']);
+
+        $updater = new IndexMappingUpdater(
+            new ElasticsearchRegistry([$product, $category]),
+            $elasticsearchHelper,
+            $client,
+            $this->createMock(IndexMappingProvider::class),
+            $storage,
+        );
+
+        $this->expectException(ElasticsearchProductException::class);
 
         $updater->update(Context::createDefaultContext());
     }

@@ -363,6 +363,61 @@ describe('module/sw-customer/page/sw-customer-address-form', () => {
         );
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23624
+     */
+    describe('postal code format errors', () => {
+        function addZipCodeError() {
+            Shopware.Store.get('error').addApiError({
+                expression: 'customer_address.1.zipcode',
+                error: new ShopwareError({
+                    code: 'ZIP_CODE_INVALID',
+                    detail: 'This value is not a valid ZIP code for country "DE"',
+                }),
+            });
+        }
+
+        function findZipCodeField(wrapper) {
+            return wrapper.get('input[name="sw-field--address-zipcode"]').element.closest('.mt-field');
+        }
+
+        /** @regression */
+        it('should show the postal code error of the server at the postal code field', async () => {
+            addZipCodeError();
+
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(findZipCodeField(wrapper).classList.contains('has--error')).toBe(true);
+            expect(findZipCodeField(wrapper).querySelector('.mt-field__error').textContent.trim()).toBe(
+                'This value is not a valid ZIP code for country "DE"',
+            );
+        });
+
+        /** @regression */
+        it('should remove the postal code error when the country changes', async () => {
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            wrapper.props('address').countryId = 'first-country-id';
+            await flushPromises();
+
+            addZipCodeError();
+            await flushPromises();
+
+            expect(findZipCodeField(wrapper).classList.contains('has--error')).toBe(true);
+
+            wrapper.props('address').countryId = 'second-country-id';
+            await flushPromises();
+
+            expect(findZipCodeField(wrapper).classList.contains('has--error')).toBe(false);
+            expect(
+                Shopware.Store.get('error').getApiError({ getEntityName: () => 'customer_address', id: '1' }, 'zipcode'),
+            ).toBeNull();
+        });
+    });
+
     it('should set customer company for new customer', async () => {
         const wrapper = await createWrapper();
 

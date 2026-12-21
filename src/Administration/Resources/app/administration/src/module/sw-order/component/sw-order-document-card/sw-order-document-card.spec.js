@@ -2040,15 +2040,17 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             'applies an override of onPrepareDocument and offers the legacy document types without reporting them',
             async () => {
                 const onPrepareDocument = jest.fn();
-                Shopware.Component.override('sw-order-document-card', {
-                    methods: {
-                        onPrepareDocument() {
-                            onPrepareDocument();
+                Shopware.Feature.silence('V6_9_0_0', () =>
+                    Shopware.Component.override('sw-order-document-card', {
+                        methods: {
+                            onPrepareDocument() {
+                                onPrepareDocument();
 
-                            return this.$super('onPrepareDocument');
+                                return this.$super('onPrepareDocument');
+                            },
                         },
-                    },
-                });
+                    }),
+                );
                 global.activeAclRoles = ['order.editor', 'document.viewer'];
                 Shopware.Store.get('swOrderDetail').editing = false;
 
@@ -2078,15 +2080,17 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             'applies an override of onCancelCreation and closes the legacy document modal without reporting it',
             async () => {
                 const onCancelCreation = jest.fn();
-                Shopware.Component.override('sw-order-document-card', {
-                    methods: {
-                        onCancelCreation() {
-                            onCancelCreation();
+                Shopware.Feature.silence('V6_9_0_0', () =>
+                    Shopware.Component.override('sw-order-document-card', {
+                        methods: {
+                            onCancelCreation() {
+                                onCancelCreation();
 
-                            return this.$super('onCancelCreation');
+                                return this.$super('onCancelCreation');
+                            },
                         },
-                    },
-                });
+                    }),
+                );
 
                 wrapper = await createWrapper();
                 await wrapper.setData({ currentDocumentType: legacyInvoiceType, showModal: true });
@@ -2111,20 +2115,22 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             async () => {
                 const createDocument = jest.fn();
                 const convertStoreEventToVueEvent = jest.fn();
-                Shopware.Component.override('sw-order-document-card', {
-                    methods: {
-                        createDocument(...args) {
-                            createDocument(...args);
+                Shopware.Feature.silence('V6_9_0_0', () =>
+                    Shopware.Component.override('sw-order-document-card', {
+                        methods: {
+                            createDocument(...args) {
+                                createDocument(...args);
 
-                            return this.$super('createDocument', ...args);
-                        },
-                        convertStoreEventToVueEvent(event) {
-                            convertStoreEventToVueEvent(event);
+                                return this.$super('createDocument', ...args);
+                            },
+                            convertStoreEventToVueEvent(event) {
+                                convertStoreEventToVueEvent(event);
 
-                            return this.$super('convertStoreEventToVueEvent', event);
+                                return this.$super('convertStoreEventToVueEvent', event);
+                            },
                         },
-                    },
-                });
+                    }),
+                );
                 global.activeAclRoles = ['order.editor'];
                 const post = jest.fn().mockResolvedValue({
                     data: { data: [{ documentId: '1234', documentDeepLink: '12341234' }] },
@@ -2194,15 +2200,17 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             'applies an override of openDocument and opens and downloads a legacy document without reporting them',
             async () => {
                 const openDocument = jest.fn();
-                Shopware.Component.override('sw-order-document-card', {
-                    methods: {
-                        openDocument(...args) {
-                            openDocument(...args);
+                Shopware.Feature.silence('V6_9_0_0', () =>
+                    Shopware.Component.override('sw-order-document-card', {
+                        methods: {
+                            openDocument(...args) {
+                                openDocument(...args);
 
-                            return this.$super('openDocument', ...args);
+                                return this.$super('openDocument', ...args);
+                            },
                         },
-                    },
-                });
+                    }),
+                );
                 global.activeAclRoles = ['document.viewer'];
                 URL.createObjectURL = jest.fn().mockReturnValue('blob:legacy-document');
                 const dispatchEvent = jest
@@ -2230,5 +2238,6 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 dispatchEvent.mockRestore();
             },
         );
+
     });
 });

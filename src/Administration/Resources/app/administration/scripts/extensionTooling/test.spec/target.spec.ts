@@ -47,14 +47,16 @@ describe('scripts/extensionTooling/test --target', () => {
     it('switches the version flag of the next major on for Jest', async () => {
         await expect(run(TARGET)).resolves.toMatchObject({ exitCode: 0 });
 
-        expect(environments).toEqual([{ [normalizeFeatureFlag(majorFlag)]: '1' }]);
+        expect(environments).toEqual([
+            { [normalizeFeatureFlag(majorFlag)]: '1', SHOPWARE_ADMIN_EXTENSION_NAME: 'ZeroConfig' },
+        ]);
     });
 
     /** @characterization */
-    it('adds nothing to the environment without --target', async () => {
+    it('names only the extension, for the update command the harness prints, without --target', async () => {
         await run();
 
-        expect(environments).toEqual([{}]);
+        expect(environments).toEqual([{ SHOPWARE_ADMIN_EXTENSION_NAME: 'ZeroConfig' }]);
     });
 
     /** @characterization */

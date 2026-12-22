@@ -63,6 +63,7 @@ function buildBaselineRun(
                 DEPRECATION_BASELINE_SHARD_DIRECTORY: undefined,
                 V6_8_0_0: undefined,
                 FEATURE_ALL: undefined,
+                SHOPWARE_ADMIN_EXTENSION_NAME: undefined,
                 ...environment,
             },
         }),
@@ -342,6 +343,25 @@ describe('extension-tooling jest factory', () => {
             const { config } = buildBaselineRun({ rootDir: extensionRoot }, environment);
 
             expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ run, updateCommand })]);
+        });
+
+        /**
+         * `composer admin:test-extensions` names the extension it runs; Jest run on its own keeps the placeholder.
+         * @characterization
+         */
+        it('names the extension in the update command when admin:test-extensions runs it', () => {
+            const { config, workerUpdateCommand } = buildBaselineRun(
+                { rootDir: extensionRoot },
+                { SHOPWARE_ADMIN_EXTENSION_NAME: 'MyPlugin', V6_8_0_0: '1' },
+            );
+
+            expect(workerUpdateCommand).toBe('composer admin:test-extensions -- --only=MyPlugin --target=6.8');
+            expect(config.reporters?.[1]).toEqual([
+                reporterPath,
+                expect.objectContaining({
+                    updateCommand: 'composer admin:test-extensions -- --only=MyPlugin --target=6.8',
+                }),
+            ]);
         });
 
         /** @characterization */

@@ -45,6 +45,9 @@ const COMPONENT_IMPORTS_FILE = 'test/_helper_/componentWrapper/component-imports
 
 const RESULTS_PROCESSOR = path.join(__dirname, 'jest-results-processor.js');
 
+/** Names the extension of a Jest run, for the `--only` hints of the harness in `extension-tooling/jest.mjs`. */
+const EXTENSION_NAME_VARIABLE = 'SHOPWARE_ADMIN_EXTENSION_NAME';
+
 /** Matches a Jest config that builds on the Administration's test harness: the bridge, the factory, or a call of it. */
 const HARNESS_IMPORT = /shopwareAdminJest|\.shopware\/jest\.mjs|extension-tooling\/jest\.mjs/;
 
@@ -693,7 +696,10 @@ export async function testExtensions(options: TestExtensionsOptions): Promise<Te
             const relativeConfig = relativePosix(projectRoot, config);
             const ownJestBin = plan.ownJestBins.get(config);
             options.onJestRun?.(project.name, relativeConfig, ownJestBin !== undefined);
-            const { exitCode, testCount } = await runJest(config, runJestArgs, ownJestBin, jestEnvironment);
+            const { exitCode, testCount } = await runJest(config, runJestArgs, ownJestBin, {
+                ...jestEnvironment,
+                [EXTENSION_NAME_VARIABLE]: project.name,
+            });
 
             runs.push({
                 extension: project.name,

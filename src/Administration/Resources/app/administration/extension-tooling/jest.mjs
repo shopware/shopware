@@ -112,10 +112,11 @@ const ACCEPTED_OPTIONS = new Set([
 
 /**
  * The run of an extension's deprecation baseline this Jest run checks or rewrites, with the command whose update
- * run rewrites its markings.
+ * run rewrites its markings. The command names the extension that `composer admin:test-extensions` runs, and keeps
+ * the `<extension>` placeholder when Jest runs without it.
  *
  * @example
- * extensionBaselineRun(); // { run: 'major', updateCommand: '… --only=<extension> --target=6.8' }
+ * extensionBaselineRun(); // { run: 'major', updateCommand: '… --only=MyPlugin --target=6.8' }
  *
  * @returns {{ run: 'default' | 'major', updateCommand: string }}
  */
@@ -125,7 +126,8 @@ function extensionBaselineRun() {
         fromAdministration('scripts', 'feature-flags.ts'),
     );
     const featureConfig = loadFeatureConfig();
-    const command = 'composer admin:test-extensions -- --only=<extension>';
+    const extension = process.env.SHOPWARE_ADMIN_EXTENSION_NAME || '<extension>';
+    const command = `composer admin:test-extensions -- --only=${extension}`;
 
     if (!isMajorRun(featureConfig, process.env)) {
         return { run: 'default', updateCommand: command };

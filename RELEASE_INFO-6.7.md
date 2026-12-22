@@ -1120,7 +1120,7 @@ The core no longer renders it, and extensions have to be adjusted:
 
 ### Extension Jest runs on the shared config fail on unasserted deprecations (experimental)
 
-An extension that uses the shared Jest config, `extension-tooling/jest.mjs`, also uses its deprecation baseline: a test fails on a deprecation it neither asserts nor finds in the baseline.
+An extension that uses the shared Jest config, `extension-tooling/jest.mjs`, also uses its deprecation baseline `.shopware-admin-deprecation-baseline.json` in the config's `rootDir`: a test fails on a deprecation it neither asserts nor finds in the baseline.
 Create or update the baseline with:
 
 ```bash

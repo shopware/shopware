@@ -314,25 +314,18 @@ The sweep makes these changes:
   A bare `<template>` that held the kept side is unwrapped.
 - It removes `it.deprecated('v6.8.0.0')` tests, the `describe()` blocks they leave without a test, with their hooks, and the spec files it left without a test.
 - It removes members marked `@deprecated tag:v6.8.0` that start with their runtime guard or are `@private`, once neither their file nor the template it imports uses them.
-- It removes the attributes and elements that a template marker names with one of these wordings:
-
-  ```twig
-  {# @deprecated tag:v6.8.0 - Remove `:rule-filter`, the rule select then uses its default rule filter. #}
-  {# @deprecated tag:v6.8.0 - The `@loading-change` handler will be removed. #}
-  {# @deprecated tag:v6.8.0 - Remove `<sw-help-text>`. #}
-  ```
 
 It leaves these for a person and lists them at the end:
 
 - a condition the flag does not decide, like `hasTabs && feature.isActive('v6.8.0.0')`, a flag read as a value, and a flag on a later link of an `else if` chain,
 - a condition that runs code before the flag check, like `this.load() && !feature.isActive('v6.8.0.0')`,
-- a `v-if` chain with a Twig tag between its links, like a `v-else` in the next block, and a `v-show` or an element marker that would remove an element more links of its chain follow,
-- a marked member that its file or template still uses, and a marker that names nothing on its element,
+- a `v-if` chain with a Twig tag between its links, like a `v-else` in the next block, and a `v-show` that would remove an element more links of its chain follow,
+- a marked member that its file or template still uses, like `ruleFilterDeprecated` in `:rule-filter="ruleFilterDeprecated"`,
 - a spec without a test that had none before, and a spec it removed the tests from that still calls code, which may register tests.
 
 It does not touch these at all:
 
-- public members without a runtime guard, `data()` entries, and whole components, files and Twig blocks marked for the major,
+- public members without a runtime guard, `data()` entries, attributes and elements that a template marker names, and whole components, files and Twig blocks marked for the major,
 - uses in other files, like a component that extends the one it changed,
 - `allowDeprecation()` patterns of the removed deprecations, imports, declarations and parameters left unused, and tests the removal left without an assertion.
   The lint reports these after the sweep.

@@ -50,11 +50,9 @@ export default {
 };
 `,
     'src/app/sw-example/sw-example.html.twig': `{% block sw_example %}
-{# @deprecated tag:v6.8.0 - Remove \`:rule-filter\`. #}
-<sw-select
-    :rules="rules"
-    :rule-filter="ruleFilterDeprecated"
-/>
+{# @deprecated tag:v6.8.0 - The old select goes. #}
+<sw-old-select v-if="!feature.isActive('v6.8.0.0')" :rule-filter="ruleFilterDeprecated" />
+<sw-select v-else :rules="rules" />
 {% endblock %}
 `,
     'src/app/sw-example/sw-example.spec.js': `import { deprecations } from './deprecations';
@@ -195,9 +193,7 @@ export default {
 };
 `);
         expect(read(root, 'src/app/sw-example/sw-example.html.twig')).toBe(`{% block sw_example %}
-<sw-select
-    :rules="rules"
-/>
+<sw-select :rules="rules" />
 {% endblock %}
 `);
     });
@@ -249,8 +245,7 @@ runSharedTests();
     /** @characterization */
     it('counts what it changed and lists what it left for a person', () => {
         expect(result.applied).toEqual({
-            branch: 2,
-            binding: 1,
+            branch: 3,
             member: 1,
             deprecatedTest: 3,
             emptyDescribe: 1,

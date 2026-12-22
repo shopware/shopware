@@ -2,8 +2,7 @@
  * @sw-package framework
  *
  * The sweep of a major as an autofix: it keeps the side of each branch that runs with the major flag on, and removes
- * the `it.deprecated()` tests, guarded or private members and marked template attributes of the major. What it cannot
- * remove, it reports.
+ * the `it.deprecated()` tests and guarded or private members of the major. What it cannot remove, it reports.
  * `npm run codemod:sweep-major` runs it, the lint never; technical-docs/05-global-object/02-feature-flags-deprecations.md
  * says what it changes and what it leaves to a person.
  */
@@ -18,7 +17,6 @@ const {
     conditionOf,
     operandsOf,
     majorTruth,
-    directiveMajorTruth,
     endsWithExit,
     statementsOf,
 } = require('./utils/flag-conditions');
@@ -60,13 +58,6 @@ const DOCUMENTED_NODES = new Set([
     'ClassDeclaration',
 ]);
 
-/** The directives of template attributes that bind or handle, which a marker can name for removal. */
-const BINDING_DIRECTIVES = new Set([
-    'bind',
-    'on',
-    'model',
-]);
-
 /** Expressions that only compute a value from their operands, so dropping one changes nothing. */
 const COMPOSED = new Set([
     'BinaryExpression',
@@ -92,25 +83,6 @@ const PLAIN_VALUES = new Set([
 
 /** A Twig tag, like `{% endblock %}`, which the Vue parser of a Twig template leaves out of the element tree. */
 const TWIG_TAG = /\{%(?:[^%]|%(?!\}))*%\}/;
-
-/**
- * The wordings of an element marker that tell the sweep to remove what it names, with the names in group 1:
- * ``Remove `:rule-filter`.`` and ``The `agentic-commerce-export-config` binding will be removed.``
- */
-const REMOVAL_WORDINGS = [
-    /@deprecated\s+tag:\S+\s+-\s+remove\s+(`[^`]+`(?:\s*(?:,|and)\s*`[^`]+`)*)/i,
-    /@deprecated\s+tag:\S+\s+-\s+the\s+(`[^`]+`(?:\s*(?:,|and)\s*`[^`]+`)*)\s+(?:binding|handler|attribute|element)s?\s+(?:is|are|will\s+be)\s+removed/i,
-];
-
-/**
- * The names an element marker asks the sweep to remove, like `[':rule-filter']`. `null` when its wording asks for
- * something else, like a replacement.
- */
-function removalNamesOf(comment) {
-    const match = REMOVAL_WORDINGS.map((wording) => wording.exec(comment)).find(Boolean);
-
-    return match ? [...match[1].matchAll(/`([^`]+)`/g)].map(([, name]) => name) : null;
-}
 
 /**
  * Whether `statement` is a `return;` without a value.
@@ -145,7 +117,18 @@ function isPure(node) {
         return false;
     }
 
-    return ['left', 'right', 'test', 'consequent', 'alternate', 'object', 'property', 'key', 'value', 'argument']
+    return [
+        'left',
+        'right',
+        'test',
+        'consequent',
+        'alternate',
+        'object',
+        'property',
+        'key',
+        'value',
+        'argument',
+    ]
         .map((key) => current[key])
         .concat(current.expressions ?? [], current.elements ?? [], current.properties ?? [])
         .every((child) => child === null || child === undefined || isPure(child));
@@ -291,9 +274,7 @@ module.exports = {
             deprecatedTest: '{{version}} removes this `it.deprecated()` test.',
             emptyDescribe: 'This `describe()` has no test left, so it goes with its hooks.',
             member: '{{version}} removes `{{name}}`, which is marked for it.',
-            binding: '{{version}} removes `{{name}}`, which the marker above the element names.',
-            undetermined:
-                'The sweep leaves this branch: `{{condition}}` stays open with {{flag}} on. Rewrite it by hand.',
+            undetermined: 'The sweep leaves this branch: `{{condition}}` stays open with {{flag}} on. Rewrite it by hand.',
             sideEffectBeforeCheck:
                 'The sweep leaves this branch: `{{condition}}` runs code before it checks {{flag}}, which removing ' +
                 'the branch would drop. Rewrite it by hand.',
@@ -303,8 +284,6 @@ module.exports = {
             memberInUse:
                 'The sweep keeps `{{name}}`, marked for {{version}}, because this file or its template still uses it. ' +
                 'Remove the uses first.',
-            unresolvedMarker:
-                'The marker names `{{name}}`, which is no binding, handler or tag of this element. Remove it by hand.',
             tangled: 'The sweep cannot change this in one edit. Change it by hand.',
             emptySpecFile:
                 'This spec has no test. `npm run codemod:sweep-major` deletes it when it removed the last one, ' +
@@ -504,15 +483,13 @@ module.exports = {
         }
 
         /**
-         * The ranges of the marker comments of `version` directly above an element, up to a blank line. A marker
-         * that names what to remove stays for `planElementMarkers()`.
+         * The ranges of the marker comments of `version` directly above an element, up to a blank line.
          */
         function templateMarkerRanges(element) {
             const start = attachedTemplateCommentsStart(element.range[0]);
 
             return templateCommentsAbove(text, element.range[0])
                 .filter((comment) => comment.start >= start && comment.versions.includes(version))
-                .filter((comment) => removalNamesOf(comment.text) === null)
                 .map((comment) => [comment.start, comment.end]);
         }
 
@@ -528,8 +505,7 @@ module.exports = {
          * gives way to its content, one level up; any other element only loses `attribute`.
          */
         function keepElement(element, attribute) {
-            const isBareTemplate =
-                element.name === 'template' && element.endTag && element.startTag.attributes.length === 1;
+            const isBareTemplate = element.name === 'template' && element.endTag && element.startTag.attributes.length === 1;
 
             if (!isBareTemplate) {
                 return removeAttribute(attribute);
@@ -790,89 +766,6 @@ module.exports = {
         }
 
         /**
-         * Whether a template attribute binds or handles under `name`, like `:rule-filter` or `@loading-change`, which
-         * a marker may name by its whole key or its argument.
-         */
-        function isNamedAttribute(attribute, name) {
-            if (!attribute.directive) {
-                return attribute.key.rawName === name;
-            }
-
-            const { argument } = attribute.key;
-            const binds = BINDING_DIRECTIVES.has(attribute.key.name.name);
-
-            return binds && (sourceCode.getText(attribute.key) === name || argument?.rawName === name);
-        }
-
-        /**
-         * Whether the `v-if`, `v-else-if` or `v-show` of an element, or of the head of its chain, checks the major
-         * flag. A marker above such an element belongs to the branch.
-         */
-        function isFlagBranch(element) {
-            const checks = (candidate) =>
-                ['if', 'else-if', 'show'].some((name) => directiveMajorTruth(directiveOf(candidate, name), version));
-
-            return checks(element) || checks(vIfChainOf(element)[0]);
-        }
-
-        /**
-         * Plans the removal of what a marker above an element names for the major, `` `<tag>` `` for the element
-         * itself, or a report of the names that match nothing.
-         */
-        function planElementMarkers(element) {
-            const markers = templateCommentsAbove(text, element.range[0])
-                .filter((comment) => comment.versions.includes(version))
-                .map((comment) => ({ comment, names: removalNamesOf(comment.text) }))
-                .filter(({ names }) => names !== null);
-
-            if (markers.length === 0 || isFlagBranch(element)) {
-                return;
-            }
-
-            markers.forEach(({ comment, names }) => {
-                const resolved = names.map((name) => ({
-                    name,
-                    removesElement: name === `<${element.rawName}>`,
-                    attributes: element.startTag.attributes.filter((attribute) => isNamedAttribute(attribute, name)),
-                }));
-                const unresolved = resolved.find(
-                    ({ removesElement, attributes }) => !removesElement && attributes.length === 0,
-                );
-                const loc = {
-                    start: sourceCode.getLocFromIndex(comment.start),
-                    end: sourceCode.getLocFromIndex(comment.end),
-                };
-
-                const removesElement = resolved.some((name) => name.removesElement);
-                const range = [comment.start, comment.end];
-
-                if (unresolved) {
-                    const data = { name: unresolved.name };
-
-                    templatePlans.push({ range, report: { loc, messageId: 'unresolvedMarker', data } });
-
-                    return;
-                }
-
-                if (removesElement && hasLaterLinks(element)) {
-                    templatePlans.push({ range, report: { loc, messageId: 'tangled' } });
-
-                    return;
-                }
-
-                const report = { loc, messageId: 'binding', data: { name: names.join('`, `'), version } };
-                const fixes = removesElement
-                    ? [removeElement(element)]
-                    : [
-                          { range: removalRange(text, comment.start, comment.end), text: '' },
-                          ...resolved.flatMap(({ attributes }) => attributes).map(removeAttribute),
-                      ];
-
-                plan(templatePlans, report, fixes);
-            });
-        }
-
-        /**
          * Reports a spec without a test: one the sweep runner deletes, or one whose calls may register tests.
          */
         function checkSpecFile(program) {
@@ -917,11 +810,6 @@ module.exports = {
         return sourceCode.parserServices.defineTemplateBodyVisitor(
             {
                 CallExpression: (call) => planCheck(call, true),
-                VElement(element) {
-                    if (element !== sourceCode.ast.templateBody) {
-                        planElementMarkers(element);
-                    }
-                },
                 VText(textNode) {
                     interpolatedMajorChecks(sourceCode, textNode)
                         .filter(({ flag }) => majorVersionOf(flag) === version)

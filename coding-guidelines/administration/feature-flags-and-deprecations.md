@@ -200,8 +200,6 @@ Name the attribute or the member in backticks, in a marker of the member's major
 />
 ```
 
-A marker that starts with `Remove` and names the attribute, like this one, lets [the sweep of the major](../../src/Administration/Resources/app/administration/technical-docs/05-global-object/02-feature-flags-deprecations.md#sweeping-a-major) remove it.
-
 What only runtime knows stays the job of Jest: `<component :is>`, `<router-view>`, `this[name]`, `$refs`, mixins, decorated services, and which handler a deprecated emit reaches.
 
 ### Deprecation baseline

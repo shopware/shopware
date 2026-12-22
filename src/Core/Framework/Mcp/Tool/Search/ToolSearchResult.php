@@ -15,11 +15,13 @@ final readonly class ToolSearchResult
 {
     /**
      * @param list<string> $matchedIn
+     * @param string|null $entity the entity of the query to pass to the entity parameter of the tool
      */
     public function __construct(
         public Tool $tool,
         public float $score,
         public array $matchedIn,
+        public ?string $entity = null,
     ) {
     }
 }

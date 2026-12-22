@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection\CompilerPass;
 
 use Mcp\Capability\Attribute\McpTool;
+use Mcp\Schema\ToolAnnotations;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -768,7 +769,7 @@ class McpAnalysisTestDependentTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(name: 'my-analysis-static-priv-tool', description: 'tool with a static privilege')]
+#[McpTool(name: 'my-analysis-static-priv-tool', description: 'tool with a static privilege', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires('system_config:read')]
 class McpAnalysisTestStaticPrivilegeTool extends McpToolResponse
 {
@@ -880,7 +881,7 @@ class McpAnalysisTestConditionalPrivilegeTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(description: 'tool without a name')]
+#[McpTool(description: 'tool without a name', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires('system_config:read')]
 class McpAnalysisTestNameLessTool extends McpToolResponse
 {
@@ -932,7 +933,7 @@ class McpAnalysisTestMethodLevelTools extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(name: 'my-analysis-entity-param-typo-tool', description: 'tool whose entity parameter is unknown')]
+#[McpTool(name: 'my-analysis-entity-param-typo-tool', description: 'tool whose entity parameter is unknown', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires(entityParam: 'entiy', operations: ['read'])]
 class McpAnalysisTestEntityParamTypoTool extends McpToolResponse
 {
@@ -1192,7 +1193,7 @@ class McpAnalysisTestNoPrivilegeTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(name: 'my-analysis-conditional-entity-tool', description: 'tool that needs the entity privilege only for an argument')]
+#[McpTool(name: 'my-analysis-conditional-entity-tool', description: 'tool that needs the entity privilege only for an argument', annotations: new ToolAnnotations(readOnlyHint: true))]
 #[McpToolRequires(entityParam: 'entity', operations: ['read'], whenArgument: 'includeStored')]
 class McpAnalysisTestConditionalEntityPrivilegeTool extends McpToolResponse
 {

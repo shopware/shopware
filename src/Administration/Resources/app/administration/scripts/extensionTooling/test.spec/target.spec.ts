@@ -48,15 +48,24 @@ describe('scripts/extensionTooling/test --target', () => {
         await expect(run(TARGET)).resolves.toMatchObject({ exitCode: 0 });
 
         expect(environments).toEqual([
-            { [normalizeFeatureFlag(majorFlag)]: '1', SHOPWARE_ADMIN_EXTENSION_NAME: 'ZeroConfig' },
+            {
+                [normalizeFeatureFlag(majorFlag)]: '1',
+                SHOPWARE_ADMIN_EXTENSION_NAME: 'ZeroConfig',
+                SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND: 'bin/console administration:test-extensions',
+            },
         ]);
     });
 
     /** @characterization */
-    it('names only the extension, for the update command the harness prints, without --target', async () => {
+    it('names the extension and the console command of a Composer install for the harness, without --target', async () => {
         await run();
 
-        expect(environments).toEqual([{ SHOPWARE_ADMIN_EXTENSION_NAME: 'ZeroConfig' }]);
+        expect(environments).toEqual([
+            {
+                SHOPWARE_ADMIN_EXTENSION_NAME: 'ZeroConfig',
+                SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND: 'bin/console administration:test-extensions',
+            },
+        ]);
     });
 
     /** @characterization */

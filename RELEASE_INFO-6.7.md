@@ -1124,8 +1124,10 @@ An extension that uses the shared Jest config, `extension-tooling/jest.mjs`, als
 Create or update the baseline with:
 
 ```bash
-DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin                              # platform checkout
 DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin                  # Composer install
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
 ```
 
 ## Storefront

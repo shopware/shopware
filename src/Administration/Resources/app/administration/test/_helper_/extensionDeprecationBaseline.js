@@ -46,7 +46,8 @@ function findExtensionDeprecationBaseline(rootDir, administrationRoot) {
  * @param {string | undefined} updateCommand Given with a `baselinePath`.
  * @returns {void}
  * @example
- * useExtensionDeprecationBaseline(baselinePath, 'composer admin:test-extensions -- --only=<extension>');
+ * useExtensionDeprecationBaseline(baselinePath, 'composer admin:test-extensions -- --only=MyPlugin'); // platform checkout
+ * useExtensionDeprecationBaseline(baselinePath, 'bin/console administration:test-extensions -- --only=MyPlugin'); // Composer install
  */
 function useExtensionDeprecationBaseline(baselinePath, updateCommand) {
     if (baselinePath) {
@@ -78,7 +79,8 @@ function extensionDeprecationBaselinePath() {
  * @private
  * @returns {string | undefined}
  * @example
- * extensionDeprecationUpdateCommand(); // 'composer admin:test-extensions -- --only=<extension> --target=6.8'
+ * extensionDeprecationUpdateCommand(); // 'composer admin:test-extensions -- --only=MyPlugin --target=6.8' (platform checkout)
+ * extensionDeprecationUpdateCommand(); // 'bin/console administration:test-extensions -- --only=MyPlugin --target=6.8' (Composer install)
  */
 function extensionDeprecationUpdateCommand() {
     return process.env[UPDATE_COMMAND_VARIABLE] || undefined;

@@ -376,10 +376,13 @@ once the major flag is active, they also no longer throw while a spec file impor
 Create it with a full run in update mode, once per run, and commit it:
 
 ```bash
-DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin                              # platform checkout
 DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin                  # Composer install
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
 ```
 
+A failure prints the update command of your install layout.
 This writes `.shopware-admin-deprecation-baseline.json` beside your Jest config, in its `rootDir`.
 It lists each deprecation message, the usage site, either a component path or a file relative to the baseline, and the runs that need it:
 
@@ -404,8 +407,13 @@ To check across the shards, let each passing shard write the usages it needed to
 then check the baseline against the files of all shards:
 
 ```bash
+# platform checkout
 DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
 DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
+# Composer install
+DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
+DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
+# both
 node <administration>/test/_helper_/checkDeprecationBaselineShards.js build/deprecation-baseline <path to your .shopware-admin-deprecation-baseline.json>
 ```
 

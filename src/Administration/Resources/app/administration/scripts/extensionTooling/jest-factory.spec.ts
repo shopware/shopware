@@ -64,6 +64,7 @@ function buildBaselineRun(
                 V6_8_0_0: undefined,
                 FEATURE_ALL: undefined,
                 SHOPWARE_ADMIN_EXTENSION_NAME: undefined,
+                SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND: undefined,
                 ...environment,
             },
         }),
@@ -346,22 +347,26 @@ describe('extension-tooling jest factory', () => {
         });
 
         /**
-         * `composer admin:test-extensions` names the extension it runs; Jest run on its own keeps the placeholder.
+         * `test-extensions` names the extension it runs and the command of the install layout, since a Composer
+         * install has no `composer admin:test-extensions`. Jest run on its own keeps the placeholder.
          * @characterization
          */
-        it('names the extension in the update command when admin:test-extensions runs it', () => {
+        it.each([
+            ['a platform checkout', 'composer admin:test-extensions'],
+            ['a Composer install', 'bin/console administration:test-extensions'],
+        ])('names the extension and the command of %s when test-extensions runs it', (_layout, testCommand) => {
+            const updateCommand = `${testCommand} -- --only=MyPlugin --target=6.8`;
             const { config, workerUpdateCommand } = buildBaselineRun(
                 { rootDir: extensionRoot },
-                { SHOPWARE_ADMIN_EXTENSION_NAME: 'MyPlugin', V6_8_0_0: '1' },
+                {
+                    SHOPWARE_ADMIN_EXTENSION_NAME: 'MyPlugin',
+                    SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND: testCommand,
+                    V6_8_0_0: '1',
+                },
             );
 
-            expect(workerUpdateCommand).toBe('composer admin:test-extensions -- --only=MyPlugin --target=6.8');
-            expect(config.reporters?.[1]).toEqual([
-                reporterPath,
-                expect.objectContaining({
-                    updateCommand: 'composer admin:test-extensions -- --only=MyPlugin --target=6.8',
-                }),
-            ]);
+            expect(workerUpdateCommand).toBe(updateCommand);
+            expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ updateCommand })]);
         });
 
         /** @characterization */

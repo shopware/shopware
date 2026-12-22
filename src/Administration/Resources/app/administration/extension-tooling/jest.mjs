@@ -112,8 +112,8 @@ const ACCEPTED_OPTIONS = new Set([
 
 /**
  * The run of an extension's deprecation baseline this Jest run checks or rewrites, with the command whose update
- * run rewrites its markings. The command names the extension that `composer admin:test-extensions` runs, and keeps
- * the `<extension>` placeholder when Jest runs without it.
+ * run rewrites its markings. The command is the one of the install layout, and names the extension that
+ * `test-extensions` runs. When Jest runs without it, the command keeps the `<extension>` placeholder.
  *
  * @example
  * extensionBaselineRun(); // { run: 'major', updateCommand: '… --only=MyPlugin --target=6.8' }
@@ -122,12 +122,13 @@ const ACCEPTED_OPTIONS = new Set([
  */
 function extensionBaselineRun() {
     const { createJiti } = require('jiti');
-    const { isMajorRun, loadFeatureConfig, majorFlagsOf, versionOfFlag } = createJiti(import.meta.url)(
+    const jiti = createJiti(import.meta.url);
+    const { isMajorRun, loadFeatureConfig, majorFlagsOf, versionOfFlag } = jiti(
         fromAdministration('scripts', 'feature-flags.ts'),
     );
     const featureConfig = loadFeatureConfig();
     const extension = process.env.SHOPWARE_ADMIN_EXTENSION_NAME || '<extension>';
-    const command = `composer admin:test-extensions -- --only=${extension}`;
+    const command = `${extensionTestCommand(jiti)} -- --only=${extension}`;
 
     if (!isMajorRun(featureConfig, process.env)) {
         return { run: 'default', updateCommand: command };
@@ -137,6 +138,26 @@ function extensionBaselineRun() {
     const nextMajor = versionOfFlag(majorFlagsOf(featureConfig)[0]).join('.');
 
     return { run: 'major', updateCommand: `${command} --target=${nextMajor}` };
+}
+
+/**
+ * The command that runs an extension's specs in this install layout: the one `test-extensions` resolved from the
+ * project, or, when Jest runs without it, the one the location of the Administration tells.
+ *
+ * @example
+ * extensionTestCommand(jiti); // 'bin/console administration:test-extensions' in a Composer install
+ *
+ * @param {(id: string) => any} jiti Loads the TypeScript tooling of the Administration.
+ * @returns {string}
+ */
+function extensionTestCommand(jiti) {
+    if (process.env.SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND) {
+        return process.env.SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND;
+    }
+
+    const { toolingCommandsOfAdministration } = jiti(fromAdministration('scripts', 'extensionTooling', 'shared.ts'));
+
+    return toolingCommandsOfAdministration(administrationRoot).test;
 }
 
 /**

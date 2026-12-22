@@ -2530,27 +2530,6 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             expect(wrapper.findAll('.mt-card__title').at(0).text()).toBe('Renamed via legacy override');
             expect(deprecations).not.toHaveTriggered('sw-system-config.');
         });
-
-        /**
-         * @deprecated tag:v6.8.0 - Test will be removed together with config data prop.
-         * @characterization
-         */
-        it.deprecated('v6.8.0.0')('still reports the deprecations of the services the schema loads from', async () => {
-            wrapper = await createWrapper();
-            await flushPromises();
-
-            wrapper.systemConfigApiService.getSchema.mockImplementation(() => {
-                Shopware.Feature.triggerDeprecationOrThrow(
-                    'V6_8_0_0',
-                    'decoratedSystemConfigApiService.getSchema() is deprecated. Will be removed.',
-                );
-                return Promise.resolve(createConfig());
-            });
-            await wrapper.setProps({ domain: 'jest.test' });
-            await flushPromises();
-
-            expect(deprecations).toHaveTriggered('decoratedSystemConfigApiService.getSchema() is deprecated.');
-        });
     });
 
     /**

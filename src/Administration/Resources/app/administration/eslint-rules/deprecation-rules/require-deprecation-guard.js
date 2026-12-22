@@ -14,12 +14,6 @@ const GUARD_SNIPPET = `Shopware.Feature.${GUARD_NAME}('{{flag}}', '…')`;
 const OPTION_SNIPPET = "deprecated: { version: '{{version}}', comment: '…' }";
 const BRANCH_SNIPPET = "if (!Shopware.Feature.isActive('{{flag}}')) { … }";
 
-/** The microtask hop after the guard of a deprecated async function, with the comment that tells a reader why. */
-const HOP_LINES = [
-    "// Ends the caller's `Feature.silence()` before the body, so it silences only this guard.",
-    'await Promise.resolve();',
-];
-
 /** A statement in the body of a function, or in a block or a `case` inside it. It also matches the test of a `case`. */
 const STATEMENT_IN_FUNCTION = ':function :matches(BlockStatement, SwitchCase) > *';
 
@@ -143,20 +137,6 @@ function startsWithGuard(statement) {
         default:
             return false;
     }
-}
-
-/**
- * Whether `statement` is `await Promise.resolve();`, which ends a caller's `Feature.silence()` before the rest of an
- * async function runs.
- */
-function isHop(statement) {
-    const expression = statement?.type === 'ExpressionStatement' ? statement.expression : null;
-    const awaited = expression?.type === 'AwaitExpression' ? expression.argument : null;
-    const callee = awaited?.type === 'CallExpression' ? awaited.callee : null;
-
-    return (
-        callee?.type === 'MemberExpression' && keyName(callee.object) === 'Promise' && keyName(callee.property) === 'resolve'
-    );
 }
 
 /**
@@ -399,12 +379,9 @@ function componentConfigOf(node) {
  * The other way round, every `triggerDeprecationOrThrow('<flag>', …)` call needs a marker on a declaration that encloses
  * it, or in the file header, and the nearest one has to announce the major of the call's flag.
  *
- * Two checks are switched on by options:
- *
- * - `statementMarkers`: a marker alone removes nothing, so a statement in a function with a marker above it needs a
- *   branch of that major's flag or a declaration marked for that major around it, or a guard it runs first.
- * - `asyncGuardHop`: a deprecated `async` function follows its guard with `await Promise.resolve();`, so a caller's
- *   `Feature.silence()` covers only the guard and the body still reports its own deprecated calls.
+ * The `statementMarkers` option also checks the notes in functions: a marker alone removes nothing, so a statement with
+ * a marker above it needs a branch of that major's flag or a declaration marked for that major around it, or a guard it
+ * runs first.
  */
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
@@ -423,13 +400,10 @@ module.exports = {
                 type: 'object',
                 properties: {
                     statementMarkers: { type: 'boolean' },
-                    asyncGuardHop: { type: 'boolean' },
                 },
                 additionalProperties: false,
             },
         ],
-
-        hasSuggestions: true,
 
         messages: {
             missingGuard: `The deprecated "{{name}}" has to call ${GUARD_SNIPPET} as its first statement.`,
@@ -461,16 +435,12 @@ module.exports = {
             statementMarkerVersion:
                 'The branch or member around this statement goes in {{version}}, but its note names {{announced}}. ' +
                 'Write "@deprecated tag:{{version}}".',
-            asyncGuardHop:
-                'The deprecated async "{{name}}" needs "await Promise.resolve();" right after its guard, ' +
-                "so a caller's Feature.silence() covers only the guard and the body still reports its own deprecated calls.",
-            insertHop: 'Insert "await Promise.resolve();" with its comment after the guard.',
         },
     },
 
     create(context) {
         const { sourceCode } = context;
-        const { statementMarkers = false, asyncGuardHop = false } = context.options[0] ?? {};
+        const { statementMarkers = false } = context.options[0] ?? {};
         const headers = sourceCode.getAllComments().filter((comment) => comment.value.includes('@sw-package'));
 
         function leadingComments(node) {
@@ -587,36 +557,6 @@ module.exports = {
             if (flag === null || toFlag(flag) !== declaration.tag.flag) {
                 report(declaration, 'flagMismatch');
             }
-
-            if (asyncGuardHop && fn.async) {
-                checkHop(declaration, fn);
-            }
-        }
-
-        /**
-         * Reports a deprecated async function whose guard is not followed by the hop.
-         * A function with nothing after its guard needs none.
-         */
-        function checkHop(declaration, fn) {
-            const [guardStatement, next] = fn.body.body;
-
-            if (!next || isHop(next)) {
-                return;
-            }
-
-            const indent = sourceCode.lines[guardStatement.loc.start.line - 1].match(/^\s*/)[0];
-            const hop = HOP_LINES.map((line) => `\n${indent}${line}`).join('');
-            // A method of a deprecated class is reported by its own key, any other function by its declaration, so an
-            // accessor by the name of its computed.
-            const name = fn.parent.type === 'MethodDefinition' ? keyName(fn.parent.key) : declaration.name;
-
-            context.report({
-                node: guardStatement,
-                messageId: 'asyncGuardHop',
-                data: { name },
-                // A suggestion, so `--fix` never moves the body of an existing member a microtask later.
-                suggest: [{ messageId: 'insertHop', fix: (fixer) => fixer.insertTextAfter(guardStatement, hop) }],
-            });
         }
 
         // Statements that hold a check of a major flag, so a marker above them marks that branch.

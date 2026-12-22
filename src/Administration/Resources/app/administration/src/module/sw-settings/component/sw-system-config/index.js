@@ -273,8 +273,6 @@ export default {
                 'V6_8_0_0',
                 'sw-system-config.getSchemaForDomain() is deprecated. Will be removed together with config data prop.',
             );
-            // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
-            await Promise.resolve();
 
             const getConfig = this.systemConfigApiService.getConfig;
             const defaultGetConfig = Object.getPrototypeOf(this.systemConfigApiService)?.getConfig;

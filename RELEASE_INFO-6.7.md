@@ -60,6 +60,13 @@ The following new blocks have been added to the `letter_header.html.twig` docume
 - `document_side_info_company_name`
 - `document_side_info_company_address`
 
+### `ZugferdDocument::allowNegativeProductLineItems()` is deprecated
+
+ZUGFeRD documents now always allow negative product line items, so `ZugferdDocument::withProductLineItem()` no longer throws for a negative price.
+The check that the paid amount does not exceed the order total now applies to every order with a non-negative total.
+If you call `allowNegativeProductLineItems()`, remove the call.
+The method will be removed in 6.8 without replacement.
+
 ### Cheapest-price blob storage
 
 Product indexing now also writes serialized cheapest prices to `product.cheapest_price_blob`.

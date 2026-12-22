@@ -228,7 +228,7 @@ export default Component.wrapComponentConfig({
                 ...this.getShipmentCreations(allEntries),
                 ...this.getTransactionCreations(allEntries),
                 ...allEntries,
-            ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+            ].sort((a, b) => this.getEntryTime(a) - this.getEntryTime(b));
             const shipmentStates = followsShipmentsOnly ? this.getStartShipmentStates(timeline) : [];
 
             const states = {
@@ -386,15 +386,28 @@ export default Component.wrapComponentConfig({
                     return [];
                 }
 
+                const firstChangeAt = firstOwnChange?.createdAt;
+                const createdAt = transaction.createdAt ?? firstChangeAt;
+                // A payment cannot be created after its first change
+                const createdAfterFirstChange =
+                    !!firstChangeAt && !!createdAt && Date.parse(firstChangeAt) < Date.parse(createdAt);
+
                 return [
                     {
                         entityName: 'order_transaction',
                         referencedId: transactionId,
-                        createdAt: transaction.createdAt,
+                        createdAt: createdAfterFirstChange ? firstChangeAt : createdAt,
                         toStateMachineState: firstOwnChange?.fromStateMachineState ?? transaction.stateMachineState,
                     } as Entity<'state_machine_history'>,
                 ];
             });
+        },
+
+        /** @private */
+        getEntryTime(entry: Entity<'state_machine_history'>): number {
+            const time = Date.parse(entry.createdAt);
+
+            return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
         },
 
         getStartShipmentStates(

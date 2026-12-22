@@ -267,6 +267,92 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: transactio
         ]);
     });
 
+    describe('a payment added after other changes', () => {
+        const state = (technicalName) => ({ technicalName, translated: { name: technicalName } });
+
+        const getOrder = (secondPaymentCreatedAt) => ({
+            ...orderProp,
+            transactions: getCollection('order_transaction', [
+                {
+                    id: '2',
+                    createdAt: '2022-10-10T10:01:33.815+00:00',
+                    stateMachineState: state('cancelled'),
+                    getEntityName: () => 'order_transaction',
+                },
+                {
+                    id: '4',
+                    createdAt: secondPaymentCreatedAt,
+                    stateMachineState: state('paid'),
+                    getEntityName: () => 'order_transaction',
+                },
+            ]),
+        });
+
+        const history = [
+            {
+                entityName: 'order_transaction',
+                referencedId: '2',
+                fromStateMachineState: state('open'),
+                toStateMachineState: state('cancelled'),
+                createdAt: '2022-10-12T09:39:00.000+00:00',
+            },
+            {
+                entityName: 'order_delivery',
+                referencedId: '3',
+                fromStateMachineState: state('open'),
+                toStateMachineState: state('shipped'),
+                createdAt: '2022-10-12T10:00:00.000+00:00',
+            },
+            {
+                entityName: 'order_transaction',
+                referencedId: '4',
+                fromStateMachineState: state('open'),
+                toStateMachineState: state('paid'),
+                createdAt: '2022-10-12T10:30:00.000+00:00',
+            },
+        ];
+
+        const getRows = (wrapper) =>
+            wrapper.findAll('.sw-data-grid__body .sw-data-grid__row').map((row) => [
+                row.find('.sw-data-grid__cell--createdAt sw-time-ago-stub').attributes('date'),
+                row.find('.sw-data-grid__cell--entity').text(),
+                row.find('.sw-data-grid__cell--transaction').text(),
+            ]);
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/24492
+         */
+        it('should sort its creation by time, not right before its first change', async () => {
+            const wrapper = await createWrapper({}, getOrder('2022-10-12T09:40:00.000+00:00'), history);
+            await flushPromises();
+
+            expect(getRows(wrapper)).toEqual([
+                ['2022-10-10T10:01:33.815+00:00', 'global.entities.order', 'open'],
+                ['2022-10-12T09:39:00.000+00:00', 'global.entities.order_transaction 1', 'cancelled'],
+                ['2022-10-12T09:40:00.000+00:00', 'global.entities.order_transaction 2', 'open'],
+                ['2022-10-12T10:00:00.000+00:00', 'global.entities.order_delivery', 'open'],
+                ['2022-10-12T10:30:00.000+00:00', 'global.entities.order_transaction 2', 'paid'],
+            ]);
+        });
+
+        it.each([
+            ['has no creation date', undefined],
+            ['is created after its first change', '2022-10-12T10:45:00.000+00:00'],
+        ])('should date its creation by its first change when it %s', async (_, createdAt) => {
+            const wrapper = await createWrapper({}, getOrder(createdAt), history);
+            await flushPromises();
+
+            expect(getRows(wrapper)).toEqual([
+                ['2022-10-10T10:01:33.815+00:00', 'global.entities.order', 'open'],
+                ['2022-10-12T09:39:00.000+00:00', 'global.entities.order_transaction 1', 'cancelled'],
+                ['2022-10-12T10:00:00.000+00:00', 'global.entities.order_delivery', 'cancelled'],
+                ['2022-10-12T10:30:00.000+00:00', 'global.entities.order_transaction 2', 'open'],
+                ['2022-10-12T10:30:00.000+00:00', 'global.entities.order_transaction 2', 'paid'],
+            ]);
+        });
+    });
+
     it('should fall back to the transition time when the transaction is not in the order', async () => {
         const history = [
             {

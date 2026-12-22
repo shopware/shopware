@@ -201,11 +201,14 @@ class ProductReviewDataLoaderTest extends TestCase
         static::assertSame('5|2', $request->query->get('points'));
     }
 
-    #[TestDox('passes the request on untouched when the ratings already come as a list')]
-    public function testLoadKeepsTheRequestWhenTheRatingsAreAList(): void
+    /**
+     * @param string|array<mixed> $points
+     * @param list<string> $expectedRatings
+     */
+    #[DataProvider('provideRatingsOfARequest')]
+    #[TestDox('hands only ratings of the scale to the review loader, each once')]
+    public function testLoadKeepsEachRatingOfTheScaleOnce(string|array $points, array $expectedRatings): void
     {
-        $request = new Request(['points' => ['5', '2']]);
-
         $capturedRequest = null;
         $this->productReviewLoader
             ->method('load')
@@ -219,10 +222,22 @@ class ProductReviewDataLoaderTest extends TestCase
             new LoaderInputs(['property' => Uuid::randomHex()]),
             self::requirement(),
             Generator::generateSalesChannelContext(),
-            $request,
+            new Request(['points' => $points]),
         );
 
-        static::assertSame($request, $capturedRequest);
+        static::assertInstanceOf(Request::class, $capturedRequest);
+        static::assertSame($expectedRatings, $capturedRequest->query->all()['points']);
+    }
+
+    /**
+     * @return iterable<string, array{string|array<mixed>, list<string>}>
+     */
+    public static function provideRatingsOfARequest(): iterable
+    {
+        yield 'a rating that is repeated thousands of times counts once' => [str_repeat('5|', 4000) . '2', ['5', '2']];
+        yield 'values that are no rating of the scale are dropped' => ['0|6|-1|4.5|abc||3', ['3']];
+        yield 'a value without any rating leaves no filter' => ['abc', []];
+        yield 'a list of ratings is bounded like a single value' => [['5', '5', '9', ['4'], '2'], ['5', '2']];
     }
 
     #[TestDox('resolves an unset property to the declared productId default')]

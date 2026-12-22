@@ -31,6 +31,11 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
 {
     public const SOURCE = 'product_review';
 
+    /**
+     * The highest rating a review can have. Ratings start at 1.
+     */
+    private const MAX_POINTS = 5;
+
     public function __construct(
         private readonly AbstractProductReviewLoader $productReviewLoader
     ) {
@@ -73,8 +78,12 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
         // The review loader only reads a list of ratings, so it gets a copy of the request that carries one.
         $points = $request->query->all()['points'] ?? null;
         if (\is_string($points)) {
+            $points = explode('|', $points);
+        }
+
+        if (\is_array($points)) {
             $request = clone $request;
-            $request->query->set('points', array_values(array_filter(explode('|', $points))));
+            $request->query->set('points', $this->filterRatings($points));
         }
 
         // Any ShopwareHttpException (e.g. reviews switched off for the sales channel) degrades the element to
@@ -91,5 +100,30 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
         }
 
         return ContentDataLoaderResult::cachedExternally($result);
+    }
+
+    /**
+     * Keeps each rating of the scale once. The review loader builds one filter per rating it gets,
+     * so the number of filters must not follow the length of a request value.
+     *
+     * @param array<mixed> $points
+     *
+     * @return list<string>
+     */
+    private function filterRatings(array $points): array
+    {
+        $ratings = [];
+        foreach ($points as $point) {
+            if (!\is_string($point) || !ctype_digit($point)) {
+                continue;
+            }
+
+            $rating = (int) $point;
+            if ($rating >= 1 && $rating <= self::MAX_POINTS) {
+                $ratings[$rating] = (string) $rating;
+            }
+        }
+
+        return array_values($ratings);
     }
 }

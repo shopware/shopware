@@ -131,6 +131,7 @@ keys
   sw-category.general.headlineCategories
   sw-category.general.mainMenuItemIndex
   sw-category.general.mainMenuItemList
+  sw-category.general.messageCategoryNotFound
   sw-category.general.messageSaveSuccess  {name}
   sw-category.general.placeholderSearchBar
   sw-category.general.treeHeadSelected  {count}

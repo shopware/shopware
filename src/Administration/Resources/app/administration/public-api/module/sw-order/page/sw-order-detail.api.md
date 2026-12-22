@@ -82,7 +82,7 @@ methods
   onAskAndSaveEditsConfirm(): Promise<any>
   onCancelEditing(): Promise<any>
   onChangeLanguage(): any  [deprecated tag:v6.8.0]
-  onError(error: any): any
+  onError(error: any, isRecalculation?: any = false): any
   onLeaveModalClose(): any
   onLeaveModalConfirm(): any
   onPageHide(event: any): any

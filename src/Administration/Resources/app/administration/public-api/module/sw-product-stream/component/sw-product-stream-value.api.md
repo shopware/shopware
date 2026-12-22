@@ -57,6 +57,7 @@ computed
   customFieldCriteria: any  [private]
   customFieldLabelProperties: any  [private]
   customFieldLabelProperty: any  [private]
+  deprecatedProductStateOptions: any  [deprecated tag:v6.8.0] [private] [private]
   disabledClass: any  [private]
   emptyValue: any  [private]
   entityCustomFieldRepository: any  [private]

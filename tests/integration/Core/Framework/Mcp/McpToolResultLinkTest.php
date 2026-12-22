@@ -28,6 +28,7 @@ class McpToolResultLinkTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
     use SalesChannelApiTestBehaviour;
+    use StoreApiMcpTestBehaviour;
 
     public function testALargeAdminResultIsLinkedAndReadableOnALaterRequest(): void
     {
@@ -102,7 +103,7 @@ class McpToolResultLinkTest extends TestCase
 
     public function testAStoreResultIsReadableInTheSameSalesChannelContextOnly(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $principal = 'store:' . $this->salesChannelIdOf($browser) . ':' . $browser->getServerParameter('HTTP_' . PlatformRequest::HEADER_CONTEXT_TOKEN);
         // Stored without a format, as before the format was recorded: still served as the legacy envelope.
         $pointer = static::getContainer()->get(ToolResultCacheStorage::class)->storeFor($principal, '{"success":true,"data":{"a":1}}');
@@ -115,7 +116,7 @@ class McpToolResultLinkTest extends TestCase
         $read = $this->rpc($browser, '/store-api/_mcp', $this->initialize($browser, '/store-api/_mcp'), 'resources/read', ['uri' => $specPointer->uri()]);
         static::assertSame([['text' => '{"a":1}', 'uri' => $specPointer->uri(), 'mimeType' => 'application/json']], $read['contents']);
 
-        $otherVisitor = $this->createSalesChannelBrowser();
+        $otherVisitor = $this->createStoreApiMcpBrowser();
         $response = $this->rpcResponse($otherVisitor, '/store-api/_mcp', $this->initialize($otherVisitor, '/store-api/_mcp'), 'resources/read', ['uri' => $pointer->uri()]);
         static::assertArrayHasKey('error', $response, 'another context token must not read the result');
         static::assertStringContainsString('not found', $response['error']['message']);

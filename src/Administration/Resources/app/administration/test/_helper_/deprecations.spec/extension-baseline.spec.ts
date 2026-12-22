@@ -103,6 +103,26 @@ function outsideTest(callback: () => void): string {
 }
 
 /**
+ * Runs `callback` between two tests like `outsideTest()`, and returns what it throws instead of only its message.
+ *
+ * @example
+ * const error = thrownOutsideTest(() => callFromExtension()) as Error;
+ */
+function thrownOutsideTest(callback: () => void): unknown {
+    endDeprecationLog();
+
+    try {
+        callback();
+
+        return undefined;
+    } catch (error) {
+        return error;
+    } finally {
+        startDeprecationLog();
+    }
+}
+
+/**
  * An extension on the shared Jest config fails on the deprecations it does not assert, unless its own baseline
  * lists them.
  * @behavior
@@ -242,6 +262,25 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
                 );
             },
         );
+
+        /**
+         * A message such as `$&` must not read as a replacement pattern when the hint is spliced into the stack.
+         * @characterization
+         */
+        it.activeFeatureFlags(['v7.0.0.0'])('adds the update hint to the stack, keeping the message as it is', () => {
+            const message = 'oldFunction($&) is deprecated.';
+            useExtensionBaseline({});
+
+            const error = thrownOutsideTest(() => Shopware.Feature.triggerDeprecationOrThrow('V7_0_0_0', message));
+
+            expect((error as Error).stack).toContain(
+                [
+                    `Tried to access deprecated functionality: ${message}`,
+                    'To fix it later, add it to the deprecation baseline with a full run:',
+                    `    DEPRECATION_BASELINE=update ${updateCommand}`,
+                ].join('\n'),
+            );
+        });
 
         /** @characterization */
         it.activeFeatureFlags(['v7.0.0.0'])('still throws in the run of an extension outside the shared Jest config', () => {

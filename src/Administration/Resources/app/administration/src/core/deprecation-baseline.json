@@ -29,11 +29,6 @@
             "major"
         ]
     },
-    "The old usage of \"sw-popover\" is deprecated and will be removed in v6.8.0.0. Please use \"mt-floating-ui\" instead.": {
-        "sw-colorpicker-deprecated > sw-popover": [
-            "default"
-        ]
-    },
     "documentService.setListener() is deprecated. Removed with document generation v1; use documentV2ApiService instead.": {
         "sw-order-document-card": [
             "default",

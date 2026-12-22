@@ -10,6 +10,11 @@ This restores Administration login when assets are hosted on a separate S3 or CD
 Rebuild custom Administration bundles to apply this fix.
 Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
+### Extension store Admin API routes require `system.plugin_maintain`
+
+The routes `/api/_action/store/login`, `/api/_action/store/updates`, `/api/_action/store/license-violations` and `/api/_action/store/plugin/search` now require the `system.plugin_maintain` privilege, like the other extension store routes.
+Users and integrations without this privilege receive HTTP 403.
+
 ### Authentication and form rate limits
 
 Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.

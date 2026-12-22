@@ -5,7 +5,16 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { buildDeprecationIndex, deprecationIndexFor, findMember, componentGuardOf } = require('./deprecation-index');
+const espree = require('espree');
+const {
+    isGuardCall,
+    buildDeprecationIndex,
+    deprecationIndexFor,
+    relativePath,
+    findMember,
+    memberLabel,
+    componentGuardOf,
+} = require('./deprecation-index');
 const { report, writeAdministration } = require('./administration.fixture');
 
 /** The snapshot and the sources of a small Administration, by path below its root. */
@@ -196,9 +205,15 @@ describe('deprecation-index', () => {
 
     /** @characterization */
     it('reads the deprecated option of a component and of a prop', () => {
-        expect(index.components['sw-base'].guard).toEqual({ version: 'v6.8.0', message: null });
-        expect(index.components['sw-base'].members.props.legacy.guard).toEqual({ version: 'v6.8.0', message: null });
-        expect(componentGuardOf(index, 'sw-child')).toEqual({ version: 'v6.8.0', message: null });
+        const componentGuard = { version: 'v6.8.0', message: null, writtenVersion: 'v6.8.0.0' };
+
+        expect(index.components['sw-base'].guard).toEqual(componentGuard);
+        expect(index.components['sw-base'].members.props.legacy.guard).toEqual({
+            version: 'v6.8.0',
+            message: null,
+            writtenVersion: '6.8',
+        });
+        expect(componentGuardOf(index, 'sw-child')).toEqual(componentGuard);
         expect(componentGuardOf(index, 'sw-old')).toBeNull();
     });
 
@@ -221,8 +236,31 @@ describe('deprecation-index', () => {
     });
 
     /** @characterization */
+    it.each([
+        ['methods', '`sw-base.onSave()`'],
+        ['actions', '`sw-base.onSave()`'],
+        ['computed', '`sw-base.onSave`'],
+    ])('names a member of the section %s as %s', (section, label) => {
+        expect(memberLabel('sw-base', 'onSave', section)).toBe(label);
+    });
+
+    /** @characterization */
+    it.each([
+        ["Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'Old.')", true],
+        ["this.feature.triggerDeprecationOrThrow('V6_8_0_0', 'Old.')", true],
+        ["triggerDeprecationOrThrow('V6_8_0_0', 'Old.')", false],
+        ["Shopware.Feature.isActive('V6_8_0_0')", false],
+    ])('reads %s as a guard call: %s', (code, expected) => {
+        const [statement] = espree.parse(code, { ecmaVersion: 'latest' }).body;
+
+        expect(isGuardCall(statement.expression)).toBe(expected);
+    });
+
+    /** @characterization */
     it('maps each source and template to its units', () => {
-        expect(index.byFile['src/app/sw-base/sw-base.html.twig'].map((unit) => unit.name)).toEqual(['sw-base']);
+        const template = relativePath(root, path.join(root, 'src', 'app', 'sw-base', 'sw-base.html.twig'));
+
+        expect(index.byFile[template].map((unit) => unit.name)).toEqual(['sw-base']);
         expect(index.byFile['src/core/foo.service.ts'].map((unit) => unit.name)).toEqual(['fooService']);
     });
 
@@ -246,12 +284,13 @@ describe('deprecation-index', () => {
                     file: 'src/core/helper/legacy.helper.ts',
                 },
                 {
-                    message: 'The component "sw-child" is deprecated',
+                    message: 'The component "sw-child" is deprecated and will be removed in Shopware v6.8.0.0.',
                     kind: 'component',
                     file: 'src/app/sw-base/index.js',
                 },
                 {
-                    message: 'The prop "legacy" of the component "sw-child" is deprecated',
+                    message:
+                        'The prop "legacy" of the component "sw-child" is deprecated and will be removed in Shopware 6.8.',
                     kind: 'prop',
                     file: 'src/app/sw-base/index.js',
                 },

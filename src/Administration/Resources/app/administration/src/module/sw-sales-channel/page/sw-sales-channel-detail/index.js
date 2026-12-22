@@ -796,14 +796,10 @@ export default {
                     configEntry.isLoading = true;
 
                     try {
-                        let configLoading;
-                        // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
-                        Shopware.Feature.silence('V6_8_0_0', () => {
-                            configLoading = this.systemConfigApiService.getConfig(configEntry.systemConfigDomain);
-                        });
-
                         const [config, values] = await Promise.all([
-                            configLoading,
+                            Shopware.Feature.silence('V6_8_0_0', () =>
+                                this.systemConfigApiService.getConfig(configEntry.systemConfigDomain),
+                            ),
                             this.systemConfigApiService.getValues(configEntry.systemConfigDomain, this.salesChannel.id),
                         ]);
 

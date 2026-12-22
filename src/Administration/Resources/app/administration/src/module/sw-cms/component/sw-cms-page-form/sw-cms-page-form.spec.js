@@ -51,14 +51,14 @@ const defaultPage = {
     ],
 };
 
-async function createWrapper() {
+async function createWrapper(page = defaultPage, blockRegistry = {}) {
     return mount(
         await wrapTestComponent('sw-cms-page-form', {
             sync: true,
         }),
         {
             props: {
-                page: defaultPage,
+                page,
             },
             global: {
                 stubs: {
@@ -75,7 +75,7 @@ async function createWrapper() {
                 provide: {
                     cmsService: {
                         getCmsBlockRegistry: () => {
-                            return {};
+                            return blockRegistry;
                         },
                         getCmsElementRegistry: () => {
                             return {
@@ -142,5 +142,50 @@ describe('module/sw-cms/component/sw-cms-page-form', () => {
 
         expect(formDeviceActions.exists()).toBeTruthy();
         expect(blockFormDeviceActions.exists()).toBeTruthy();
+    });
+
+    it('resolves distinct labels for unnamed app blocks via appBlockName', async () => {
+        const appPage = {
+            sections: [
+                {
+                    blocks: [
+                        {
+                            name: null,
+                            type: 'app-renderer',
+                            customFields: {
+                                appBlockName: 'probe-block-one',
+                            },
+                            slots: [],
+                        },
+                        {
+                            name: '',
+                            type: 'app-renderer',
+                            customFields: {
+                                appBlockName: 'probe-block-two',
+                            },
+                            slots: [],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        const wrapper = await createWrapper(appPage, {
+            'app-renderer': {
+                name: 'app-renderer',
+                hidden: true,
+            },
+            'app-renderer-probe-block-one': {
+                name: 'app-renderer-probe-block-one',
+                label: 'Probe block ONE',
+            },
+            'app-renderer-probe-block-two': {
+                name: 'app-renderer-probe-block-two',
+                label: 'Probe block TWO',
+            },
+        });
+
+        expect(wrapper.vm.getBlockTitle(appPage.sections[0].blocks[0])).toBe('Probe block ONE');
+        expect(wrapper.vm.getBlockTitle(appPage.sections[0].blocks[1])).toBe('Probe block TWO');
     });
 });

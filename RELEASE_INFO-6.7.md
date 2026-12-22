@@ -960,6 +960,12 @@ A tool that only calls `applyDefaultIncludes()` keeps returning the whole `trans
 
 ## App System
 
+### Unique CMS block registry keys for Admin SDK blocks
+
+Apps that register multiple CMS blocks through `cms.registerCmsBlock` now get a distinct registry key (`app-renderer-<name>`) per block instead of overwriting the shared `app-renderer` entry.
+Saved blocks keep `type: 'app-renderer'` and `customFields.appBlockName`.
+Existing favourites saved under the old `app-renderer` key need to be re-starred.
+
 ### Send mails from custom flow events triggered through the API
 
 Custom flow events declared as `MailAware` in `flow.xml` can now use the native "Send mail" action when they are triggered through `POST /api/_action/trigger-event/{eventName}`.

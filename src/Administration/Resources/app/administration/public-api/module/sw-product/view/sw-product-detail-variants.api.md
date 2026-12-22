@@ -21,6 +21,7 @@ data
   configuratorSettingsRepository: any
   defaultTab: any
   groups: any
+  isLoadDeferred: any
   isLoading: any
   limit: any
   productEntity: any

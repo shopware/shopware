@@ -3,14 +3,17 @@
 namespace Shopware\Core\Content\Media\File;
 
 use Shopware\Core\Content\Media\MediaCollection;
+use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('discovery')]
@@ -51,10 +54,34 @@ abstract class FileNameProvider
             $context
         );
 
-        return $this->getPossibleFileName($relatedMedia, $preferredFileName);
+        $possibleFileName = $this->getPossibleFileName($relatedMedia, $preferredFileName);
+
+        if (!str_starts_with($possibleFileName, $preferredFileName)) {
+            $exception = MediaException::invalidGeneratedFileName(static::class, $possibleFileName, $preferredFileName);
+
+            // @deprecated tag:v6.8.0 - Remove the feature check and the fallback, always throw the exception
+            if (!Feature::isActive('v6.8.0.0')) {
+                Feature::triggerDeprecationOrThrow('v6.8.0.0', $exception->getMessage() . ' Other names will throw in v6.8.0.0.');
+
+                $relatedMedia = $this->findOtherMedia(
+                    new ContainsFilter('fileName', $preferredFileName),
+                    $fileExtension,
+                    $mediaId,
+                    $context
+                );
+
+                return $this->getPossibleFileName($relatedMedia, $preferredFileName);
+            }
+
+            throw $exception;
+        }
+
+        return $possibleFileName;
     }
 
-    // Names must start with $originalFileName, and iteration 0 receives no related media.
+    /**
+     * The returned name must start with $originalFileName. Other names are deprecated and throw from v6.8.0 on.
+     */
     abstract protected function getNextFileName(
         string $originalFileName,
         MediaCollection $relatedMedia,

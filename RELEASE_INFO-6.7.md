@@ -811,10 +811,12 @@ This already works in 6.7.
 
 ### Unique media file names are found with exact lookups
 
-`FileNameProvider::provide()` no longer searches media with a `ContainsFilter`, which scanned all media with the same file extension.
+`FileNameProvider::provide()` no longer scans all media with the same file extension to find a free name.
 Document generation with `DOCUMENT_GENERATION_REWORK` and media uploads are no longer slowed down by large media libraries.
-If you extend `FileNameProvider`, names returned by `getNextFileName()` must start with `$originalFileName`.
-The first call, with `$iteration` 0, receives an empty `$relatedMedia` collection.
+
+If you extend `FileNameProvider`, the first call to `getNextFileName()` receives an empty `$relatedMedia` collection.
+Returning a name that does not start with `$originalFileName` is deprecated when the original name is taken.
+It still works, but uses the slow search and will throw a `MediaException` in 6.8.
 
 ## API
 

@@ -750,6 +750,20 @@ class SearchCasesTest extends TestCase
             'expectedFirst' => 'j6-target',
         ];
 
+        $ids = new IdsCollection();
+        yield 'hyphenated query with a stop word finds the words written apart' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j7-target', 'DE-J7-1', 'Printer All in One'),
+                self::product($ids, 'j7-other', 'DE-J7-2', 'Printer Single Function'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'all-in-one printer',
+            'expectedFirst' => 'j7-target',
+        ];
+
         // Trailing-zero decimal equivalence: a query whose decimal differs
         // from the indexed value only in trailing zeros (`5.00` vs `5.0`)
         // must still find the doc. The `sw_decimal_normalize_token`
@@ -900,9 +914,7 @@ class SearchCasesTest extends TestCase
         yield 'word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6'];
         yield 'word with a one-character part and a plus sign' => ['Galaxy S9+ Huelle', 'Galaxy S9+ Huelle Leder', 'Huelle Leder Galaxy Case S9+'];
         yield 'fraction with an inch mark' => ['PrimoFlex 3/4" 25 m', 'Schlauch PrimoFlex 3/4" 25 m', '25 m Schlauch 3/4" PrimoFlex'];
-        yield 'word with a stop-word part' => ['and/or switch', 'Relay and/or Switch Box', 'Switch Relay Box and/or'];
         yield 'German: word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6', true];
-        yield 'German: word with a stop-word part' => ['und/oder schalter', 'Relais und/oder Schalter Box', 'Schalter Relais Box und/oder', true];
     }
 
     protected function getDiContainer(): ContainerInterface

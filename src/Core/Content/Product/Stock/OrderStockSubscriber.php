@@ -195,6 +195,7 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
                 AND type = :type
                 AND referenced_id IS NOT NULL
                 AND state_machine_state.technical_name != :cancelled_state
+                AND `order`.is_test = 0
         SQL;
 
         /** @var array<string, array{id: string, quantity: int, referenced_id: string}> $result */
@@ -216,12 +217,14 @@ final readonly class OrderStockSubscriber implements EventSubscriberInterface
         $versionBytes = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
 
         $sql = <<<'SQL'
-            SELECT id, referenced_id as product_id, quantity
+            SELECT order_line_item.id, referenced_id as product_id, quantity
             FROM order_line_item
+            INNER JOIN `order` ON order_line_item.order_id = `order`.id AND `order`.version_id = :version
             WHERE type = :type
                 AND referenced_id IS NOT NULL
                 AND order_id = :id
-                AND version_id = :version
+                AND order_line_item.version_id = :version
+                AND `order`.is_test = 0
         SQL;
 
         $params = [

@@ -287,6 +287,26 @@ describe('Sw:Product:Reviews', () => {
         component.destroy();
     });
 
+    it('leaves the login link of a guest account without a redirect target', () => {
+        const el = document.createElement('section');
+        el.innerHTML = `
+            <div class="sw-product-review-form__modal">
+                <a class="sw-product-review-form__login-link" href="/account/login">Continue</a>
+            </div>
+        `;
+        document.body.append(el);
+        const component = mount(ProductReviewForm, el, { productId: 'p1' });
+
+        window.location.hash = '#reviews';
+        el.querySelector('.sw-product-review-form__modal').dispatchEvent(new Event('show.bs.modal'));
+
+        // The login page logs a guest account out only when the link names no redirect.
+        expect(new URL(el.querySelector('a').href).search).toBe('');
+
+        component.destroy();
+        window.history.replaceState(null, '', window.location.pathname);
+    });
+
     it('hands the current hash to the login, so a guest returns to the place they left', () => {
         const el = document.createElement('section');
         el.innerHTML = `

@@ -61,6 +61,10 @@ export default class ProductReviewForm extends ShopwareComponent {
         }
 
         const url = new URL(this.loginLink.href);
+        if (!url.searchParams.has('redirectTo')) {
+            return;
+        }
+
         url.searchParams.set('redirectParameters[_fragment]', fragment);
         this.loginLink.href = url.toString();
     }

@@ -8,6 +8,10 @@
 %}
 
 {% set isLoggedIn = context.customer and not context.customer.guest %}
+{% set loginParameters = context.customer or not reviews ? {} : {
+    redirectTo: 'frontend.detail.page',
+    redirectParameters: { productId: reviews.productId },
+} %}
 {% set customerReview = reviews ? reviews.customerReview : null %}
 {% set maxPoints = reviews and reviews.matrix ? reviews.matrix.maxPoints : 5 %}
 {% set currentPoints = customerReview and customerReview.points ? customerReview.points : maxPoints %}
@@ -81,10 +85,7 @@
                         </twig:Sw:Button>
                         <a
                             class="sw-product-review-form__login-link btn btn-primary"
-                            href="{{ path('frontend.account.login.page', {
-                                redirectTo: 'frontend.detail.page',
-                                redirectParameters: { productId: reviews.productId },
-                            }) }}"
+                            href="{{ path('frontend.account.login.page', loginParameters) }}"
                         >
                             {{ 'detail.reviewLoginRequiredButton'|trans|sw_sanitize }}
                         </a>

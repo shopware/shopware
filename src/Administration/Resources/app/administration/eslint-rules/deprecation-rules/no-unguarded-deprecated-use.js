@@ -35,7 +35,7 @@ const {
     passesTruthy,
 } = require('./utils/template-scopes');
 const { templateMarkersAbove } = require('./utils/template-markers');
-const { isAtOrBefore } = require('./utils/flag-conditions');
+const { isAtOrBefore, scriptFlag, templateFlag } = require('./utils/flag-conditions');
 
 /** The directives that tie an element to its siblings or repeat it, which a wrapper element around it would break. */
 const STRUCTURAL_DIRECTIVES = new Set([
@@ -51,20 +51,6 @@ const CONDITION_DIRECTIVES = new Set([
     'if',
     'else-if',
 ]);
-
-/**
- * The major flag of a version as scripts write it, like `V6_8_0_0` for `v6.8.0`.
- */
-function scriptFlag(version) {
-    return `V${version.slice(1).replace(/\./g, '_')}_0`;
-}
-
-/**
- * The major flag of a version as templates write it, like `v6.8.0.0` for `v6.8.0`.
- */
-function templateFlag(version) {
-    return `${version}.0`;
-}
 
 /**
  * Whether `node` is the callee of a call, so the member it names runs where it stands.

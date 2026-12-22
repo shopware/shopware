@@ -662,6 +662,14 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### PHPStan checks the annotations of MCP tools
+
+PHP tools of plugins and bundles declare the hints `readOnlyHint` and `destructiveHint` with the `annotations` argument of `#[McpTool]`.
+The new PHPStan rule `shopware.mcpToolAnnotation` of the Shopware static analysis rules checks them against the privileges of the tool, which are the ones of its `#[McpToolRequires]` attributes and the literal ones it checks with `requirePrivilegeResult()`.
+It reports a tool whose privileges are all `:read` but that sets no `readOnlyHint`, a `readOnlyHint: true` tool with a write privilege, and a `destructiveHint: false` tool with a `:delete` privilege.
+Set `readOnlyHint: true` when the tool changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
+Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
+
 ### MCP tool search finds the entity tools by entity name
 
 `shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
@@ -1030,10 +1038,6 @@ An app is now rejected on install and update when a tool is `read-only="true"` a
 It is also rejected when a tool is `destructive="false"` and requires a `:delete` privilege.
 Shopware 6.7.11 to 6.7.17 validate `mcp.xml` against a schema without these attributes and reject the app, so an app that sets them should require at least 6.7.18 in `<compatibility>` of its `manifest.xml`.
 
-PHP tools of plugins and bundles declare the hints with the `annotations` argument of `#[McpTool]`.
-The new PHPStan rule `shopware.mcpToolReadOnlyAnnotation` of the Shopware static analysis rules reports a tool whose `#[McpToolRequires]` privileges are all `:read` but that sets no `readOnlyHint`, a `readOnlyHint: true` tool that declares a write privilege, and a `destructiveHint: false` tool that declares a `:delete` privilege.
-Set `readOnlyHint: true` when the tool changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
-Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
 ### Failed app MCP tool calls are reported as tool errors
 
 When the endpoint or app script of an app MCP tool answers with a non-2xx status or an empty body, the tool call now fails with `isError: true` and the error code `app_error`, instead of returning the error response as a successful result.

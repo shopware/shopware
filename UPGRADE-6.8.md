@@ -1881,7 +1881,7 @@ An integration whose role lacks one of them can no longer call the tool.
 
 ## MCP tools: PHPStan checks the annotations of extension tools
 
-The PHPStan rule `McpToolReadOnlyAnnotationRule` (identifier `shopware.mcpToolReadOnlyAnnotation`) moves from `core-rules.neon` to `rules.neon`, so it also checks the MCP tools of plugins and bundles.
+The PHPStan rule `McpToolAnnotationRule` (identifier `shopware.mcpToolAnnotation`) moves from `core-rules.neon` to `rules.neon`, so it also checks the MCP tools of plugins and bundles.
 It reports a tool whose `#[McpToolRequires]` privileges are all `:read` but whose `#[McpTool]` annotations set no `readOnlyHint`.
 It also reports a `readOnlyHint: true` tool that declares a privilege that is not a `:read` privilege, and a `destructiveHint: false` tool that declares a `:delete` privilege.
 

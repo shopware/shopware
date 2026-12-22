@@ -385,17 +385,17 @@ Notes on the less obvious rows:
 Plugin and bundle tools use the same `annotations` argument of `#[McpTool]` as core tools and follow the rules above.
 They are tagged `shopware.mcp.tool`, so nothing but the attribute carries the hints; a plugin tool without `annotations` is advertised with the spec defaults and clients ask the user before every call.
 `McpToolRegistrationTest::testEveryCoreToolDeclaresAnnotations()` only covers core tools, so for a plugin the PHPStan rule below is the check.
-The rule is registered in `core-rules.neon` only until 6.8.0, so existing extension tools without annotations keep building; a plugin opts in by adding `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolReadOnlyAnnotationRule` to the `rules` of its own PHPStan config.
+The rule is registered in `core-rules.neon` only until 6.8.0, so existing extension tools without annotations keep building; a plugin opts in by adding `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolAnnotationRule` to the `rules` of its own PHPStan config.
 
-PHPStan (`shopware.mcpToolReadOnlyAnnotation`, `McpToolReadOnlyAnnotationRule`) keeps the annotation and `#[McpToolRequires]` consistent:
-- A tool whose declared privileges are all `:read` must state `readOnlyHint`, and a missing or `null` hint is reported.
+PHPStan (`shopware.mcpToolAnnotation`, `McpToolAnnotationRule`) keeps the annotations consistent with the privileges of the tool: the ones of its `#[McpToolRequires]` attributes and the literal ones it checks with `requirePrivilegeResult()` or the deprecated `requirePrivilege()`.
+- A tool whose privileges are all `:read` must state `readOnlyHint`, and a missing or `null` hint is reported.
   An explicit `readOnlyHint: false` is accepted, because a tool can change session state or other data no privilege covers, such as a cart, which is not a DAL entity and has no privilege.
-- A tool with `readOnlyHint: true` must not declare a privilege that is not a `:read` privilege, conditional ones included.
+- A tool with `readOnlyHint: true` must not have a privilege that is not a `:read` privilege, conditional ones included.
   A tool that needs `product:read` and also `product:update` for one action is not read-only.
-- A tool with `destructiveHint: false` must not declare a `:delete` privilege, conditional ones included.
+- A tool with `destructiveHint: false` must not have a `:delete` privilege, conditional ones included.
   A `:delete` privilege only serves to remove records; `:create` and `:update` are not checked, because they also serve additive changes such as assigning a category.
 - A tool without declared privileges (`#[McpToolRequiresNoPrivilege]`) is not checked; the privileges say nothing about what it does.
-- An annotation or privilege that is not a literal, such as a constant, is skipped, and so is a tool that inherits `__invoke()`.
+- An annotation or privilege that is not a literal, such as a constant or a variable passed to `requirePrivilegeResult()`, is skipped, and so is a tool that inherits `__invoke()`.
 
 The rule reads `#[McpToolRequires]` literally.
 Keep the privileges of a tool that has a read-only action and a write action in `#[McpToolRequires]` with `whenArgument`, so the write privilege makes the tool not read-only.

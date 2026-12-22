@@ -246,14 +246,20 @@ function failsOnUnassertedDeprecations(): boolean {
  * Whether the extension's deprecation baseline lets a guard call outside a test pass, for example while a spec
  * file imports the extension's modules. The production guard would throw there once the major is active, as no
  * test records it. Records the usage for the baseline's reporter. Always false in the platform's own run, inside a
- * test, and for core's debt, which the production guard lets pass by itself.
+ * test, for core's debt, which the production guard lets pass by itself, and for a silenced usage, as in a test.
+ * Asks `isSilenced` only outside a test, so a spec of the production guard sees its silence checks asked as often
+ * as the guard asks them.
  *
  * @private
  * @example
- * if (isBaselinedOutsideTest(message, options?._blame)) { return; }
+ * if (isBaselinedOutsideTest(message, options?._blame, () => Feature.isSilenced(majorFlag))) { return; }
  */
-export function isBaselinedOutsideTest(message: string, blame?: DeprecationOptions['_blame']): boolean {
-    if (isTestRunning || !hasExtensionBaseline()) {
+export function isBaselinedOutsideTest(
+    message: string,
+    blame: DeprecationOptions['_blame'] | undefined,
+    isSilenced: () => boolean,
+): boolean {
+    if (isTestRunning || !hasExtensionBaseline() || isSilenced()) {
         return false;
     }
 

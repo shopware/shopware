@@ -957,6 +957,9 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
+    "sw-deprecation-rules/restrict-allow-deprecation": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 83
     }
@@ -8229,7 +8232,7 @@
   },
   "src/module/sw-integration/component/sw-integration-mcp-allowlist/sw-integration-mcp-allowlist.html.twig": {
     "vue/max-template-depth": {
-      "count": 21
+      "count": 20
     }
   },
   "src/module/sw-integration/index.js": {

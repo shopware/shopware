@@ -115,6 +115,9 @@ class EntityReadTool extends McpToolResponse { ... }
 
 - The attribute is **repeatable** — add multiple `#[McpToolRequires]` lines when a tool needs more than one privilege.
 - Use `entityParam` + `operations` for entity tools where the privilege depends on the `$entity` parameter passed at runtime. The Admin UI renders this as `<entity>:read` with a tooltip.
+- Each entity declaration is one requirement, and a call needs all of them: `operations: ['read']` plus `operations: ['update']` means read and update.
+  Several operations in one declaration are alternatives: `operations: ['create', 'update']` means create or update.
+  The capabilities API returns this as `requiredPrivileges.entityRequirements`, one entry per declaration with a `dependsOnArguments` flag.
 - Do not call `requirePrivilegeResult()` for a privilege you declare, the executor already did. A privilege that is not needed by every call is declared conditionally: `whenArgument` (optionally with `whenArgumentEquals`), `exceptDryRun`, `recordsArgument` with `entityParam` and `operations: ['create', 'update']`, `recordsArgument` with `entityKey` when every record names its own entity (`shopware-state-transition`), or `operationsArgument` with `entityParam` and `operations: ['create', 'update', 'delete']` for a batch of sync operations (`shopware-entity-sync`). `modeArgument` goes with `recordsArgument` for a tool whose mode argument names the one operation it performs (`shopware-entity-upsert`). See `adr/2026-12-03-mcp-conditional-privileges.md`. The executor applies the PHP defaults of `__invoke()` to an argument the call leaves out or sets to null, as the SDK does, so a `dryRun` needs a `true` default to make a dry run the default.
 - A tool that reads no shop data declares `#[McpToolRequiresNoPrivilege(reason: '...')]` instead; it grants nothing at runtime. PHPStan (`shopware.mcpAdminToolMissingRequires`) requires exactly one of the two attributes on every Admin API tool, see `../AGENTS.md`.
   If it works on one entity passed at runtime, it names that parameter with `entityParam: 'entity'`, so the tool search matches the entity a query names.
@@ -380,7 +383,51 @@ Notes on the less obvious rows:
   It is destructive because a `productId` makes the new file the product cover and replaces the current one.
 - `shopware-theme-config` has a read action too, but the tool as a whole can overwrite theme settings.
 
-App tools from `mcp.xml` carry no annotations yet.
+### Plugin tools
+
+Plugin and bundle tools use the same `annotations` argument of `#[McpTool]` as core tools and follow the rules above.
+They are tagged `shopware.mcp.tool`, so nothing but the attribute carries the hints; a plugin tool without `annotations` is advertised with the spec defaults and clients ask the user before every call.
+`McpToolRegistrationTest::testEveryCoreToolDeclaresAnnotations()` only covers core tools, so for a plugin the PHPStan rule below is the check.
+The rule is registered in `core-rules.neon` only until 6.8.0, so existing extension tools without annotations keep building; a plugin opts in by adding `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolAnnotationRule` to the `rules` of its own PHPStan config.
+
+PHPStan (`shopware.mcpToolAnnotation`, `McpToolAnnotationRule`) keeps the annotations consistent with the privileges of the tool: the ones of its `#[McpToolRequires]` attributes and the literal ones it checks with `requirePrivilegeResult()` or the deprecated `requirePrivilege()`.
+- A tool whose privileges are all `:read` must state `readOnlyHint`, and a missing or `null` hint is reported.
+  An explicit `readOnlyHint: false` is accepted, because a tool can change session state or other data no privilege covers, such as a cart, which is not a DAL entity and has no privilege.
+- A tool with `readOnlyHint: true` must not have a privilege that is not a `:read` privilege, conditional ones included.
+  A tool that needs `product:read` and also `product:update` for one action is not read-only.
+- A tool with `destructiveHint: false` must not have a `:delete` privilege, conditional ones included.
+  A `:delete` privilege only serves to remove records; `:create` and `:update` are not checked, because they also serve additive changes such as assigning a category.
+- A tool without declared privileges (`#[McpToolRequiresNoPrivilege]`) is not checked; the privileges say nothing about what it does.
+- An annotation or privilege that is not a literal, such as a constant or a variable passed to `requirePrivilegeResult()`, is skipped, and so is a tool that inherits `__invoke()`.
+
+The rule reads `#[McpToolRequires]` literally.
+Keep the privileges of a tool that has a read-only action and a write action in `#[McpToolRequires]` with `whenArgument`, so the write privilege makes the tool not read-only.
+
+### App tools
+
+An app declares the hints per tool in `Resources/mcp.xml`:
+
+```xml
+<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
+    <label>Stock Check</label>
+    <required-privileges>
+        <privilege>product:read</privilege>
+    </required-privileges>
+</mcp-tool>
+
+<mcp-tool name="reset-prices" url="https://app.example.com/mcp/reset-prices" destructive="true">
+    ...
+</mcp-tool>
+```
+
+`read-only` maps to `readOnlyHint` and `destructive` to `destructiveHint`, see `AppMcpToolLoader`.
+Both are optional and default to unset, not to `false`: a flag the app leaves out sends no hint, so clients keep applying the spec defaults and ask the user.
+Guessing `read-only="false"` for the tools of existing apps would claim something the app never said, and guessing `destructive="false"` would let clients skip the confirmation for a tool that may overwrite data.
+`idempotentHint` and `openWorldHint` have no flag yet.
+
+The install or update of an app is rejected when a tool says `read-only="true"` and declares a `<required-privileges>` entry that is not a `:read` privilege, or says `read-only="true"` together with `destructive="true"`.
+It is also rejected when a tool says `destructive="false"` and declares a `:delete` privilege.
+It is rejected instead of only logged because the app developer fixes the manifest once, and a read-only hint that is wrong would silently take away the confirmation that protects the shop.
 
 ## Read tools
 - `EntitySchemaTool` (`shopware-entity-schema`) -- entity field/association introspection

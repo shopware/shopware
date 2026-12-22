@@ -182,9 +182,6 @@ class IterateEntitiesQueryBuilder
      * nor a row that belongs to a test order, like a line item or the refund of a capture of one of its transactions.
      * The path from a row to its order only passes through entities that usage data collects, see findPathToOrder().
      * Deleted rows are recorded without this check, so their ids are still sent, see EntityDeleteSubscriber.
-     *
-     * The condition comes after the ones of the operation: databases may check conditions in the order they are written,
-     * and the lookup of the order is the most expensive one.
      */
     private function excludeTestRecords(EntityDefinition $definition, QueryBuilder $queryBuilder): QueryBuilder
     {
@@ -204,42 +201,43 @@ class IterateEntitiesQueryBuilder
             return $queryBuilder;
         }
 
-        // the conditions of the operation and of the live version use unqualified columns like created_at,
-        // which a join would make ambiguous, so the order is looked up in a subquery instead
-        $testOrder = $this->createQueryBuilder();
-        $testOrder->select('1');
+        // one list of all test rows: for NOT EXISTS, MySQL would look up the order of every row it reads or skips
+        $testRows = $this->createQueryBuilder();
 
-        $previousAlias = $table;
+        $previousAlias = '';
         foreach ($path as $index => $foreignKey) {
             $reference = $foreignKey->getReferenceDefinition();
+            $referenceTable = EntityDefinitionQueryHelper::escape($reference->getEntityName());
             $alias = 'test_order_path_' . $index;
+            $referenceField = \sprintf('%s.%s', $alias, EntityDefinitionQueryHelper::escape($foreignKey->getReferenceField()));
 
-            $condition = \sprintf(
-                '%s.%s = %s.%s',
-                $alias,
-                EntityDefinitionQueryHelper::escape($foreignKey->getReferenceField()),
-                $previousAlias,
-                EntityDefinitionQueryHelper::escape($foreignKey->getStorageName()),
-            );
+            if ($index === 0) {
+                $testRows->select($referenceField);
+                $testRows->from($referenceTable, $alias);
+            } else {
+                $testRows->innerJoin($previousAlias, $referenceTable, $alias, \sprintf(
+                    '%s = %s.%s',
+                    $referenceField,
+                    $previousAlias,
+                    EntityDefinitionQueryHelper::escape($foreignKey->getStorageName()),
+                ));
+            }
 
             // the row itself is a live one, so it belongs to the live version of the order
             if ($reference->isVersionAware()) {
-                $condition .= \sprintf(' AND %s.%s = :testOrderVersionId', $alias, EntityDefinitionQueryHelper::escape('version_id'));
-            }
-
-            if ($index === 0) {
-                $testOrder->from(EntityDefinitionQueryHelper::escape($reference->getEntityName()), $alias);
-                $testOrder->where($condition);
-            } else {
-                $testOrder->innerJoin($previousAlias, EntityDefinitionQueryHelper::escape($reference->getEntityName()), $alias, $condition);
+                $testRows->andWhere(\sprintf('%s.%s = :testOrderVersionId', $alias, EntityDefinitionQueryHelper::escape('version_id')));
             }
 
             $previousAlias = $alias;
         }
 
-        $testOrder->andWhere(\sprintf('%s.%s = 1', $previousAlias, $isTest));
+        $testRows->andWhere(\sprintf('%s.%s = 1', $previousAlias, $isTest));
 
-        $queryBuilder->andWhere(\sprintf('NOT EXISTS (%s)', $testOrder->getSQL()));
+        $queryBuilder->andWhere(\sprintf(
+            '%1$s IS NULL OR %1$s NOT IN (%2$s)',
+            \sprintf('%s.%s', $table, EntityDefinitionQueryHelper::escape($path[0]->getStorageName())),
+            $testRows->getSQL(),
+        ));
         $queryBuilder->setParameter('testOrderVersionId', Uuid::fromHexToBytes(Defaults::LIVE_VERSION));
 
         return $queryBuilder;

@@ -137,10 +137,14 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      * tool, so the enforcer tells them from app tools, which have no class and are read from the app storage.
      * `tool_argument_defaults` keeps the PHP defaults of the parameters of the tool method the rules read, see
      * argumentDefaults().
+     *
+     * `static`, `entityParam` and `operations` merge all declarations of a tool into one flat list.
+     * `entityRequirements` keeps one entry per entity declaration in declaration order:
+     * a call needs every entry ("all of"), and an entry with `dependsOnArguments` needs the operations its call performs.
      */
     private function buildToolPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
     {
-        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $privilegeMap */
+        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}> $privilegeMap */
         $privilegeMap = [];
 
         /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string, modeArgument: ?string}>> $ruleMap */
@@ -176,6 +180,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                 $static = [];
                 $entityParam = null;
                 $operations = [];
+                $entityRequirements = [];
                 $rules = [];
 
                 foreach ($instances as $instance) {
@@ -198,6 +203,15 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                         // Shown to operators as "<entity>:<operation>", whether one argument or each record names the entity.
                         $entityParam = $instance->entityParam ?? $instance->entityKey;
                         $operations = array_merge($operations, $instance->operations);
+                        $entityRequirements[] = [
+                            'entityParam' => $entityParam,
+                            'operations' => array_values(array_unique($instance->operations)),
+                            // The operations a call needs follow its arguments for such a declaration
+                            // (recordsArgument, modeArgument, operationsArgument). Without these arguments
+                            // a call needs every listed operation.
+                            'dependsOnArguments' => \count(array_unique($instance->operations)) > 1
+                                && ($instance->operationsArgument !== null || $instance->recordsArgument !== null || $instance->modeArgument !== null),
+                        ];
                     }
                 }
 
@@ -209,6 +223,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                     'static' => $static,
                     'entityParam' => $entityParam,
                     'operations' => array_values(array_unique($operations)),
+                    'entityRequirements' => $entityRequirements,
                 ];
                 $ruleMap[$toolName] = $rules;
 

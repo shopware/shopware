@@ -34,7 +34,12 @@ class SsoUserService
     }
 
     /**
-     * @return array{username: string, email: string, firstName: string, lastName: string, password: string, localeId: string}
+     * The user stays inactive until the invite is accepted by the first SSO login,
+     * which is how the UserService recognizes the user as invited and fills in the real names.
+     *
+     * @see \Shopware\Core\Framework\Sso\UserService\UserService::getAndUpdateUserByExternalToken()
+     *
+     * @return array{username: string, email: string, firstName: string, lastName: string, password: string, localeId: string, active: false}
      */
     private function createInitialUserData(string $email, string $localeId): array
     {
@@ -45,6 +50,7 @@ class SsoUserService
             'lastName' => $email,
             'password' => Random::getAlphanumericString(32),
             'localeId' => $localeId,
+            'active' => false,
         ];
     }
 

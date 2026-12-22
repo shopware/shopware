@@ -6,8 +6,10 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\SsoException;
+use Shopware\Core\Framework\Sso\SsoUser\SsoUserService;
 use Shopware\Core\Framework\Sso\TokenService\TokenResult;
 use Shopware\Core\Framework\Sso\UserService\ExternalAuthUser;
 use Shopware\Core\Framework\Sso\UserService\Token;
@@ -95,6 +97,37 @@ class UserServiceTest extends TestCase
         static::assertSame('given_name', $user->getFirstName());
         static::assertSame('family_name', $user->getLastName());
         static::assertSame('preferred_username', $user->getUsername());
+    }
+
+    public function testFirstSsoLoginAcceptsInviteAndTakesNamesFromIdToken(): void
+    {
+        $email = 'invited@email.com';
+        $context = Context::createDefaultContext();
+        $localeId = $this->connection->fetchOne('SELECT LOWER(HEX(`id`)) FROM `locale` WHERE `code` = :code', ['code' => 'en-GB']);
+        static::assertIsString($localeId);
+
+        static::getContainer()->get(SsoUserService::class)->inviteUser($email, $localeId, $context);
+
+        $invitedUser = $this->getUserByEmail($email);
+        static::assertFalse($invitedUser->getActive(), 'The invited user must stay inactive until the invite is accepted');
+
+        $idToken = (new FakeTokenGenerator())->setEmail($email)->setSubject(Uuid::randomHex())->generate(JwksIds::KEY_ID_ONE);
+        $tokenResult = TokenResult::createFromResponse(\json_encode([
+            'id_token' => $idToken,
+            'access_token' => Uuid::randomHex(),
+            'refresh_token' => Uuid::randomHex(),
+            'expires_in' => 3600,
+            'token_type' => 'Bearer',
+            'scope' => 'any',
+        ], \JSON_THROW_ON_ERROR));
+
+        $this->userService->getAndUpdateUserByExternalToken($tokenResult);
+
+        $acceptedUser = $this->getUserByEmail($email);
+        static::assertTrue($acceptedUser->getActive());
+        static::assertSame('given_name', $acceptedUser->getFirstName(), 'The first name must come from the id token, not the invite placeholder');
+        static::assertSame('family_name', $acceptedUser->getLastName(), 'The last name must come from the id token, not the invite placeholder');
+        static::assertSame('preferred_username', $acceptedUser->getUsername());
     }
 
     public function testGetAndUpdateUserByExternalTokenWithTokenUser(): void
@@ -354,5 +387,14 @@ class UserServiceTest extends TestCase
             'token' => Token::fromArray(\json_decode($dbResult['token'], true, flags: \JSON_THROW_ON_ERROR)),
             'expiry' => $dbResult['expiry'],
         ];
+    }
+
+    private function getUserByEmail(string $email): UserEntity
+    {
+        $criteria = (new Criteria())->addFilter(new EqualsFilter('email', $email));
+        $user = static::getContainer()->get('user.repository')->search($criteria, Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(UserEntity::class, $user);
+
+        return $user;
     }
 }

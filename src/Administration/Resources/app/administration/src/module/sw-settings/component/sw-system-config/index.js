@@ -232,12 +232,7 @@ export default {
         async readConfig() {
             // @deprecated tag:v6.8.0 - The `if` branch will be removed and only the content of the `else` branch stays, the config data prop goes and the schema comes from `getSchema()` alone.
             if (!Shopware.Feature.isActive('V6_8_0_0')) {
-                // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
-                let schemaLoading;
-                Shopware.Feature.silence('V6_8_0_0', () => {
-                    schemaLoading = this.getSchemaForDomain();
-                });
-                const schema = await schemaLoading;
+                const schema = await Shopware.Feature.silence('V6_8_0_0', () => this.getSchemaForDomain());
 
                 Shopware.Feature.silence('V6_8_0_0', () => {
                     this.assignConfigIds(schema);

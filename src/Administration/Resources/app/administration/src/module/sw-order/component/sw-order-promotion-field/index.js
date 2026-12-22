@@ -412,19 +412,13 @@ export default {
 
             await this.saveAndReload();
 
-            // `silence()` throws on a returned promise, and only the synchronous guards need the silence.
-            let deletion;
-            let toggling;
-            Shopware.Feature.silence('V6_8_0_0', () => {
-                deletion = this.deleteAutomaticPromotions();
-            });
-            await deletion;
+            await Shopware.Feature.silence('V6_8_0_0', () => this.deleteAutomaticPromotions());
 
-            Shopware.Feature.silence('V6_8_0_0', () => {
-                toggling = this.orderService.toggleAutomaticPromotions(this.order.id, this.order.versionId, state);
-            });
-
-            return toggling.then(this.handlePromotionResponse.bind(this)).catch(this.handleError.bind(this));
+            return Shopware.Feature.silence('V6_8_0_0', () =>
+                this.orderService.toggleAutomaticPromotions(this.order.id, this.order.versionId, state),
+            )
+                .then(this.handlePromotionResponse.bind(this))
+                .catch(this.handleError.bind(this));
         },
 
         async applyAutomaticPromotions() {

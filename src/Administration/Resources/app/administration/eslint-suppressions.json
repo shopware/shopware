@@ -4872,9 +4872,6 @@
     },
     "filename-rules/not-match": {
       "count": 1
-    },
-    "sw-deprecation-rules/require-deprecation-guard": {
-      "count": 1
     }
   },
   "src/module/sw-bulk-edit/component/sw-bulk-edit-save-modal-process/sw-bulk-edit-save-modal-process.spec.js": {
@@ -8395,9 +8392,6 @@
     },
     "sw-deprecation-rules/deprecation-branch-shape": {
       "count": 1
-    },
-    "sw-deprecation-rules/require-deprecation-guard": {
-      "count": 1
     }
   },
   "src/module/sw-media/component/sidebar/sw-media-quickinfo/sw-media-quickinfo.spec.js": {
@@ -8600,9 +8594,6 @@
       "count": 1
     },
     "sw-deprecation-rules/deprecation-branch-shape": {
-      "count": 1
-    },
-    "sw-deprecation-rules/require-deprecation-guard": {
       "count": 1
     }
   },
@@ -9938,9 +9929,6 @@
       "count": 2
     },
     "sw-deprecation-rules/deprecation-branch-shape": {
-      "count": 2
-    },
-    "sw-deprecation-rules/require-deprecation-guard": {
       "count": 2
     }
   },
@@ -11468,9 +11456,6 @@
     },
     "filename-rules/not-match": {
       "count": 1
-    },
-    "sw-deprecation-rules/require-deprecation-guard": {
-      "count": 1
     }
   },
   "src/module/sw-settings-customer-group/page/sw-settings-customer-group-detail/sw-settings-customer-group-detail.spec.js": {
@@ -11560,9 +11545,6 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 1
-    },
-    "sw-deprecation-rules/require-deprecation-guard": {
       "count": 1
     }
   },
@@ -13208,9 +13190,6 @@
   "src/module/sw-settings/page/sw-settings-index/index.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
-    },
-    "sw-deprecation-rules/require-deprecation-guard": {
-      "count": 2
     }
   },
   "src/module/sw-settings/page/sw-settings-index/sw-settings-index.spec.js": {

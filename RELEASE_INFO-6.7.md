@@ -786,6 +786,11 @@ Keep stating the deprecation in the tool description as well, because that is wh
 It holds one entry per `#[McpToolRequires(entityParam: ..., operations: [...])]` declaration, and a call needs every entry.
 An entry with `oneOf: true` needs only one of its operations, for example create or update for an upsert.
 The flat `entityParam` and `operations` keys stay unchanged.
+### Product list cross-sellings check parent products on Elasticsearch
+
+With Elasticsearch or OpenSearch enabled, a cross-selling of the type `productList` ("Manual selection" in the Administration) now reads from the product index whether a parent product in it has an available variant.
+Keep the product index up to date: until `bin/console es:index` has run, such parent products can be shown or hidden based on outdated stock.
+If Elasticsearch is not reachable, the product page fails like the search and the category listing do, unless `SHOPWARE_ES_THROW_EXCEPTION=0` lets the check fall back to the database.
 
 ### Elasticsearch counts distinct values in `CountAggregation`
 

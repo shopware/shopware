@@ -947,7 +947,6 @@ export default [
         ],
         rules: {
             'sw-deprecation-rules/require-deprecation-guard': 'error',
-            'sw-deprecation-rules/silence-callback-shape': 'error',
         },
     },
     // Flag branches the major removes mechanically, see

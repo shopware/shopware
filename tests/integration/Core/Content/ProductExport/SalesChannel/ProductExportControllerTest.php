@@ -3,18 +3,17 @@
 namespace Shopware\Tests\Integration\Core\Content\ProductExport\SalesChannel;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
-use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Translation\Translator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelFunctionalTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -281,9 +280,10 @@ class ProductExportControllerTest extends TestCase
         static::assertCount(2, $xml);
     }
 
-    public function testLiveExportWithoutProductsReturnsAFeedWithOnlyHeaderAndFooter(): void
+    #[DataProvider('productExportProviders')]
+    public function testLiveExportWithoutProductsReturnsAFeedWithOnlyHeaderAndFooter(?string $provider): void
     {
-        $response = $this->requestLiveXmlExportWithoutProducts(provider: null);
+        $response = $this->requestLiveXmlExportWithoutProducts($provider);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
 
@@ -293,14 +293,13 @@ class ProductExportControllerTest extends TestCase
         static::assertCount(0, $xml);
     }
 
-    public function testLiveGoogleExportWithoutProductsReturnsNotFound(): void
+    /**
+     * @return iterable<string, array{?string}>
+     */
+    public static function productExportProviders(): iterable
     {
-        Feature::skipTestIfActive('v6.8.0.0', $this);
-
-        $response = $this->requestLiveXmlExportWithoutProducts(provider: 'google');
-
-        static::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode(), (string) $response->getContent());
-        static::assertStringContainsString(ProductExportException::PRODUCT_EXPORT_NOT_FOUND, (string) $response->getContent());
+        yield 'export without provider' => [null];
+        yield 'google export, whose validation needs at least one item' => ['google'];
     }
 
     protected function getSalesChannelDomain(): SalesChannelDomainEntity

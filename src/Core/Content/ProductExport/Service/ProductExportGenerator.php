@@ -278,13 +278,9 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
             return null;
         }
 
-        $errors = $exportBehavior->batchMode() && !$exportBehavior->generateHeader() && !$exportBehavior->generateFooter()
+        $errors = $noProducts || ($exportBehavior->batchMode() && !$exportBehavior->generateHeader() && !$exportBehavior->generateFooter())
             ? []
             : $this->productExportValidator->validate($productExport, $encodingEvent->getEncodedContent());
-
-        if ($noProducts && $errors !== []) {
-            throw ProductExportException::productExportNotFound($productExport->getId());
-        }
 
         return new ProductExportResult(
             $encodingEvent->getEncodedContent(),

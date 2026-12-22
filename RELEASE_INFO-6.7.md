@@ -62,6 +62,15 @@ When a mode does not match, the error names the record by its index in the paylo
 `McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
 MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.
 
+### MCP tool subclasses inherit the privileges of their parent
+
+An MCP tool class that extends another tool class now gets the `#[McpToolRequires]` and `#[McpToolDependsOn]` of its nearest ancestor that declares them.
+Before, PHP did not pass the attributes on, so a plugin that registered a subclass of a core tool such as `SystemConfigWriteTool` ran it without any privilege check.
+A subclass that declares its own `#[McpToolRequires]` or `#[McpToolDependsOn]` replaces the inherited ones, and `#[McpToolRequiresNoPrivilege]` on the subclass drops the inherited privileges.
+A subclass that overrides `__invoke()` must keep the parameters an inherited `#[McpToolRequires]` reads, such as its `entityParam` or `whenArgument`, or the container build fails with an error that names the ancestor.
+Rename the parameter back, or declare the subclass's own `#[McpToolRequires]`.
+Store API tools do not inherit `#[McpToolRequires]`, because the Store API does not check Admin ACL privileges.
+
 ### `WriteTypeIntendException` names the record that does not match
 
 When a DAL `create()` or `update()` meets a record that already exists or does not exist, the thrown `WriteTypeIntendException` now names that record.
@@ -84,6 +93,10 @@ Flows on `checkout.customer.register` no longer run for these guest customers.
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
 When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
 This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
+
+### Product EANs use the GTIN scheme in ZUGFeRD
+
+ZUGFeRD documents now use ISO 6523 scheme `0160` (GTIN) for product EANs in the item standard identifier `BT-157`.
 
 ### New company address blocks in letter header document template
 
@@ -966,6 +979,21 @@ The OpenAPI schema of the Admin API now marks fields that the DAL computes or fi
 The Store API schema uses the same builder for the parts it generates, so `Computed` and `Runtime` fields there, for example the fields an entity extension of a plugin adds, are marked `readOnly` too.
 The DAL never wrote these fields, so API behavior is unchanged.
 If you generate request types from the schema, regenerate them and stop sending these fields.
+
+### MCP serves the OpenAPI schema of one entity as a resource template
+
+`/api/_mcp` offers the resource template `shopware://openapi/admin/entity/{entity}` and `/store-api/_mcp` offers `shopware://openapi/store/entity/{entity}`.
+Each returns the OpenAPI component schema of one entity, as the Admin API or the Store API documents it, so an agent reads one entity instead of the full OpenAPI document.
+An entity the caller may not read is neither listed in the completions nor readable.
+`resources/templates/list` keeps a template when the resource allowlist holds it or a concrete URI of it, and `completion/complete` offers only the entities whose URI the allowlist allows.
+
+A resource allowlist entry can now be a resource template as well as a concrete URI.
+Granting `shopware://openapi/admin/entity/{entity}` allows every entity, and granting `shopware://openapi/admin/entity/product` allows only that one.
+A placeholder matches exactly one path segment, and the template has to be named in full, because a prefix never matches.
+When an integration acts on behalf of a user, the two allowlists are intersected, and a template of one list covers the concrete URIs of the other.
+
+Extensions that serve their own resource template on `/store-api/_mcp` tag the service with the new `shopware.store_api_mcp.resource_template`, which scopes the template to the Store API server.
+Templates for `/api/_mcp` keep the existing `mcp.resource_template` tag.
 
 ### Translation source in the Admin API
 

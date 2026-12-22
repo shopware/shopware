@@ -30,6 +30,7 @@ const {
     scriptMarkerAnchors,
 } = require('./utils/script-markers');
 const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
+const { vIfChainOf } = require('./utils/template-scopes');
 const { jestTestOf, isTestFile, isSpecFile, holdsTest, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
 const { staticName } = require('./utils/script-scopes');
 const { keyName, optionVersion } = require('./utils/deprecation-index');
@@ -69,9 +70,6 @@ const BINDING_DIRECTIVES = new Set([
     'on',
     'model',
 ]);
-
-/** Template text of only whitespace and comments, which may stand between the links of a `v-if` chain. */
-const BLANK_TEMPLATE_TEXT = new RegExp(`^(?:\\s|${TEMPLATE_COMMENT.source})*$`);
 
 /** A Twig tag, like `{% endblock %}`, which the Vue parser of a Twig template leaves out of the element tree. */
 const TWIG_TAG = /\{%(?:[^%]|%(?!\}))*%\}/;
@@ -208,44 +206,12 @@ function directiveOf(element, name) {
 }
 
 /**
- * The elements that follow `element` in its `v-if` chain, the `v-else-if` and `v-else` links. Only whitespace and
- * comments may stand between the links of a chain.
- */
-function chainAfter(element) {
-    const siblings = element.parent.children;
-    const links = [];
-
-    for (const sibling of siblings.slice(siblings.indexOf(element) + 1)) {
-        if (sibling.type === 'VText' && BLANK_TEMPLATE_TEXT.test(sibling.value)) {
-            continue;
-        }
-
-        const isLink = sibling.type === 'VElement' && (directiveOf(sibling, 'else-if') || directiveOf(sibling, 'else'));
-
-        if (!isLink) {
-            break;
-        }
-
-        links.push(sibling);
-
-        if (directiveOf(sibling, 'else')) {
-            break;
-        }
-    }
-
-    return links;
-}
-
-/**
  * Whether a Twig tag stands between two links of the `v-if` chain of `element`, like a `v-else` in the next
  * `{% block %}`. An extension that overrides that block keeps its own copy of the link, so the sweep leaves such a
  * chain.
  */
 function chainCrossesTwig(text, element) {
-    const chain = [
-        element,
-        ...chainAfter(element),
-    ];
+    const chain = vIfChainOf(element);
 
     return chain.slice(1).some((link, index) => {
         const between = text.slice(chain[index].range[1], link.range[0]).replace(TEMPLATE_COMMENT, ' ');
@@ -259,23 +225,7 @@ function chainCrossesTwig(text, element) {
  * place in the chain to the next link.
  */
 function hasLaterLinks(element) {
-    const holdsChain = directiveOf(element, 'if') || directiveOf(element, 'else-if');
-
-    return Boolean(holdsChain) && chainAfter(element).length > 0;
-}
-
-/**
- * The `v-if` element that starts the chain `element` is a later link of. `null` for an element outside a chain.
- */
-function chainHeadOf(element) {
-    if (!directiveOf(element, 'else') && !directiveOf(element, 'else-if')) {
-        return null;
-    }
-
-    const siblings = element.parent.children.slice(0, element.parent.children.indexOf(element));
-    const head = siblings.reverse().find((sibling) => sibling.type === 'VElement' && directiveOf(sibling, 'if'));
-
-    return head ?? null;
+    return vIfChainOf(element).at(-1) !== element;
 }
 
 /** @type {import('eslint').Rule.RuleModule} */
@@ -579,7 +529,7 @@ module.exports = {
          * it and let the next link of the chain take its place.
          */
         function vIfFixes(element, attribute, value) {
-            const [next, ...rest] = chainAfter(element);
+            const [, next, ...rest] = vIfChainOf(element);
 
             if (value) {
                 return [
@@ -831,9 +781,8 @@ module.exports = {
         function isFlagBranch(element) {
             const checks = (candidate) =>
                 ['if', 'else-if', 'show'].some((name) => directiveMajorTruth(directiveOf(candidate, name), version));
-            const head = chainHeadOf(element);
 
-            return checks(element) || (head !== null && checks(head));
+            return checks(element) || checks(vIfChainOf(element)[0]);
         }
 
         /**

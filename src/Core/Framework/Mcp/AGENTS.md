@@ -179,6 +179,12 @@ The MCP server is **no longer feature-flag gated** — it is always enabled. Cla
 
 The `=== null` null-checks on injected `mcp.*` dependencies in controllers/commands are a safety net for "`symfony/mcp-bundle` truly absent" (they resolve to `null` via `nullOnInvalid()`), **not** a feature-flag substitute. Because the bundle is in `require` and registered unconditionally in `config/bundles.php`, they never resolve to `null` in practice; the guards will be removed once MCP is stable (v6.8.0).
 
+The Store API endpoint is switched on per sales channel with the system config `core.mcp.storeApiEnabled` (`StoreApiMcpServerController::CONFIG_KEY_ENABLED`), off by default.
+A switched off sales channel gets `404` with `MCP__STORE_API_DISABLED` before the session ID check, the rate limiter and the protocol run.
+Keep that order: the access key is public, so a switched off sales channel must not create sessions or use rate limit budget.
+Integration tests that call `/store-api/_mcp` create their browser with `StoreApiMcpTestBehaviour::createStoreApiMcpBrowser()`, which switches the endpoint on for the new sales channel only.
+Details are in `docs/store-api-mcp.md`.
+
 ## Cache hints
 
 The 2026-07-28 revision (SEP-2549) puts `ttlMs` and `cacheScope` on `server/discover`, the four list methods and `resources/read`.
@@ -240,6 +246,23 @@ Avoid adding a new PHP attribute for every MCP tool hint. Choose the smallest re
 - Behaviour hints for clients (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) go into the SDK's `annotations:` argument of `#[McpTool]` (`ToolAnnotations`), neither `meta` nor a Shopware attribute. Every core tool declares them; the rules and the table are in `Tool/AGENTS.md`.
 - Do not duplicate the same concept in both places. If `meta` grows validation rules, multiple consumers, or cross-cutting behavior, consider promoting it to an attribute in a follow-up. If an attribute is just a single optional scalar with one consumer, prefer `meta` instead.
 - Before adding a new attribute, document why `meta` is not enough in the PR description or nearby tests. Attribute sprawl makes tool declarations harder to scan.
+
+#### Deprecating a tool
+
+Mark a deprecated tool with two `meta` keys, `McpCapabilityCatalog::META_DEPRECATED` and `McpCapabilityCatalog::META_REPLACED_BY`:
+
+```php
+#[McpTool(
+    name: self::NAME,
+    description: 'Deprecated, use shopware-state-transition instead. ...',
+    meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'shopware-state-transition'],
+)]
+```
+
+- `deprecated` counts only when it is `true`; `replacedBy` is the name of the replacing tool and is optional.
+- The capabilities API (`/api/_action/mcp/tools`) returns both as `deprecated` (bool) and `replacedBy` (tool name or null) on every tool entry, and the MCP allowlist in the Administration shows a "Deprecated" badge for them.
+- MCP clients receive the same keys in the tool's `_meta` from `tools/list`.
+- Keep saying it in the `description` too: a model reads the description, not `_meta`.
 
 ## Validating capabilities are loaded
 
@@ -319,6 +342,10 @@ Create the Twig script at `Resources/scripts/api-my-app-my-tool/script.twig`:
 `<required-privileges>` in `mcp.xml` is the app-side equivalent of `#[McpToolRequires]` for plugins. It is **enforced** like the attribute: `McpToolPrivilegeReferenceHandler` reads it through `AppMcpPrivilegeProvider` before the app endpoint is called, and a call without a listed privilege fails with `missing_privilege`. The Admin UI also shows the declared privileges as chips in the integration allowlist and warns when the integration role is missing them. The DAL ACL inside the script applies on top.
 
 `McpToolFeatureDefinition` validates at install/update time that every declared privilege appears in the app's manifest `<permissions>`. An app that declares `product:read` as a required privilege but does not have `<read>product</read>` in `<permissions>` will fail to install with a clear error message. An app without a `<permissions>` block has no privileges, so any required privilege fails the same way.
+
+### Annotations (`read-only`, `destructive`)
+
+A tool in `mcp.xml` may carry `read-only="true|false"` and `destructive="true|false"`, which become `readOnlyHint` and `destructiveHint`. A flag that is left out sends no hint. `McpToolFeatureDefinition` rejects a tool that is `read-only="true"` and either `destructive="true"` or requires a privilege that is not a `:read` privilege, and a tool that is `destructive="false"` and requires a `:delete` privilege. The reasoning and the plugin-side PHPStan rule are in `Tool/AGENTS.md`, "Tool annotations".
 
 ## Future ideas / backlog
 

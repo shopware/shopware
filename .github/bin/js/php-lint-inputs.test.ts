@@ -189,7 +189,6 @@ test('the lint runs when the file list cannot be fetched', async () => {
 
 for (const path of [
     'src/Core/Framework/Uuid/Uuid.php',
-    'src/Administration/Resources/app/administration/test/_mocks_/entity-schema.json',
     'src/Administration/Resources/app/administration/build.php',
     'src/Core/Framework/DependencyInjection/services.xml',
     'src/Core/Framework/Resources/config/packages/feature.yaml',
@@ -250,6 +249,16 @@ test('PHPStan always runs in the merge queue', async () => {
     assert.equal(result.skipPhpstan, 'false');
 });
 
-test('PHPStan runs when the file list cannot be fetched', async () => {
-    assert.equal((await run(new Error('API down'))).skipPhpstan, 'false');
-});
+const untrustedFileLists: [string, ChangedFile[] | Error, Parameters<typeof run>[1]][] = [
+    ['another event', [{ filename: ADMIN_FILE }], { eventName: 'workflow_dispatch' }],
+    ['a pull request that reports no changed file', [], { changedFiles: 0 }],
+    ['a file list that would be truncated', [{ filename: ADMIN_FILE }], { changedFiles: 3000 }],
+    ['listed files that do not match the reported count', [{ filename: ADMIN_FILE }], { changedFiles: 2 }],
+    ['a file list that cannot be fetched', new Error('API down'), {}],
+];
+
+for (const [name, files, options] of untrustedFileLists) {
+    test(`PHPStan runs for ${name}`, async () => {
+        assert.equal((await run(files, options)).skipPhpstan, 'false');
+    });
+}

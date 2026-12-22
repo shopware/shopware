@@ -492,5 +492,5 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           # allowed-failures: docs, linters
-          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, phpstan, rector, openapi-lint, phpunit, license-check, composer-audit, bc-checker' || (needs.markdown-only-changes.outputs.skip_lint == 'true' && 'lint' || '') }}
+          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, phpstan, rector, openapi-lint, phpunit, license-check, composer-audit, bc-checker' || (needs.markdown-only-changes.outputs.skip_lint == 'true' && needs.markdown-only-changes.outputs.skip_phpstan == 'true' && 'lint, phpstan') || (needs.markdown-only-changes.outputs.skip_lint == 'true' && 'lint') || (needs.markdown-only-changes.outputs.skip_phpstan == 'true' && 'phpstan') || '' }}
           jobs: ${{ toJSON(needs) }}

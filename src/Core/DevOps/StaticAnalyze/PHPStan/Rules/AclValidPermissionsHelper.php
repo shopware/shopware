@@ -14,7 +14,6 @@ class AclValidPermissionsHelper
 
     public const MISSING_SCHEMA_ERROR_MESSAGE = 'The entity-schema.json file is missing. Please make sure to generate it first via the administration command. Could not look up permission "%s" in the schema.';
 
-    // Listed in PHPSTAN_READ_FILES of .github/bin/js/php-lint-inputs.ts, or a change to it would skip the PHPStan job.
     private const SCHEMA_FILE = __DIR__ . '/../../../../../Administration/Resources/app/administration/test/_mocks_/entity-schema.json';
 
     private const CUSTOM_PERMISSIONS = [

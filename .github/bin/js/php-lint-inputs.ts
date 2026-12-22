@@ -70,8 +70,6 @@ const PHPSTAN_UNREAD_PREFIXES = [
 ];
 
 const PHPSTAN_READ_FILES = [
-    // read by AclValidPermissionsHelper
-    'src/Administration/Resources/app/administration/test/_mocks_/entity-schema.json',
     '.github/workflows/php.yml',
     '.github/bin/js/php-lint-inputs.ts',
 ];

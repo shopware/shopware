@@ -120,6 +120,7 @@ class EntityDeleteEvent extends Event implements ShopwareEvent
     /**
      * Runs the callbacks that wait for the write to be durable. A dry-run is rolled back and never becomes
      * durable, so they are dropped there; the error callbacks still run.
+     * This includes callbacks that only write to the database, so a dry-run doesn't report their failures.
      */
     public function success(): void
     {

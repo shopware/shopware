@@ -44,6 +44,7 @@ class ArrayEntityTest extends TestCase
     {
         $this->expectExceptionObject(new \Error('must not be accessed before initialization'));
 
+        /** @phpstan-ignore method.resultUnused */
         (new ArrayEntity())->getUniqueIdentifier();
     }
 

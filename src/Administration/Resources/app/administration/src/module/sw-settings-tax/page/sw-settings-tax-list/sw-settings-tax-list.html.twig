@@ -95,10 +95,10 @@
                         @inline-edit-cancel="onInlineEditCancel"
                     >
                         {% block sw_settings_tax_list_grid_column_default_name %}
-                        <template #column-name="{ item, column, isInlineEdit, compact }">
-                            {# if it is not a default tax, the default slot content will be rendered #}
+                        <template #column-name="{ item, column, isInlineEdit }">
+                            {# only read-only display is translated; otherwise (and while inline editing the stored name) the default slot content is rendered #}
                             <router-link
-                                v-if="isShopwareDefaultTax(item)"
+                                v-if="hasShippedName(item) && !isInlineEdit"
                                 class="sw-data-grid__cell-value"
                                 :to="{ name: column.routerLink, params: { id: item.id } }"
                             >

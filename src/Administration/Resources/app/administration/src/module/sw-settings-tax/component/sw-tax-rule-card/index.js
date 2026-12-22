@@ -5,13 +5,18 @@ import './sw-tax-rule-card.scss';
  * @sw-package checkout
  */
 
+const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
+
+const SHIPPED_RATE_TOLERANCE = 0.0005;
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
     template,
 
     inject: ['repositoryFactory', 'acl'],
+
+    mixins: [Mixin.getByName('notification')],
 
     props: {
         tax: {
@@ -107,6 +112,11 @@ export default {
                     dataIndex: 'activeFrom',
                     label: 'sw-settings-tax.taxRuleCard.labelActiveFrom',
                 },
+                {
+                    property: 'origin',
+                    label: 'sw-settings-tax.taxRuleCard.labelOrigin',
+                    sortable: false,
+                },
             ];
         },
 
@@ -192,6 +202,69 @@ export default {
             return this.taxRuleRepository.delete(id).then(() => {
                 this.getList();
             });
+        },
+
+        getOrigin(taxRule) {
+            if (taxRule.shippedTaxRate === null || taxRule.shippedTaxRate === undefined) {
+                return 'yours';
+            }
+
+            return Math.abs(taxRule.taxRate - taxRule.shippedTaxRate) < SHIPPED_RATE_TOLERANCE ? 'shopware' : 'modified';
+        },
+
+        isModified(taxRule) {
+            return this.getOrigin(taxRule) === 'modified';
+        },
+
+        needsReview(taxRule) {
+            if (!this.isModified(taxRule)) {
+                return false;
+            }
+
+            if (!taxRule.shippedReviewedAt) {
+                return true;
+            }
+
+            return new Date(taxRule.shippedReviewedAt) < new Date(taxRule.shippedAt);
+        },
+
+        onResetToShopwareRate(taxRule) {
+            return this.saveRule(taxRule.id, (rule) => {
+                rule.taxRate = rule.shippedTaxRate;
+            });
+        },
+
+        onKeepMyRate(taxRule) {
+            return this.saveRule(taxRule.id, (rule) => {
+                // never earlier than shippedAt, so a slow client clock cannot leave the change unacknowledged
+                const reviewedAt = Math.max(Date.now(), new Date(rule.shippedAt).getTime() || 0);
+
+                rule.shippedReviewedAt = new Date(reviewedAt).toISOString();
+            });
+        },
+
+        /**
+         * Applies the change to a freshly loaded entity, so the grid row stays untouched if the save fails.
+         */
+        saveRule(id, applyChange) {
+            this.cardLoading = true;
+
+            return this.taxRuleRepository
+                .get(id)
+                .then((rule) => {
+                    applyChange(rule);
+
+                    return this.taxRuleRepository.save(rule);
+                })
+                .catch(() => {
+                    this.createNotificationError({
+                        message: this.$t('sw-settings-tax.taxRuleCard.messageSaveError'),
+                    });
+                })
+                .then(() => this.getList())
+                .finally(() => {
+                    this.cardLoading = false;
+                });
         },
 
         hasTypeCellComponent(taxRule) {

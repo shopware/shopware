@@ -3,7 +3,11 @@ import { mount } from '@vue/test-utils';
 /**
  * @sw-package checkout
  */
-async function createWrapper(privileges = [], isShopwareDefaultTax = true, additionalOptions = {}) {
+async function createWrapper(
+    privileges = [],
+    taxData = { name: 'Standard rate', technicalName: 'standard_rate' },
+    additionalOptions = {},
+) {
     return mount(
         await wrapTestComponent('sw-settings-tax-detail', {
             sync: true,
@@ -12,7 +16,6 @@ async function createWrapper(privileges = [], isShopwareDefaultTax = true, addit
             global: {
                 renderStubDefaultSlot: true,
                 mocks: {
-                    $te: () => isShopwareDefaultTax,
                     ...additionalOptions.mocks,
                 },
                 provide: {
@@ -21,13 +24,15 @@ async function createWrapper(privileges = [], isShopwareDefaultTax = true, addit
                             get: () => {
                                 return Promise.resolve({
                                     isNew: () => false,
+                                    ...taxData,
                                 });
                             },
 
                             create: () => {
-                                return Promise.resolve({
+                                return {
                                     isNew: () => true,
-                                });
+                                    ...taxData,
+                                };
                             },
 
                             save: () => {
@@ -113,16 +118,40 @@ describe('module/sw-settings-tax/page/sw-settings-tax-detail', () => {
         const taxRateField = wrapper.find('mt-number-field-stub[label="sw-settings-tax.detail.labelDefaultTaxRate"]');
 
         expect(saveButton.attributes().disabled).toBeFalsy();
-        expect(taxNameField.attributes().disabled).toBeDefined();
+        expect(taxNameField.attributes().disabled).toBeUndefined();
         expect(taxRateField.attributes().disabled).toBeUndefined();
     });
 
-    it('the name should be editable for non default rates', async () => {
-        const wrapper = await createWrapper(['tax.editor'], false);
+    it('the name should be editable for merchant rates', async () => {
+        const wrapper = await createWrapper(['tax.editor'], { name: 'Mine', technicalName: null });
         await flushPromises();
 
         const taxNameField = wrapper.find('input[aria-label="sw-settings-tax.detail.labelName"]');
         expect(taxNameField.attributes().disabled).toBeUndefined();
+    });
+
+    it('shows a renamed shipped group under its own name and keeps the name editable', async () => {
+        const wrapper = await createWrapper(['tax.editor'], { name: 'VAT full', technicalName: 'standard_rate' });
+        await flushPromises();
+
+        const taxNameField = wrapper.find('input[aria-label="sw-settings-tax.detail.labelName"]');
+        expect(taxNameField.element.value).toBe('VAT full');
+        expect(taxNameField.attributes().disabled).toBeUndefined();
+    });
+
+    it('translates the heading of a shipped group while it still has the shipped name, but edits the stored name', async () => {
+        const wrapper = await createWrapper(['tax.editor'], { name: 'Reduced rate 2', technicalName: 'reduced_rate_2' });
+        await flushPromises();
+
+        expect(wrapper.find('h2').text()).toBe('global.tax-rates.Reduced rate 2');
+        expect(wrapper.find('input[aria-label="sw-settings-tax.detail.labelName"]').element.value).toBe('Reduced rate 2');
+    });
+
+    it('does not translate a merchant group that carries a shipped name', async () => {
+        const wrapper = await createWrapper(['tax.editor'], { name: 'Standard rate', technicalName: null });
+        await flushPromises();
+
+        expect(wrapper.find('h2').text()).toBe('Standard rate');
     });
 
     it('should not be able to save the tax', async () => {
@@ -147,7 +176,7 @@ describe('module/sw-settings-tax/page/sw-settings-tax-detail', () => {
     });
 
     it('should change the default tax rate', async () => {
-        const wrapper = await createWrapper(['tax.editor'], true, {
+        const wrapper = await createWrapper(['tax.editor'], undefined, {
             provide: {
                 systemConfigApiService: {
                     getValues: () => Promise.resolve({}),
@@ -173,7 +202,7 @@ describe('module/sw-settings-tax/page/sw-settings-tax-detail', () => {
         };
         const wrapper = await createWrapper(
             ['tax.editor'],
-            false,
+            { name: 'Mine', technicalName: null },
             createTaxDetailOptions(repository, { taxId: 'firstTaxId' }),
         );
         await flushPromises();
@@ -196,7 +225,7 @@ describe('module/sw-settings-tax/page/sw-settings-tax-detail', () => {
         const saveValues = jest.fn(() => Promise.resolve());
         const wrapper = await createWrapper(
             ['tax.editor'],
-            false,
+            { name: 'Mine', technicalName: null },
             createTaxDetailOptions(repository, { taxId: 'firstTaxId' }, { saveValues }),
         );
         await flushPromises();
@@ -227,7 +256,7 @@ describe('module/sw-settings-tax/page/sw-settings-tax-detail', () => {
         const router = { push: jest.fn() };
         const wrapper = await createWrapper(
             ['tax.creator', 'tax.editor'],
-            false,
+            { name: 'Mine', technicalName: null },
             createTaxDetailOptions(repository, {}, { router }),
         );
         await flushPromises();

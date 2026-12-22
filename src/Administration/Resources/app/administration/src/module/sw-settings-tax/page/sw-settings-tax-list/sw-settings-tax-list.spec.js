@@ -3,6 +3,8 @@ import { mount } from '@vue/test-utils';
 /**
  * @sw-package checkout
  */
+const stubState = { inlineEdit: false };
+
 async function createWrapper(privileges = [], additionalOptions = {}) {
     return mount(
         await wrapTestComponent('sw-settings-tax-list', {
@@ -49,9 +51,19 @@ async function createWrapper(privileges = [], additionalOptions = {}) {
                                 return Promise.resolve([
                                     {
                                         name: 'Standard rate',
+                                        technicalName: 'standard_rate',
                                     },
                                     {
                                         name: 'Reduced rate',
+                                        technicalName: 'reduced_rate',
+                                    },
+                                    {
+                                        name: 'VAT full',
+                                        technicalName: 'standard_rate',
+                                    },
+                                    {
+                                        name: 'Standard rate',
+                                        technicalName: null,
                                     },
                                 ]);
                             },
@@ -114,12 +126,17 @@ async function createWrapper(privileges = [], additionalOptions = {}) {
                 `,
                     },
                     'sw-entity-listing': {
-                        props: ['items', 'dataSource'],
+                        props: ['items', 'dataSource', 'columns'],
+                        data() {
+                            return { stubState };
+                        },
                         template: `
                     <div>
+                        <span v-for="column in columns" :key="column.property" class="column-label">{{ $t(column.label) }}</span>
                         <template v-for="item in (dataSource || items)">
                             <slot name="actions" v-bind="{ item }"></slot>
                             <slot name="column-taxRate" v-bind="{ item, isInlineEdit: true }"></slot>
+                            <slot name="column-name" v-bind="{ item, column: { routerLink: 'x' }, isInlineEdit: stubState.inlineEdit }"></slot>
                         </template>
                     </div>
                 `,
@@ -128,7 +145,7 @@ async function createWrapper(privileges = [], additionalOptions = {}) {
                     'sw-context-menu-item': true,
                     'sw-search-bar': true,
                     'sw-modal': true,
-                    'router-link': true,
+                    'router-link': { template: '<a class="router-link"><slot></slot></a>' },
 
                     'sw-button-process': {
                         template: '<button @click="$emit(\'click\', $event)"><slot></slot></button>',
@@ -314,5 +331,44 @@ describe('module/sw-settings-tax/page/sw-settings-tax-list', () => {
         const taxRateField = entityListing.find('mt-number-field-stub');
 
         expect(taxRateField.attributes('digits')).toBe('3');
+    });
+
+    describe('shipped group identity', () => {
+        it('links shipped groups, translating the shipped name only, and ignores merchant groups', async () => {
+            const wrapper = await createWrapper(['tax.editor']);
+            await flushPromises();
+
+            const links = wrapper
+                .findAll('.sw-data-grid__cell-value, .router-link')
+                .map((link) => link.text())
+                .filter((text) => text.startsWith('global.tax-rates.'));
+
+            expect(links).toEqual(['global.tax-rates.Standard rate', 'global.tax-rates.Reduced rate']);
+        });
+
+        it('leaves the stored name to the default inline editor', async () => {
+            stubState.inlineEdit = true;
+            const wrapper = await createWrapper(['tax.editor']);
+            await flushPromises();
+            stubState.inlineEdit = false;
+
+            expect(wrapper.findAll('.router-link').map((link) => link.text())).not.toContain(
+                'global.tax-rates.Standard rate',
+            );
+        });
+
+        it('labels the preselected column "New products"', async () => {
+            const wrapper = await createWrapper(['tax.editor']);
+            await flushPromises();
+
+            const labels = wrapper.findAll('.column-label').map((label) => label.text());
+            expect(labels).toContain('sw-settings-tax.list.columnDefault');
+
+            const en = (await import('src/module/sw-settings-tax/snippet/en.json')).default;
+            const de = (await import('src/module/sw-settings-tax/snippet/de.json')).default;
+
+            expect(en['sw-settings-tax'].list.columnDefault).toBe('New products');
+            expect(de['sw-settings-tax'].list.columnDefault).toBe('Neue Produkte');
+        });
     });
 });

@@ -10,7 +10,7 @@
       "textDeleteConfirm": "Bist Du sicher, dass Du die Steuer \"{name}\" löschen möchtest?",
       "columnName": "Name",
       "columnDefaultTaxRate": "Steuersatz",
-      "columnDefault": "Standard",
+      "columnDefault": "Neue Produkte",
       "buttonAddTax": "Steuer anlegen",
       "messageDeleteSuccess": "Die Steuer \"{name}\" wurde erfolgreich gelöscht.",
       "taxCardTitle": "Steuern",
@@ -43,7 +43,7 @@
       "placeholderDefaultTaxRate": "Standard-Steuersatz eingeben ...",
       "messageSaveError": "Fehler beim Speichern des Steuersatzes.",
       "messageSaveSuccess": "Steuersatz gespeichert.",
-      "defaultTaxLabel": "Als Standard verwenden",
+      "defaultTaxLabel": "Für neue Produkte verwenden",
       "defaultTaxHelpText": "Dieser Steuersatz wird beim Anlegen neuer Produkte vorausgewählt. Dies kann nur für einen einzigen Steuersatz gesetzt werden."
     },
     "taxRuleCard": {
@@ -63,7 +63,14 @@
       "createStateDescription": "Speichere zuerst den Steuersatz, um weitere Länder hinzufügen zu können.",
       "textDeleteConfirm": "Bist Du Dir sicher, dass Du das Land \"{name}\" löschen möchtest?",
       "placeholderStates": "Staaten hinzufügen ...",
-      "labelActiveFrom": "Aktiv ab"
+      "labelActiveFrom": "Aktiv ab",
+      "labelOrigin": "Herkunft",
+      "originShopware": "Shopware",
+      "originModified": "Geändert (Shopware: {shippedTaxRate}%)",
+      "originYours": "Eigener Satz",
+      "actionResetToShopware": "Auf Shopware-Satz zurücksetzen",
+      "actionKeepMine": "Meinen Satz behalten",
+      "messageSaveError": "Der Steuersatz konnte nicht gespeichert werden."
     },
     "taxProviderDetail": {
       "textHeadline": "Steueranbieter",

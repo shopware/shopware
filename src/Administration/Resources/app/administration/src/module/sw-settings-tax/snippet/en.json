@@ -10,7 +10,7 @@
       "textDeleteConfirm": "Are you sure you want to delete the tax \"{name}\"?",
       "columnName": "Name",
       "columnDefaultTaxRate": "Tax rate",
-      "columnDefault": "Default",
+      "columnDefault": "New products",
       "buttonAddTax": "Add tax",
       "messageDeleteSuccess": "Tax \"{name}\" has been deleted.",
       "taxCardTitle": "Taxes",
@@ -43,7 +43,7 @@
       "placeholderDefaultTaxRate": "Enter default rate...",
       "messageSaveError": "An error occurred while saving the tax rate.",
       "messageSaveSuccess": "Tax rate has been saved.",
-      "defaultTaxLabel": "Use as default",
+      "defaultTaxLabel": "Use for new products",
       "defaultTaxHelpText": "This tax rate will be preselected when creating new products. This can only be set for one single tax rate."
     },
     "taxRuleCard": {
@@ -63,7 +63,14 @@
       "createStateDescription": "Save this tax rate first, then add more countries.",
       "textDeleteConfirm": "Are you sure you want to delete this country: \"{name}\"?",
       "placeholderStates": "Add states...",
-      "labelActiveFrom": "Active from"
+      "labelActiveFrom": "Active from",
+      "labelOrigin": "Origin",
+      "originShopware": "Shopware",
+      "originModified": "Modified (Shopware: {shippedTaxRate}%)",
+      "originYours": "Yours",
+      "actionResetToShopware": "Reset to Shopware rate",
+      "actionKeepMine": "Keep my rate",
+      "messageSaveError": "The tax rate could not be saved."
     },
     "taxProviderDetail": {
       "textHeadline": "Tax provider",

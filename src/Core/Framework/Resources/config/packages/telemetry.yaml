@@ -625,6 +625,7 @@ shopware:
                                 - shopware-entity-upsert
                                 - shopware-media-upload
                                 - shopware-order-state
+                                - shopware-state-transition
                                 - shopware-store-api-context
                                 - shopware-system-config-read
                                 - shopware-system-config-write

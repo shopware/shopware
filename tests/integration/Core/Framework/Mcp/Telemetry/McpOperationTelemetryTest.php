@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestKernel;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
+use Shopware\Tests\Integration\Core\Framework\Mcp\StoreApiMcpTestBehaviour;
 use Shopware\Tests\Integration\Core\Framework\Trait\CustomKernelTestBehavior;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\Config\Loader\LoaderInterface;
@@ -41,6 +42,7 @@ class McpOperationTelemetryTest extends TestCase
     use DatabaseTransactionBehaviour;
 
     use SalesChannelApiTestBehaviour;
+    use StoreApiMcpTestBehaviour;
 
     private const FIXTURE = __DIR__ . '/_fixtures/mcp_telemetry.yaml';
 
@@ -148,7 +150,7 @@ class McpOperationTelemetryTest extends TestCase
 
     public function testTimesTheOperationsOfTheStoreApiServer(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $sessionId = $this->initialize($browser, '/store-api/_mcp');
         $this->transport->reset();
 

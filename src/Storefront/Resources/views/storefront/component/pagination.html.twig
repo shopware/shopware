@@ -31,6 +31,11 @@
         {% set searchQuery = '&search=' ~ searchResult.currentFilters.search|url_encode %}
     {% endif %}
 
+    {% set limitQuery = '' %}
+    {% if app.request.query.has('limit') and entities.limit %}
+        {% set limitQuery = '&limit=' ~ entities.limit %}
+    {% endif %}
+
     {% if totalPages > 1 %}
         <nav aria-label="{{ 'general.pagination.title'|trans|striptags }}" class="pagination-nav listing-pagination{{ paginationSuffix }}"{% if paginationLocation %} data-pagination-location="{{ paginationLocation }}"{% endif %}>
             {% block component_pagination %}
@@ -38,7 +43,7 @@
                 {% block component_pagination_first %}
                     <li class="page-item page-first{% if currentPage == 1 %} disabled{% endif %}">
                         {% block component_pagination_first_link_element %}
-                            <a href="{{ href ? '?' ~ pageParameter ~ '=1' ~ searchQuery : '#' }}" class="page-link" data-page="1" aria-label="{{ 'general.pagination.first'|trans|striptags }}" data-focus-id="first"{% if currentPage == 1 %} tabindex="-1" aria-disabled="true"{% endif %}>
+                            <a href="{{ href ? '?' ~ pageParameter ~ '=1' ~ searchQuery ~ limitQuery : '#' }}" class="page-link" data-page="1" aria-label="{{ 'general.pagination.first'|trans|striptags }}" data-focus-id="first"{% if currentPage == 1 %} tabindex="-1" aria-disabled="true"{% endif %}>
                                 {% block component_pagination_first_link_icon %}
                                     {% sw_icon 'arrow-medium-double-left' style { size: 'fluid', pack: 'solid' } %}
                                 {% endblock %}
@@ -52,7 +57,7 @@
                         {% set prevPageNumber = currentPage <= 1 ? 1 : (currentPage - 1) %}
 
                         {% block component_pagination_prev_link_element %}
-                            <a href="{{ href ? '?' ~ pageParameter ~ '=' ~ prevPageNumber ~ searchQuery : '#' }}" class="page-link" data-page="{{ prevPageNumber }}" aria-label="{{ 'general.pagination.prev'|trans|striptags }}" data-focus-id="prev"{% if currentPage == 1 %} tabindex="-1" aria-disabled="true"{% endif %}>
+                            <a href="{{ href ? '?' ~ pageParameter ~ '=' ~ prevPageNumber ~ searchQuery ~ limitQuery : '#' }}" class="page-link" data-page="{{ prevPageNumber }}" aria-label="{{ 'general.pagination.prev'|trans|striptags }}" data-focus-id="prev"{% if currentPage == 1 %} tabindex="-1" aria-disabled="true"{% endif %}>
                                 {% block component_pagination_prev_link_icon %}
                                     {% sw_icon 'arrow-medium-left' style { size: 'fluid', pack: 'solid' } %}
                                 {% endblock %}
@@ -83,7 +88,7 @@
                         {% block component_pagination_item %}
                             <li class="page-item{% if isActive %} active{% endif %}"{% if isActive %} aria-current="page"{% endif %}>
                                 {% block component_pagination_item_link_element %}
-                                    <a href="{{ href ? '?' ~ pageParameter ~ '=' ~ page ~ searchQuery : '#' }}" class="page-link" data-page="{{ page }}" data-focus-id="{{ page }}">
+                                    <a href="{{ href ? '?' ~ pageParameter ~ '=' ~ page ~ searchQuery ~ limitQuery : '#' }}" class="page-link" data-page="{{ page }}" data-focus-id="{{ page }}">
                                         {% block component_pagination_item_link_text %}
                                             <span class="visually-hidden">{{ 'general.pagination.page'|trans|sw_sanitize }}</span> {{ page }}
                                         {% endblock %}
@@ -98,7 +103,7 @@
                     <li class="page-item page-next{% if currentPage == totalPages %} disabled{% endif %}">
                         {% block component_pagination_next_link_element %}
                             {% set nextPageNumber = currentPage == totalPages ? totalPages : (currentPage + 1) %}
-                            <a href="{{ href ? '?' ~ pageParameter ~ '=' ~ nextPageNumber ~ searchQuery : '#' }}" class="page-link" data-page="{{ nextPageNumber }}" aria-label="{{ 'general.pagination.next'|trans|striptags }}" data-focus-id="next"{% if currentPage == totalPages %} tabindex="-1" aria-disabled="true"{% endif %}>
+                            <a href="{{ href ? '?' ~ pageParameter ~ '=' ~ nextPageNumber ~ searchQuery ~ limitQuery : '#' }}" class="page-link" data-page="{{ nextPageNumber }}" aria-label="{{ 'general.pagination.next'|trans|striptags }}" data-focus-id="next"{% if currentPage == totalPages %} tabindex="-1" aria-disabled="true"{% endif %}>
                                 {% block component_pagination_next_link_icon %}
                                     {% sw_icon 'arrow-medium-right' style { size: 'fluid', pack: 'solid' } %}
                                 {% endblock %}
@@ -110,7 +115,7 @@
                 {% block component_pagination_last %}
                     <li class="page-item page-last{% if currentPage == totalPages %} disabled{% endif %}">
                         {% block component_pagination_last_link_element %}
-                            <a href="{{ href ? '?' ~ pageParameter ~ '=' ~ totalPages ~ searchQuery : '#' }}" class="page-link" data-page="{{ totalPages }}" aria-label="{{ 'general.pagination.last'|trans|striptags }}" data-focus-id="last"{% if currentPage == totalPages %} tabindex="-1" aria-disabled="true"{% endif %}>
+                            <a href="{{ href ? '?' ~ pageParameter ~ '=' ~ totalPages ~ searchQuery ~ limitQuery : '#' }}" class="page-link" data-page="{{ totalPages }}" aria-label="{{ 'general.pagination.last'|trans|striptags }}" data-focus-id="last"{% if currentPage == totalPages %} tabindex="-1" aria-disabled="true"{% endif %}>
                                 {% block component_pagination_last_link_icon %}
                                     {% sw_icon 'arrow-medium-double-right' style { size: 'fluid', pack: 'solid' } %}
                                 {% endblock %}

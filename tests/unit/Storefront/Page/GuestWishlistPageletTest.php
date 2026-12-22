@@ -156,6 +156,25 @@ class GuestWishlistPageletTest extends TestCase
         static::assertTrue($eventDidRun);
     }
 
+    public function testCriteriaUsesConfiguredMaxLimit(): void
+    {
+        $request = new Request();
+        $request->request->set('productIds', [Uuid::randomHex()]);
+
+        $limit = null;
+        $this->addEventListener(
+            $this->eventDispatcher,
+            GuestWishListPageletProductCriteriaEvent::class,
+            static function (GuestWishListPageletProductCriteriaEvent $event) use (&$limit): void {
+                $limit = $event->getCriteria()->getLimit();
+            }
+        );
+
+        $this->getPageLoader(maxLimit: 50)->load($request, $this->salesChannelContextMock);
+
+        static::assertSame(50, $limit, 'The guest wishlist loads up to the configured store API max limit');
+    }
+
     public function testItLoadsEmptyPagelet(): void
     {
         $request = new Request();
@@ -167,13 +186,14 @@ class GuestWishlistPageletTest extends TestCase
         static::assertCount(0, $page->getSearchResult()->getProducts());
     }
 
-    private function getPageLoader(?ProductListRoute $productListRoute = null): GuestWishlistPageletLoader
+    private function getPageLoader(?ProductListRoute $productListRoute = null, int $maxLimit = 100): GuestWishlistPageletLoader
     {
         return new GuestWishlistPageletLoader(
             $productListRoute ?? $this->productListRouteMock,
             $this->systemConfigServiceStub,
             $this->eventDispatcher,
-            $this->productCloseoutFilterFactory
+            $this->productCloseoutFilterFactory,
+            $maxLimit,
         );
     }
 }

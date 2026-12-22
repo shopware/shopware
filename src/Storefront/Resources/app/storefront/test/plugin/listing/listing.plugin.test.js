@@ -1424,4 +1424,49 @@ describe('ListingPlugin tests', () => {
             order: 'name-asc',
         });
     });
+
+    describe('limit parameter', () => {
+        let sendDataRequest;
+
+        beforeEach(() => {
+            sendDataRequest = jest.spyOn(listingPlugin, 'sendDataRequest').mockImplementation(() => {});
+            jest.spyOn(listingPlugin, '_scrollTopOfListing').mockImplementation(() => {});
+        });
+
+        test('keeps the limit of the URL when the page changes', () => {
+            listingPlugin._urlFilterParams = { limit: '48', p: '1' };
+
+            listingPlugin._buildRequest(true, { p: '2' });
+
+            expect(sendDataRequest.mock.calls[0][0].get('limit')).toBe('48');
+            expect(sendDataRequest.mock.calls[0][0].get('p')).toBe('2');
+            expect(new URL(window.location).searchParams.get('limit')).toBe('48');
+        });
+
+        test('keeps the limit for following requests', () => {
+            listingPlugin._urlFilterParams = { limit: '48' };
+
+            listingPlugin._buildRequest(true, { p: '2' });
+            listingPlugin._buildRequest(true, { p: '3' });
+
+            expect(sendDataRequest.mock.calls[1][0].get('limit')).toBe('48');
+        });
+
+        test('prefers a limit set by a registered filter over the limit of the URL', () => {
+            listingPlugin._urlFilterParams = { limit: '48' };
+            listingPlugin._registry = [{ getValues: () => ({ limit: '12' }) }];
+
+            listingPlugin._buildRequest(true);
+
+            expect(sendDataRequest.mock.calls[0][0].get('limit')).toBe('12');
+        });
+
+        test('sends no limit when the URL has none', () => {
+            listingPlugin._urlFilterParams = {};
+
+            listingPlugin._buildRequest(true, { p: '2' });
+
+            expect(sendDataRequest.mock.calls[0][0].has('limit')).toBe(false);
+        });
+    });
 });

@@ -404,23 +404,26 @@ and neither the update nor the check for usages no spec needs runs.
 
 A run split with `--shard` cannot tell such a usage from one that another shard needs, so a shard skips that check.
 To check across the shards, let each passing shard write the usages it needed to `DEPRECATION_BASELINE_SHARD_DIRECTORY`,
-then check the baseline against the files of all shards:
+then check each baseline against the files of all shards:
 
 ```bash
 # platform checkout
-DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
-DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
 # Composer install
-DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
-DEPRECATION_BASELINE_SHARD_DIRECTORY=$PWD/build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
-# both
-node <administration>/test/_helper_/checkDeprecationBaselineShards.js build/deprecation-baseline <path to your .shopware-admin-deprecation-baseline.json>
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
+# both, once per Jest config, with the rootDir of the config
+node <administration>/test/_helper_/checkDeprecationBaselineShards.js <rootDir>/build/deprecation-baseline <rootDir>/.shopware-admin-deprecation-baseline.json
 ```
 
 `--passWithNoTests` lets a shard that gets no spec file pass and write its file.
-A relative `DEPRECATION_BASELINE_SHARD_DIRECTORY` is resolved against the folder of the baseline.
-Several Jest configs may share one folder: each shard file names its baseline, and the check reads only the files of the baseline it gets.
-In CI, where each shard runs in its own job, collect the files of all shards into one folder for the check, for example as job artifacts.
+`test-extensions` runs every Jest config of the extension, and each config has its own baseline, so run the check once per baseline.
+A relative `DEPRECATION_BASELINE_SHARD_DIRECTORY` is resolved against the folder of the baseline, so each config writes to a folder of its own.
+An absolute folder is shared by all configs: each shard file names its baseline, and the check reads only the files of the baseline it gets.
+In CI, where each shard runs in its own job, collect the files into the folder the shards wrote them to, for example as job artifacts,
+since a file names its baseline by its path relative to that folder.
+With a relative folder, that is one collected folder per baseline.
 The check also fails when the file of a shard is missing, because a failed shard writes none,
 and when the baseline is missing: commit it, even when the update run leaves it empty.
 

@@ -43,6 +43,13 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Import keeps stored prices the file does not contain
+
+Importing an existing entity no longer removes parts of its price that the import file does not provide.
+List prices, regulation prices and currencies that are not mapped in the profile or whose cells are empty now keep their stored values.
+Before, reimporting products with the default profile removed every list price, regulation price and non-default currency price.
+To remove a list price or regulation price, use the Administration or the Admin API.
+
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.

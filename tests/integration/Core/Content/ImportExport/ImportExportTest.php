@@ -1171,6 +1171,31 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         static::assertTrue($secondListPrice->getLinked());
     }
 
+    public function testProductReimportWithoutListPriceKeepsStoredListPrice(): void
+    {
+        $context = Context::createDefaultContext();
+        $profile = $this->cloneDefaultProfile(ProductDefinition::ENTITY_NAME);
+
+        $mapping = $profile->getMapping();
+        $mapping[] = ['key' => 'price.DEFAULT.listPrice.linked', 'mappedKey' => 'list_price_linked'];
+        $mapping[] = ['key' => 'price.DEFAULT.listPrice.gross', 'mappedKey' => 'list_price_gross'];
+        $mapping[] = ['key' => 'price.DEFAULT.listPrice.net', 'mappedKey' => 'list_price_net'];
+        $this->updateProfileMapping($profile->getId(), $mapping);
+
+        $progress = $this->import($context, ProductDefinition::ENTITY_NAME, '/fixtures/products_with_list_price.csv', 'products_with_list_price.csv', $profile->getId());
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        $progress = $this->import($context, ProductDefinition::ENTITY_NAME, '/fixtures/products_with_list_price.csv', 'products_with_list_price.csv');
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        $product = $this->productRepository->search(new Criteria(['bf44b430d7cd47fcac93310edf4fe4e1']), $context)->getEntities()->first();
+        static::assertNotNull($product);
+        $listPrice = $product->getPrice()?->first()?->getListPrice();
+        static::assertInstanceOf(Price::class, $listPrice, 'The default profile has no list price column, so the stored list price must survive the reimport');
+        static::assertSame(100.0, $listPrice->getNet());
+        static::assertSame(5000.0, $listPrice->getGross());
+    }
+
     public function testProductImportExportWithCustomField(): void
     {
         $context = Context::createDefaultContext();

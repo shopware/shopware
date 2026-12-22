@@ -31,6 +31,7 @@ use Shopware\Core\Content\ImportExport\DataAbstractionLayer\SystemDefaultValidat
 use Shopware\Core\Content\ImportExport\Event\Subscriber\CategoryCriteriaSubscriber;
 use Shopware\Core\Content\ImportExport\Event\Subscriber\CustomerNumberRangeSubscriber;
 use Shopware\Core\Content\ImportExport\Event\Subscriber\FileDeletedSubscriber;
+use Shopware\Core\Content\ImportExport\Event\Subscriber\PriceMergeSubscriber;
 use Shopware\Core\Content\ImportExport\Event\Subscriber\ProductCategoryPathsSubscriber;
 use Shopware\Core\Content\ImportExport\Event\Subscriber\ProductCriteriaSubscriber;
 use Shopware\Core\Content\ImportExport\Event\Subscriber\ProductVariantsSubscriber;
@@ -356,6 +357,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.event_subscriber');
 
     $services->set(CategoryCriteriaSubscriber::class)
+        ->tag('kernel.event_subscriber');
+
+    $services->set(PriceMergeSubscriber::class)
+        ->args([service(DefinitionInstanceRegistry::class)])
         ->tag('kernel.event_subscriber');
 
     $services->set(ProductCategoryPathsSubscriber::class)

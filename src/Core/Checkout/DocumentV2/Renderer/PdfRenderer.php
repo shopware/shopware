@@ -67,9 +67,10 @@ final readonly class PdfRenderer extends AbstractDocumentRenderer
 
         $config = $meta->config;
 
-        $options = new Options([
-            'fontDir' => $this->defaultFontDir,
-            ...$this->dompdfOptions]
+        $options = new Options(
+            [
+                'fontDir' => $this->defaultFontDir,
+                ...$this->dompdfOptions]
         );
 
         $options->setDefaultMediaType('print');

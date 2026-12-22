@@ -73,7 +73,7 @@ class PdfRenderer extends AbstractDocumentTypeRenderer
     {
         $options = new Options([
             'fontDir' => $this->defaultFontDir,
-            ...$this->dompdfOptions
+            ...$this->dompdfOptions,
         ]);
 
         if (!isset($this->dompdfOptions['fontCache'])) {

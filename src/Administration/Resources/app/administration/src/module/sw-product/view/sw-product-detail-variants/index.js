@@ -18,6 +18,7 @@ export default {
         return {
             variantListHasContent: false,
             activeModal: '',
+            isLoadDeferred: false,
             isLoading: true,
             productEntity: {},
             configuratorSettingsRepository: {},
@@ -129,10 +130,24 @@ export default {
     watch: {
         isStoreLoading: {
             handler() {
-                if (this.isStoreLoading === false) {
-                    this.loadData();
+                if (this.isStoreLoading !== false) {
+                    return;
                 }
+
+                // The open modal edits productEntity: a new one would drop the merchant's edits.
+                if (this.activeModal) {
+                    this.isLoadDeferred = true;
+                    return;
+                }
+
+                this.loadData();
             },
+        },
+
+        activeModal(activeModal) {
+            if (!activeModal && this.isLoadDeferred) {
+                this.loadData();
+            }
         },
 
         contextLanguageId: {
@@ -182,6 +197,8 @@ export default {
         },
 
         loadOptions() {
+            this.isLoadDeferred = false;
+
             return new Promise((resolve) => {
                 const criteria = new Criteria(1, 25);
 

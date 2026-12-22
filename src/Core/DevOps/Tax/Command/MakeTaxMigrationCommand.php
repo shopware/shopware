@@ -3,9 +3,10 @@
 namespace Shopware\Core\DevOps\Tax\Command;
 
 use Shopware\Core\DevOps\Tax\BaseDatasetReader;
+use Shopware\Core\DevOps\Tax\DefaultTaxRatesDatasetFile;
 use Shopware\Core\DevOps\Tax\DefaultTaxRatesMigrationGenerator;
 use Shopware\Core\DevOps\Tax\GeneratedMigrationFiles;
-use Shopware\Core\DevOps\Tax\TaxException;
+use Shopware\Core\DevOps\Tax\MonorepoCheck;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -31,6 +32,8 @@ class MakeTaxMigrationCommand extends Command
         private readonly GeneratedMigrationFiles $generatedFiles,
         private readonly DefaultTaxRatesMigrationGenerator $generator,
         private readonly Filesystem $filesystem,
+        private readonly MonorepoCheck $monorepoCheck,
+        private readonly DefaultTaxRatesDatasetFile $datasetFile,
     ) {
         parent::__construct();
     }
@@ -44,7 +47,7 @@ class MakeTaxMigrationCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        if (!$this->isMonorepo()) {
+        if (!$this->monorepoCheck->isMonorepo()) {
             $io->error('This command only runs inside a shopware/platform checkout.');
 
             return self::FAILURE;
@@ -61,8 +64,8 @@ class MakeTaxMigrationCommand extends Command
 
         $timestamp = time();
         $generated = $this->generator->generate(
-            $this->decode($this->readWorkingDataset()),
-            $this->decode($baseDataset),
+            $this->datasetFile->decode($this->datasetFile->read()),
+            $this->datasetFile->decode($baseDataset),
             $timestamp,
         );
 
@@ -90,45 +93,5 @@ class MakeTaxMigrationCommand extends Command
         $io->writeln([$migrationPath, $testPath]);
 
         return self::SUCCESS;
-    }
-
-    private function isMonorepo(): bool
-    {
-        $composerPath = $this->projectDir . '/composer.json';
-        if (!$this->filesystem->exists($composerPath)) {
-            return false;
-        }
-
-        $composer = json_decode($this->filesystem->readFile($composerPath), true);
-
-        return \is_array($composer) && ($composer['name'] ?? null) === 'shopware/platform';
-    }
-
-    private function readWorkingDataset(): string
-    {
-        $path = $this->projectDir . '/' . DefaultTaxRatesMigrationGenerator::DATASET_PATH;
-        if (!$this->filesystem->exists($path)) {
-            throw TaxException::datasetNotFound(DefaultTaxRatesMigrationGenerator::DATASET_PATH);
-        }
-
-        return $this->filesystem->readFile($path);
-    }
-
-    /**
-     * @return array<mixed>
-     */
-    private function decode(string $json): array
-    {
-        try {
-            $dataset = json_decode($json, true, 512, \JSON_THROW_ON_ERROR);
-        } catch (\JsonException $e) {
-            throw TaxException::datasetInvalid($e->getMessage());
-        }
-
-        if (!\is_array($dataset)) {
-            throw TaxException::datasetInvalid('The dataset is not a JSON object.');
-        }
-
-        return $dataset;
     }
 }

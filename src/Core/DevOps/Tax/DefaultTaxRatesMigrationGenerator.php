@@ -75,7 +75,7 @@ class DefaultTaxRatesMigrationGenerator
                 throw TaxException::datasetInvalid(\sprintf('The entry "%s" has no "standard_rate".', $iso));
             }
 
-            $unknown = array_diff(array_keys($entry), [...self::GROUPS, 'publishedReducedRates', 'upcoming']);
+            $unknown = array_diff(array_keys($entry), [...self::GROUPS, 'publishedReducedRates', 'publishedParkingRates', 'upcoming']);
             if ($unknown !== []) {
                 throw TaxException::datasetInvalid(\sprintf('The entry "%s" has the unknown keys "%s".', $iso, implode('", "', array_map('strval', $unknown))));
             }

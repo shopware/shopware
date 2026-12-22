@@ -6,8 +6,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\DevOps\Tax\BaseDatasetReader;
 use Shopware\Core\DevOps\Tax\Command\MakeTaxMigrationCommand;
+use Shopware\Core\DevOps\Tax\DefaultTaxRatesDatasetFile;
 use Shopware\Core\DevOps\Tax\DefaultTaxRatesMigrationGenerator;
 use Shopware\Core\DevOps\Tax\GeneratedMigrationFiles;
+use Shopware\Core\DevOps\Tax\MonorepoCheck;
 use Shopware\Core\DevOps\Tax\TaxException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\Framework\Util\InMemoryUtilFilesystem;
@@ -20,6 +22,8 @@ use Symfony\Component\Console\Tester\CommandTester;
 #[CoversClass(MakeTaxMigrationCommand::class)]
 #[CoversClass(BaseDatasetReader::class)]
 #[CoversClass(GeneratedMigrationFiles::class)]
+#[CoversClass(MonorepoCheck::class)]
+#[CoversClass(DefaultTaxRatesDatasetFile::class)]
 class MakeTaxMigrationCommandTest extends TestCase
 {
     private const PROJECT_DIR = '/project';
@@ -212,6 +216,8 @@ class MakeTaxMigrationCommandTest extends TestCase
             $generatedFiles,
             new DefaultTaxRatesMigrationGenerator(),
             $filesystem,
+            new MonorepoCheck(self::PROJECT_DIR, $filesystem),
+            new DefaultTaxRatesDatasetFile(self::PROJECT_DIR, $filesystem),
         ));
     }
 }

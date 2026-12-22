@@ -129,7 +129,8 @@ class DefaultTaxRatesMigrationGeneratorTest extends TestCase
     {
         $working = self::BASE;
         $working['FI']['publishedReducedRates'] = [13.5, 10, 5];
-        $working['unresolved'] = ['FI' => [13.5, 10, 5]];
+        $working['FI']['publishedParkingRates'] = [14];
+        $working['unresolved'] = ['FI' => ['publishedReducedRates' => [13.5, 10, 5], 'publishedParkingRates' => [14]]];
 
         static::assertNull($this->generate($working, self::BASE));
     }

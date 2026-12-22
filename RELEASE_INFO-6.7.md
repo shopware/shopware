@@ -160,6 +160,40 @@ Larger batches reduce query round trips and increase peak memory per batch.
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
 
+### MCP endpoints serve the stateless `2026-07-28` protocol revision by default
+
+`shopware.mcp.protocol_era.admin` and `shopware.mcp.protocol_era.store_api` now default to `auto` instead of `legacy`.
+`/api/_mcp` and `/store-api/_mcp` answer `server/discover` and stateless `2026-07-28` requests out of the box, next to the handshake revisions up to `2025-11-25`.
+MCP clients that use the handshake keep working without changes, and clients on the stateless revision need no session.
+On `/api/_mcp`, a `subscriptions/listen` stream of a stateless client holds one PHP worker for up to 25 seconds.
+Account for it in `pm.max_children`, and keep `max_execution_time` and the timeouts of proxies in front of PHP above 25 seconds.
+One client, an integration or a user, can keep at most `shopware.mcp.listen_streams_per_principal` streams (default 3) open at the same time; a further one gets HTTP 429 with `Retry-After`.
+The count is per host with the default `LOCK_DSN=flock`, and across hosts with a shared lock store such as Redis.
+`/store-api/_mcp` publishes no notifications and refuses `subscriptions/listen`, so it holds no worker.
+
+A client that speaks both now gets the stateless revision: Claude Code, for example, asks `server/discover` first and stays there.
+The stateless revision has no `shopware-toolsets-list` and `shopware-toolset-enable`.
+A tool that is not advertised can still be called by name, but a client that calls only advertised tools, Claude Code among them, cannot reach it.
+For such a client, select the toolsets in the connector URL, for example `/api/_mcp?toolsets=entity,system-config`, or `?toolsets=all` for the whole allowed catalogue.
+
+To keep an endpoint on the handshake revisions only, set it back in `config/packages/shopware.yaml`:
+
+```yaml
+shopware:
+    mcp:
+        protocol_era:
+            admin: legacy
+            store_api: legacy
+```
+
+### `tools/list` returns the MCP tools sorted by name
+
+`tools/list` of `/api/_mcp` and `/store-api/_mcp` now returns the tools sorted by name, byte-wise, on every protocol revision.
+Before, the order followed the registration order, which depended on the plugin load order and on the installed apps.
+A stable order lets clients and LLM prompt caches reuse the list.
+Clients must not rely on the position of a tool, for example `shopware-tool-search` being first; look tools up by name.
+`prompts/list` and `resources/list` are not changed.
+
 ### Numeric strings in rule conditions are deprecated
 
 Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
@@ -637,6 +671,21 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### MCP tool search finds the entity tools by entity name
+
+`shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
+The tools that take an entity as a parameter, such as `shopware-entity-aggregate`, match these names when the caller may run them on that entity, and each such result names the entity to pass in a new `entity` field.
+The entity name does not rank these tools higher; the other words of the query decide between them, so "count products" now finds `shopware-entity-aggregate` first and "delete customer" finds `shopware-entity-delete` first.
+A field of a named entity matches the same way, so "average price of a product" also finds `shopware-entity-aggregate` first.
+
+The search also matches whole words only, so "count" no longer matches "account", and a query of only filler words, such as "the", returns no result.
+A verb still matches its past or progressive form, so "cancel" matches "cancelled".
+A few everyday verbs match as the verb the tools use, so "remove a customer" finds `shopware-entity-delete` and "rename a category" finds `shopware-entity-upsert`.
+The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
+The words of a date range, such as "last month" or "today", are ignored like filler words.
+A tool must match more than half of the words of a query of up to five words, so "maintenance mode status" no longer returns a tool that only shares the word "status"; it returns no result instead.
+Of a longer query, a tool must match at least two words.
+If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 ### MCP tool errors carry a code and a pointer to the field
 
 A failed MCP tool call now reports a stable `code`, and for a failed write the `pointer` to the field and the `recordIndex` of the record.
@@ -735,6 +784,27 @@ With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct value
 It used to count every value, so the result can be smaller than before when values repeat.
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
+
+### MCP tool `shopware-state-transition` and the `state` toolset
+
+The new MCP tool `shopware-state-transition` moves any record with a state machine to another state, for example an order, an order transaction or an order delivery, and replaces `shopware-order-state`, which is deprecated.
+The tool takes a list of transitions with `entity`, `id`, `action` and, for an entity with several state fields, `stateField`; a call takes at most 100 transitions.
+It reads every record first and changes nothing when a record cannot take its first action.
+In a real run the transitions are applied one by one in their own database transactions, and the call stops at the first failure.
+There is no transaction around the whole call, because a transition dispatches its events, for example flows, mails and webhooks, right away and a rollback could not take those back.
+The result lists the status of every transition: `applied`, `failed`, `notAttempted`, or `indeterminate` when a transition failed and it could not be read afterwards whether its state was written.
+Read the record before you retry an `indeterminate` transition: its state may already have been written, and the action may no longer be available.
+A transition counts as `applied` after an error when the record is in the state the action leads to.
+A transition with a key other than `entity`, `id`, `action` and `stateField` is rejected.
+The tool needs `<entity>:read` and `<entity>:update` for every entity named in `transitions`.
+
+The tool belongs to the new `state` toolset, which replaces the `order` toolset of the deprecated tool.
+Add `?toolsets=state` to the MCP endpoint URL to advertise it, or find it with `shopware-tool-search`.
+
+The deprecated tool `shopware-order-state` no longer wraps its transitions in one database transaction, because the flows, mails and webhooks of a transition cannot be rolled back.
+It applies the transitions one by one and still skips a record that does not offer the action.
+It stops at the first transition that fails and returns an error whose `details` lists every transition.
+Each transition carries a `status` of `applied`, `skipped`, `failed`, `notAttempted` or `indeterminate`, and the transitions applied before the failure are kept.
 
 ### Get the debug event dispatcher from `debug.event_dispatcher`
 
@@ -976,6 +1046,44 @@ When the wizard is opened again from the settings, the option is disabled and on
 On an installation that can choose its translation source, the "Update all snippets" button of `sw-settings-language-list` is wrapped in a `sw-button-group` and got a dropdown.
 The dropdown is rendered in the new block `sw_settings_language_list_smart_bar_actions_translation_source`.
 `translationService` got the method `setSource(useReleasePackage)`.
+
+### Apps can tell the Administration which entities they changed
+
+Apps can report the entities they changed through the Admin SDK function `data.notifyEntitiesChanged`,
+so that the Administration can show the new data without a page reload.
+The Administration only accepts a change from the active app whose base URL has exactly the origin of the message,
+and only for entities that app holds a privilege on: create, read, update, delete or `*`.
+Invalid changes are dropped and logged to the browser console.
+
+List pages built on the `listing` mixin or the `useListing` composable opt in by setting `refetchOnChangeOf` to the entity they list.
+When an app changes that entity, they reload with their current filters, search term, sorting and page through their own `getList({ silent: true })`,
+so that the page can keep its rows instead of showing its loader.
+If deletions empty the current page, the listing goes back one page.
+
+The product and promotion listings follow these changes.
+While the merchant edits a row inline, they reload only after the edit is saved or cancelled.
+Items that an app deletes leave their selection, so bulk actions only target items that still exist.
+Plugins that override `getList` of `sw-product-list` or `sw-promotion-v2-list` should pass its options argument through, for example `this.$super('getList', options)`.
+Otherwise the listing shows its loader on every reload after an app change, and `sw-product-list` also clears its selection.
+Plugins that override the block `sw_product_list_grid` or `sw_promotion_v2_list_grid` should keep the grid's `@inline-edit-save` and `@inline-edit-cancel` handlers.
+Otherwise the listing shows the changes that apps make during an inline edit only on its next load.
+
+Detail pages of the Administration that follow these changes reload their record when an app changes it.
+If the merchant has unsaved edits, they show a notification with a Reload action instead.
+When an app deletes the record, they say so and open the module's listing.
+
+The layout editor is one of these pages: it reloads the layout with all its sections, blocks and elements.
+It follows `cms_page` changes only, so an app that changes a section, block or element reports it as a `cms_page` change with the layout's ID, and needs a privilege on `cms_page` for that.
+While it shows a draft version of a layout, it ignores these changes.
+The promotion detail page is one of these pages.
+Switching its language now also discards removed product sets and code type changes that are not saved yet.
+Unsaved product set removals and code type changes no longer carry over to the next promotion that is opened and saved.
+For plugin developers: after it loads a promotion, `loadEntityData()` of `sw-promotion-v2-detail` now empties `setGroupIdsDelete` of the `swPromotionDetail` store and resets the code clean-ups `cleanUpIndividualCodes` and `cleanUpFixedCode`.
+The category detail page follows these changes.
+Overrides of `setCategory()` should return the result of `$super`, so the refetch waits for them.
+
+The category tree follows the category changes that apps report and keeps its expanded categories and its selection.
+
 ### User verification before sensitive actions through `userVerificationService`
 
 The new public service `userVerificationService` verifies the current user before a sensitive action, such as changing users, roles or access keys.
@@ -1066,6 +1174,34 @@ Without the flag, the card keeps its current order and labels.
 The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.
 `Shopware.Context.api.language` is already loaded at startup and on every language switch, so the page stops calling `loadLanguage()` on a language switch with v6.8.0.
 Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
+
+### The variants view no longer passes `productStates` to the variants overview
+
+`sw-product-detail-variants` no longer passes the deprecated `productStates` prop to `sw-product-variants-overview`.
+Overrides of `sw-product-variants-overview` that read the prop get its default `['all']`; read the `productType` prop instead, which carries the active tab.
+The prop is removed in 6.8.
+
+### Product detail page shows all tabs, cards and fields
+
+The advanced mode switch of the product detail page was removed in 6.7.9.0, but an advanced mode setting saved before still hid tabs, cards and fields.
+The page now always shows all of them: the getters `showModeSetting` and `advanceModeEnabled` and the action `showProductCard()` of the `swProductDetail` store always return `true`.
+An extension that overrides `showModeSetting` of a component below to hide a tab, card or field keeps doing so until v6.8.0, and one that overrides `showProductCard()` until v6.9.0.
+While the MultiWarehouse feature of SwagCommercial is active, an override of `showModeSetting` of `sw-product-deliverability-form` no longer hides its fields.
+An override of `advanceModeEnabled` of `sw-product-detail` keeps sending the back button of a variant to the *General* tab of its main product until v6.8.0.
+Overrides of `modeSettings` no longer hide anything.
+Overrides of `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` or `getAdvancedModeDefaultSetting()` of `sw-product-detail` no longer change which cards show.
+The members that read the advanced mode report their deprecation and will be removed without replacement.
+These go with v6.8.0:
+
+- `sw-product-detail`: `showModeSetting` and `advanceModeEnabled`
+- `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form`, `sw-product-category-form` and `sw-product-price-form`: `showModeSetting`
+- the `swProductDetail` store: the getters `showModeSetting` and `advanceModeEnabled`
+
+These are deprecated now and go with v6.9.0:
+
+- `sw-product-detail`: `modeSettings`
+- `sw-product-detail-base` and `sw-product-detail-specifications`: `showProductCard()`
+- the `swProductDetail` store: the state `modeSettings` and the action `showProductCard()`
 
 ### Core popovers render with `mt-floating-ui` before 6.8
 
@@ -1361,6 +1497,23 @@ the duplicate media modal, the update wizard, the mailer settings and the mailer
 The radio buttons in the rows of the default address columns of customers, the sales channel visibility of products and of the listing settings, and the base currency of currency dependent values use `mt-radio-group-indicator`.
 The Twig blocks around these fields keep their names.
 If your extension overrides one of these blocks or styles the `sw-field__radio-*` classes on these screens, check it against the new markup.
+
+### `sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` are deprecated
+
+`sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` are deprecated and will be removed in 6.9.
+Use `mt-radio-group-root` with `mt-radio-group-item`, `mt-radio-group-card-item` or `mt-radio-group-custom-item` instead, see `UPGRADE-6.9.md`.
+Development builds log a deprecation warning once per usage site, including the component path that renders it.
+The `radio` type of `sw-form-field-renderer` and `sw-order-saveable-field` is removed together with `sw-radio-field`.
+
+The new ESLint rule `sw-deprecation-rules/no-sw-radio-field-usage` of the Administration extension tooling converts `sw-radio-field` usages.
+The converted markup needs Shopware 6.7.18 or later, so keep `sw-radio-field` while your extension supports older versions:
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --fix
+```
+
+Usages with slot content, dynamic bindings, a bound `block` or inheritance props, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
+`sw-boolean-radio-group` and `sw-radio-panel` have no automatic migration.
 
 ### Snippet keys are part of the public API snapshot
 

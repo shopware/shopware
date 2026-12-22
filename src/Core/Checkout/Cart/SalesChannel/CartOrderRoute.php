@@ -87,11 +87,7 @@ class CartOrderRoute extends AbstractCartOrderRoute
 
     private function _order(Cart $cart, SalesChannelContext $context, RequestDataBag $data): CartOrderRouteResponse
     {
-        $hash = $data->getAlnum('hash');
-
-        if ($hash && !$this->cartContextHasher->isMatching($hash, $cart, $context)) {
-            throw CartException::hashMismatch($cart->getToken());
-        }
+        $this->validateHash($data, $cart, $context);
 
         return $this->cartLocker->locked($context, function () use ($cart, $context, $data): CartOrderRouteResponse {
             if ($cart->isPersisted() && !$this->cartPersister->exists($cart->getToken(), $context)) {
@@ -160,6 +156,15 @@ class CartOrderRoute extends AbstractCartOrderRoute
         });
     }
 
+    private function validateHash(RequestDataBag $data, Cart $cart, SalesChannelContext $context): void
+    {
+        $hash = $data->getAlnum('hash');
+
+        if ($hash && !$this->cartContextHasher->isMatching($hash, $cart, $context)) {
+            throw CartException::hashMismatch($cart->getToken());
+        }
+    }
+
     private function addCustomerComment(Cart $cart, DataBag $data): void
     {
         $customerComment = ltrim(rtrim((string) $data->get(OrderService::CUSTOMER_COMMENT_KEY, '')));
@@ -188,10 +193,7 @@ class CartOrderRoute extends AbstractCartOrderRoute
     {
         $calculatedCart = $this->cartCalculator->calculate($cart, $context);
 
-        $hash = $data->getAlnum('hash');
-        if ($hash && !$this->cartContextHasher->isMatching($hash, $calculatedCart, $context)) {
-            throw CartException::hashMismatch($cart->getToken());
-        }
+        $this->validateHash($data, $calculatedCart, $context);
 
         $response = $this->checkoutGatewayRoute->load(new Request($data->all(), $data->all()), $cart, $context);
         $calculatedCart->addErrors(...$response->getErrors());

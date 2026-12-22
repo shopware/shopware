@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Checkout\Promotion\Cart;
 
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -14,6 +15,7 @@ use Shopware\Core\Checkout\Promotion\Cart\PromotionRedemptionLocker;
 use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
+use Shopware\Core\Kernel;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\SharedLockInterface;
@@ -131,6 +133,34 @@ class PromotionRedemptionLockerTest extends TestCase
         static::assertFalse($cart->getData()->has(PromotionCollector::CACHE_KEY_CODE));
         static::assertFalse($cart->getData()->has(PromotionCollector::CACHE_KEY_AUTO));
         static::assertTrue($cart->getData()->has('product-id'));
+    }
+
+    public function testAcquireLockSwitchesToThePrimaryDatabase(): void
+    {
+        $lock = static::createStub(SharedLockInterface::class);
+        $lock->method('acquire')->willReturn(true);
+        $lockFactory = static::createStub(LockFactory::class);
+        $lockFactory->method('createLock')->willReturn($lock);
+
+        $cart = new Cart('test');
+        $lineItem = new LineItem('id', PromotionProcessor::LINE_ITEM_TYPE);
+        $lineItem->setPayloadValue('code', 'promotion-code');
+        $lineItem->setPayloadValue('limitedRedemptions', true);
+        $cart->add($lineItem);
+
+        $connection = $this->createMock(PrimaryReadReplicaConnection::class);
+        $connection->expects($this->once())->method('ensureConnectedToPrimary');
+
+        $kernelConnection = new \ReflectionProperty(Kernel::class, 'connection');
+        $previousConnection = $kernelConnection->getValue();
+        $kernelConnection->setValue(null, $connection);
+
+        try {
+            (new PromotionRedemptionLocker($lockFactory))
+                ->acquireLocks(new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag()));
+        } finally {
+            $kernelConnection->setValue(null, $previousConnection);
+        }
     }
 
     public function testAcquireLockWithMultiplePromotionItem(): void

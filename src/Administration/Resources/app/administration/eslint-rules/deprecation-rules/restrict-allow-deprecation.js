@@ -13,6 +13,7 @@
 
 const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');
 const { specHomeDirectory, directoryOf } = require('./utils/spec-files');
+const { stringValue } = require('./upgrade-helpers/component-tags');
 
 /** The helper of `test/_helper_/deprecations.ts` that this rule checks. */
 const HELPER = 'allowDeprecation';
@@ -37,15 +38,11 @@ function shorten(text) {
  * What a literal argument matches, as `allowDeprecation()` reads it: a string or a RegExp. `null` for any other node.
  */
 function literalValueOf(node) {
-    if (node?.type === 'Literal' && typeof node.value === 'string') {
-        return node.value;
-    }
-
     if (node?.type === 'Literal' && node.regex) {
         return new RegExp(node.regex.pattern, node.regex.flags);
     }
 
-    return node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
+    return stringValue(node);
 }
 
 /**
@@ -78,89 +75,15 @@ function expectedOf(sourceCode, argument) {
 }
 
 /**
- * The steps a match walks through an indexed message: each of its characters, and `null` for each placeholder.
- */
-function stepsOf(message) {
-    return message.split(PLACEHOLDER).flatMap((part, position) => (position === 0 ? [...part] : [null, ...part]));
-}
-
-/**
- * The positions in `steps` that `positions` reach without a character, as a placeholder may stand for no text.
- */
-function withEmptyPlaceholders(steps, positions) {
-    const reached = new Set(positions);
-
-    // A Set visits the values added while it iterates, so this follows placeholders that come one after the other.
-    reached.forEach((at) => {
-        if (steps[at] === null) {
-            reached.add(at + 1);
-        }
-    });
-
-    return reached;
-}
-
-/**
- * Where a match at position `at` of `steps` goes with `character`: a placeholder takes it and stays, a matching
- * character moves on. `null` when the match ends there.
- */
-function stepWith(steps, at, character) {
-    if (steps[at] === null) {
-        return { at, matched: false };
-    }
-
-    return steps[at] === character ? { at: at + 1, matched: true } : null;
-}
-
-/**
- * The positions of a match in `steps` after `character`, `before` and `after` the first character that matched the
- * message's own text.
- */
-function advance(steps, positions, character) {
-    const next = { before: new Set(), after: new Set() };
-
-    [
-        'before',
-        'after',
-    ].forEach((side) => {
-        positions[side].forEach((at) => {
-            const step = stepWith(steps, at, character);
-
-            if (step) {
-                next[side === 'after' || step.matched ? 'after' : 'before'].add(step.at);
-            }
-        });
-    });
-
-    return { before: withEmptyPlaceholders(steps, next.before), after: withEmptyPlaceholders(steps, next.after) };
-}
-
-/**
- * Whether `text` occurs in a message that the indexed `message` stands for, each placeholder standing for any text.
- * The occurrence covers at least one character outside of the placeholders, else it would occur in every message
- * with one.
- *
- * @example
- * occursIn('The prop "items"', 'The prop "${…}" of the component "sw-list"'); // true
- */
-function occursIn(text, message) {
-    if (!message.includes(PLACEHOLDER)) {
-        return message.includes(text);
-    }
-
-    const steps = stepsOf(message);
-    const start = { before: withEmptyPlaceholders(steps, steps.keys()), after: new Set() };
-    const end = [...text].reduce((positions, character) => advance(steps, positions, character), start);
-
-    return end.after.size > 0;
-}
-
-/**
- * Whether `allowDeprecation(expected)` allows the indexed `message`. A RegExp is tested on `message` itself, with
- * `${…}` for each placeholder.
+ * Whether `allowDeprecation(expected)` allows the indexed `message`. A string matches within the text between its
+ * placeholders, a RegExp the message with `${…}` for each placeholder.
  */
 function allows(expected, message) {
-    return typeof expected === 'string' ? occursIn(expected, message) : message.search(expected) !== -1;
+    if (typeof expected !== 'string') {
+        return message.search(expected) !== -1;
+    }
+
+    return message.split(PLACEHOLDER).some((part) => part.includes(expected));
 }
 
 /**

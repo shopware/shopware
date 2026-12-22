@@ -180,6 +180,13 @@ describe('restrict-allow-deprecation', () => {
                 ),
             },
             {
+                name: 'a RegExp that names the version of a `deprecated` option',
+                ...allowing(
+                    String.raw`/^The component "sw-old-card" is deprecated and will be removed in Shopware 6\.8\.$/`,
+                    oldCardSpec,
+                ),
+            },
+            {
                 name: 'a RegExp literal',
                 ...allowing(
                     String.raw`/^orderService\.\w+\(\) is deprecated/`,
@@ -194,13 +201,6 @@ describe('restrict-allow-deprecation', () => {
                 name: 'a const of the file',
                 filename: hostSpec,
                 code: "const oldSave = 'sw-host.onOldSave() is deprecated';\nbeforeEach(() => { allowDeprecation(oldSave); });",
-            },
-            {
-                name: 'text that spans a placeholder of the message',
-                ...allowing(
-                    '\'Component "sw-x" is being overridden\'',
-                    path.join(root, 'src/app/shim/options-shim.integrative.spec.ts'),
-                ),
             },
             {
                 name: 'an exception with a reason of 20 characters or more',
@@ -280,6 +280,14 @@ describe('restrict-allow-deprecation', () => {
             {
                 name: 'text that only a placeholder could hold',
                 ...allowing("'sw-x'", path.join(root, 'src/app/shim/options-shim.spec.ts')),
+                errors: [{ messageId: 'unknown' }],
+            },
+            {
+                name: 'text that spans a placeholder of the message',
+                ...allowing(
+                    '\'Component "sw-x" is being overridden\'',
+                    path.join(root, 'src/app/shim/options-shim.integrative.spec.ts'),
+                ),
                 errors: [{ messageId: 'unknown' }],
             },
             {

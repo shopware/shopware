@@ -27,7 +27,7 @@
  * Member   { deprecated: 'v6.8.0' | null, private: boolean, guard: Guard | null }
  * Guard    { version: 'v6.8.0', message: string | null, writtenVersion?: '6.8' }
  * OldUsage { version, message, preMajorOnly, optOutProp }
- * Message  { message, kind: 'guard' | 'oldUsage' | 'component' | 'prop', file }
+ * Message  { message, file }
  * ```
  *
  * `deprecated` is the version of the marker, `guard` what reports at runtime: a member counts as a use only with one.
@@ -443,11 +443,12 @@ function addGuardCall(facts, call) {
 
     const message = staticText(messageNode);
 
+    facts.guardMessages.push(message);
+
     if (blamesAuthor(options)) {
         const preMajorOnly = removingMajors(call).some((removing) => isAtOrBefore(removing, version));
 
         facts.oldUsage = { version, message, preMajorOnly, optOutProp: optOutPropBefore(call) };
-        facts.guardMessages.push({ message, kind: 'oldUsage' });
 
         return;
     }
@@ -457,8 +458,6 @@ function addGuardCall(facts, call) {
     if (member?.name) {
         facts.memberGuards.push({ ...member, guard: { version, message } });
     }
-
-    facts.guardMessages.push({ message, kind: 'guard' });
 }
 
 /**
@@ -728,7 +727,6 @@ function optionMessages(index) {
             ? [
                   {
                       message: optionMessage(`The component "${component.name}" is deprecated`, owner.guard),
-                      kind: 'component',
                       file: owner.source,
                   },
               ]
@@ -745,7 +743,6 @@ function optionMessages(index) {
                               `The prop "${prop}" of the component "${component.name}" is deprecated`,
                               found.guard,
                           ),
-                          kind: 'prop',
                           file: declaring.source,
                       },
                   ]
@@ -789,7 +786,7 @@ function buildDeprecationIndex(root) {
     });
 
     sources.facts.forEach((fileFacts, file) => {
-        fileFacts.guardMessages.forEach((entry) => index.messages.push({ ...entry, file }));
+        fileFacts.guardMessages.forEach((message) => index.messages.push({ message, file }));
     });
     index.messages.push(...optionMessages(index));
 

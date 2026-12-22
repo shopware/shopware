@@ -17,7 +17,6 @@ module.exports = {
         'no-import-meta-glob-extglob': require('./no-import-meta-glob-extglob'),
         'no-manual-deprecation-notices': require('./no-manual-deprecation-notices'),
         'require-deprecation-guard': require('./require-deprecation-guard'),
-        'silence-callback-shape': require('./silence-callback-shape'),
         'deprecation-branch-shape': require('./deprecation-branch-shape'),
         'no-unguarded-deprecated-use': require('./no-unguarded-deprecated-use'),
         'valid-api-markers': require('./valid-api-markers'),

@@ -2,11 +2,14 @@
 
 namespace Shopware\Tests\Migration\Core\V6_7;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Migration\V6_7\Migration1797881208RestrictWebhookOwnerForeignKeyDeletes;
 
 /**
@@ -22,6 +25,11 @@ class Migration1797881208RestrictWebhookOwnerForeignKeyDeletesTest extends TestC
     ];
 
     private Connection $connection;
+
+    /**
+     * @var list<string>
+     */
+    private array $webhookIds = [];
 
     protected function setUp(): void
     {
@@ -40,6 +48,12 @@ class Migration1797881208RestrictWebhookOwnerForeignKeyDeletesTest extends TestC
 
     protected function tearDown(): void
     {
+        $this->connection->executeStatement(
+            'DELETE FROM `webhook` WHERE `id` IN (:ids)',
+            ['ids' => $this->webhookIds],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
         (new Migration1797881208RestrictWebhookOwnerForeignKeyDeletes())->update($this->connection);
     }
 
@@ -66,6 +80,48 @@ class Migration1797881208RestrictWebhookOwnerForeignKeyDeletesTest extends TestC
         (new Migration1797881208RestrictWebhookOwnerForeignKeyDeletes())->update($this->connection);
 
         static::assertSame(array_fill_keys(self::FOREIGN_KEYS, ['RESTRICT', 'CASCADE']), $this->fetchWebhookOwnerForeignKeyRules());
+    }
+
+    public function testDeletesOnlyWebhooksWhoseOwnerNoLongerExists(): void
+    {
+        $userId = $this->connection->fetchOne('SELECT `id` FROM `user` LIMIT 1');
+        static::assertIsString($userId);
+
+        $this->connection->executeStatement('ALTER TABLE `webhook` DROP FOREIGN KEY `fk.webhook.owner_user_id`');
+        $this->connection->executeStatement('ALTER TABLE `webhook` DROP FOREIGN KEY `fk.webhook.owner_integration_id`');
+
+        $this->insertWebhook('missing user', ownerUserId: Uuid::randomBytes());
+        $this->insertWebhook('missing integration', ownerIntegrationId: Uuid::randomBytes());
+        $this->insertWebhook('existing user', ownerUserId: $userId);
+        $this->insertWebhook('no owner');
+
+        (new Migration1797881208RestrictWebhookOwnerForeignKeyDeletes())->update($this->connection);
+
+        static::assertSame(
+            ['existing user', 'no owner'],
+            $this->connection->fetchFirstColumn(
+                'SELECT `name` FROM `webhook` WHERE `id` IN (:ids) ORDER BY `name`',
+                ['ids' => $this->webhookIds],
+                ['ids' => ArrayParameterType::BINARY]
+            )
+        );
+        static::assertSame(array_fill_keys(self::FOREIGN_KEYS, ['RESTRICT', 'CASCADE']), $this->fetchWebhookOwnerForeignKeyRules());
+    }
+
+    private function insertWebhook(string $name, ?string $ownerUserId = null, ?string $ownerIntegrationId = null): void
+    {
+        $id = Uuid::randomBytes();
+        $this->webhookIds[] = $id;
+
+        $this->connection->insert('webhook', [
+            'id' => $id,
+            'name' => $name,
+            'event_name' => 'product.written',
+            'url' => 'https://example.com/webhook',
+            'owner_user_id' => $ownerUserId,
+            'owner_integration_id' => $ownerIntegrationId,
+            'created_at' => (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
     }
 
     /**

@@ -1452,7 +1452,7 @@ class DefinitionValidator
             $associationViolations[$this->displayName($definition)][] = \sprintf(
                 'ForeignKey "%s" on entity "%s" has wrong OnDelete behaviour, behaviour should be "%s",'
                 . 'because Association "%s" on entity "%s" defined flag "%s", got "%s" instead.',
-                $fk->getObjectName()?->toString(),
+                $fk->getObjectName()?->getIdentifier()->getValue(),
                 $reference->getEntityName(),
                 self::DELETE_FLAG_TO_ACTION_MAPPING[$deleteFlag::class][0],
                 $association->getPropertyName(),

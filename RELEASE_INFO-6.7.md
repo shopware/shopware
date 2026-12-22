@@ -803,6 +803,18 @@ From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatche
 If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 This already works in 6.7.
 
+### `dal:validate` reports more `ON DELETE` mismatches
+
+`dal:validate` skipped the check that compares the `ON DELETE` rule of a foreign key with the delete flag of the one-to-many association.
+The check works again and can report mismatches in your extension that were hidden before.
+Align the foreign key with the flag in a migration: `CASCADE` for `CascadeDelete`, `RESTRICT` for `RestrictDelete` and `SET NULL` for `SetNullOnDelete`.
+
+### The database rejects deleting a user or integration that owns webhooks
+
+A direct SQL delete of a `user` or `integration` that still owns webhooks now fails with foreign key error 1451.
+Before, the database deleted the webhooks together with their owner.
+If your code deletes these rows with SQL, delete their webhooks first.
+
 ## API
 
 ### App template priority requires a value when set explicitly

@@ -60,6 +60,7 @@ use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithInheritedFlagWithoutInheritanceStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithNonStorageAwarePrimaryKeyStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithRestrictedAssociationStub;
+use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\DefinitionWithSetNullAssociationStub;
 use Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Validation\Fixtures\NonSkippingDefinitionValidatorStub;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -515,6 +516,53 @@ class DefinitionValidatorTest extends TestCase
         static::assertStringContainsString(
             'ForeignKey "fk_children_parent_id" on entity "' . DefinitionStub::ENTITY_NAME . '" has wrong OnDelete behaviour',
             $cascadeMessages
+        );
+    }
+
+    public function testSetNullOnDeleteAcceptsSetNullAndRejectsCascade(): void
+    {
+        $definition = new DefinitionWithSetNullAssociationStub();
+
+        $setNullTable = $this->createTable(DefinitionStub::ENTITY_NAME, ['id', 'parent_id']);
+        $setNullTable = $this->withForeignKey($setNullTable, 'fk_children_parent_id', ['parent_id'], DefinitionStub::ENTITY_NAME, ['id'], ReferentialAction::SET_NULL);
+
+        $setNullViolations = $this->createValidatorWithSchema($definition, $setNullTable)->validate();
+
+        static::assertStringNotContainsString(
+            'has wrong OnDelete behaviour',
+            implode("\n", array_merge(...array_values($setNullViolations)))
+        );
+
+        $cascadeTable = $this->createTable(DefinitionStub::ENTITY_NAME, ['id', 'parent_id']);
+        $cascadeTable = $this->withForeignKey($cascadeTable, 'fk_children_parent_id', ['parent_id'], DefinitionStub::ENTITY_NAME, ['id'], ReferentialAction::CASCADE);
+
+        $cascadeViolations = $this->createValidatorWithSchema($definition, $cascadeTable)->validate();
+
+        static::assertStringContainsString(
+            'ForeignKey "fk_children_parent_id" on entity "' . DefinitionStub::ENTITY_NAME . '" has wrong OnDelete behaviour, behaviour should be "SET NULL"',
+            implode("\n", array_merge(...array_values($cascadeViolations)))
+        );
+    }
+
+    public function testForeignKeyOnDeleteBehaviourIsValidatedForQuotedNames(): void
+    {
+        $foreignKey = ForeignKeyConstraint::editor()
+            ->setQuotedName('fk.children.parent_id')
+            ->setQuotedReferencingColumnNames('parent_id')
+            ->setQuotedReferencedTableName(DefinitionStub::ENTITY_NAME)
+            ->setQuotedReferencedColumnNames('id')
+            ->setOnDeleteAction(ReferentialAction::NO_ACTION)
+            ->create();
+        $table = $this->createTable(DefinitionStub::ENTITY_NAME, ['id', 'parent_id'])
+            ->edit()
+            ->addForeignKeyConstraint($foreignKey)
+            ->create();
+
+        $violations = $this->createValidatorWithSchema(new DefinitionWithCascadingAssociationStub(), $table)->validate();
+
+        static::assertStringContainsString(
+            'ForeignKey "fk.children.parent_id" on entity "' . DefinitionStub::ENTITY_NAME . '" has wrong OnDelete behaviour',
+            implode("\n", array_merge(...array_values($violations)))
         );
     }
 

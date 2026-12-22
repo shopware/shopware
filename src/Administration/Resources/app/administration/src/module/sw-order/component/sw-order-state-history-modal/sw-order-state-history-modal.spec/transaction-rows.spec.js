@@ -336,20 +336,34 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: transactio
             ]);
         });
 
-        it.each([
-            ['has no creation date', undefined],
-            ['is created after its first change', '2022-10-12T10:45:00.000+00:00'],
-        ])('should date its creation by its first change when it %s', async (_, createdAt) => {
-            const wrapper = await createWrapper({}, getOrder(createdAt), history);
+        const rowsDatedByFirstChange = [
+            ['2022-10-10T10:01:33.815+00:00', 'global.entities.order', 'open'],
+            ['2022-10-12T09:39:00.000+00:00', 'global.entities.order_transaction 1', 'cancelled'],
+            ['2022-10-12T10:00:00.000+00:00', 'global.entities.order_delivery', 'cancelled'],
+            ['2022-10-12T10:30:00.000+00:00', 'global.entities.order_transaction 2', 'open'],
+            ['2022-10-12T10:30:00.000+00:00', 'global.entities.order_transaction 2', 'paid'],
+        ];
+
+        /**
+         * @behavior
+         * @see https://github.com/shopware/shopware/pull/24506#discussion_r5003461836
+         */
+        it('should date its creation by its first change when it has no creation date', async () => {
+            const wrapper = await createWrapper({}, getOrder(undefined), history);
             await flushPromises();
 
-            expect(getRows(wrapper)).toEqual([
-                ['2022-10-10T10:01:33.815+00:00', 'global.entities.order', 'open'],
-                ['2022-10-12T09:39:00.000+00:00', 'global.entities.order_transaction 1', 'cancelled'],
-                ['2022-10-12T10:00:00.000+00:00', 'global.entities.order_delivery', 'cancelled'],
-                ['2022-10-12T10:30:00.000+00:00', 'global.entities.order_transaction 2', 'open'],
-                ['2022-10-12T10:30:00.000+00:00', 'global.entities.order_transaction 2', 'paid'],
-            ]);
+            expect(getRows(wrapper)).toEqual(rowsDatedByFirstChange);
+        });
+
+        /**
+         * @behavior
+         * @see https://github.com/shopware/shopware/pull/24506#discussion_r5003461866
+         */
+        it('should date its creation by its first change when it is created after it', async () => {
+            const wrapper = await createWrapper({}, getOrder('2022-10-12T10:45:00.000+00:00'), history);
+            await flushPromises();
+
+            expect(getRows(wrapper)).toEqual(rowsDatedByFirstChange);
         });
     });
 

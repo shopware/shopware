@@ -2,6 +2,7 @@
  * @sw-package after-sales
  */
 import { mount } from '@vue/test-utils';
+import { reactive } from 'vue';
 
 const recipientMock = [
     {
@@ -26,7 +27,10 @@ const recipientMock = [
     },
 ];
 
-async function createWrapper(searchMock = () => Promise.resolve({ first: () => recipientMock[0] })) {
+async function createWrapper(
+    route = { params: { id: '92618290af63445b973cc1021d60e3f5' } },
+    searchMock = () => Promise.resolve({ first: () => recipientMock[0] }),
+) {
     return mount(
         await wrapTestComponent('sw-newsletter-recipient-detail', {
             sync: true,
@@ -81,9 +85,7 @@ async function createWrapper(searchMock = () => Promise.resolve({ first: () => r
                     },
                 },
                 mocks: {
-                    $route: {
-                        params: { id: '92618290af63445b973cc1021d60e3f5' },
-                    },
+                    $route: route,
                 },
             },
             props: {
@@ -143,6 +145,31 @@ describe('src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-detail
         expect(saveButton.attributes('is-loading')).toBe('true');
     });
 
+    it('should load the new recipient when the route id changes', async () => {
+        global.activeAclRoles = ['newsletter_recipient.editor'];
+        const route = reactive({ params: { id: 'first-id' } });
+        const search = jest.fn((criteria) => {
+            const id = criteria.filters.find((filter) => filter.field === 'id').value;
+
+            return Promise.resolve({ first: () => ({ ...recipientMock[0], id, email: `${id}@example.com` }) });
+        });
+        const wrapper = await createWrapper(route, search);
+        await flushPromises();
+
+        const emailValue = () => wrapper.find('input[aria-label="sw-newsletter-recipient.list.email"]').element.value;
+        const searchedId = (call) => search.mock.calls[call][0].filters.find((filter) => filter.field === 'id').value;
+
+        expect(searchedId(0)).toBe('first-id');
+        expect(emailValue()).toBe('first-id@example.com');
+
+        route.params.id = 'second-id';
+        await flushPromises();
+
+        expect(search).toHaveBeenCalledTimes(2);
+        expect(searchedId(1)).toBe('second-id');
+        expect(emailValue()).toBe('second-id@example.com');
+    });
+
     /**
      * Saving did not reload the recipient, so its tags and language kept a stale origin and
      * changing them back to the original value afterwards was not sent to the server.
@@ -153,7 +180,7 @@ describe('src/module/sw-newsletter-recipient/page/sw-newsletter-recipient-detail
     it('should reload the newsletter recipient after saving', async () => {
         global.activeAclRoles = ['newsletter_recipient.editor'];
         const searchMock = jest.fn(() => Promise.resolve({ first: () => recipientMock[0] }));
-        const wrapper = await createWrapper(searchMock);
+        const wrapper = await createWrapper(undefined, searchMock);
         await flushPromises();
 
         expect(searchMock).toHaveBeenCalledTimes(1);

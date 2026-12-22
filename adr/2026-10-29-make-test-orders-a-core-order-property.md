@@ -49,7 +49,7 @@ There are two ways to get the state:
   Logout removes it explicitly, because the storefront logout keeps the session's attributes and clears the site data only when configured.
   A guest's logout keeps it, because with `core.cart.logoutGuestAfterCheckout` the finish page logs every guest out, which would end the test session after each guest order.
   No iframe, no third-party cookie, works on custom domains.
-  Headless frontends send the token in a `sw-test-session` header on every request, so their test session lasts as long as the token and the frontend fetches a new one when it expires.
+  Headless frontends send the token in a `sw-test-session` header on every request, so their test session lasts as long as the token; a new one comes from the Admin API.
   An invalid or expired header token fails the request, so a headless checkout never silently places a live order.
   For the same reason the cart hash covers the test session: a confirm page rendered before it started or ended, for example in another tab, fails instead of placing the order in the other mode.
 * **Admin order creation.** The create order screen gets a "Test order" toggle that the proxy order route turns into the state, after checking the permission itself.
@@ -94,7 +94,7 @@ What a test order changes, all keyed on `order.isTest`:
   Default flows stay as they are, so test mails go out and merchants can test them.
   Mail subjects of a test order get a `[TEST]` prefix, also with customized templates, and templates can read the flag.
 * **Admin.** A badge in the order list, shown by default, with a filter to hide them.
-  A badge, a banner and a "TEST ORDER" stamp in the detail, and sales channels get a "Start test session" button.
+  A badge, a banner and a "TEST ORDER" stamp in the detail, and Storefront sales channels get a "Start test session" button.
   The dashboard statistics, the customer card's order count and the statistics of Agentic Commerce sales channels leave test orders out.
 * **Analytics and GMV.** Usage data collection, the order telemetry metrics, the storefront's Google Analytics purchase tracking and Commercial's licensing turnover report, the GMV collection, skip test orders.
   Usage data also skips records of other entities whose own `isTest` is true.
@@ -117,7 +117,7 @@ With that setting on, the create order screen's "Test order" toggle is on and lo
   The GMV collectors and the B2B budget subscriber skip flagged orders.
   Subscriptions inherit the flag through the stored converted order, so renewals are test orders too; the subscription gets a badge and a filter in the list, and a badge, a banner and a "TEST SUBSCRIPTION" stamp in the detail.
   Pending orders and quotes store the flag when they are requested, and the context restored to place them adds the state, like order assembly does.
-* The epic's acceptance criteria change in one point: test orders consume normal order numbers, only document numbers stay out of the productive ranges.
+* The epic's acceptance criteria change in two points: test orders consume normal order numbers, only document numbers stay out of the productive ranges, and Shopware Analytics still counts test orders.
 * A test session on a shared browser marks orders as test orders until the session ends.
   The visible bar and "End test session" limit that.
 * A leaked token starts test sessions until it expires.
@@ -128,8 +128,8 @@ With that setting on, the create order screen's "Test order" toggle is on and lo
 * The SaaS platform switches over together with core: it drops the per-request detection and no longer uses the test number range.
   It keeps the revenue share exclusion and the BI field, both reading `order.isTest`, and backfills the custom field into the column.
   The cookie iframe keeps its other jobs, such as access to shops that are not live, but no longer decides which orders are test orders.
-  Until the sales channel setting lands, a small persister decorator keeps every order of a shop that is not live a test order.
-  The PayPal sandbox override stays in the platform until the plugin reads the flag.
+  Until the sales channel setting lands, a shop that is not live is in the test mode from the first request, so every order placed in it is a test order.
+  The platform keeps supplying its PayPal accounts, and decides between live and sandbox itself only until the plugin reads the flag.
 
 ## Example
 

@@ -29,6 +29,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\TaxFreeConfig;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Currency\CurrencyFormatter;
+use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -135,7 +136,7 @@ class InvoiceRendererTest extends TestCase
             static::assertStringContainsString($firstLineItem->getLabel(), $rendered->getHtml());
             static::assertStringContainsString($lastLineItem->getLabel(), $rendered->getHtml());
 
-            $assertionCallback($rendered, $order, static::getContainer());
+            $assertionCallback($rendered, $order, $this->createCurrencyFormatter());
         } else {
             $assertionCallback($order->getId(), $processedTemplate->getErrors());
         }
@@ -156,11 +157,11 @@ class InvoiceRendererTest extends TestCase
                     ],
                 ]);
             },
-            function (RenderedDocument $rendered, OrderEntity $order, ContainerInterface $container) use ($documentDate): void {
+            function (RenderedDocument $rendered, OrderEntity $order, CurrencyFormatter $currencyFormatter) use ($documentDate): void {
                 static::assertNotNull($order->getCurrency());
 
                 static::assertStringContainsString(
-                    $container->get(CurrencyFormatter::class)->formatCurrencyByLanguage(
+                    $currencyFormatter->formatCurrencyByLanguage(
                         $order->getAmountTotal(),
                         $order->getCurrency()->getIsoCode(),
                         Context::createDefaultContext()->getLanguageId(),
@@ -218,11 +219,11 @@ class InvoiceRendererTest extends TestCase
                     ],
                 ]);
             },
-            function (RenderedDocument $rendered, OrderEntity $order, ContainerInterface $container) use ($documentDate): void {
+            function (RenderedDocument $rendered, OrderEntity $order, CurrencyFormatter $currencyFormatter) use ($documentDate): void {
                 static::assertNotNull($order->getCurrency());
 
                 static::assertStringContainsString(
-                    preg_replace('/\xc2\xa0/', ' ', $container->get(CurrencyFormatter::class)->formatCurrencyByLanguage(
+                    preg_replace('/\xc2\xa0/', ' ', $currencyFormatter->formatCurrencyByLanguage(
                         $order->getAmountTotal(),
                         $order->getCurrency()->getIsoCode(),
                         self::$deLanguageId,
@@ -651,6 +652,17 @@ class InvoiceRendererTest extends TestCase
             'enableTaxFreeB2bOption' => true,
             'expectedOutput' => false,
         ];
+    }
+
+    private function createCurrencyFormatter(): CurrencyFormatter
+    {
+        $localeProvider = static::createStub(LanguageLocaleCodeProvider::class);
+        $localeProvider->method('getLocaleForLanguageId')->willReturnMap([
+            [Defaults::LANGUAGE_SYSTEM, 'en-GB'],
+            [self::$deLanguageId, 'de-DE'],
+        ]);
+
+        return new CurrencyFormatter($localeProvider);
     }
 
     /**

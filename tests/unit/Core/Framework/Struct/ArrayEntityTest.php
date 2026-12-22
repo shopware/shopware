@@ -40,7 +40,7 @@ class ArrayEntityTest extends TestCase
         static::assertSame('data-id', (new ArrayEntity(['id' => 'data-id']))->getUniqueIdentifier());
     }
 
-    public function testGetUniqueIdentifierWithoutIdThrowsWithoutWarning(): void
+    public function testGetUniqueIdentifierWithoutAnIdThrowsLikeEntity(): void
     {
         $this->expectExceptionObject(new \Error('must not be accessed before initialization'));
 

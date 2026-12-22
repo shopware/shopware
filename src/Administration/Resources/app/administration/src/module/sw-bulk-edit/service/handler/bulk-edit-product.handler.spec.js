@@ -40,14 +40,18 @@ function filterRows(data, criteria) {
     });
 }
 
+function parentVisibility(salesChannelId, visibility) {
+    return { id: `pv_parent_${salesChannelId}`, productId: 'parent_id', salesChannelId, visibility };
+}
+
 function inheritedManyToManyCases(field, mapping, reference) {
     const row = (productId, referenceId) => ({ productId, [reference]: referenceId });
     const change = (type, ids) => ({
         type,
         field,
         value: ids ? ids.map((id) => ({ id })) : null,
-        addedIds: type === 'add' ? (ids ?? []) : [],
-        removedIds: type === 'remove' ? (ids ?? []) : [],
+        added: type === 'add' ? (ids ?? []).map((id) => [id, undefined]) : [],
+        removedKeys: type === 'remove' ? (ids ?? []) : [],
         parentId: 'parent_id',
     });
 
@@ -757,12 +761,9 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                             { salesChannelId: 'scn_1', visibility: 30 },
                             { salesChannelId: 'scn_2', visibility: 30 },
                         ],
-                        removedSalesChannelIds: ['scn_3'],
-                        inheritedVisibilities: [
-                            { salesChannelId: 'scn_1', visibility: 30 },
-                            { salesChannelId: 'scn_2', visibility: 30 },
-                            { salesChannelId: 'scn_3', visibility: 20 },
-                        ],
+                        added: [],
+                        removedKeys: ['scn_3'],
+                        parentId: 'parent_id',
                     },
                 ],
                 {
@@ -784,6 +785,9 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                 },
                 {
                     product_visibility: [
+                        parentVisibility('scn_1', 30),
+                        parentVisibility('scn_2', 30),
+                        parentVisibility('scn_3', 20),
                         {
                             id: 'pv_2_g',
                             productId: 'product_2',
@@ -807,8 +811,9 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                         field: 'visibilities',
                         mappingReferenceField: 'salesChannelId',
                         value: [{ salesChannelId: 'scn_1', visibility: 30 }],
-                        removedSalesChannelIds: [],
-                        inheritedVisibilities: [{ salesChannelId: 'scn_1', visibility: 30 }],
+                        added: [],
+                        removedKeys: [],
+                        parentId: 'parent_id',
                     },
                 ],
                 {},
@@ -821,13 +826,10 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                         field: 'visibilities',
                         mappingReferenceField: 'salesChannelId',
                         value: [{ salesChannelId: 'scn_1', visibility: 30 }],
-                        removedSalesChannelIds: [],
                         // Adding scn_1 which is already inherited must not drop scn_2.
-                        addedVisibilities: [{ salesChannelId: 'scn_1', visibility: 30 }],
-                        inheritedVisibilities: [
-                            { salesChannelId: 'scn_1', visibility: 30 },
-                            { salesChannelId: 'scn_2', visibility: 30 },
-                        ],
+                        added: [['scn_1', 30]],
+                        removedKeys: [],
+                        parentId: 'parent_id',
                     },
                 ],
                 {
@@ -844,6 +846,8 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                 },
                 {
                     product_visibility: [
+                        parentVisibility('scn_1', 30),
+                        parentVisibility('scn_2', 30),
                         {
                             id: 'pv_2_2',
                             productId: 'product_2',
@@ -861,12 +865,9 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                         field: 'visibilities',
                         mappingReferenceField: 'salesChannelId',
                         value: [{ salesChannelId: 'scn_1', visibility: 10 }],
-                        removedSalesChannelIds: [],
-                        addedVisibilities: [{ salesChannelId: 'scn_1', visibility: 10 }],
-                        inheritedVisibilities: [
-                            { salesChannelId: 'scn_1', visibility: 30 },
-                            { salesChannelId: 'scn_2', visibility: 30 },
-                        ],
+                        added: [['scn_1', 10]],
+                        removedKeys: [],
+                        parentId: 'parent_id',
                     },
                 ],
                 {
@@ -882,7 +883,10 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                     },
                 },
                 {
-                    product_visibility: [],
+                    product_visibility: [
+                        parentVisibility('scn_1', 30),
+                        parentVisibility('scn_2', 30),
+                    ],
                 },
             ],
             [
@@ -893,12 +897,9 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                         field: 'visibilities',
                         mappingReferenceField: 'salesChannelId',
                         value: [{ salesChannelId: 'scn_9', visibility: 10 }],
-                        removedSalesChannelIds: [],
-                        addedVisibilities: [{ salesChannelId: 'scn_9', visibility: 10 }],
-                        inheritedVisibilities: [
-                            { salesChannelId: 'scn_1', visibility: 30 },
-                            { salesChannelId: 'scn_2', visibility: 30 },
-                        ],
+                        added: [['scn_9', 10]],
+                        removedKeys: [],
+                        parentId: 'parent_id',
                     },
                 ],
                 {
@@ -917,7 +918,10 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                     },
                 },
                 {
-                    product_visibility: [],
+                    product_visibility: [
+                        parentVisibility('scn_1', 30),
+                        parentVisibility('scn_2', 30),
+                    ],
                 },
             ],
             [
@@ -931,11 +935,9 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                             { salesChannelId: 'scn_1', visibility: 30 },
                             { salesChannelId: 'scn_2', visibility: 30 },
                         ],
-                        removedSalesChannelIds: ['scn_1', 'scn_2'],
-                        inheritedVisibilities: [
-                            { salesChannelId: 'scn_1', visibility: 30 },
-                            { salesChannelId: 'scn_2', visibility: 30 },
-                        ],
+                        added: [],
+                        removedKeys: ['scn_1', 'scn_2'],
+                        parentId: 'parent_id',
                     },
                 ],
                 {
@@ -951,6 +953,8 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                 },
                 {
                     product_visibility: [
+                        parentVisibility('scn_1', 30),
+                        parentVisibility('scn_2', 30),
                         {
                             id: 'pv_2_1',
                             productId: 'product_2',
@@ -963,6 +967,41 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                             salesChannelId: 'scn_2',
                             visibility: 30,
                         },
+                    ],
+                },
+            ],
+            [
+                'remove a variant visibility reads the parent rows beyond the first page',
+                [
+                    {
+                        type: 'remove',
+                        field: 'visibilities',
+                        mappingReferenceField: 'salesChannelId',
+                        value: [{ salesChannelId: 'scn_1', visibility: 30 }],
+                        added: [],
+                        removedKeys: ['scn_1'],
+                        parentId: 'parent_id',
+                    },
+                ],
+                {
+                    // product_1 inherits → the inherited set minus scn_1 is materialized.
+                    'upsert-product_visibility': {
+                        action: 'upsert',
+                        entity: 'product_visibility',
+                        payload: [{ productId: 'product_1', salesChannelId: 'scn_2', visibility: 30 }],
+                    },
+                },
+                {
+                    product_visibility: [
+                        // product_2 owns 500 other channels, which push the parent's rows to the second page.
+                        ...Array.from({ length: 500 }, (_, index) => ({
+                            id: `pv_2_${index}`,
+                            productId: 'product_2',
+                            salesChannelId: `scn_own_${index}`,
+                            visibility: 30,
+                        })),
+                        parentVisibility('scn_1', 30),
+                        parentVisibility('scn_2', 30),
                     ],
                 },
             ],

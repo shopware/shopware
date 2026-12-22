@@ -3711,6 +3711,11 @@ The method `loadLanguage()` and the computed property `languageCriteria` of the 
 The page no longer calls `loadLanguage()` on a language switch, because `Shopware.Context.api.language` is already loaded at startup and on every language switch.
 Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
 
+## Removed `sw-bulk-edit-product.transformVariantVisibilityChange()`
+
+The method `transformVariantVisibilityChange()` of the Administration page `sw-bulk-edit-product` was deprecated and is removed without replacement.
+The page prepares variant changes of sales channels, properties, categories and tags itself and no longer calls the method.
+
 # Storefront
 
 <details>

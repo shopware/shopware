@@ -87,6 +87,7 @@ methods
   createdComponent(): Promise<any>
   defineBulkEditData(name: any, value?: any = null, type?: any = 'overwrite', isChanged?: any = false): any
   definePricesBulkEdit(): any
+  flagVariantInheritedChange(change: any): any  [private]
   getBulkEditFormGroups(): any
   getParentProduct(): Promise<any>
   getTaxLabel(tax: any): any
@@ -118,8 +119,7 @@ methods
   setProductSearchKeywords(): any
   setRouteMetaModule(): any
   transformVariantInheritedChange(change: any): any  [private]
-  transformVariantManyToManyChange(change: any): any  [private]
-  transformVariantVisibilityChange(change: any): any
+  transformVariantVisibilityChange(change: any): any  [deprecated tag:v6.8.0]
 
 blocks
   sw_bulk_edit_product

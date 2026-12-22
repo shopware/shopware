@@ -2,19 +2,16 @@
  * @sw-package framework
  *
  * Tells where an element of a template the Vue parser read renders relative to a major: whether a `v-if` chain of the
- * major flag removes it, and whether a `<sw-silence-deprecations>` silences it. Also reads what Twig templates keep as
- * text, the interpolations.
+ * major flag removes it, and whether a `<sw-silence-deprecations>` silences it.
  */
 
-const espree = require('espree');
 const { majorVersionOf, directiveMajorTruth, removingMajors } = require('./flag-conditions');
-const { isFunction } = require('./script-markers');
 
 /** The component that silences the deprecations of the components on its first level. */
 const SILENCE_ELEMENT = 'sw-silence-deprecations';
 
-/** An interpolation of a Twig template, which the Vue parser keeps as text. */
-const INTERPOLATION = /\{\{([\s\S]*?)\}\}/g;
+/** Text that may stand between two links of a `v-if` chain: whitespace and Twig comments, which stay text. */
+const BLANK_TEXT = /^(?:\s|\{#(?:[^#]|#(?!\}))*#\})*$/;
 
 /**
  * The camelCase name of a kebab-case attribute, like `ruleFilter` for `rule-filter`.
@@ -49,34 +46,57 @@ function directiveOf(element, name) {
 }
 
 /**
- * The element before `element` among its siblings, skipping text and comments.
+ * Whether `node` is an element with a `v-if` or a `v-else-if`, which a later link of its chain may follow.
  */
-function previousElement(element) {
-    const siblings = element.parent?.children ?? [];
-    const before = siblings.slice(0, siblings.indexOf(element)).filter((sibling) => sibling.type === 'VElement');
-
-    return before.at(-1) ?? null;
+function isOpenLink(node) {
+    return node?.type === 'VElement' && Boolean(directiveOf(node, 'if') ?? directiveOf(node, 'else-if'));
 }
 
 /**
- * The major that removes a later link of a `v-if` chain: the one of an earlier link that is always true once it is
- * active. `null` when no earlier link is.
+ * Whether `node` is an element with a `v-else-if` or a `v-else`, which continues the chain right before it.
  */
-function chainRemovingMajor(element) {
-    for (let link = previousElement(element); link; link = previousElement(link)) {
-        const condition = directiveOf(link, 'if') ?? directiveOf(link, 'else-if');
-        const truth = directiveMajorTruth(condition);
+function isLaterLink(node) {
+    return node?.type === 'VElement' && Boolean(directiveOf(node, 'else-if') ?? directiveOf(node, 'else'));
+}
 
-        if (truth?.value === true) {
-            return truth.version;
-        }
+/**
+ * The elements of the `v-if` chain `element` belongs to, from its `v-if` to its last `v-else-if` or `v-else`.
+ * Only `element` itself when it belongs to no chain.
+ */
+function vIfChainOf(element) {
+    const siblings = (element.parent?.children ?? [element]).filter(
+        (node) => node.type !== 'VText' || !BLANK_TEXT.test(node.value),
+    );
+    let start = siblings.indexOf(element);
 
-        if (!condition || directiveOf(link, 'if')) {
-            return null;
-        }
+    while (isLaterLink(siblings[start]) && isOpenLink(siblings[start - 1])) {
+        start -= 1;
     }
 
-    return null;
+    if (!directiveOf(siblings[start], 'if')) {
+        return [element];
+    }
+
+    let end = start;
+
+    while (isOpenLink(siblings[end]) && isLaterLink(siblings[end + 1])) {
+        end += 1;
+    }
+
+    return siblings.slice(start, end + 1);
+}
+
+/**
+ * The major that removes a later link of a `v-if` chain: the one of the nearest earlier link that is always true once
+ * it is active. `null` when no earlier link is.
+ */
+function chainRemovingMajor(element) {
+    const chain = vIfChainOf(element);
+    const truths = chain
+        .slice(0, chain.indexOf(element))
+        .map((link) => directiveMajorTruth(directiveOf(link, 'if') ?? directiveOf(link, 'else-if')));
+
+    return truths.findLast((truth) => truth?.value === true)?.version ?? null;
 }
 
 /**
@@ -84,16 +104,9 @@ function chainRemovingMajor(element) {
  * active, or an earlier link of its chain is always true. `v-show` still renders, so it removes nothing.
  */
 function elementRemovingMajor(element) {
-    const condition = directiveOf(element, 'if') ?? directiveOf(element, 'else-if');
-    const truth = directiveMajorTruth(condition);
+    const truth = directiveMajorTruth(directiveOf(element, 'if') ?? directiveOf(element, 'else-if'));
 
-    if (truth?.value === false) {
-        return truth.version;
-    }
-
-    const isLaterLink = directiveOf(element, 'else') || directiveOf(element, 'else-if');
-
-    return isLaterLink ? chainRemovingMajor(element) : null;
+    return truth?.value === false ? truth.version : chainRemovingMajor(element);
 }
 
 /**
@@ -121,7 +134,7 @@ function templateRemovingMajors(element) {
 function conditionRemovingMajors(element, node) {
     return [
         ...removingMajors(node),
-        directiveOf(element, 'else-if') ? chainRemovingMajor(element) : null,
+        chainRemovingMajor(element),
         ...templateRemovingMajors(element.parent),
     ].filter(Boolean);
 }
@@ -166,85 +179,12 @@ function passesTruthy(element, prop) {
     return attribute !== undefined && !(expression?.type === 'Literal' && !expression.value);
 }
 
-/**
- * The free identifiers of an expression parsed on its own, without property names and parameters, with the `parent`
- * of every node set.
- */
-function freeIdentifiers(expression) {
-    const identifiers = [];
-    const parameters = new Set();
-    const pending = [{ node: expression, parent: null }];
-
-    while (pending.length > 0) {
-        const { node, parent } = pending.pop();
-        const isPropertyName = parent?.type === 'MemberExpression' && parent.property === node && !parent.computed;
-        const isKey = parent?.type === 'Property' && parent.key === node && !parent.computed && !parent.shorthand;
-
-        node.parent = parent;
-
-        if (isFunction(node)) {
-            node.params.filter((param) => param.type === 'Identifier').forEach((param) => parameters.add(param.name));
-        }
-
-        if (node.type === 'Identifier' && !isPropertyName && !isKey) {
-            identifiers.push(node);
-        }
-
-        Object.entries(node)
-            .filter(([key]) => key !== 'parent')
-            .flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
-            .filter((child) => typeof child?.type === 'string')
-            .forEach((child) => pending.push({ node: child, parent: node }));
-    }
-
-    return identifiers.filter((identifier) => !parameters.has(identifier.name));
-}
-
-/**
- * The names that `v-for` and slot scopes of `element` and the elements around it declare.
- */
-function scopeNamesOf(element) {
-    const names = new Set();
-
-    for (let current = element; current?.type === 'VElement'; current = current.parent) {
-        current.variables.forEach((variable) => names.add(variable.id.name));
-    }
-
-    return names;
-}
-
-/**
- * The identifiers that the interpolations of a text of a Twig template read from the component, like `total` of
- * `{{ total }}`, with their offset in the source. Names a `v-for` or a slot scope declares are left out.
- */
-function interpolatedIdentifiers(sourceCode, text) {
-    const raw = sourceCode.text.slice(...text.range);
-    const scopeNames = scopeNamesOf(text.parent);
-
-    return [...raw.matchAll(INTERPOLATION)].flatMap((match) => {
-        let program;
-
-        try {
-            program = espree.parse(`(${match[1]})`, { ecmaVersion: 'latest', range: true });
-        } catch {
-            return [];
-        }
-
-        // The `(` in front of the expression shifts the parsed offsets by one.
-        const offset = text.range[0] + match.index + '{{'.length - 1;
-
-        return freeIdentifiers(program.body[0].expression)
-            .filter((identifier) => !scopeNames.has(identifier.name))
-            .map((identifier) => ({ identifier, range: identifier.range.map((position) => offset + position) }));
-    });
-}
-
 module.exports = {
     SILENCE_ELEMENT,
     propNameOf,
+    vIfChainOf,
     templateRemovingMajors,
     conditionRemovingMajors,
     silencingMajor,
     passesTruthy,
-    interpolatedIdentifiers,
 };

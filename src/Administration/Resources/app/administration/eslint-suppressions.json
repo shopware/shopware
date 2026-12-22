@@ -9731,14 +9731,6 @@
       "count": 1
     }
   },
-  "src/module/sw-product-stream/component/sw-product-stream-value/sw-product-stream-value.html.twig": {
-    "sw-deprecation-rules/deprecation-branch-shape": {
-      "count": 1
-    },
-    "sw-deprecation-rules/no-unguarded-deprecated-use": {
-      "count": 1
-    }
-  },
   "src/module/sw-product-stream/component/sw-product-stream-value/sw-product-stream-value.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 5
@@ -10283,7 +10275,7 @@
       "count": 2
     },
     "sw-deprecation-rules/no-unguarded-deprecated-use": {
-      "count": 5
+      "count": 1
     },
     "sw-deprecation-rules/require-deprecation-guard": {
       "count": 2
@@ -10365,9 +10357,6 @@
       "count": 1
     },
     "filename-rules/not-match": {
-      "count": 1
-    },
-    "sw-deprecation-rules/no-unguarded-deprecated-use": {
       "count": 1
     }
   },
@@ -10467,9 +10456,6 @@
     },
     "filename-rules/not-match": {
       "count": 1
-    },
-    "sw-deprecation-rules/no-unguarded-deprecated-use": {
-      "count": 1
     }
   },
   "src/module/sw-product/view/sw-product-detail-specifications/sw-product-detail-specifications.spec.js": {
@@ -10491,14 +10477,16 @@
   "src/module/sw-product/view/sw-product-detail-variants/sw-product-detail-variants.html.twig": {
     "sw-deprecation-rules/deprecation-branch-shape": {
       "count": 1
-    },
-    "sw-deprecation-rules/no-unguarded-deprecated-use": {
-      "count": 2
+    }
+  },
+  "src/module/sw-product/view/sw-product-detail-variants/sw-product-detail-variants.open-modal.spec.ts": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
     }
   },
   "src/module/sw-product/view/sw-product-detail-variants/sw-product-detail-variants.spec.js": {
     "sw-deprecation-rules/deprecated-test-shape": {
-      "count": 4
+      "count": 3
     },
     "sw-test-rules/no-vm-access": {
       "count": 26

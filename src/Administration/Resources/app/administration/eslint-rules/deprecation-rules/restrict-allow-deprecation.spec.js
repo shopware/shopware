@@ -8,13 +8,7 @@ const path = require('path');
 const { RuleTester } = require('eslint');
 const tsParser = require('@typescript-eslint/parser');
 const rule = require('./restrict-allow-deprecation');
-
-/**
- * A text block of a snapshot report, as `composer admin:generate-public-api` writes one per unit.
- */
-function report(lines) {
-    return `# Unit\n\n\`\`\`text\n${lines.join('\n')}\n\`\`\`\n`;
-}
+const { report, writeAdministration } = require('./utils/administration.fixture');
 
 /** The snapshot and the sources of a small Administration, by path below its root. */
 const FILES = {
@@ -98,22 +92,7 @@ export default class OrderService {
 `,
 };
 
-/**
- * Writes the small Administration below a new temporary folder and returns that folder, so a test that names a spec
- * below it as its `filename` reads this snapshot instead of the real one.
- */
-function writeAdministration() {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'restrict-allow-deprecation-'));
-
-    Object.entries(FILES).forEach(([file, content]) => {
-        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        fs.writeFileSync(path.join(root, file), content);
-    });
-
-    return root;
-}
-
-const root = writeAdministration();
+const root = writeAdministration(FILES, 'restrict-allow-deprecation-');
 const hostSpec = path.join(root, 'src/app/sw-host/sw-host.spec.js');
 const oldCardSpec = path.join(root, 'src/app/sw-old-card/sw-old-card.spec.js');
 
@@ -180,6 +159,13 @@ describe('restrict-allow-deprecation', () => {
                 ),
             },
             {
+                name: 'a RegExp that names the version of a `deprecated` option',
+                ...allowing(
+                    String.raw`/^The component "sw-old-card" is deprecated and will be removed in Shopware 6\.8\.$/`,
+                    oldCardSpec,
+                ),
+            },
+            {
                 name: 'a RegExp literal',
                 ...allowing(
                     String.raw`/^orderService\.\w+\(\) is deprecated/`,
@@ -194,13 +180,6 @@ describe('restrict-allow-deprecation', () => {
                 name: 'a const of the file',
                 filename: hostSpec,
                 code: "const oldSave = 'sw-host.onOldSave() is deprecated';\nbeforeEach(() => { allowDeprecation(oldSave); });",
-            },
-            {
-                name: 'text that spans a placeholder of the message',
-                ...allowing(
-                    '\'Component "sw-x" is being overridden\'',
-                    path.join(root, 'src/app/shim/options-shim.integrative.spec.ts'),
-                ),
             },
             {
                 name: 'an exception with a reason of 20 characters or more',
@@ -233,7 +212,7 @@ describe('restrict-allow-deprecation', () => {
                         messageId: 'foreign',
                         data: {
                             expected: '\'The component "sw-old-card" is deprecated\'',
-                            message: 'The component "sw-old-card" is deprecated',
+                            message: 'The component "sw-old-card" is deprecated and will be removed in Shopware 6.8.',
                             directory: 'src/app/sw-old-card',
                         },
                         line: 3,
@@ -280,6 +259,14 @@ describe('restrict-allow-deprecation', () => {
             {
                 name: 'text that only a placeholder could hold',
                 ...allowing("'sw-x'", path.join(root, 'src/app/shim/options-shim.spec.ts')),
+                errors: [{ messageId: 'unknown' }],
+            },
+            {
+                name: 'text that spans a placeholder of the message',
+                ...allowing(
+                    '\'Component "sw-x" is being overridden\'',
+                    path.join(root, 'src/app/shim/options-shim.integrative.spec.ts'),
+                ),
                 errors: [{ messageId: 'unknown' }],
             },
             {

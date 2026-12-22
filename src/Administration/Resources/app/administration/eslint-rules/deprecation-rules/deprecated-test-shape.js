@@ -10,8 +10,9 @@
  * in the spec's home directory. What a mounted component renders below it stays Jest's job.
  */
 
+const { stringValue } = require('./upgrade-helpers/component-tags');
 const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');
-const { unwrap, stringValue, featureCheckOf, majorVersionOf, isAtOrBefore } = require('./utils/flag-conditions');
+const { unwrap, featureCheckOf, majorVersionOf, isAtOrBefore } = require('./utils/flag-conditions');
 const { isFunction, leadingMarkerVersions } = require('./utils/script-markers');
 const { staticName, fileMarkerVersions } = require('./utils/script-scopes');
 const { subjectUnitsOf, jestTestOf } = require('./utils/spec-files');

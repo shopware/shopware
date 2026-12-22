@@ -96,6 +96,27 @@ class DebugMcpCommandTest extends TestCase
         );
     }
 
+    public function testProtocolEraFallsBackToAutoWithoutConfiguredEras(): void
+    {
+        $registry = new Registry();
+        $storeApiRegistry = new Registry();
+        $command = new DebugMcpCommand(
+            Server::builder()->setRegistry($registry),
+            $registry,
+            static::createStub(McpAllowlistProvider::class),
+            new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider()),
+            Server::builder()->setRegistry($storeApiRegistry),
+            $storeApiRegistry,
+            new McpCapabilityCatalog($storeApiRegistry, $this->stubPrivilegeProvider()),
+        );
+        $tester = new CommandTester($command);
+        $tester->execute([]);
+
+        $output = $tester->getDisplay();
+        static::assertStringContainsString('Protocol era: auto (handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision)', $output);
+        static::assertStringNotContainsString('Protocol era: legacy', $output);
+    }
+
     public function testEmptyRegistryShowsNoCapabilitiesMessages(): void
     {
         $command = $this->makeCommand(new Registry());

@@ -6,7 +6,7 @@
  */
 
 const path = require('path');
-const { stringValue } = require('./flag-conditions');
+const { stringValue } = require('../upgrade-helpers/component-tags');
 
 /** The functions a spec registers a test with. */
 const TEST_FUNCTIONS = new Set([

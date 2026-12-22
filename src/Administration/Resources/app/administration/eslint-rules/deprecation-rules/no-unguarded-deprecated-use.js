@@ -10,7 +10,14 @@
  * decorated or replaced services, and which handler a deprecated emit or slot reaches.
  */
 
-const { deprecationIndexFor, relativePath, findMember, componentGuardOf } = require('./utils/deprecation-index');
+const {
+    deprecationIndexFor,
+    relativePath,
+    findMember,
+    componentGuardOf,
+    memberLabel,
+} = require('./utils/deprecation-index');
+const { twigInterpolations, locOf } = require('./upgrade-helpers/twig-interpolations');
 const {
     isRemovedBy,
     staticName,
@@ -26,10 +33,9 @@ const {
     conditionRemovingMajors,
     silencingMajor,
     passesTruthy,
-    interpolatedIdentifiers,
 } = require('./utils/template-scopes');
 const { templateMarkersAbove } = require('./utils/template-markers');
-const { isAtOrBefore } = require('./utils/flag-conditions');
+const { isAtOrBefore, scriptFlag, templateFlag } = require('./utils/flag-conditions');
 
 /** The directives that tie an element to its siblings or repeat it, which a wrapper element around it would break. */
 const STRUCTURAL_DIRECTIVES = new Set([
@@ -47,31 +53,10 @@ const CONDITION_DIRECTIVES = new Set([
 ]);
 
 /**
- * The major flag of a version as scripts write it, like `V6_8_0_0` for `v6.8.0`.
- */
-function scriptFlag(version) {
-    return `V${version.slice(1).replace(/\./g, '_')}_0`;
-}
-
-/**
- * The major flag of a version as templates write it, like `v6.8.0.0` for `v6.8.0`.
- */
-function templateFlag(version) {
-    return `${version}.0`;
-}
-
-/**
  * Whether `node` is the callee of a call, so the member it names runs where it stands.
  */
 function isCallee(node) {
     return node.parent?.type === 'CallExpression' && node.parent.callee === node;
-}
-
-/**
- * How a message names a member of a unit, like `sw-order-list.getDelivery()` for a method.
- */
-function memberLabel(unitName, name, section) {
-    return `\`${unitName}.${name}${section === 'methods' ? '()' : ''}\``;
 }
 
 /**
@@ -469,15 +454,17 @@ module.exports = {
          * Checks the interpolations of a text of a Twig template, like `{{ total }}`.
          */
         function checkInterpolations(text) {
-            interpolatedIdentifiers(sourceCode, text).forEach(({ identifier, range }) => {
-                const use = templateUseOf(identifier, false);
-                const loc = { start: sourceCode.getLocFromIndex(range[0]), end: sourceCode.getLocFromIndex(range[1]) };
+            twigInterpolations(sourceCode, text)
+                .flatMap(({ references }) => references)
+                .forEach((identifier) => {
+                    const use = templateUseOf(identifier, false);
+                    const at = { loc: locOf(sourceCode, identifier) };
 
-                // A wrapper in text has no attribute that a marker could name, and it reports nothing at runtime.
-                if (use && !use.wrapper) {
-                    checkTemplateUse({ ...use, at: { loc }, element: text.parent, attribute: null, silenceable: false });
-                }
-            });
+                    // A wrapper in text has no attribute that a marker could name, and it reports nothing at runtime.
+                    if (use && !use.wrapper) {
+                        checkTemplateUse({ ...use, at, element: text.parent, attribute: null, silenceable: false });
+                    }
+                });
         }
 
         /**
@@ -514,7 +501,7 @@ module.exports = {
             {
                 VElement: checkElement,
                 VText(text) {
-                    if (templateOwners.length > 0 && text.value.includes('{{')) {
+                    if (templateOwners.length > 0) {
                         checkInterpolations(text);
                     }
                 },

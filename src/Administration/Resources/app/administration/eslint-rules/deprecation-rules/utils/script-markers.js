@@ -2,7 +2,8 @@
  * @sw-package framework
  *
  * Finds the `@deprecated tag:` markers of a script that tell what a major removes: the comments directly above a
- * branch or a statement, and the doc comment of the member the code runs in, which the major deletes as a whole.
+ * branch or a statement, and the doc comment of the member or other declaration the code runs in, which the major
+ * deletes as a whole.
  */
 
 const { createJiti } = require('jiti');
@@ -12,6 +13,16 @@ const { parseMarkers } = createJiti(__filename)('./api-markers.ts');
 
 /** Statements and members a marker of a ternary may go above, the innermost one around the ternary. */
 const MARKER_HOLDER = /Statement$|Declaration$|^Property$|^PropertyDefinition$/;
+
+/** Nodes whose doc comment can mark everything inside of them as deprecated, like a method or a constant. */
+const DECLARATIONS = new Set([
+    'Property',
+    'MethodDefinition',
+    'PropertyDefinition',
+    'FunctionDeclaration',
+    'ClassDeclaration',
+    'VariableDeclaration',
+]);
 
 /** The accessors of a computed written as an object, like `total: { get() {}, set(value) {} }`. */
 const COMPUTED_ACCESSORS = new Set([
@@ -133,15 +144,17 @@ function functionMarkerVersions(sourceCode, fn) {
 }
 
 /**
- * The `@deprecated tag:` versions of every member around `node`, innermost first: the member whose function holds
- * it, and the members around the callbacks that hold it, with a computed's `get` and `set` read as the computed.
- * The major deletes such a member as a whole, with every callback inside it, so it removes `node` with it.
+ * The `@deprecated tag:` versions of every declaration around `node`, innermost first, see `DECLARATIONS`, like the
+ * member around a callback that holds it, the computed around its `get`, or the class around its method.
+ * The major deletes such a declaration as a whole, with everything inside it, so it removes `node` with it.
  */
-function enclosingMemberMarkerVersions(sourceCode, node) {
+function enclosingDeclarationMarkerVersions(sourceCode, node) {
     const versions = [];
 
-    for (let fn = enclosingFunction(node); fn; fn = enclosingFunction(fn)) {
-        versions.push(...functionMarkerVersions(sourceCode, fn));
+    for (let current = node.parent; current; current = current.parent) {
+        if (DECLARATIONS.has(current.type)) {
+            versions.push(...leadingMarkerVersions(sourceCode, current));
+        }
     }
 
     return versions;
@@ -193,10 +206,11 @@ function branchMarkerVersions(sourceCode, condition) {
 module.exports = {
     isFunction,
     deprecatedVersions,
+    commentMarkerVersions,
     leadingMarkerVersions,
     computedOf,
     functionMarkerVersions,
     memberMarkerVersions,
-    enclosingMemberMarkerVersions,
+    enclosingDeclarationMarkerVersions,
     branchMarkerVersions,
 };

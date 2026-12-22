@@ -108,6 +108,30 @@ ruleTester.run('require-deprecation-guard', rule, {
             } };`,
         },
         {
+            name: 'a note in the function a wrapper wraps, in a member marked for the same major',
+            options: withStatementMarkers,
+            code: `export default { methods: {
+                /** @deprecated tag:v6.9.0 - Will be removed. */
+                onSearch: Shopware.Utils.debounce(function onSearch() {
+                    Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', 'onSearch() is deprecated.');
+                    ${note}
+                    ${statement}
+                }, 300),
+            } };`,
+        },
+        {
+            name: 'a note in a method of a class marked for the same major',
+            options: withStatementMarkers,
+            code: `/** @deprecated tag:v6.9.0 - Will be removed. */
+            export class Listener {
+                listen() {
+                    Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', 'Listener is deprecated.');
+                    ${note}
+                    ${statement}
+                }
+            }`,
+        },
+        {
             name: 'a note above the branch, which marks the branch',
             options: withStatementMarkers,
             code: `function load() {

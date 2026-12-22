@@ -13,6 +13,8 @@
  * around a node, so no parity case covers it.
  */
 
+const { stringValue } = require('../upgrade-helpers/component-tags');
+
 /** A major flag once written in upper snake case, like `V6_8_0_0` for `v6.8.0.0`. */
 const MAJOR_FLAG = /^V(\d+)_(\d+)_0_0$/;
 
@@ -54,17 +56,6 @@ function isFeatureObject(node) {
 }
 
 /**
- * The text of a string literal or of a template literal without placeholders, `null` for any other node.
- */
-function stringValue(node) {
-    if (node?.type === 'Literal') {
-        return typeof node.value === 'string' ? node.value : null;
-    }
-
-    return node?.type === 'TemplateLiteral' && node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
-}
-
-/**
  * `{ call, flag }` when `node` is a feature check like `this.feature?.isActive('v6.8.0.0')`, with `flag` the string
  * it checks, or `null` when the flag is no string literal. `null` when `node` is no feature check.
  * Use it to find every check, whatever flag it names.
@@ -94,6 +85,20 @@ function majorVersionOf(flag) {
     const [, major, minor] = MAJOR_FLAG.exec(flag.toUpperCase().replace(/[.:-]/g, '_')) ?? [];
 
     return major === undefined ? null : `v${major}.${minor}.0`;
+}
+
+/**
+ * The major flag of a version as scripts write it, like `V6_8_0_0` for `v6.8.0`.
+ */
+function scriptFlag(version) {
+    return `V${version.slice(1).replace(/\./g, '_')}_0`;
+}
+
+/**
+ * The major flag of a version as templates write it, like `v6.8.0.0` for `v6.8.0`.
+ */
+function templateFlag(version) {
+    return `${version}.0`;
 }
 
 /**
@@ -348,9 +353,10 @@ function removingMajors(node) {
 
 module.exports = {
     unwrap,
-    stringValue,
     featureCheckOf,
     majorVersionOf,
+    scriptFlag,
+    templateFlag,
     isAtOrBefore,
     conditionOf,
     majorTruth,

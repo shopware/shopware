@@ -21,6 +21,7 @@ data
 computed
   customFieldSets: any
   customFieldsExists: any
+  deprecatedProductStates: any  [deprecated tag:v6.8.0] [private]
   deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private]
   isDigitalProduct: any
   isLoading: any

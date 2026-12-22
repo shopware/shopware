@@ -62,6 +62,15 @@ When a mode does not match, the error names the record by its index in the paylo
 `McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
 MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.
 
+### MCP tool subclasses inherit the privileges of their parent
+
+An MCP tool class that extends another tool class now gets the `#[McpToolRequires]` and `#[McpToolDependsOn]` of its nearest ancestor that declares them.
+Before, PHP did not pass the attributes on, so a plugin that registered a subclass of a core tool such as `SystemConfigWriteTool` ran it without any privilege check.
+A subclass that declares its own `#[McpToolRequires]` or `#[McpToolDependsOn]` replaces the inherited ones, and `#[McpToolRequiresNoPrivilege]` on the subclass drops the inherited privileges.
+A subclass that overrides `__invoke()` must keep the parameters an inherited `#[McpToolRequires]` reads, such as its `entityParam` or `whenArgument`, or the container build fails with an error that names the ancestor.
+Rename the parameter back, or declare the subclass's own `#[McpToolRequires]`.
+Store API tools do not inherit `#[McpToolRequires]`, because the Store API does not check Admin ACL privileges.
+
 ### `WriteTypeIntendException` names the record that does not match
 
 When a DAL `create()` or `update()` meets a record that already exists or does not exist, the thrown `WriteTypeIntendException` now names that record.
@@ -84,6 +93,10 @@ Flows on `checkout.customer.register` no longer run for these guest customers.
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
 When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
 This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
+
+### Product EANs use the GTIN scheme in ZUGFeRD
+
+ZUGFeRD documents now use ISO 6523 scheme `0160` (GTIN) for product EANs in the item standard identifier `BT-157`.
 
 ### New company address blocks in letter header document template
 
@@ -668,6 +681,14 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### PHPStan checks the annotations of MCP tools
+
+PHP tools of plugins and bundles declare the hints `readOnlyHint` and `destructiveHint` with the `annotations` argument of `#[McpTool]`.
+The new PHPStan rule `shopware.mcpToolAnnotation` of the Shopware static analysis rules checks them against the privileges of the tool, which are the ones of its `#[McpToolRequires]` attributes and the literal ones it checks with `requirePrivilegeResult()`.
+It reports a tool whose privileges are all `:read` but that sets no `readOnlyHint`, a `readOnlyHint: true` tool with a write privilege, and a `destructiveHint: false` tool with a `:delete` privilege.
+Set `readOnlyHint: true` when the tool changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
+Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
+
 ### MCP tool search finds the entity tools by entity name
 
 `shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
@@ -779,6 +800,17 @@ Extensions should contribute API schema through the bundle schema JSON files und
 It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
+
+### MCP tools can be marked as deprecated
+
+Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming its replacement:
+
+```php
+#[McpTool(name: 'swag-order-export', meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'swag-report-export'])]
+```
+
+The MCP allowlist in the Administration shows these tools with a "Deprecated" badge.
+Keep the deprecation in the tool description too, as that is what the model reads.
 
 ### Product list cross-sellings check parent products on Elasticsearch
 
@@ -932,6 +964,21 @@ The Store API schema uses the same builder for the parts it generates, so `Compu
 The DAL never wrote these fields, so API behavior is unchanged.
 If you generate request types from the schema, regenerate them and stop sending these fields.
 
+### MCP serves the OpenAPI schema of one entity as a resource template
+
+`/api/_mcp` offers the resource template `shopware://openapi/admin/entity/{entity}` and `/store-api/_mcp` offers `shopware://openapi/store/entity/{entity}`.
+Each returns the OpenAPI component schema of one entity, as the Admin API or the Store API documents it, so an agent reads one entity instead of the full OpenAPI document.
+An entity the caller may not read is neither listed in the completions nor readable.
+`resources/templates/list` keeps a template when the resource allowlist holds it or a concrete URI of it, and `completion/complete` offers only the entities whose URI the allowlist allows.
+
+A resource allowlist entry can now be a resource template as well as a concrete URI.
+Granting `shopware://openapi/admin/entity/{entity}` allows every entity, and granting `shopware://openapi/admin/entity/product` allows only that one.
+A placeholder matches exactly one path segment, and the template has to be named in full, because a prefix never matches.
+When an integration acts on behalf of a user, the two allowlists are intersected, and a template of one list covers the concrete URIs of the other.
+
+Extensions that serve their own resource template on `/store-api/_mcp` tag the service with the new `shopware.store_api_mcp.resource_template`, which scopes the template to the Store API server.
+Templates for `/api/_mcp` keep the existing `mcp.resource_template` tag.
+
 ### Translation source in the Admin API
 
 `GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
@@ -1035,6 +1082,27 @@ Frontend checks such as `sw.context.getUserInformation()` are still fine for ren
 
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
+
+### App MCP tools can declare whether they change shop data
+
+A tool in `Resources/mcp.xml` accepts the optional attributes `read-only` and `destructive`, which Shopware sends as `readOnlyHint` and `destructiveHint` in `tools/list`.
+MCP clients use them to decide when to ask the user before a call.
+
+```xml
+<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
+    <label>Stock Check</label>
+    <required-privileges>
+        <privilege>product:read</privilege>
+    </required-privileges>
+</mcp-tool>
+```
+
+Set `read-only="true"` for a tool that never changes data, and `destructive="true"` for a tool that can remove or overwrite existing data, or `destructive="false"` for one that only adds data.
+A flag you leave out sends no hint, so clients keep treating the tool as one that may change data and ask the user.
+Existing manifests stay valid and behave as before.
+An app is now rejected on install and update when a tool is `read-only="true"` and also `destructive="true"`, or requires a `<required-privileges>` entry that is not a `:read` privilege.
+It is also rejected when a tool is `destructive="false"` and requires a `:delete` privilege.
+Shopware 6.7.11 to 6.7.17 validate `mcp.xml` against a schema without these attributes and reject the app, so an app that sets them should require at least 6.7.18 in `<compatibility>` of its `manifest.xml`.
 
 ### Failed app MCP tool calls are reported as tool errors
 
@@ -1572,6 +1640,49 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
+### Extension Jest runs on the shared config fail on unasserted deprecations (experimental)
+
+An extension that uses the shared Jest config, `extension-tooling/jest.mjs`, also uses its deprecation baseline `.shopware-admin-deprecation-baseline.json` in the config's `rootDir`: a test fails on a deprecation it neither asserts nor finds in the baseline.
+Create or update the baseline with:
+
+```bash
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin                              # platform checkout
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin                  # Composer install
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
+### Detail pages load the new entity when the id in the URL changes
+
+When a user switches from one entity to another without leaving the page, for example through the global search or browser back, these components now call `createdComponent()` again.
+Before, they kept showing and saving the previous entity.
+
+If your plugin overrides `createdComponent()` of one of them, the override now runs on every switch, not only once.
+Make sure that it can run several times, for example without adding the same event listener again, and that it resets data your plugin keeps for the previous entity.
+
+Affected components:
+
+- `sw-generic-custom-entity-detail`
+- `sw-newsletter-recipient-detail`
+- `sw-order-details-state-card`
+- `sw-settings-country-detail`
+- `sw-settings-currency-detail`
+- `sw-settings-custom-field-set-detail`
+- `sw-settings-customer-group-detail`
+- `sw-settings-delivery-time-detail`
+- `sw-settings-document-detail`
+- `sw-settings-listing-option-base`
+- `sw-settings-number-range-detail`
+- `sw-settings-payment-detail`
+- `sw-settings-product-feature-sets-detail`
+- `sw-settings-salutation-detail`
+- `sw-settings-snippet-detail`
+- `sw-settings-tax-detail`
+- `sw-settings-tax-provider-detail`
+- `sw-sso-users-permission-user-detail`
+- `sw-users-permissions-role-detail`
+- `sw-users-permissions-user-detail`
+
 ## Storefront
 
 ### Storefront sliders respect reduced motion
@@ -1700,6 +1811,15 @@ Before enabling the flag, check the [theme and reverse proxy guidance](UPGRADE-6
 The merged theme config contains the fields of every ancestor of a theme, also of a grandparent that only the parent theme names in its `configInheritance`.
 These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
 An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
+
+### New Twig blocks around the product listing pagination conditions
+
+The conditions that decide whether the top action bar and the bottom pagination of the product listing are rendered are now wrapped in their own blocks in `storefront/component/product/listing.html.twig`:
+
+- `element_product_listing_pagination_nav_actions_wrapper` wraps the `searchResult.total > 0` condition around `element_product_listing_pagination_nav_actions`.
+- `element_product_listing_pagination_nav_bottom_wrapper` wraps the `searchResult.total > searchResult.limit` condition around `element_product_listing_pagination_nav_bottom`.
+
+Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
 ## Hosting & Configuration
 

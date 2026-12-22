@@ -32868,6 +32868,18 @@
         "sw-integration.mcp.dependencyOf": [
             "sw-integration"
         ],
+        "sw-integration.mcp.deprecatedLabel": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.deprecatedReplacedByTooltip": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.deprecatedTooltip": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.entityPrivilegeHint": [
+            "sw-integration"
+        ],
         "sw-integration.mcp.expandAll": [
             "sw-integration"
         ],
@@ -32889,6 +32901,12 @@
         "sw-integration.mcp.modalTitle": [
             "sw-integration"
         ],
+        "sw-integration.mcp.needsAllOf": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.needsOperationsOfCall": [
+            "sw-integration"
+        ],
         "sw-integration.mcp.noCapabilitiesDescription": [
             "sw-integration"
         ],
@@ -32905,6 +32923,9 @@
             "sw-integration"
         ],
         "sw-integration.mcp.promptsSection": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.replacedByText": [
             "sw-integration"
         ],
         "sw-integration.mcp.requiresLabel": [

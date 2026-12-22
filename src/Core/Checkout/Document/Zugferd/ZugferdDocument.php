@@ -644,11 +644,12 @@ class ZugferdDocument
             $lineTotal = abs($lineTotal);
         }
 
-        // Cash rounding only changes the amount to pay, it must not end up in the tax total.
-        $cashRounding = $this->taxPrice !== null ? $this->taxPrice->getTotalPrice() - $this->taxPrice->getRawTotal() : 0.0;
-        $grandTotalAmount = $order->getAmountTotal() - $cashRounding;
-        // The amounts are written with two decimals, so the rounding amount has to be the difference of the rounded totals.
-        $roundingAmount = round($order->getAmountTotal(), 2) - round($grandTotalAmount, 2);
+        // Add up the amounts with the two decimals they are written with, a cash rounding difference goes into the rounding amount.
+        $taxTotalAmount = $this->taxPrice === null
+            ? round($order->getAmountTotal() - $order->getAmountNet(), 2)
+            : array_sum($this->taxPrice->getCalculatedTaxes()->map(static fn (CalculatedTax $tax): float => round($tax->getTax(), 2)));
+        $grandTotalAmount = round($order->getAmountNet(), 2) + $taxTotalAmount;
+        $roundingAmount = round($order->getAmountTotal(), 2) - $grandTotalAmount;
 
         $this->zugferdBuilder
             ->setDocumentSummation(
@@ -658,7 +659,7 @@ class ZugferdDocument
                 $chargeAmount,
                 $allowanceAmount,
                 $order->getAmountNet(),
-                $grandTotalAmount - $order->getAmountNet(),
+                $taxTotalAmount,
                 $order->getAmountNet() - $lineTotal - $chargeAmount + $allowanceAmount + $roundingAmount,
                 $this->paidAmount
             );

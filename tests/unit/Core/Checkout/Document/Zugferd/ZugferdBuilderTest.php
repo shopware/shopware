@@ -468,10 +468,10 @@ class ZugferdBuilderTest extends TestCase
         $order->setAmountNet(1020);
         $order->setCurrency($currency);
         $order->setPrice(new CartPrice(
-            1000,
-            1190,
-            1190,
-            new CalculatedTaxCollection([new CalculatedTax(119, 19, 1190)]),
+            1020,
+            1213.8,
+            1213.8,
+            new CalculatedTaxCollection([new CalculatedTax(193.8, 19, 1213.8)]),
             new TaxRuleCollection(),
             'gross'
         ));

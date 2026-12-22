@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
@@ -92,7 +93,7 @@ class MonetarySummationViewTest extends TestCase
             9.27,
             11.05,
             11.03,
-            new CalculatedTaxCollection(),
+            new CalculatedTaxCollection([new CalculatedTax(1.76, 19.0, 11.03)]),
             new TaxRuleCollection(),
             CartPrice::TAX_STATE_GROSS,
             11.03,
@@ -108,17 +109,19 @@ class MonetarySummationViewTest extends TestCase
         static::assertEqualsWithDelta($duePayable, $sum->duePayable, 0.001);
     }
 
-    #[TestWith([10.055, 10.06, 8.45, 1.605, 0.0])]
-    #[TestWith([10.055, 10.055, 8.45, 1.605, 0.0])]
-    #[TestWith([11.025, 11.05, 9.265, 1.76, 0.02])]
-    public function testFromOrderRoundingIsTheDifferenceOfTheTotalsWithTwoDecimals(float $rawTotal, float $total, float $net, float $taxTotal, float $rounding): void
+    #[TestWith([10.055, 10.06, 8.45, 1.605, 1.61, 10.06, 0.0])]
+    #[TestWith([10.055, 10.055, 8.45, 1.605, 1.61, 10.06, 0.0])]
+    #[TestWith([10.105, 10.10, 8.492, 1.613, 1.61, 10.10, 0.0])]
+    #[TestWith([10.053, 10.05, 8.448, 1.605, 1.61, 10.06, -0.01])]
+    #[TestWith([11.025, 11.05, 9.265, 1.76, 1.76, 11.03, 0.02])]
+    public function testFromOrderAddsUpTheAmountsWithTwoDecimals(float $rawTotal, float $total, float $net, float $tax, float $taxTotal, float $grandTotal, float $rounding): void
     {
         $order = $this->createOrder(amountTotal: $total, amountNet: $net, currency: 'EUR');
         $order->setPrice(new CartPrice(
             $net,
             $total,
             $rawTotal,
-            new CalculatedTaxCollection(),
+            new CalculatedTaxCollection([new CalculatedTax($tax, 19.0, $rawTotal)]),
             new TaxRuleCollection(),
             CartPrice::TAX_STATE_GROSS,
             $rawTotal,
@@ -127,7 +130,7 @@ class MonetarySummationViewTest extends TestCase
         $sum = MonetarySummationView::fromOrder($order, [$this->createLineItem(lineTotal: $net)], []);
 
         static::assertEqualsWithDelta($taxTotal, $sum->taxTotal, 0.0001);
-        static::assertEqualsWithDelta($rawTotal, $sum->grandTotal, 0.0001);
+        static::assertEqualsWithDelta($grandTotal, $sum->grandTotal, 0.0001);
         static::assertEqualsWithDelta($rounding, $sum->rounding, 0.0001);
         static::assertEqualsWithDelta($total, $sum->duePayable, 0.0001);
     }
@@ -155,7 +158,7 @@ class MonetarySummationViewTest extends TestCase
             $amountNet,
             $amountTotal,
             $amountNet,
-            new CalculatedTaxCollection(),
+            new CalculatedTaxCollection([new CalculatedTax($amountTotal - $amountNet, 19.0, $amountTotal)]),
             new TaxRuleCollection(),
             CartPrice::TAX_STATE_GROSS,
         ));

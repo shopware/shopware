@@ -353,6 +353,8 @@ class ZugferdDocumentTest extends TestCase
     #[TestWith([10.055, 10.06, ['8.45', '1.61', '10.06', '0.00', '10.06'], 0.0, 3, .01])]
     #[TestWith([-10.055, -10.06, ['-8.45', '-1.61', '-10.06', '0.00', '-10.06'], 0.0, 3, .01])]
     #[TestWith([11.025, 11.05, ['9.27', '1.76', '11.03', '0.02', '11.05'], 0.0, 3, .05])]
+    #[TestWith([10.105, 10.10, ['8.49', '1.61', '10.10', '0.00', '10.10'], 0.0, 3, .05])]
+    #[TestWith([10.053, 10.05, ['8.45', '1.61', '10.06', '-0.01', '10.05'], 0.0, 3, .01])]
     public function testCashRoundingDifferenceIsWrittenAsRoundingAmount(float $gross, float $total, array $expected, float $paid = 0.0, int $itemDecimals = 2, float $totalInterval = .05): void
     {
         $itemRounding = new CashRoundingConfig($itemDecimals, .01, true);
@@ -363,9 +365,10 @@ class ZugferdDocumentTest extends TestCase
         $document->withPaidAmount($paid);
 
         $lineItem = $this->createOrderLineItem($gross, 19.0, true, 1);
-        $document->withProductLineItem($lineItem, '');
         $price = $lineItem->getPrice();
         static::assertNotNull($price);
+        $price->getCalculatedTaxes()->first()?->setTax(round($gross - $gross / 1.19, $itemDecimals));
+        $document->withProductLineItem($lineItem, '');
 
         $taxes = $calculator->calculateTaxes(new PriceCollection([$price]), SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL, CartPrice::TAX_STATE_GROSS, $itemRounding);
         $net = round($gross - $taxes->getAmount(), $itemDecimals);

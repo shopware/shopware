@@ -3,7 +3,7 @@ import createLicenseViolationsService from './license-violations.service';
 describe('app/service/license-violations.service', () => {
     beforeEach(() => {
         localStorage.clear();
-        jest.spyOn(Shopware, 'Service').mockReturnValue({ can: () => true });
+        jest.spyOn(Shopware, 'Service').mockReturnValue({ can: () => true } as never);
     });
 
     afterEach(() => {
@@ -12,7 +12,7 @@ describe('app/service/license-violations.service', () => {
 
     it('does not check licenses without the plugin maintain privilege', async () => {
         const can = jest.fn(() => false);
-        jest.spyOn(Shopware, 'Service').mockReturnValue({ can });
+        jest.spyOn(Shopware, 'Service').mockReturnValue({ can } as never);
         const storeService = { getLicenseViolationList: jest.fn() };
         const service = createLicenseViolationsService(storeService);
         jest.spyOn(service, '_getLocationHostname').mockReturnValue('example.com');

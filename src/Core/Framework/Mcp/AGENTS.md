@@ -224,12 +224,19 @@ Every Admin API tool declares exactly one of two attributes on its class.
 `#[McpToolRequiresNoPrivilege(reason: '...')]` is the explicit opt-out for a tool that reads no shop data, such as the three discovery meta-tools.
 Only `#[McpToolRequires]` is enforced. The opt-out grants nothing: it is not shown in `debug:mcp` or the capabilities API, a tool with it simply has no privileges listed and nothing to check, and the DAL still checks the ACL of every repository call.
 An opt-out tool that works on one entity names its parameter with `entityParam`, such as `shopware-entity-schema`; only the tool search reads it, to match the entity a query names.
+PHP attributes are not inherited, but a subclass registered in place of a tool keeps the tool's name.
+So a subclass that declares neither attribute gets the ones of its nearest ancestor that declares one, and its own `#[McpToolRequires]` replace them.
+`#[McpToolRequiresNoPrivilege]` on the subclass drops them, and `#[McpToolDependsOn]` is inherited the same way.
+The entity parameter the tool search reads follows the same declaration.
+A subclass that overrides `__invoke()` must keep the parameters an inherited rule reads, or the container build fails and names the ancestor.
+`#[McpToolGroup]` is not inherited yet.
 
 Store API tools declare neither ACL attribute nor call `requirePrivilege()` or `requirePrivilegeResult()`, because Admin ACL privileges do not exist in a sales channel context.
+For the same reason, they do not inherit `#[McpToolRequires]` from an ancestor.
 
 PHPStan enforces this with two rules:
 
-- `shopware.mcpAdminToolMissingRequires` (`McpAdminToolRequiresPrivilegeRule`) reports an Admin API tool with neither attribute, or with both.
+- `shopware.mcpAdminToolMissingRequires` (`McpAdminToolRequiresPrivilegeRule`) reports an Admin API tool with neither attribute, on itself or an ancestor, or with both.
 - `shopware.mcpStoreApiToolAdminAcl` (`McpStoreApiToolAdminAclRule`) reports a Store API tool with `#[McpToolRequires]` or a `requirePrivilege()` or `requirePrivilegeResult()` call in its own class.
   Inherited calls are not followed. They are harmless, because `requirePrivilege()` always passes outside an Admin API context.
 

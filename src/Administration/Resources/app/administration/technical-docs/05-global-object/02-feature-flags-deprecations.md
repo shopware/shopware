@@ -276,21 +276,6 @@ a branch of that major's flag around it, like `if (!Shopware.Feature.isActive('V
 The marker names the major of that branch or member.
 Markers that belong to something else are left to the checks that own them: above a branch of a major flag (`deprecation-branch-shape`), above a guard or an `if` that starts with one, above a local function or class, which needs a guard of its own, and above `this.x = …` in a constructor, which declares a class member.
 
-A deprecated `async` function follows its guard with a microtask hop, so a caller's `Feature.silence()` covers only the guard and the body still reports its own deprecated calls:
-
-```typescript
-async saveOld(): Promise<void> {
-    Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', 'sw-example.saveOld() is deprecated. Use save() instead.');
-    // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
-    await Promise.resolve();
-    await this.repository.save(this.entity);
-}
-```
-
-The guard stays the first statement, where the component factory finds it for overrides, and a function with nothing after its guard needs no hop.
-The rule reports a missing hop, and the editor offers to insert it.
-`--fix` does not insert it, because the hop runs the rest of an existing member a microtask later, which a change of its own has to test.
-
 The `deprecated` option is an object literal with a string `version`, so the rule can compare it with the marker.
 A marker counts once it follows the grammar of `valid-api-markers`, which reports any other.
 The inline config of a `Component.register('sw-x', { … })` call is not covered.
@@ -329,27 +314,19 @@ The sweep makes these changes:
   A bare `<template>` that held the kept side is unwrapped.
 - It removes `it.deprecated('v6.8.0.0')` tests, the `describe()` blocks they leave without a test, with their hooks, and the spec files it left without a test.
 - It removes members marked `@deprecated tag:v6.8.0` that start with their runtime guard or are `@private`, once neither their file nor the template it imports uses them.
-- It removes the attributes and elements that a template marker names with one of these wordings:
-
-  ```twig
-  {# @deprecated tag:v6.8.0 - Remove `:rule-filter`, the rule select then uses its default rule filter. #}
-  {# @deprecated tag:v6.8.0 - The `@loading-change` handler will be removed. #}
-  {# @deprecated tag:v6.8.0 - Remove `<sw-help-text>`. #}
-  ```
-
 - On the files it changed, it removes the imports, the constants without side effects, the destructured names, the functions and the types that nothing uses any more.
 
 It leaves these for a person and lists them at the end:
 
 - a condition the flag does not decide, like `hasTabs && feature.isActive('v6.8.0.0')`, a flag read as a value, and a flag on a later link of an `else if` chain,
 - a condition that runs code before the flag check, like `this.load() && !feature.isActive('v6.8.0.0')`,
-- a `v-if` chain with a Twig tag between its links, like a `v-else` in the next block, and a `v-show` or an element marker that would remove an element more links of its chain follow,
-- a marked member that its file or template still uses, and a marker that names nothing on its element,
+- a `v-if` chain with a Twig tag between its links, like a `v-else` in the next block, and a `v-show` that would remove an element more links of its chain follow,
+- a marked member that its file or template still uses, like `ruleFilterDeprecated` in `:rule-filter="ruleFilterDeprecated"`,
 - a spec without a test that had none before, and a spec it removed the tests from that still calls code, which may register tests.
 
 It does not touch these at all:
 
-- public members without a runtime guard, `data()` entries, and whole components, files and Twig blocks marked for the major,
+- public members without a runtime guard, `data()` entries, attributes and elements that a template marker names, and whole components, files and Twig blocks marked for the major,
 - uses in other files, like a component that extends the one it changed,
 - `allowDeprecation()` patterns of the removed deprecations, unused parameters, and tests the removal left without an assertion.
   The lint reports these after the sweep.

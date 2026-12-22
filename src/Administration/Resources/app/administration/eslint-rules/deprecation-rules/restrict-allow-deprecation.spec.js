@@ -96,9 +96,6 @@ const root = writeAdministration(FILES, 'restrict-allow-deprecation-');
 const hostSpec = path.join(root, 'src/app/sw-host/sw-host.spec.js');
 const oldCardSpec = path.join(root, 'src/app/sw-old-card/sw-old-card.spec.js');
 
-/** How a disable of the rule under test starts, as RuleTester registers it. */
-const DISABLE = '// eslint-disable-next-line rule-to-test/restrict-allow-deprecation --';
-
 /**
  * A spec at `file` below the fixture that allows `argument` in its `beforeEach`.
  */
@@ -180,16 +177,6 @@ describe('restrict-allow-deprecation', () => {
                 name: 'a const of the file',
                 filename: hostSpec,
                 code: "const oldSave = 'sw-host.onOldSave() is deprecated';\nbeforeEach(() => { allowDeprecation(oldSave); });",
-            },
-            {
-                name: 'an exception with a reason of 20 characters or more',
-                filename: path.join(root, 'src/app/sw-card-list.spec.js'),
-                code: `${DISABLE} mounts every card, including the deprecated ones\nallowDeprecation('The component "sw-old-card" is deprecated');`,
-            },
-            {
-                name: 'a short reason on an eslint-disable-line, which also hides the report on its own line',
-                filename: hostSpec,
-                code: 'allowDeprecation(\'The component "sw-old-card" is deprecated\'); // eslint-disable-line rule-to-test/restrict-allow-deprecation -- legacy',
             },
             {
                 name: 'a const with a type in a TypeScript spec',
@@ -290,18 +277,6 @@ describe('restrict-allow-deprecation', () => {
                 name: 'no argument',
                 ...allowing(''),
                 errors: [{ messageId: 'nonLiteral' }],
-            },
-            {
-                name: 'an exception with a short reason',
-                filename: hostSpec,
-                code: `${DISABLE} legacy\nallowDeprecation('The component "sw-old-card" is deprecated');`,
-                errors: [{ messageId: 'shortReason', line: 1 }],
-            },
-            {
-                name: 'an exception without a reason, among other rules',
-                filename: hostSpec,
-                code: '// eslint-disable-next-line no-undef, rule-to-test/restrict-allow-deprecation\nallowDeprecation(\'The component "sw-old-card" is deprecated\');',
-                errors: [{ messageId: 'shortReason', line: 1 }],
             },
         ],
     });

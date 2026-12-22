@@ -118,50 +118,6 @@ ${marker}
             '<sw-field :label="newLabel" />',
         ),
         swept(
-            'a v-if of the new element keeps the marker that names a binding to remove',
-            `{# @deprecated tag:v6.8.0 - Remove \`:rule-filter\`. #}
-<sw-select v-if="feature.isActive('v6.8.0.0')" :rule-filter="ruleFilterDeprecated" />`,
-            `{# @deprecated tag:v6.8.0 - Remove \`:rule-filter\`. #}
-<sw-select :rule-filter="ruleFilterDeprecated" />`,
-        ),
-        swept(
-            'an element marker that names bindings and handlers to remove',
-            `{# @deprecated tag:v6.8.0 - Remove \`:rule-filter\` and \`@loading-change\`, the defaults apply. #}
-<sw-select
-    v-model:rules="rules"
-    :rule-filter="ruleFilterDeprecated"
-    @loading-change="updateLoading"
-/>`,
-            `<sw-select
-    v-model:rules="rules"
-/>`,
-            [{ messageId: 'binding', data: { version: 'v6.8.0', name: ':rule-filter`, `@loading-change' } }],
-        ),
-        swept(
-            'an element marker that names a binding by its argument',
-            '{# @deprecated tag:v6.8.0 - The `export-config` binding will be removed. #}\n<component :is="view" :export-config="config" />',
-            '<component :is="view" />',
-            [{ messageId: 'binding' }],
-        ),
-        swept(
-            'an element marker that names the element itself',
-            '<div>start</div>\n{# @deprecated tag:v6.8.0 - Remove `<sw-old-banner>`. #}\n<sw-old-banner />',
-            '<div>start</div>',
-            [{ messageId: 'binding' }],
-        ),
-        swept(
-            'an element marker whose name matches nothing on the element',
-            '{# @deprecated tag:v6.8.0 - Remove `:rule-filter`. #}\n<sw-select :rules="rules" />',
-            null,
-            [
-                {
-                    message:
-                        'The marker names `:rule-filter`, which is no binding, handler or tag of this element. ' +
-                        'Remove it by hand.',
-                },
-            ],
-        ),
-        swept(
             'a v-if that the flag leaves open stays',
             `${marker}\n<div v-if="hasTabs && feature.isActive('v6.8.0.0')"></div>`,
             null,
@@ -202,20 +158,9 @@ ${marker}
             null,
             [{ messageId: 'tangled' }],
         ),
-        swept(
-            'an element marker that removes the start of a v-if chain stays',
-            `{# @deprecated tag:v6.8.0 - Remove \`<sw-old-banner>\`. #}
-<sw-old-banner v-if="isOpen" />
-<div v-else>closed</div>`,
-            null,
-            [{ messageId: 'tangled' }],
-        ),
-        swept(
-            'a flag bound to a prop stays',
-            '<sw-button :disabled="!feature.isActive(\'v6.8.0.0\')" />',
-            null,
-            [{ messageId: 'flagAsValue' }],
-        ),
+        swept('a flag bound to a prop stays', '<sw-button :disabled="!feature.isActive(\'v6.8.0.0\')" />', null, [
+            { messageId: 'flagAsValue' },
+        ]),
         swept(
             'a flag in an interpolation stays',
             "<span>{{ feature.isActive('v6.8.0.0') ? newLabel : oldLabel }}</span>",

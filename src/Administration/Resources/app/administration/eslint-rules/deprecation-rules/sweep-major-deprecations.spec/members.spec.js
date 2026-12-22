@@ -50,7 +50,9 @@ new RuleTester({
             name: 'a marked public member without a guard',
             options,
             filename,
-            code: component('        /** @deprecated tag:v6.8.0 - Use title. */\n        oldTitle() {\n            return 1;\n        },'),
+            code: component(
+                '        /** @deprecated tag:v6.8.0 - Use title. */\n        oldTitle() {\n            return 1;\n        },',
+            ),
         },
         {
             name: 'a guarded member of another major',

@@ -48,8 +48,7 @@ export const mediaUpload = {
     requiredPrivileges: null,
 };
 
-/** @private */
-export const mcpToolService = {
+const mcpToolService = {
     getCapabilities: jest.fn(),
 };
 

@@ -13,7 +13,6 @@ use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInt
  * Generates the shared document number for one logical document.
  *
  * All persisted output formats of the same generation request reuse this number.
- * Documents of test orders get theirs from the order number and claim nothing from a number range.
  *
  * @internal
  */

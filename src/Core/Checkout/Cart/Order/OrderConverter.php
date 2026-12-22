@@ -263,7 +263,7 @@ class OrderConverter
         $data['ruleIds'] = $context->getRuleIds();
         $data['taxCalculationType'] = $context->getTaxCalculationType();
 
-        // only test orders carry the key: `isTest` is write-protected to the system scope, so writers of live orders stay unaffected
+        // only the system scope may write it, so live orders leave the key out
         if ($context->hasState(CheckoutTestMode::STATE)) {
             $data['isTest'] = true;
         }
@@ -440,7 +440,7 @@ class OrderConverter
         $salesChannelContext->getContext()->addExtensions($context->getExtensions());
         $salesChannelContext->addState(...$context->getStates());
 
-        // the order decides, not the caller: a test order keeps the state, a live order never inherits it
+        // the order decides, not the caller's context
         if ($order->isTest()) {
             $salesChannelContext->addState(CheckoutTestMode::STATE);
         } else {

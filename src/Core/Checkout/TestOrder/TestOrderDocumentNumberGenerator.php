@@ -13,8 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * Document numbers of test orders come from the order number, never from a document number range,
- * so testing documents burns no real number.
+ * Keeps test orders from using up numbers of the document number ranges.
  *
  * @final
  */
@@ -33,11 +32,10 @@ class TestOrderDocumentNumberGenerator
     }
 
     /**
-     * Returns `TEST-{orderNumber}` for the first document, then `TEST-{orderNumber}-2`, `-3` and so on:
-     * the first number that no document uses yet, whatever its type.
-     * Counting across types keeps renderers that number for another type, like the embedded e-invoices, unique too.
-     * An order number that already starts with `TEST-` is used as it is, so the orders `10001` and `TEST-10001` share one sequence.
-     * Nothing is reserved, so a preview computes the same number as the generation that follows it.
+     * Returns the first free one of `TEST-{orderNumber}`, `TEST-{orderNumber}-2`, `-3` and so on.
+     * It counts across document types, because e-invoices share the numbers of invoices,
+     * and across orders, because `10001` and `TEST-10001` share one sequence.
+     * Nothing is reserved: until the document is saved, the next call returns the same number.
      */
     public function generate(OrderEntity $order, Context $context): string
     {

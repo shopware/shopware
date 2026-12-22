@@ -110,7 +110,7 @@
       "labelBirthday": "Date of birth",
       "labelPassword": "Password",
       "placeholderPassword": "Enter password...",
-      "helpTextPassword": "After saving the customer the password can only be changed directly by the customer.",
+      "helpTextPassword": "Optional. Without a password, the customer sets one through password recovery before their first login.",
       "placeholderSalutation": "Select salutation...",
       "placeholderTitle": "Enter title...",
       "placeholderFirstName": "Enter first name...",

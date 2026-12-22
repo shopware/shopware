@@ -1740,6 +1740,32 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
     }
 
+    public function testExportOrdersMarksTestOrders(): void
+    {
+        $context = Context::createDefaultContext();
+        $order = $this->getOrderData(Uuid::randomHex(), $context)[0];
+        $testOrder = $this->getOrderData(Uuid::randomHex(), $context)[0];
+        $testOrder['isTest'] = true;
+        // the fixture uses a fixed deep link code, which has to be unique per order
+        $testOrder['deepLinkCode'] = Uuid::randomHex();
+        static::getContainer()->get('order.repository')->create([$order, $testOrder], $context);
+
+        $progress = $this->export($context, OrderDefinition::ENTITY_NAME, new Criteria([$order['id'], $testOrder['id']]));
+
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        $csv = $this->getCsvContent($progress->getLogId());
+        $rows = array_map(static fn (string $line): array => str_getcsv($line, ';', '"', '\\'), explode("\n", trim($csv)));
+        $header = array_shift($rows);
+        static::assertIsArray($header);
+        static::assertSame('is_test', array_last($header));
+
+        $isTest = array_column($rows, array_key_last($header), 0);
+        static::assertCount(2, $isTest);
+        static::assertSame('0', $isTest[$order['id']]);
+        static::assertSame('1', $isTest[$testOrder['id']]);
+    }
+
     #[DataProvider('orderCustomerIdColumnProvider')]
     public function testOrderImportUpdatesExistingOrderCustomerWithoutItsId(bool $withOrderCustomerIdColumn): void
     {

@@ -629,7 +629,7 @@ class DocumentGeneratorTest extends TestCase
         );
 
         $generator->generate('invoice', [
-            $testOrder->getId() => new DocumentGenerateOperation($testOrder->getId()),
+            $testOrder->getId() => new DocumentGenerateOperation($testOrder->getId(), config: ['documentNumber' => '']),
             $liveOrderId => new DocumentGenerateOperation($liveOrderId),
             $numberedOrderId => new DocumentGenerateOperation($numberedOrderId, config: ['documentNumber' => '1000']),
         ], Context::createDefaultContext());

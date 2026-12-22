@@ -81,7 +81,7 @@ class PaymentProcessor
         }
         $returnUrl = $this->getReturnUrl($encodedToken);
 
-        // a payment after the order runs in the request's context, so the order decides whether it pays a test order
+        // after the order, the request's context can differ from it, so the order decides
         $hadTestState = $salesChannelContext->hasState(CheckoutTestMode::STATE);
         $this->applyTestState($salesChannelContext, $transaction->getOrder()?->isTest() ?? $hadTestState);
 

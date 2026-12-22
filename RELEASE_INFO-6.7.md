@@ -1354,8 +1354,9 @@ The document modals of the order module no longer reserve a number from the docu
 A document settings modal that extends `sw-order-document-settings-modal` and reserves a number itself should skip that while the new computed property `isTestOrder` is true, since a reserved number replaces the `TEST-` number.
 The order list, the order detail and a customer's order tab mark test orders in the new blocks `sw_order_list_grid_label_test_order`, `sw_order_detail_header_label_test_order`, `sw_order_detail_content_test_order_alert`, `sw_order_detail_content_test_order_stamp` and `sw_customer_detail_order_card_grid_columns_number_test_order_label`.
 Overrides that replace `sw_order_list_grid_columns_order_number`, `sw_order_detail_header_title` or `sw_customer_detail_order_card_grid_columns_number` have to keep the new block inside them, otherwise test orders lose their mark there.
-Order creation shows its "Test order" switch in the new block `sw_order_create_options_order_switch_test_order` and marks a test order in the new block `sw_order_create_smart_bar_header_label_test_order`.
 In `sw-order-detail`, the content of the card view now sits in the new element `.sw-order-detail__content`.
+Order creation shows its "Test order" switch in the new block `sw_order_create_options_order_switch_test_order` and marks a test order in the new block `sw_order_create_smart_bar_header_label_test_order`.
+Overrides that replace `sw_order_create_modal_tabs_content_options` or `sw_order_create_modal_mt_tabs_content_options` with their own `sw-order-create-options` have to bind `:test-order="testOrder"` and `@test-order-toggle="updateTestOrder"`, otherwise the switch has no effect and a live order is created.
 
 ### Overrides of deprecated component members report a deprecation
 

@@ -104,7 +104,10 @@ class DeprecationBaselineReporter {
 
         mkdirSync(this.shardUsedEntriesDirectory, { recursive: true });
         const baseline = shardBaseline(this.shardUsedEntriesDirectory, this.baselinePath);
-        const file = join(this.shardUsedEntriesDirectory, shardUsedEntriesFileName(baseline, shardIndex, shardCount));
+        const file = join(
+            this.shardUsedEntriesDirectory,
+            shardUsedEntriesFileName(baseline, this.run, shardIndex, shardCount),
+        );
 
         writeFileSync(
             file,
@@ -189,16 +192,17 @@ function shardBaseline(directory, baselinePath) {
 }
 
 /**
- * The file a shard writes its used entries for `baseline` (see `shardBaseline`) to. A hash of the baseline keeps the
- * shards of two baselines in one folder from overwriting each other.
+ * The file a shard of `run` writes its used entries for `baseline` (see `shardBaseline`) to. The run and a hash of the
+ * baseline keep the shards of two runs or two baselines in one folder from overwriting each other.
  *
  * @example
- * shardUsedEntriesFileName('baseline.json', 1, 4); // 'deprecation-baseline-used-entries-<8 hex digits>-1-of-4.json'
+ * shardUsedEntriesFileName('baseline.json', 'major', 1, 4);
+ * // 'deprecation-baseline-used-entries-major-<8 hex digits>-1-of-4.json'
  */
-function shardUsedEntriesFileName(baseline, shardIndex, shardCount) {
+function shardUsedEntriesFileName(baseline, run, shardIndex, shardCount) {
     const baselineHash = createHash('sha256').update(baseline).digest('hex').slice(0, 8);
 
-    return `deprecation-baseline-used-entries-${baselineHash}-${shardIndex}-of-${shardCount}.json`;
+    return `deprecation-baseline-used-entries-${run}-${baselineHash}-${shardIndex}-of-${shardCount}.json`;
 }
 
 /**

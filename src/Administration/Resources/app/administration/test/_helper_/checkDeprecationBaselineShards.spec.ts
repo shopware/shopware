@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkShardFiles, checkShards } from './checkDeprecationBaselineShards';
 import { shardUsedEntriesFileName } from './deprecationBaselineReporter';
+import type { DeprecationRun } from './deprecationBaseline';
 
 const message = 'oldFunction() is deprecated.';
 
@@ -25,7 +26,7 @@ function shard(
     shardIndex: number,
     shardCount: number,
     usedEntries: [string, string][],
-    run = 'default',
+    run: DeprecationRun = 'default',
     updateCommand = run === 'major' ? 'composer admin:unit:major' : 'composer admin:unit',
 ) {
     return { baseline: 'baseline.json', run, shardIndex, shardCount, updateCommand, usedEntries };
@@ -38,7 +39,10 @@ function shard(
  * writeShard(directory, shard(1, 2, [[message, 'sw-page']]));
  */
 function writeShard(directory: string, shardData: ReturnType<typeof shard>): string {
-    const file = join(directory, shardUsedEntriesFileName(shardData.baseline, shardData.shardIndex, shardData.shardCount));
+    const file = join(
+        directory,
+        shardUsedEntriesFileName(shardData.baseline, shardData.run, shardData.shardIndex, shardData.shardCount),
+    );
     writeFileSync(file, JSON.stringify(shardData));
 
     return file;
@@ -166,6 +170,31 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
             expect(otherResult.failed).toBe(true);
             expect(otherResult.message).toContain(`Remove "default" from them in ${otherBaselinePath}`);
             expect(otherResult.message).toContain(`Stale usages:\nsw-page: ${message}`);
+        });
+
+        /**
+         * Checking only one of the runs would pass without a word about the other.
+         * @characterization
+         */
+        it('fails when the folder holds the shards of two runs', () => {
+            writeShard(directory, shard(1, 1, []));
+            writeShard(
+                directory,
+                shard(
+                    1,
+                    1,
+                    [
+                        [message, 'sw-author'],
+                        [message, 'sw-card'],
+                    ],
+                    'major',
+                ),
+            );
+
+            const result = checkShardFiles(directory, baselinePath);
+
+            expect(result.failed).toBe(true);
+            expect(result.message).toContain('the shards belong to different runs.');
         });
 
         /** @characterization */

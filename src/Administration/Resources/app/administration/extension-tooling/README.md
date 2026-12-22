@@ -425,6 +425,7 @@ The check has to read the files from the folder the shards wrote them to, at the
 A file names its baseline by its path relative to that folder, so read from any other place it matches no baseline, and the check fails.
 In CI, where each shard runs in its own job, collect the files there, for example as job artifacts.
 With a relative folder, that is one folder per baseline.
+Give the run with `--target` a folder of its own too: the check fails on a folder that holds the files of both runs.
 The check also fails when the file of a shard is missing, because a failed shard writes none,
 and when the baseline is missing: commit it, even when the update run leaves it empty.
 

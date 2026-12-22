@@ -14,7 +14,7 @@ const { existsSync, readdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { findStale, countListed, staleMessage, shardBaseline } = require('./deprecationBaselineReporter');
 
-const FILE_PATTERN = /^deprecation-baseline-used-entries-[0-9a-f]{8}-\d+-of-\d+\.json$/;
+const FILE_PATTERN = /^deprecation-baseline-used-entries-(default|major)-[0-9a-f]{8}-\d+-of-\d+\.json$/;
 
 /**
  * Checks the baseline at `baselinePath` against the used entries of all shards of one run. Returns what to print, and

@@ -179,7 +179,8 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
 
         describe('in a shard of a full run', () => {
             const shardOfFullRun = { ...fullRun, shard: { shardIndex: 2, shardCount: 4 } };
-            const shardFile = join(baselineDirectory, 'shards', shardUsedEntriesFileName('../baseline.json', 2, 4));
+            const shardFile = (jestRun: DeprecationRun) =>
+                join(baselineDirectory, 'shards', shardUsedEntriesFileName('../baseline.json', jestRun, 2, 4));
 
             afterEach(() => {
                 rmSync(join(baselineDirectory, 'shards'), { recursive: true, force: true });
@@ -193,7 +194,7 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
                 });
 
                 expect(error).toBeUndefined();
-                expect(JSON.parse(readFileSync(shardFile, 'utf8'))).toEqual({
+                expect(JSON.parse(readFileSync(shardFile('major'), 'utf8'))).toEqual({
                     baseline: '../baseline.json',
                     run: 'major',
                     shardIndex: 2,
@@ -235,10 +236,27 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
                 );
             });
 
+            /** @characterization */
+            it('keeps the used entries of two runs in one folder apart', () => {
+                const shardUsedEntriesDirectory = join(baselineDirectory, 'shards');
+
+                run([[message, 'sw-page']], { globalConfig: shardOfFullRun, shardUsedEntriesDirectory });
+                run([[message, 'sw-author']], { run: 'major', globalConfig: shardOfFullRun, shardUsedEntriesDirectory });
+
+                expect(JSON.parse(readFileSync(shardFile('default'), 'utf8'))).toMatchObject({
+                    run: 'default',
+                    usedEntries: [[message, 'sw-page']],
+                });
+                expect(JSON.parse(readFileSync(shardFile('major'), 'utf8'))).toMatchObject({
+                    run: 'major',
+                    usedEntries: [[message, 'sw-author']],
+                });
+            });
+
             it('writes nothing without a directory for the used entries', () => {
                 run([[message, 'sw-page']], { globalConfig: shardOfFullRun });
 
-                expect(existsSync(shardFile)).toBe(false);
+                expect(existsSync(shardFile('default'))).toBe(false);
             });
 
             it('writes nothing when the shard is filtered further', () => {
@@ -247,7 +265,7 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
                     shardUsedEntriesDirectory: join(baselineDirectory, 'shards'),
                 });
 
-                expect(existsSync(shardFile)).toBe(false);
+                expect(existsSync(shardFile('default'))).toBe(false);
             });
 
             it('writes nothing when a spec of the shard failed', () => {
@@ -257,7 +275,7 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
                     shardUsedEntriesDirectory: join(baselineDirectory, 'shards'),
                 });
 
-                expect(existsSync(shardFile)).toBe(false);
+                expect(existsSync(shardFile('default'))).toBe(false);
             });
         });
 

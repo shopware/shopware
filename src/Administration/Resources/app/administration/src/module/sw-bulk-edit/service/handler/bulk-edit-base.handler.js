@@ -172,7 +172,7 @@ class BulkEditBaseHandler {
         // This cannot be expressed as a single uniform change, so it is handled separately.
         const inheritedVariantField = this._getInheritedVariantField(fieldDefinition, change);
         if (inheritedVariantField) {
-            await this._handleInheritedVariantChange(inheritedVariantField);
+            await this._handleInheritedVariantChange(inheritedVariantField, change);
 
             return;
         }
@@ -239,49 +239,32 @@ class BulkEditBaseHandler {
      * @return {Object|null}
      */
     _getInheritedVariantField(fieldDefinition, change) {
-        if (change.field === 'visibilities' && change.inheritedVisibilities) {
-            const { mappingReferenceField } = change;
-            const toEntry = (item) => [item[mappingReferenceField], item.visibility];
+        if (!change.parentId) {
+            return null;
+        }
+
+        if (change.field === 'visibilities') {
+            const { entity, referenceField } = fieldDefinition;
 
             return {
-                referenceEntity: fieldDefinition.entity,
-                entityIdKey: fieldDefinition.referenceField,
-                itemKey: mappingReferenceField,
+                referenceEntity: entity,
+                entityIdKey: referenceField,
+                itemKey: change.mappingReferenceField,
                 valueKey: 'visibility',
-                added: (change.addedVisibilities ?? []).map(toEntry),
-                removedKeys: change.removedSalesChannelIds ?? [],
-                fetchRows: async () => ({
-                    ownRows: Object.values(await this._fetchOwnAssociations(fieldDefinition)).flat(),
-                    inherited: change.inheritedVisibilities.map(toEntry),
-                }),
+                fetchRows: (entityIds) => this._fetchOneToManyRows(fieldDefinition, entityIds),
                 deletePayload: (row) => ({ id: row.id }),
             };
         }
 
-        if (fieldDefinition.mapping && change.parentId) {
-            const { local, reference } = fieldDefinition;
-            const { parentId } = change;
-            const toEntry = (id) => [id, undefined];
+        if (fieldDefinition.mapping) {
+            const { mapping, local, reference } = fieldDefinition;
 
             return {
-                referenceEntity: fieldDefinition.mapping,
+                referenceEntity: mapping,
                 entityIdKey: local,
                 itemKey: reference,
                 valueKey: null,
-                added: (change.addedIds ?? []).map(toEntry),
-                removedKeys: change.removedIds ?? [],
-                // The parent's rows are read when saving, so a change to the parent after the page loaded is kept.
-                fetchRows: async () => {
-                    const rows = await this._fetchMappingRows(fieldDefinition, [
-                        ...this.entityIds,
-                        parentId,
-                    ]);
-
-                    return {
-                        ownRows: rows.filter((row) => row[local] !== parentId),
-                        inherited: rows.filter((row) => row[local] === parentId).map((row) => toEntry(row[reference])),
-                    };
-                },
+                fetchRows: (entityIds) => this._fetchMappingRows(fieldDefinition, entityIds),
                 deletePayload: (row) => ({ [local]: row[local], [reference]: row[reference] }),
             };
         }
@@ -293,10 +276,12 @@ class BulkEditBaseHandler {
      * @private
      *
      * @param {Object} field - see `_getInheritedVariantField`
+     * @param {Object} change
      */
-    async _handleInheritedVariantChange(field) {
-        const { referenceEntity, entityIdKey, itemKey, valueKey, removedKeys } = field;
-        const added = new Map(field.added);
+    async _handleInheritedVariantChange(field, change) {
+        const { referenceEntity, entityIdKey, itemKey, valueKey } = field;
+        const { parentId, removedKeys } = change;
+        const added = new Map(change.added);
 
         this.groupedPayload.delete[referenceEntity] = {};
         this.groupedPayload.upsert[referenceEntity] = {};
@@ -306,16 +291,21 @@ class BulkEditBaseHandler {
             return;
         }
 
-        const rows = await field.fetchRows();
-        const inherited = new Map(rows.inherited);
-        const ownRowsByEntity = {};
-        rows.ownRows.forEach((row) => {
-            (ownRowsByEntity[row[entityIdKey]] ??= new Map()).set(row[itemKey], row);
+        // The parent's rows are read when saving, so a change to the parent after the page loaded is kept.
+        const rows = await field.fetchRows([...this.entityIds, parentId]);
+        const rowsByEntity = {};
+        rows.forEach((row) => {
+            (rowsByEntity[row[entityIdKey]] ??= new Map()).set(row[itemKey], row);
         });
 
+        const toItems = (entityRows) => {
+            return new Map([...entityRows].map(([key, row]) => [key, valueKey ? row[valueKey] : undefined]));
+        };
+        const inherited = toItems(rowsByEntity[parentId] ?? new Map());
+
         this.entityIds.forEach((entityId) => {
-            const ownRows = ownRowsByEntity[entityId] ?? new Map();
-            const own = new Map([...ownRows].map(([key, row]) => [key, valueKey ? row[valueKey] : undefined]));
+            const ownRows = rowsByEntity[entityId] ?? new Map();
+            const own = toItems(ownRows);
 
             const final = new Map([...(own.size > 0 ? own : inherited)].filter(([key]) => !removedKeys.includes(key)));
             added.forEach((value, key) => final.set(key, value));
@@ -353,33 +343,21 @@ class BulkEditBaseHandler {
 
     /**
      * @private
-     *
-     * Fetch every own OneToMany association row for the edited entities, grouped by the
-     * local entity id (e.g. all `product_visibility` rows per variant), regardless of
-     * the change value.
      */
-    async _fetchOwnAssociations(fieldDefinition, page = 1, mappedAssociations = {}) {
+    async _fetchOneToManyRows(fieldDefinition, entityIds, page = 1, rows = []) {
         const { entity, referenceField } = fieldDefinition;
 
         const criteria = new Criteria(page, 500);
-        criteria.addFilter(Criteria.equalsAny(referenceField, this.entityIds));
+        criteria.addFilter(Criteria.equalsAny(referenceField, entityIds));
 
-        const referenceRepository = this.repositoryFactory.create(entity);
-        const ownAssociations = await referenceRepository.search(criteria);
+        const associations = await this.repositoryFactory.create(entity).search(criteria);
+        rows.push(...associations);
 
-        ownAssociations.forEach((association) => {
-            const entityId = association[referenceField];
-
-            (mappedAssociations[entityId] ??= []).push(association);
-        });
-
-        const mappedLength = Object.keys(mappedAssociations).reduce((acc, key) => acc + mappedAssociations[key].length, 0);
-
-        if (ownAssociations.total > mappedLength) {
-            return this._fetchOwnAssociations(fieldDefinition, page + 1, mappedAssociations);
+        if (associations.length > 0 && associations.total > rows.length) {
+            return this._fetchOneToManyRows(fieldDefinition, entityIds, page + 1, rows);
         }
 
-        return mappedAssociations;
+        return rows;
     }
 
     /**

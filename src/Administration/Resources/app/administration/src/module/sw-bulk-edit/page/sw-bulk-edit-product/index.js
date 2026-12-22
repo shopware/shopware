@@ -9,11 +9,12 @@ const { chunk } = Shopware.Utils.array;
 const { cloneDeep } = Shopware.Utils.object;
 const { convert } = Shopware.Utils.unitConversion;
 
-const inheritedManyToManyFields = [
-    'properties',
-    'categories',
-    'tags',
-];
+const inheritedVariantKeyFields = {
+    visibilities: 'salesChannelId',
+    properties: 'id',
+    categories: 'id',
+    tags: 'id',
+};
 
 /**
  * @sw-package inventory
@@ -1392,67 +1393,47 @@ export default {
          * @private
          */
         transformVariantInheritedChange(change) {
-            if (change.field === 'visibilities') {
-                this.transformVariantVisibilityChange(change);
+            // @deprecated tag:v6.8.0 - Will be removed, until then overrides of the old method keep running
+            if (change.field === 'visibilities' && !Shopware.Feature.isActive('V6_8_0_0')) {
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    this.transformVariantVisibilityChange(change);
+                });
 
                 return;
             }
 
-            if (inheritedManyToManyFields.includes(change.field)) {
-                this.transformVariantManyToManyChange(change);
-            }
+            this.flagVariantInheritedChange(change);
         },
 
         /**
          * @private
          */
-        transformVariantManyToManyChange(change) {
-            // When the field is left inherited the value is null and there is nothing to do.
-            const selectedIds = Array.isArray(change.value) ? change.value.map((item) => item?.id).filter(Boolean) : [];
+        flagVariantInheritedChange(change) {
+            const keyField = inheritedVariantKeyFields[change.field];
+            if (!keyField) {
+                return;
+            }
 
-            change.addedIds = change.type === 'add' ? selectedIds : [];
-            change.removedIds = change.type === 'remove' ? selectedIds : [];
+            // When the field is left inherited the value is null and there is nothing to do.
+            const selected = (Array.isArray(change.value) ? change.value : []).filter((item) => item?.[keyField]);
+
+            // Only a sales channel carries a value, its visibility; the other items are just their key.
+            change.added = change.type === 'add' ? selected.map((item) => [item[keyField], item.visibility]) : [];
+            change.removedKeys = change.type === 'remove' ? selected.map((item) => item[keyField]) : [];
             change.parentId = this.$route.params.parentId;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement.
+         * The page prepares variant sales channel changes itself when saving.
+         */
         transformVariantVisibilityChange(change) {
-            // Always flag the change so the bulk-edit handler routes it through the
-            // per-variant path and never falls back to the generic ADD/REMOVE flow
-            // (which ignores the inherited set the variant does not own).
-            change.removedSalesChannelIds = [];
-            change.addedVisibilities = [];
-            change.inheritedVisibilities = [];
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-bulk-edit-product.transformVariantVisibilityChange() is deprecated and will be removed.',
+            );
 
-            // The selector holds the sales channels to add or to remove (depending on the
-            // change type). When the field is left inherited the value is null and there
-            // is nothing to do.
-            const selectedVisibilities = Array.isArray(change.value) ? change.value : [];
-
-            if (change.type === 'remove') {
-                change.removedSalesChannelIds = selectedVisibilities
-                    .map((visibility) => visibility?.salesChannelId)
-                    .filter(Boolean);
-            } else {
-                change.addedVisibilities = selectedVisibilities
-                    .filter((visibility) => visibility?.salesChannelId)
-                    .map((visibility) => ({
-                        salesChannelId: visibility.salesChannelId,
-                        visibility: visibility.visibility,
-                    }));
-            }
-
-            // The parent's inherited set is the fallback base for variants that do not
-            // override visibilities; the handler needs the `visibility` value to recreate
-            // the rows when materializing the effective set.
-            if (this.parentProductFrozen) {
-                const parentProduct = JSON.parse(this.parentProductFrozen);
-                const parentVisibilities = Array.isArray(parentProduct?.visibilities) ? parentProduct.visibilities : [];
-
-                change.inheritedVisibilities = parentVisibilities.map((visibility) => ({
-                    salesChannelId: visibility.salesChannelId,
-                    visibility: visibility.visibility,
-                }));
-            }
+            this.flagVariantInheritedChange(change);
         },
 
         processListPrice() {

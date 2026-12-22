@@ -199,6 +199,8 @@ To learn what kind of possibilities the PHP implementation of your component off
 * The root class uses the `sw-` prefix to be independent of existing/old components.
 * Child elements must "follow" the root class naming.
 * The BEM naming pattern is used.
+* The root class must not be a BEM child class of another component.
+  See [Nested components](#nested-components).
 
 ✅ Do:
 ```html
@@ -534,9 +536,69 @@ components/Product
 </twig:Sw:Product:Card>
 ```
 
+#### Class naming of nested components
+
+* Every component has its own root class and its own child classes.
+  This also applies when the component is only used inside one parent.
+* The root class must not be a BEM child class of the parent.
+  A component does not know where it is used.
+* Every component has its own SCSS file.
+  The file styles only the classes of that component.
+* If the parent has to style or position a nested component, the parent sets its own BEM child class on the component tag.
+
+✅ Do:
+
+```twig
+{# Reviews.html.twig: the parent sets its own child class on the tag. #}
+<section class="sw-product-reviews">
+    <twig:Sw:Product:ReviewItem class="sw-product-reviews__item" :review="review" />
+</section>
+
+{# ReviewItem.html.twig: own root class, own child classes. #}
+{% set attributeDefaults = {
+    class: 'sw-product-review-item',
+} %}
+
+<article {{ attributes.defaults(attributeDefaults) }}>
+    <h3 class="sw-product-review-item__title">{{ review.title }}</h3>
+</article>
+```
+
+The rendered root element has both classes: `class="sw-product-review-item sw-product-reviews__item"`.
+
+```scss
+// Reviews.scss: the parent styles the placement of the item.
+.sw-product-reviews__item {
+    margin-bottom: var(--spacer-md);
+}
+
+// ReviewItem.scss: the component styles itself.
+.sw-product-review-item__title {
+    margin-bottom: var(--spacer-xs);
+}
+```
+
+❌ Don't:
+
+```twig
+{# ReviewItem.html.twig: the root class is a child class of the parent. #}
+<article class="sw-product-reviews__item">
+    <h3 class="sw-product-reviews__item-title">{{ review.title }}</h3>
+</article>
+```
+
+```scss
+// Reviews.scss: the parent file styles the inner elements of another component.
+.sw-product-reviews__item-title {
+    margin-bottom: var(--spacer-xs);
+}
+```
+
 ### CSS
 
 * The CSS of a component lives in the same directory as the component template.
+* Every component has its own SCSS file, which styles only the classes of that component.
+  See [Class naming of nested components](#class-naming-of-nested-components).
 * It is recommended to use native CSS features over SCSS. This uses more web standards over proprietary SCSS library features and allows more runtime customization in plain CSS.
 * It is recommended that components bring their own CSS custom properties (CSS variables) to allow easy customization without overwriting properties on selectors directly.
 * Custom properties must bring an `sw-` prefix to avoid conflicts with Bootstrap `bs-` variables.

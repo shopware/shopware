@@ -364,8 +364,45 @@ The CSS custom poperty must also follow the `--sw-{component-name}-{thing}` nami
 <div {{ attributes.defaults(attributeDefaults) }}>
 ```
 
+### Child components
+
+Every component has its own root class, its own child classes and its own SCSS file.
+This also applies when the component is only used inside one parent.
+
+```twig
+{# ❌ wrong: ReviewItem.html.twig uses a child class of the parent as root class #}
+<article class="sw-product-reviews__item">
+    <h3 class="sw-product-reviews__item-title">
+
+{# ✅ correct: ReviewItem.html.twig has its own root class and its own children #}
+{% set attributeDefaults = {
+    class: 'sw-product-review-item',
+} %}
+
+<article {{ attributes.defaults(attributeDefaults) }}>
+    <h3 class="sw-product-review-item__title">
+
+{# ✅ correct: Reviews.html.twig sets its own child class on the tag, when it has to style or position the child #}
+<twig:Sw:Product:ReviewItem class="sw-product-reviews__item" :review="review" />
+```
+
+```scss
+// Reviews.scss: only `.sw-product-reviews` and `.sw-product-reviews__*`
+.sw-product-reviews__item {
+    margin-bottom: var(--spacer-md);
+}
+
+// ReviewItem.scss: only `.sw-product-review-item` and `.sw-product-review-item__*`
+.sw-product-review-item__title {
+    margin-bottom: var(--spacer-xs);
+}
+```
+
 **Rules:**
 - Root class: `sw-{component-name}`, children: `sw-{component-name}__{element}`
+- The root class is never a BEM child class of another component: `sw-product-review-item`, not `sw-product-reviews__item`.
+- One SCSS file per component. It styles only the classes of that component, never the inner elements of a child component.
+- When a parent has to style or position a child component, it sets its own BEM child class on the tag: `<twig:Sw:Product:ReviewItem class="sw-product-reviews__item" />`.
 - Prefer CSS custom properties over SCSS variables for runtime-customisable values
 - No deep selector nesting — flat BEM selectors
 - Override Bootstrap via `--bs-*` variables, not by targeting Bootstrap selectors directly
@@ -502,7 +539,7 @@ When converting a `storefront/component/*.html.twig` or JS plugin:
 2. Convert Twig `{% block %}` tree into `{% props %}` + focused blocks on logical sections
 3. Add `attributes.defaults(attributeDefaults)` on root, move hardcoded classes into `attributeDefaults` and use CVA for prop-dependent classes
 4. Replace `data-plugin="true"` with `data-component="Namespace:ComponentName"`
-5. Move SCSS from `app/storefront/src/scss/` to component directory; flatten nesting to BEM
+5. Move SCSS from `app/storefront/src/scss/` to component directory; flatten nesting to BEM; one SCSS file per component
 6. Convert JS plugin class (`PluginBaseClass`) to `ShopwareComponent` subclass (`init`/`destroy`)
 7. Register `@Components` in the theme's `theme.json` style and script arrays
 
@@ -518,5 +555,7 @@ When converting a `storefront/component/*.html.twig` or JS plugin:
 - [ ] Slots use verbose `<twig:Slot name="..."></twig:Slot>` syntax
 - [ ] JS: `destroy()` removes all event listeners; no imports
 - [ ] SCSS: flat BEM, `sw-` CSS custom props, Bootstrap vars used for overrides, all `$variables` looked up in `var/theme-variables.scss` or `src/Storefront/Resources/app/storefront/src/scss/skin/shopware/abstract/variables/` before use
+- [ ] Own root class, never a BEM child class of a parent; own SCSS file that styles only the component's own classes
+- [ ] Parent styles a child component only through its own BEM child class set on the `<twig:…>` tag
 - [ ] Used Bootstrap components over custom implementation
 - [ ] Ensures Accessibility rules are met

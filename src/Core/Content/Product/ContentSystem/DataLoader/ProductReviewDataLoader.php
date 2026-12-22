@@ -69,6 +69,14 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
             return ContentDataLoaderResult::notFound();
         }
 
+        // The review filters send several ratings in one value, like the options of a listing filter: "5|2".
+        // The review loader only reads a list of ratings, so it gets a copy of the request that carries one.
+        $points = $request->query->all()['points'] ?? null;
+        if (\is_string($points)) {
+            $request = clone $request;
+            $request->query->set('points', array_values(array_filter(explode('|', $points))));
+        }
+
         // Any ShopwareHttpException (e.g. reviews switched off for the sales channel) degrades the element to
         // notFound(); anything else propagates, matching the degradation boundary in
         // Framework/ContentSystem/Hydration/DataLoader/README.md.

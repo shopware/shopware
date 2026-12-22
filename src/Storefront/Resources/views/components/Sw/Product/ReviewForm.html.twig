@@ -19,7 +19,7 @@
 
 {% set addLabel = 'detail.reviewTeaserButton'|trans|striptags %}
 {% set editLabel = 'detail.reviewExistsTeaserButton'|trans|striptags %}
-{% set triggerLabel = customerReview ? editLabel : addLabel %}
+{% set triggerLabel = isLoggedIn and customerReview ? editLabel : addLabel %}
 
 {% set attributeDefaults = {
     class: 'sw-product-review-form',
@@ -45,50 +45,7 @@
             {% endif %}
         {% endblock %}
 
-        {% if reviews and not isLoggedIn %}
-            {% block login %}
-                <twig:Sw:Button
-                    variant="primary"
-                    :outline="true"
-                    class="sw-product-review-form__trigger"
-                    data-bs-toggle="modal"
-                    data-bs-target="#{{ modalId }}"
-                >
-                    {{ addLabel }}
-                </twig:Sw:Button>
-
-                <twig:Sw:Content:Modal
-                    :id="modalId"
-                    :title="addLabel"
-                    size="default"
-                    :verticallyCentered="true"
-                    class="sw-product-review-form__modal sw-product-review-form__modal--login"
-                >
-                    <twig:block name="content">
-                        <p class="sw-product-review-form__login-text">
-                            {{ 'detail.reviewLoginRequiredText'|trans|sw_sanitize }}
-                        </p>
-                    </twig:block>
-
-                    <twig:block name="footer">
-                        <twig:Sw:Button
-                            variant="secondary"
-                            :outline="true"
-                            class="sw-product-review-form__cancel"
-                            data-bs-dismiss="modal"
-                        >
-                            {{ 'global.default.cancel'|trans|sw_sanitize }}
-                        </twig:Sw:Button>
-                        <a
-                            class="sw-product-review-form__login-link btn btn-primary"
-                            href="{{ path('frontend.account.login.page', loginParameters) }}"
-                        >
-                            {{ 'detail.reviewLoginRequiredButton'|trans|sw_sanitize }}
-                        </a>
-                    </twig:block>
-                </twig:Sw:Content:Modal>
-            {% endblock %}
-        {% elseif reviews %}
+        {% if reviews %}
             {% block trigger %}
                 <twig:Sw:Button
                     variant="primary"
@@ -101,95 +58,130 @@
                 </twig:Sw:Button>
             {% endblock %}
 
-            {% block modal %}
-                <twig:Sw:Content:Modal
-                    :id="modalId"
-                    :title="triggerLabel"
-                    size="lg"
-                    fullscreen="sm-down"
-                    :verticallyCentered="true"
-                    class="sw-product-review-form__modal"
-                >
-                    <twig:block name="content">
-                        <twig:Sw:Alert
-                            variant="danger"
-                            class="sw-product-review-form__error d-none"
-                            hidden
-                        >
-                            {{ 'detail.reviewFormErrorAlert'|trans|sw_sanitize }}
-                        </twig:Sw:Alert>
+            {% if not isLoggedIn %}
+                {% block login %}
+                    <twig:Sw:Content:Modal
+                        :id="modalId"
+                        :title="triggerLabel"
+                        size="default"
+                        :verticallyCentered="true"
+                        class="sw-product-review-form__modal sw-product-review-form__modal--login"
+                    >
+                        <twig:block name="content">
+                            <p class="sw-product-review-form__login-text">
+                                {{ 'detail.reviewLoginRequiredText'|trans|sw_sanitize }}
+                            </p>
+                        </twig:block>
 
-                        <twig:Sw:Form
-                            action="{{ path('frontend.form.product.review.send', { productId: reviews.productId }) }}"
-                            :ajax="true"
-                            id="{{ modalId }}-form"
-                            class="sw-product-review-form__form"
-                        >
-                            <twig:block name="content">
-                                {# Empty for a new review. The JS sets it after saving, so the next submit edits that review. #}
-                                <twig:Sw:Form:Input
-                                    type="hidden"
-                                    name="id"
-                                    :value="customerReview ? customerReview.id : null"
-                                />
+                        <twig:block name="footer">
+                            <twig:Sw:Button
+                                variant="secondary"
+                                :outline="true"
+                                class="sw-product-review-form__cancel"
+                                data-bs-dismiss="modal"
+                            >
+                                {{ 'global.default.cancel'|trans|sw_sanitize }}
+                            </twig:Sw:Button>
+                            <a
+                                class="sw-product-review-form__login-link btn btn-primary"
+                                href="{{ path('frontend.account.login.page', loginParameters) }}"
+                            >
+                                {{ 'detail.reviewLoginRequiredButton'|trans|sw_sanitize }}
+                            </a>
+                        </twig:block>
+                    </twig:Sw:Content:Modal>
+                {% endblock %}
+            {% else %}
+                {% block modal %}
+                    <twig:Sw:Content:Modal
+                        :id="modalId"
+                        :title="triggerLabel"
+                        size="lg"
+                        fullscreen="sm-down"
+                        :verticallyCentered="true"
+                        class="sw-product-review-form__modal"
+                    >
+                        <twig:block name="content">
+                            <twig:Sw:Alert
+                                variant="danger"
+                                class="sw-product-review-form__error d-none"
+                                hidden
+                            >
+                                {{ 'detail.reviewFormErrorAlert'|trans|sw_sanitize }}
+                            </twig:Sw:Alert>
 
-                                <twig:Sw:Form:StarRating
-                                    name="points"
-                                    :label="'detail.reviewFormRatingLabel'|trans"
-                                    :maxPoints="maxPoints"
-                                    :value="currentPoints"
-                                    validationRules="required"
-                                    violationPath="/points"
-                                />
+                            <twig:Sw:Form
+                                action="{{ path('frontend.form.product.review.send', { productId: reviews.productId }) }}"
+                                :ajax="true"
+                                id="{{ modalId }}-form"
+                                class="sw-product-review-form__form"
+                            >
+                                <twig:block name="content">
+                                    {# Empty for a new review. The JS sets it after saving, so the next submit edits that review. #}
+                                    <twig:Sw:Form:Input
+                                        type="hidden"
+                                        name="id"
+                                        :value="customerReview ? customerReview.id : null"
+                                    />
 
-                                <twig:Sw:Form:Input
-                                    name="title"
-                                    :label="'detail.reviewFormTitleLabel'|trans"
-                                    :value="customerReview ? customerReview.title : null"
-                                    :description="'detail.reviewTitleMinLengthHint'|trans"
-                                    validationRules="required,minLength"
-                                    violationPath="/title"
-                                    minlength="5"
-                                    maxlength="255"
-                                />
+                                    <twig:Sw:Form:StarRating
+                                        name="points"
+                                        :label="'detail.reviewFormRatingLabel'|trans"
+                                        :maxPoints="maxPoints"
+                                        :value="currentPoints"
+                                        validationRules="required"
+                                        violationPath="/points"
+                                    />
 
-                                <twig:Sw:Form:Textarea
-                                    name="content"
-                                    :label="'detail.reviewFormContentLabel'|trans"
-                                    :value="customerReview ? customerReview.content : null"
-                                    :description="'detail.reviewTextMinLengthHint'|trans"
-                                    validationRules="required,minLength"
-                                    violationPath="/content"
-                                    minlength="40"
-                                />
+                                    <twig:Sw:Form:Input
+                                        name="title"
+                                        :label="'detail.reviewFormTitleLabel'|trans"
+                                        :value="customerReview ? customerReview.title : null"
+                                        :description="'detail.reviewTitleMinLengthHint'|trans"
+                                        validationRules="required,minLength"
+                                        violationPath="/title"
+                                        minlength="5"
+                                        maxlength="255"
+                                    />
 
-                                <p class="sw-product-review-form__required">
-                                    {{ 'global.default.noteRequiredFields'|trans|sw_sanitize }}
-                                </p>
-                            </twig:block>
-                        </twig:Sw:Form>
-                    </twig:block>
+                                    <twig:Sw:Form:Textarea
+                                        name="content"
+                                        :label="'detail.reviewFormContentLabel'|trans"
+                                        :value="customerReview ? customerReview.content : null"
+                                        :description="'detail.reviewTextMinLengthHint'|trans"
+                                        validationRules="required,minLength"
+                                        violationPath="/content"
+                                        minlength="40"
+                                    />
 
-                    <twig:block name="footer">
-                        <twig:Sw:Button
-                            variant="secondary"
-                            :outline="true"
-                            class="sw-product-review-form__cancel"
-                            data-bs-dismiss="modal"
-                        >
-                            {{ 'global.default.cancel'|trans|sw_sanitize }}
-                        </twig:Sw:Button>
-                        <twig:Sw:Button
-                            type="submit"
-                            variant="primary"
-                            class="sw-product-review-form__submit"
-                            form="{{ modalId }}-form"
-                        >
-                            {{ 'detail.reviewFormSubmitText'|trans|sw_sanitize }}
-                        </twig:Sw:Button>
-                    </twig:block>
-                </twig:Sw:Content:Modal>
-            {% endblock %}
+                                    <p class="sw-product-review-form__required">
+                                        {{ 'global.default.noteRequiredFields'|trans|sw_sanitize }}
+                                    </p>
+                                </twig:block>
+                            </twig:Sw:Form>
+                        </twig:block>
+
+                        <twig:block name="footer">
+                            <twig:Sw:Button
+                                variant="secondary"
+                                :outline="true"
+                                class="sw-product-review-form__cancel"
+                                data-bs-dismiss="modal"
+                            >
+                                {{ 'global.default.cancel'|trans|sw_sanitize }}
+                            </twig:Sw:Button>
+                            <twig:Sw:Button
+                                type="submit"
+                                variant="primary"
+                                class="sw-product-review-form__submit"
+                                form="{{ modalId }}-form"
+                            >
+                                {{ 'detail.reviewFormSubmitText'|trans|sw_sanitize }}
+                            </twig:Sw:Button>
+                        </twig:block>
+                    </twig:Sw:Content:Modal>
+                {% endblock %}
+            {% endif %}
         {% endif %}
     {% endblock %}
 </section>

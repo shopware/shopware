@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Core\Content\Product\SalesChannel\Review;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductReview\ProductReviewCollection;
@@ -21,7 +20,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -223,46 +221,6 @@ class ProductReviewLoaderTest extends TestCase
         static::assertInstanceOf(ProductReviewEntity::class, $result->getEntities()->first());
         static::assertSame($result->getEntities()->first()->getId(), $reviewId);
         static::assertCount(1, $result->getEntities());
-    }
-
-    /**
-     * @param string|list<string> $points
-     */
-    #[DataProvider('providePointsOfTheSameRatings')]
-    public function testItFiltersTheReviewsByEachRequestedRating(string|array $points): void
-    {
-        $request = new Request(['points' => $points]);
-        $salesChannelContext = $this->getSalesChannelContext(false);
-        $reviewResult = $this->getDefaultResult(new ProductReviewCollection(), $request, $salesChannelContext);
-
-        $loadedCriteria = null;
-        $productReviewRoute = static::createStub(ProductReviewRoute::class);
-        $productReviewRoute
-            ->method('load')
-            ->willReturnCallback(static function (string $productId, Request $request, SalesChannelContext $context, Criteria $criteria) use (&$loadedCriteria, $reviewResult): ProductReviewRouteResponse {
-                $loadedCriteria = $criteria;
-
-                return new ProductReviewRouteResponse($reviewResult);
-            });
-
-        $this->getProductReviewLoader($productReviewRoute)->load($request, $salesChannelContext, Uuid::randomHex());
-
-        static::assertInstanceOf(Criteria::class, $loadedCriteria);
-        static::assertEquals([
-            new MultiFilter(MultiFilter::CONNECTION_OR, [
-                new RangeFilter('points', ['gte' => 4.5, 'lt' => 5.5]),
-                new RangeFilter('points', ['gte' => 1.5, 'lt' => 2.5]),
-            ]),
-        ], $loadedCriteria->getPostFilters());
-    }
-
-    /**
-     * @return iterable<string, array{string|list<string>}>
-     */
-    public static function providePointsOfTheSameRatings(): iterable
-    {
-        yield 'ratings in one value, separated like the options of a listing filter' => ['5|2'];
-        yield 'ratings as a list, as the legacy review widget sends them' => [['5', '2']];
     }
 
     private function getReviewEntity(string $reviewId): ProductReviewEntity

@@ -157,11 +157,6 @@ class ProductReviewLoader extends AbstractProductReviewLoader
         $reviewFilters = [];
         $points = RequestParamHelper::get($request, self::PARAMETER_NAME_POINTS, []);
 
-        // Several ratings in one value, separated like the options of a listing filter: "5|2".
-        if (\is_string($points)) {
-            $points = array_filter(explode('|', $points));
-        }
-
         if (\is_array($points) && $points !== []) {
             $pointFilter = [];
             foreach ($points as $point) {

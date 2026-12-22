@@ -172,6 +172,59 @@ class ProductReviewDataLoaderTest extends TestCase
         static::assertSame($productId, $capturedProductId);
     }
 
+    #[TestDox('hands several ratings sent in one value to the review loader as a list, on a copy of the request')]
+    public function testLoadPassesRatingsOfOneValueToTheReviewLoaderAsAList(): void
+    {
+        $request = new Request(['points' => '5|2', 'sort' => 'points']);
+
+        $capturedRequest = null;
+        $this->productReviewLoader
+            ->method('load')
+            ->willReturnCallback(function (Request $request) use (&$capturedRequest): ProductReviewResult {
+                $capturedRequest = $request;
+
+                return static::createStub(ProductReviewResult::class);
+            });
+
+        $this->loader->load(
+            new LoaderInputs(['property' => Uuid::randomHex()]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            $request,
+        );
+
+        static::assertInstanceOf(Request::class, $capturedRequest);
+        static::assertSame(['5', '2'], $capturedRequest->query->all()['points']);
+        static::assertSame('points', $capturedRequest->query->get('sort'));
+
+        // The filters element reads the value as it was sent, so the request of the page keeps it.
+        static::assertSame('5|2', $request->query->get('points'));
+    }
+
+    #[TestDox('passes the request on untouched when the ratings already come as a list')]
+    public function testLoadKeepsTheRequestWhenTheRatingsAreAList(): void
+    {
+        $request = new Request(['points' => ['5', '2']]);
+
+        $capturedRequest = null;
+        $this->productReviewLoader
+            ->method('load')
+            ->willReturnCallback(function (Request $request) use (&$capturedRequest): ProductReviewResult {
+                $capturedRequest = $request;
+
+                return static::createStub(ProductReviewResult::class);
+            });
+
+        $this->loader->load(
+            new LoaderInputs(['property' => Uuid::randomHex()]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            $request,
+        );
+
+        static::assertSame($request, $capturedRequest);
+    }
+
     #[TestDox('resolves an unset property to the declared productId default')]
     public function testUnsetPropertyResolvesToDeclaredProductIdDefault(): void
     {

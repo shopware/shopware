@@ -2,6 +2,10 @@
 
 Loads the reviews of a product as a paginated search result. Page and filters come from request parameters, not from config.
 
+The `points` parameter filters by rating.
+It takes several ratings in one value, separated like the options of a listing filter (`points=5|2`), or as a list (`points[]=5&points[]=2`).
+The loader turns the single value into a list before it calls the review loader of the core, which reads a list only.
+
 ```json
 {
   "id": "product-reviews",

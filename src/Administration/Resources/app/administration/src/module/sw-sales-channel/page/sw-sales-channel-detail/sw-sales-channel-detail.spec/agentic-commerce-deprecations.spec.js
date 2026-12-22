@@ -3,6 +3,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { markRaw } from 'vue';
 import SystemConfigApiService from 'src/core/service/api/system-config.api.service';
 import { deprecations } from 'test/_helper_/deprecations';
 
@@ -10,10 +11,11 @@ const mockGetSystemConfig = jest.fn(() => Promise.resolve([]));
 
 /**
  * The real system config API service, so the deprecated `getConfig()` still runs its guard.
+ * `mockGetSystemConfig(domain, url)` answers each schema request.
  */
 function createSystemConfigApiService() {
     const httpClient = {
-        get: async (url, { params }) => ({ data: await mockGetSystemConfig(params.domain) }),
+        get: async (url, { params }) => ({ data: await mockGetSystemConfig(params.domain, url) }),
     };
 
     return Object.assign(new SystemConfigApiService(httpClient, { getToken: () => 'token' }), {
@@ -22,7 +24,27 @@ function createSystemConfigApiService() {
     });
 }
 
-async function createWrapper({ salesChannelResponse = {} } = {}) {
+/**
+ * Overrides `getConfig()` the way an extension would, delegating to the original.
+ */
+function overrideGetConfig(service) {
+    service.getConfig = function getConfig(domain) {
+        return SystemConfigApiService.prototype.getConfig.call(this, domain);
+    };
+
+    return service;
+}
+
+/**
+ * Stands in for the routed child view, which receives the export config as a prop.
+ */
+const childViewStub = {
+    name: 'sw-sales-channel-detail-child-view-stub',
+    props: ['agenticCommerceExportConfig'],
+    template: '<div></div>',
+};
+
+async function createWrapper({ salesChannelResponse = {}, systemConfigApiService = createSystemConfigApiService() } = {}) {
     return mount(await wrapTestComponent('sw-sales-channel-detail', { sync: true }), {
         global: {
             stubs: {
@@ -49,7 +71,10 @@ async function createWrapper({ salesChannelResponse = {} } = {}) {
                 'sw-button-process': true,
                 'sw-language-switch': true,
                 'sw-language-info': true,
-                'router-view': true,
+                'router-view': {
+                    template: '<slot :Component="childView" />',
+                    data: () => ({ childView: markRaw(childViewStub) }),
+                },
                 'sw-skeleton': true,
                 'mt-button': true,
             },
@@ -71,7 +96,7 @@ async function createWrapper({ salesChannelResponse = {} } = {}) {
                 exportTemplateService: {
                     getProductExportTemplateRegistry: () => ({}),
                 },
-                systemConfigApiService: createSystemConfigApiService(),
+                systemConfigApiService,
                 customFieldDataProviderService: {
                     getCustomFieldSets: () => Promise.resolve([]),
                 },
@@ -156,8 +181,16 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail/agentic-comme
             );
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
+         * @characterization
+         */
         it.deprecated('v6.8.0.0')('keeps reporting deprecations in the body of the export config load', async () => {
+            mockGetSystemConfig.mockImplementationOnce(() => {
+                Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'probe() is deprecated.');
+                return Promise.resolve([]);
+            });
+
             await createWrapper({
                 salesChannelResponse: {
                     typeId: Shopware.Defaults.agenticCommerceTypeId,
@@ -165,7 +198,58 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail/agentic-comme
             });
             await flushPromises();
 
-            expect(deprecations).toHaveTriggered('systemConfigApiService.getConfig() is deprecated');
+            expect(deprecations).toHaveTriggered('probe() is deprecated.');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('loads the export config through getSchema()', async () => {
+            mockGetSystemConfig.mockClear();
+
+            await createWrapper({
+                salesChannelResponse: {
+                    typeId: Shopware.Defaults.agenticCommerceTypeId,
+                },
+            });
+            await flushPromises();
+
+            expect(mockGetSystemConfig).toHaveBeenCalledWith('core.openAiProductExport', '_action/system-config/get-schema');
+            expect(mockGetSystemConfig).not.toHaveBeenCalledWith(expect.anything(), '_action/system-config/schema');
+            expect(deprecations).not.toHaveTriggered('systemConfigApiService.getConfig() is deprecated');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `systemConfigApiService.getConfig()`.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('loads the export config through an overridden getConfig()', async () => {
+            mockGetSystemConfig.mockClear();
+            mockGetSystemConfig.mockResolvedValueOnce([
+                {
+                    elements: [
+                        {
+                            name: 'core.openAiProductExport.returnPolicyUrl',
+                        },
+                    ],
+                },
+            ]);
+
+            const wrapper = await createWrapper({
+                salesChannelResponse: {
+                    typeId: Shopware.Defaults.agenticCommerceTypeId,
+                },
+                systemConfigApiService: overrideGetConfig(createSystemConfigApiService()),
+            });
+            await flushPromises();
+
+            expect(mockGetSystemConfig).toHaveBeenCalledWith('core.openAiProductExport', '_action/system-config/schema');
+            expect(mockGetSystemConfig).not.toHaveBeenCalledWith(expect.anything(), '_action/system-config/get-schema');
+            expect(deprecations).not.toHaveTriggered('systemConfigApiService.getConfig() is deprecated');
+            expect(wrapper.findComponent(childViewStub).props('agenticCommerceExportConfig')[0].elements).toEqual([
+                { name: 'core.openAiProductExport.returnPolicyUrl' },
+            ]);
         });
 
         it.activeFeatureFlags(['v6.8.0.0'])(

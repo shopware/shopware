@@ -1,5 +1,4 @@
 import type { PropType } from 'vue';
-import useNotification from 'src/app/composables/use-notification';
 import type { TestSession } from '../../service/test-session.api.service';
 import template from './sw-sales-channel-test-mode-modal.html.twig';
 import './sw-sales-channel-test-mode-modal.scss';
@@ -100,9 +99,6 @@ export default Shopware.Component.wrapComponentConfig({
                 this.session = await this.testSessionApiService.create(this.salesChannel.id);
             } catch {
                 this.hasSessionError = true;
-                useNotification().createNotificationError({
-                    message: this.$t('sw-sales-channel.detail.testMode.modal.notificationError'),
-                });
             } finally {
                 this.isLoading = false;
             }

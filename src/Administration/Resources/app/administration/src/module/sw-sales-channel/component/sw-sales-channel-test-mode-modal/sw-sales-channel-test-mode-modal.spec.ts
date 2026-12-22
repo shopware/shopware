@@ -267,15 +267,8 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
 
     /** @characterization */
     it('shows an error and no domains when the test session cannot be created', async () => {
-        const notificationSpy = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
         const { wrapper } = await createWrapper({ create: jest.fn().mockRejectedValue(new Error('Forbidden')) });
 
-        expect(notificationSpy).toHaveBeenCalledWith(
-            expect.objectContaining({
-                variant: 'error',
-                message: 'sw-sales-channel.detail.testMode.modal.notificationError',
-            }),
-        );
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__error').text()).toBe(
             'sw-sales-channel.detail.testMode.modal.errorCreateSession',
         );

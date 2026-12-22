@@ -454,7 +454,6 @@
                     "infoPayments": "Zahlungen sind echt, es sei denn, der Zahlungsanbieter unterstützt Testbestellungen.",
                     "validUntil": "Diese Links sind bis {date} gültig.",
                     "infoNoDomains": "Dieser Verkaufskanal hat keine gespeicherte Domain. Füge eine hinzu und speichere den Verkaufskanal, um eine Testsitzung zu starten.",
-                    "notificationError": "Die Testsitzung konnte nicht erstellt werden.",
                     "infoInactive": "Dieser Verkaufskanal ist inaktiv. Aktiviere und speichere ihn, um eine Testsitzung zu starten.",
                     "infoMaintenance": "Dieser Verkaufskanal ist im Wartungsmodus. Nur IP-Adressen auf seiner Allowlist können ihn öffnen.",
                     "errorCreateSession": "Die Testsitzung konnte nicht erstellt werden. Schließe dieses Fenster und versuche es erneut."

@@ -302,7 +302,6 @@ keys
   sw-sales-channel.detail.testMode.modal.infoMaintenance
   sw-sales-channel.detail.testMode.modal.infoNoDomains
   sw-sales-channel.detail.testMode.modal.infoPayments
-  sw-sales-channel.detail.testMode.modal.notificationError
   sw-sales-channel.detail.testMode.modal.title
   sw-sales-channel.detail.testMode.modal.validUntil  {date}
   sw-sales-channel.detail.textActiveDescription

@@ -454,7 +454,6 @@
                     "infoPayments": "Payments are real unless the payment provider supports test orders.",
                     "validUntil": "These links are valid until {date}.",
                     "infoNoDomains": "This sales channel has no saved domain. Add one and save the sales channel to start a test session.",
-                    "notificationError": "The test session could not be created.",
                     "infoInactive": "This sales channel is inactive. Activate and save it to start a test session.",
                     "infoMaintenance": "This sales channel is in maintenance mode. Only IP addresses on its allowlist can open it.",
                     "errorCreateSession": "The test session could not be created. Close this window and try again."

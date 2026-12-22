@@ -93,7 +93,7 @@ Run every command from the root of the checkout the skill was started from: `<ch
    - `<target>-jobs.md`, the jobs inventory: an index with one row per job name, then every job once with its description and the condition it runs under.
      A condition longer than 300 characters is not printed, the page points at the workflow file.
    - `<target>-actions.md`, the actions inventory: every composite action of the repository with the jobs that use it, with its decision diagram when it has one, and every action from outside with what it does, its version and its users, those of the organisation apart from the third parties.
-     An action from outside that is pinned to one commit, or a container image pinned to one digest, is not listed, it needs no decision.
+     One that is pinned to one commit, like a container image pinned to one digest, is still listed: only the sections "Not pinned to a commit" and "Used at several versions" leave it out, it needs no decision.
 
    The command prints what the notes miss and what they describe without a file.
    Go back to step 4 until `undescribedWorkflows`, `undescribedJobs` and `undescribedActions` are empty or every remaining entry is a deliberate "purpose not established", and remove the `unknownNotes`.
@@ -147,7 +147,7 @@ node .github/bin/js/ci-inventory.ts <checkout> compare <earlier target.json>
 Report what was added, removed and changed.
 Start from the earlier notes.
 Redo step 4 for those entries only, and leave the descriptions of unchanged entries alone.
-Re-read the jobs whose logic comes from an npm package when its version in `package-lock.json` changed.
+Re-read the jobs whose logic comes from an npm package when its version in `package-lock.json` changed: the jobs page names the package under "Packages" of each such job.
 Redo the `history` and the `findings` of step 5 in full: a workflow stalls without any file changing, and a finding may be resolved.
 Then render the pages again.
 
@@ -158,7 +158,6 @@ Then render the pages again.
 - The run history is from this run, not carried over from the last one.
 - The findings are written, each with what was found, why it matters and what to do, or the run says in so many words that it found none.
 - Each finding and each description rests on a file or a run you read in this run.
-
 
 ## Publishing
 

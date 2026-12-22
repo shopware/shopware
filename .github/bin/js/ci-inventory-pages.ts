@@ -375,6 +375,8 @@ export function renderMoments(inventory: Inventory, notes: Notes): string[] {
         ...renderEvent(notes, 'On a pull request', 'Pull request opened or updated', pullRequest),
         ...renderEvent(notes, 'In the merge queue', 'Pull request enters the merge queue', startedBy('merge_group')),
         ...renderEvent(notes, 'On a push', 'Push to a branch', startedBy('push')),
+        ...renderEvent(notes, 'On a release', 'Release published', startedBy('release')),
+        ...renderEvent(notes, 'After another workflow', 'Another workflow finished', startedBy('workflow_run')),
         ...renderDispatched(inventory, notes),
         ...renderCallTrees(
             inventory,
@@ -676,7 +678,7 @@ export function renderOverviewPage(inventory: Inventory, notes: Notes): string {
         '',
         'Sub-pages:',
         '',
-        '- Actions: every composite action of the repository with the jobs that use it, and the actions from outside that are not pinned to a commit or used at several versions.',
+        '- Actions: every composite action of the repository with the jobs that use it, and every action from outside with its version and its users.',
         '- Jobs: every job with what it does, after an index of all jobs.',
         '- Workflows: every workflow by group, with its purpose, triggers, last run and jobs.',
         '',
@@ -857,6 +859,7 @@ export function renderJobsPage(inventory: Inventory, notes: Notes): string {
                     ? ''
                     : `- Starts downstream: ${job.dispatches.map(({ repository, workflow }) => `\`${workflow}\` in \`${repository}\``).join(', ')}`,
                 job.scripts.length === 0 ? '' : `- Scripts: ${code(job.scripts)}`,
+                job.packages.length === 0 ? '' : `- Packages: ${code(job.packages)}`,
                 job.actions.length === 0 ? '' : `- Actions: ${code(job.actions.map(nameOf))}`,
             ].filter((fact) => fact !== '');
             if (facts.length > 0) {
@@ -1029,6 +1032,9 @@ export function renderActionsPage(inventory: Inventory, notes: Notes): string {
         }
         if (action.scripts.length > 0) {
             lines.push(`- Scripts: ${code(action.scripts)}`);
+        }
+        if (action.packages.length > 0) {
+            lines.push(`- Packages: ${code(action.packages)}`);
         }
         lines.push('');
         if (flow !== undefined) {

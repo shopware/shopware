@@ -11,6 +11,7 @@ Use `sharedJobs` only for a job id that means the same in every workflow.
 Give a job its own diagram under `flows` when it takes a decision itself: which label to set, which status to report, who to notify.
 Write it from the decision function of its script, one node per condition and one per outcome, and leave the API calls out.
 When the job only calls a function of an npm package, read the built package under `.github/bin/js/node_modules`: the decision is there, not in the workflow.
+The snapshot lists the package in `packages` of the job.
 A package update changes such a job without any workflow file changing, so re-read these jobs in every review.
 Write the lines of a Mermaid flowchart, read top to bottom, with a decision as `id{"question"}` and a `yes` or `no` on each edge leaving it.
 Add no colours, classes or layout hints: the script styles every diagram the same way.

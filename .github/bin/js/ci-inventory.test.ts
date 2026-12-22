@@ -96,6 +96,7 @@ test('parseWorkflow records the reusable workflow a job calls', () => {
         calls: './.github/workflows/php.yml',
         actions: [],
         scripts: [],
+        packages: [],
         dispatches: [],
     });
 });
@@ -112,6 +113,7 @@ test('parseWorkflow finds the actions and the scripts of a job, in run steps and
         calls: null,
         actions: ['actions/checkout@abc123', 'actions/github-script@def456'],
         scripts: ['.github/bin/js/report.ts', '.github/bin/notify.bash'],
+        packages: [],
         dispatches: [],
     });
 });
@@ -147,6 +149,7 @@ runs:
         description: 'Installs PHP and the dependencies.',
         actions: ['shopware/setup-shopware@main'],
         scripts: ['.github/bin/js/php-extensions.ts'],
+        packages: [],
     });
 });
 
@@ -436,4 +439,43 @@ test('a mode that misses an argument prints its usage and writes nothing', () =>
     assert.equal(pages.stderr.trim(), 'Usage: node ci-inventory.ts <checkout> pages <notes.json> <output directory>');
     assert.equal(compare.status, 1);
     assert.equal(compare.stderr.trim(), 'Usage: node ci-inventory.ts <checkout> compare <earlier inventory.json>');
+});
+
+test('parseWorkflow records the installed package a job imports its logic from, not as a script', () => {
+    const source = [
+        'on: issues',
+        'jobs:',
+        '  label:',
+        '    steps:',
+        '      - uses: actions/github-script@def456',
+        '        with:',
+        '          script: |',
+        "            const { markStaleIssues } = await import('${{ github.workspace }}/.github/bin/js/node_modules/@shopware-ag/gh-project-automation/dist/index.mjs');",
+        '      - run: node .github/bin/js/node_modules/tsx/dist/cli.mjs .github/bin/js/report.ts',
+        '',
+    ].join('\n');
+    const [label] = parseWorkflow('labeler.yml', source).jobs;
+
+    assert.deepEqual(label.packages, ['@shopware-ag/gh-project-automation', 'tsx']);
+    assert.deepEqual(label.scripts, ['.github/bin/js/report.ts']);
+});
+
+test('collectInventory refuses a path without workflows, and the script fails for it', () => {
+    const missing = fileURLToPath(new URL('./fixtures/ci-inventory/no-such-checkout', import.meta.url));
+    const script = fileURLToPath(new URL('./ci-inventory.ts', import.meta.url));
+    const json = spawnSync(process.execPath, [script, missing, 'json'], { encoding: 'utf8' });
+
+    assert.throws(() => collectInventory(missing), /No \.github\/workflows directory in ".*no-such-checkout"\./);
+    assert.notEqual(json.status, 0);
+    assert.equal(json.stdout, '');
+});
+
+test('compareInventories reports no change against a snapshot taken before the packages were recorded', () => {
+    const current = collectInventory(FIXTURE_CHECKOUT);
+    const earlier = JSON.parse(JSON.stringify(current)) as Inventory;
+    for (const entry of [...earlier.workflows.flatMap((workflow) => workflow.jobs), ...earlier.actions]) {
+        delete (entry as { packages?: string[] }).packages;
+    }
+
+    assert.deepEqual(compareInventories(earlier, current), { added: [], removed: [], changed: [] });
 });

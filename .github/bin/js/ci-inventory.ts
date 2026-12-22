@@ -45,6 +45,8 @@ export type JobEntry = {
     calls: string | null;
     actions: string[];
     scripts: string[];
+    /** The npm packages installed in `.github/bin/js` the job imports its logic from. */
+    packages: string[];
     /** The workflows of other repositories the job starts and waits for, the downstream pipelines. */
     dispatches: Dispatch[];
 };
@@ -73,6 +75,7 @@ export type ActionEntry = {
     description: string;
     actions: string[];
     scripts: string[];
+    packages: string[];
 };
 
 export type Inventory = {
@@ -87,6 +90,8 @@ export type InventoryChanges = { added: string[]; removed: string[]; changed: st
 type Mapping = Record<string, unknown>;
 
 const SCRIPT_REFERENCE = /\.github\/bin\/[\w./-]+\.(?:ts|mjs|js|sh|bash|php|py)/g;
+/** An import from a package installed in `.github/bin/js`: the job has no script of the repository to read. */
+const PACKAGE_REFERENCE = /\.github\/bin\/js\/node_modules\/((?:@[\w.-]+\/)?[\w.-]+)/g;
 
 const isMapping = (value: unknown): value is Mapping => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -108,10 +113,11 @@ const describeRunner = (runsOn: unknown): string => {
     return toList(runsOn).join(', ');
 };
 
-/** The actions and repository scripts a list of steps uses, whether in `run` or in an inline `github-script`. */
-const readSteps = (steps: unknown): { actions: string[]; scripts: string[] } => {
+/** The actions, repository scripts and installed packages a list of steps uses, whether in `run` or in an inline `github-script`. */
+const readSteps = (steps: unknown): { actions: string[]; scripts: string[]; packages: string[] } => {
     const actions: string[] = [];
     const scripts: string[] = [];
+    const packages: string[] = [];
 
     for (const step of Array.isArray(steps) ? steps.filter(isMapping) : []) {
         if (typeof step.uses === 'string') {
@@ -121,12 +127,13 @@ const readSteps = (steps: unknown): { actions: string[]; scripts: string[] } => 
         const inline = isMapping(step.with) ? step.with.script : undefined;
         for (const text of [step.run, inline]) {
             if (typeof text === 'string') {
-                scripts.push(...(text.match(SCRIPT_REFERENCE) ?? []));
+                scripts.push(...(text.match(SCRIPT_REFERENCE) ?? []).filter((path) => !path.includes('/node_modules/')));
+                packages.push(...[...text.matchAll(PACKAGE_REFERENCE)].map((match) => match[1]));
             }
         }
     }
 
-    return { actions: unique(actions), scripts: unique(scripts) };
+    return { actions: unique(actions), scripts: unique(scripts), packages: unique(packages) };
 };
 
 /** The action that starts a workflow in another repository and waits for its result. */
@@ -235,12 +242,15 @@ export function collectInventory(checkout: string): Inventory {
     const workflowDirectory = join(checkout, '.github/workflows');
     const actionDirectory = join(checkout, '.github/actions');
 
-    const workflowSources = existsSync(workflowDirectory)
-        ? readdirSync(workflowDirectory)
-              .filter((file) => /\.ya?ml$/.test(file))
-              .sort()
-              .map((file) => ({ file, source: readFileSync(join(workflowDirectory, file), 'utf8') }))
-        : [];
+    // A wrong path must not pass for a repository without a pipeline: a comparison would report every workflow as removed.
+    if (!existsSync(workflowDirectory)) {
+        throw new Error(`No .github/workflows directory in "${checkout}".`);
+    }
+
+    const workflowSources = readdirSync(workflowDirectory)
+        .filter((file) => /\.ya?ml$/.test(file))
+        .sort()
+        .map((file) => ({ file, source: readFileSync(join(workflowDirectory, file), 'utf8') }));
     const actionSources = existsSync(actionDirectory)
         ? readdirSync(actionDirectory)
               .sort()
@@ -266,17 +276,20 @@ export function collectInventory(checkout: string): Inventory {
 
 /** What differs between two inventories, as `file` for workflows and actions and `file#job` for jobs. */
 export function compareInventories(before: Inventory, after: Inventory): InventoryChanges {
+    // A snapshot taken before the packages were recorded has none: that alone is no change.
+    const comparable = <T extends { packages?: string[] }>({ packages = [], ...entry }: T): string =>
+        JSON.stringify({ ...entry, packages });
     const flatten = (inventory: Inventory): Map<string, string> => {
         const entries = new Map<string, string>();
 
         for (const { jobs, ...workflow } of inventory.workflows) {
             entries.set(workflow.file, JSON.stringify(workflow));
             for (const job of jobs) {
-                entries.set(`${workflow.file}#${job.id}`, JSON.stringify(job));
+                entries.set(`${workflow.file}#${job.id}`, comparable(job));
             }
         }
         for (const action of inventory.actions) {
-            entries.set(action.path, JSON.stringify(action));
+            entries.set(action.path, comparable(action));
         }
 
         return entries;

@@ -1026,3 +1026,40 @@ test('renderOverviewPage says so when the branch has no required check', () => {
     assert.ok(!page.includes('"required" names'));
     assert.ok(page.includes('"on label" marks a workflow'));
 });
+
+test('renderMoments draws the workflows a release or another workflow starts', () => {
+    const started: Inventory = {
+        workflows: [
+            parseWorkflow('publish.yml', 'on:\n  release:\n    types: [published]\njobs:\n  publish:\n    steps: []\n'),
+            parseWorkflow('report.yml', 'on:\n  workflow_run:\n    workflows: [Nightly]\njobs:\n  report:\n    steps: []\n'),
+        ],
+        actions: [],
+    };
+    const lines = renderMoments(started, notes());
+
+    assert.ok(lines.includes('### On a release'));
+    assert.ok(lines.includes('### After another workflow'));
+    assert.ok(lines.some((line) => line.includes('["publish')));
+    assert.ok(lines.some((line) => line.includes('["report')));
+});
+
+test('renderJobsPage and renderActionsPage name the installed packages a job or an action imports', () => {
+    const script = "await import('.github/bin/js/node_modules/@shopware-ag/gh-project-automation/dist/index.mjs')";
+    const withPackages: Inventory = {
+        workflows: [
+            parseWorkflow(
+                'labeler.yml',
+                `on: issues\njobs:\n  label:\n    steps:\n      - uses: actions/github-script@def456\n        with:\n          script: ${script}\n`,
+            ),
+        ],
+        actions: [
+            parseCompositeAction(
+                '.github/actions/label',
+                `name: Label\nruns:\n  using: composite\n  steps:\n    - uses: actions/github-script@def456\n      with:\n        script: ${script}\n`,
+            ),
+        ],
+    };
+
+    assert.ok(renderJobsPage(withPackages, notes()).includes('- Packages: `@shopware-ag/gh-project-automation`'));
+    assert.ok(renderActionsPage(withPackages, notes()).includes('- Packages: `@shopware-ag/gh-project-automation`'));
+});

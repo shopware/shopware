@@ -1,6 +1,5 @@
 # Which branches are mapped
 
-
 The inventory covers 3 majors at most: the major in flight and the 2 latest released ones.
 Read them from the feature registry of trunk, `src/Core/Framework/Resources/config/packages/feature.yaml`:
 a flag named `v6.<n>.0.0` with `default: false` is the major in flight, the ones with `default: true` are released.
@@ -8,6 +7,9 @@ a flag named `v6.<n>.0.0` with `default: false` is the major in flight, the ones
 - The major in flight is `trunk`.
 - A released major in the window is its maintenance branch `6.<n>.x` when that branch exists.
   The latest released major has none while its minors are still released from trunk, it is then covered by `trunk`.
+- A patch branch `6.<n>.<m>.x` is not mapped, whatever its major.
+  It only carries the patch releases of one minor, and its workflow files are a copy from the time it was cut.
+  The workflows that start on a push to it, such as the release gate, are mapped where they are maintained: on `trunk` or on the maintenance branch.
 - A major outside the window is not mapped, even when its branch still exists.
 
 Say which major trunk is heading to in `headingTo` of the notes of trunk, the overview states it at the top.

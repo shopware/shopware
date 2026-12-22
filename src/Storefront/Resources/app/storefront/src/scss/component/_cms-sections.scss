@@ -21,6 +21,7 @@ General styling for cms sections
 
         &.media-mode--contain {
             object-fit: contain;
+            @include media-ai-origin-letterboxed;
         }
 
         &.media-mode--cover {

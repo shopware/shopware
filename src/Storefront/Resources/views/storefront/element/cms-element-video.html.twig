@@ -89,6 +89,12 @@
                                     {{ 'component.cms.video.notSupported'|trans }}
                                 </video>
                             {% endblock %}
+
+                            {% block element_video_ai_origin %}
+                                {% if showCover %}
+                                    {% sw_include '@Storefront/storefront/utilities/media-ai-origin.html.twig' with { media: element.data.media.extensions.videoCoverMedia } only %}
+                                {% endif %}
+                            {% endblock %}
                         </div>
                     {% endif %}
                 {% endblock %}

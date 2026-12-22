@@ -1,0 +1,17 @@
+{% block media_ai_origin_utility %}
+    {% if media.aiOrigin ?? null %}
+        {% set aiOriginLabel = ('general.aiOrigin.' ~ media.aiOrigin.value)|trans|striptags %}
+
+        <span class="media-ai-origin">
+            <span class="media-ai-origin-image"
+                {% if media.metaData.width ?? null and media.metaData.height ?? null %}
+                style="--media-ai-origin-width: {{ media.metaData.width }}; --media-ai-origin-height: {{ media.metaData.height }};"
+                {% endif %}>
+                <span class="media-ai-origin-badge badge" title="{{ aiOriginLabel }}">
+                    {% sw_icon 'sparkle' style { size: 'xs' } %}
+                    <span class="media-ai-origin-label">{{ aiOriginLabel }}</span>
+                </span>
+            </span>
+        </span>
+    {% endif %}
+{% endblock %}

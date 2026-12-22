@@ -112,6 +112,7 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
         .gallery-slider-image {
             margin: auto;
             object-fit: contain;
+            @include media-ai-origin-letterboxed;
         }
     }
 

@@ -1,0 +1,75 @@
+/*
+Media AI origin
+==================================================
+Badge over images that were generated or modified with generative AI.
+It covers the parent of the image and adapts to its width:
+the text from 180px and only the icon below, with the text as title.
+Below 100px the icon has a glow instead of the circle background.
+*/
+
+:where(:has(> .media-ai-origin)) {
+    position: relative;
+}
+
+.media-ai-origin {
+    position: absolute;
+    inset: 0;
+    container-type: size;
+    pointer-events: none;
+}
+
+// The area of the image, which is the whole parent unless the image is letterboxed
+.media-ai-origin-image {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    container-type: inline-size;
+}
+
+.media-ai-origin-badge {
+    --#{$prefix}badge-padding-x: #{$spacer-sm};
+    --#{$prefix}badge-font-weight: #{$font-weight-normal};
+    --#{$prefix}badge-color: #{$gray-800};
+    --#{$prefix}badge-border-radius: #{$spacer-xs};
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    background-color: rgba($gray-200, $tooltip-opacity);
+    pointer-events: auto;
+
+    &.badge {
+        margin: $spacer-xs;
+    }
+
+    .icon {
+        display: none;
+        color: $gray-800;
+
+        > svg {
+            top: 0;
+        }
+    }
+}
+
+@container (max-width: 179px) {
+    .media-ai-origin-badge {
+        background-color: transparent;
+        --#{$prefix}badge-padding-x: 0;
+        --#{$prefix}badge-padding-y: 0;
+        display: inline-flex;
+
+        &.badge {
+            line-height: 1;
+        }
+
+        .icon {
+            display: inline-flex;
+            filter: drop-shadow(0 0 2px $white) drop-shadow(0 0 2px $white)
+                drop-shadow(0 0 2px $white);
+        }
+    }
+
+    .media-ai-origin-label {
+        @include visually-hidden;
+    }
+}

@@ -52,4 +52,10 @@
             {% endblock %}
         </video>
     {% endblock %}
+
+    {% block video_utility_ai_origin %}
+        {% if videoCoverMedia and attributes.poster == videoCoverMedia|sw_encode_media_url %}
+            {% sw_include '@Storefront/storefront/utilities/media-ai-origin.html.twig' with { media: videoCoverMedia } only %}
+        {% endif %}
+    {% endblock %}
 {% endblock %}

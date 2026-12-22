@@ -1185,19 +1185,17 @@ class RecalculationServiceTest extends TestCase
 
         $versionId = $this->createVersionedOrder($orderId);
         $this->addPromotionItemToVersionedOrder($orderId, $versionId, 'GET5', $orderDateTime, $stateId);
+        $this->orderRepository->merge($versionId, $this->context);
 
-        static::getContainer()->get('promotion.repository')->delete([['id' => $promotionId]], $this->context);
+        // used promotions could still be deleted before 6.7.3.0
+        static::getContainer()->get(Connection::class)->delete('promotion', ['id' => Uuid::fromHexToBytes($promotionId)]);
 
+        $versionId = $this->createVersionedOrder($orderId);
         $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, 224.79);
+        $this->orderRepository->merge($versionId, $this->context);
 
-        $criteria = (new Criteria([$orderId]))->addAssociation('lineItems');
-        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
-        static::assertNotNull($order);
-
-        $promotionLineItem = $order->getLineItems()?->filterByType(PromotionProcessor::LINE_ITEM_TYPE)->first();
-        static::assertNotNull($promotionLineItem);
-        static::assertNull($promotionLineItem->getPromotionId());
-        static::assertSame(236.69, $order->getAmountTotal());
+        $order = $this->orderRepository->search(new Criteria([$orderId]), $this->context)->getEntities()->get($orderId);
+        static::assertSame(236.69, $order?->getAmountTotal());
     }
 
     public function testRecalculationOfPinnedPromotionWithProductAdded(): void

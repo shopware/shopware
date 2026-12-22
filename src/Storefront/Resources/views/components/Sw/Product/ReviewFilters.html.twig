@@ -14,6 +14,8 @@
 {# Points arrive as "5|2", or as a list from the legacy reviews. #}
 {% set requestPoints = app.request.get('points') %}
 {% set activePoints = requestPoints is iterable ? requestPoints : (requestPoints ? requestPoints|split('|') : []) %}
+{% set idSuffix = random() %}
+{% set languageId = 'sw-product-review-filters-language-' ~ idSuffix %}
 
 {% set attributeDefaults = {
     class: 'sw-product-review-filters',
@@ -39,7 +41,7 @@
                             <input
                                 type="checkbox"
                                 class="sw-product-review-filters__checkbox form-check-input js-reviews-language-toggle"
-                                id="sw-reviews-foreign"
+                                id="{{ languageId }}"
                                 name="language"
                                 value="filter-language"
                                 {% if app.request.get('language') %}checked="checked"{% endif %}
@@ -47,7 +49,7 @@
                             >
                             <label
                                 class="sw-product-review-filters__label form-check-label"
-                                for="sw-reviews-foreign"
+                                for="{{ languageId }}"
                             >
                                 {{ 'detail.reviewLanguageFilterOption'|trans|sw_sanitize }}
                             </label>
@@ -59,7 +61,7 @@
 
                         <ul class="sw-product-review-filters__list">
                             {% for element in matrix.matrix %}
-                                {% set pointsId = 'sw-reviews-points-' ~ element.points %}
+                                {% set pointsId = 'sw-product-review-filters-points-' ~ element.points ~ '-' ~ idSuffix %}
                                 {% set isActive = element.points in activePoints %}
 
                                 <li class="sw-product-review-filters__option">
@@ -97,7 +99,6 @@
                 <select
                     class="sw-product-review-filters__sort form-select js-reviews-sort"
                     name="sort"
-                    id="sw-reviews-sort"
                     aria-label="{{ 'detail.reviewSortLabel'|trans|striptags }}"
                 >
                     <option

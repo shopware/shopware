@@ -15,7 +15,7 @@
 {% set customerReview = reviews ? reviews.customerReview : null %}
 {% set maxPoints = reviews and reviews.matrix ? reviews.matrix.maxPoints : 5 %}
 {% set currentPoints = customerReview and customerReview.points ? customerReview.points : maxPoints %}
-{% set modalId = 'sw-product-review-form-modal-' ~ (reviews ? reviews.productId : '') %}
+{% set modalId = 'sw-product-review-form-modal-' ~ random() %}
 
 {% set addLabel = 'detail.reviewTeaserButton'|trans|striptags %}
 {% set editLabel = 'detail.reviewExistsTeaserButton'|trans|striptags %}

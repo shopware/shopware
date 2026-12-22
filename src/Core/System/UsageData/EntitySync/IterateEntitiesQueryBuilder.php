@@ -178,10 +178,8 @@ class IterateEntitiesQueryBuilder
     }
 
     /**
-     * Created and updated test records are not sent: neither a row flagged with `isTest`, like a test order,
-     * nor a row that belongs to a test order, like a line item or the refund of a capture of one of its transactions.
-     * The path from a row to its order only passes through entities that usage data collects, see findPathToOrder().
-     * Deleted rows are recorded without this check, so their ids are still sent, see EntityDeleteSubscriber.
+     * Leaves out rows flagged with `isTest` and rows that belong to a test order.
+     * Deleted rows skip this check, so their ids are still sent, see EntityDeleteSubscriber.
      */
     private function excludeTestRecords(EntityDefinition $definition, QueryBuilder $queryBuilder): QueryBuilder
     {
@@ -223,7 +221,7 @@ class IterateEntitiesQueryBuilder
                 ));
             }
 
-            // the row itself is a live one, so it belongs to the live version of the order
+            // live rows belong to the live version of the order
             if ($reference->isVersionAware()) {
                 $testRows->andWhere(\sprintf('%s.%s = :testOrderVersionId', $alias, EntityDefinitionQueryHelper::escape('version_id')));
             }
@@ -244,12 +242,10 @@ class IterateEntitiesQueryBuilder
     }
 
     /**
-     * Finds the shortest chain of foreign keys from the entity to the order its rows belong to,
-     * for example from a refund through its capture and transaction.
-     * It only passes through collected entities,
-     * so the rows of an entity that reaches its order only through an entity that is not collected are still sent.
+     * Finds the shortest chain of foreign keys to the order, for example from a refund through its capture and transaction.
+     * It only passes through collected entities, so rows that reach an order only through other entities are still sent.
      *
-     * @return non-empty-list<FkField>|null null when the rows of the entity do not belong to an order
+     * @return non-empty-list<FkField>|null
      */
     private function findPathToOrder(EntityDefinition $definition): ?array
     {

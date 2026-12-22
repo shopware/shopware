@@ -150,19 +150,11 @@ class InfoControllerTest extends TestCase
     {
         $this->shopIdProvider->expects($this->never())->method('getShopId');
 
-        $spec = new ContentSystemElementTypeSpecification(
-            name: 'Sw:Alert',
-            label: 'Alert',
-            description: 'Alert component',
-            icon: null,
-            category: null,
-            copilot: new CopilotSpecification('Alert summary', []),
-            properties: [],
+        $spec = $this->alertTypeSpecification(
             slots: [
-                new SlotSpecification('content', null, [], 'Alert content', 'Content', 'plugin.alert.slot.title', 'plugin.alert.slot.description'),
+                new SlotSpecification('content', null, [], 'Alert content', title: 'Content', titleSnippet: 'plugin.alert.slot.title', descriptionSnippet: 'plugin.alert.slot.description'),
                 new SlotSpecification('footer', 1, [], ''),
             ],
-            source: 'core',
             previewProperty: 'text',
         );
 
@@ -1009,7 +1001,10 @@ class InfoControllerTest extends TestCase
         return new BindingSpecification('media-picker', $type, 'Media Picker', [], [], 'core');
     }
 
-    private function alertTypeSpecification(int $priority = 0, ?string $illustration = null, ?string $labelSnippet = null): ContentSystemElementTypeSpecification
+    /**
+     * @param list<SlotSpecification> $slots
+     */
+    private function alertTypeSpecification(int $priority = 0, ?string $illustration = null, ?string $labelSnippet = null, array $slots = [], ?string $previewProperty = null): ContentSystemElementTypeSpecification
     {
         return new ContentSystemElementTypeSpecification(
             name: 'Sw:Alert',
@@ -1019,11 +1014,12 @@ class InfoControllerTest extends TestCase
             category: null,
             copilot: new CopilotSpecification('Alert summary', []),
             properties: [],
-            slots: [],
+            slots: $slots,
             source: 'core',
             priority: $priority,
             illustration: $illustration,
             labelSnippet: $labelSnippet,
+            previewProperty: $previewProperty,
         );
     }
 

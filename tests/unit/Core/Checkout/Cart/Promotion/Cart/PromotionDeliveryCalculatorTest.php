@@ -22,6 +22,8 @@ use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscountPrice\PromotionDiscountPriceCollection;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscountPrice\PromotionDiscountPriceEntity;
@@ -31,7 +33,11 @@ use Shopware\Core\Checkout\Promotion\Cart\PromotionItemBuilder;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Checkout\Promotion\PromotionEntity;
 use Shopware\Core\Checkout\Shipping\ShippingMethodEntity;
+use Shopware\Core\Content\Rule\RuleCollection;
+use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Rule\Rule;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
@@ -778,6 +784,114 @@ class PromotionDeliveryCalculatorTest extends TestCase
         static::assertSame('promotion-not-eligible-not-logged-in', $error->getMessageKey());
     }
 
+    public function testGuestGetsGenericErrorWhenOnlyCartRuleFailsForDeliveryDiscount(): void
+    {
+        $discountItem = $this->getDiscountItem('delivery-promotion')
+            ->setPayloadValue('code', 'SHIP10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRule(new TrueRule(), new FalseRule()));
+
+        $delivery = new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
+            new ShippingMethodEntity(),
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
+        );
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([$delivery]));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible', $error->getMessageKey());
+    }
+
+    public function testGuestGetsNotLoggedInErrorWhenPersonaRuleFailsForDeliveryDiscount(): void
+    {
+        $discountItem = $this->getDiscountItem('delivery-promotion')
+            ->setPayloadValue('code', 'SHIP10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRule(new FalseRule(), new TrueRule()));
+
+        $delivery = new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
+            new ShippingMethodEntity(),
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
+        );
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([$delivery]));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible-not-logged-in', $error->getMessageKey());
+    }
+
+    public function testGuestGetsGenericErrorWhenPersonaCustomersAssignedWithoutRestrictionForDeliveryDiscount(): void
+    {
+        $discountItem = $this->getDiscountItem('delivery-promotion')
+            ->setPayloadValue('code', 'SHIP10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRuleWithPersonaCustomers(new FalseRule()));
+
+        $delivery = new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
+            new ShippingMethodEntity(),
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice(40.0, 40.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            Delivery::DEFAULT_IDENTIFIER
+        );
+
+        $cart = new Cart('promotion-test');
+        $cart->setDeliveries(new DeliveryCollection([$delivery]));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $this->promotionDeliveryCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible', $error->getMessageKey());
+    }
+
     public function testRuleIdsPassedForDeliveryDiscountError(): void
     {
         $discountItem = $this->getDiscountItem('delivery-promotion')
@@ -878,6 +992,38 @@ class PromotionDeliveryCalculatorTest extends TestCase
             new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
             $identifier
         );
+    }
+
+    private function getPreconditionRule(Rule $personaRule, Rule $cartRule): Rule
+    {
+        $promotion = new PromotionEntity();
+        $promotion->setPersonaRules(new RuleCollection([$this->getRuleEntity($personaRule)]));
+        $promotion->setCartRules(new RuleCollection([$this->getRuleEntity($cartRule)]));
+
+        return $promotion->getPreconditionRule();
+    }
+
+    private function getPreconditionRuleWithPersonaCustomers(Rule $cartRule): Rule
+    {
+        $customer = new CustomerEntity();
+        $customer->setUniqueIdentifier(Uuid::randomHex());
+        $customer->setCustomerNumber('1000');
+
+        $promotion = new PromotionEntity();
+        $promotion->setCustomerRestriction(false);
+        $promotion->setPersonaCustomers(new CustomerCollection([$customer]));
+        $promotion->setCartRules(new RuleCollection([$this->getRuleEntity($cartRule)]));
+
+        return $promotion->getPreconditionRule();
+    }
+
+    private function getRuleEntity(Rule $rule): RuleEntity
+    {
+        $ruleEntity = new RuleEntity();
+        $ruleEntity->setUniqueIdentifier(Uuid::randomHex());
+        $ruleEntity->setPayload($rule);
+
+        return $ruleEntity;
     }
 
     private function getDiscountItem(string $promotionId): LineItem

@@ -7,6 +7,7 @@ use Mcp\Schema\Prompt;
 use Mcp\Schema\ResourceDefinition;
 use Mcp\Schema\Tool;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
@@ -41,6 +42,19 @@ class McpCapabilityCatalogTest extends TestCase
         static::assertSame(['alpha-tool', 'middle-tool', 'zeta-tool'], $names);
     }
 
+    public function testEnrichedToolsSortsNumericLookingNamesByteWise(): void
+    {
+        // `<=>` would compare these as numbers: '9' before '10', and '10' equal to '1e1'
+        $registry = new Registry();
+        $this->registerTool($registry, '9', 'Nine');
+        $this->registerTool($registry, '1e1', 'Exponent');
+        $this->registerTool($registry, '10', 'Ten');
+
+        $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
+
+        static::assertSame(['10', '1e1', '9'], array_column($catalog->enrichedTools(), 'name'));
+    }
+
     public function testEnrichedToolsAttachesDependenciesAndCorePrivileges(): void
     {
         $registry = new Registry();
@@ -50,7 +64,7 @@ class McpCapabilityCatalogTest extends TestCase
             $registry,
             $this->stubPrivilegeProvider(),
             ['shopware-entity-delete' => ['shopware-entity-search', 'shopware-entity-schema']],
-            ['shopware-entity-delete' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['delete']]],
+            ['shopware-entity-delete' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['delete'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['delete'], 'dependsOnArguments' => false]]]],
         );
 
         $tools = $catalog->enrichedTools();
@@ -61,7 +75,7 @@ class McpCapabilityCatalogTest extends TestCase
             $tools[0]['dependencies'],
         );
         static::assertSame(
-            ['static' => [], 'entityParam' => 'entity', 'operations' => ['delete']],
+            ['static' => [], 'entityParam' => 'entity', 'operations' => ['delete'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['delete'], 'dependsOnArguments' => false]]],
             $tools[0]['requiredPrivileges'],
         );
     }
@@ -188,9 +202,60 @@ class McpCapabilityCatalogTest extends TestCase
         $tools = $catalog->enrichedTools();
 
         static::assertSame(
-            ['static' => ['order:read', 'order:update'], 'entityParam' => null, 'operations' => []],
+            ['static' => ['order:read', 'order:update'], 'entityParam' => null, 'operations' => [], 'entityRequirements' => []],
             $tools[0]['requiredPrivileges'],
         );
+    }
+
+    /**
+     * @param array<string, mixed>|null $meta
+     */
+    #[DataProvider('deprecationMetaProvider')]
+    public function testEnrichedToolsReadsDeprecationFromToolMeta(?array $meta, bool $expectedDeprecated, ?string $expectedReplacedBy): void
+    {
+        $registry = new Registry();
+        $registry->registerTool(
+            new Tool('swag-order-state', 'Order State', ['type' => 'object', 'properties' => [], 'required' => []], null, null, null, $meta),
+            'Acme\\SwagOrderState',
+        );
+
+        $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
+
+        $tool = $catalog->enrichedTools()[0];
+        static::assertSame($expectedDeprecated, $tool['deprecated']);
+        static::assertSame($expectedReplacedBy, $tool['replacedBy']);
+        static::assertSame($tool, $catalog->findTool('swag-order-state'));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>|null, bool, string|null}>
+     */
+    public static function deprecationMetaProvider(): iterable
+    {
+        yield 'no meta' => [null, false, null];
+        yield 'unrelated meta' => [['ranking' => 3], false, null];
+        yield 'deprecated without replacement' => [[McpCapabilityCatalog::META_DEPRECATED => true], true, null];
+        yield 'deprecated with replacement' => [
+            [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'swag-state-transition'],
+            true,
+            'swag-state-transition',
+        ];
+        yield 'only boolean true marks a tool as deprecated' => [[McpCapabilityCatalog::META_DEPRECATED => 'yes'], false, null];
+        yield 'replacement is ignored on a tool that is not deprecated' => [
+            [McpCapabilityCatalog::META_DEPRECATED => false, McpCapabilityCatalog::META_REPLACED_BY => 'swag-state-transition'],
+            false,
+            null,
+        ];
+        yield 'non-string replacement is dropped' => [
+            [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => ['swag-state-transition']],
+            true,
+            null,
+        ];
+        yield 'empty replacement is dropped' => [
+            [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => ''],
+            true,
+            null,
+        ];
     }
 
     public function testEnrichedToolsReturnsNullPrivilegesWhenNoneDeclared(): void

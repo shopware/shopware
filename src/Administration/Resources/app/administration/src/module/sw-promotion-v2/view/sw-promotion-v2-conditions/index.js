@@ -112,7 +112,7 @@ export default {
     },
 
     watch: {
-        'promotion.id'() {
+        promotion() {
             this.loadExclusions();
         },
     },

@@ -27,6 +27,14 @@ class McpExceptionTest extends TestCase
         static::assertSame($previous, $e->getPrevious());
     }
 
+    public function testMissingAuthenticationContextIsUnauthorized(): void
+    {
+        $e = McpException::missingAuthenticationContext();
+
+        static::assertSame(Response::HTTP_UNAUTHORIZED, $e->getStatusCode());
+        static::assertSame('MCP__MISSING_AUTHENTICATION_CONTEXT', $e->getErrorCode());
+    }
+
     public function testOAuthProtectedResourceMetadataUnavailableIsNotFoundWithTheReason(): void
     {
         $previous = new \InvalidArgumentException('must use https');
@@ -36,6 +44,28 @@ class McpExceptionTest extends TestCase
         static::assertSame('MCP__OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE', $e->getErrorCode());
         static::assertSame('No OAuth protected resource metadata for "http://shop.example/api/_mcp": must use https', $e->getMessage());
         static::assertSame($previous, $e->getPrevious());
+    }
+
+    public function testStoreApiDisabledIsNotFound(): void
+    {
+        $e = McpException::storeApiDisabled();
+
+        static::assertSame(Response::HTTP_NOT_FOUND, $e->getStatusCode());
+        static::assertSame('MCP__STORE_API_DISABLED', $e->getErrorCode());
+        static::assertSame('The Store API MCP endpoint is not enabled for this sales channel.', $e->getMessage());
+    }
+
+    public function testDryRunRollbackFailedKeepsTheCauseOutOfTheMessage(): void
+    {
+        $previous = new \RuntimeException('SQLSTATE[HY000]: secret_table');
+        $operationException = new \RuntimeException('SQLSTATE[23000]: operation failed on secret_table');
+        $e = McpException::dryRunRollbackFailed($previous, $operationException);
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $e->getStatusCode());
+        static::assertSame('MCP__DRY_RUN_ROLLBACK_FAILED', $e->getErrorCode());
+        static::assertSame('Dry-run rollback failed: data may have been persisted.', $e->getMessage());
+        static::assertSame($previous, $e->getPrevious());
+        static::assertSame($operationException, $e->getOperationException());
     }
 
     public function testToolResultNotFoundNamesTheIdWithoutSayingWhoStoredIt(): void

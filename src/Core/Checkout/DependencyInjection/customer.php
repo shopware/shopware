@@ -61,10 +61,13 @@ use Shopware\Core\Checkout\Customer\SalesChannel\SalesChannelCustomerAddressDefi
 use Shopware\Core\Checkout\Customer\SalesChannel\SendPasswordRecoveryMailRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\SwitchDefaultAddressRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\UpsertAddressRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
+use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Checkout\Customer\Service\DoubleOptInService;
 use Shopware\Core\Checkout\Customer\Service\GuestAuthenticator;
 use Shopware\Core\Checkout\Customer\Service\ProductReviewCountService;
 use Shopware\Core\Checkout\Customer\Subscriber\AddressHashSubscriber;
+use Shopware\Core\Checkout\Customer\Subscriber\AdminAddressZipCodeSubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerAddressSubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerBeforeDeleteSubscriber;
 use Shopware\Core\Checkout\Customer\Subscriber\CustomerChangePasswordSubscriber;
@@ -105,6 +108,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Routing\SessionContextTokenAccessor;
+use Shopware\Core\Framework\Util\RecoveryTokenHasher;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
 use Shopware\Core\System\SalesChannel\Context\CartRestorer;
@@ -208,9 +212,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('validator.constraint_validator');
 
+    $services->set(CustomerAccountLookup::class)
+        ->args([service('customer.repository')]);
+
     $services->set(CustomerPasswordMatchesValidator::class)
         ->args([
             service(AccountService::class),
+            service(RateLimiter::class),
         ])
         ->tag('validator.constraint_validator');
 
@@ -259,6 +267,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(WriteOutcome::class),
             service(RowLoader::class),
+        ])
+        ->tag('kernel.event_subscriber');
+
+    $services->set(AdminAddressZipCodeSubscriber::class)
+        ->args([
+            service(WriteOutcome::class),
+            service('validator'),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -339,6 +354,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(RequestStack::class),
             service(RateLimiter::class),
             service(ExtensionDispatcher::class),
+            service(CustomerAccountLookup::class),
+            service('validator'),
         ]);
 
     $services->set(LogoutRoute::class)
@@ -352,41 +369,55 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ExtensionDispatcher::class),
         ]);
 
+    $services->set('shopware.recovery_token_hasher.customer', RecoveryTokenHasher::class)
+        ->args([
+            param('kernel.secret'),
+            CustomerRecoveryDefinition::ENTITY_NAME,
+        ]);
+
+    $services->set(CustomerRecoveryService::class)
+        ->args([
+            service('customer_recovery.repository'),
+            service('customer.repository'),
+            service('event_dispatcher'),
+            service(SystemConfigService::class),
+            service(ClockInterface::class),
+            service('shopware.recovery_token_hasher.customer'),
+        ]);
+
     $services->set(SendPasswordRecoveryMailRoute::class)
         ->public()
         ->args([
-            service('customer.repository'),
-            service('customer_recovery.repository'),
+            service(CustomerAccountLookup::class),
             service('event_dispatcher'),
             service(DataValidator::class),
-            service(SystemConfigService::class),
             service(RequestStack::class),
             service('shopware.rate_limiter'),
             service(ExtensionDispatcher::class),
+            service(CustomerRecoveryService::class),
         ]);
 
     $services->set(ResetPasswordRoute::class)
         ->public()
         ->args([
-            service('customer.repository'),
-            service('customer_recovery.repository'),
             service('event_dispatcher'),
             service(DataValidator::class),
             service(RequestStack::class),
             service('shopware.rate_limiter'),
             service(PasswordValidationFactory::class),
-            service(ClockInterface::class),
             service(ExtensionDispatcher::class),
+            service(CustomerRecoveryService::class),
         ]);
 
     $services->set(CustomerRecoveryIsExpiredRoute::class)
         ->public()
         ->args([
-            service('customer_recovery.repository'),
             service('event_dispatcher'),
             service(DataValidator::class),
-            service(ClockInterface::class),
             service(ExtensionDispatcher::class),
+            service(CustomerRecoveryService::class),
+            service(RequestStack::class),
+            service('shopware.rate_limiter'),
         ]);
 
     $services->set(ChangeCustomerProfileRoute::class)

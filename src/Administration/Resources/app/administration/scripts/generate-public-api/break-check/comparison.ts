@@ -1,10 +1,11 @@
 /**
  * @sw-package framework
  *
- * The break check on the source trees of two commits, judged by the major flags of the head. The command reads the
- * trees from git and the page from GitHub, and both end here.
+ * The break check on the source trees of two commits, judged by the major and the released flags of the head. The
+ * command reads the trees from git and the page from GitHub, and both end here.
  */
-import { majorFlagsOf, parseFeatureConfig } from '../../feature-flags';
+import { parseFeatureConfig } from '../../feature-flags';
+import { flagOptionsOf } from '../model/flag-states';
 import type { SourceTree } from '../source/source-tree';
 import { explainSourceTrees } from './break-check';
 import type { ExplainedFinding, FindingGroup } from './finding';
@@ -27,7 +28,7 @@ export type DetailedFinding = ExplainedFinding & { code?: { changed?: CodeBlock 
 export interface CommitComparison {
     base: string;
     head: string;
-    majorFlags: string[];
+    majorFlags: readonly string[];
     findings: DetailedFinding[];
 }
 
@@ -48,8 +49,8 @@ export function compareCommitTrees(
     { baseTree, headTree }: { baseTree: SourceTree; headTree: SourceTree },
     headFeatureRegistry: string,
 ): CommitComparison {
-    const majorFlags = majorFlagsOf(parseFeatureConfig(headFeatureRegistry));
-    const findings = explainSourceTrees(baseTree, headTree, majorFlags).map(
+    const options = flagOptionsOf(parseFeatureConfig(headFeatureRegistry));
+    const findings = explainSourceTrees(baseTree, headTree, options).map(
         (finding): DetailedFinding =>
             WITH_DETAIL.includes(finding.group)
                 ? {
@@ -59,5 +60,5 @@ export function compareCommitTrees(
                 : { ...finding, detail: {} },
     );
 
-    return { base, head, majorFlags, findings };
+    return { base, head, majorFlags: options.majorFlags, findings };
 }

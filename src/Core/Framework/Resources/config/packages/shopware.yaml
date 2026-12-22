@@ -591,7 +591,7 @@ shopware:
             expire_days: 30
 
     checkout:
-        # lifetime of the token that starts a test session (ISO 8601 duration), see adr/2026-10-29-make-test-orders-a-core-order-property.md
+        # lifetime of test session tokens, as ISO 8601 duration
         test_session_token_ttl: "PT15M"
 
     number_range:

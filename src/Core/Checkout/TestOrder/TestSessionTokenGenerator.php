@@ -26,7 +26,7 @@ use Symfony\Component\Validator\Constraints\Type;
 class TestSessionTokenGenerator extends JWTGenerator
 {
     /**
-     * Subject of every test session token. Other tokens signed with the same key, payment tokens for example, lack it.
+     * Tells test session tokens from others signed with the same key, payment tokens for example.
      */
     final public const SUBJECT = 'test-session';
 
@@ -46,7 +46,7 @@ class TestSessionTokenGenerator extends JWTGenerator
      */
     public function create(string $salesChannelId): array
     {
-        // parsed only when a token is issued: every storefront and Store API request builds this service, and a wrong lifetime must not fail them
+        // not parsed in the constructor: a wrong lifetime must not fail every storefront and Store API request
         $expiresAt = (new DatePoint())->add(new \DateInterval($this->tokenTtl));
         $token = $this->encode(new TestSessionToken(['salesChannelId' => $salesChannelId, 'sub' => self::SUBJECT, 'exp' => $expiresAt]));
 

@@ -35,8 +35,7 @@ final class CheckoutTestMode
     final public const MARKER_COOKIE = 'sw-test-session';
 
     /**
-     * Key of the boolean `true` that app payloads with a sales channel context and the app storefront token carry,
-     * only while the context has the {@see self::STATE} state. It is absent otherwise.
+     * Payload key and token claim that tell apps the context has {@see self::STATE}.
      */
     final public const APP_SIGNAL = 'testMode';
 }

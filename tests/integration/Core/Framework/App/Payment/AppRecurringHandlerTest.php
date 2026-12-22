@@ -24,7 +24,7 @@ class AppRecurringHandlerTest extends AbstractAppPaymentHandlerTestCase
     public function testRecurring(): void
     {
         $paymentMethodId = $this->getPaymentMethodId('recurring');
-        $orderId = $this->createOrder($paymentMethodId);
+        $orderId = $this->createOrder($paymentMethodId, isTest: true);
         $transactionId = $this->createTransaction($orderId, $paymentMethodId);
 
         $response = PaymentResponse::create([
@@ -58,6 +58,7 @@ class AppRecurringHandlerTest extends AbstractAppPaymentHandlerTestCase
             'appVersion' => '1.0.0',
             'inAppPurchases' => null,
         ], $content['source']);
+        static::assertTrue($content['order']['isTest']);
 
         $this->assertOrderTransactionState(OrderTransactionStates::STATE_PAID, $transactionId);
     }

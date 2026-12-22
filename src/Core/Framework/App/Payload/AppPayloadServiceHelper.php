@@ -194,7 +194,7 @@ class AppPayloadServiceHelper
             }
         }
 
-        // explicit signal for apps, so they need not rely on how the context states serialize; absent outside test checkouts
+        // explicit, so apps need not rely on how the context states serialize
         if ($salesChannelContext->hasState(CheckoutTestMode::STATE)) {
             $array[CheckoutTestMode::APP_SIGNAL] = true;
         }

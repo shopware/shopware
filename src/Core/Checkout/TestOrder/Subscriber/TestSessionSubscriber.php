@@ -16,7 +16,6 @@ use Symfony\Component\HttpFoundation\RequestStack;
 /**
  * Gives every sales channel context of a test session the {@see CheckoutTestMode::STATE} state:
  * the storefront session marked for the context's sales channel, or a valid token in the Store API header.
- * The state is part of the cart hash, so an order fails when the test session started or ended after its confirm page was rendered.
  *
  * @internal
  */
@@ -69,9 +68,7 @@ final readonly class TestSessionSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * The confirm page posts the cart hash with the order, and the order route rejects a hash that no longer matches.
-     * So a page rendered before a test session ended in another tab places no live order, and the reverse.
-     * Live carts keep the hash they had before.
+     * An order from a confirm page rendered in the other mode fails. Live carts keep the hash they had before.
      */
     public function onCartContextHash(CartContextHashEvent $event): void
     {
@@ -93,14 +90,12 @@ final readonly class TestSessionSubscriber implements EventSubscriberInterface
             return $session->get(CheckoutTestMode::SESSION_KEY) === $salesChannelId;
         }
 
-        // A Store API request that takes its context from the storefront session (`sw-context-source: session`)
-        // closed it after reading the token, and still belongs to its test session.
+        // a Store API request with `sw-context-source: session` has closed the session after reading its token
         if (!$request->attributes->getBoolean(SessionContextTokenAccessor::ATTRIBUTE_TOKEN_FROM_SESSION)) {
             return false;
         }
 
-        // reading starts the closed session again, so it is closed again like SessionContextTokenAccessor does:
-        // the native save handler locks the session for as long as it is open
+        // reading reopened the session; save it, because an open session stays locked
         $isMarked = $session->get(CheckoutTestMode::SESSION_KEY) === $salesChannelId;
         $session->save();
 

@@ -251,7 +251,14 @@ class StructNormalizerTest extends TestCase
     {
         $this->expectExceptionObject(new InvalidArgumentException('The "_class" property must be a string.'));
 
-        $this->normalizer->denormalize(['_class' => null]);
+        $this->normalizer->denormalize(['_class' => 123]);
+    }
+
+    public function testDenormalizePassesThroughNullClassKey(): void
+    {
+        $data = ['nested' => ['_class' => null, 'foo' => 'bar']];
+
+        static::assertSame($data, $this->normalizer->denormalize($data));
     }
 
     public function testDenormalizeAllowsMaxDepthAndRejectsExcessiveNestingDepth(): void
@@ -272,6 +279,8 @@ class StructNormalizerTest extends TestCase
 
     public function testSerializerIgnoresClassKeyForNonStructTargetType(): void
     {
+        static::assertSame([Struct::class => false, 'array' => false], $this->normalizer->getSupportedTypes(null));
+
         $serializer = new Serializer([new StructNormalizer(), new ObjectNormalizer()], [new JsonEncoder()]);
 
         $result = $serializer->deserialize(

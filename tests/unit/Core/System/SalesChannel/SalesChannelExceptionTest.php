@@ -27,6 +27,13 @@ class SalesChannelExceptionTest extends TestCase
         static::assertSame('Tool result "abc" not found. It may have expired or been stored by another caller.', $e->uri);
     }
 
+    public function testMcpOpenApiEntityNotFoundMatchesTheAdminApiServer(): void
+    {
+        $e = SalesChannelException::mcpOpenApiEntityNotFound('product');
+
+        static::assertSame('No OpenAPI schema for entity "product". It does not exist, the API does not expose it, or the caller may not read it.', $e->uri);
+    }
+
     #[DataProvider('exceptionDataProvider')]
     public function testExceptions(ShopwareHttpException|SalesChannelException $exception, int $statusCode, string $errorCode, string $message): void
     {

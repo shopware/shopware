@@ -62,6 +62,15 @@ When a mode does not match, the error names the record by its index in the paylo
 `McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
 MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.
 
+### MCP tool subclasses inherit the privileges of their parent
+
+An MCP tool class that extends another tool class now gets the `#[McpToolRequires]` and `#[McpToolDependsOn]` of its nearest ancestor that declares them.
+Before, PHP did not pass the attributes on, so a plugin that registered a subclass of a core tool such as `SystemConfigWriteTool` ran it without any privilege check.
+A subclass that declares its own `#[McpToolRequires]` or `#[McpToolDependsOn]` replaces the inherited ones, and `#[McpToolRequiresNoPrivilege]` on the subclass drops the inherited privileges.
+A subclass that overrides `__invoke()` must keep the parameters an inherited `#[McpToolRequires]` reads, such as its `entityParam` or `whenArgument`, or the container build fails with an error that names the ancestor.
+Rename the parameter back, or declare the subclass's own `#[McpToolRequires]`.
+Store API tools do not inherit `#[McpToolRequires]`, because the Store API does not check Admin ACL privileges.
+
 ### `WriteTypeIntendException` names the record that does not match
 
 When a DAL `create()` or `update()` meets a record that already exists or does not exist, the thrown `WriteTypeIntendException` now names that record.
@@ -84,6 +93,10 @@ Flows on `checkout.customer.register` no longer run for these guest customers.
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
 When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
 This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
+
+### Product EANs use the GTIN scheme in ZUGFeRD
+
+ZUGFeRD documents now use ISO 6523 scheme `0160` (GTIN) for product EANs in the item standard identifier `BT-157`.
 
 ### New company address blocks in letter header document template
 
@@ -150,6 +163,12 @@ Such fields now use the column type of their closest registered parent, so the c
 Filters nested in a `MultiFilter` and post filters are not checked.
 `Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
 
+### Product comparison exports leave out hidden clearance products
+
+When "Hide products after clearance" (`core.listing.hideCloseoutProductsWhenOutOfStock`) is enabled for the storefront sales channel of a product comparison export, the export now leaves out sold-out clearance products and variants.
+Their product pages return 404 in that storefront, so the feed linked to pages that do not exist.
+Feeds of shops with this setting enabled contain fewer products after the next generation.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.
@@ -159,6 +178,40 @@ Larger batches reduce query round trips and increase peak memory per batch.
 ### Rule Builder: new "Item with longest and shortest side" condition
 
 A new line item rule condition `LineItemDimensionLongestAndShortestRule` (`cartLineItemDimensionLongestAndShortest`) was added. It matches the cart against the longest side plus the shortest side of each individual line item. This condition allows for more precise shipping rules based on the dimensions of the items in the cart.
+
+### MCP endpoints serve the stateless `2026-07-28` protocol revision by default
+
+`shopware.mcp.protocol_era.admin` and `shopware.mcp.protocol_era.store_api` now default to `auto` instead of `legacy`.
+`/api/_mcp` and `/store-api/_mcp` answer `server/discover` and stateless `2026-07-28` requests out of the box, next to the handshake revisions up to `2025-11-25`.
+MCP clients that use the handshake keep working without changes, and clients on the stateless revision need no session.
+On `/api/_mcp`, a `subscriptions/listen` stream of a stateless client holds one PHP worker for up to 25 seconds.
+Account for it in `pm.max_children`, and keep `max_execution_time` and the timeouts of proxies in front of PHP above 25 seconds.
+One client, an integration or a user, can keep at most `shopware.mcp.listen_streams_per_principal` streams (default 3) open at the same time; a further one gets HTTP 429 with `Retry-After`.
+The count is per host with the default `LOCK_DSN=flock`, and across hosts with a shared lock store such as Redis.
+`/store-api/_mcp` publishes no notifications and refuses `subscriptions/listen`, so it holds no worker.
+
+A client that speaks both now gets the stateless revision: Claude Code, for example, asks `server/discover` first and stays there.
+The stateless revision has no `shopware-toolsets-list` and `shopware-toolset-enable`.
+A tool that is not advertised can still be called by name, but a client that calls only advertised tools, Claude Code among them, cannot reach it.
+For such a client, select the toolsets in the connector URL, for example `/api/_mcp?toolsets=entity,system-config`, or `?toolsets=all` for the whole allowed catalogue.
+
+To keep an endpoint on the handshake revisions only, set it back in `config/packages/shopware.yaml`:
+
+```yaml
+shopware:
+    mcp:
+        protocol_era:
+            admin: legacy
+            store_api: legacy
+```
+
+### `tools/list` returns the MCP tools sorted by name
+
+`tools/list` of `/api/_mcp` and `/store-api/_mcp` now returns the tools sorted by name, byte-wise, on every protocol revision.
+Before, the order followed the registration order, which depended on the plugin load order and on the installed apps.
+A stable order lets clients and LLM prompt caches reuse the list.
+Clients must not rely on the position of a tool, for example `shopware-tool-search` being first; look tools up by name.
+`prompts/list` and `resources/list` are not changed.
 
 ### Numeric strings in rule conditions are deprecated
 
@@ -628,6 +681,29 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### PHPStan checks the annotations of MCP tools
+
+PHP tools of plugins and bundles declare the hints `readOnlyHint` and `destructiveHint` with the `annotations` argument of `#[McpTool]`.
+The new PHPStan rule `shopware.mcpToolAnnotation` of the Shopware static analysis rules checks them against the privileges of the tool, which are the ones of its `#[McpToolRequires]` attributes and the literal ones it checks with `requirePrivilegeResult()`.
+It reports a tool whose privileges are all `:read` but that sets no `readOnlyHint`, a `readOnlyHint: true` tool with a write privilege, and a `destructiveHint: false` tool with a `:delete` privilege.
+Set `readOnlyHint: true` when the tool changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
+Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
+
+### MCP tool search finds the entity tools by entity name
+
+`shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
+The tools that take an entity as a parameter, such as `shopware-entity-aggregate`, match these names when the caller may run them on that entity, and each such result names the entity to pass in a new `entity` field.
+The entity name does not rank these tools higher; the other words of the query decide between them, so "count products" now finds `shopware-entity-aggregate` first and "delete customer" finds `shopware-entity-delete` first.
+A field of a named entity matches the same way, so "average price of a product" also finds `shopware-entity-aggregate` first.
+
+The search also matches whole words only, so "count" no longer matches "account", and a query of only filler words, such as "the", returns no result.
+A verb still matches its past or progressive form, so "cancel" matches "cancelled".
+A few everyday verbs match as the verb the tools use, so "remove a customer" finds `shopware-entity-delete` and "rename a category" finds `shopware-entity-upsert`.
+The first sentence of a tool description weighs more than the rest, and "how many" and "number of" read as "count".
+The words of a date range, such as "last month" or "today", are ignored like filler words.
+A tool must match more than half of the words of a query of up to five words, so "maintenance mode status" no longer returns a tool that only shares the word "status"; it returns no result instead.
+Of a longer query, a tool must match at least two words.
+If an app or plugin tool relies on a word that only a later sentence of its description names, move that word to the first sentence.
 ### MCP tool errors carry a code and a pointer to the field
 
 A failed MCP tool call now reports a stable `code`, and for a failed write the `pointer` to the field and the `recordIndex` of the record.
@@ -655,13 +731,18 @@ The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
 ### MCP dry-runs have no side effects outside the database
 
 A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
-The written events of the DAL are not dispatched and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+The written events of `create()`, `update()`, `upsert()`, `delete()` and `clone()` of `EntityRepository` are not dispatched, and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+`createVersion()` and `merge()` are not covered: the `VersionManager` still dispatches their written events, so a dry-run should not create or merge versions.
 So there is no cache invalidation, no indexing and no search cluster update either.
 Webhooks of apps and of users are not delivered or queued, with and without `WEBHOOKS_REWORK` and whether the admin worker is enabled or not.
 Messages dispatched on the message bus are dropped, the `MailSender` sends no mail, and a sync with `Context::DRY_RUN` dispatches no written events.
 
 During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
 Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
+
+A dry-run therefore does not match the real write in every detail.
+Success callbacks that only write to the database and the indexers, which keep the tree path, the child count and inherited values up to date, do not run either.
+A failure in one of them is not reported by the dry-run, and later records of a batch dry-run see this derived data as it was before the write.
 
 ### MCP tool for bulk writes through the Sync API
 
@@ -720,12 +801,50 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### MCP tools can be marked as deprecated
+
+Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming its replacement:
+
+```php
+#[McpTool(name: 'swag-order-export', meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'swag-report-export'])]
+```
+
+The MCP allowlist in the Administration shows these tools with a "Deprecated" badge.
+Keep the deprecation in the tool description too, as that is what the model reads.
+
+### Product list cross-sellings check parent products on Elasticsearch
+
+With Elasticsearch or OpenSearch enabled, a cross-selling of the type `productList` ("Manual selection" in the Administration) now reads from the product index whether a parent product in it has an available variant.
+Keep the product index up to date: until `bin/console es:index` has run, such parent products can be shown or hidden based on outdated stock.
+If Elasticsearch is not reachable, the product page fails like the search and the category listing do, unless `SHOPWARE_ES_THROW_EXCEPTION=0` lets the check fall back to the database.
+
 ### Elasticsearch counts distinct values in `CountAggregation`
 
 With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct values, like the database search does.
 It used to count every value, so the result can be smaller than before when values repeat.
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
+
+### MCP tool `shopware-state-transition` and the `state` toolset
+
+The new MCP tool `shopware-state-transition` moves any record with a state machine to another state, for example an order, an order transaction or an order delivery, and replaces `shopware-order-state`, which is deprecated.
+The tool takes a list of transitions with `entity`, `id`, `action` and, for an entity with several state fields, `stateField`; a call takes at most 100 transitions.
+It reads every record first and changes nothing when a record cannot take its first action.
+In a real run the transitions are applied one by one in their own database transactions, and the call stops at the first failure.
+There is no transaction around the whole call, because a transition dispatches its events, for example flows, mails and webhooks, right away and a rollback could not take those back.
+The result lists the status of every transition: `applied`, `failed`, `notAttempted`, or `indeterminate` when a transition failed and it could not be read afterwards whether its state was written.
+Read the record before you retry an `indeterminate` transition: its state may already have been written, and the action may no longer be available.
+A transition counts as `applied` after an error when the record is in the state the action leads to.
+A transition with a key other than `entity`, `id`, `action` and `stateField` is rejected.
+The tool needs `<entity>:read` and `<entity>:update` for every entity named in `transitions`.
+
+The tool belongs to the new `state` toolset, which replaces the `order` toolset of the deprecated tool.
+Add `?toolsets=state` to the MCP endpoint URL to advertise it, or find it with `shopware-tool-search`.
+
+The deprecated tool `shopware-order-state` no longer wraps its transitions in one database transaction, because the flows, mails and webhooks of a transition cannot be rolled back.
+It applies the transitions one by one and still skips a record that does not offer the action.
+It stops at the first transition that fails and returns an error whose `details` lists every transition.
+Each transition carries a `status` of `applied`, `skipped`, `failed`, `notAttempted` or `indeterminate`, and the transitions applied before the failure are kept.
 
 ### Get the debug event dispatcher from `debug.event_dispatcher`
 
@@ -845,6 +964,21 @@ The Store API schema uses the same builder for the parts it generates, so `Compu
 The DAL never wrote these fields, so API behavior is unchanged.
 If you generate request types from the schema, regenerate them and stop sending these fields.
 
+### MCP serves the OpenAPI schema of one entity as a resource template
+
+`/api/_mcp` offers the resource template `shopware://openapi/admin/entity/{entity}` and `/store-api/_mcp` offers `shopware://openapi/store/entity/{entity}`.
+Each returns the OpenAPI component schema of one entity, as the Admin API or the Store API documents it, so an agent reads one entity instead of the full OpenAPI document.
+An entity the caller may not read is neither listed in the completions nor readable.
+`resources/templates/list` keeps a template when the resource allowlist holds it or a concrete URI of it, and `completion/complete` offers only the entities whose URI the allowlist allows.
+
+A resource allowlist entry can now be a resource template as well as a concrete URI.
+Granting `shopware://openapi/admin/entity/{entity}` allows every entity, and granting `shopware://openapi/admin/entity/product` allows only that one.
+A placeholder matches exactly one path segment, and the template has to be named in full, because a prefix never matches.
+When an integration acts on behalf of a user, the two allowlists are intersected, and a template of one list covers the concrete URIs of the other.
+
+Extensions that serve their own resource template on `/store-api/_mcp` tag the service with the new `shopware.store_api_mcp.resource_template`, which scopes the template to the Store API server.
+Templates for `/api/_mcp` keep the existing `mcp.resource_template` tag.
+
 ### Translation source in the Admin API
 
 `GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
@@ -872,6 +1006,22 @@ The route requires the privileges `media:read` and `media:create`.
 
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
 
+### The Store API MCP endpoint is switched on per sales channel
+
+`/store-api/_mcp` now answers only for sales channels that have the endpoint switched on, and it is off by default.
+Every other request gets `404` with the JSON-RPC error data `{"errorCode": "MCP__STORE_API_DISABLED"}`, before a session is created or the rate limit is counted.
+Shops that already use the endpoint have to switch it on again, see `UPGRADE-6.7.md`.
+In the Administration, the switch "AI agent access (MCP)" is in the "Status" card of a Storefront or Headless sales channel.
+The value is the system config `core.mcp.storeApiEnabled`, so a sales channel without its own value uses the value for all sales channels:
+
+```bash
+bin/console system:config:set --json core.mcp.storeApiEnabled true
+bin/console system:config:set --json --salesChannelId=<id> core.mcp.storeApiEnabled true
+```
+
+`.well-known/ai-catalog.json` lists the Store API MCP server only for sales channels that have it switched on.
+
+Errors of `/api/_mcp` and `/store-api/_mcp` now carry the Shopware error code in `error.data.errorCode`, for example `MCP__THROTTLED`.
 ### MCP entity tools narrow `translated` to the caller's `includes`
 
 When an MCP client passes `includes` to `shopware-entity-search` or `shopware-entity-read`, the `translated` block of each entity now holds only the translated fields listed for that entity.
@@ -933,6 +1083,27 @@ Frontend checks such as `sw.context.getUserInformation()` are still fine for ren
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
 
+### App MCP tools can declare whether they change shop data
+
+A tool in `Resources/mcp.xml` accepts the optional attributes `read-only` and `destructive`, which Shopware sends as `readOnlyHint` and `destructiveHint` in `tools/list`.
+MCP clients use them to decide when to ask the user before a call.
+
+```xml
+<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
+    <label>Stock Check</label>
+    <required-privileges>
+        <privilege>product:read</privilege>
+    </required-privileges>
+</mcp-tool>
+```
+
+Set `read-only="true"` for a tool that never changes data, and `destructive="true"` for a tool that can remove or overwrite existing data, or `destructive="false"` for one that only adds data.
+A flag you leave out sends no hint, so clients keep treating the tool as one that may change data and ask the user.
+Existing manifests stay valid and behave as before.
+An app is now rejected on install and update when a tool is `read-only="true"` and also `destructive="true"`, or requires a `<required-privileges>` entry that is not a `:read` privilege.
+It is also rejected when a tool is `destructive="false"` and requires a `:delete` privilege.
+Shopware 6.7.11 to 6.7.17 validate `mcp.xml` against a schema without these attributes and reject the app, so an app that sets them should require at least 6.7.18 in `<compatibility>` of its `manifest.xml`.
+
 ### Failed app MCP tool calls are reported as tool errors
 
 When the endpoint or app script of an app MCP tool answers with a non-2xx status or an empty body, the tool call now fails with `isError: true` and the error code `app_error`, instead of returning the error response as a successful result.
@@ -991,6 +1162,14 @@ When an app deletes the record, they say so and open the module's listing.
 The layout editor is one of these pages: it reloads the layout with all its sections, blocks and elements.
 It follows `cms_page` changes only, so an app that changes a section, block or element reports it as a `cms_page` change with the layout's ID, and needs a privilege on `cms_page` for that.
 While it shows a draft version of a layout, it ignores these changes.
+The promotion detail page is one of these pages.
+Switching its language now also discards removed product sets and code type changes that are not saved yet.
+Unsaved product set removals and code type changes no longer carry over to the next promotion that is opened and saved.
+For plugin developers: after it loads a promotion, `loadEntityData()` of `sw-promotion-v2-detail` now empties `setGroupIdsDelete` of the `swPromotionDetail` store and resets the code clean-ups `cleanUpIndividualCodes` and `cleanUpFixedCode`.
+The category detail page follows these changes.
+Overrides of `setCategory()` should return the result of `$super`, so the refetch waits for them.
+
+The category tree follows the category changes that apps report and keeps its expanded categories and its selection.
 
 ### User verification before sensitive actions through `userVerificationService`
 
@@ -1082,6 +1261,12 @@ Without the flag, the card keeps its current order and labels.
 The method `loadLanguage()` and the computed property `languageCriteria` of the Administration page `sw-product-detail` are deprecated and will be removed in v6.8.0.
 `Shopware.Context.api.language` is already loaded at startup and on every language switch, so the page stops calling `loadLanguage()` on a language switch with v6.8.0.
 Read `Shopware.Context.api.language` instead, and watch `Shopware.Context.api.languageId` to react to a language switch.
+
+### The variants view no longer passes `productStates` to the variants overview
+
+`sw-product-detail-variants` no longer passes the deprecated `productStates` prop to `sw-product-variants-overview`.
+Overrides of `sw-product-variants-overview` that read the prop get its default `['all']`; read the `productType` prop instead, which carries the active tab.
+The prop is removed in 6.8.
 
 ### Product detail page shows all tabs, cards and fields
 
@@ -1455,6 +1640,37 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
+### Detail pages load the new entity when the id in the URL changes
+
+When a user switches from one entity to another without leaving the page, for example through the global search or browser back, these components now call `createdComponent()` again.
+Before, they kept showing and saving the previous entity.
+
+If your plugin overrides `createdComponent()` of one of them, the override now runs on every switch, not only once.
+Make sure that it can run several times, for example without adding the same event listener again, and that it resets data your plugin keeps for the previous entity.
+
+Affected components:
+
+- `sw-generic-custom-entity-detail`
+- `sw-newsletter-recipient-detail`
+- `sw-order-details-state-card`
+- `sw-settings-country-detail`
+- `sw-settings-currency-detail`
+- `sw-settings-custom-field-set-detail`
+- `sw-settings-customer-group-detail`
+- `sw-settings-delivery-time-detail`
+- `sw-settings-document-detail`
+- `sw-settings-listing-option-base`
+- `sw-settings-number-range-detail`
+- `sw-settings-payment-detail`
+- `sw-settings-product-feature-sets-detail`
+- `sw-settings-salutation-detail`
+- `sw-settings-snippet-detail`
+- `sw-settings-tax-detail`
+- `sw-settings-tax-provider-detail`
+- `sw-sso-users-permission-user-detail`
+- `sw-users-permissions-role-detail`
+- `sw-users-permissions-user-detail`
+
 ## Storefront
 
 ### Storefront sliders respect reduced motion
@@ -1599,6 +1815,15 @@ Before enabling the flag, check the [theme and reverse proxy guidance](UPGRADE-6
 The merged theme config contains the fields of every ancestor of a theme, also of a grandparent that only the parent theme names in its `configInheritance`.
 These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
 An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
+
+### New Twig blocks around the product listing pagination conditions
+
+The conditions that decide whether the top action bar and the bottom pagination of the product listing are rendered are now wrapped in their own blocks in `storefront/component/product/listing.html.twig`:
+
+- `element_product_listing_pagination_nav_actions_wrapper` wraps the `searchResult.total > 0` condition around `element_product_listing_pagination_nav_actions`.
+- `element_product_listing_pagination_nav_bottom_wrapper` wraps the `searchResult.total > searchResult.limit` condition around `element_product_listing_pagination_nav_bottom`.
+
+Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
 ## Hosting & Configuration
 

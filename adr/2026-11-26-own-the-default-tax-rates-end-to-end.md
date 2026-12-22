@@ -128,7 +128,11 @@ Which published rate belongs in which reduced slot is a tax-domain judgement, an
 Lithuania kept the number of its reduced rates, so not even an unchanged count makes the order safe.
 The sync therefore compares the published set of reduced rates against `publishedReducedRates`, and any difference stops the reduced slots of that country.
 Its standard rate is still mapped.
+**This part of the decision is superseded by [2026-12-22 - Classify the parking rates of the default tax rates](2026-12-22-classify-parking-rates-of-the-default-tax-rates.md), the rest of this ADR is untouched.**
+
 So does a rate TEDB reports both as a parking rate and as a genuine reduced rate, because the published set is then itself ambiguous.
+
+**This part of the decision is superseded by [2026-12-22 - Classify the parking rates of the default tax rates](2026-12-22-classify-parking-rates-of-the-default-tax-rates.md), the rest of this ADR is untouched.**
 
 A stopped country keeps the reduced rates it has and is recorded under `unresolved` in the same file.
 Recording it is what makes it visible at all: leaving the entry untouched would leave a clean tree, and a clean tree opens nothing.
@@ -433,7 +437,8 @@ Its parsing — in particular the TEDB envelope and the scoping of the rate elem
 19. The guard narrows a path that is legal today in the Administration only, so a merchant deliberately scheduling a country into fallback there has to confirm.
     That path is far more often the mistake than the intent.
     API and import writes are unaffected.
-20. Every change to a country's reduced rates parks in `unresolved` and holds that pull request, with every other rate in it, until the codeowner classifies it: a deliberate delay, chosen over a silently wrong slot.
+20. **This part of the decision is superseded by [2026-12-22 - Classify the parking rates of the default tax rates](2026-12-22-classify-parking-rates-of-the-default-tax-rates.md), the rest of this ADR is untouched.**
+    Every change to a country's reduced rates parks in `unresolved` and holds that pull request, with every other rate in it, until the codeowner classifies it: a deliberate delay, chosen over a silently wrong slot.
 21. Two commands are new tooling to maintain, and a dataset edit that bypasses the generator produces no migration at all; the check asserting the rates in force against the dataset is what catches that.
 22. The commands follow the DevOps tooling pattern: absent from a production installation, present but refusing to run in a `dev` environment outside the monorepo.
     The scheduled job has to boot the kernel with `APP_ENV=dev` for them to exist.

@@ -3,11 +3,16 @@
  */
 
 import { mount } from '@vue/test-utils';
+import useTheme from 'src/app/composables/use-theme';
 
 const vulnerableInput = '<script>alert("Bämmmmm");</script>';
 const sanitizedInput = 'User input cleared';
 
 let serviceShouldWork = true;
+
+const baseFieldWithInput = {
+    'sw-base-field': { template: '<div><slot name="sw-field-input"></slot></div>' },
+};
 
 const userInputSanitizeService = {
     sanitizeInput: jest.fn(
@@ -24,13 +29,14 @@ const userInputSanitizeService = {
     ),
 };
 
-async function createWrapper(options = {}) {
+async function createWrapper(options = {}, stubs = {}) {
     return mount(await wrapTestComponent('sw-code-editor', { sync: true }), {
         global: {
             provide: { userInputSanitizeService },
             stubs: {
                 'sw-circle-icon': { template: '<i/>' },
                 'sw-base-field': true,
+                ...stubs,
             },
         },
         ...options,
@@ -120,5 +126,42 @@ describe('asyncComponents/form/sw-code-editor', () => {
 
         expect(wrapper.vm.contentWasSanitized).toBe(false);
         expect(wrapper.vm.editor.getValue()).toBe(vulnerableInput);
+    });
+
+    /**
+     * @characterization
+     */
+    it('uses a dark editor theme when the Administration is in dark mode', async () => {
+        useTheme().setTheme('dark');
+
+        try {
+            const wrapper = await createWrapper({}, baseFieldWithInput);
+
+            expect(wrapper.find('.sw-code-editor__editor').classes()).toContain('ace-tomorrow-night');
+        } finally {
+            useTheme().setTheme('system');
+            localStorage.removeItem('mt-theme');
+        }
+    });
+
+    /**
+     * @characterization
+     */
+    it('switches the editor theme when the Administration theme changes', async () => {
+        useTheme().setTheme('light');
+
+        try {
+            const wrapper = await createWrapper({}, baseFieldWithInput);
+
+            expect(wrapper.find('.sw-code-editor__editor').classes()).not.toContain('ace-tomorrow-night');
+
+            useTheme().setTheme('dark');
+            await flushPromises();
+
+            expect(wrapper.find('.sw-code-editor__editor').classes()).toContain('ace-tomorrow-night');
+        } finally {
+            useTheme().setTheme('system');
+            localStorage.removeItem('mt-theme');
+        }
     });
 });

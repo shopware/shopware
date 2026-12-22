@@ -13,6 +13,11 @@ use Shopware\Core\Framework\Log\Package;
  * The scope is process-wide and closed again in a `finally`, so a failing operation can't leave it open in a
  * long-running worker.
  *
+ * Process-wide is deliberate, not a shortcut. The scope stands for the open transaction of the dry-run on the
+ * shared DBAL connection, so any write in this process until the scope ends is rolled back with it. A flag per
+ * request would let such a write send webhooks, messages and mails for data that is never committed. A process
+ * handles one request at a time, and long-running runtimes reset their services between requests.
+ *
  * @internal
  */
 #[Package('framework')]

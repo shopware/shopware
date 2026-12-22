@@ -46,7 +46,9 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 ### Optimistic concurrency for read-triggered cart saves
 
 `CartRuleLoader` no longer forces a cart save on every reload when a cart contains non-product line items with `null` `dataTimestamp` or `dataContextHash` values.
-A read that drops the last non-product item now persists that removal, which can delete the cart row.
+Views of carts with non-product items therefore no longer refresh `created_at` (SQL) or TTL (Redis) on every read, matching product-only carts.
+A read that drops a non-product item now persists that removal, which can delete the cart row if it was the last item.
+With `RedisCartPersister`, persisting that removal is not guarded and can overwrite or delete a concurrent change.
 A new `cart.revision` column (`BIGINT UNSIGNED NOT NULL DEFAULT 0`) lets read-triggered saves from `CartRuleLoader::loadByToken()` and `CartRuleLoader::loadNew()` skip overwriting or deleting carts that were modified concurrently.
 When a stale read-triggered save is skipped, `CartSavedEvent` is not dispatched.
 Mutating saves continue to update by token and increment `revision`.

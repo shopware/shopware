@@ -93,12 +93,13 @@ class CartPersister extends AbstractCartPersister
         }
 
         $shouldPersist = $this->shouldPersist($cart);
-        $optimistic = $cart->isOptimisticSave();
-        $expectedRevision = $cart->getRevision();
-        $isNew = !$cart->isPersisted();
 
         $event = new CartVerifyPersistEvent($context, $cart, $shouldPersist);
         $this->eventDispatcher->dispatch($event);
+
+        $optimistic = $cart->isOptimisticSave();
+        $expectedRevision = $cart->getRevision();
+        $isNew = !$cart->isPersisted();
 
         if (!$event->shouldBePersisted()) {
             // skipping the persistence means the stored cart stays untouched, it must not be deleted
@@ -191,7 +192,7 @@ class CartPersister extends AbstractCartPersister
     public function replace(string $oldToken, string $newToken, SalesChannelContext $context): void
     {
         $this->connection->executeStatement(
-            'UPDATE `cart` SET `token` = :newToken WHERE `token` = :oldToken',
+            'UPDATE `cart` SET `token` = :newToken, `revision` = `revision` + 1 WHERE `token` = :oldToken',
             ['newToken' => $newToken, 'oldToken' => $oldToken]
         );
     }

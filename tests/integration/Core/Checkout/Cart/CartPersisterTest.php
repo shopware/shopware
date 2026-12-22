@@ -678,6 +678,40 @@ class CartPersisterTest extends TestCase
         static::assertFalse($reloaded->has('stale-new'));
     }
 
+    public function testCartVerifyPersistListenerChangingTokenStillSavesNewCart(): void
+    {
+        $oldToken = Uuid::randomHex();
+        $newToken = Uuid::randomHex();
+        $oldContext = $this->getSalesChannelContext($oldToken);
+        $newContext = $this->getSalesChannelContext($newToken);
+        $persister = static::getContainer()->get(CartPersister::class);
+
+        $cart = $this->createCartWithItem($oldToken, 'initial');
+        $persister->save($cart, $oldContext);
+
+        $loaded = $persister->load($oldToken, $oldContext);
+        $savedEvents = 0;
+
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            CartVerifyPersistEvent::class,
+            static function (CartVerifyPersistEvent $event) use ($newToken): void {
+                $event->getCart()->setToken($newToken);
+            }
+        );
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            CartSavedEvent::class,
+            static function () use (&$savedEvents): void {
+                ++$savedEvents;
+            }
+        );
+
+        $persister->save($loaded, $newContext);
+
+        static::assertSame(1, $savedEvents);
+        static::assertTrue($persister->exists($newToken, $newContext));
+        static::assertTrue($persister->load($newToken, $newContext)->has('initial'));
+    }
+
     public function testStaleReadDoesNotOverwriteRecreatedCartAfterDelete(): void
     {
         $token = Uuid::randomHex();

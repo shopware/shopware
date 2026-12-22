@@ -76,8 +76,15 @@ class PromotionCollector implements CartDataCollectorInterface
      */
     final public const PIN_AUTOMATIC_PROMOTIONS = CheckoutPermissions::PIN_AUTOMATIC_PROMOTIONS;
 
-    private const CACHE_KEY_CODE = 'promotions-code';
-    private const CACHE_KEY_AUTO = 'promotions-auto';
+    /**
+     * @internal
+     */
+    public const CACHE_KEY_CODE = 'promotions-code';
+
+    /**
+     * @internal
+     */
+    public const CACHE_KEY_AUTO = 'promotions-auto';
 
     private const REQUIRED_DAL_ASSOCIATIONS = [
         'personaRules',

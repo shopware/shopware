@@ -12,7 +12,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * Emits the order placed metrics (order count, line item count) once per placed order.
- * Test orders are left out, like in the dashboard statistics and the usage data.
+ * Test orders are left out.
  *
  * Tagged `shopware.telemetry.subscriber`, so `TelemetrySubscriberCompilerPass` removes the service
  * entirely when telemetry is disabled.

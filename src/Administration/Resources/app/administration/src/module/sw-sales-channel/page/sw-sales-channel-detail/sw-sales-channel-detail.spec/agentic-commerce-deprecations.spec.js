@@ -3,6 +3,7 @@
  */
 
 import { mount } from '@vue/test-utils';
+import { markRaw } from 'vue';
 import SystemConfigApiService from 'src/core/service/api/system-config.api.service';
 import { deprecations } from 'test/_helper_/deprecations';
 
@@ -34,6 +35,15 @@ function overrideGetConfig(service) {
     return service;
 }
 
+/**
+ * Stands in for the routed child view, which receives the export config as a prop.
+ */
+const childViewStub = {
+    name: 'sw-sales-channel-detail-child-view-stub',
+    props: ['agenticCommerceExportConfig'],
+    template: '<div></div>',
+};
+
 async function createWrapper({ salesChannelResponse = {}, systemConfigApiService = createSystemConfigApiService() } = {}) {
     return mount(await wrapTestComponent('sw-sales-channel-detail', { sync: true }), {
         global: {
@@ -61,7 +71,10 @@ async function createWrapper({ salesChannelResponse = {}, systemConfigApiService
                 'sw-button-process': true,
                 'sw-language-switch': true,
                 'sw-language-info': true,
-                'router-view': true,
+                'router-view': {
+                    template: '<slot :Component="childView" />',
+                    data: () => ({ childView: markRaw(childViewStub) }),
+                },
                 'sw-skeleton': true,
                 'mt-button': true,
             },
@@ -213,8 +226,17 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail/agentic-comme
          */
         it.deprecated('v6.8.0.0')('loads the export config through an overridden getConfig()', async () => {
             mockGetSystemConfig.mockClear();
+            mockGetSystemConfig.mockResolvedValueOnce([
+                {
+                    elements: [
+                        {
+                            name: 'core.openAiProductExport.returnPolicyUrl',
+                        },
+                    ],
+                },
+            ]);
 
-            await createWrapper({
+            const wrapper = await createWrapper({
                 salesChannelResponse: {
                     typeId: Shopware.Defaults.agenticCommerceTypeId,
                 },
@@ -225,6 +247,9 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail/agentic-comme
             expect(mockGetSystemConfig).toHaveBeenCalledWith('core.openAiProductExport', '_action/system-config/schema');
             expect(mockGetSystemConfig).not.toHaveBeenCalledWith(expect.anything(), '_action/system-config/get-schema');
             expect(deprecations).not.toHaveTriggered('systemConfigApiService.getConfig() is deprecated');
+            expect(wrapper.findComponent(childViewStub).props('agenticCommerceExportConfig')[0].elements).toEqual([
+                { name: 'core.openAiProductExport.returnPolicyUrl' },
+            ]);
         });
 
         it.activeFeatureFlags(['v6.8.0.0'])(

@@ -5,6 +5,7 @@
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import coreBaseline from 'src/core/deprecation-baseline.json';
 import { currentRun, resetBaseline } from '../deprecationBaseline';
 import { endDeprecationLog, startDeprecationLog } from '../deprecations';
 import {
@@ -30,8 +31,12 @@ const extensionSpecPath = resolve(
 
 const updateCommand = 'composer admin:test-extensions -- --only=<extension>';
 
-/** A core deprecation that `src/core/deprecation-baseline.json` lists, so it is core's debt. */
-const coreDebtMessage = Object.keys(jest.requireActual<Record<string, unknown>>('src/core/deprecation-baseline.json'))[0];
+/**
+ * A core deprecation the specs add to the loaded `src/core/deprecation-baseline.json`, so it is core's debt whatever
+ * debt core still has. The setup loads the helpers that read the file before this spec, so a `jest.mock()` of it
+ * would not reach them.
+ */
+const coreDebtMessage = 'coreFunction() is deprecated.';
 
 // The folder of the extension the specs stand in for, see `createExtension()`.
 let extensionRoot: string;
@@ -106,6 +111,7 @@ function outsideTest(callback: () => void): string {
 describe('test/_helper_/deprecations - extension deprecation baseline', () => {
     beforeAll(() => {
         extensionRoot = createExtension();
+        (coreBaseline as Record<string, unknown>)[coreDebtMessage] = { 'sw-page': ['default', 'major'] };
     });
 
     beforeEach(() => {
@@ -118,6 +124,7 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
     afterAll(() => {
         stopCollectingUsedBaselineEntries();
         rmSync(extensionRoot, { recursive: true, force: true });
+        delete (coreBaseline as Record<string, unknown>)[coreDebtMessage];
     });
 
     describe('in a test', () => {

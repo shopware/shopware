@@ -41,7 +41,7 @@ This is the pattern [Rename](#rename) for blocks:
 - Keep the old JavaScript path running while the flag is inactive, for example the loading in `created` or a watcher, behind `!this.feature.isActive('V6_8_0_0')`.
 - Deprecate the members that only the old path needs.
   Core calls them from the old path on purpose, so wrap these calls in `Shopware.Feature.silence('V6_8_0_0', () => ...)`.
-  The callback must be synchronous, so also silence deprecated calls inside a `.then()` of the old path.
+  The silence ends at the first `await` of the callback, so also silence deprecated calls after it or inside a `.then()` of the old path.
 - A deprecated member that the old markup calls directly, like a `@search` handler, runs on every use before the major.
   It has no guard and states why, see [Runtime guards](#runtime-guards).
 - Test the new markup with `it.activeFeatureFlags(['v6.8.0.0'])` and the old one with `it.deprecated('v6.8.0.0')`, see the [Jest helper ADR](../../adr/2026-08-06-administration-jest-feature-flag-helpers.md).

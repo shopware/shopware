@@ -1640,6 +1640,12 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
+### `Feature.silence()` accepts an async callback
+
+The experimental `Shopware.Feature.silence()` no longer throws when its callback returns a promise.
+It returns the promise and silences what the callback runs before its first `await`.
+Deprecated calls after that still report.
+
 ## Storefront
 
 ### Storefront sliders respect reduced motion

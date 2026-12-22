@@ -15,7 +15,6 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
-use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
 
@@ -30,7 +29,7 @@ use Shopware\Core\Framework\ShopwareHttpException;
     name: 'shopware-entity-aggregate',
     title: 'Entity Aggregate',
     annotations: new ToolAnnotations(readOnlyHint: true, openWorldHint: false),
-    description: 'The correct tool for count, sum, average, and other aggregate questions. Use this — not shopware-entity-search — for any \'how many\', \'total value\', or \'average\' query. Note: entity-search\'s _meta.total is pagination metadata, not a reporting count. Supports: count, avg, sum, min, max, terms, histogram (date buckets, needs an "interval" like "month"). Returns only aggregation results, no entity rows. Pass aggregation definitions as Admin API criteria JSON.'
+    description: 'The correct tool for count, sum, total, average, and other aggregate questions. Use this — not shopware-entity-search — for any \'how many\', \'total value\', or \'average\' query. Note: entity-search\'s _meta.total is pagination metadata, not a reporting count. Supports: count, avg, sum, min, max, terms, histogram (date buckets, needs an "interval" like "month"). Returns only aggregation results, no entity rows. Pass aggregation definitions as Admin API criteria JSON.'
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
 #[McpToolGroup('entity')]
@@ -59,7 +58,7 @@ class EntityAggregateTool extends McpToolResponse
         $context = $this->withInheritance($this->contextProvider->getContext());
 
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $definition = $this->registry->getByEntityName($entity);

@@ -15,7 +15,6 @@ use Shopware\Core\Framework\Mcp\Attribute\McpToolDependsOn;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolGroup;
 use Shopware\Core\Framework\Mcp\Attribute\McpToolRequires;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
-use Shopware\Core\Framework\Mcp\Result\McpToolError;
 use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 use Shopware\Core\Framework\ShopwareHttpException;
 
@@ -30,7 +29,7 @@ use Shopware\Core\Framework\ShopwareHttpException;
     description: 'Search, list and filter Shopware entities of any type — orders, products, customers, categories and the rest. Use this to LIST or page through records ("the last 10 orders", "all customers in Berlin"), and to look one up by productNumber or any other exact field value, including as the first step in Storefront cart/checkout workflows. Sort with criteria.sort, e.g. [{"field":"orderDateTime","order":"DESC"}]. For count/sum/average reporting, use shopware-entity-aggregate instead (the _meta.total here is pagination metadata, not a reporting count). Accepts Admin API criteria JSON. Returns {success, data: [...], _meta: {total, page, limit}}. If you don\'t already know the field names, shopware-entity-schema will tell you.'
 )]
 #[McpToolDependsOn('shopware-entity-schema')]
-#[McpToolGroup('entity', description: 'Find, read, count, create, update and delete any shop data, such as products, orders, customers and categories, and look up entity fields. Enable it for most data questions and changes.')]
+#[McpToolGroup('entity', description: 'Find, read, count, create, update and delete any shop data, such as products, orders, customers and categories, and look up entity fields, including the settings of a sales channel such as maintenance mode. Enable it for most data questions and changes.')]
 #[McpToolRequires(entityParam: 'entity', operations: ['read'])]
 class EntitySearchTool extends McpToolResponse
 {
@@ -63,7 +62,7 @@ class EntitySearchTool extends McpToolResponse
         $context = $this->withInheritance($this->contextProvider->getContext());
 
         if (!$this->registry->has($entity)) {
-            return $this->errorResult(\sprintf('Entity "%s" not found. Use the shopware://entities resource for available entity names.', $entity), McpToolError::INVALID_ARGUMENTS);
+            return $this->unknownEntityResult($this->registry, $entity);
         }
 
         $payload = $this->decodeJsonOrErrorResult($criteria, 'criteria');

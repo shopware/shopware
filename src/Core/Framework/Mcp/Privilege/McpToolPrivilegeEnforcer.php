@@ -4,10 +4,12 @@ namespace Shopware\Core\Framework\Mcp\Privilege;
 
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
+use Shopware\Core\Framework\Api\Sync\SyncFkResolver;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityTranslationDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\MappingEntityDefinition;
+use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
@@ -25,7 +27,7 @@ use Shopware\Core\Framework\Mcp\Write\McpRecordKey;
  * read from the app storage. See McpToolPrivilegeReferenceHandler for where this runs, and
  * adr/2026-12-03-mcp-conditional-privileges.md for the conditional forms.
  *
- * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string}
+ * @phpstan-type PrivilegeRule array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string, modeArgument: ?string}
  */
 #[Package('framework')]
 class McpToolPrivilegeEnforcer
@@ -34,6 +36,11 @@ class McpToolPrivilegeEnforcer
      * The argument an `exceptDryRun` rule reads.
      */
     public const DRY_RUN_ARGUMENT = 'dryRun';
+
+    /**
+     * The value of a `modeArgument` that leaves the operation to the other conditions of the rule.
+     */
+    private const MODE_UPSERT = 'upsert';
 
     /**
      * @param array<string, list<PrivilegeRule>> $rules tool-name => the rules of its #[McpToolRequires] attributes
@@ -47,6 +54,7 @@ class McpToolPrivilegeEnforcer
         private readonly DefinitionInstanceRegistry $registry,
         private readonly McpRecordExistence $recordExistence,
         private readonly array $argumentDefaults = [],
+        private readonly ?SyncFkResolver $fkResolver = null,
     ) {
     }
 
@@ -162,6 +170,14 @@ class McpToolPrivilegeEnforcer
             return [$rule['privilege']];
         }
 
+        if ($rule['operationsArgument'] !== null) {
+            return $this->privilegesOfOperations($rule['entityParam'], $rule['operations'], $arguments[$rule['operationsArgument']] ?? null, $context);
+        }
+
+        if ($rule['entityKey'] !== null && $rule['recordsArgument'] !== null) {
+            return $this->privilegesOfEntitiesInRecords($rule['operations'], $rule['entityKey'], $arguments[$rule['recordsArgument']] ?? null);
+        }
+
         $entityParam = $rule['entityParam'];
         $entity = $entityParam !== null ? ($arguments[$entityParam] ?? null) : null;
 
@@ -174,7 +190,9 @@ class McpToolPrivilegeEnforcer
 
         $operations = $rule['operations'];
 
-        if ($rule['recordsArgument'] !== null) {
+        if ($rule['modeArgument'] !== null && \array_key_exists($rule['modeArgument'], $arguments) && $arguments[$rule['modeArgument']] !== self::MODE_UPSERT) {
+            $operations = $this->operationsOfMode($operations, $arguments[$rule['modeArgument']]);
+        } elseif ($rule['recordsArgument'] !== null) {
             $operations = $this->operationsOfRecords($operations, (string) $entity, $arguments[$rule['recordsArgument']] ?? null, $context);
         }
 
@@ -210,6 +228,60 @@ class McpToolPrivilegeEnforcer
             AclRoleDefinition::PRIVILEGE_DELETE => $parent . ':' . AclRoleDefinition::PRIVILEGE_DELETE,
             default => $entity . ':' . $operation,
         }, $operations)));
+    }
+
+    /**
+     * Every record names its entity, so the call needs the operations for each distinct entity it names. A record
+     * that names none or an unknown entity, or records that cannot be read, name nothing here: the tool rejects such
+     * a call as invalid before it reads or writes anything.
+     *
+     * @param list<string> $operations
+     *
+     * @return list<string>
+     */
+    private function privilegesOfEntitiesInRecords(array $operations, string $entityKey, mixed $records): array
+    {
+        $decoded = \is_string($records) ? json_decode($records, true) : $records;
+
+        if (!\is_array($decoded)) {
+            return [];
+        }
+
+        $entities = [];
+        foreach (\array_is_list($decoded) ? $decoded : [$decoded] as $record) {
+            $entity = \is_array($record) ? ($record[$entityKey] ?? null) : null;
+
+            if (\is_string($entity) && $entity !== '' && $this->registry->has($entity)) {
+                $entities[$entity] = true;
+            }
+        }
+
+        $privileges = [];
+        foreach (array_keys($entities) as $entity) {
+            foreach ($operations as $operation) {
+                $privileges[] = $entity . ':' . $operation;
+            }
+        }
+
+        return $privileges;
+    }
+
+    /**
+     * A mode that is one of the operations of the rule needs only that operation, whatever the records hold: the tool
+     * then performs only that operation and fails for a record that does not fit it. No ids are looked up. Any other
+     * value needs every operation, the tool rejects it as invalid anyway.
+     *
+     * @param list<string> $operations
+     *
+     * @return list<string>
+     */
+    private function operationsOfMode(array $operations, mixed $mode): array
+    {
+        if (\is_string($mode) && \in_array($mode, $operations, true)) {
+            return [$mode];
+        }
+
+        return $operations;
     }
 
     /**
@@ -296,5 +368,126 @@ class McpToolPrivilegeEnforcer
         }
 
         return [$needsCreate, $needsUpdate];
+    }
+
+    /**
+     * The privileges of a batch: `delete` for a delete operation, and for an upsert record `create` when its id does
+     * not exist yet and `update` when it does, on the entity of each operation, like `recordsArgument`. An operation
+     * without an entity or with an unknown one, or a batch that is no valid JSON, names no privilege: the tool rejects
+     * it as invalid before it writes anything.
+     *
+     * @param list<string> $operations the operations the instance allows
+     *
+     * @return list<string>
+     */
+    private function privilegesOfOperations(?string $entityKey, array $operations, mixed $batch, ?Context $context): array
+    {
+        $decoded = \is_string($batch) ? json_decode($batch, true) : null;
+        if (!\is_array($decoded)) {
+            return [];
+        }
+
+        // Grouped by action and entity, in the order of the batch. The prefix keeps a numeric entity name a string key.
+        $groups = [];
+        $records = [];
+        foreach ($decoded as $operation) {
+            $entity = \is_array($operation) ? ($operation[$entityKey ?? 'entity'] ?? null) : null;
+            if (!\is_string($entity) || $entity === '' || !$this->registry->has($entity)) {
+                continue;
+            }
+
+            $delete = ($operation['action'] ?? null) === 'delete';
+            $group = ($delete ? 'delete:' : 'upsert:') . $entity;
+            $groups[$group] ??= [$entity, $delete];
+
+            if (!$delete) {
+                $payload = \is_array($operation['payload'] ?? null) ? $operation['payload'] : [];
+                foreach ($this->resolvedPayload($entity, $operation['key'] ?? null, $payload, $context) as $record) {
+                    $records[$group][] = $record;
+                }
+            }
+        }
+
+        $needed = [];
+        foreach ($groups as $group => [$entity, $delete]) {
+            if ($delete) {
+                $needed[] = [$entity, 'delete'];
+
+                continue;
+            }
+
+            // One existence lookup per entity, not per operation, so a batch stays one query per table.
+            [$needsCreate, $needsUpdate] = $this->recordOperations($entity, $records[$group] ?? [], $context);
+
+            if ($needsCreate) {
+                $needed[] = [$entity, 'create'];
+            }
+
+            if ($needsUpdate) {
+                $needed[] = [$entity, 'update'];
+            }
+        }
+
+        $privileges = [];
+        foreach ($needed as [$entity, $needs]) {
+            if (\in_array($needs, $operations, true)) {
+                foreach ($this->dalPrivileges($entity, [$needs]) as $privilege) {
+                    $privileges[] = $privilege;
+                }
+            }
+        }
+
+        return array_values(array_unique($privileges));
+    }
+
+    /**
+     * The payload of a sync operation with the foreign key resolvers replaced by the ids they stand for, as
+     * SyncService resolves them before it writes. An `"id": {"resolver": "product.number", "value": "SW1"}` can name a
+     * stored record, which the DAL then updates, so the record is only classified correctly once it is resolved.
+     *
+     * A caller that holds both `create` and `update` needs no resolution. A caller that holds neither gets its resolved
+     * records named with both, as recordOperations() does for any record with a key. A payload the resolver rejects
+     * stays as it is: its records need `create`, and SyncService refuses the operation afterwards.
+     *
+     * @param array<array-key, mixed> $payload
+     *
+     * @return array<array-key, mixed>
+     */
+    private function resolvedPayload(string $entity, mixed $key, array $payload, ?Context $context): array
+    {
+        if ($this->fkResolver === null || !$this->hasResolver($payload)) {
+            return $payload;
+        }
+
+        if ($context !== null && $context->isAllowed($entity . ':create') && $context->isAllowed($entity . ':update')) {
+            return $payload;
+        }
+
+        try {
+            /** @var array<int, array<string, mixed>> $payload */
+            return $this->fkResolver->resolve(\is_scalar($key) ? (string) $key : 'operation', $entity, $payload);
+        } catch (HttpException) {
+            return $payload;
+        }
+    }
+
+    /**
+     * @param array<array-key, mixed> $payload
+     */
+    private function hasResolver(array $payload): bool
+    {
+        foreach ($payload as $record) {
+            if (!\is_array($record)) {
+                return false;
+            }
+
+            foreach ($record as $value) {
+                if (\is_array($value) && isset($value['resolver'], $value['value'])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

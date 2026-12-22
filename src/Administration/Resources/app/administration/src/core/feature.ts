@@ -133,9 +133,7 @@ export default class Feature {
      * @experimental stableVersion:v6.8.0 feature:ADMIN_DEPRECATION_SILENCE
      * @example
      * if (!Shopware.Feature.isActive('V6_8_0_0')) {
-     *     Shopware.Feature.silence('V6_8_0_0', () => {
-     *         this.initModuleLocales();
-     *     });
+     *     Shopware.Feature.silence('V6_8_0_0', () => this.initModuleLocales());
      * } else {
      *     registerModuleLocales();
      * }

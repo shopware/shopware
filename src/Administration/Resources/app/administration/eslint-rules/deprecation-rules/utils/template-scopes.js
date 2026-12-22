@@ -10,6 +10,9 @@ const { majorVersionOf, directiveMajorTruth, removingMajors } = require('./flag-
 /** The component that silences the deprecations of the components on its first level. */
 const SILENCE_ELEMENT = 'sw-silence-deprecations';
 
+/** Text that may stand between two links of a `v-if` chain: whitespace and Twig comments, which stay text. */
+const BLANK_TEXT = /^(?:\s|\{#(?:[^#]|#(?!\}))*#\})*$/;
+
 /**
  * The camelCase name of a kebab-case attribute, like `ruleFilter` for `rule-filter`.
  */
@@ -43,34 +46,57 @@ function directiveOf(element, name) {
 }
 
 /**
- * The element before `element` among its siblings, skipping text and comments.
+ * Whether `node` is an element with a `v-if` or a `v-else-if`, which a later link of its chain may follow.
  */
-function previousElement(element) {
-    const siblings = element.parent?.children ?? [];
-    const before = siblings.slice(0, siblings.indexOf(element)).filter((sibling) => sibling.type === 'VElement');
-
-    return before.at(-1) ?? null;
+function isOpenLink(node) {
+    return node?.type === 'VElement' && Boolean(directiveOf(node, 'if') ?? directiveOf(node, 'else-if'));
 }
 
 /**
- * The major that removes a later link of a `v-if` chain: the one of an earlier link that is always true once it is
- * active. `null` when no earlier link is.
+ * Whether `node` is an element with a `v-else-if` or a `v-else`, which continues the chain right before it.
  */
-function chainRemovingMajor(element) {
-    for (let link = previousElement(element); link; link = previousElement(link)) {
-        const condition = directiveOf(link, 'if') ?? directiveOf(link, 'else-if');
-        const truth = directiveMajorTruth(condition);
+function isLaterLink(node) {
+    return node?.type === 'VElement' && Boolean(directiveOf(node, 'else-if') ?? directiveOf(node, 'else'));
+}
 
-        if (truth?.value === true) {
-            return truth.version;
-        }
+/**
+ * The elements of the `v-if` chain `element` belongs to, from its `v-if` to its last `v-else-if` or `v-else`.
+ * Only `element` itself when it belongs to no chain.
+ */
+function vIfChainOf(element) {
+    const siblings = (element.parent?.children ?? [element]).filter(
+        (node) => node.type !== 'VText' || !BLANK_TEXT.test(node.value),
+    );
+    let start = siblings.indexOf(element);
 
-        if (!condition || directiveOf(link, 'if')) {
-            return null;
-        }
+    while (isLaterLink(siblings[start]) && isOpenLink(siblings[start - 1])) {
+        start -= 1;
     }
 
-    return null;
+    if (!directiveOf(siblings[start], 'if')) {
+        return [element];
+    }
+
+    let end = start;
+
+    while (isOpenLink(siblings[end]) && isLaterLink(siblings[end + 1])) {
+        end += 1;
+    }
+
+    return siblings.slice(start, end + 1);
+}
+
+/**
+ * The major that removes a later link of a `v-if` chain: the one of the nearest earlier link that is always true once
+ * it is active. `null` when no earlier link is.
+ */
+function chainRemovingMajor(element) {
+    const chain = vIfChainOf(element);
+    const truths = chain
+        .slice(0, chain.indexOf(element))
+        .map((link) => directiveMajorTruth(directiveOf(link, 'if') ?? directiveOf(link, 'else-if')));
+
+    return truths.findLast((truth) => truth?.value === true)?.version ?? null;
 }
 
 /**
@@ -78,16 +104,9 @@ function chainRemovingMajor(element) {
  * active, or an earlier link of its chain is always true. `v-show` still renders, so it removes nothing.
  */
 function elementRemovingMajor(element) {
-    const condition = directiveOf(element, 'if') ?? directiveOf(element, 'else-if');
-    const truth = directiveMajorTruth(condition);
+    const truth = directiveMajorTruth(directiveOf(element, 'if') ?? directiveOf(element, 'else-if'));
 
-    if (truth?.value === false) {
-        return truth.version;
-    }
-
-    const isLaterLink = directiveOf(element, 'else') || directiveOf(element, 'else-if');
-
-    return isLaterLink ? chainRemovingMajor(element) : null;
+    return truth?.value === false ? truth.version : chainRemovingMajor(element);
 }
 
 /**
@@ -115,7 +134,7 @@ function templateRemovingMajors(element) {
 function conditionRemovingMajors(element, node) {
     return [
         ...removingMajors(node),
-        directiveOf(element, 'else-if') ? chainRemovingMajor(element) : null,
+        chainRemovingMajor(element),
         ...templateRemovingMajors(element.parent),
     ].filter(Boolean);
 }
@@ -163,6 +182,7 @@ function passesTruthy(element, prop) {
 module.exports = {
     SILENCE_ELEMENT,
     propNameOf,
+    vIfChainOf,
     templateRemovingMajors,
     conditionRemovingMajors,
     silencingMajor,

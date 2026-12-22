@@ -105,7 +105,11 @@ export default {
             this.$emit('modal-close');
         },
 
-        async onConfirm() {
+        onConfirm() {
+            this.confirmWithSchedulingGuard();
+        },
+
+        async confirmWithSchedulingGuard() {
             if (this.isCheckingSiblings) {
                 return;
             }

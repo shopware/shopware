@@ -44,11 +44,12 @@ computed
 
 methods
   changeRuleType(id: any): any
+  confirmWithSchedulingGuard(): Promise<any>
   createdComponent(): any
   formatActiveFrom(): any
   getSchedulingDecision(): Promise<any>
   onClose(): any
-  onConfirm(): Promise<any>
+  onConfirm(): any
   onSchedulingGuardAddRule(): Promise<any>
   onSchedulingGuardCancel(): any
   onSchedulingGuardSaveAnyway(): any

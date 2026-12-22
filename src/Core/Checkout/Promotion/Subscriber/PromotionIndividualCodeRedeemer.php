@@ -58,7 +58,7 @@ class PromotionIndividualCodeRedeemer implements EventSubscriberInterface
 
         $orderCustomers = $this->getOrderCustomers($orderLineItems, $event);
 
-        // a test order redeems nothing, so its individual codes stay available for real orders
+        // codes of test orders stay redeemable
         $orderLineItems = $orderLineItems->filter(
             static fn (OrderLineItemEntity $item): bool => !$orderCustomers[$item->getOrderId()]->getOrder()?->isTest()
         );
@@ -143,9 +143,9 @@ class PromotionIndividualCodeRedeemer implements EventSubscriberInterface
     }
 
     /**
-     * One write through the Admin or Sync API can carry the line items of several orders.
+     * One write can carry the line items of several orders.
      *
-     * @return array<string, OrderCustomerEntity> the customer of each order, by order id
+     * @return array<string, OrderCustomerEntity> keyed by order id
      */
     private function getOrderCustomers(OrderLineItemCollection $orderLineItems, EntityWrittenEvent $event): array
     {

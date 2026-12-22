@@ -12347,6 +12347,7 @@
                 "sw_sales_channel_detail_base_product_comparison_input_generate_key",
                 "sw_sales_channel_detail_base_settings_link",
                 "sw_sales_channel_detail_base_status_input_active",
+                "sw_sales_channel_detail_base_status_input_store_api_mcp",
                 "sw_sales_channel_detail_custom_field_sets",
                 "sw_sales_channel_detail_product_comparison_template_modal",
                 "sw_sales_channel_detail_product_comparison_template_modal_notification",
@@ -12496,6 +12497,7 @@
                 "sw_sales_channel_detail_base_product_comparison_input_generate_key",
                 "sw_sales_channel_detail_base_settings_link",
                 "sw_sales_channel_detail_base_status_input_active",
+                "sw_sales_channel_detail_base_status_input_store_api_mcp",
                 "sw_sales_channel_detail_custom_field_sets",
                 "sw_sales_channel_detail_options_delete_modal_abort",
                 "sw_sales_channel_detail_options_delete_modal_confirm",
@@ -32869,6 +32871,18 @@
         "sw-integration.mcp.dependencyOf": [
             "sw-integration"
         ],
+        "sw-integration.mcp.deprecatedLabel": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.deprecatedReplacedByTooltip": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.deprecatedTooltip": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.entityPrivilegeHint": [
+            "sw-integration"
+        ],
         "sw-integration.mcp.expandAll": [
             "sw-integration"
         ],
@@ -32890,6 +32904,12 @@
         "sw-integration.mcp.modalTitle": [
             "sw-integration"
         ],
+        "sw-integration.mcp.needsAllOf": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.needsOperationsOfCall": [
+            "sw-integration"
+        ],
         "sw-integration.mcp.noCapabilitiesDescription": [
             "sw-integration"
         ],
@@ -32906,6 +32926,9 @@
             "sw-integration"
         ],
         "sw-integration.mcp.promptsSection": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.replacedByText": [
             "sw-integration"
         ],
         "sw-integration.mcp.requiresLabel": [
@@ -39907,6 +39930,9 @@
         "sw-sales-channel.detail.helpTextIsExternalStorefront": [
             "sw-sales-channel"
         ],
+        "sw-sales-channel.detail.helpTextStoreApiMcpEnabled": [
+            "sw-sales-channel"
+        ],
         "sw-sales-channel.detail.helpTextTaxCalculation.label": [
             "sw-sales-channel"
         ],
@@ -40003,6 +40029,9 @@
         "sw-sales-channel.detail.labelInputSnippet": [
             "sw-sales-channel"
         ],
+        "sw-sales-channel.detail.labelInputStoreApiMcpEnabled": [
+            "sw-sales-channel"
+        ],
         "sw-sales-channel.detail.labelInputTaxCalculation": [
             "sw-sales-channel"
         ],
@@ -40064,6 +40093,12 @@
             "sw-sales-channel"
         ],
         "sw-sales-channel.detail.messageSaveSuccess": [
+            "sw-sales-channel"
+        ],
+        "sw-sales-channel.detail.messageStoreApiMcpLoadError": [
+            "sw-sales-channel"
+        ],
+        "sw-sales-channel.detail.messageStoreApiMcpSaveError": [
             "sw-sales-channel"
         ],
         "sw-sales-channel.detail.navigation": [

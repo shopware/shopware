@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mcp>
+  <mcp-tools>
+    <mcp-tool name="a" url="https://app.example.com/a" read-only="maybe"><label>A</label></mcp-tool>
+  </mcp-tools>
+</mcp>

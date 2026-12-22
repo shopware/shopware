@@ -47,14 +47,25 @@ describe('scripts/extensionTooling/test --target', () => {
     it('switches the version flag of the next major on for Jest', async () => {
         await expect(run(TARGET)).resolves.toMatchObject({ exitCode: 0 });
 
-        expect(environments).toEqual([{ [normalizeFeatureFlag(majorFlag)]: '1' }]);
+        expect(environments).toEqual([
+            {
+                [normalizeFeatureFlag(majorFlag)]: '1',
+                SHOPWARE_ADMIN_EXTENSION_NAME: 'ZeroConfig',
+                SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND: 'bin/console administration:test-extensions',
+            },
+        ]);
     });
 
     /** @characterization */
-    it('adds nothing to the environment without --target', async () => {
+    it('names the extension and the console command of a Composer install for the harness, without --target', async () => {
         await run();
 
-        expect(environments).toEqual([{}]);
+        expect(environments).toEqual([
+            {
+                SHOPWARE_ADMIN_EXTENSION_NAME: 'ZeroConfig',
+                SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND: 'bin/console administration:test-extensions',
+            },
+        ]);
     });
 
     /** @characterization */

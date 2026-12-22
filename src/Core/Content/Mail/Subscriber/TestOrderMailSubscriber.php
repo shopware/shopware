@@ -8,8 +8,7 @@ use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Marks the subject of every mail about a test order, also of customized templates.
- * The mails still go out, so merchants can test them.
+ * Marks mails about test orders in the subject, so that customized templates are covered too.
  *
  * @internal
  */
@@ -29,7 +28,7 @@ class TestOrderMailSubscriber implements EventSubscriberInterface
     {
         $order = $event->getTemplateData()['order'] ?? null;
 
-        // template data sent to the Admin API carries the order as an array
+        // the Admin API can pass the order as an array
         $isTestOrder = $order instanceof OrderEntity ? $order->isTest() : \is_array($order) && ($order['isTest'] ?? false) === true;
 
         if (!$isTestOrder) {
@@ -38,7 +37,7 @@ class TestOrderMailSubscriber implements EventSubscriberInterface
 
         $subject = $event->getData()['subject'] ?? null;
 
-        // the subject is validated after this event, a prefix must not turn a missing one into a valid one
+        // with the prefix, a missing subject would pass the validation that follows
         if (!\is_string($subject) || $subject === '' || str_starts_with($subject, self::SUBJECT_PREFIX)) {
             return;
         }

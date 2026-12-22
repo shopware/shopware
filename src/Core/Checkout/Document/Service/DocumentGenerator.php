@@ -310,8 +310,7 @@ class DocumentGenerator
     }
 
     /**
-     * Gives each operation of a test order that has no document number the order's TEST number,
-     * which the renderers take instead of drawing one from a number range.
+     * Renderers draw a number from a number range unless the operation brings one.
      *
      * @param array<array-key, DocumentGenerateOperation> $operations
      */

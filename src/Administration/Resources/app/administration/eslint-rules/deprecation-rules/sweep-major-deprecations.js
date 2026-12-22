@@ -10,7 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { stringValue } = require('./upgrade-helpers/component-tags');
+const { stringValue, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
 const {
     featureCheckOf,
     majorVersionOf,
@@ -19,6 +19,7 @@ const {
     majorTruth,
     directiveMajorTruth,
     endsWithExit,
+    statementsOf,
 } = require('./utils/flag-conditions');
 const { USAGE, usageOf, interpolatedMajorChecks } = require('./utils/flag-branches');
 const {
@@ -30,7 +31,7 @@ const {
     scriptMarkerAnchors,
 } = require('./utils/script-markers');
 const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
-const { vIfChainOf } = require('./utils/template-scopes');
+const { directiveOf, vIfChainOf } = require('./utils/template-scopes');
 const { jestTestOf, isTestFile, isSpecFile, holdsTest, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
 const { staticName } = require('./utils/script-scopes');
 const { keyName, optionVersion } = require('./utils/deprecation-index');
@@ -47,7 +48,6 @@ const {
     reindent,
     attachedCommentsStart,
     removeStatements,
-    statementListOf,
     replaceStatement,
     ternarySideText,
 } = require('./utils/branch-fixes');
@@ -194,15 +194,6 @@ function overlapEachOther(fixes) {
  */
 function spanOf(fixes) {
     return [Math.min(...fixes.map((fix) => fix.range[0])), Math.max(...fixes.map((fix) => fix.range[1]))];
-}
-
-/**
- * The directive `name` of an element, like its `v-if`. `undefined` when it has none.
- */
-function directiveOf(element, name) {
-    return element.startTag.attributes.find(
-        (attribute) => attribute.directive && attribute.key.name.name === name && !attribute.key.argument,
-    );
 }
 
 /**
@@ -376,8 +367,8 @@ module.exports = {
          * that follow in the same list are dead and go too, except function declarations, which are hoisted.
          */
         function ifFixes(statement, kept) {
-            const list = statementListOf(statement);
-            const exits = kept && endsWithExit(kept) && list;
+            const list = statementsOf(statement.parent);
+            const exits = kept && endsWithExit(kept) && list.length > 0;
             const after = exits ? list.slice(list.indexOf(statement) + 1) : [];
             const dead = after.filter((other) => other.type !== 'FunctionDeclaration');
             const keepsHoisted = dead.length !== after.length;
@@ -488,9 +479,7 @@ module.exports = {
          * The fix that removes an attribute with the whitespace before it.
          */
         function removeAttribute(attribute) {
-            const before = text.slice(0, attribute.range[0]);
-
-            return { range: [before.trimEnd().length, attribute.range[1]], text: '' };
+            return { range: attributeRemovalRange(sourceCode, attribute), text: '' };
         }
 
         /**

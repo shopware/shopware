@@ -249,12 +249,7 @@ function suiteBodyOf(statement) {
         return null;
     }
 
-    const builder = call.arguments.find((argument) =>
-        [
-            'ArrowFunctionExpression',
-            'FunctionExpression',
-        ].includes(argument.type),
-    );
+    const builder = call.arguments.find(isFunction);
 
     return builder?.body.type === 'BlockStatement' ? builder.body : null;
 }

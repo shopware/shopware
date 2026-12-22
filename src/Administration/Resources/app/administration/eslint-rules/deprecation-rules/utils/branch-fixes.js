@@ -7,6 +7,8 @@
  * return from its `fix()` or combine first. They work on the text, so templates use the line helpers too.
  */
 
+const { statementsOf } = require('./flag-conditions');
+
 /** Declarations besides `let` and `const` that are scoped to their block in a module. */
 const LEXICAL_DECLARATIONS = new Set([
     'FunctionDeclaration',
@@ -237,25 +239,6 @@ function clashes(sourceCode, block, replaced, container, keptUntil) {
 }
 
 /**
- * The statement list that holds `statement`, like the body of a block. `null` when `statement` stands alone, like
- * the body of a loop without braces.
- */
-function statementListOf(statement) {
-    const { parent } = statement;
-
-    switch (parent.type) {
-        case 'SwitchCase':
-            return parent.consequent;
-        case 'BlockStatement':
-        case 'StaticBlock':
-        case 'Program':
-            return parent.body;
-        default:
-            return null;
-    }
-}
-
-/**
  * The text that stands for `kept` where it is unwrapped at `indent`: the statements of a block one level up, any
  * other statement as it is. `statements` limits a block to some of its statements.
  */
@@ -285,10 +268,10 @@ function keptText(sourceCode, kept, indent, statements = kept.body) {
 function replaceStatement(sourceCode, statement, kept, { statements } = {}) {
     const { text } = sourceCode;
     const keptStatements = statements ?? (kept?.type === 'BlockStatement' ? kept.body : null);
-    const list = statementListOf(statement);
+    const list = statementsOf(statement.parent);
     const keepsNothing = !kept || keptStatements?.length === 0;
 
-    if (keepsNothing && !list) {
+    if (keepsNothing && list.length === 0) {
         return { range: statement.range, text: '{}' };
     }
 
@@ -297,7 +280,7 @@ function replaceStatement(sourceCode, statement, kept, { statements } = {}) {
     }
 
     const indent = indentAt(text, statement.range[0]);
-    const container = list ? statement.parent : null;
+    const container = list.length > 0 ? statement.parent : null;
     const keepsBraces =
         kept.type === 'BlockStatement' &&
         (!container || clashes(sourceCode, kept, statement, container, statement.range[1]));
@@ -356,7 +339,6 @@ module.exports = {
     reindent,
     attachedCommentsStart,
     removeStatements,
-    statementListOf,
     replaceStatement,
     ternarySideText,
 };

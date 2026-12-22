@@ -161,6 +161,22 @@ describe('documentService', () => {
         expect(uploadRequestSent).toBeTruthy();
     });
 
+    /**
+     * The modals send no number for test orders, and the names of uploaded files have to be unique.
+     * @behavior
+     * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
+     */
+    it('should upload the file of a document without a number under a unique name', async () => {
+        const { documentApiService, clientMock } = getDocumentApiService();
+        const file = new File(['test document'], 'upload_file.pdf', { type: 'application/pdf' });
+
+        clientMock.onPost().reply(200, { data: [{ documentId: 'document-id' }] });
+
+        await documentApiService.createDocument('order-id', 'invoice', { documentNumber: '' }, null, null, {}, file);
+
+        expect(clientMock.history.post.at(-1).url).toContain('fileName=document-id_upload_file&extension=pdf');
+    });
+
     it('is sending create document request return error', async () => {
         const { documentApiService, clientMock } = getDocumentApiService();
 

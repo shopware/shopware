@@ -49,6 +49,8 @@ class KernelTest extends TestCase
 
     private const PROJECT_WITH_ADMINISTRATION_WITHOUT_SERVICE_BUNDLE = __DIR__ . '/_fixtures/Kernel/project-with-administration-without-service-bundle';
 
+    private const PROJECT_WITH_ADMINISTRATION_AND_SERVICE_BUNDLE = __DIR__ . '/_fixtures/Kernel/project-with-administration-and-service-bundle';
+
     private const PROJECT_WITH_XML_PACKAGES = __DIR__ . '/_fixtures/Kernel/project-with-xml-packages';
 
     private const PROJECT_WITH_XML_SERVICES = __DIR__ . '/_fixtures/Kernel/project-with-xml-services';
@@ -165,6 +167,16 @@ class KernelTest extends TestCase
         $bundles = array_map(static fn (object $bundle): string => $bundle::class, iterator_to_array($kernel->registerBundles(), false));
 
         static::assertSame([TwigComponentBundle::class, Administration::class, PentatrionViteBundle::class, Service::class], $bundles);
+    }
+
+    public function testRegisterBundlesDoesNotDuplicateServiceBundleWhenConfigured(): void
+    {
+        $kernel = $this->createKernel(projectDir: self::PROJECT_WITH_ADMINISTRATION_AND_SERVICE_BUNDLE);
+
+        $bundles = array_map(static fn (object $bundle): string => $bundle::class, iterator_to_array($kernel->registerBundles(), false));
+
+        static::assertSame([TwigComponentBundle::class, Administration::class, PentatrionViteBundle::class, Service::class], $bundles);
+        static::assertCount(1, array_filter($bundles, static fn (string $class): bool => $class === Service::class));
     }
 
     public function testConfigureRoutesImportsProjectRoutesScopedToEnvironment(): void

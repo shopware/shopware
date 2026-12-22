@@ -125,6 +125,7 @@ class Kernel extends HttpKernel
 
         // The Administration needs the Service bundle. Projects created with an older recipe do not list it in config/bundles.php.
         if (!isset($bundles[Service::class]) && \in_array('Administration', $instantiatedBundleNames, true)) {
+            $instantiatedBundleNames[] = 'Service';
             yield new Service();
         }
 

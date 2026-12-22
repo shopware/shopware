@@ -44,7 +44,7 @@ export default class ProductReviewForm extends ShopwareComponent {
         this.modalEl?.removeEventListener('show.bs.modal', this.onModalShow);
     }
 
-    /** 
+    /**
      * Passes the current hash to the login, so the guest returns to the same tab.
      */
     onLoginModalShow() {

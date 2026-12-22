@@ -262,7 +262,6 @@ describe('Sw:Form', () => {
         expect(button.innerHTML).toBe('Save');
     });
 
-    // A live region per spinner would read the same message out several times.
     it('puts a submit button outside the form into the loading state, even with a field named id', () => {
         const button = document.createElement('button');
         button.type = 'submit';
@@ -277,6 +276,7 @@ describe('Sw:Form', () => {
         expect(button.classList.contains('is-loading-indicator-inner')).toBe(true);
     });
 
+    // A live region per spinner would read the same message out several times.
     it('announces the submission once, through the status region the form renders', async () => {
         const { el } = createForm(
             `${field('title')}<button type="submit">Save</button><button type="submit">Save and continue</button>`,

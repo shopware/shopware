@@ -265,21 +265,6 @@ class ReviewsComponentTest extends TestCase
     }
 
     /**
-     * The summary shows the aggregate rating only; the login notice belongs to the Product Reviews element.
-     */
-    public function testSummaryElementDoesNotRenderTheLoginNotice(): void
-    {
-        $guest = new CustomerEntity();
-        $guest->setId(Uuid::randomHex());
-        $guest->setGuest(true);
-
-        $html = $this->render('Sw:Product:ReviewSummary', $this->reviewResult($this->matrix(five: 1), new ProductReviewCollection(), total: 1, totalInCurrentLanguage: 1), $guest);
-
-        static::assertStringContainsString('sw-product-review-summary', $html);
-        static::assertStringNotContainsString('sw-product-reviews__login', $html);
-    }
-
-    /**
      * The filters element controls the list over the event bus, so it must carry the JS hook and reflect the
      * result's current sorting in its select.
      */

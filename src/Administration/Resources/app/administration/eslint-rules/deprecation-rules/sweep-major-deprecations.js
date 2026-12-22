@@ -33,8 +33,7 @@ const {
 const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = require('./utils/template-markers');
 const { directiveOf, vIfChainOf } = require('./utils/template-scopes');
 const { jestTestOf, isTestFile, isSpecFile, holdsTest, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
-const { staticName } = require('./utils/script-scopes');
-const { keyName, optionVersion } = require('./utils/deprecation-index');
+const { keyName, optionVersion, isGuardCall } = require('./utils/deprecation-index');
 const { isPure, unusedDeclarations } = require('./utils/unused-declarations');
 const { escapeRegExp } = require('./utils/escape-reg-exp');
 const {
@@ -51,9 +50,6 @@ const {
     replaceStatement,
     ternarySideText,
 } = require('./utils/branch-fixes');
-
-/** The guard call a deprecated member starts with. */
-const GUARD_NAME = 'triggerDeprecationOrThrow';
 
 /** Nodes whose doc comment documents the node itself, so it stays when a branch in them goes. */
 const DOCUMENTED_NODES = new Set([
@@ -129,8 +125,7 @@ function isPureBeforeCheck(condition, version) {
 function guardVersionOf(fn) {
     const first = fn?.body?.type === 'BlockStatement' ? fn.body.body[0] : null;
     const call = first?.type === 'ExpressionStatement' ? first.expression : null;
-    const callee = call?.type === 'CallExpression' ? staticName(call.callee) : null;
-    const flag = callee?.split('.').at(-1) === GUARD_NAME ? stringValue(call.arguments[0]) : null;
+    const flag = isGuardCall(call) ? stringValue(call.arguments[0]) : null;
 
     return flag ? majorVersionOf(flag) : null;
 }

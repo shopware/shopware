@@ -154,6 +154,14 @@ new RuleTester({
             errors: [{ messageId: 'member', data: { name: 'oldTitle', version: 'v6.8.0' } }],
         },
         {
+            name: 'a member guarded through this.Feature, like the accessors of the Shopware object',
+            options,
+            filename,
+            code: `class Example {\n    /** @deprecated tag:v6.8.0 - x */\n    get oldTitle() {\n        this.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'x');\n\n        return 1;\n    }\n\n    title() {}\n}`,
+            output: 'class Example {\n    title() {}\n}',
+            errors: [{ messageId: 'member', data: { name: 'oldTitle', version: 'v6.8.0' } }],
+        },
+        {
             name: 'a private helper without a guard',
             options,
             filename,

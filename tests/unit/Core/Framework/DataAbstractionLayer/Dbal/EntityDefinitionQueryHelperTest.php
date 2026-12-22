@@ -245,6 +245,9 @@ class EntityDefinitionQueryHelperTest extends TestCase
         yield 'block comment close */' => ['a*/b'];
         // malformed UTF-8 makes preg_match('/\p{Cc}/u') return false; the NUL must still be rejected
         yield 'control character behind invalid byte' => ["a\xff\x00b"];
+        yield 'embedded nul byte' => ["pro\x00duct"];
+        yield 'unicode c1 control character' => ["pro\u{0085}duct"];
+        yield 'delete control character' => ["pro\x7fduct"];
     }
 
     #[DataProvider('provideDisallowedIdentifiers')]
@@ -269,12 +272,45 @@ class EntityDefinitionQueryHelperTest extends TestCase
         // lone slash/star cannot form a comment marker, so API-supplied labels keep working
         yield 'lone slash in label' => ['price/range'];
         yield 'lone star in label' => ['col*'];
+        yield 'hash placeholder delimiter' => ['#root#.#field#'];
+        yield 'unicode letter label' => ['größe'];
+        yield 'numeric identifier' => ['123'];
+        yield 'leading zero numeric identifier' => ['0123'];
+        yield 'empty string' => [''];
     }
 
     #[DataProvider('provideAllowedIdentifiers')]
     public function testEscapeAcceptsValidIdentifiers(string $identifier): void
     {
         static::assertSame('`' . $identifier . '`', EntityDefinitionQueryHelper::escape($identifier));
+        // Repeated call hits the static cache and returns the identical escaped identifier
+        static::assertSame('`' . $identifier . '`', EntityDefinitionQueryHelper::escape($identifier));
+    }
+
+    public function testEscapeCacheEvictsWhenMaxSizeExceeded(): void
+    {
+        for ($i = 0; $i < 4100; ++$i) {
+            $identifier = 'cache_test_col_' . $i;
+            static::assertSame('`' . $identifier . '`', EntityDefinitionQueryHelper::escape($identifier));
+        }
+
+        // Still rejects invalid identifiers after cache rollover
+        $this->expectExceptionObject(DataAbstractionLayerException::invalidIdentifier('bad;col'));
+        EntityDefinitionQueryHelper::escape('bad;col');
+    }
+
+    public function testEscapeDoesNotCacheOversizedIdentifiers(): void
+    {
+        $padding = str_repeat('a', 65536);
+        $before = memory_get_usage();
+
+        for ($i = 0; $i < 200; ++$i) {
+            $identifier = $padding . '_' . $i;
+            static::assertSame('`' . $identifier . '`', EntityDefinitionQueryHelper::escape($identifier));
+        }
+
+        // 200 * 64 KiB * 2 (key + escaped value) would retain > 25 MiB if cached
+        static::assertLessThan(2 * 1024 * 1024, memory_get_usage() - $before);
     }
 
     /**
@@ -295,6 +331,8 @@ class EntityDefinitionQueryHelperTest extends TestCase
         yield 'rejects control character' => [".a\nb", false];
         // malformed UTF-8 makes preg_match('/\p{Cc}/u') return false; must fail safe to rejected
         yield 'rejects control character behind invalid byte' => [".a\xff\x00b", false];
+        yield 'allows unicode key' => ['.größe', true];
+        yield 'rejects unicode c1 control character' => [".a\u{0085}b", false];
     }
 
     #[DataProvider('provideJsonPaths')]

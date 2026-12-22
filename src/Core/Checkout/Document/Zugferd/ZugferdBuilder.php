@@ -188,11 +188,14 @@ class ZugferdBuilder
                 information: $paymentMethod->getName()
             );
         } elseif ($paymentMethod->getTechnicalName() === 'payment_invoicepayment' || $paymentMethod->getTechnicalName() === 'payment_prepayment') {
+            $iban = $config->getBankIban();
+            $bic = $config->getBankBic();
+
             $document->getBuilder()->addDocumentPaymentMean(
                 typeCode: (string) ZugferdPaymentMeans::UNTDID_4461_30->value,
                 information: $paymentMethod->getName(),
-                payeeIban: $config->getBankIban(),
-                payeeBic: $config->getBankBic()
+                payeeIban: $iban !== null ? preg_replace('/\s+/u', '', $iban) : null,
+                payeeBic: $bic !== null ? preg_replace('/\s+/u', '', $bic) : null
             );
         }
     }

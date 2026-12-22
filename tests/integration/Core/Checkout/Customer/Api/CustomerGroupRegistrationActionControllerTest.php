@@ -19,8 +19,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextRestorer;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\TestDefaults;
-use Symfony\Component\EventDispatcher\Debug\TraceableEventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * @internal
@@ -39,7 +39,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         $customerId = $this->createCustomer(customerOverride: ['requestedGroupId' => $requestedCustomerGroup->getId()]);
 
         $eventDispatcher = $this->getContainer()->get('event_dispatcher');
-        static::assertInstanceOf(TraceableEventDispatcher::class, $eventDispatcher);
+        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
         $controller = $this->createController($eventDispatcher);
 
         $caughtEvent = null;
@@ -72,7 +72,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         $customerId = $this->createCustomer(customerOverride: ['requestedGroupId' => $requestedCustomerGroup->getId()]);
 
         $eventDispatcher = $this->getContainer()->get('event_dispatcher');
-        static::assertInstanceOf(TraceableEventDispatcher::class, $eventDispatcher);
+        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
         $controller = $this->createController($eventDispatcher);
 
         $caughtEvent = null;
@@ -108,7 +108,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         ]);
 
         $eventDispatcher = $this->getContainer()->get('event_dispatcher');
-        static::assertInstanceOf(TraceableEventDispatcher::class, $eventDispatcher);
+        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
         $controller = $this->createController($eventDispatcher);
 
         $request = new Request();
@@ -133,7 +133,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         ]);
 
         $eventDispatcher = $this->getContainer()->get('event_dispatcher');
-        static::assertInstanceOf(TraceableEventDispatcher::class, $eventDispatcher);
+        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
         $controller = $this->createController($eventDispatcher);
 
         $caughtEvent = null;
@@ -162,7 +162,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         ]);
 
         $eventDispatcher = $this->getContainer()->get('event_dispatcher');
-        static::assertInstanceOf(TraceableEventDispatcher::class, $eventDispatcher);
+        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
         $controller = $this->createController($eventDispatcher);
 
         $request = new Request();
@@ -186,7 +186,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         ]);
 
         $eventDispatcher = $this->getContainer()->get('event_dispatcher');
-        static::assertInstanceOf(TraceableEventDispatcher::class, $eventDispatcher);
+        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
         $controller = $this->createController($eventDispatcher);
 
         $caughtEvent = null;
@@ -212,7 +212,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         $customerId = $this->createCustomer(customerOverride: ['requestedGroupId' => $missingCustomerGroupId]);
 
         $eventDispatcher = $this->getContainer()->get('event_dispatcher');
-        static::assertInstanceOf(TraceableEventDispatcher::class, $eventDispatcher);
+        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
         $controller = $this->createController($eventDispatcher);
 
         $request = new Request();
@@ -229,7 +229,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         $customerId = $this->createCustomer(customerOverride: ['requestedGroupId' => $missingCustomerGroupId]);
 
         $eventDispatcher = $this->getContainer()->get('event_dispatcher');
-        static::assertInstanceOf(TraceableEventDispatcher::class, $eventDispatcher);
+        static::assertInstanceOf(EventDispatcherInterface::class, $eventDispatcher);
         $controller = $this->createController($eventDispatcher);
 
         $request = new Request();
@@ -255,7 +255,7 @@ class CustomerGroupRegistrationActionControllerTest extends TestCase
         return $customerGroup;
     }
 
-    private function createController(TraceableEventDispatcher $eventDispatcher): CustomerGroupRegistrationActionController
+    private function createController(EventDispatcherInterface $eventDispatcher): CustomerGroupRegistrationActionController
     {
         return new CustomerGroupRegistrationActionController(
             $this->getContainer()->get('customer.repository'),

@@ -829,15 +829,19 @@ The ESLint rule `sw-deprecation-rules/valid-api-markers` uses it and reports, in
 - a missing or malformed version
 - an unknown kind
 - a missing key, or a key the kind does not take
+- a version that is released already, compared with `SHOPWARE_FALLBACK_VERSION` in `src/Core/Kernel.php`
+- an `@experimental` that is not `@experimental stableVersion:vX.Y.Z` with an optional `feature:<NAME>` in ALL_CAPS
 
 Without the rule such a comment would stay a plain comment, and the change would surface as an unannounced break in the major.
+`@experimental` is no marker of the public API, the rule only checks it because the PHP test no longer does.
 
-The PHP test `AnnotationTagTester` checks the version of `@deprecated` in every file of the repository as well, with its own grammar.
+The PHP test `AnnotationTagTest` skips the `.js`, `.ts` and `.html.twig` files below `src/` and `test/`, so each of them has one validator.
+It still checks the other files of the Administration, such as `.scss` files and scripts outside the lint run, with its own grammar.
 A change to the `@deprecated` grammar has to be made in both places.
 
-The rule checks the format only.
+The rule checks the format and the version only.
 The break check reads the markers of a block and decides with them whether a change is announced, see "Break check".
-Nothing reports a marker on an element its kind does not fit, or a marker whose version is released already.
+Nothing reports a marker on an element its kind does not fit.
 
 ## Break check
 
@@ -845,17 +849,20 @@ The break check compares the snapshot of a base commit with that of a head commi
 It generates both snapshots with the generator of the checkout and the major flags of the head commit, and it ignores the committed files.
 
 ```bash
-composer admin:check-public-api -- [--github] [--report-only] [--json <file>] <base> <head>
+composer admin:check-public-api -- [--github] [--report-only] [--json <file>] [--details <url>] <base> <head>
 ```
 
 The command prints the summary and fails when the change has unannounced breaks.
+The `Fix:` line of a break names its change pattern, which [the coding guidelines](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md#change-patterns) explain.
 `--github` adds a GitHub annotation per break on its line in the head commit and writes the summary to the job summary in `GITHUB_STEP_SUMMARY`.
 `--report-only` keeps the exit code at 0 when the change has breaks and turns the annotations into warnings.
 `--json` also writes the report that the compare page reads.
+`--details` prints a link to the page that shows the findings, below the summary and in the job summary, when the change has findings.
 A commit the check cannot read still fails the command.
 
-The job `public-api-break-check` in `.github/workflows/admin.yml` runs the check with both options on every pull request, between the merge commit and its first parent.
-This is the shadow mode of the check: it shows its findings on live pull requests, but it fails no pull request, and `admin-check` does not wait for it.
+The job `public-api-break-check` in `.github/workflows/admin.yml` runs the check with `--github` on every pull request, between the merge commit and its first parent.
+It fails the pull request on an unannounced break, and `admin-check` waits for it.
+Its output links the compare page: the stored report of the pull request when it targets trunk, and a comparison of the two commits in the browser otherwise.
 On pull requests into trunk, the pipeline also stores the report and links it from the commit status "Public API", see `scripts/generate-public-api/README.md`.
 
 A commit can hold templates that no component uses.
@@ -1126,7 +1133,23 @@ A public child of a private parent keeps its own finding, because the change is 
 For the same reason a private service keeps its own finding apart from the one of its public class.
 A component that becomes `@private` with the change was public API until then, so its findings keep their group.
 
-An accepted break, which a file in the repository would allow, does not exist yet.
+A break made on purpose needs an entry in `public-api-accepted-breaks.json` beside `public-api/`, which has a code owner:
+
+```json
+[
+    {
+        "rule": "block_missing",
+        "element": "component:sw-example-card/block:sw_example_card_title",
+        "reason": "The card is rebuilt for the new navigation, agreed in https://github.com/shopware/shopware/discussions/1"
+    }
+]
+```
+
+Only the entries a change adds accept its breaks, so an old entry never accepts a later break.
+To break the same element on purpose again, add an entry with a new reason, or replace the old one.
+The check lists an accepted break under `Allowed`, with its reason after `Accepted:`.
+An added entry that names no break of the change fails the check, as does an entry without one of the three keys.
+The compare page only applies the entries when it shows a stored report, not when it compares in the browser.
 
 ### Summary
 

@@ -10,6 +10,7 @@ export const mockGet = jest.fn();
 export const mockCreateRepository = jest.fn();
 export const mockGetSystemConfig = jest.fn(() => Promise.resolve([]));
 export const mockGetSystemConfigValues = jest.fn(() => Promise.resolve({}));
+export const mockSaveSystemConfigValues = jest.fn(() => Promise.resolve());
 export const mockGetCustomFieldSets = jest.fn(() => Promise.resolve([]));
 
 /**
@@ -50,6 +51,7 @@ const defaultSalesChannelResponse = {
  * system config and custom field services backed by the exported mocks.
  * Shared by the specs of this directory and the colocated `sw-sales-channel-detail.spec.js`.
  * @private
+ * @param {Record<string, unknown> | unknown[]} [optionsOrLegacyArg]
  */
 export default async function createWrapper(optionsOrLegacyArg = { id: '1a2b3c4d' }) {
     const hasOptionsShape =
@@ -61,6 +63,7 @@ export default async function createWrapper(optionsOrLegacyArg = { id: '1a2b3c4d
             'salesChannelResponse',
             'routeName',
             'routerPush',
+            'stubs',
         ].some((key) => Object.hasOwn(optionsOrLegacyArg, key));
 
     const normalizedOptions = Array.isArray(optionsOrLegacyArg)
@@ -74,6 +77,7 @@ export default async function createWrapper(optionsOrLegacyArg = { id: '1a2b3c4d
         salesChannelResponse = {},
         routeName = '',
         routerPush = jest.fn(),
+        stubs = {},
     } = normalizedOptions;
 
     mockGet.mockResolvedValue({
@@ -145,6 +149,7 @@ export default async function createWrapper(optionsOrLegacyArg = { id: '1a2b3c4d
                     template: '<button class="mt-button"><slot /></button>',
                     props: ['variant', 'size'],
                 },
+                ...stubs,
             },
             provide: {
                 repositoryFactory: {
@@ -165,6 +170,7 @@ export default async function createWrapper(optionsOrLegacyArg = { id: '1a2b3c4d
                 },
                 systemConfigApiService: Object.assign(createSystemConfigApiService(), {
                     getValues: mockGetSystemConfigValues,
+                    saveValues: mockSaveSystemConfigValues,
                     batchSave: () => Promise.resolve(),
                 }),
                 customFieldDataProviderService: {

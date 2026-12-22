@@ -214,6 +214,9 @@ class AppArchiveValidatorTest extends TestCase
         yield 'top-level directory entry first' => [
             'entries' => ['TestApp/', 'TestApp/manifest.xml'],
         ];
+        yield 'bare prefix entry without trailing slash' => [
+            'entries' => ['TestApp/manifest.xml', 'TestApp'],
+        ];
         yield 'nested files' => [
             'entries' => ['TestApp/manifest.xml', 'TestApp/Resources/app/x.js'],
         ];

@@ -676,14 +676,6 @@ Before, such a request used the default currency of the sales channel unless the
 On a domain configured for another currency, the prices differed from the page, and the `sw-cache-hash` cookie shared with the page was rewritten on every call.
 A `sw-currency-id` header on the request still takes precedence.
 
-### Store API responses vary on the measurement unit headers
-
-The `sw-measurement-length-unit` and `sw-measurement-weight-unit` request headers convert product measurements in Store API responses, but they were not part of `Vary` or of the built-in HTTP cache key.
-A cached response in one unit could be served to a request that asked for another.
-Both headers are now listed in `HttpCacheVariantHeaders::HEADERS`, so they are emitted in `Vary` and folded into the cache key.
-Reverse proxies that honor `Vary` need no change.
-Setups with a custom cache key should add the headers.
-
 ### App template priority requires a value when set explicitly
 
 Stored `template_load_priority` `null` values of the `app` database table are replaced with `0`.

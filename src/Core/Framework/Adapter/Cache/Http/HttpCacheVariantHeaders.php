@@ -31,8 +31,6 @@ final readonly class HttpCacheVariantHeaders
         PlatformRequest::HEADER_LANGUAGE_ID,
         PlatformRequest::HEADER_CURRENCY_ID,
         PlatformRequest::HEADER_INCLUDE_SEO_URLS,
-        PlatformRequest::HEADER_MEASUREMENT_LENGTH_UNIT,
-        PlatformRequest::HEADER_MEASUREMENT_WEIGHT_UNIT,
         HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE,
     ];
 }

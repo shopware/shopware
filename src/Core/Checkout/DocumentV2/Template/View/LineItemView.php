@@ -160,7 +160,7 @@ final readonly class LineItemView
 
         $items[] = new self(
             lineId: $parentPosition . $lineItem->getPosition(),
-            productNumber: $product?->getProductNumber(),
+            productNumber: $lineItem->getPayload()['productNumber'] ?? $product?->getProductNumber(),
             ean: $product?->getEan(),
             name: $lineItem->getLabel(),
             quantity: $quantity,
@@ -261,7 +261,7 @@ final readonly class LineItemView
 
         return new self(
             lineId: $lineId,
-            productNumber: $product?->getProductNumber(),
+            productNumber: $lineItem->getPayload()['productNumber'] ?? $product?->getProductNumber(),
             ean: $product?->getEan(),
             name: $lineItem->getLabel(),
             quantity: $quantity,

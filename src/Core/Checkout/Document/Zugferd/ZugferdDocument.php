@@ -276,7 +276,7 @@ class ZugferdDocument
             ->setDocumentPositionProductDetails(
                 $lineItem->getLabel(),
                 '',
-                $product?->getProductNumber(),
+                $lineItem->getPayload()['productNumber'] ?? $product?->getProductNumber(),
                 globalIDType: ZugferdSchemeIdentifiers::ISO_6523_0088,
                 globalID: $product?->getEan(),
                 brandName: $product?->getManufacturer()?->getName()

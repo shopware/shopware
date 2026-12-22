@@ -245,7 +245,7 @@ elasticsearch:
                 type: custom
                 tokenizer: whitespace
                 char_filter: ['sw_unit_glue']
-                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_multiplexer', 'sw_inch_fraction_strip', 'sw_inch_decimal_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_english_stop_filter', 'flatten_graph', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
+                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_multiplexer', 'sw_inch_fraction_strip', 'sw_inch_decimal_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_single_character_mask', 'sw_english_stop_filter', 'flatten_graph', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
             sw_german_analyzer:
                 type: custom
                 tokenizer: whitespace
@@ -259,7 +259,7 @@ elasticsearch:
                 type: custom
                 tokenizer: whitespace
                 char_filter: ['sw_decimal_normalize', 'sw_unit_glue']
-                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_multiplexer', 'sw_inch_fraction_strip', 'sw_inch_decimal_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_german_stop_filter', 'flatten_graph', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
+                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_multiplexer', 'sw_inch_fraction_strip', 'sw_inch_decimal_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_single_character_mask', 'sw_german_stop_filter', 'flatten_graph', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
         filter:
             sw_ngram_filter:
                 type: ngram
@@ -299,6 +299,10 @@ elasticsearch:
                 preserve_original: true
                 patterns:
                     - '(?<![0-9/]|[0-9]-)([0-9]/[0-9])(?![0-9/])'
+            sw_single_character_mask:
+                type: pattern_replace
+                pattern: '^.$'
+                replacement: '-'
             sw_length_min:
                 type: length
                 min: 2

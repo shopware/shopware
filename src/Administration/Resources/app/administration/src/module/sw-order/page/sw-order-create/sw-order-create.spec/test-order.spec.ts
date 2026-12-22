@@ -45,7 +45,7 @@ describe('src/module/sw-order/page/sw-order-create test order', () => {
     });
 
     /**
-     * The test order flag cannot change once the order is saved, so the order shows it before saving.
+     * Shown before saving, because the flag cannot change afterwards.
      * @characterization
      */
     it('should mark a test order with a badge next to the title', async () => {

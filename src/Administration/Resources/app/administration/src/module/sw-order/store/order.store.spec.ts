@@ -351,7 +351,6 @@ describe('src/module/sw-order/store/order.store', () => {
     });
 
     /**
-     * The create order screen's "test order" toggle reaches the proxy order route, which turns it into the state.
      * @behavior
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
      */

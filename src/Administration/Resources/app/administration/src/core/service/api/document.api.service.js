@@ -62,7 +62,7 @@ class DocumentApiService extends ApiService {
                     const documentId = responseDoc[0]?.documentId;
                     const fileName = file.name.split('.').shift();
                     const fileExtension = file.name.split('.').pop();
-                    route = `/_action/document/${documentId}/upload?fileName=${config.documentNumber}_${fileName}&extension=${fileExtension}`;
+                    route = `/_action/document/${documentId}/upload?fileName=${config.documentNumber || documentId}_${fileName}&extension=${fileExtension}`;
                     headers['Content-Type'] = file.type;
                     responseDoc = this.httpClient.post(route, file, {
                         additionalParams,

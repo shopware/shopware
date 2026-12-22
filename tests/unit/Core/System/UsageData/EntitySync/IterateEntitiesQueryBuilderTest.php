@@ -238,9 +238,10 @@ class IterateEntitiesQueryBuilderTest extends TestCase
         $queryBuilder = $this->iteratorFactory->create(TestOrderTransactionCaptureDefinition::ENTITY_NAME, Operation::CREATE, new \DateTimeImmutable(), null);
 
         static::assertStringContainsString(
-            '(NOT EXISTS (SELECT 1 FROM `order_transaction` test_order_path_0'
-            . ' INNER JOIN `order` test_order_path_1 ON test_order_path_1.`id` = test_order_path_0.`order_id` AND test_order_path_1.`version_id` = :testOrderVersionId'
-            . ' WHERE (test_order_path_0.`id` = `order_transaction_capture`.`order_transaction_id` AND test_order_path_0.`version_id` = :testOrderVersionId)'
+            '(`order_transaction_capture`.`order_transaction_id` IS NULL OR `order_transaction_capture`.`order_transaction_id` NOT IN ('
+            . 'SELECT test_order_path_0.`id` FROM `order_transaction` test_order_path_0'
+            . ' INNER JOIN `order` test_order_path_1 ON test_order_path_1.`id` = test_order_path_0.`order_id`'
+            . ' WHERE (test_order_path_0.`version_id` = :testOrderVersionId) AND (test_order_path_1.`version_id` = :testOrderVersionId)'
             . ' AND (test_order_path_1.`is_test` = 1)))',
             $queryBuilder->getSQL()
         );

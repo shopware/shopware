@@ -77,12 +77,10 @@ class OrderEntityTest extends TestCase
         $order = new OrderEntity();
 
         static::assertFalse($order->isTest());
-        static::assertFalse($order->getIsTest());
 
         $order->setIsTest(true);
 
         static::assertTrue($order->isTest());
-        static::assertTrue($order->getIsTest());
     }
 
     public function testLineItemsGetterAndSetter(): void

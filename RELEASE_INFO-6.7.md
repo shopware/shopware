@@ -85,6 +85,13 @@ A partial read with `Criteria::addFields()` of a variant returned an empty inher
 When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
 This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
 
+### Flat ID aggregations for Elasticsearch
+
+Elasticsearch criteria parsers can override `getFlatAggregationFields()` to list `ManyToManyIdField` property names for simple top-level terms aggregations.
+Only opt in keyword fields that contain the same IDs as the nested association for every document, including inherited values.
+`ProductCriteriaParser` uses the existing ID fields for properties, options and tags without requiring a reindex.
+If a custom product index omits or changes these fields, exclude them in the parser override.
+
 ### New company address blocks in letter header document template
 
 The following new blocks have been added to the `letter_header.html.twig` document template for easier customization of the company address side info parts:

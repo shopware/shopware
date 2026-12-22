@@ -7,7 +7,7 @@ use horstoeko\zugferd\ZugferdDocumentBuilder;
 use horstoeko\zugferd\ZugferdProfiles;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
@@ -83,37 +83,21 @@ class ZugferdDocumentTest extends TestCase
             ->withProductLineItem($lineItem, '');
     }
 
-    #[TestWith([true], 'should not throw when negative price is allowed')]
-    #[TestWith([false], 'should throw when negative price is disallowed')]
-    public function testWithNegativePrice(bool $allowNegative): void
+    #[DoesNotPerformAssertions]
+    public function testWithNegativePriceDoesNotThrowWhenNegativePricesAreAllowed(): void
     {
-        if ($allowNegative) {
-            static::expectNotToPerformAssertions();
-        } else {
-            static::expectExceptionObject(DocumentException::generationError('Price can\'t be negative'));
-        }
-
-        $lineItem = new OrderLineItemEntity();
-        $lineItem->setLabel('Test Item');
-        $lineItem->setUnitPrice(-10);
-        $lineItem->setTotalPrice(-10);
-        $lineItem->setPosition(1);
-        $lineItem->setQuantity(1);
-
-        $lineItem->setPrice(new CalculatedPrice(
-            $lineItem->getUnitPrice(),
-            $lineItem->getTotalPrice(),
-            new CalculatedTaxCollection(),
-            new TaxRuleCollection()
-        ));
-
         $zugferdDocument = new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3));
+        $zugferdDocument->allowNegativeProductLineItems();
 
-        if ($allowNegative) {
-            $zugferdDocument->allowNegativeProductLineItems();
-        }
+        $zugferdDocument->withProductLineItem($this->createNegativePriceLineItem(), '');
+    }
 
-        $zugferdDocument->withProductLineItem($lineItem, '');
+    public function testWithNegativePriceThrowsWhenNegativePricesAreDisallowed(): void
+    {
+        static::expectExceptionObject(DocumentException::generationError('Price can\'t be negative'));
+
+        (new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3)))
+            ->withProductLineItem($this->createNegativePriceLineItem(), '');
     }
 
     /**
@@ -700,6 +684,25 @@ class ZugferdDocumentTest extends TestCase
         $this->validateDocument($document->getDomContent($order, $calculator), ['100.00', '0.00', '0.00', '100.00', '0.00', '100.00', '100.00', '0.00']);
     }
 
+    public function testProductEanUsesGtinScheme(): void
+    {
+        $product = new ProductEntity();
+        $product->setProductNumber('123');
+        $product->setEan('4012345001235');
+
+        $lineItem = $this->createOrderLineItem(price: 10.0, taxRate: 7.0, isGross: false, position: 1);
+        $lineItem->setProduct($product);
+
+        $builder = ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3);
+        (new ZugferdDocument($builder))->withProductLineItem($lineItem, '');
+
+        $productIdentifier = $builder->getContentAsDomDocument()->getElementsByTagName('GlobalID')->item(0);
+
+        static::assertInstanceOf(\DOMElement::class, $productIdentifier);
+        static::assertSame('0160', $productIdentifier->getAttribute('schemeID'));
+        static::assertSame('4012345001235', $productIdentifier->textContent);
+    }
+
     #[DataProvider('basisQuantityProvider')]
     public function testBasisQuantityIsAlwaysOne(?int $purchaseUnit, string $expectedBasisQuantity): void
     {
@@ -1154,6 +1157,25 @@ class ZugferdDocumentTest extends TestCase
         $builder = ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3);
 
         static::assertSame($builder, (new ZugferdDocument($builder))->getBuilder());
+    }
+
+    private function createNegativePriceLineItem(): OrderLineItemEntity
+    {
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setLabel('Test Item');
+        $lineItem->setUnitPrice(-10);
+        $lineItem->setTotalPrice(-10);
+        $lineItem->setPosition(1);
+        $lineItem->setQuantity(1);
+
+        $lineItem->setPrice(new CalculatedPrice(
+            $lineItem->getUnitPrice(),
+            $lineItem->getTotalPrice(),
+            new CalculatedTaxCollection(),
+            new TaxRuleCollection()
+        ));
+
+        return $lineItem;
     }
 
     private function createDocument(bool $isGross = false, ?TaxExemptionView $taxExemption = null): ZugferdDocumentMock

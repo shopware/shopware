@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\Media\Aggregate\MediaThumbnail;
 
 use Shopware\Core\Content\Media\Aggregate\MediaThumbnailSize\MediaThumbnailSizeEntity;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
@@ -27,6 +28,8 @@ class MediaThumbnailEntity extends Entity
     protected int $height;
 
     protected ?string $url = '';
+
+    protected ?MediaAiOrigin $aiOrigin = null;
 
     #[PropertyTypeNarrowing(version: 'v6.8.0', newType: 'string', description: 'The property will no longer allow null.')]
     protected ?string $mediaId;
@@ -139,8 +142,21 @@ class MediaThumbnailEntity extends Entity
         return $this->path ?? '';
     }
 
+    public function getAiOrigin(): ?MediaAiOrigin
+    {
+        return $this->aiOrigin ?? $this->media?->getAiOrigin();
+    }
+
     public function setPath(?string $path): void
     {
         $this->path = $path;
+    }
+
+    public function jsonSerialize(): array
+    {
+        $data = parent::jsonSerialize();
+        $data['aiOrigin'] = $this->getAiOrigin();
+
+        return $data;
     }
 }

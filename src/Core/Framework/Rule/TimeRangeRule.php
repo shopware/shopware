@@ -49,6 +49,14 @@ class TimeRangeRule extends Rule
         ];
     }
 
+    public function getConfig(): RuleConfig
+    {
+        return (new RuleConfig())
+            ->timeField('fromTime')
+            ->timeField('toTime')
+            ->timezoneField('timezone');
+    }
+
     private function extractTime(string $time, ?string $timezone, \DateTimeImmutable $now): \DateTimeInterface
     {
         if ($timezone) {

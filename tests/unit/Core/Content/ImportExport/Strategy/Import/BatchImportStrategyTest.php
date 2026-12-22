@@ -49,6 +49,9 @@ class BatchImportStrategyTest extends ImportStrategyTestCase
         static::assertSame([], $result->failedRecords);
     }
 
+    /**
+     * @param non-empty-string $method
+     */
     #[DataProvider('importProvider')]
     public function testSuccessfulCommit(Config $config, string $method): void
     {

@@ -47,6 +47,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\SuffixFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Rule\Container\AndRule;
 use Shopware\Core\Framework\Rule\Container\OrRule;
 use Shopware\Core\Framework\Rule\Rule;
@@ -558,9 +559,9 @@ class OrderRouteTest extends TestCase
 
         $rateLimiter = $this->createMock(RateLimiter::class);
         $rateLimiter->expects($this->once())->method('ensureAccepted')
-            ->with(RateLimiter::GUEST_LOGIN, 'deeplinkcode-127.0.0.1');
+            ->with(RateLimiter::GUEST_LOGIN, RateLimitKey::getIdentifierKey('deeplinkcode') . '-127.0.0.1');
         $rateLimiter->expects($exception === null ? $this->once() : $this->never())->method('reset')
-            ->with(RateLimiter::GUEST_LOGIN, 'deeplinkcode-127.0.0.1');
+            ->with(RateLimiter::GUEST_LOGIN, RateLimitKey::getIdentifierKey('deeplinkcode') . '-127.0.0.1');
 
         $route = new OrderRoute(
             $orderRepository,

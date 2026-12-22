@@ -43,7 +43,7 @@ final readonly class ReferenceInvoiceLoader
             '`document`.`document_number` as documentNumber',
         )->from('`document`', '`document`')
             ->innerJoin('`document`', '`document_type`', '`document_type`', '`document`.`document_type_id` = `document_type`.`id`')
-            ->innerJoin('`document`', '`order`', '`order`', '`document`.`order_id` = `order`.`id`');
+            ->leftJoin('`document`', '`order`', '`order`', '`document`.`order_id` = `order`.`id` AND `document`.`order_version_id` = `order`.`version_id`');
 
         $builder->where('`document_type`.`technical_name` IN (:technicalNames)')
             ->andWhere('`document`.`order_id` = :orderId');

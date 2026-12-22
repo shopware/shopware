@@ -79,6 +79,14 @@ class ReferenceInvoiceLoaderTest extends TestCase
 
         static::assertNotSame('', $invoice['id']);
         static::assertSame($invoice['id'], $invoiceStructLatest->getId());
+
+        $storedOrderVersionId = $this->connection->fetchOne(
+            'SELECT LOWER(HEX(`order_version_id`)) FROM `document` WHERE `id` = :id',
+            ['id' => Uuid::fromHexToBytes($invoiceStructLatest->getId())],
+        );
+
+        static::assertNotSame(Defaults::LIVE_VERSION, $storedOrderVersionId);
+        static::assertSame($storedOrderVersionId, $invoice['orderVersionId']);
     }
 
     public function testLoadWithoutReferenceDocumentIdWithOneSentDocument(): void

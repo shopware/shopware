@@ -382,7 +382,6 @@ DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only
 DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
 ```
 
-A failure prints the update command of your install layout.
 This writes `.shopware-admin-deprecation-baseline.json` beside your Jest config, in its `rootDir`.
 It lists each deprecation message, the usage site, either a component path or a file relative to the baseline, and the runs that need it:
 

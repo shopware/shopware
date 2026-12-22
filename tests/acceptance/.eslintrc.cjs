@@ -28,7 +28,8 @@ module.exports = {
             'error',
             'always-multiline',
         ],
-        'no-unused-vars': 'warn',
+        // the TypeScript rule below replaces it, the base rule reports the parameters of function types
+        'no-unused-vars': 'off',
         '@typescript-eslint/no-unused-vars': 'warn',
         'playwright/expect-expect': 'off',
         'playwright/no-skipped-test': [

@@ -1,4 +1,4 @@
-import { test, expect, getCurrencyCodeFromLocale, getLocale } from '@fixtures/AcceptanceTest';
+import { test, expect, getCurrencyCodeFromLocale } from '@fixtures/AcceptanceTest';
 
 test(
     'Creates a screenshot of the Storefront Search Result Page.',

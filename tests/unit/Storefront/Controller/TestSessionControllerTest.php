@@ -39,7 +39,7 @@ use Symfony\Component\Validator\Validation;
 class TestSessionControllerTest extends TestCase
 {
     /**
-     * The target the controller stub's redirects to a route carry.
+     * The stub redirects to the route name instead of its URL.
      */
     private const HOME = 'frontend.home.page';
 
@@ -59,8 +59,7 @@ class TestSessionControllerTest extends TestCase
     }
 
     /**
-     * The Administration posts the token to the start, so it never ends up in a URL, and every visitor of a test session,
-     * logged in or not, can end it. Neither response may be stored by a cache.
+     * Posting keeps the token out of URLs, and no cache may store either response.
      */
     #[DataProvider('routeProvider')]
     public function testTheRoutesAcceptOnlyPostsAndAreNeverStored(string $name, string $path): void
@@ -72,7 +71,7 @@ class TestSessionControllerTest extends TestCase
         static::assertSame([Request::METHOD_POST], $route->getMethods());
         static::assertSame([StorefrontRouteScope::ID], $route->getDefault(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE));
         static::assertTrue($route->getDefault(PlatformRequest::ATTRIBUTE_NO_STORE));
-        // a POST cannot follow the maintenance redirect, which only answers GET
+        // the maintenance page only answers GET, so a redirected POST would loop
         static::assertTrue($route->getDefault(PlatformRequest::ATTRIBUTE_IS_ALLOWED_IN_MAINTENANCE));
     }
 
@@ -132,7 +131,7 @@ class TestSessionControllerTest extends TestCase
         static::assertFalse($request->getSession()->has(CheckoutTestMode::SESSION_KEY));
         static::assertSame('kept', $request->getSession()->get('other'));
         static::assertSame([StorefrontController::SUCCESS => ['checkout.testSession.endSuccess']], $this->controller->recorder()->flashBag);
-        // the page the test session ended on may only answer a POST, like the confirm page after a cart error
+        // the previous page may only answer a POST, like the confirm page after a cart error
         static::assertSame(self::HOME, $this->redirectTarget($response));
     }
 
@@ -140,7 +139,7 @@ class TestSessionControllerTest extends TestCase
     {
         $key = InMemory::plainText(str_repeat('test-secret-', 6));
 
-        // tokens are issued with the system clock, so the validating clock gets a little leeway
+        // tokens use the system clock, so the validating clock gets some leeway
         $configuration = Configuration::forSymmetricSigner(new Sha256(), $key)
             ->withValidationConstraints(new SignedWith(new Sha256(), $key), new StrictValidAt(new MockClock(), new \DateInterval('PT5S')));
 

@@ -14,11 +14,8 @@ use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Ends the test session when the customer logs out, and tells the storefront visitor that new orders are real orders again.
- * The storefront logout migrates the session and keeps its attributes, so the mark would outlive the logout otherwise.
- * The marker cookie follows on the next uncached response, see {@see TestSessionMarkerCookieSubscriber}.
- * A guest's logout keeps the test session: with `core.cart.logoutGuestAfterCheckout` the finish page logs every guest out,
- * and a tester placing several guest orders would have to start a new test session after each one.
+ * The storefront logout keeps the session's attributes, so a customer's logout has to end the test session explicitly.
+ * A guest's logout keeps it, because with `core.cart.logoutGuestAfterCheckout` the finish page logs every guest out.
  *
  * @internal
  */
@@ -46,7 +43,7 @@ class TestSessionLogoutSubscriber implements EventSubscriberInterface
 
         $request = $this->requestStack->getMainRequest();
 
-        // a request without an initialized session, like a Store API logout with a context token, has no mark to remove
+        // a Store API logout with a context token has no session
         if ($request === null || !$request->hasSession(true)) {
             return;
         }
@@ -54,7 +51,7 @@ class TestSessionLogoutSubscriber implements EventSubscriberInterface
         $session = $request->getSession();
         $markedSalesChannelId = $session->remove(CheckoutTestMode::SESSION_KEY);
 
-        // only the storefront the test session ran in showed the bar; on a Store API logout the message would turn up on a later, unrelated page
+        // the message belongs to the storefront that showed the bar, not to a later page after a Store API logout
         if ($markedSalesChannelId !== $event->getSalesChannelId()
             || !$this->isStorefrontRequest($request)
             || !$session instanceof FlashBagAwareSessionInterface

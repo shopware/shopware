@@ -29,8 +29,8 @@ final class CheckoutTestMode
     final public const SESSION_KEY = 'sw-test-session';
 
     /**
-     * Plain, session-scoped cookie that tells storefront JavaScript on cached pages that a test session is active.
-     * It is a display hint only: the session attribute decides whether an order becomes a test order.
+     * Tells storefront JavaScript on cached pages that a test session is active.
+     * Only a display hint: the session attribute decides whether an order becomes a test order.
      */
     final public const MARKER_COOKIE = 'sw-test-session';
 

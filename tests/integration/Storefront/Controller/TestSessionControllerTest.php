@@ -19,7 +19,6 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Drives a test session through the real kernel, from the start route to the stored orders.
  * The test session storage reports every session as started, so this does not cover session timing.
  *
  * @internal
@@ -66,8 +65,7 @@ class TestSessionControllerTest extends TestCase
     }
 
     /**
-     * Maintenance mode answers a request from an IP address that is not allowlisted with a 307 to the maintenance page.
-     * A browser repeats a POST on a 307, and the maintenance page only answers GET, so the start would loop.
+     * A 307 to the maintenance page would loop: the browser repeats the POST, and the page only answers GET.
      */
     public function testTheStartIsReachableInMaintenanceMode(): void
     {
@@ -88,7 +86,7 @@ class TestSessionControllerTest extends TestCase
     }
 
     /**
-     * @return int|null the stored is_test of the order the checkout placed, null if it placed none
+     * @return int|null is_test of the placed order, null if none was placed
      */
     private function placeOrder(KernelBrowser $browser, string $productId): ?int
     {

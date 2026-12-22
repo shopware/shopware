@@ -89,14 +89,19 @@ class McpToolListControllerTest extends TestCase
     public function testListIncludesPrivilegesFromCompileTimeConfig(): void
     {
         $page = new Page([self::makeTool('shopware-entity-delete')], null);
-        $privileges = ['static' => ['product:read'], 'entityParam' => null, 'operations' => ['update']];
+        $entityRequirements = [
+            ['entityParam' => 'entity', 'operations' => ['read'], 'dependsOnArguments' => false],
+            ['entityParam' => 'entity', 'operations' => ['update'], 'dependsOnArguments' => false],
+        ];
+        $privileges = ['static' => ['product:read'], 'entityParam' => 'entity', 'operations' => ['read', 'update'], 'entityRequirements' => $entityRequirements];
         $controller = $this->makeController($page, [], ['shopware-entity-delete' => $privileges]);
 
         $data = json_decode((string) $controller->list()->getContent(), true);
 
         static::assertSame(['product:read'], $data[0]['requiredPrivileges']['static']);
-        static::assertNull($data[0]['requiredPrivileges']['entityParam']);
-        static::assertSame(['update'], $data[0]['requiredPrivileges']['operations']);
+        static::assertSame('entity', $data[0]['requiredPrivileges']['entityParam']);
+        static::assertSame(['read', 'update'], $data[0]['requiredPrivileges']['operations']);
+        static::assertSame($entityRequirements, $data[0]['requiredPrivileges']['entityRequirements']);
     }
 
     public function testListMergesAppToolPrivilegesFromDb(): void
@@ -114,6 +119,7 @@ class McpToolListControllerTest extends TestCase
         static::assertSame(['product:read', 'order:read'], $data[0]['requiredPrivileges']['static']);
         static::assertNull($data[0]['requiredPrivileges']['entityParam']);
         static::assertSame([], $data[0]['requiredPrivileges']['operations']);
+        static::assertSame([], $data[0]['requiredPrivileges']['entityRequirements']);
     }
 
     public function testCapabilitiesReturnsAllCapabilityTypes(): void
@@ -158,6 +164,30 @@ class McpToolListControllerTest extends TestCase
         static::assertSame('Entity Search', $data[0]['title']);
     }
 
+    public function testCapabilitiesMarksToolsDeprecatedViaMeta(): void
+    {
+        $page = new Page([
+            new Tool(
+                name: 'shopware-order-state',
+                title: 'Order State',
+                inputSchema: ['type' => 'object', 'properties' => [], 'required' => null],
+                description: null,
+                annotations: null,
+                meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'shopware-state-transition'],
+            ),
+            self::makeTool('shopware-state-transition'),
+        ], null);
+        $controller = $this->makeController($page);
+
+        $data = json_decode((string) $controller->capabilities()->getContent(), true);
+
+        $tools = array_column($data['tools'], null, 'name');
+        static::assertTrue($tools['shopware-order-state']['deprecated']);
+        static::assertSame('shopware-state-transition', $tools['shopware-order-state']['replacedBy']);
+        static::assertFalse($tools['shopware-state-transition']['deprecated']);
+        static::assertNull($tools['shopware-state-transition']['replacedBy']);
+    }
+
     public function testListHandlesNullDescription(): void
     {
         $page = new Page([self::makeTool('shopware-entity-schema', null)], null);
@@ -182,7 +212,7 @@ class McpToolListControllerTest extends TestCase
     /**
      * @param Page<Tool> $page
      * @param array<string, list<string>> $toolDependencies
-     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $toolPrivileges
+     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}> $toolPrivileges
      * @param Page<ResourceDefinition>|null $resourcesPage
      * @param Page<Prompt>|null $promptsPage
      */

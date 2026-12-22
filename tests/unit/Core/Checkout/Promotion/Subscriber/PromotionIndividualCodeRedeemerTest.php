@@ -161,9 +161,7 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
     }
 
     /**
-     * A write through the Admin or Sync API can carry the promotion line items of several orders,
-     * so whether a code is used up depends on the order of its own line item.
-     * The line item of the test order comes first, so using the first order or its customer for the whole write fails.
+     * The test order comes first, so using the first order or its customer for the whole write fails.
      */
     public function testOnlyTheLiveOrderUsesUpItsCodeWhenOneWriteCarriesATestAndALiveOrder(): void
     {
@@ -187,7 +185,6 @@ class PromotionIndividualCodeRedeemerTest extends TestCase
         $liveCustomer = $this->createOrderCustomer(order: $liveOrder, firstName: 'Live');
         $testCustomer = $this->createOrderCustomer(order: $testOrder, firstName: 'Test');
 
-        // the stub ignores the filter, so each line item has to find the customer of its own order
         $orderCustomerRepository = new StaticEntityRepository([new OrderCustomerCollection([$testCustomer, $liveCustomer])]);
 
         $liveItem = $this->createPromotionLineItem(order: $liveOrder, code: 'live-order-code');

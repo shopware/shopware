@@ -181,7 +181,6 @@ class PromotionRedemptionUpdater implements EventSubscriberInterface
 
         // @deprecated tag:v6.8.0 - remove the following recount of orders_per_customer_count, the branch above replaces it
         // promotion_id is ApiAware, so this counts every line item carrying one, not only the ones core writes
-        // a test order redeems nothing
         $sql = <<<'SQL'
             SELECT LOWER(HEX(order_line_item.promotion_id)) as promotion_id,
                    COUNT(DISTINCT order_line_item.order_id) as total,
@@ -241,10 +240,8 @@ class PromotionRedemptionUpdater implements EventSubscriberInterface
             return;
         }
 
-        // A test order redeems nothing. All orders of a promotion are counted from the covering index
-        // idx.order_line_item.promotion_redemption alone, and its test orders, found through idx.order.is_test, are subtracted:
-        // looking up the order of every redemption makes the recount three to five times slower.
-        // Test and live orders are disjoint, and one statement reads both counts from the same snapshot.
+        // Joining the order of every redemption is three to five times slower, so this counts all orders from
+        // idx.order_line_item.promotion_redemption and subtracts the test orders, found by idx.order.is_test.
         $sql = <<<'SQL'
             SELECT LOWER(HEX(redemptions.promotion_id)) as promotion_id, SUM(redemptions.total) as total
             FROM (

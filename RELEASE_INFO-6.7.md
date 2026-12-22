@@ -1372,6 +1372,10 @@ Overrides that replace `sw_order_list_grid_columns_order_number`, `sw_order_deta
 Order creation shows its "Test order" switch in the new block `sw_order_create_options_order_switch_test_order` and marks a test order in the new block `sw_order_create_smart_bar_header_label_test_order`.
 In `sw-order-detail`, the content of the card view now sits in the new element `.sw-order-detail__content`.
 
+### Test sessions in the sales channel module
+
+The General tab of a saved Storefront sales channel shows the "Test session" card in the new block `sw_sales_channel_detail_base_test_mode`.
+
 ### Overrides of deprecated component members report a deprecation
 
 A `Component.override()` of a deprecated `computed` or method now triggers a deprecation itself, when the component is built in a development build of the Administration.

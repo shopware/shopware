@@ -56,6 +56,7 @@ use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotifier;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Prompt\ShopwareContextPrompt;
+use Shopware\Core\Framework\Mcp\RateLimit\McpListenStreamLimiter;
 use Shopware\Core\Framework\Mcp\RateLimit\McpRateLimiter;
 use Shopware\Core\Framework\Mcp\Resource\BusinessEventsResource;
 use Shopware\Core\Framework\Mcp\Resource\CurrencyListResource;
@@ -77,6 +78,7 @@ use Shopware\Core\Framework\Mcp\ScheduledTask\McpToolsetSessionCleanupTaskHandle
 use Shopware\Core\Framework\Mcp\Session\McpSessionCleanupSubscriber;
 use Shopware\Core\Framework\Mcp\Session\McpSessionIdValidator;
 use Shopware\Core\Framework\Mcp\Session\McpSessionPrincipalBinding;
+use Shopware\Core\Framework\Mcp\StateTransition\McpStateTransitionService;
 use Shopware\Core\Framework\Mcp\Tool\EntityAggregateTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityDeleteTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityReadTool;
@@ -87,6 +89,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
 use Shopware\Core\Framework\Mcp\Tool\Search\ToolSearch;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Mcp\Tool\ToolSearchTool;
@@ -221,6 +224,13 @@ return static function (ContainerConfigurator $container): void {
             service(McpPrincipalResolver::class),
         ]);
 
+    $services->set(McpListenStreamLimiter::class)
+        ->args([
+            service('lock.factory'),
+            param('shopware.mcp.listen_streams_per_principal'),
+            service(McpPrincipalResolver::class),
+        ]);
+
     $services->set(McpAllowedHostsProvider::class)
         ->args([
             service(Connection::class),
@@ -251,6 +261,7 @@ return static function (ContainerConfigurator $container): void {
             service(McpAllowlistFilter::class),
             service(McpListChangedNotifier::class),
             service(McpSessionPrincipalBinding::class),
+            service(McpListenStreamLimiter::class),
         ])
         ->tag('controller.service_arguments')
         ->tag('monolog.logger', ['channel' => 'mcp']);
@@ -303,6 +314,7 @@ return static function (ContainerConfigurator $container): void {
             service(McpHttpTransportFactory::class),
             service(McpRateLimiter::class),
             service(McpSessionIdValidator::class),
+            service(SystemConfigService::class),
             service('logger'),
             service('mcp.store_api.list_changed_notifier'),
             service('mcp.server.store_api.session.store')->nullOnInvalid(),
@@ -453,6 +465,10 @@ return static function (ContainerConfigurator $container): void {
             service(McpAllowlistProvider::class),
             service(McpToolsetRegistry::class)->nullOnInvalid(),
             service('request_stack'),
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            param('shopware.mcp.tool_privileges'),
+            param('shopware.mcp.tool_entity_params_without_privilege'),
         ])
         ->tag('mcp.tool');
 
@@ -535,12 +551,27 @@ return static function (ContainerConfigurator $container): void {
         ])
         ->tag('mcp.tool');
 
+    $services->set(McpStateTransitionService::class)
+        ->args([
+            service(StateMachineRegistry::class),
+        ]);
+
     $services->set(OrderStateTool::class)
         ->args([
             service(DefinitionInstanceRegistry::class),
             service(McpContextProvider::class),
-            service(StateMachineRegistry::class),
-            service(Connection::class),
+            service(McpStateTransitionService::class),
+            service(McpToolErrorMapper::class),
+        ])
+        ->tag('mcp.tool')
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
+
+    $services->set(StateTransitionTool::class)
+        ->args([
+            service(DefinitionInstanceRegistry::class),
+            service(McpContextProvider::class),
+            service(McpStateTransitionService::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 

@@ -1674,6 +1674,24 @@ The merged theme config contains the fields of every ancestor of a theme, also o
 These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
 An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
 
+### New Twig blocks for single price values
+
+New blocks wrap individual prices, so you can change how a price is rendered without copying the markup around it:
+
+- `storefront/component/product/card/price-unit.html.twig`:
+  - `component_product_box_list_price_currency` for the unit price
+  - `component_product_box_list_price_value` for the list price
+  - `component_product_box_cheapest_price_value` for the cheapest variant price
+- `storefront/component/buy-widget/buy-widget-price.html.twig`:
+  - `buy_widget_price_main` for the main price element
+  - `buy_widget_price_main_value` for the unit price
+  - `buy_widget_regulation_price` for the lowest price of the last 30 days
+- `storefront/component/product/block-price.html.twig`:
+  - `component_product_detail_block_price_value` for the unit price, rendered in every display case
+  - `component_product_detail_block_regulation_price` for the lowest price of the last 30 days
+- `storefront/component/line-item/element/unit-price.html.twig`:
+  - `component_line_item_unit_price_value` for the unit price of a cart or order line item
+
 ## Hosting & Configuration
 
 ### `translation:download` can load a specific translation package

@@ -29,6 +29,8 @@ class Migration1797950126AddIsTestToOrderExportProfileTest extends TestCase
     protected function setUp(): void
     {
         $this->connection = KernelLifecycleManager::getConnection();
+        $this->connection->delete('import_export_profile', ['technical_name' => 'default_orders']);
+
         $this->migration = new Migration1797950126AddIsTestToOrderExportProfile();
     }
 
@@ -76,6 +78,18 @@ class Migration1797950126AddIsTestToOrderExportProfileTest extends TestCase
         ];
     }
 
+    public function testFindsTheDefaultProfileWhenACopyHasItsTechnicalName(): void
+    {
+        $mapping = '[{"key":"id","mappedKey":"id","position":0}]';
+        $this->createProfile('default_orders', false, $mapping);
+        $this->createProfile('default_orders_1', true, $mapping);
+
+        $this->migration->update($this->connection);
+
+        static::assertSame($mapping, $this->fetchMapping('default_orders'));
+        static::assertStringContainsString('"isTest"', (string) $this->fetchMapping('default_orders_1'));
+    }
+
     #[DataProvider('untouchedProfileProvider')]
     public function testLeavesOtherProfilesAlone(string $technicalName, bool $systemDefault, ?string $mapping): void
     {
@@ -93,14 +107,13 @@ class Migration1797950126AddIsTestToOrderExportProfileTest extends TestCase
     {
         $mapping = '[{"key":"id","mappedKey":"id","position":0}]';
 
-        yield 'own profile with the name of the default one' => ['default_orders', false, $mapping];
-        yield 'default profile of an extension' => ['extension_orders', true, $mapping];
+        yield 'own profile' => ['default_orders_1', false, $mapping];
+        yield 'default profile of an extension' => ['default_orders_extension', true, $mapping];
         yield 'default profile without a mapping' => ['default_orders', true, null];
     }
 
     private function createProfile(string $technicalName, bool $systemDefault, ?string $mapping): void
     {
-        $this->connection->delete('import_export_profile', ['technical_name' => 'default_orders']);
         $this->connection->insert('import_export_profile', [
             'id' => Uuid::randomBytes(),
             'technical_name' => $technicalName,

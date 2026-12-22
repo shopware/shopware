@@ -19,9 +19,10 @@ class Migration1797950126AddIsTestToOrderExportProfile extends MigrationStep
 
     public function update(Connection $connection): void
     {
+        // older migrations numbered the technical name if a copy of the profile already had it
         $profile = $connection->fetchAssociative(
-            'SELECT `id`, `mapping` FROM `import_export_profile` WHERE `technical_name` = :technicalName AND `system_default` = 1',
-            ['technicalName' => 'default_orders']
+            'SELECT `id`, `mapping` FROM `import_export_profile` WHERE `technical_name` REGEXP :technicalName AND `system_default` = 1',
+            ['technicalName' => '^default_orders(_[0-9]+)?$']
         );
 
         if ($profile === false) {

@@ -85,6 +85,9 @@ class ZugferdDocument
 
     protected float $paidAmount = 0.0;
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed. Negative product line items are always allowed
+     */
     protected bool $allowNegativeProductLineItems = false;
 
     private string $currentDocumentType = ZugferdInvoiceType::INVOICE;
@@ -252,10 +255,6 @@ class ZugferdDocument
 
         $totalNet = $this->getPriceWithFallback($tax, $price);
 
-        if (!$this->allowNegativeProductLineItems && $totalNet < 0) {
-            throw DocumentException::generationError('Price can\'t be negative: ' . $lineItem->getLabel());
-        }
-
         $this->addMappedPrice(self::LINE_TOTAL_AMOUNT, $price);
         if (!Feature::isActive('v6.8.0.0')) {
             $this->addLineTotalAmount($totalNet);
@@ -334,10 +333,10 @@ class ZugferdDocument
             $this->zugferdBuilder->addDocumentAllowanceCharge(
                 ...[
                     ...$allowanceCharge,
-                    'actualAmount' => abs($actualAmount),
+                    'actualAmount' => $isCharge ? $actualAmount : -$actualAmount,
                     'taxCategoryCode' => $this->getTaxCode($calculatedTax),
                     'rateApplicablePercent' => $calculatedTax?->getTaxRate() ?? 0.0,
-                    'basisAmount' => $this->getPercentageBasisAmount($isPercentage, $discountValue, $actualAmount),
+                    'basisAmount' => $this->getPercentageBasisAmount($isPercentage, $discountValue, $isCharge ? $actualAmount : -$actualAmount),
                 ]
             );
         }
@@ -416,7 +415,7 @@ class ZugferdDocument
                 }
 
                 $this->zugferdBuilder->addDocumentAllowanceCharge(
-                    abs($actualAmount),
+                    $isCharge ? $actualAmount : -$actualAmount,
                     $isCharge,
                     $this->getTaxCode($calculatedTax),
                     'VAT',
@@ -471,8 +470,13 @@ class ZugferdDocument
         return $this->zugferdBuilder;
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed. Negative product line items are always allowed
+     */
     public function allowNegativeProductLineItems(): self
     {
+        Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Method will be removed. Negative product line items are always allowed.');
+
         $this->allowNegativeProductLineItems = true;
 
         return $this;
@@ -628,12 +632,12 @@ class ZugferdDocument
             return null;
         }
 
-        return round(abs($actualAmount) * 100 / $discountValue, 2);
+        return round($actualAmount * 100 / $discountValue, 2);
     }
 
     private function summary(OrderEntity $order, AmountCalculator $calculator): void
     {
-        if ($this->paidAmount > $order->getAmountTotal() && !$this->allowNegativeProductLineItems) {
+        if ($order->getAmountTotal() >= 0.0 && $this->paidAmount > $order->getAmountTotal()) {
             throw DocumentException::generationError('Paid amount is greater than order total amount.');
         }
 
@@ -644,8 +648,8 @@ class ZugferdDocument
         $roundingDifferences = $this->addRoundingDifferences($order, $lineAmounts, $chargeAmounts, $allowanceAmounts);
 
         $lineTotal = array_sum($lineAmounts);
-        $chargeAmount = abs(array_sum($chargeAmounts)) + $roundingDifferences['charge'];
-        $allowanceAmount = abs(array_sum($allowanceAmounts)) + $roundingDifferences['allowance'];
+        $chargeAmount = array_sum($chargeAmounts) + $roundingDifferences['charge'];
+        $allowanceAmount = 0.0 - array_sum($allowanceAmounts) + $roundingDifferences['allowance'];
 
         $this->zugferdBuilder
             ->setDocumentSummation(
@@ -680,7 +684,7 @@ class ZugferdDocument
 
         foreach ($this->taxPrice->getCalculatedTaxes() as $tax) {
             $rate = (string) $tax->getTaxRate();
-            $documentNet = ($lineAmounts[$rate] ?? 0.0) + abs($chargeAmounts[$rate] ?? 0.0) - abs($allowanceAmounts[$rate] ?? 0.0);
+            $documentNet = ($lineAmounts[$rate] ?? 0.0) + ($chargeAmounts[$rate] ?? 0.0) + ($allowanceAmounts[$rate] ?? 0.0);
             $difference = round($this->getPriceWithFallback($tax) - $documentNet, 2);
             $maxRoundingDifference = $maxRoundingErrorPerPrice * ($this->countMappedPricesWithTaxRate($tax->getTaxRate()) + 1);
 

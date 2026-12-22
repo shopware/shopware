@@ -84,20 +84,59 @@ class ZugferdDocumentTest extends TestCase
     }
 
     #[DoesNotPerformAssertions]
-    public function testWithNegativePriceDoesNotThrowWhenNegativePricesAreAllowed(): void
+    public function testWithNegativePriceDoesNotThrow(): void
     {
-        $zugferdDocument = new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3));
-        $zugferdDocument->allowNegativeProductLineItems();
-
-        $zugferdDocument->withProductLineItem($this->createNegativePriceLineItem(), '');
-    }
-
-    public function testWithNegativePriceThrowsWhenNegativePricesAreDisallowed(): void
-    {
-        static::expectExceptionObject(DocumentException::generationError('Price can\'t be negative'));
-
         (new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3)))
             ->withProductLineItem($this->createNegativePriceLineItem(), '');
+    }
+
+    public function testPaidAmountAboveNonNegativeOrderTotalThrows(): void
+    {
+        static::expectExceptionObject(DocumentException::generationError('Paid amount is greater than order total amount.'));
+
+        $order = new OrderEntity();
+        $order->setTaxStatus(CartPrice::TAX_STATE_NET);
+        $order->setAmountTotal(107.10);
+        $order->setAmountNet(90.0);
+
+        $document = new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3));
+        $document->withPaidAmount(500.0);
+
+        $document->getContent($order, new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator()));
+    }
+
+    public function testChargesKeepTheSignOfEachTaxRate(): void
+    {
+        $document = $this->createDocument();
+
+        $shippingCosts = new CalculatedPrice(8.0, 8.0, new CalculatedTaxCollection([
+            new CalculatedTax(1.9, 19.0, 10.0),
+            new CalculatedTax(-0.14, 7.0, -2.0),
+        ]), new TaxRuleCollection());
+        $delivery = new OrderDeliveryEntity();
+        $delivery->setId(Uuid::randomHex());
+        $delivery->setShippingCosts($shippingCosts);
+
+        $discount = new OrderLineItemEntity();
+        $discount->setLabel('Credit');
+        $discount->setTotalPrice(-20.0);
+        $discount->setPrice(new CalculatedPrice(-20.0, -20.0, new CalculatedTaxCollection([
+            new CalculatedTax(-4.75, 19.0, -25.0),
+            new CalculatedTax(0.35, 7.0, 5.0),
+        ]), new TaxRuleCollection()));
+
+        $document->withDelivery(new OrderDeliveryCollection([$delivery]));
+        $document->withDiscountItem($discount);
+
+        $amounts = [];
+        foreach ($this->getDom($document)->getElementsByTagName('SpecifiedTradeAllowanceCharge') as $allowanceCharge) {
+            $amounts[] = self::nodeValue($allowanceCharge, 'ActualAmount');
+        }
+
+        static::assertSame(['10.00', '-2.00', '25.00', '-5.00'], $amounts);
+        $summation = $this->getDom($document)->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+        static::assertSame('8.00', self::nodeValue($summation, 'ChargeTotalAmount'));
+        static::assertSame('20.00', self::nodeValue($summation, 'AllowanceTotalAmount'));
     }
 
     #[DataProvider('negativeUnitPriceProvider')]
@@ -124,7 +163,6 @@ class ZugferdDocumentTest extends TestCase
 
         $builder = ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3);
         (new ZugferdDocument($builder))
-            ->allowNegativeProductLineItems()
             ->withProductLineItem($lineItem, '');
 
         $xml = $builder->getContent();
@@ -299,10 +337,6 @@ class ZugferdDocumentTest extends TestCase
         $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
         $document = $this->createDocument(isGross: true);
 
-        if (array_sum($lineItemGross) < 0.0) {
-            $document->allowNegativeProductLineItems();
-        }
-
         $prices = new PriceCollection();
         foreach ([...$lineItemGross, ...$unmappedGross] as $index => $gross) {
             $lineItem = $this->createOrderLineItem($gross, 7.0, true, $index + 1);
@@ -404,7 +438,6 @@ class ZugferdDocumentTest extends TestCase
         $itemRounding = new CashRoundingConfig(2, .01, true);
         $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
         $document = $this->createDocument(isGross: true);
-        $document->allowNegativeProductLineItems();
 
         $prices = new PriceCollection();
         foreach ([11.90, -17.85] as $index => $gross) {

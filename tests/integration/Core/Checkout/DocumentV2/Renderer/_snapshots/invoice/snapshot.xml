@@ -46,20 +46,19 @@
     </ram:IncludedSupplyChainTradeLineItem>
     <ram:IncludedSupplyChainTradeLineItem>
       <ram:AssociatedDocumentLineDocument>
-        <ram:LineID>2</ram:LineID>
+        <ram:LineID>3</ram:LineID>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
-        <ram:SellerAssignedID>p1</ram:SellerAssignedID>
-        <ram:Name>product 1</ram:Name>
+        <ram:Name>Goodwill</ram:Name>
       </ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement>
         <ram:NetPriceProductTradePrice>
-          <ram:ChargeAmount>94.3900</ram:ChargeAmount>
+          <ram:ChargeAmount>18.6900</ram:ChargeAmount>
           <ram:BasisQuantity unitCode="H87">1.00</ram:BasisQuantity>
         </ram:NetPriceProductTradePrice>
       </ram:SpecifiedLineTradeAgreement>
       <ram:SpecifiedLineTradeDelivery>
-        <ram:BilledQuantity unitCode="H87">1.00</ram:BilledQuantity>
+        <ram:BilledQuantity unitCode="H87">-1.00</ram:BilledQuantity>
       </ram:SpecifiedLineTradeDelivery>
       <ram:SpecifiedLineTradeSettlement>
         <ram:ApplicableTradeTax>
@@ -68,7 +67,7 @@
           <ram:RateApplicablePercent>7.00</ram:RateApplicablePercent>
         </ram:ApplicableTradeTax>
         <ram:SpecifiedTradeSettlementLineMonetarySummation>
-          <ram:LineTotalAmount>94.39</ram:LineTotalAmount>
+          <ram:LineTotalAmount>-18.69</ram:LineTotalAmount>
         </ram:SpecifiedTradeSettlementLineMonetarySummation>
       </ram:SpecifiedLineTradeSettlement>
     </ram:IncludedSupplyChainTradeLineItem>
@@ -129,16 +128,16 @@
         <ram:Information>Cash on delivery</ram:Information>
       </ram:SpecifiedTradeSettlementPaymentMeans>
       <ram:ApplicableTradeTax>
-        <ram:CalculatedAmount>14.37</ram:CalculatedAmount>
+        <ram:CalculatedAmount>16.42</ram:CalculatedAmount>
         <ram:TypeCode>VAT</ram:TypeCode>
-        <ram:BasisAmount>75.63</ram:BasisAmount>
+        <ram:BasisAmount>86.44</ram:BasisAmount>
         <ram:CategoryCode>S</ram:CategoryCode>
         <ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
       </ram:ApplicableTradeTax>
       <ram:ApplicableTradeTax>
-        <ram:CalculatedAmount>5.95</ram:CalculatedAmount>
+        <ram:CalculatedAmount>-1.50</ram:CalculatedAmount>
         <ram:TypeCode>VAT</ram:TypeCode>
-        <ram:BasisAmount>84.95</ram:BasisAmount>
+        <ram:BasisAmount>-21.36</ram:BasisAmount>
         <ram:CategoryCode>S</ram:CategoryCode>
         <ram:RateApplicablePercent>7.00</ram:RateApplicablePercent>
       </ram:ApplicableTradeTax>
@@ -146,7 +145,7 @@
         <ram:ChargeIndicator>
           <udt:Indicator>true</udt:Indicator>
         </ram:ChargeIndicator>
-        <ram:ActualAmount>0.00</ram:ActualAmount>
+        <ram:ActualAmount>10.81</ram:ActualAmount>
         <ram:ReasonCode>SAA</ram:ReasonCode>
         <ram:Reason>Shipping and handling</ram:Reason>
         <ram:CategoryTradeTax>
@@ -159,7 +158,7 @@
         <ram:ChargeIndicator>
           <udt:Indicator>true</udt:Indicator>
         </ram:ChargeIndicator>
-        <ram:ActualAmount>0.00</ram:ActualAmount>
+        <ram:ActualAmount>-2.67</ram:ActualAmount>
         <ram:ReasonCode>SAA</ram:ReasonCode>
         <ram:Reason>Shipping and handling</ram:Reason>
         <ram:CategoryTradeTax>
@@ -183,36 +182,21 @@
           <ram:RateApplicablePercent>19.00</ram:RateApplicablePercent>
         </ram:CategoryTradeTax>
       </ram:SpecifiedTradeAllowanceCharge>
-      <ram:SpecifiedTradeAllowanceCharge>
-        <ram:ChargeIndicator>
-          <udt:Indicator>false</udt:Indicator>
-        </ram:ChargeIndicator>
-        <ram:CalculationPercent>10.00</ram:CalculationPercent>
-        <ram:BasisAmount>94.40</ram:BasisAmount>
-        <ram:ActualAmount>9.44</ram:ActualAmount>
-        <ram:ReasonCode>95</ram:ReasonCode>
-        <ram:Reason>TENOFF</ram:Reason>
-        <ram:CategoryTradeTax>
-          <ram:TypeCode>VAT</ram:TypeCode>
-          <ram:CategoryCode>S</ram:CategoryCode>
-          <ram:RateApplicablePercent>7.00</ram:RateApplicablePercent>
-        </ram:CategoryTradeTax>
-      </ram:SpecifiedTradeAllowanceCharge>
       <ram:SpecifiedTradePaymentTerms>
         <ram:DueDateDateTime>
           <udt:DateTimeString format="102">[date]</udt:DateTimeString>
         </ram:DueDateDateTime>
       </ram:SpecifiedTradePaymentTerms>
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
-        <ram:LineTotalAmount>178.42</ram:LineTotalAmount>
-        <ram:ChargeTotalAmount>0.00</ram:ChargeTotalAmount>
-        <ram:AllowanceTotalAmount>17.84</ram:AllowanceTotalAmount>
-        <ram:TaxBasisTotalAmount>160.58</ram:TaxBasisTotalAmount>
-        <ram:TaxTotalAmount currencyID="EUR">20.32</ram:TaxTotalAmount>
+        <ram:LineTotalAmount>65.34</ram:LineTotalAmount>
+        <ram:ChargeTotalAmount>8.14</ram:ChargeTotalAmount>
+        <ram:AllowanceTotalAmount>8.40</ram:AllowanceTotalAmount>
+        <ram:TaxBasisTotalAmount>65.08</ram:TaxBasisTotalAmount>
+        <ram:TaxTotalAmount currencyID="EUR">14.92</ram:TaxTotalAmount>
         <ram:RoundingAmount>0.00</ram:RoundingAmount>
-        <ram:GrandTotalAmount>180.90</ram:GrandTotalAmount>
+        <ram:GrandTotalAmount>80.00</ram:GrandTotalAmount>
         <ram:TotalPrepaidAmount>0.00</ram:TotalPrepaidAmount>
-        <ram:DuePayableAmount>180.90</ram:DuePayableAmount>
+        <ram:DuePayableAmount>80.00</ram:DuePayableAmount>
       </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
     </ram:ApplicableHeaderTradeSettlement>
   </rsm:SupplyChainTradeTransaction>

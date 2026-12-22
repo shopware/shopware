@@ -148,8 +148,6 @@ class ZugferdBuilder
             );
         }
 
-        $document->allowNegativeProductLineItems();
-
         $this->addLineItems($document, $order->getLineItems());
 
         if ($transaction !== null) {

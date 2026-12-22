@@ -1350,6 +1350,10 @@ In 6.8, `RequestParamHelper::get()` no longer checks request attributes. Previou
 
 The method `\Shopware\Core\Checkout\Document\Zugferd\ZugferdDocument::getPrice()` was removed, replace calls to `ZugferdDocument::getPrice()` with `ZugferdDocument::getPriceWithFallback()`.
 
+## Removal of `ZugferdDocument::allowNegativeProductLineItems()`
+
+Negative product line items are always allowed in ZUGFeRD documents. Remove calls to `\Shopware\Core\Checkout\Document\Zugferd\ZugferdDocument::allowNegativeProductLineItems()`, there is no replacement. The property `ZugferdDocument::$allowNegativeProductLineItems` was removed as well.
+
 ## Removal of the intra-community delivery helpers in `AbstractDocumentRenderer`
 
 `Shopware\Core\Checkout\Document\Renderer\AbstractDocumentRenderer::isAllowIntraCommunityDelivery()` and `isValidVat()` were removed.

@@ -1,6 +1,8 @@
 import Ace from 'ace-builds/src-noconflict/ace';
 import { setCompleters, textCompleter } from 'ace-builds/src-noconflict/ext-language_tools';
 import 'ace-builds/src-noconflict/mode-twig';
+import 'ace-builds/src-noconflict/theme-tomorrow_night';
+import useTheme from 'src/app/composables/use-theme';
 import template from './sw-code-editor.html.twig';
 import './sw-code-editor.scss';
 
@@ -155,9 +157,14 @@ export default {
                     showPrintMargin: false,
                     wrap: this.softWraps,
                     readOnly: this.disabled,
+                    theme: this.aceTheme,
                 },
                 ...this.editorConfig,
             };
+        },
+
+        aceTheme() {
+            return useTheme().resolvedTheme.value === 'dark' ? 'ace/theme/tomorrow_night' : 'ace/theme/textmate';
         },
 
         classes() {
@@ -193,6 +200,10 @@ export default {
 
         disabled(value) {
             this.editor.setReadOnly(value);
+        },
+
+        aceTheme(value) {
+            this.editor.setTheme(value);
         },
     },
 

@@ -608,7 +608,10 @@ shopware:
                         server:
                             allowed_values: [admin, store_api]
                         method:
-                            allowed_values: [initialize, server/discover, tools/list, tools/call, resources/list, resources/read, prompts/list, prompts/get]
+                            # no `server/discover`: the SDK's StatelessProtocol answers it before it dispatches a request event,
+                            # so no operation exists to time. Discover requests stay in `http.server.request.duration` of the MCP
+                            # route (area admin-api or store-api, domain other), not split by JSON-RPC method
+                            allowed_values: [initialize, tools/list, tools/call, resources/list, resources/read, prompts/list, prompts/get]
                         tool:
                             # core tools by name; other tools fold into `plugin` or `app`, non-tool methods are `none`.
                             # Extensions list their own tools with `add_allowed_values`

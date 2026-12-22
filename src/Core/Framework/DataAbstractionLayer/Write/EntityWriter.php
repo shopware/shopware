@@ -75,9 +75,11 @@ class EntityWriter implements EntityWriterInterface
             WriteInputValidator::validate($operation->getPayload());
 
             if ($operation->getAction() === SyncOperation::ACTION_DELETE) {
-                $deletes[] = $this->factory->resolveDelete($definition, $operation->getPayload());
+                $extracted = $this->extractDeleteCommands($definition, $operation->getPayload(), $context, $commandQueue);
 
-                $notFound[] = $this->extractDeleteCommands($definition, $operation->getPayload(), $context, $commandQueue);
+                $deletes[] = $this->factory->resolveDelete($definition, $extracted['found']);
+
+                $notFound[] = $extracted['notFound'];
 
                 continue;
             }
@@ -139,13 +141,13 @@ class EntityWriter implements EntityWriterInterface
     {
         WriteInputValidator::validate($rawData);
 
+        $commandQueue = new WriteCommandQueue();
+        ['found' => $found, 'notFound' => $notFound] = $this->extractDeleteCommands($definition, $rawData, $writeContext, $commandQueue);
+
         $parents = [];
         if (!$writeContext->hasState('merge-scope')) {
-            $parents = $this->factory->resolveDelete($definition, $rawData);
+            $parents = $this->factory->resolveDelete($definition, $found);
         }
-
-        $commandQueue = new WriteCommandQueue();
-        $notFound = $this->extractDeleteCommands($definition, $rawData, $writeContext, $commandQueue);
 
         $writeContext->setLanguages($this->languageLoader->loadLanguages());
         $this->gateway->execute($commandQueue->getCommandsInOrder($this->registry), $writeContext);
@@ -413,10 +415,12 @@ class EntityWriter implements EntityWriterInterface
     /**
      * @param array<mixed> $ids
      *
-     * @return array<string, list<EntityWriteResult>>
+     * @return array{found: list<array<string, string>>, notFound: array<string, list<EntityWriteResult>>}
      */
     private function extractDeleteCommands(EntityDefinition $definition, array $ids, WriteContext $writeContext, WriteCommandQueue $commandQueue): array
     {
+        $rows = array_values($ids);
+
         $parameters = new WriteParameterBag($definition, $writeContext, '', $commandQueue);
         $ids = $this->commandExtractor->normalize($definition, $ids, $parameters);
         $this->gateway->prefetchExistences($parameters);
@@ -431,8 +435,9 @@ class EntityWriter implements EntityWriterInterface
             }
         }
 
+        $found = [];
         $skipped = [];
-        foreach ($resolved as $primaryKey) {
+        foreach ($resolved as $index => $primaryKey) {
             $mappedBytes = [];
             foreach ($primaryKey as $key => $value) {
                 $field = $definition->getFields()->get($key);
@@ -460,6 +465,8 @@ class EntityWriter implements EntityWriterInterface
                     $identifier,
                     $command
                 );
+
+                $found[] = $rows[$index];
 
                 continue;
             }
@@ -491,6 +498,6 @@ class EntityWriter implements EntityWriterInterface
 
         $this->addSetNullOnDeletesCommands($commandQueue, $definition, $writeContext, $resolved);
 
-        return $skipped;
+        return ['found' => $found, 'notFound' => $skipped];
     }
 }

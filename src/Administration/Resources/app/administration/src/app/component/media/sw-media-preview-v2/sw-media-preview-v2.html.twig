@@ -33,12 +33,39 @@
                 @click="$emit('click')"
                 @error="showEvent"
             >
-            <img
-                v-else
-                class="sw-media-preview-v2__item sw-media-preview-v2__placeholder"
-                :src="assetFilter(placeholderIconPath)"
-                :alt="mimeType"
-            >
+            <template v-else>
+                <template v-if="feature.isActive('v6.8.0.0')">
+                    {% block sw_media_preview_v2_file_type_image_file_icon %}
+                    <div class="sw-media-preview-v2__file-icon">
+                        <mt-file-icon
+                            :file-name="fileIconName"
+                            :mime-type="fileIconMimeType"
+                            :format="fileIconFormat"
+                            :label="fileIconLabel"
+                            :broken="fileIconBroken"
+                            size="fluid"
+                            show-format
+                        />
+                    </div>
+                    <mt-icon
+                        v-if="fileIconBroken"
+                        v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.textLoadFailed') }"
+                        class="sw-media-preview-v2__warning-icon"
+                        name="regular-exclamation-triangle"
+                        size="16px"
+                        color="var(--color-warning-500)"
+                    />
+                    {% endblock %}
+                </template>
+                <template v-else>
+                    {# @deprecated tag:v6.8.0 - The placeholder image will be removed, the block `sw_media_preview_v2_file_type_image_file_icon` renders `mt-file-icon` instead. #}
+                    <img
+                        class="sw-media-preview-v2__item sw-media-preview-v2__placeholder"
+                        :src="assetFilter(placeholderIconPath)"
+                        :alt="mimeType"
+                    >
+                </template>
+            </template>
             <mt-icon
                 v-if="mediaIsPrivate && lockIsVisible"
                 class="sw-media-preview-v2__locked-icon"
@@ -49,12 +76,39 @@
 
         <template v-else-if="isPlayable && mimeTypeGroup === 'video'">
             {% block sw_media_preview_v2_file_type_video %}
-            <img
-                v-if="mediaIsPrivate"
-                class="sw-media-preview-v2__item sw-media-preview-v2__placeholder"
-                :src="assetFilter(placeholderIconPath)"
-                :alt="mimeType"
-            >
+            <template v-if="showVideoFallback">
+                <template v-if="feature.isActive('v6.8.0.0')">
+                    {% block sw_media_preview_v2_file_type_video_file_icon %}
+                    <div class="sw-media-preview-v2__file-icon">
+                        <mt-file-icon
+                            :file-name="fileIconName"
+                            :mime-type="fileIconMimeType"
+                            :format="fileIconFormat"
+                            :label="fileIconLabel"
+                            :broken="fileIconBroken"
+                            size="fluid"
+                            show-format
+                        />
+                    </div>
+                    <mt-icon
+                        v-if="fileIconBroken"
+                        v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.textLoadFailed') }"
+                        class="sw-media-preview-v2__warning-icon"
+                        name="regular-exclamation-triangle"
+                        size="16px"
+                        color="var(--color-warning-500)"
+                    />
+                    {% endblock %}
+                </template>
+                <template v-else>
+                    {# @deprecated tag:v6.8.0 - The placeholder image will be removed, the block `sw_media_preview_v2_file_type_video_file_icon` renders `mt-file-icon` instead. #}
+                    <img
+                        class="sw-media-preview-v2__item sw-media-preview-v2__placeholder"
+                        :src="assetFilter(placeholderIconPath)"
+                        :alt="mimeType"
+                    >
+                </template>
+            </template>
             <video
                 v-else
                 ref="mediaElement"
@@ -84,7 +138,7 @@
                 {{ $t('global.sw-media-preview-v2.fallbackVideoTagSupport') }}
             </video>
             <button
-                v-if="!showControls && !mediaIsPrivate && !hidePlayButton"
+                v-if="!showControls && !showVideoFallback && !hidePlayButton"
                 class="sw-media-preview-v2__play-button"
                 @click="onPlayClick"
             >
@@ -103,11 +157,29 @@
 
         <template v-else-if="isPlayable && mimeTypeGroup === 'audio'">
             {% block sw_media_preview_v2_file_type_audio %}
-            <img
-                class="sw-media-preview-v2__item sw-media-preview-v2__placeholder"
-                :src="assetFilter(placeholderIconPath)"
-                :alt="mimeType"
-            >
+            <template v-if="feature.isActive('v6.8.0.0')">
+                {% block sw_media_preview_v2_file_type_audio_file_icon %}
+                <div class="sw-media-preview-v2__file-icon is--above-player">
+                    <mt-file-icon
+                        :file-name="fileIconName"
+                        :mime-type="fileIconMimeType"
+                        :format="fileIconFormat"
+                        :label="fileIconLabel"
+                        :broken="fileIconBroken"
+                        size="fluid"
+                        show-format
+                    />
+                </div>
+                {% endblock %}
+            </template>
+            <template v-else>
+                {# @deprecated tag:v6.8.0 - The placeholder image will be removed, the block `sw_media_preview_v2_file_type_audio_file_icon` renders `mt-file-icon` instead. #}
+                <img
+                    class="sw-media-preview-v2__item sw-media-preview-v2__placeholder"
+                    :src="assetFilter(placeholderIconPath)"
+                    :alt="mimeType"
+                >
+            </template>
             <!-- eslint-disable-next-line vuejs-accessibility/media-has-caption -->
             <audio
                 ref="mediaElement"
@@ -152,11 +224,37 @@
 
         <template v-else>
             {% block sw_media_preview_v2_file_type_placeholder %}
-            <img
-                class="sw-media-preview-v2__item sw-media-preview-v2__placeholder"
-                :src="assetFilter(placeholderIconPath)"
-                :alt="mimeType"
-            >
+            <template v-if="feature.isActive('v6.8.0.0')">
+                {% block sw_media_preview_v2_file_type_placeholder_file_icon %}
+                <div class="sw-media-preview-v2__file-icon">
+                    <mt-file-icon
+                        :file-name="fileIconName"
+                        :mime-type="fileIconMimeType"
+                        :format="fileIconFormat"
+                        :label="fileIconLabel"
+                        :broken="fileIconBroken"
+                        size="fluid"
+                        show-format
+                    />
+                </div>
+                <mt-icon
+                    v-if="fileIconBroken"
+                    v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.textLoadFailed') }"
+                    class="sw-media-preview-v2__warning-icon"
+                    name="regular-exclamation-triangle"
+                    size="16px"
+                    color="var(--color-warning-500)"
+                />
+                {% endblock %}
+            </template>
+            <template v-else>
+                {# @deprecated tag:v6.8.0 - The placeholder image will be removed, the block `sw_media_preview_v2_file_type_placeholder_file_icon` renders `mt-file-icon` instead. #}
+                <img
+                    class="sw-media-preview-v2__item sw-media-preview-v2__placeholder"
+                    :src="assetFilter(placeholderIconPath)"
+                    :alt="mimeType"
+                >
+            </template>
             {% endblock %}
             {% block sw_media_preview_v2_unsupported_format_warning %}
             <mt-icon

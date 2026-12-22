@@ -510,6 +510,7 @@
       "fallbackVideoTagSupport": "Your browser does not support the video tag",
       "fallbackAudioTagSupport": "Your browser does not support the audio tag",
       "textNoMedia": "No media available",
+      "textLoadFailed": "The file could not be loaded.",
       "warningUnsupportedFormat": "Format \"{format}\" may not be supported in all browsers."
     },
     "sw-media-upload": {

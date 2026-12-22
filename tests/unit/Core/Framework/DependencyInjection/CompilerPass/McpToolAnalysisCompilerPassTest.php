@@ -840,7 +840,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         $container = $this->createContainer();
         $container->setDefinition('tool.renamed', (new Definition(McpAnalysisTestRenamedEntityParameterTool::class))->addTag('mcp.tool'));
 
-        $this->expectExceptionObject(DependencyInjectionException::unknownMcpToolPrivilegeArgument(
+        $this->expectExceptionObject(DependencyInjectionException::unknownInheritedMcpToolPrivilegeArgument(
             'my-analysis-renamed-entity-tool',
             '__invoke',
             'entity',

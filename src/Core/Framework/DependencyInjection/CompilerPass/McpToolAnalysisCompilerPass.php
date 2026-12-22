@@ -358,7 +358,9 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
 
             foreach ($arguments as $argument) {
                 if ($argument !== null && !isset($parameters[$argument])) {
-                    throw DependencyInjectionException::unknownMcpToolPrivilegeArgument($toolName, $method->getName(), $argument, $inheritedFrom);
+                    throw $inheritedFrom === null
+                        ? DependencyInjectionException::unknownMcpToolPrivilegeArgument($toolName, $method->getName(), $argument)
+                        : DependencyInjectionException::unknownInheritedMcpToolPrivilegeArgument($toolName, $method->getName(), $argument, $inheritedFrom);
                 }
             }
         }

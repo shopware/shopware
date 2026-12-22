@@ -8,8 +8,9 @@
  * `DEPRECATION_BASELINE=update` rewrites this run's markings from the usages the workers let pass. A shard of a full
  * run cannot check on its own: it writes its used entries for `checkDeprecationBaselineShards.js`.
  */
-const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { createHash } = require('node:crypto');
+const { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } = require('node:fs');
+const { basename, dirname, join, relative, sep } = require('node:path');
 const { isBaselineUpdateRun } = require('./isBaselineUpdateRun');
 const {
     startCollectingUsedBaselineEntries,
@@ -95,17 +96,19 @@ class DeprecationBaselineReporter {
     }
 
     /**
-     * Writes the used entries of this shard, for the stale check across all shards, with the command that updates
-     * this run's markings.
+     * Writes the used entries of this shard, for the stale check across all shards, with the baseline they are for and
+     * the command that updates this run's markings.
      */
     writeShardUsedEntries(usedEntries) {
         const { shardIndex, shardCount } = this.globalConfig.shard;
-        const file = join(this.shardUsedEntriesDirectory, shardUsedEntriesFileName(shardIndex, shardCount));
 
         mkdirSync(this.shardUsedEntriesDirectory, { recursive: true });
+        const baseline = shardBaseline(this.shardUsedEntriesDirectory, this.baselinePath);
+        const file = join(this.shardUsedEntriesDirectory, shardUsedEntriesFileName(baseline, shardIndex, shardCount));
+
         writeFileSync(
             file,
-            `${JSON.stringify({ run: this.run, shardIndex, shardCount, updateCommand: this.updateCommand, usedEntries }, null, 4)}\n`,
+            `${JSON.stringify({ baseline, run: this.run, shardIndex, shardCount, updateCommand: this.updateCommand, usedEntries }, null, 4)}\n`,
         );
         this.log(
             `Deprecation baseline: wrote the ${usedEntries.length} used entries of shard ${shardIndex}/${shardCount} to ${file}.`,
@@ -172,13 +175,30 @@ function isFilteredBesidesShard(globalConfig) {
 }
 
 /**
- * The file a shard writes its used entries to.
+ * The baseline at `baselinePath` as the shards in `directory` name it: its path relative to `directory`, which stays
+ * the same when CI checks the shards in another job, where the absolute paths differ. Both folders must exist.
  *
  * @example
- * shardUsedEntriesFileName(1, 4); // 'deprecation-baseline-used-entries-1-of-4.json'
+ * shardBaseline('/shop/build/artifacts/jest', '/shop/src/Administration/Resources/app/administration/src/core/deprecation-baseline.json');
+ * // '../../../src/Administration/Resources/app/administration/src/core/deprecation-baseline.json'
  */
-function shardUsedEntriesFileName(shardIndex, shardCount) {
-    return `deprecation-baseline-used-entries-${shardIndex}-of-${shardCount}.json`;
+function shardBaseline(directory, baselinePath) {
+    const realBaselinePath = join(realpathSync(dirname(baselinePath)), basename(baselinePath));
+
+    return relative(realpathSync(directory), realBaselinePath).split(sep).join('/');
+}
+
+/**
+ * The file a shard writes its used entries for `baseline` (see `shardBaseline`) to. A hash of the baseline keeps the
+ * shards of two baselines in one folder from overwriting each other.
+ *
+ * @example
+ * shardUsedEntriesFileName('baseline.json', 1, 4); // 'deprecation-baseline-used-entries-<8 hex digits>-1-of-4.json'
+ */
+function shardUsedEntriesFileName(baseline, shardIndex, shardCount) {
+    const baselineHash = createHash('sha256').update(baseline).digest('hex').slice(0, 8);
+
+    return `deprecation-baseline-used-entries-${baselineHash}-${shardIndex}-of-${shardCount}.json`;
 }
 
 /**
@@ -297,3 +317,5 @@ module.exports = DeprecationBaselineReporter;
 module.exports.findStale = findStale;
 module.exports.countListed = countListed;
 module.exports.staleMessage = staleMessage;
+module.exports.shardBaseline = shardBaseline;
+module.exports.shardUsedEntriesFileName = shardUsedEntriesFileName;

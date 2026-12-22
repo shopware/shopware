@@ -411,6 +411,7 @@ node <administration>/test/_helper_/checkDeprecationBaselineShards.js build/depr
 
 `--passWithNoTests` lets a shard that gets no spec file pass and write its file.
 A relative `DEPRECATION_BASELINE_SHARD_DIRECTORY` is resolved against the folder of the baseline.
+Several Jest configs may share one folder: each shard file names its baseline, and the check reads only the files of the baseline it gets.
 In CI, where each shard runs in its own job, collect the files of all shards into one folder for the check, for example as job artifacts.
 The check also fails when the file of a shard is missing, because a failed shard writes none,
 and when the baseline is missing: commit it, even when the update run leaves it empty.

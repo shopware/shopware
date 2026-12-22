@@ -12,9 +12,9 @@
  */
 const { existsSync, readdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { findStale, countListed, staleMessage } = require('./deprecationBaselineReporter');
+const { findStale, countListed, staleMessage, shardBaseline } = require('./deprecationBaselineReporter');
 
-const FILE_PATTERN = /^deprecation-baseline-used-entries-\d+-of-\d+\.json$/;
+const FILE_PATTERN = /^deprecation-baseline-used-entries-[0-9a-f]{8}-\d+-of-\d+\.json$/;
 
 /**
  * Checks the baseline at `baselinePath` against the used entries of all shards of one run. Returns what to print, and
@@ -22,7 +22,7 @@ const FILE_PATTERN = /^deprecation-baseline-used-entries-\d+-of-\d+\.json$/;
  * proves nothing.
  *
  * @param {Record<string, Record<string, string[]>>} baseline
- * @param {{ run: string, shardIndex: number, shardCount: number, updateCommand: string, usedEntries: [string, string][] }[]} shards
+ * @param {{ baseline: string, run: string, shardIndex: number, shardCount: number, updateCommand: string, usedEntries: [string, string][] }[]} shards
  * @param {string} baselinePath
  * @returns {{ failed: boolean, message: string }}
  * @example
@@ -74,8 +74,9 @@ function failure(reason) {
 }
 
 /**
- * Reads the files the shards wrote into `directory` and checks the baseline at `baselinePath` against them. A missing
- * baseline fails the check instead of counting as empty, so a mistyped path cannot pass.
+ * Reads the files the shards wrote into `directory` for the baseline at `baselinePath` and checks it against them.
+ * The folder may also hold the shards of other baselines, such as those of a second Jest config, which this check
+ * leaves out. A missing baseline fails the check instead of counting as empty, so a mistyped path cannot pass.
  *
  * @param {string} directory
  * @param {string} baselinePath
@@ -84,10 +85,6 @@ function failure(reason) {
  * checkShardFiles('build/artifacts/jest', 'src/core/deprecation-baseline.json');
  */
 function checkShardFiles(directory, baselinePath) {
-    const shards = readdirSync(directory)
-        .filter((file) => FILE_PATTERN.test(file))
-        .map((file) => JSON.parse(readFileSync(join(directory, file), 'utf8')));
-
     if (!existsSync(baselinePath)) {
         return failure(
             `found no baseline at ${baselinePath}. ` +
@@ -95,7 +92,17 @@ function checkShardFiles(directory, baselinePath) {
         );
     }
 
-    return checkShards(JSON.parse(readFileSync(baselinePath, 'utf8')), shards, baselinePath);
+    const baseline = shardBaseline(directory, baselinePath);
+    const shards = readdirSync(directory)
+        .filter((file) => FILE_PATTERN.test(file))
+        .map((file) => JSON.parse(readFileSync(join(directory, file), 'utf8')));
+    const shardsOfBaseline = shards.filter((shard) => shard.baseline === baseline);
+
+    if (shardsOfBaseline.length === 0 && shards.length > 0) {
+        return failure(`found used entries only of other baselines than ${baselinePath}.`);
+    }
+
+    return checkShards(JSON.parse(readFileSync(baselinePath, 'utf8')), shardsOfBaseline, baselinePath);
 }
 
 if (require.main === module) {

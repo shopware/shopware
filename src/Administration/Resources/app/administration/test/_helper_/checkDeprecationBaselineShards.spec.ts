@@ -3,10 +3,11 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkShardFiles, checkShards } from './checkDeprecationBaselineShards';
+import { shardUsedEntriesFileName } from './deprecationBaselineReporter';
 
 const message = 'oldFunction() is deprecated.';
 
@@ -27,7 +28,20 @@ function shard(
     run = 'default',
     updateCommand = run === 'major' ? 'composer admin:unit:major' : 'composer admin:unit',
 ) {
-    return { run, shardIndex, shardCount, updateCommand, usedEntries };
+    return { baseline: 'baseline.json', run, shardIndex, shardCount, updateCommand, usedEntries };
+}
+
+/**
+ * Writes the file of `shardData` into `directory` the way the reporter names it, and returns its path.
+ *
+ * @example
+ * writeShard(directory, shard(1, 2, [[message, 'sw-page']]));
+ */
+function writeShard(directory: string, shardData: ReturnType<typeof shard>): string {
+    const file = join(directory, shardUsedEntriesFileName(shardData.baseline, shardData.shardIndex, shardData.shardCount));
+    writeFileSync(file, JSON.stringify(shardData));
+
+    return file;
 }
 
 describe('test/_helper_/checkDeprecationBaselineShards', () => {
@@ -111,23 +125,59 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
         const directory = mkdtempSync(join(tmpdir(), 'deprecation-baseline-shards-spec-'));
         const baselinePath = join(directory, 'baseline.json');
 
+        beforeEach(() => {
+            rmSync(directory, { recursive: true, force: true });
+            mkdirSync(directory);
+            writeFileSync(baselinePath, JSON.stringify(baseline));
+        });
+
         afterAll(() => {
             rmSync(directory, { recursive: true, force: true });
         });
 
         it('reads the used entries of every shard and ignores other files', () => {
-            writeFileSync(baselinePath, JSON.stringify(baseline));
-            writeFileSync(
-                join(directory, 'deprecation-baseline-used-entries-1-of-2.json'),
-                JSON.stringify(shard(1, 2, [[message, 'sw-author']])),
-            );
-            writeFileSync(
-                join(directory, 'deprecation-baseline-used-entries-2-of-2.json'),
-                JSON.stringify(shard(2, 2, [[message, 'sw-page']])),
-            );
+            writeShard(directory, shard(1, 2, [[message, 'sw-author']]));
+            writeShard(directory, shard(2, 2, [[message, 'sw-page']]));
             writeFileSync(join(directory, 'cobertura-coverage.xml'), '<coverage/>');
 
             expect(checkShardFiles(directory, baselinePath).failed).toBe(false);
+        });
+
+        /**
+         * Two Jest configs of one extension have a baseline each and may write their shards to the same folder.
+         * @characterization
+         */
+        it('checks each baseline only against the shards written for it', () => {
+            const otherBaselinePath = join(directory, 'other', 'baseline.json');
+            mkdirSync(join(directory, 'other'));
+            writeFileSync(otherBaselinePath, JSON.stringify(baseline));
+            writeShard(directory, shard(1, 2, [[message, 'sw-author']]));
+            writeShard(directory, shard(2, 2, [[message, 'sw-page']]));
+            writeShard(directory, { ...shard(1, 2, [[message, 'sw-author']]), baseline: 'other/baseline.json' });
+            writeShard(directory, { ...shard(2, 2, []), baseline: 'other/baseline.json' });
+
+            const result = checkShardFiles(directory, baselinePath);
+            const otherResult = checkShardFiles(directory, otherBaselinePath);
+
+            expect(result).toEqual({
+                failed: false,
+                message: 'Deprecation baseline: checked the 2 usages listed for the default run across 2 shards.',
+            });
+            expect(otherResult.failed).toBe(true);
+            expect(otherResult.message).toContain(`Remove "default" from them in ${otherBaselinePath}`);
+            expect(otherResult.message).toContain(`Stale usages:\nsw-page: ${message}`);
+        });
+
+        /** @characterization */
+        it('fails when the folder holds only the shards of other baselines', () => {
+            writeShard(directory, { ...shard(1, 1, [[message, 'sw-author']]), baseline: 'other/baseline.json' });
+
+            const result = checkShardFiles(directory, baselinePath);
+
+            expect(result).toEqual({
+                failed: true,
+                message: `Deprecation baseline: the check across shards could not run, found used entries only of other baselines than ${baselinePath}.`,
+            });
         });
 
         /**
@@ -147,7 +197,7 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
     describe('run as a script, as CI does', () => {
         const directory = mkdtempSync(join(tmpdir(), 'deprecation-baseline-shards-cli-spec-'));
         const baselinePath = join(directory, 'baseline.json');
-        const secondShardPath = join(directory, 'deprecation-baseline-used-entries-2-of-2.json');
+        let secondShardPath: string;
 
         /**
          * Runs the script in a separate Node process and returns its exit code and output.
@@ -163,11 +213,8 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
 
         beforeEach(() => {
             writeFileSync(baselinePath, JSON.stringify(baseline));
-            writeFileSync(
-                join(directory, 'deprecation-baseline-used-entries-1-of-2.json'),
-                JSON.stringify(shard(1, 2, [[message, 'sw-author']])),
-            );
-            writeFileSync(secondShardPath, JSON.stringify(shard(2, 2, [[message, 'sw-page']])));
+            writeShard(directory, shard(1, 2, [[message, 'sw-author']]));
+            secondShardPath = writeShard(directory, shard(2, 2, [[message, 'sw-page']]));
         });
 
         afterAll(() => {
@@ -193,7 +240,7 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
         });
 
         it('exits with 1 on a stale usage', () => {
-            writeFileSync(secondShardPath, JSON.stringify(shard(2, 2, [])));
+            writeShard(directory, shard(2, 2, []));
 
             const result = runScript(directory, baselinePath);
 

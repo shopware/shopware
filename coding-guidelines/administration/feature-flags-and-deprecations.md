@@ -42,9 +42,8 @@ This is the pattern [Rename](#rename) for blocks:
 - Inject `feature` in the component, the template reads it.
 - Keep the old JavaScript path running while the flag is inactive, for example the loading in `created` or a watcher, behind `!this.feature.isActive('V6_8_0_0')`.
 - Deprecate the members that only the old path needs.
-  Core calls them from the old path on purpose, so wrap these calls in `Shopware.Feature.silence('V6_8_0_0', () => { ... })`.
+  Core calls them from the old path on purpose, so wrap these calls in `Shopware.Feature.silence('V6_8_0_0', () => ...)`.
   The callback must be synchronous, so also silence deprecated calls inside a `.then()` of the old path.
-  `sw-deprecation-rules/silence-callback-shape` checks the flag and the callback.
 - A deprecated member that the old markup calls directly, like a `@search` handler, runs on every use before the major, and no template can silence it.
   It has no guard and states why, see [Runtime guards](#runtime-guards).
   Bound outside of the old branch, give its element a marker that names the attribute, see [Using deprecated APIs](#using-deprecated-apis).

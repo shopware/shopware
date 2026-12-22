@@ -10,7 +10,6 @@ use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Cart\Error\GenericCartError;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
-use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
 use Shopware\Core\Checkout\Cart\LineItemFactoryRegistry;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartReorderRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartResponse;
@@ -61,14 +60,11 @@ class CartLineItemControllerTest extends TestCase
 
     private AbstractProductListRoute&Stub $productListRouteMock;
 
-    private ProductLineItemFactory&Stub $productLineItemFactoryMock;
-
     protected function setUp(): void
     {
         $this->lineItemRegistryMock = static::createStub(LineItemFactoryRegistry::class);
         $this->cartService = static::createStub(CartService::class);
         $this->productListRouteMock = static::createStub(AbstractProductListRoute::class);
-        $this->productLineItemFactoryMock = static::createStub(ProductLineItemFactory::class);
 
         $this->controller = $this->getController();
 
@@ -394,8 +390,11 @@ class CartLineItemControllerTest extends TestCase
                 )
             );
 
-        $productLineItemFactory = $this->createMock(ProductLineItemFactory::class);
-        $productLineItemFactory->expects($this->once())->method('create')->willReturn($item);
+        $lineItemRegistry = $this->createMock(LineItemFactoryRegistry::class);
+        $lineItemRegistry->expects($this->once())
+            ->method('create')
+            ->with(['id' => $id, 'referencedId' => $id, 'type' => LineItem::PRODUCT_LINE_ITEM_TYPE], $context)
+            ->willReturn($item);
 
         $cartService = $this->createMock(CartService::class);
         $cartService->expects($this->once())
@@ -410,7 +409,7 @@ class CartLineItemControllerTest extends TestCase
 
         $controller = $this->getController(
             cartService: $cartService,
-            productLineItemFactory: $productLineItemFactory,
+            lineItemRegistry: $lineItemRegistry,
             productListRoute: $productListRoute
         );
         $controller->addProductByNumber($request, $context);
@@ -497,8 +496,11 @@ class CartLineItemControllerTest extends TestCase
                 )
             );
 
-        $productLineItemFactory = $this->createMock(ProductLineItemFactory::class);
-        $productLineItemFactory->expects($this->once())->method('create')->willReturn($item);
+        $lineItemRegistry = $this->createMock(LineItemFactoryRegistry::class);
+        $lineItemRegistry->expects($this->once())
+            ->method('create')
+            ->with(['id' => $id, 'referencedId' => $id, 'type' => LineItem::PRODUCT_LINE_ITEM_TYPE], $context)
+            ->willReturn($item);
 
         $cartService = $this->createMock(CartService::class);
         $cartService->expects($this->once())
@@ -513,7 +515,7 @@ class CartLineItemControllerTest extends TestCase
 
         $controller = $this->getController(
             cartService: $cartService,
-            productLineItemFactory: $productLineItemFactory,
+            lineItemRegistry: $lineItemRegistry,
             productListRoute: $productListRoute
         );
         $controller->addProductByNumber($request, $context);
@@ -526,8 +528,8 @@ class CartLineItemControllerTest extends TestCase
 
         $productListRoute = $this->createMock(AbstractProductListRoute::class);
         $productListRoute->expects($this->never())->method('load');
-        $productLineItemFactory = $this->createMock(ProductLineItemFactory::class);
-        $productLineItemFactory->expects($this->never())->method('create');
+        $lineItemRegistry = $this->createMock(LineItemFactoryRegistry::class);
+        $lineItemRegistry->expects($this->never())->method('create');
         $cartService = $this->createMock(CartService::class);
         $cartService->expects($this->never())->method('getCart');
         $cartService->expects($this->never())->method('add');
@@ -537,7 +539,7 @@ class CartLineItemControllerTest extends TestCase
 
         $controller = $this->getController(
             cartService: $cartService,
-            productLineItemFactory: $productLineItemFactory,
+            lineItemRegistry: $lineItemRegistry,
             productListRoute: $productListRoute
         );
         $response = $controller->addProductByNumber($request, $context);
@@ -999,14 +1001,12 @@ class CartLineItemControllerTest extends TestCase
 
     private function getController(
         ?CartService $cartService = null,
-        ?ProductLineItemFactory $productLineItemFactory = null,
         ?AbstractProductListRoute $productListRoute = null,
         ?LineItemFactoryRegistry $lineItemRegistry = null,
         ?CartReorderRoute $cartReorderRoute = null
     ): CartLineItemController {
         $controller = new CartLineItemController(
             $cartService ?? $this->cartService,
-            $productLineItemFactory ?? $this->productLineItemFactoryMock,
             static::createStub(HtmlSanitizer::class),
             $productListRoute ?? $this->productListRouteMock,
             $lineItemRegistry ?? $this->lineItemRegistryMock,

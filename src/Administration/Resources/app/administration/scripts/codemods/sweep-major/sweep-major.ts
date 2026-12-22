@@ -2,9 +2,8 @@
  * @sw-package framework
  *
  * Runs the sweep of a major over the Administration: `sw-deprecation-rules/sweep-major-deprecations` with a config of
- * its own, pass after pass until nothing changes, then once more on the changed files to remove the declarations the
- * sweep left unused. At the end it deletes the specs left without a test. Files still changing after `MAX_PASSES`
- * passes are listed as unfinished.
+ * its own, pass after pass until nothing changes. At the end it deletes the specs left without a test. Files still
+ * changing after `MAX_PASSES` passes are listed as unfinished.
  *
  * It applies the fixes itself instead of `eslint --fix`, so it can count them and re-lint only what changed.
  */
@@ -22,7 +21,7 @@ const RULE_ID = 'sw-deprecation-rules/sweep-major-deprecations';
 /** A major as the tag of a deprecation marker names it, like `v6.8.0`. */
 const MAJOR = /^v\d+\.\d+\.0$/;
 
-/** Enough passes for nested branches and chains of unused declarations; a run that needs more stops there. */
+/** Enough passes for nested branches; a run that needs more stops there. */
 const MAX_PASSES = 20;
 
 /** The byte order mark, which ESLint leaves out of the text its fix ranges count in. */
@@ -62,11 +61,11 @@ export interface SweepResult {
  * The flat config of one sweep pass: the rule alone on scripts, specs and Twig templates. Inline disable comments
  * do not count, so the sweep sees every site.
  */
-function sweepConfig(version: string, removeUnused: boolean): Linter.Config[] {
+function sweepConfig(version: string): Linter.Config[] {
     const plugins: Record<string, ESLint.Plugin> = {
         'sw-deprecation-rules': { rules: { 'sweep-major-deprecations': sweepRule } },
     };
-    const rules: Linter.RulesRecord = { [RULE_ID]: ['error', { version, removeUnused }] };
+    const rules: Linter.RulesRecord = { [RULE_ID]: ['error', { version }] };
 
     return [
         { ignores: ['**/*.d.ts'] },
@@ -225,15 +224,13 @@ export async function sweepMajor({
     }
 
     const state: SweepState = { applied: {}, changed: new Set(), testsRemoved: new Set(), messages: new Map() };
-    const options = { cwd: root, overrideConfigFile: true, errorOnUnmatchedPattern: false } as const;
-
-    // The second phase lints every file the first one changed, so only its leftovers are unfinished.
-    await lintUntilStable(new ESLint({ ...options, overrideConfig: sweepConfig(version, false) }), paths, state);
-    const unfinished = await lintUntilStable(
-        new ESLint({ ...options, overrideConfig: sweepConfig(version, true) }),
-        [...state.changed],
-        state,
-    );
+    const eslint = new ESLint({
+        cwd: root,
+        overrideConfigFile: true,
+        overrideConfig: sweepConfig(version),
+        errorOnUnmatchedPattern: false,
+    });
+    const unfinished = await lintUntilStable(eslint, paths, state);
 
     const deleted = deleteEmptySpecs(state);
     const relative = (file: string) => path.relative(root, file).split(path.sep).join('/');

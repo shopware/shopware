@@ -353,8 +353,6 @@ The sweep makes these changes:
   {# @deprecated tag:v6.8.0 - Remove `<sw-help-text>`. #}
   ```
 
-- On the files it changed, it removes the imports, the constants without side effects, the destructured names, the functions and the types that nothing uses any more.
-
 It leaves these for a person and lists them at the end:
 
 - a condition the flag does not decide, like `hasTabs && feature.isActive('v6.8.0.0')`, a flag read as a value, and a flag on a later link of an `else if` chain,
@@ -367,7 +365,7 @@ It does not touch these at all:
 
 - public members without a runtime guard, `data()` entries, and whole components, files and Twig blocks marked for the major,
 - uses in other files, like a component that extends the one it changed,
-- `allowDeprecation()` patterns of the removed deprecations, unused parameters, and tests the removal left without an assertion.
+- `allowDeprecation()` patterns of the removed deprecations, imports, declarations and parameters left unused, and tests the removal left without an assertion.
   The lint reports these after the sweep.
 
 After the sweep, review `git diff` and work through the list:

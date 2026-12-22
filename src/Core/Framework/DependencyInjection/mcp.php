@@ -6,6 +6,7 @@ use Shopware\Core\Content\Flow\Api\FlowActionCollector;
 use Shopware\Core\Content\Media\Upload\MediaUploadService;
 use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
 use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
+use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiEntitySchemaProvider;
 use Shopware\Core\Framework\Api\OAuth\ClientRepository;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
 use Shopware\Core\Framework\Api\Sync\SyncFkResolver;
@@ -64,6 +65,8 @@ use Shopware\Core\Framework\Mcp\Resource\EntityListResource;
 use Shopware\Core\Framework\Mcp\Resource\ExtensionsResource;
 use Shopware\Core\Framework\Mcp\Resource\FlowActionsResource;
 use Shopware\Core\Framework\Mcp\Resource\LanguageListResource;
+use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityCompletionProvider;
+use Shopware\Core\Framework\Mcp\Resource\OpenApiEntityResource;
 use Shopware\Core\Framework\Mcp\Resource\SalesChannelListResource;
 use Shopware\Core\Framework\Mcp\Resource\StateMachineResource;
 use Shopware\Core\Framework\Mcp\Resource\ToolResultResource;
@@ -100,6 +103,8 @@ use Shopware\Core\Framework\Mcp\Validation\McpWritePayloadValidator;
 use Shopware\Core\Framework\Mcp\Write\McpRecordExistence;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
+use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityCompletionProvider;
+use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiOpenApiEntityResource;
 use Shopware\Core\System\SalesChannel\Mcp\Resource\StoreApiToolResultResource;
 use Shopware\Core\System\SalesChannel\Mcp\Tool\StoreApiContextTool;
 use Shopware\Core\System\SalesChannel\Mcp\Tool\StoreApiToolSearchTool;
@@ -314,6 +319,7 @@ return static function (ContainerConfigurator $container): void {
             service(McpHttpTransportFactory::class),
             service(McpRateLimiter::class),
             service(McpSessionIdValidator::class),
+            service(SystemConfigService::class),
             service('logger'),
             service('mcp.store_api.list_changed_notifier'),
             service('mcp.server.store_api.session.store')->nullOnInvalid(),
@@ -699,7 +705,23 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(StoreApiToolResultResource::class)
         ->args([service(ToolResultCacheStorage::class), service('request_stack')])
+        ->tag('shopware.store_api_mcp.resource_template');
+
+    $services->set(OpenApiEntityResource::class)
+        ->args([service(OpenApiEntitySchemaProvider::class), service(McpContextProvider::class)])
         ->tag('mcp.resource_template');
+
+    $services->set(OpenApiEntityCompletionProvider::class)
+        ->public()
+        ->args([service(OpenApiEntitySchemaProvider::class), service(McpContextProvider::class), service(McpAllowlistProvider::class)]);
+
+    $services->set(StoreApiOpenApiEntityResource::class)
+        ->args([service(OpenApiEntitySchemaProvider::class)])
+        ->tag('shopware.store_api_mcp.resource_template');
+
+    $services->set(StoreApiOpenApiEntityCompletionProvider::class)
+        ->public()
+        ->args([service(OpenApiEntitySchemaProvider::class)]);
 
     // App MCP Tool pipeline
     $services->set(AppMcpCapabilityExecutor::class)

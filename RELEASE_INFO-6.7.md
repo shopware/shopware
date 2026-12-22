@@ -1591,23 +1591,13 @@ The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the 
 
 ### PDF document fonts are cached in `var/dompdf/fonts`
 
-PDF documents now cache fonts loaded via `@font-face` in `var/dompdf/fonts` instead of `vendor/dompdf/dompdf/lib/fonts`.
-`shopware.dompdf.options.fontDir` defaults to this directory, and the directory is created on the first PDF render.
-`shopware.dompdf.options.fontCache` uses the `fontDir` value unless you set it.
-Existing installations download the fonts once after the update.
+PDF documents now cache their `@font-face` fonts in `var/dompdf/fonts` instead of `vendor/dompdf/dompdf/lib/fonts`.
+The fonts are downloaded once more after the update.
+To reset the cache, delete the directory.
 
-PDF rendering now also reads a `fontDir` set in your configuration.
-Before, it downloaded and rewrote every font on each render, and failed when the directory was not writable.
-With a filled cache, rendering now neither downloads nor writes fonts.
+If you installed fonts into the `vendor` directory yourself, for example with dompdf's `load_font.php`, install them again into the new directory.
 
-If you installed fonts into `vendor/dompdf/dompdf/lib/fonts`, for example with dompdf's `load_font.php`, they are no longer found.
-Install them again into `var/dompdf/fonts`, or set `fontDir` back to the vendor directory.
-
-If a font file in the cache is broken, delete `var/dompdf/fonts`.
-The next render downloads the fonts again.
-
-If `var/dompdf/fonts` cannot be created, documents without `@font-face` fonts still render.
-For a read-only application, point `fontDir` to a writable directory:
+Set `fontDir` to use another directory, for example when the application directory is read-only:
 
 ```yaml
 shopware:
@@ -1616,8 +1606,8 @@ shopware:
             fontDir: '/mnt/writable/dompdf-fonts'
 ```
 
-Alternatively, render a document at build time to fill the cache, and ship the directory read-only.
-A font that is not in the cache yet, for example from a changed template, then fails the render.
+Fonts in a custom `fontDir` are now reused instead of downloaded again for every document.
+The directory can be read-only once it contains all fonts your templates use.
 
 # 6.7.17.1
 

@@ -159,6 +159,7 @@ class PdfRendererTest extends TestCase
             '',
             new ExtensionDispatcher(new EventDispatcher()),
             new Filesystem(),
+            '/default/fonts',
         );
     }
 

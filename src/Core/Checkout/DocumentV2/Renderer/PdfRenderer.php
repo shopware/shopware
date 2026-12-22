@@ -35,6 +35,7 @@ final readonly class PdfRenderer extends AbstractDocumentRenderer
     public function __construct(
         private array $dompdfOptions,
         private Filesystem $filesystem,
+        private string $defaultFontDir,
     ) {
     }
 
@@ -66,7 +67,11 @@ final readonly class PdfRenderer extends AbstractDocumentRenderer
 
         $config = $meta->config;
 
-        $options = new Options($this->dompdfOptions);
+        $options = new Options([
+            'fontDir' => $this->defaultFontDir,
+            ...$this->dompdfOptions]
+        );
+
         $options->setDefaultMediaType('print');
 
         if (!isset($this->dompdfOptions['fontCache'])) {

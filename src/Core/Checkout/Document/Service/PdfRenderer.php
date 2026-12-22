@@ -46,6 +46,7 @@ class PdfRenderer extends AbstractDocumentTypeRenderer
         private readonly string $rootDir,
         private readonly ExtensionDispatcher $extensions,
         private readonly Filesystem $filesystem,
+        private readonly string $defaultFontDir,
     ) {
     }
 
@@ -70,7 +71,10 @@ class PdfRenderer extends AbstractDocumentTypeRenderer
 
     private function _render(RenderedDocument $document): string
     {
-        $options = new Options($this->dompdfOptions);
+        $options = new Options([
+            'fontDir' => $this->defaultFontDir,
+            ...$this->dompdfOptions
+        ]);
 
         if (!isset($this->dompdfOptions['fontCache'])) {
             $options->setFontCache($options->getFontDir());

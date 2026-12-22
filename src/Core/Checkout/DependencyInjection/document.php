@@ -199,6 +199,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('kernel.project_dir'),
             service(ExtensionDispatcher::class),
             service(Filesystem::class),
+            param('shopware.dompdf.default_font_dir'),
         ])
         ->tag('document_type.renderer', ['key' => 'pdf']);
 

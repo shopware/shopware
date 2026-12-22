@@ -41,7 +41,7 @@ class PdfRendererTest extends TestCase
 
     public function testConfig(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem(), '/default/fonts');
 
         static::assertSame(DocumentFormat::PDF->value, $renderer->getFormat());
         static::assertSame([DocumentFormat::HTML->value], $renderer->getDependencies());
@@ -49,7 +49,7 @@ class PdfRendererTest extends TestCase
 
     public function testRenderToString(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem(), '/default/fonts');
         $html = $this->htmlResult('<html><body><p>invoice body</p></body></html>');
 
         $state = new RenderState();
@@ -77,6 +77,7 @@ class PdfRendererTest extends TestCase
         $renderer = new PdfRenderer(
             [...self::DOMPDF_OPTIONS, 'fontDir' => '/var/dompdf/fonts', 'fontCache' => '/var/dompdf/font-cache'],
             $filesystem,
+            '/default/fonts',
         );
 
         $state = new RenderState();
@@ -88,6 +89,19 @@ class PdfRendererTest extends TestCase
         static::assertTrue($filesystem->exists('/var/dompdf/font-cache'), 'dompdf does not create a missing fontCache itself');
     }
 
+    public function testRenderToStringUsesDefaultFontDirWhenNoneIsConfigured(): void
+    {
+        $filesystem = new InMemoryUtilFilesystem();
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, $filesystem, '/default/fonts');
+
+        $state = new RenderState();
+        $state->add($this->htmlResult('<html><body><p>invoice body</p></body></html>'));
+
+        $renderer->renderToString($this->createInput($this->createMeta()), $state, Context::createDefaultContext());
+
+        static::assertTrue($filesystem->exists('/default/fonts'));
+    }
+
     public function testRenderToStringWorksWhenFontDirectoriesCannotBeCreated(): void
     {
         $filesystem = static::createStub(Filesystem::class);
@@ -96,6 +110,7 @@ class PdfRendererTest extends TestCase
         $renderer = new PdfRenderer(
             [...self::DOMPDF_OPTIONS, 'fontDir' => '/var/dompdf/fonts', 'fontCache' => '/var/dompdf/fonts'],
             $filesystem,
+            '/default/fonts',
         );
 
         $state = new RenderState();
@@ -108,7 +123,7 @@ class PdfRendererTest extends TestCase
 
     public function testRenderToStringUsesConfiguredInfix(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem(), '/default/fonts');
         $html = $this->htmlResult('<html><body><p>invoice body</p></body></html>');
 
         $state = new RenderState();
@@ -127,7 +142,7 @@ class PdfRendererTest extends TestCase
 
     public function testThrowsWhenHtmlDependencyMissing(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem(), '/default/fonts');
 
         $this->expectExceptionObject(
             DocumentV2Exception::unknownRenderResult(DocumentFormat::HTML->value),
@@ -142,7 +157,7 @@ class PdfRendererTest extends TestCase
 
     public function testThrowsWhenMetaRenderDataMissing(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem(), '/default/fonts');
         $html = $this->htmlResult('<html><body><p>invoice body</p></body></html>');
 
         $state = new RenderState();
@@ -165,7 +180,7 @@ class PdfRendererTest extends TestCase
     #[DataProvider('provideFontFamiliesForPageCountInjection')]
     public function testPageCountInjected(string $fontFamily): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem(), '/default/fonts');
 
         $raw = <<<HTML
             <html><head><style>body { font-family: {$fontFamily}; }</style></head><body>
@@ -202,7 +217,7 @@ class PdfRendererTest extends TestCase
 
     public function testScreenHiddenContentRemainsVisibleInPdf(): void
     {
-        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem());
+        $renderer = new PdfRenderer(self::DOMPDF_OPTIONS, new InMemoryUtilFilesystem(), '/default/fonts');
 
         $raw = <<<'HTML'
             <html><head>

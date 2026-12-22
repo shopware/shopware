@@ -191,7 +191,7 @@ class PdfRendererTest extends TestCase
 
     public function testSecondRenderReadsTheFontCacheWithoutWriting(): void
     {
-        $renderer = new PdfRenderer(['fontDir' => $this->fontDir], new Filesystem());
+        $renderer = new PdfRenderer(['fontDir' => $this->fontDir], new Filesystem(), '/default/fonts');
 
         $renderer->renderToString($this->createFontCacheInput(), $this->createFontCacheState(), $this->context);
         $cachedFiles = glob($this->fontDir . '/*') ?: [];

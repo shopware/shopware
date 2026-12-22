@@ -36,7 +36,12 @@ class PriceMergeSubscriber implements EventSubscriberInterface
         $record = $event->getRecord();
         $entityName = $event->getConfig()->get('sourceEntity');
 
-        if (!\is_string($entityName) || !\is_string($record['id'] ?? null) || !$this->definitionRegistry->has($entityName)) {
+        if (!\is_string($entityName)
+            || !\is_string($record['id'] ?? null)
+            || !$this->definitionRegistry->has($entityName)
+            // a failed write exports the merged record in the invalid-records file, which would leak stored prices
+            || !$event->getContext()->isAllowed($entityName . ':read')
+        ) {
             return;
         }
 

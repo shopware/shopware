@@ -128,7 +128,7 @@ With that setting on, the create order screen's "Test order" toggle is on and lo
 * The SaaS platform switches over together with core: it drops the per-request detection and no longer uses the test number range.
   It keeps the revenue share exclusion and the BI field, both reading `order.isTest`, and backfills the custom field into the column.
   The cookie iframe keeps its other jobs, such as access to shops that are not live, but no longer decides which orders are test orders.
-  Until the sales channel setting lands, a small persister decorator keeps every order of a shop that is not live a test order.
+  Until the sales channel setting lands, a shop that is not live is in the test mode from the first request, so every order placed in it is a test order.
   The platform keeps supplying its PayPal accounts, and decides between live and sandbox itself only until the plugin reads the flag.
 
 ## Example

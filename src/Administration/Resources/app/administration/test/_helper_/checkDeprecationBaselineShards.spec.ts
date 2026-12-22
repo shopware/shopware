@@ -197,7 +197,10 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
             expect(result.message).toContain('the shards belong to different runs.');
         });
 
-        /** @characterization */
+        /**
+         * Also the case when CI moved the files, as they name their baseline relative to their folder.
+         * @characterization
+         */
         it('fails when the folder holds only the shards of other baselines', () => {
             writeShard(directory, { ...shard(1, 1, [[message, 'sw-author']]), baseline: 'other/baseline.json' });
 
@@ -205,7 +208,9 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
 
             expect(result).toEqual({
                 failed: true,
-                message: `Deprecation baseline: the check across shards could not run, found used entries only of other baselines than ${baselinePath}.`,
+                message:
+                    'Deprecation baseline: the check across shards could not run, found no used entries of baseline.json, only of other/baseline.json. ' +
+                    'These paths are relative to the folder of the files, so check them in the folder the shards wrote them to.',
             });
         });
 

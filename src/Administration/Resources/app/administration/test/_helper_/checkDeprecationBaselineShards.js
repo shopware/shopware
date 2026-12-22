@@ -99,7 +99,10 @@ function checkShardFiles(directory, baselinePath) {
     const shardsOfBaseline = shards.filter((shard) => shard.baseline === baseline);
 
     if (shardsOfBaseline.length === 0 && shards.length > 0) {
-        return failure(`found used entries only of other baselines than ${baselinePath}.`);
+        return failure(
+            `found no used entries of ${baseline}, only of ${[...new Set(shards.map((shard) => shard.baseline))].join(', ')}. ` +
+                'These paths are relative to the folder of the files, so check them in the folder the shards wrote them to.',
+        );
     }
 
     return checkShards(JSON.parse(readFileSync(baselinePath, 'utf8')), shardsOfBaseline, baselinePath);

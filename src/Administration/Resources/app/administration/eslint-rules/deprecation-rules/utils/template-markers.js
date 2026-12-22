@@ -11,8 +11,8 @@ const { deprecatedVersions } = require('./script-markers');
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS module.
 const { parseTemplateMarkers } = createJiti(__filename)('./api-markers.ts');
 
-/** A Twig or an HTML comment of a template. */
-const TEMPLATE_COMMENT = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
+/** A Twig or an HTML comment of a template. It ends at the first close marker, without backtracking. */
+const TEMPLATE_COMMENT = /\{#(?:[^#]|#(?!\}))*#\}|<!--(?:[^-]|-(?!->))*-->/g;
 
 /** A name a marker quotes in backticks, like `` `:rule-filter` ``. */
 const QUOTED_NAME = /`([^`]+)`/g;
@@ -38,6 +38,24 @@ function commentRunStart(text, offset) {
 }
 
 /**
+ * The Twig and HTML comments directly above `offset` of a template, as `{ start, end, text, versions, names }`:
+ * the range of each comment, its text, the versions of its well-formed `@deprecated tag:` markers and the names it
+ * quotes in backticks. Use it to change or remove a marker, `templateMarkersAbove()` to read one.
+ */
+function templateCommentsAbove(text, offset) {
+    const start = commentRunStart(text, offset);
+    const run = text.slice(start, offset);
+
+    return [...run.matchAll(TEMPLATE_COMMENT)].map(({ 0: comment, index }) => ({
+        start: start + index,
+        end: start + index + comment.length,
+        text: comment,
+        versions: deprecatedVersions(parseTemplateMarkers(comment)),
+        names: [...comment.matchAll(QUOTED_NAME)].map(([, name]) => name),
+    }));
+}
+
+/**
  * The well-formed `@deprecated tag:` markers of the comments directly above `offset` of a template, as
  * `{ version, names }` with the names their comment quotes in backticks. Use it for the marker above an element.
  *
@@ -46,15 +64,33 @@ function commentRunStart(text, offset) {
  * templateMarkersAbove(text, element.range[0]); // [{ version: 'v6.8.0', names: ['@loading-change'] }]
  */
 function templateMarkersAbove(text, offset) {
-    const run = text.slice(commentRunStart(text, offset), offset);
+    return templateCommentsAbove(text, offset).flatMap(({ versions, names }) =>
+        versions.map((version) => ({ version, names })),
+    );
+}
 
-    return [...run.matchAll(TEMPLATE_COMMENT)].flatMap(([comment]) => {
-        const names = [...comment.matchAll(QUOTED_NAME)].map(([, name]) => name);
+/**
+ * The node of a template the marker of a branch goes above: the element whose attribute holds the condition, or the
+ * interpolation that holds it. `condition` is the whole condition around a feature check, see `conditionOf()` of
+ * `flag-conditions.js`.
+ */
+function templateMarkerAnchor(condition) {
+    for (let current = condition.parent; current; current = current.parent) {
+        if (current.type === 'VAttribute') {
+            return current.parent.parent;
+        }
 
-        return deprecatedVersions(parseTemplateMarkers(comment)).map((version) => ({ version, names }));
-    });
+        if (current.type === 'VExpressionContainer' && current.parent?.type === 'VElement') {
+            return current;
+        }
+    }
+
+    return condition;
 }
 
 module.exports = {
+    TEMPLATE_COMMENT,
+    templateCommentsAbove,
     templateMarkersAbove,
+    templateMarkerAnchor,
 };

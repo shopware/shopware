@@ -39,8 +39,7 @@ if (this.isCompatEnabled('SOME_OTHER_FLAG')) {
 }
       `,
             output: `
-
-      `,
+`,
             errors: [{ message: 'Feature flag condition should be removed' }],
         },
         {
@@ -56,7 +55,7 @@ if (this.isCompatEnabled('SOME_OTHER_FLAG')) {
       `,
             output: `
         doAnotherThing();
-yetAnotherThing();
+        yetAnotherThing();
       `,
             errors: [{ message: 'Feature flag condition should be removed' }],
         },
@@ -111,9 +110,9 @@ yetAnotherThing();
               const children = Shopware.Utils.VueHelper.getCompatChildren();
 
               if (children[this.activeItem]) {
-const activeChildren = children[this.activeItem];
-return this.isVertical ? activeChildren.$el.offsetHeight : activeChildren.$el.offsetWidth;
-}
+                  const activeChildren = children[this.activeItem];
+                  return this.isVertical ? activeChildren.$el.offsetHeight : activeChildren.$el.offsetWidth;
+              }
 
               return 0;
           },
@@ -152,13 +151,13 @@ return this.isVertical ? activeChildren.$el.offsetHeight : activeChildren.$el.of
               const vnode = this.findTreeItemVNodeById();
 
               if (
-!this.isCompatEnabled('INSTANCE_CHILDREN')
-&& vnode?.component?.proxy?.openTreeItem
-&& vnode?.component?.proxy?.opened !== shouldOpen
-) {
-vnode.component.proxy.openTreeItem();
-return true;
-}
+                  !this.isCompatEnabled('INSTANCE_CHILDREN')
+                  && vnode?.component?.proxy?.openTreeItem
+                  && vnode?.component?.proxy?.opened !== shouldOpen
+              ) {
+                  vnode.component.proxy.openTreeItem();
+                  return true;
+              }
 
               return false;
           },

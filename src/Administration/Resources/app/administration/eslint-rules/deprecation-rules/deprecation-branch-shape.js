@@ -7,98 +7,14 @@
  * coding-guidelines/administration/feature-flags-and-deprecations.md.
  */
 
-const { walk } = require('./upgrade-helpers/component-tags');
-const { twigInterpolations } = require('./upgrade-helpers/twig-interpolations');
 const { featureCheckOf, majorVersionOf, conditionOf, majorTruth } = require('./utils/flag-conditions');
+const { USAGE, usageOf, interpolatedMajorChecks } = require('./utils/flag-branches');
 const { branchMarkerVersions, memberMarkerVersions } = require('./utils/script-markers');
-const { templateMarkersAbove } = require('./utils/template-markers');
-
-/** The directives that render or show an element on a condition of their own. */
-const BRANCH_DIRECTIVES = new Set([
-    'if',
-    'show',
-]);
-
-/** The directive of a later link in a `v-if` chain. */
-const ELSE_IF_DIRECTIVE = 'else-if';
+const { templateMarkersAbove, templateMarkerAnchor } = require('./utils/template-markers');
 
 /** How `flagAsValue` says that a check is read as a value, in a script or a directive and in an interpolation. */
 const VALUE_READING = 'is read as a value';
 const INTERPOLATION_READING = 'is in a `{{ }}` interpolation, where every check is read as a value';
-
-/**
- * How the condition around a major flag check is used.
- * `branch`: an `if`, a ternary, a short-circuit statement, `v-if` or `v-show` decides on it.
- * `elseIfLink`: a later link of an `else if` or `v-else-if` chain decides on it.
- * `value`: anything else reads it, like a `return`, an assignment, an argument or a `??`.
- */
-const USAGE = {
-    branch: 'branch',
-    elseIfLink: 'elseIfLink',
-    value: 'value',
-};
-
-/**
- * The name of the directive whose expression `container` is, like `if` for `v-if`; `null` for an interpolation,
- * an argument directive like `:value`, or no directive.
- */
-function directiveNameOf(container) {
-    const attribute = container.parent;
-    const isPlainDirective = attribute?.type === 'VAttribute' && attribute.directive && !attribute.key.argument;
-
-    return isPlainDirective ? attribute.key.name.name : null;
-}
-
-/**
- * How the script or template around `condition` uses it, see `USAGE`.
- */
-function usageOf(condition) {
-    const { parent } = condition;
-
-    if (parent.type === 'IfStatement' && parent.test === condition) {
-        const isLaterLink = parent.parent.type === 'IfStatement' && parent.parent.alternate === parent;
-
-        return isLaterLink ? USAGE.elseIfLink : USAGE.branch;
-    }
-
-    if (parent.type === 'ConditionalExpression' && parent.test === condition) {
-        return USAGE.branch;
-    }
-
-    if (parent.type === 'ExpressionStatement' && condition.type === 'LogicalExpression') {
-        return USAGE.branch;
-    }
-
-    if (parent.type === 'VExpressionContainer') {
-        const directive = directiveNameOf(parent);
-
-        if (directive === ELSE_IF_DIRECTIVE) {
-            return USAGE.elseIfLink;
-        }
-
-        return BRANCH_DIRECTIVES.has(directive) ? USAGE.branch : USAGE.value;
-    }
-
-    return USAGE.value;
-}
-
-/**
- * The node of a template the marker of a branch goes above: the element whose attribute holds the condition, or the
- * interpolation that holds it.
- */
-function templateMarkerAnchor(condition) {
-    for (let current = condition.parent; current; current = current.parent) {
-        if (current.type === 'VAttribute') {
-            return current.parent.parent;
-        }
-
-        if (current.type === 'VExpressionContainer' && current.parent?.type === 'VElement') {
-            return current;
-        }
-    }
-
-    return condition;
-}
 
 /**
  * The branch a report suggests instead, written with the check as the code has it.
@@ -262,23 +178,14 @@ module.exports = {
         }
 
         /**
-         * Reports the major flag checks in the interpolations of a Twig text, which no branch decides on. The Vue
-         * parser keeps interpolations of Twig files as text, so these checks never reach the `CallExpression` visitor.
+         * Reports the major flag checks in the interpolations of a Twig text, which no branch decides on.
          */
         function checkInterpolations(text) {
-            twigInterpolations(sourceCode, text).forEach(({ expression }) => {
-                walk(expression, (node) => {
-                    const check = node.type === 'CallExpression' ? featureCheckOf(node) : null;
-                    const condition = check?.flag && majorVersionOf(check.flag) ? conditionOf(node) : null;
+            interpolatedMajorChecks(sourceCode, text).forEach((check) => {
+                const shape = suggestedShape(sourceCode.getText(check.call), true);
+                const data = { flag: check.flag, reading: INTERPOLATION_READING, shape };
 
-                    if (condition && !checkedConditions.has(condition)) {
-                        const shape = suggestedShape(sourceCode.getText(check.call), true);
-                        const data = { flag: check.flag, reading: INTERPOLATION_READING, shape };
-
-                        checkedConditions.add(condition);
-                        context.report({ node: text, messageId: 'flagAsValue', data });
-                    }
-                });
+                context.report({ node: text, messageId: 'flagAsValue', data });
             });
         }
 

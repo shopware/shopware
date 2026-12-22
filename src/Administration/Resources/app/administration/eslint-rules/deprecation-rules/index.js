@@ -21,6 +21,8 @@ module.exports = {
         'no-unguarded-deprecated-use': require('./no-unguarded-deprecated-use'),
         'restrict-allow-deprecation': require('./restrict-allow-deprecation'),
         'deprecated-test-shape': require('./deprecated-test-shape'),
+        // The codemod of `npm run codemod:sweep-major`, run once per major with its own config, never in the lint.
+        'sweep-major-deprecations': require('./sweep-major-deprecations'),
         'valid-api-markers': require('./valid-api-markers'),
         // The check of `admin:check-extensions --target`, switched on by the extension preset.
         'no-removed-public-api': require('./no-removed-public-api'),

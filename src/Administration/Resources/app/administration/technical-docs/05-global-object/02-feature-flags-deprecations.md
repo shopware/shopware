@@ -295,6 +295,54 @@ See [Administration feature flags and deprecations](../../../../../../../coding-
 ## Migration Path When Flag Removed
 
 See [Administration feature flags and deprecations](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md).
+At a major, [the sweep](#sweeping-a-major) does the mechanical part.
+
+## Sweeping a major
+
+`npm run codemod:sweep-major -- v6.8.0` removes what a major deprecated wherever a mechanical edit can do it.
+It runs `sw-deprecation-rules/sweep-major-deprecations` over `src/`, pass after pass until nothing changes, and writes the files.
+The lint never runs that rule.
+When files still change after the last pass, it lists them and exits with 1; run it again.
+
+Keep the major flag in `feature.yaml` until its legacy branches are gone, the ones the sweep removes and the ones a person rewrites.
+The public API break check reports breaks otherwise.
+
+The sweep makes these changes:
+
+- It keeps the side of a branch that runs with the major flag on and deletes the `@deprecated tag:v6.8.0` marker comments directly above it.
+  That covers `if`/`else` in either order, early exits with the dead code after them, ternaries, decided `&&` and `||`, `v-if`/`v-else` chains and `v-show`.
+  A bare `<template>` that held the kept side is unwrapped.
+- It removes `it.deprecated('v6.8.0.0')` tests, the `describe()` blocks they leave without a test, with their hooks, and the spec files it left without a test.
+- It removes members marked `@deprecated tag:v6.8.0` that start with their runtime guard or are `@private`, once neither their file nor the template it imports uses them.
+
+It leaves these for a person and lists them at the end:
+
+- a condition the flag does not decide, like `hasTabs && feature.isActive('v6.8.0.0')`, a flag read as a value, and a flag on a later link of an `else if` chain,
+- a condition that runs code before the flag check, like `this.load() && !feature.isActive('v6.8.0.0')`,
+- a `v-if` chain with a Twig tag between its links, like a `v-else` in the next block, and a `v-show` that would remove an element more links of its chain follow,
+- a marked member that its file or template still uses, like `ruleFilterDeprecated` in `:rule-filter="ruleFilterDeprecated"`,
+- a spec without a test that had none before, and a spec it removed the tests from that still calls code, which may register tests.
+
+It does not touch these at all:
+
+- public members without a runtime guard, `data()` entries, attributes and elements that a template marker names, and whole components, files and Twig blocks marked for the major,
+- uses in other files, like a component that extends the one it changed,
+- `allowDeprecation()` patterns of the removed deprecations, imports, declarations and parameters left unused, and tests the removal left without an assertion.
+  The lint reports these after the sweep.
+
+After the sweep, review `git diff` and work through the list:
+
+```bash
+npm run codemod:sweep-major -- v6.8.0
+npm run lint:fix
+npm run format:fix
+npm run lint:types
+npm run unit
+composer admin:generate-public-api
+git grep -n "tag:v6.8.0" -- src
+```
+
+Remove the flag from `feature.yaml` once `git grep` finds no branch of it any more.
 
 ## Common Patterns
 

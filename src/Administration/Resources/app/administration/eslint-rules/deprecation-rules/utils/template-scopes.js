@@ -182,6 +182,7 @@ function passesTruthy(element, prop) {
 module.exports = {
     SILENCE_ELEMENT,
     propNameOf,
+    directiveOf,
     vIfChainOf,
     templateRemovingMajors,
     conditionRemovingMajors,

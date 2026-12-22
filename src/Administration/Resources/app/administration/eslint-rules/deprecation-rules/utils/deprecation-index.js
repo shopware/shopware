@@ -826,6 +826,8 @@ function deprecationIndexFor(filename) {
 }
 
 module.exports = {
+    keyName,
+    optionVersion,
     isGuardCall,
     deprecationIndexFor,
     buildDeprecationIndex,

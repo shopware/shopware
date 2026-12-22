@@ -150,6 +150,12 @@ Such fields now use the column type of their closest registered parent, so the c
 Filters nested in a `MultiFilter` and post filters are not checked.
 `Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
 
+### Product comparison exports leave out hidden clearance products
+
+When "Hide products after clearance" (`core.listing.hideCloseoutProductsWhenOutOfStock`) is enabled for the storefront sales channel of a product comparison export, the export now leaves out sold-out clearance products and variants.
+Their product pages return 404 in that storefront, so the feed linked to pages that do not exist.
+Feeds of shops with this setting enabled contain fewer products after the next generation.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.
@@ -704,13 +710,18 @@ The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
 ### MCP dry-runs have no side effects outside the database
 
 A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
-The written events of the DAL are not dispatched and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+The written events of `create()`, `update()`, `upsert()`, `delete()` and `clone()` of `EntityRepository` are not dispatched, and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+`createVersion()` and `merge()` are not covered: the `VersionManager` still dispatches their written events, so a dry-run should not create or merge versions.
 So there is no cache invalidation, no indexing and no search cluster update either.
 Webhooks of apps and of users are not delivered or queued, with and without `WEBHOOKS_REWORK` and whether the admin worker is enabled or not.
 Messages dispatched on the message bus are dropped, the `MailSender` sends no mail, and a sync with `Context::DRY_RUN` dispatches no written events.
 
 During a dry-run the context carries the new state `Context::DRY_RUN` next to `Context::SKIP_TRIGGER_FLOW`.
 Code that reacts to a write in another way than through these paths, for example by calling an external system from a listener of `EntityWriteEvent`, should check `$context->hasState(Context::DRY_RUN)`.
+
+A dry-run therefore does not match the real write in every detail.
+Success callbacks that only write to the database and the indexers, which keep the tree path, the child count and inherited values up to date, do not run either.
+A failure in one of them is not reported by the dry-run, and later records of a batch dry-run see this derived data as it was before the write.
 
 ### MCP tool for bulk writes through the Sync API
 
@@ -948,6 +959,22 @@ The route requires the privileges `media:read` and `media:create`.
 
 `GET /api/_action/media/{mediaId}/video-caption-file` returns the text of a caption file from the API origin, for clients that cannot read the media URL because of missing CORS headers.
 
+### The Store API MCP endpoint is switched on per sales channel
+
+`/store-api/_mcp` now answers only for sales channels that have the endpoint switched on, and it is off by default.
+Every other request gets `404` with the JSON-RPC error data `{"errorCode": "MCP__STORE_API_DISABLED"}`, before a session is created or the rate limit is counted.
+Shops that already use the endpoint have to switch it on again, see `UPGRADE-6.7.md`.
+In the Administration, the switch "AI agent access (MCP)" is in the "Status" card of a Storefront or Headless sales channel.
+The value is the system config `core.mcp.storeApiEnabled`, so a sales channel without its own value uses the value for all sales channels:
+
+```bash
+bin/console system:config:set --json core.mcp.storeApiEnabled true
+bin/console system:config:set --json --salesChannelId=<id> core.mcp.storeApiEnabled true
+```
+
+`.well-known/ai-catalog.json` lists the Store API MCP server only for sales channels that have it switched on.
+
+Errors of `/api/_mcp` and `/store-api/_mcp` now carry the Shopware error code in `error.data.errorCode`, for example `MCP__THROTTLED`.
 ### MCP entity tools narrow `translated` to the caller's `includes`
 
 When an MCP client passes `includes` to `shopware-entity-search` or `shopware-entity-read`, the `translated` block of each entity now holds only the translated fields listed for that entity.

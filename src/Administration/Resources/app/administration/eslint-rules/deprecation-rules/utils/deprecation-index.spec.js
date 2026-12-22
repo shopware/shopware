@@ -6,72 +6,61 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { buildDeprecationIndex, deprecationIndexFor, findMember, componentGuardOf } = require('./deprecation-index');
+const { report, writeAdministration } = require('./administration.fixture');
 
-/** A snapshot and sources of a small Administration, by path below its root. */
-const FIXTURE = {
+/** The snapshot and the sources of a small Administration, by path below its root. */
+const FILES = {
     'public-api/index.json': '{}',
-    'public-api/app/sw-base.api.md': `# Component sw-base
-
-\`\`\`text
-component sw-base  public  js
-  source src/app/sw-base/index.js
-  template src/app/sw-base/sw-base.html.twig
-
-inject
-  acl
-  orderApi from orderService
-
-props
-  label?: string  default=null
-  legacy?: boolean  default=false  [deprecated tag:v6.8.0]
-
-data
-  rows: any  [deprecated tag:v6.8.0]
-    nested: any
-
-computed
-  oldTotal: any  [deprecated tag:v6.8.0]
-  oldTotal: any  [deprecated tag:v6.8.0] [private]
-  total: any
-
-methods
-  deprecatedOnSave(): any  [deprecated tag:v6.8.0] [private]
-  lateGuard(): any  [deprecated tag:v6.8.0]
-  onSave(): Promise<any>  [deprecated tag:v6.8.0]
-  spreadOld(order: Order): any  [deprecated tag:v6.8.0]
-\`\`\`
-`,
-    'public-api/app/sw-child.api.md': `# Component sw-child
-
-\`\`\`text
-component sw-child  public  js
-  source src/app/sw-child/index.js
-  extends sw-base
-
-methods
-  onSave(): any
-\`\`\`
-`,
-    'public-api/app/sw-old.api.md': `# Component sw-old
-
-\`\`\`text
-component sw-old  private  ts  [deprecated tag:v6.9.0] [private]
-  source src/app/sw-old/index.ts
-
-props
-  useNew?: boolean  default=false  [private]
-\`\`\`
-`,
-    'public-api/core/foo-service.api.md': `# Service fooService
-
-\`\`\`text
-service fooService  public
-  source src/core/foo.service.ts
-
-methods
-  load(): Promise<any>  [deprecated tag:v6.9.0]
-\`\`\`
-`,
+    'public-api/app/sw-base.api.md': report([
+        'component sw-base  public  js',
+        '  source src/app/sw-base/index.js',
+        '  template src/app/sw-base/sw-base.html.twig',
+        '',
+        'inject',
+        '  acl',
+        '  orderApi from orderService',
+        '',
+        'props',
+        '  label?: string  default=null',
+        '  legacy?: boolean  default=false  [deprecated tag:v6.8.0]',
+        '',
+        'data',
+        '  rows: any  [deprecated tag:v6.8.0]',
+        '    nested: any',
+        '',
+        'computed',
+        '  oldTotal: any  [deprecated tag:v6.8.0]',
+        '  oldTotal: any  [deprecated tag:v6.8.0] [private]',
+        '  total: any',
+        '',
+        'methods',
+        '  deprecatedOnSave(): any  [deprecated tag:v6.8.0] [private]',
+        '  lateGuard(): any  [deprecated tag:v6.8.0]',
+        '  onSave(): Promise<any>  [deprecated tag:v6.8.0]',
+        '  spreadOld(order: Order): any  [deprecated tag:v6.8.0]',
+    ]),
+    'public-api/app/sw-child.api.md': report([
+        'component sw-child  public  js',
+        '  source src/app/sw-child/index.js',
+        '  extends sw-base',
+        '',
+        'methods',
+        '  onSave(): any',
+    ]),
+    'public-api/app/sw-old.api.md': report([
+        'component sw-old  private  ts  [deprecated tag:v6.9.0] [private]',
+        '  source src/app/sw-old/index.ts',
+        '',
+        'props',
+        '  useNew?: boolean  default=false  [private]',
+    ]),
+    'public-api/core/foo-service.api.md': report([
+        'service fooService  public',
+        '  source src/core/foo.service.ts',
+        '',
+        'methods',
+        '  load(): Promise<any>  [deprecated tag:v6.9.0]',
+    ]),
     'src/app/sw-base/index.js': `
 import { spreadMethods } from './deprecated-members';
 
@@ -140,26 +129,12 @@ export function legacy(): void {
     'src/app/sw-base/index.spec.js': "Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'From a spec.');",
 };
 
-/**
- * Writes the fixture below a new temporary folder and returns that folder.
- */
-function writeFixture() {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deprecation-index-'));
-
-    Object.entries(FIXTURE).forEach(([file, content]) => {
-        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        fs.writeFileSync(path.join(root, file), content);
-    });
-
-    return root;
-}
-
 describe('deprecation-index', () => {
     let root;
     let index;
 
     beforeAll(() => {
-        root = writeFixture();
+        root = writeAdministration(FILES, 'deprecation-index-');
         index = buildDeprecationIndex(root);
     });
 

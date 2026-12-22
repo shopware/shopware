@@ -139,10 +139,11 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
     });
 
     /**
+     * Saving with add selected restored the inheritance, which deleted the variants' own documents.
      * @regression
-     * @see https://github.com/shopware/shopware/pull/24275
+     * @see https://github.com/shopware/shopware/pull/24275#issuecomment-7942586168
      */
-    it('restores the inheritance of variants even when adding is selected', async () => {
+    it('adds nothing to variants while their documents are inherited', async () => {
         Shopware.Store.get('swBulkEdit').selectedIds = ['variant-1'];
         const wrapper = await createWrapper({
             product: { documents: [warranty] },
@@ -157,21 +158,20 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
             .vm.$emit('update:value', 'add');
         await flushPromises();
 
-        expect(wrapper.find('sw-bulk-edit-product-documents-stub').attributes('change-type')).toBe('add');
-
         await wrapper.find('.sw-bulk-edit-product__save-action').trigger('click');
         await flushPromises();
         await wrapper.find('.footer-right button').trigger('click');
         await flushPromises();
 
-        expect(sent.changes).toEqual([expect.objectContaining({ field: 'documents', type: 'clear', value: null })]);
+        expect(sent.changes).toEqual([expect.objectContaining({ field: 'documents', type: 'add', value: null })]);
     });
 
     /**
+     * A variant that inherited the parent's documents showed only the added file afterwards.
      * @regression
-     * @see https://github.com/shopware/shopware/pull/24275
+     * @see https://github.com/shopware/shopware/pull/24275#issuecomment-7942586168
      */
-    it('adds only the chosen files to variants, not the documents of their parent', async () => {
+    it('keeps the documents of the parent in the list when the inheritance of variants is removed', async () => {
         Shopware.Store.get('swBulkEdit').selectedIds = ['variant-1'];
         const wrapper = await createWrapper({
             product: {
@@ -197,7 +197,9 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
         await flushPromises();
 
         expect(sent.changes).toEqual([expect.objectContaining({ field: 'documents', type: 'add' })]);
-        expect((sent.changes[0] as { value: unknown[] }).value).toHaveLength(0);
+        expect([...(sent.changes[0] as { value: object[] }).value]).toEqual([
+            { mediaId: 'warranty', title: 'Warranty', position: 0 },
+        ]);
     });
 
     /**

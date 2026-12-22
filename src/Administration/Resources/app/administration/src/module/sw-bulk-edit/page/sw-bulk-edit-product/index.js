@@ -1556,11 +1556,6 @@ export default {
          * Documents are matched by their file, and overwrite or clear can also reach the variants' copies.
          */
         transformDocumentsChange(change) {
-            // While the documents are inherited, saving restores the inheritance, whatever type is selected.
-            if (this.bulkEditProduct.documents.isInherited) {
-                change.type = 'clear';
-            }
-
             change.mappingReferenceField = 'mediaId';
             change.includeVariantCopies = this.canReachVariantDocumentCopies && this.applyDocumentsToVariantCopies;
             // Restoring the inheritance removes the variants' own documents in every language.
@@ -1889,13 +1884,7 @@ export default {
         },
 
         onInheritanceRemove(item) {
-            if (
-                [
-                    'properties',
-                    'prices',
-                    'documents',
-                ].includes(item.name)
-            ) {
+            if (['properties', 'prices'].includes(item.name)) {
                 this.setProductAssociation(item.name);
             }
 

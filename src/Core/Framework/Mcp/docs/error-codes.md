@@ -29,7 +29,7 @@ A write of one object is a batch of one, so its record index is 0.
 `pointer` is a JSON pointer into that record, for example `/price/0/gross` or `/translations/<languageId>/name`.
 It always points into a single record, for every tool; a failure outside a record, such as a malformed argument of the call, names its location in `details` instead.
 
-A call that writes several operations, such as `shopware-entity-sync`, counts the records across all operations in the order of the call.
+A call that writes several operations, such as `shopware-entity-sync`, counts the records within the operation they belong to, like the path of the Admin API sync endpoint.
 The operation is named in `details.operation`, and in each entry of `details.violations`, with the key of the operation.
 
 The DAL reports field violations with the index of the record.

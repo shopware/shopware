@@ -41,7 +41,7 @@ use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
  *
  * The privileges of the operations are declared with `operationsArgument` and enforced by the tool executor.
  * A dry run runs the whole batch in one transaction and rolls it back, see {@see McpToolResponse::executeWithDryRunResult()}.
- * Errors of a batch carry the index of the record counted across all operations and name the operation in `details`.
+ * Errors of a batch carry the index of the record within the operation they name, like the path of the sync API, and name the operation in `details`.
  */
 #[Package('framework')]
 #[McpTool(
@@ -99,18 +99,12 @@ class EntitySyncTool extends McpToolResponse
             return $syncOperations;
         }
 
-        // Where the records of each operation start in the batch, so an error names the record by its position in the whole call.
-        $offsets = [];
-        $position = 0;
-        foreach ($syncOperations as $operation) {
-            $offsets[$operation->getKey()] = $position;
-            $position += \count($operation->getPayload());
-        }
+        $keys = array_map(static fn (SyncOperation $operation): string => $operation->getKey(), $syncOperations);
 
         // In the scope the sync writes with, so a field counts as write-protected exactly when the write would reject it.
         $invalid = $context->scope(
             Context::CRUD_API_SCOPE,
-            fn (Context $context): ?McpToolError => $this->validatePayloads($syncOperations, $offsets, $context),
+            fn (Context $context): ?McpToolError => $this->validatePayloads($syncOperations, $context),
         );
         if ($invalid !== null) {
             return new McpToolResult(error: $invalid);
@@ -141,7 +135,7 @@ class EntitySyncTool extends McpToolResponse
             return $dryRun ? $this->executeWithDryRunResult($this->connection, $context, $sync) : $sync();
         } catch (WriteException|WriteConstraintViolationException $e) {
             // The DAL names a field `/<operation key>/<row>/<field>`, the error names the record of the batch and the operation.
-            return new McpToolResult(error: $this->errorMapper->map($e, 'shopware-entity-sync', fn (string $path): array => $this->locate($path, $offsets)));
+            return new McpToolResult(error: $this->errorMapper->map($e, 'shopware-entity-sync', fn (string $path): array => $this->locate($path, $keys)));
         }
     }
 
@@ -223,13 +217,12 @@ class EntitySyncTool extends McpToolResponse
      * The path the DAL names a field by is `/<operation key>/<row>/<field>`. The key is looked up among the keys
      * of the call, longest first, because a key may contain a slash itself.
      *
-     * @param array<string, int> $offsets
+     * @param list<string> $keys
      *
      * @return array{0: int|null, 1: string|null, 2: array<string, mixed>}
      */
-    private function locate(string $path, array $offsets): array
+    private function locate(string $path, array $keys): array
     {
-        $keys = array_map(strval(...), array_keys($offsets));
         usort($keys, static fn (string $a, string $b): int => \strlen($b) <=> \strlen($a));
 
         foreach ($keys as $key) {
@@ -238,7 +231,7 @@ class EntitySyncTool extends McpToolResponse
             }
 
             if (preg_match('#^(\d+)(/.*)?\z#', substr($path, \strlen($key) + 2), $matches) === 1) {
-                return [$offsets[$key] + (int) $matches[1], ($matches[2] ?? '') === '' ? null : $matches[2], ['operation' => $key]];
+                return [(int) $matches[1], ($matches[2] ?? '') === '' ? null : $matches[2], ['operation' => $key]];
             }
         }
 
@@ -363,9 +356,8 @@ class EntitySyncTool extends McpToolResponse
      * delete row. The failures of all operations are reported together.
      *
      * @param list<SyncOperation> $operations
-     * @param array<string, int> $offsets
      */
-    private function validatePayloads(array $operations, array $offsets, Context $context): ?McpToolError
+    private function validatePayloads(array $operations, Context $context): ?McpToolError
     {
         $errors = [];
         // The DAL sees the records an earlier operation queued, so a later operation that carries the id of one updates it.
@@ -376,12 +368,9 @@ class EntitySyncTool extends McpToolResponse
             $definition = $this->registry->getByEntityName($operation->getEntity());
 
             if ($operation->getAction() === SyncOperation::ACTION_DELETE) {
-                $found = $this->validateDeleteKeys($operation, $definition, $offsets[$key], $context);
+                $found = $this->validateDeleteKeys($operation, $definition, $context);
             } else {
-                $records = [];
-                foreach (array_values($operation->getPayload()) as $row => $record) {
-                    $records[$offsets[$key] + $row] = $record;
-                }
+                $records = array_values($operation->getPayload());
                 $seen[$operation->getEntity()] ??= [];
                 $found = $this->payloadValidator->errors($definition, $records, $context, $seen[$operation->getEntity()]);
             }
@@ -408,7 +397,7 @@ class EntitySyncTool extends McpToolResponse
      *
      * @return list<McpToolError>
      */
-    private function validateDeleteKeys(SyncOperation $operation, EntityDefinition $definition, int $offset, Context $context): array
+    private function validateDeleteKeys(SyncOperation $operation, EntityDefinition $definition, Context $context): array
     {
         if ($operation->getPayload() === []) {
             return [];
@@ -429,7 +418,7 @@ class EntitySyncTool extends McpToolResponse
 
         $errors = [];
         foreach (array_values($operation->getPayload()) as $row => $record) {
-            $index = $offset + $row;
+            $index = $row;
 
             foreach ($keyFields as $keyField) {
                 $value = \is_array($record) ? ($record[$keyField] ?? null) : null;

@@ -441,7 +441,7 @@ class EntitySyncToolTest extends TestCase
         static::assertStringContainsString('Did you mean "product_manufacturer"?', $result->error->message);
     }
 
-    public function testAnUnknownFieldFailsTheBatchWithTheOperationAndTheRecordIndexOfTheBatch(): void
+    public function testAnUnknownFieldFailsTheBatchWithTheOperationAndTheRecordIndexWithinThatOperation(): void
     {
         $operations = json_encode([
             ['key' => 'first', 'entity' => 'product', 'action' => 'upsert', 'payload' => [['name' => 'a'], ['name' => 'b']]],
@@ -452,9 +452,9 @@ class EntitySyncToolTest extends TestCase
 
         static::assertSame(McpToolError::UNKNOWN_FIELD, $result->error?->code);
         static::assertSame('/nmae', $result->error->pointer);
-        static::assertSame(3, $result->error->recordIndex);
+        static::assertSame(1, $result->error->recordIndex, 'the second record of "second", not the fourth of the batch');
         static::assertSame('second', $result->error->details['operation']);
-        static::assertStringStartsWith('operation "second", record 3, /nmae', $result->error->message);
+        static::assertStringStartsWith('operation "second", record 1, /nmae', $result->error->message);
     }
 
     public function testARecordAnEarlierOperationQueuedIsAnUpdateForTheCreatedAtCheckOfALaterOperation(): void
@@ -469,7 +469,7 @@ class EntitySyncToolTest extends TestCase
 
         static::assertSame(McpToolError::READ_ONLY_FIELD, $result->error?->code);
         static::assertSame('/createdAt', $result->error->pointer);
-        static::assertSame(1, $result->error->recordIndex);
+        static::assertSame(0, $result->error->recordIndex);
         static::assertSame('second', $result->error->details['operation']);
     }
 
@@ -485,7 +485,7 @@ class EntitySyncToolTest extends TestCase
         static::assertSame(McpToolError::WRITE_FAILED, $result->error?->code);
         static::assertSame([
             ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 0, 'suggestion' => 'name', 'operation' => 'first'],
-            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 1, 'suggestion' => 'name', 'operation' => 'second'],
+            ['code' => 'unknown_field', 'pointer' => '/nmae', 'recordIndex' => 0, 'suggestion' => 'name', 'operation' => 'second'],
         ], array_map(
             static fn (array $violation): array => array_diff_key($violation, ['message' => true]),
             $result->error->details['violations'],
@@ -580,7 +580,7 @@ class EntitySyncToolTest extends TestCase
 
         static::assertSame(McpToolError::REQUIRED_FIELD_MISSING, $result->error?->code);
         static::assertSame('/taxRate', $result->error->pointer);
-        static::assertSame(3, $result->error->recordIndex);
+        static::assertSame(1, $result->error->recordIndex);
         static::assertSame('second', $result->error->details['operation']);
     }
 
@@ -596,7 +596,7 @@ class EntitySyncToolTest extends TestCase
         $result = $this->createTool($syncService)('[{"key":"a","entity":"tax","action":"upsert","payload":[{"name":"x"}]},{"key":"a/b","entity":"tax","action":"upsert","payload":[{"name":"y"}]}]', false);
 
         static::assertSame('a/b', $result->error?->details['operation']);
-        static::assertSame(1, $result->error->recordIndex);
+        static::assertSame(0, $result->error->recordIndex);
         static::assertSame('/name', $result->error->pointer);
     }
 

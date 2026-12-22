@@ -1879,6 +1879,14 @@ So does an `entityParam` that names no parameter of the tool method, except with
 App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
 An integration whose role lacks one of them can no longer call the tool.
 
+## MCP tools: PHPStan checks the annotations of extension tools
+
+The PHPStan rule `McpToolAnnotationRule` (identifier `shopware.mcpToolAnnotation`) moves from `core-rules.neon` to `rules.neon`, so it also checks the MCP tools of plugins and bundles.
+It reports a tool whose `#[McpToolRequires]` privileges are all `:read` but whose `#[McpTool]` annotations set no `readOnlyHint`.
+It also reports a `readOnlyHint: true` tool that declares a privilege that is not a `:read` privilege, and a `destructiveHint: false` tool that declares a `:delete` privilege.
+
+Set `annotations: new ToolAnnotations(readOnlyHint: true)` on a tool that changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
+Add the rule to the `rules` of your PHPStan config before 6.8.0 to fix your tools early.
 ## MCP tool `shopware-order-state` deprecated in favor of `shopware-state-transition`
 
 The generic MCP tool `shopware-state-transition` moves records through their state machine for every entity that has a `StateMachineStateField`, for example `order`, `order_transaction`, `order_delivery`, `order_transaction_capture` and `order_transaction_capture_refund`, and for the Commercial entities that use Core state machines.

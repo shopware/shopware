@@ -5,6 +5,7 @@
  */
 
 import { DOMWrapper, mount } from '@vue/test-utils';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 
 async function createWrapper(additionalProps = {}) {
     const wrapper = mount(await wrapTestComponent('sw-colorpicker-deprecated', { sync: true }), {
@@ -47,6 +48,7 @@ describe('components/form/sw-colorpicker', () => {
     });
 
     beforeEach(async () => {
+        allowDeprecation('The old usage of "sw-popover" is deprecated');
         wrapper = await createWrapper();
     });
 

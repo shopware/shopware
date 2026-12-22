@@ -343,7 +343,7 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
 
     public function testPayFinalize(): void
     {
-        $data = $this->prepareTransaction();
+        $data = $this->prepareTransaction(isTest: true);
 
         $response = (new PaymentResponse())->assign([
             'status' => StateMachineTransitionActions::ACTION_AUTHORIZE,
@@ -377,6 +377,7 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
             'appVersion' => '1.0.0',
             'inAppPurchases' => null,
         ], $content['source']);
+        static::assertTrue($content['order']['isTest']);
         static::assertArrayHasKey('orderTransaction', $content);
         static::assertIsArray($content['orderTransaction']);
         static::assertNull($content['orderTransaction']['paymentMethod']['appPaymentMethod']['app']);
@@ -519,10 +520,10 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
      *
      * @return array{token: TokenStruct, transactionId: string, paymentMethodId: string, paymentToken: PaymentToken|null}
      */
-    private function prepareTransaction(): array
+    private function prepareTransaction(bool $isTest = false): array
     {
         $paymentMethodId = $this->getPaymentMethodId('async');
-        $orderId = $this->createOrder($paymentMethodId);
+        $orderId = $this->createOrder($paymentMethodId, $isTest);
         $transactionId = $this->createTransaction($orderId, $paymentMethodId);
         $salesChannelContext = $this->getSalesChannelContext($paymentMethodId);
 
@@ -564,6 +565,7 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
         $token = $this->getToken($content['returnUrl']);
         static::assertArrayHasKey('order', $content);
         static::assertIsArray($content['order']);
+        static::assertSame($isTest, $content['order']['isTest']);
         static::assertArrayHasKey('language', $content['order']);
         static::assertIsArray($content['order']['language']);
         static::assertArrayHasKey('translationCode', $content['order']['language']);

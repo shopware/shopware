@@ -172,7 +172,7 @@ abstract class AbstractAppPaymentHandlerTestCase extends TestCase
         return $customerId;
     }
 
-    protected function createOrder(string $paymentMethodId): string
+    protected function createOrder(string $paymentMethodId, bool $isTest = false): string
     {
         $orderId = $this->ids->get('order');
         $addressId = $this->ids->get('address');
@@ -216,6 +216,7 @@ abstract class AbstractAppPaymentHandlerTestCase extends TestCase
             ->add('shippingAddressId', $addressId)
             ->add('context', '{}')
             ->add('payload', '{}')
+            ->add('isTest', $isTest)
             ->build();
 
         $this->orderRepository->upsert([$order], $this->context);

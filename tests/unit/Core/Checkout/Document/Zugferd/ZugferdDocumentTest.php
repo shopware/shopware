@@ -750,6 +750,50 @@ class ZugferdDocumentTest extends TestCase
         ];
     }
 
+    public function testLineUsesTheProductNumberFromThePayload(): void
+    {
+        $order = new OrderEntity();
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setAmountTotal(100.0);
+        $order->setAmountNet(100);
+        $order->setItemRounding(new CashRoundingConfig(2, .01, false));
+        $order->setTotalRounding(new CashRoundingConfig(2, .01, false));
+
+        $product = new ProductEntity();
+        $product->setUniqueIdentifier(Uuid::randomHex());
+        $product->setProductNumber('ZUG-1000-NEW');
+
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setId(Uuid::randomHex());
+        $lineItem->setLabel('Product ' . $lineItem->getId());
+        $lineItem->setQuantity(1);
+        $lineItem->setPosition(1);
+        $lineItem->setPayload(['productNumber' => 'ZUG-1000']);
+        $lineItem->setProduct($product);
+        $lineItem->setPrice(new CalculatedPrice(
+            100.0,
+            100.0,
+            new CalculatedTaxCollection([]),
+            new TaxRuleCollection(),
+        ));
+
+        $document = new ZugferdDocumentMock(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3), true);
+        $document->withProductLineItem($lineItem, '');
+        $document->withPaidAmount(100.0);
+
+        $calculator = new AmountCalculator(
+            new CashRounding(),
+            new PercentageTaxRuleBuilder(),
+            new TaxCalculator()
+        );
+
+        $sellerAssignedId = $document->getDomContent($order, $calculator)
+            ->getElementsByTagName('SellerAssignedID')->item(0);
+
+        static::assertInstanceOf(\DOMElement::class, $sellerAssignedId);
+        static::assertSame('ZUG-1000', $sellerAssignedId->textContent);
+    }
+
     /**
      * @param array<string, mixed> $payload
      */

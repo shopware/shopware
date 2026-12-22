@@ -170,6 +170,21 @@ class LineItemViewTest extends TestCase
         static::assertSame('1234567890123', $view->ean);
     }
 
+    public function testListFromOrderUsesTheProductNumberFromThePayload(): void
+    {
+        $product = new ProductEntity();
+        $product->setUniqueIdentifier(Uuid::randomHex());
+        $product->setProductNumber('SKU-NEW');
+
+        $lineItem = $this->createProductLineItem('p-1', 'Widget');
+        $lineItem->setPayload(['productNumber' => 'SKU-1']);
+        $lineItem->setProduct($product);
+
+        $view = LineItemView::listFromOrder($this->createOrder(CartPrice::TAX_STATE_NET, [$lineItem]))[0];
+
+        static::assertSame('SKU-1', $view->productNumber);
+    }
+
     /**
      * @param array<string, mixed> $payload
      */

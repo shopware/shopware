@@ -505,6 +505,19 @@ class EntitySyncToolTest extends TestCase
         static::assertStringContainsString('productId and categoryId', $result->error->message);
     }
 
+    public function testRejectsMappingDeletesAfterAnEarlierOperationWithTheRecordIndexWithinTheDelete(): void
+    {
+        $row = '{"productId":"' . self::PRODUCT_ID . '","categoryId":"' . self::CATEGORY_ID . '"}';
+        $result = $this->createTool($this->neverSyncs(), definition: new ProductCategoryDefinition())(
+            '[{"key":"create","entity":"product_category","action":"upsert","payload":[' . $row . ',' . $row . ']},'
+            . '{"key":"unlink","entity":"product_category","action":"delete","payload":[' . $row . ',{"productId":"' . self::PRODUCT_ID . '"}]}]'
+        );
+
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error?->code);
+        static::assertSame(1, $result->error->recordIndex);
+        static::assertSame('unlink', $result->error->details['operation']);
+    }
+
     public function testRejectsMappingDeletesWithoutVersionFieldsOutsideTheLiveVersion(): void
     {
         $context = new Context(new AdminApiSource(null, null), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM], Uuid::randomHex());
@@ -558,7 +571,7 @@ class EntitySyncToolTest extends TestCase
         static::assertNull($result->error);
     }
 
-    public function testAWriteFailureNamesTheOperationAndTheRecordOfTheBatchAndRollsBackADryRun(): void
+    public function testAWriteFailureNamesTheOperationAndTheRecordWithinItAndRollsBackADryRun(): void
     {
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('beginTransaction');

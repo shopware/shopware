@@ -134,7 +134,7 @@ class EntitySyncTool extends McpToolResponse
         try {
             return $dryRun ? $this->executeWithDryRunResult($this->connection, $context, $sync) : $sync();
         } catch (WriteException|WriteConstraintViolationException $e) {
-            // The DAL names a field `/<operation key>/<row>/<field>`, the error names the record of the batch and the operation.
+            // The DAL names a field `/<operation key>/<row>/<field>`, the error names the operation and the record within it.
             return new McpToolResult(error: $this->errorMapper->map($e, 'shopware-entity-sync', fn (string $path): array => $this->locate($path, $keys)));
         }
     }

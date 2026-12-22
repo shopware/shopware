@@ -110,6 +110,27 @@ class PdfRendererTest extends TestCase
         static::assertSame('application/pdf', $finfo->buffer($generatorOutput));
     }
 
+    public function testRenderReadsCachedFontsFromFontDir(): void
+    {
+        $rendered = new RenderedDocument('1001', InvoiceRenderer::TYPE);
+        $rendered->setContext(Context::createDefaultContext());
+        $rendered->setOrder($this->getOrder());
+
+        $documentTemplateRenderer = static::createStub(DocumentTemplateRenderer::class);
+        $documentTemplateRenderer->method('render')->willReturn('<html><body style="font-family: \'Document V1 Cached Font\'">x</body></html>');
+
+        $pdfRenderer = new PdfRenderer(
+            ['fontDir' => __DIR__ . '/../../DocumentV2/Renderer/_fixtures/fonts', 'fontCache' => '/in-memory/font-cache'],
+            $documentTemplateRenderer,
+            '',
+            new ExtensionDispatcher(new EventDispatcher()),
+            new InMemoryUtilFilesystem(),
+            '/default/fonts',
+        );
+
+        static::assertStringContainsString('/BaseFont /Courier', $pdfRenderer->render($rendered), 'The font is only known through installed-fonts.json in the fontDir');
+    }
+
     public function testRenderCreatesFontDirectories(): void
     {
         $rendered = new RenderedDocument('1001', InvoiceRenderer::TYPE);

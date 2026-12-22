@@ -71,6 +71,22 @@ class PdfRendererTest extends TestCase
         static::assertSame('application/pdf', (new \finfo(\FILEINFO_MIME_TYPE))->buffer($result->content));
     }
 
+    public function testRenderToStringReadsCachedFontsFromFontDir(): void
+    {
+        $renderer = new PdfRenderer(
+            [...self::DOMPDF_OPTIONS, 'fontDir' => __DIR__ . '/_fixtures/fonts', 'fontCache' => '/in-memory/font-cache'],
+            new InMemoryUtilFilesystem(),
+            '/default/fonts',
+        );
+
+        $state = new RenderState();
+        $state->add($this->htmlResult('<html><body style="font-family: \'Document V2 Cached Font\'">x</body></html>'));
+
+        $result = $renderer->renderToString($this->createInput($this->createMeta()), $state, Context::createDefaultContext());
+
+        static::assertStringContainsString('/BaseFont /Courier', $result->content, 'The font is only known through installed-fonts.json in the fontDir');
+    }
+
     public function testRenderToStringCreatesFontDirectories(): void
     {
         $filesystem = new InMemoryUtilFilesystem();

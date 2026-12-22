@@ -5,6 +5,9 @@ namespace Shopware\Core\Framework\App\DeletedApps;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\Event\AppDeletedEvent;
 use Shopware\Core\Framework\App\Event\AppInstalledEvent;
+use Shopware\Core\Framework\App\Lifecycle\AppManager;
+use Shopware\Core\Framework\App\Recovery\AppSecret;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdChangedEvent;
 use Shopware\Core\Framework\App\ShopId\ShopIdDeletedEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -23,7 +26,7 @@ readonly class RememberDeletedAppsSecretSubscriber implements EventSubscriberInt
      */
     public function __construct(
         private EntityRepository $appRepository,
-        private DeletedAppsGateway $deletedAppsGateway,
+        private AppSecretStore $appSecretStore,
     ) {
     }
 
@@ -46,17 +49,13 @@ readonly class RememberDeletedAppsSecretSubscriber implements EventSubscriberInt
             return;
         }
 
-        // An app that adopted a candidate stops trusting the committed secret, so a reinstall needs both.
-        $this->deletedAppsGateway->insertSecretsForDeletedApp(
-            $app->getName(),
-            $secret,
-            $app->getUnconfirmedAppSecrets() ?? []
-        );
+        $this->appSecretStore->forget(AppManager::APP_SECRET_TYPE_DELETED, $app->getName());
+        $this->appSecretStore->add(AppManager::APP_SECRET_TYPE_DELETED, new AppSecret($app->getName(), $secret));
     }
 
     public function removeDeletedAppSecret(AppInstalledEvent $event): void
     {
-        $this->deletedAppsGateway->deleteSecretForApp($event->getApp()->getName());
+        $this->appSecretStore->forget(AppManager::APP_SECRET_TYPE_DELETED, $event->getApp()->getName());
     }
 
     /**
@@ -65,6 +64,6 @@ readonly class RememberDeletedAppsSecretSubscriber implements EventSubscriberInt
      */
     public function purgeOldSecrets(): void
     {
-        $this->deletedAppsGateway->purgeOldSecrets();
+        $this->appSecretStore->forgetType(AppManager::APP_SECRET_TYPE_DELETED);
     }
 }

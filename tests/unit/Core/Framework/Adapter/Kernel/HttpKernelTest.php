@@ -33,9 +33,7 @@ class HttpKernelTest extends TestCase
         $this->controllerResolver = static::createStub(ControllerResolverInterface::class);
         $this->controllerResolver
             ->method('getController')
-            ->willReturn(static function (): Response {
-                return new Response();
-            });
+            ->willReturn(static fn (): Response => new Response());
     }
 
     public function testNoTransformOnErrorPages(): void

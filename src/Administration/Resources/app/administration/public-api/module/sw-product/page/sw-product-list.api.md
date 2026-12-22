@@ -37,10 +37,11 @@ computed
   stockColorVariantFilter: any
 
 methods
+  buildListCriteria(): Promise<any>  [private]
   closeVariantModal(): any
   getCurrencyPriceByCurrencyId(currencyId: any, prices: any): any
   getExistenceFilterTexts(snippetKey: any): any
-  getList(): Promise<any>
+  getList(arg0?: any = {}): Promise<any>
   getProductColumns(): any
   normalizeCategoryFilters(filters: any): any
   onBulkEditItems(): any
@@ -50,6 +51,8 @@ methods
   onColumnSort(column: any): any
   onDuplicate(referenceProduct: any): any
   onDuplicateFinish(duplicate: any): any
+  onGridInlineEditCancel(promise: any): any
+  onGridInlineEditSave(promise: any, product: any): any
   onInlineEditCancel(product: any): any
   onInlineEditSave(promise: any, product: any): Promise<any>
   openVariantModal(item: any): any
@@ -113,5 +116,5 @@ refs
   swProductGrid  -> sw-entity-listing  block=sw_product_list_grid
 
 notes
-  unresolved data data() { const data = { products: null, currencies: [], sortBy: 'createdAt', sor...
+  unresolved data data() { const data = { products: null, currencies: [], sortBy: 'autoIncrement',...
 ```

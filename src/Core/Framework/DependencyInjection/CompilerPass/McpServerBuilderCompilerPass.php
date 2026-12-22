@@ -17,8 +17,8 @@ use Symfony\Component\DependencyInjection\Reference;
 /**
  * @experimental stableVersion:v6.8.0
  *
- * Adjusts the server builders the MCP bundle registers from the `servers` configuration in
- * packages/mcp.php, for the three things that configuration cannot express.
+ * Adjusts the services the MCP bundle registers from the `servers` configuration in
+ * packages/mcp.php, for the four things that configuration cannot express.
  *
  * 1. Protocol handlers are scoped per server. The bundle wires `addRequestHandlers()` and
  *    `addNotificationHandlers()` from one global tag for every server, but Shopware's handlers are
@@ -29,6 +29,9 @@ use Symfony\Component\DependencyInjection\Reference;
  *    `addLoaders()` in place would newly advertise every app tool on /store-api/_mcp too.
  * 3. Both servers page with Shopware's own pagination parameter, so the number the allowlist request
  *    handlers slice with cannot drift from the one the SDK advertises.
+ * 4. No server is routed over HTTP by the bundle. Shopware serves MCP over HTTP only through
+ *    `api.mcp.endpoint` and `store-api.mcp.endpoint`, so the loader is emptied for every server.
+ *    The STDIO transport of `mcp:server` is not affected.
  *
  * It also applies the protocol era configured per server in `shopware.mcp.protocol_era`, see
  * {@see self::applyProtocolEra()}, and states the capabilities each server announces, see
@@ -83,6 +86,10 @@ class McpServerBuilderCompilerPass implements CompilerPassInterface
 
     public function process(ContainerBuilder $container): void
     {
+        if ($container->hasDefinition('mcp.server.route_loader')) {
+            $container->getDefinition('mcp.server.route_loader')->replaceArgument(0, []);
+        }
+
         foreach (self::SERVERS as $server => $takesLoaders) {
             $builderId = \sprintf('mcp.server.%s.builder', $server);
 
@@ -110,7 +117,7 @@ class McpServerBuilderCompilerPass implements CompilerPassInterface
 
         $eras = [];
         foreach (array_keys(self::SERVERS) as $server) {
-            $eras[$server] = ($configured[$server] ?? null) === self::ERA_AUTO ? self::ERA_AUTO : self::ERA_LEGACY;
+            $eras[$server] = ($configured[$server] ?? null) === self::ERA_LEGACY ? self::ERA_LEGACY : self::ERA_AUTO;
         }
 
         return $eras;

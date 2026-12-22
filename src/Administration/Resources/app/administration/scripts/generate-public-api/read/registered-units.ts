@@ -6,7 +6,7 @@
  */
 import type ts from 'typescript';
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
-import { existingIn } from '../model/flag-states';
+import { existingIn, existingInSomeState } from '../model/flag-states';
 import type { FlagContext, FlagStates } from '../model/flag-states';
 import { DECLARED_KINDS } from '../model/members';
 import type { Member, UnitMembers } from '../model/members';
@@ -18,7 +18,7 @@ import { guardStates } from './flag-conditions';
 import { markersIn } from './member-reading';
 import { isScriptFile, scriptLanguage, withoutScriptExtension } from './modules';
 import type { ResolvedObject } from './resolved-object';
-import { collect, declarationDocs, isPrivateDoc, lineOf } from './script-nodes';
+import { collect, declarationDocs, isMethodCall, isPrivateDoc, lineOf } from './script-nodes';
 import type { MethodCall } from './script-nodes';
 
 /**
@@ -54,7 +54,20 @@ export interface RegistrationCalls<Registration extends { name: string }> {
 /**
  * @private
  *
- * Every registration of the kind in the tree, in the order of the files and of the calls in them.
+ * Accepts the calls of `register` on what `accessor` matches, as `Shopware.Store.register(...)`.
+ */
+export function registerCallOn(accessor: RegExp): (node: ts.Node) => node is MethodCall {
+    return (node): node is MethodCall =>
+        isMethodCall(node) &&
+        node.expression.name.text === 'register' &&
+        accessor.test(node.expression.expression.getText());
+}
+
+/**
+ * @private
+ *
+ * Every registration of the kind in the tree, in the order of the files and of the calls in them. A registration
+ * in the legacy branch of a released flag runs in no state and is left out.
  */
 export function findRegistrations<Registration extends { name: string }>(
     calls: RegistrationCalls<Registration>,
@@ -62,7 +75,7 @@ export function findRegistrations<Registration extends { name: string }>(
     declarations: Declarations,
     flags: FlagContext,
 ): (Registration & Registered)[] {
-    return tree.files
+    const registrations = tree.files
         .filter((file) => isScriptFile(file) && calls.mention.test(tree.read(file)))
         .flatMap((file) => {
             const source = declarations.parse(file);
@@ -88,6 +101,27 @@ export function findRegistrations<Registration extends { name: string }>(
                 throw new Error(`${file}:${lineOf(call, source).line}: ${calls.needs}, so the snapshot can name it.`);
             });
         });
+
+    return existingInSomeState(registrations);
+}
+
+/**
+ * @private
+ *
+ * A second registration of a name would replace the first, and the snapshot could list only one of them.
+ */
+export function assertUniqueNames(word: string, registrations: Registered[]): void {
+    const registeredIn = new Map<string, string>();
+
+    registrations.forEach(({ name, registeredIn: file }) => {
+        const first = registeredIn.get(name);
+
+        if (first !== undefined) {
+            throw new Error(`The ${word} ${name} is registered twice, in ${first} and in ${file}.`);
+        }
+
+        registeredIn.set(name, file);
+    });
 }
 
 /**
@@ -107,8 +141,15 @@ export interface UnitDoc {
  * the one above its default export, where the sources often write it. `null` is no declaration.
  */
 export function unitDoc(...holders: (Located | null)[]): UnitDoc {
-    const docs = holders.flatMap((holder) => (holder === null ? [] : declarationDocs(holder.node, holder.source)));
+    return docOf(holders.flatMap((holder) => (holder === null ? [] : declarationDocs(holder.node, holder.source))));
+}
 
+/**
+ * @private
+ *
+ * What these comments say about what they stand above.
+ */
+export function docOf(docs: string[]): UnitDoc {
     return { isPrivate: docs.some(isPrivateDoc), markers: docs.flatMap(markersIn) };
 }
 
@@ -179,7 +220,7 @@ export type RegisteredObject = Pick<UnitParts, 'members' | 'notes' | 'doc' | 'se
  * @private
  *
  * The unit of a registration with the object behind it, in the report of its source. An object without a home
- * has the registration as its source.
+ * has the registration as its source, and the comment above the registration speaks for it.
  */
 export function registeredUnit(registration: Registered, { home, ...object }: RegisteredObject): RegisteredUnit {
     const source = home?.source.fileName ?? registration.registeredIn;
@@ -192,6 +233,6 @@ export function registeredUnit(registration: Registered, { home, ...object }: Re
         reportedIn: source,
         source,
         at: home === null ? registration.at : lineOf(home.node, home.source),
-        privateThrough: 'export',
+        privateThrough: home === null ? 'registration' : 'export',
     });
 }

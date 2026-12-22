@@ -12,6 +12,8 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class Immutable extends Flag
 {
+    final public const VIOLATION_IMMUTABLE_FIELD_CHANGED = 'FRAMEWORK__IMMUTABLE_FIELD_CHANGED';
+
     public function parse(): \Generator
     {
         yield 'immutable' => true;

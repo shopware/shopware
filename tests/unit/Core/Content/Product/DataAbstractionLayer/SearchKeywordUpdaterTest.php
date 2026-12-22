@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
@@ -13,6 +14,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
+use Shopware\Core\Content\Product\SearchKeyword\AnalyzedKeyword;
 use Shopware\Core\Content\Product\SearchKeyword\AnalyzedKeywordCollection;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchKeywordAnalyzerInterface;
 use Shopware\Core\Defaults;
@@ -39,6 +41,21 @@ use Symfony\Component\Validator\Validation;
 #[CoversClass(SearchKeywordUpdater::class)]
 class SearchKeywordUpdaterTest extends TestCase
 {
+    /**
+     * @var list<string>
+     */
+    private array $rewrittenProductIds = [];
+
+    /**
+     * @var list<string>
+     */
+    private array $insertedKeywords = [];
+
+    /**
+     * @var list<int|null>
+     */
+    private array $writeTransactions = [];
+
     public function testDisabledIndexingSkipsUpdate(): void
     {
         $languageRepository = $this->createMock(EntityRepository::class);
@@ -109,6 +126,149 @@ class SearchKeywordUpdaterTest extends TestCase
         static::assertNull($analyzedProducts[$standaloneId]->getParent());
     }
 
+    public function testUpdateRewritesOnlyProductsWithChangedKeywords(): void
+    {
+        $productId = Uuid::randomHex();
+
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturn(new AnalyzedKeywordCollection([
+            new AnalyzedKeyword('unchanged', 500.0),
+            new AnalyzedKeyword('reranked', 750.0),
+            new AnalyzedKeyword('added', 500.0),
+        ]));
+
+        $connection = $this->createConnection([$this->createConfigField('name')]);
+        // keywords already stored for that product: `removed` is gone, `reranked` has a new ranking
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
+            ['product_id' => $productId, 'keyword' => 'reranked', 'ranking' => '250'],
+            ['product_id' => $productId, 'keyword' => 'removed', 'ranking' => '500'],
+        ]);
+        // the dictionary already knows every analyzed keyword
+        $connection->method('fetchFirstColumn')->willReturn([]);
+
+        $this->captureWrittenKeywords($connection, ['unchanged', 'reranked', 'added', 'removed']);
+
+        $updater = $this->createUpdater(
+            new StaticEntityRepository([
+                new ProductCollection([$this->createProduct($productId, null)]),
+                new ProductCollection(),
+            ], $this->createProductDefinition()),
+            $connection,
+            $analyzer
+        );
+
+        $updater->update([$productId], Context::createDefaultContext());
+
+        // the product is rewritten as a whole, in a single delete
+        static::assertSame([$productId], $this->rewrittenProductIds);
+
+        sort($this->insertedKeywords);
+        static::assertSame(['added', 'reranked', 'unchanged'], $this->insertedKeywords);
+        static::assertNotContains(null, $this->writeTransactions);
+        static::assertCount(1, array_unique($this->writeTransactions));
+    }
+
+    public function testUpdateRestoresMissingDictionaryRowsOfUnchangedProducts(): void
+    {
+        $productId = Uuid::randomHex();
+
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturn(new AnalyzedKeywordCollection([
+            new AnalyzedKeyword('unchanged', 500.0),
+        ]));
+
+        $connection = $this->createConnection([$this->createConfigField('name')]);
+        // the product's own keyword rows are up to date …
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
+        ]);
+        // … while the dictionary lost its row, as a migration truncating it would leave things
+        $connection->method('fetchFirstColumn')->willReturn(['unchanged']);
+
+        $this->captureWrittenKeywords($connection, ['unchanged']);
+
+        $updater = $this->createUpdater(
+            new StaticEntityRepository([
+                new ProductCollection([$this->createProduct($productId, null)]),
+                new ProductCollection(),
+            ], $this->createProductDefinition()),
+            $connection,
+            $analyzer
+        );
+
+        $updater->update([$productId], Context::createDefaultContext());
+
+        // the keyword rows are left alone, only the missing dictionary row is written
+        static::assertSame([], $this->rewrittenProductIds);
+        static::assertSame(['unchanged'], $this->insertedKeywords);
+    }
+
+    public function testUpdateWritesNothingWhenAllKeywordsAreUnchanged(): void
+    {
+        $productId = Uuid::randomHex();
+
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturn(new AnalyzedKeywordCollection([
+            new AnalyzedKeyword('unchanged', 500.0),
+        ]));
+
+        $connection = $this->createConnection([$this->createConfigField('name')]);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
+        ]);
+        $connection->method('fetchFirstColumn')->willReturn([]);
+
+        $this->captureWrittenKeywords($connection, ['unchanged']);
+
+        $updater = $this->createUpdater(
+            new StaticEntityRepository([
+                new ProductCollection([$this->createProduct($productId, null)]),
+                new ProductCollection(),
+            ], $this->createProductDefinition()),
+            $connection,
+            $analyzer
+        );
+
+        $updater->update([$productId], Context::createDefaultContext());
+
+        static::assertSame([], $this->rewrittenProductIds);
+        static::assertSame([], $this->insertedKeywords);
+    }
+
+    public function testUpdateRewritesProductsWithDuplicatedKeywordRows(): void
+    {
+        $productId = Uuid::randomHex();
+
+        $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
+        $analyzer->method('analyze')->willReturn(new AnalyzedKeywordCollection([
+            new AnalyzedKeyword('unchanged', 500.0),
+        ]));
+
+        $connection = $this->createConnection([$this->createConfigField('name')]);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
+            ['product_id' => $productId, 'keyword' => 'unchanged', 'ranking' => '500'],
+        ]);
+        $connection->method('fetchFirstColumn')->willReturn([]);
+
+        $this->captureWrittenKeywords($connection, ['unchanged']);
+
+        $updater = $this->createUpdater(
+            new StaticEntityRepository([
+                new ProductCollection([$this->createProduct($productId, null)]),
+                new ProductCollection(),
+            ], $this->createProductDefinition()),
+            $connection,
+            $analyzer
+        );
+
+        $updater->update([$productId], Context::createDefaultContext());
+
+        static::assertSame([$productId], $this->rewrittenProductIds);
+        static::assertSame(['unchanged'], $this->insertedKeywords);
+    }
+
     public function testUpdateDoesNotLoadParentProductsWhenFieldIsNotConfigured(): void
     {
         $childId = Uuid::randomHex();
@@ -131,16 +291,20 @@ class SearchKeywordUpdaterTest extends TestCase
         static::assertNull($child->getParent());
     }
 
-    public function testUpdateReadsRemainingIdsAfterEmptyChunk(): void
+    /**
+     * @param positive-int $batchSize
+     */
+    #[DataProvider('indexingBatchSizes')]
+    public function testUpdateReadsRemainingIdsAfterEmptyChunk(int $batchSize): void
     {
         $ids = [];
-        for ($i = 0; $i < 51; ++$i) {
+        for ($i = 0; $i <= $batchSize; ++$i) {
             $ids[] = Uuid::randomHex();
         }
-        $product = $this->createProduct($ids[50], null);
+        $product = $this->createProduct($ids[$batchSize], null);
         $repository = StaticEntityRepository::of(ProductCollection::class, [
-            static function (Criteria $criteria) use ($ids): ProductCollection {
-                static::assertSame(\array_slice($ids, 0, 50), $criteria->getIds());
+            static function (Criteria $criteria) use ($ids, $batchSize): ProductCollection {
+                static::assertSame(\array_slice($ids, 0, $batchSize), $criteria->getIds());
 
                 return new ProductCollection();
             },
@@ -153,7 +317,16 @@ class SearchKeywordUpdaterTest extends TestCase
         $analyzer = $this->createMock(ProductSearchKeywordAnalyzerInterface::class);
         $analyzer->expects($this->once())->method('analyze')->with($product)->willReturn(new AnalyzedKeywordCollection());
 
-        $this->createUpdater($repository, analyzer: $analyzer)->update($ids, Context::createDefaultContext());
+        $this->createUpdater($repository, analyzer: $analyzer, indexingBatchSize: $batchSize)->update($ids, Context::createDefaultContext());
+    }
+
+    /**
+     * @return \Generator<string, array{positive-int}>
+     */
+    public static function indexingBatchSizes(): \Generator
+    {
+        yield 'configured read batch' => [2];
+        yield 'default read batch' => [500];
     }
 
     public function testUpdateFiltersTranslationsByLanguageChain(): void
@@ -201,12 +374,14 @@ class SearchKeywordUpdaterTest extends TestCase
     /**
      * @param EntityRepository<ProductCollection> $productRepository
      * @param EntityRepository<LanguageCollection>|null $languageRepository
+     * @param positive-int $indexingBatchSize
      */
     private function createUpdater(
         EntityRepository $productRepository,
         ?Connection $connection = null,
         ?ProductSearchKeywordAnalyzerInterface $analyzer = null,
         ?EntityRepository $languageRepository = null,
+        int $indexingBatchSize = 500,
     ): SearchKeywordUpdater {
         if ($analyzer === null) {
             $analyzer = static::createStub(ProductSearchKeywordAnalyzerInterface::class);
@@ -220,7 +395,58 @@ class SearchKeywordUpdaterTest extends TestCase
             ]),
             $productRepository,
             $analyzer,
-            new MockClock()
+            new MockClock(),
+            indexingBatchSize: $indexingBatchSize
+        );
+    }
+
+    /**
+     * The decision what to write is only observable through the executed statements, so the writes
+     * are captured into `$rewrittenProductIds` / `$insertedKeywords` and asserted in terms of the
+     * affected products and keywords.
+     *
+     * @param list<string> $candidates the keywords the calling test cares about
+     */
+    private function captureWrittenKeywords(Connection&Stub $connection, array $candidates): void
+    {
+        $transaction = new KeywordTransactionState();
+        $connection->method('getTransactionNestingLevel')->willReturnCallback(static fn (): int => $transaction->depth);
+        // the insert queue writes inside a transaction, without invoking the closure nothing runs
+        $connection->method('transactional')->willReturnCallback(
+            static function (\Closure $closure) use ($connection, $transaction): mixed {
+                if ($transaction->depth === 0) {
+                    ++$transaction->number;
+                }
+                ++$transaction->depth;
+                try {
+                    return $closure($connection);
+                } finally {
+                    --$transaction->depth;
+                }
+            }
+        );
+
+        $connection->method('executeStatement')->willReturnCallback(
+            function (string $query, array $params = [], array $types = []) use ($candidates, $transaction): int {
+                $this->writeTransactions[] = $transaction->depth > 0 ? $transaction->number : null;
+                // the batched delete passes the products to rewrite as a named parameter
+                if (isset($params['ids']) && \is_array($params['ids'])) {
+                    foreach (array_values($params['ids']) as $productId) {
+                        $this->rewrittenProductIds[] = bin2hex((string) $productId);
+                    }
+
+                    return \count($params['ids']);
+                }
+
+                // the insert queue passes all row values as a positional list
+                foreach (array_intersect($params, $candidates) as $keyword) {
+                    if (!\in_array((string) $keyword, $this->insertedKeywords, true)) {
+                        $this->insertedKeywords[] = (string) $keyword;
+                    }
+                }
+
+                return \count($params);
+            }
         );
     }
 
@@ -240,6 +466,9 @@ class SearchKeywordUpdaterTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('createQueryBuilder')->willReturn($queryBuilder);
+        $connection->method('fetchAllKeyValue')->willReturnCallback(
+            static fn (string $query, array $params): array => array_combine(array_map(bin2hex(...), $params['ids']), $params['ids'])
+        );
 
         return $connection;
     }
@@ -313,4 +542,14 @@ class SearchKeywordUpdaterTest extends TestCase
 
         return $result;
     }
+}
+
+/**
+ * @internal
+ */
+class KeywordTransactionState
+{
+    public int $depth = 0;
+
+    public int $number = 0;
 }

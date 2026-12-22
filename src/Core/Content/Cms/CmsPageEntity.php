@@ -13,7 +13,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 
 #[Package('discovery')]
 class CmsPageEntity extends Entity
@@ -49,11 +51,11 @@ class CmsPageEntity extends Entity
 
     protected ?MediaEntity $previewMedia = null;
 
-    protected bool $locked;
+    protected bool $locked = false;
 
     protected ?LandingPageCollection $landingPages = null;
 
-    protected ?CmsPageCollection $homeSalesChannels = null;
+    protected ?SalesChannelCollection $homeSalesChannels = null;
 
     public function getName(): ?string
     {
@@ -152,6 +154,7 @@ class CmsPageEntity extends Entity
     /**
      * @param array<string, array<string, mixed>> $config
      */
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'config', newType: '?array')]
     public function setConfig(array $config): void
     {
         $this->config = $config;
@@ -162,6 +165,7 @@ class CmsPageEntity extends Entity
         return $this->previewMediaId;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'previewMediaId', newType: '?string')]
     public function setPreviewMediaId(string $previewMediaId): void
     {
         $this->previewMediaId = $previewMediaId;
@@ -172,6 +176,7 @@ class CmsPageEntity extends Entity
         return $this->previewMedia;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'previewMedia', newType: '?' . MediaEntity::class)]
     public function setPreviewMedia(MediaEntity $previewMedia): void
     {
         $this->previewMedia = $previewMedia;
@@ -204,12 +209,12 @@ class CmsPageEntity extends Entity
         $this->landingPages = $landingPages;
     }
 
-    public function getHomeSalesChannels(): ?CmsPageCollection
+    public function getHomeSalesChannels(): ?SalesChannelCollection
     {
         return $this->homeSalesChannels;
     }
 
-    public function setHomeSalesChannels(CmsPageCollection $homeSalesChannels): void
+    public function setHomeSalesChannels(SalesChannelCollection $homeSalesChannels): void
     {
         $this->homeSalesChannels = $homeSalesChannels;
     }

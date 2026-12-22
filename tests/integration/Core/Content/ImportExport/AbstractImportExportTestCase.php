@@ -45,8 +45,8 @@ use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SessionTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\TestDefaults;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
-use Symfony\Component\HttpKernel\Debug\TraceableEventDispatcher;
 
 /**
  * @internal
@@ -70,7 +70,7 @@ abstract class AbstractImportExportTestCase extends TestCase
      */
     protected EntityRepository $productRepository;
 
-    protected TraceableEventDispatcher $listener;
+    protected EventDispatcherInterface $listener;
 
     protected function setUp(): void
     {
@@ -255,7 +255,7 @@ abstract class AbstractImportExportTestCase extends TestCase
     }
 
     /**
-     * @param list<array{key: string, mappedKey: string, useDefaultValue?: bool, defaultValue?: string, requiredByUser?: bool, position?: int}>|array<Mapping> $mappings
+     * @param array<Mapping|array{key: string, mappedKey: string, useDefaultValue?: bool, defaultValue?: string, requiredByUser?: bool, position?: int}> $mappings
      */
     protected function updateProfileMapping(string $profileId, array $mappings): void
     {

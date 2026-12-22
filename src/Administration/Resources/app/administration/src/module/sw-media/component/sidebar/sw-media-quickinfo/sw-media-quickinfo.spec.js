@@ -157,6 +157,9 @@ async function createWrapper(
                         </div>`,
                 },
                 'sw-media-quickinfo-metadata-item': true,
+                'sw-media-quickinfo-captions': true,
+                'sw-media-quickinfo-caption-link': true,
+                'sw-media-caption-preview': true,
                 'sw-media-preview-v2': true,
                 'sw-modal': true,
                 'sw-model-viewer': true,
@@ -598,6 +601,55 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
 
         const tooltip = wrapper.vm.buildAugmentedRealityTooltip('global.sw-media-media-item.tooltip.ar');
         expect(tooltip).toBe('global.sw-media-media-item.tooltip.ar');
+    });
+
+    describe('AI origin', () => {
+        beforeEach(() => {
+            global.activeAclRoles = ['media.editor'];
+            // the select sits in the default slot of the stubbed metadata item
+            config.global.renderStubDefaultSlot = true;
+            config.global.stubs['mt-select'] = {
+                props: ['modelValue', 'options'],
+                emits: ['update:model-value'],
+                template: `
+                    <select class="ai-origin-select" :value="modelValue ?? ''" @change="$emit('update:model-value', $event.target.value || null)">
+                        <option value=""></option>
+                        <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>`,
+            };
+        });
+
+        afterEach(() => {
+            config.global.renderStubDefaultSlot = false;
+            delete config.global.stubs['mt-select'];
+        });
+
+        /** @characterization */
+        it('is shown for images only, with an option for generated and for modified', async () => {
+            const image = await createWrapper({ hasFile: true, mediaType: { name: 'IMAGE' } });
+            const video = await createWrapper({ hasFile: true, mediaType: { name: 'VIDEO' } });
+            await flushPromises();
+
+            expect(image.findAll('.ai-origin-select option').map((option) => option.text())).toEqual([
+                '',
+                'sw-media.aiOrigin.ai_generated',
+                'sw-media.aiOrigin.ai_modified',
+            ]);
+            expect(video.find('.ai-origin-select').exists()).toBe(false);
+        });
+
+        /** @characterization */
+        it('saves the selected AI origin, and none when it is reset', async () => {
+            const save = jest.fn().mockResolvedValue();
+            const wrapper = await createWrapper({ hasFile: true, mediaType: { name: 'IMAGE' } }, {}, { save });
+            await flushPromises();
+
+            await wrapper.find('.ai-origin-select').setValue('ai_modified');
+            expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ aiOrigin: 'ai_modified' }), expect.any(Object));
+
+            await wrapper.find('.ai-origin-select').setValue('');
+            expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ aiOrigin: null }), expect.any(Object));
+        });
     });
 
     it('should handle save error and show notification', async () => {

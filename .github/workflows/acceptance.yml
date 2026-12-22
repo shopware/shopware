@@ -104,11 +104,17 @@ jobs:
     runs-on: ubuntu-24.04
     needs: acceptance
     if: ${{ !cancelled() && inputs.profile == 'nightly' }}
+    # A lost Slack report shows as a failed job, but it must not turn a nightly red whose shards are green.
+    continue-on-error: true
     permissions:
       actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
       - name: Report acceptance status to Slack
         env:
           RUN_ID: ${{ github.run_id }}
@@ -116,7 +122,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SLACK_ATS_WORKFLOW_URL: ${{ secrets.SLACK_ATS_WORKFLOW_URL }}
           RUN_LABEL: ${{ inputs.major == 'only' && 'Major' || '' }}
-        run: .github/bin/acceptance-slack-status.bash
+        run: node ./.github/bin/js/acceptance-slack-status.ts
 
   acceptance-code-style:
     name: Acceptance code style
@@ -178,7 +184,7 @@ jobs:
           project: "Platform"
           install: true
           extra-options: >-
-            --repeat-each="10" -x ${{ format(' {0}', steps.changed-files.outputs.all_changed_files) }}
+            --repeat-each="10" --retries="0" -x ${{ format(' {0}', steps.changed-files.outputs.all_changed_files) }}
           artifact-prefix: "ats-changed"
 
   tested-update-versions:
@@ -255,6 +261,9 @@ jobs:
           install-admin: true
           env: dev
           path: new-shopware
+          # setup-shopware's default list without pcov, which nothing reads here; a leading colon disables an extension.
+          # Keep in sync with the action's default when it changes.
+          php-extensions: gd, xml, dom, curl, pdo, mysqli, mbstring, pdo_mysql, bcmath, zip, :pcov
 
       - name: Cache Storefront npm packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -291,9 +300,11 @@ jobs:
           repository: shopware/production
           path: old-shopware
 
-      - name: Configure project root
+      # The new checkout above is built in dev; the shop that is updated runs in prod, like the shops that get updated in the field.
+      - name: Configure project root and environment
         run: |
           echo "PROJECT_ROOT=${{ github.workspace }}/old-shopware" >> "$GITHUB_ENV"
+          echo "APP_ENV=prod" >> "$GITHUB_ENV"
 
       - name: Require shopware
         working-directory: old-shopware
@@ -309,6 +320,15 @@ jobs:
         run: |
           sed -i -e "s/shopware.store.frw: '1'/shopware.store.frw: '0'"/ config/services.yaml
           bin/console system:install --basic-setup --skip-first-run-wizard --drop-database --create-database
+
+      # APP_ENV of the job decides the environment, and nothing fails when it is dev again
+      - name: Assert the shop runs in prod
+        working-directory: old-shopware
+        run: |
+          set -euo pipefail
+          bin/console about | tee "${RUNNER_TEMP}/about.log"
+          grep -E 'Environment +prod' "${RUNNER_TEMP}/about.log"
+          grep -E 'Debug +false' "${RUNNER_TEMP}/about.log"
 
       - name: Download latest WebInstaller
         run: |
@@ -334,6 +354,14 @@ jobs:
         uses: ./new-shopware/.github/actions/playwright-install
         with:
           working-directory: new-shopware/tests/acceptance
+      # separate output and report directories, so the update test run does not wipe these results;
+      # the snapshot of the created entities is compared again by the post-update tests
+      - name: Create the update check data
+        working-directory: new-shopware/tests/acceptance
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: pre-update-results/playwright-report
+        run: npx playwright test --project=PreUpdate --trace=on --output=pre-update-results/test-results
+
       - name: Run update tests with reporting
         if: ${{ inputs.currents && 'true' || '' }}
         working-directory: new-shopware/tests/acceptance
@@ -386,6 +414,7 @@ jobs:
           name: playwright-report-update-${{ matrix.update.type }}-${{ matrix.update.version }}${{ matrix.update.major && '-major' || '' }}
           path: |
             new-shopware/tests/acceptance/test-results/
+            new-shopware/tests/acceptance/pre-update-results/
             new-shopware/tests/acceptance/post-update-results/
             old-shopware/var/log/
           retention-days: 3
@@ -404,7 +433,7 @@ jobs:
 
       - name: Configure AWS credentials (OIDC)
         if: ${{ steps.check-aws-allowed.outputs.has_role_arn == 'true' }}
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           aws-region: eu-central-1
           role-session-name: gha-playwright-${{ github.run_id }}-${{ github.run_attempt }}

@@ -90,7 +90,11 @@ function crossingLines(crossings: Crossing[], flags: FlagContext): Line[] {
 
 function header(unit: ComponentUnit, flags: FlagContext): Line[] {
     return [
-        line(`component ${unit.name}  ${unit.visibility}  ${unit.language}`, flagStateMarker(unit.states, flags)),
+        line(
+            `component ${unit.name}  ${unit.visibility}  ${unit.language}`,
+            flagStateMarker(unit.states, flags),
+            ...markerLabels(unit.markers),
+        ),
         ...(unit.extends ? [line(`  extends ${unit.extends}`)] : []),
         line(`  registered ${unit.registeredIn}`),
         line(`  source ${unit.source}`),

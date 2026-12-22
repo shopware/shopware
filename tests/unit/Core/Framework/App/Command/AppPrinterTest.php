@@ -144,8 +144,6 @@ class AppPrinterTest extends TestCase
      */
     private function createAppRepository(array $apps): StaticEntityRepository
     {
-        $repository = new StaticEntityRepository([new AppCollection($apps)]);
-
-        return $repository;
+        return new StaticEntityRepository([new AppCollection($apps)]);
     }
 }

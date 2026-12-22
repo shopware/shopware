@@ -872,7 +872,7 @@ Read the rendered export from `content` and the validation messages from `errors
 ### Product comparison feeds without products return HTTP 200
 
 `GET /store-api/product-export/{accessKey}/{fileName}` now returns HTTP 200 with a feed that contains only the header and footer when the export's dynamic product group matches no products.
-Before, exports with the interval "Live" and exports generated on request returned HTTP 404 with `CONTENT__PRODUCT_EXPORT_EMPTY`.
+Before, it returned HTTP 404 with `CONTENT__PRODUCT_EXPORT_EMPTY` for exports with the interval "Live", and for exports with another interval when the route generated a missing feed file.
 
 ### Sales channel short name validation
 

@@ -32902,7 +32902,7 @@
         "sw-integration.mcp.needsAllOf": [
             "sw-integration"
         ],
-        "sw-integration.mcp.needsOneOf": [
+        "sw-integration.mcp.needsOperationsOfCall": [
             "sw-integration"
         ],
         "sw-integration.mcp.noCapabilitiesDescription": [

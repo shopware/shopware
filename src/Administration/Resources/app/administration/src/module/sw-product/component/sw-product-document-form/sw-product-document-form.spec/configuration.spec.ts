@@ -153,4 +153,20 @@ describe('sw-product-document-form upload settings', () => {
         expect(getDocuments()?.[0].mediaId).toBe(accepted.id);
         expect(wrapper.get('.document-row').text()).toContain('text-file.txt');
     });
+
+    /** @characterization */
+    it('accepts any file type and hides the upload hint when the upload settings cannot be loaded', async () => {
+        const wrapper = await createWrapper(undefined, undefined, undefined, {
+            getUploadSettings: jest.fn().mockRejectedValue(new Error('Request failed')),
+        });
+        const media = createMedia('text-file');
+        media.fileExtension = 'txt';
+
+        await clickButton(wrapper, 'sw-product.documentForm.buttonAdd');
+        expect(wrapper.find('.sw-product-document-form__upload-hint').exists()).toBe(false);
+
+        await selectMedia(wrapper, [media]);
+        expect(getDocuments()).toHaveLength(1);
+        expect(wrapper.get('.document-row').text()).toContain('text-file.txt');
+    });
 });

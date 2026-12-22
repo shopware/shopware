@@ -261,14 +261,22 @@ export default {
 
         /**
          * Accessible name of the file icon. A picked file has no separate file name text, so the icon carries it.
-         * The broken icon of a video that could not be loaded only shows a cross, so its name says what happened.
+         * The broken icon only shows a cross, so its name says what happened.
          */
         previewFileLabel() {
-            if (this.videoPreviewFailed) {
-                return this.$t('global.sw-media-preview-v2.textLoadFailed');
+            if (this.previewFileBroken) {
+                return this.$t('sw-media.sidebar.infoMissingFile.titleMissingFile');
             }
 
             return this.previewFileName || this.previewMimeType;
+        },
+
+        /**
+         * The file cannot be shown: the browser could not load the video, or the media has no file.
+         * Same rule as `fileIconBroken` of `sw-media-preview-v2`, which reports a failed image itself.
+         */
+        previewFileBroken() {
+            return this.videoPreviewFailed || (!this.previewMimeType && !this.previewFileName);
         },
 
         /**

@@ -33,6 +33,7 @@ emits
 data
   captionTracks: any
   dataUrl: any
+  height: any
   imagePreviewFailed: any
   trueSource: any
   urlPreviewFailed: any
@@ -50,6 +51,7 @@ computed
   fileIconLabel: any
   fileIconMimeType: any
   fileIconName: any
+  fileIconSize: any
   hasVideoCover: any
   isFile: any
   isIcon: any
@@ -66,6 +68,7 @@ computed
   placeholderIcon: any  [deprecated tag:v6.8.0]
   placeholderIconPath: any  [deprecated tag:v6.8.0]
   previewUrl: any
+  showPlayButton: any
   showUnsupportedFormatWarning: any
   showVideoFallback: any
   sourceSet: any
@@ -96,6 +99,7 @@ methods
   reloadMediaElement(): any
   removeUrlPreview(): any
   showEvent(): any
+  updateSize(): any
 
 blocks
   sw_media_preview_v2

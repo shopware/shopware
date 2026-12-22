@@ -25627,9 +25627,6 @@
         "global.sw-media-preview-v2.fallbackVideoTagSupport": [
             "app"
         ],
-        "global.sw-media-preview-v2.textLoadFailed": [
-            "app"
-        ],
         "global.sw-media-preview-v2.textNoMedia": [
             "app"
         ],

@@ -1545,8 +1545,11 @@ The icon shows for a file without an image, video or audio preview, above the pl
 It scales with the preview and hides its label in small previews, so it never overflows a tile.
 For a stored media entity the format follows its MIME type, and its file extension only for a generic or unknown MIME type.
 A file of unknown type shows the plain page icon.
-An image or video the browser could not load, and a media entity without a file, show the `broken` state of the icon, with the same warning triangle and tooltip as an unsupported format, saying that the file could not be loaded.
+An image or video the browser could not load, and a media entity without a file, show the `broken` state of the icon, with the same warning triangle as an unsupported format.
+The triangle and the accessible name of the icon reuse the "File not found" texts of the media sidebar.
 `sw-media-upload-v2` shows the same broken icon and warning for a selected video the browser could not load.
+The preview no longer shows the play button on video and audio files without `show-controls`, as no place in the Administration played the file on it.
+The `media-preview-play` event of the preview and the `media-item-play` event of `sw-media-media-item` are therefore no longer emitted with the flag.
 Without the flag, the placeholder images render as before.
 
 The new markup has its own blocks inside the existing ones, `sw_media_preview_v2_file_type_image_file_icon`, `sw_media_preview_v2_file_type_video_file_icon`, `sw_media_preview_v2_file_type_audio_file_icon` and `sw_media_preview_v2_file_type_placeholder_file_icon`.

@@ -42,6 +42,35 @@ export const GENERIC_MIME_TYPES = [
     'application/x-zip-compressed',
 ];
 
+// Sizes of `mt-file-icon`, steps of the `--scale-size-*` token scale. The size is the height of the page.
+// prettier-ignore
+const FILE_ICON_SIZES = [24, 32, 40, 48, 56, 64, 72, 80, 96];
+const FILE_ICON_DEFAULT_SIZE = 48;
+// From this size up the icon shows its format label.
+const FILE_ICON_LABEL_SIZE = 40;
+
+/**
+ * Size of `mt-file-icon` for a box of the given size: the largest step that fits. A large box leaves room around
+ * the icon, which takes the given share of it. A small box gives the icon all of its height, so the format label
+ * stays readable. A box that is not measured yet gets the default size.
+ * @private
+ * @param {number} width
+ * @param {number} height
+ * @param {number} [share]
+ * @returns {number}
+ */
+export function getFileIconSize(width, height, share = 0.6) {
+    if (!width || !height) {
+        return FILE_ICON_DEFAULT_SIZE;
+    }
+
+    // The page of the icon is three quarters as wide as it is high.
+    const available = Math.min(height, (width * 4) / 3);
+    const target = Math.max(available * share, Math.min(available, FILE_ICON_LABEL_SIZE));
+
+    return FILE_ICON_SIZES.findLast((size) => size <= target) ?? FILE_ICON_SIZES[0];
+}
+
 /**
  * Check if a given mime type is a playable media format
  * @param {string} mimeType

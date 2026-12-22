@@ -90,9 +90,25 @@ describe('src/app/component/media/sw-media-upload-v2 video in the single file pr
             const icon = wrapper.find('.sw-media-upload-v2__preview.is--file-icon .mt-file-icon');
 
             expect(icon.classes()).toContain('mt-file-icon--broken');
-            expect(icon.attributes('aria-label')).toBe('global.sw-media-preview-v2.textLoadFailed');
+            expect(icon.attributes('aria-label')).toBe('sw-media.sidebar.infoMissingFile.titleMissingFile');
             expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
             expect(wrapper.find('video').exists()).toBe(false);
+        },
+    );
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should show the broken file icon for selected media without a file, like the media preview',
+        async () => {
+            const wrapper = await createWrapper({
+                source: { id: 'media-id', fileName: null, fileExtension: null, mimeType: null, url: null },
+            });
+
+            const icon = wrapper.find('.sw-media-upload-v2__preview.is--file-icon .mt-file-icon');
+
+            expect(icon.classes()).toContain('mt-file-icon--broken');
+            expect(icon.attributes('aria-label')).toBe('sw-media.sidebar.infoMissingFile.titleMissingFile');
+            expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
         },
     );
 

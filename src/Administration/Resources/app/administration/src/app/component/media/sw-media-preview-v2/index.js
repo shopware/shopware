@@ -1,5 +1,6 @@
 import {
     getFileIconFormat,
+    getFileIconSize,
     getFileNameOfUrl,
     getMimeTypeByFileName,
     isPlayableMediaFormat,
@@ -139,6 +140,7 @@ export default {
         return {
             trueSource: null,
             width: 0,
+            height: 0,
             dataUrl: '',
             urlPreviewFailed: false,
             imagePreviewFailed: false,
@@ -284,7 +286,7 @@ export default {
          */
         fileIconLabel() {
             if (this.fileIconBroken) {
-                return this.$t('global.sw-media-preview-v2.textLoadFailed');
+                return this.$t('sw-media.sidebar.infoMissingFile.titleMissingFile');
             }
 
             return this.fileIconName || this.fileIconMimeType;
@@ -303,6 +305,23 @@ export default {
          */
         showVideoFallback() {
             return this.mediaIsPrivate || (this.videoPreviewFailed && this.feature.isActive('v6.8.0.0'));
+        },
+
+        /**
+         * Without controls the preview cannot play, the button only emits `media-preview-play`. No place in the
+         * Administration plays the file on it, so the button is gone with the next major.
+         */
+        showPlayButton() {
+            return !this.showControls && !this.hidePlayButton && !this.feature.isActive('v6.8.0.0');
+        },
+
+        /**
+         * Size of the file icon for the size of the preview. An audio file shares the preview with its player.
+         */
+        fileIconSize() {
+            const share = this.isPlayable && this.mimeTypeGroup === 'audio' ? 0.5 : 0.6;
+
+            return getFileIconSize(this.width, this.height, share);
         },
 
         lockIsVisible() {
@@ -464,6 +483,7 @@ export default {
             EventBus.off('sw-media-library-item-updated', this.onMediaLibraryItemUpdated);
             this.releaseCaptionTracks();
             this.releaseObjectUrl();
+            this.resizeObserver?.disconnect();
         },
 
         releaseCaptionTracks() {
@@ -501,7 +521,23 @@ export default {
         },
 
         mountedComponent() {
+            this.updateSize();
+
+            // The file icon follows the size of the preview, e.g. when the presentation of the media grid changes.
+            this.resizeObserver = window.ResizeObserver ? new ResizeObserver(this.updateSize) : null;
+            this.resizeObserver?.observe(this.$el);
+            this.resizeObserver?.observe(this.$el.offsetParent ?? this.$el);
+        },
+
+        /**
+         * The preview itself has no height unless a parent gives it one, as its content is positioned in the next
+         * positioned parent. The height is then the one of that box.
+         */
+        updateSize() {
+            const parent = this.$el.offsetParent ?? this.$el.parentElement;
+
             this.width = this.$el.offsetWidth;
+            this.height = (this.$el.offsetHeight > 0 || !parent ? this.$el : parent).clientHeight;
         },
 
         async fetchSourceIfNecessary() {
@@ -567,6 +603,7 @@ export default {
 
         /**
          * The browser could not load the video, e.g. as the file is broken or its codec is not supported.
+         * A `<source>` reports a file it cannot fetch or play, the `<video>` one it fails to decode.
          */
         onMediaLoadError() {
             this.videoPreviewFailed = true;
@@ -645,18 +682,7 @@ export default {
         },
 
         getVideoCoverMediaId(mediaEntity) {
-            const metaData = mediaEntity?.metaData;
-
-            if (!metaData || typeof metaData !== 'object') {
-                return null;
-            }
-
-            const videoMeta = metaData.video;
-            if (!videoMeta || typeof videoMeta !== 'object') {
-                return null;
-            }
-
-            const coverMediaId = videoMeta.coverMediaId;
+            const coverMediaId = mediaEntity?.metaData?.video?.coverMediaId;
 
             return typeof coverMediaId === 'string' ? coverMediaId : null;
         },

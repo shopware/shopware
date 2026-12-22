@@ -779,6 +779,12 @@ It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
 
+### Product list cross-sellings check parent products on Elasticsearch
+
+With Elasticsearch or OpenSearch enabled, a cross-selling of the type `productList` ("Manual selection" in the Administration) now reads from the product index whether a parent product in it has an available variant.
+Keep the product index up to date: until `bin/console es:index` has run, such parent products can be shown or hidden based on outdated stock.
+If Elasticsearch is not reachable, the product page fails like the search and the category listing do, unless `SHOPWARE_ES_THROW_EXCEPTION=0` lets the check fall back to the database.
+
 ### Elasticsearch counts distinct values in `CountAggregation`
 
 With Elasticsearch or OpenSearch, a `CountAggregation` now counts distinct values, like the database search does.

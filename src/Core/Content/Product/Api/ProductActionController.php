@@ -48,7 +48,7 @@ class ProductActionController extends AbstractController
 
         return new JsonResponse([
             'allowedExtensions' => array_map(strval(...), array_keys($mimeTypesByExtension)),
-            'allowedMimeTypesByExtension' => $mimeTypesByExtension,
+            'allowedMimeTypesByExtension' => $mimeTypesByExtension ?: new \stdClass(),
             // Independent of PHP's upload limits, which only apply to form uploads
             'maxFileSize' => $this->productDocumentConfig->maxFileSize,
         ]);

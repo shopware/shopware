@@ -59,10 +59,30 @@ class ProductActionControllerTest extends TestCase
         static::assertSame(['pdf', '264'], $settings['allowedExtensions']);
     }
 
+    public function testDocumentUploadSettingsReturnAnEmptyObjectWithoutAllowedFileTypes(): void
+    {
+        $this->eventDispatcher->addListener(ProductDocumentAllowedExtensionsEvent::class, static function (ProductDocumentAllowedExtensionsEvent $event): void {
+            $event->setAllowedExtensions([]);
+        });
+
+        static::assertSame(
+            '{"allowedExtensions":[],"allowedMimeTypesByExtension":{},"maxFileSize":1024}',
+            $this->getDocumentUploadSettingsJson(),
+        );
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function getDocumentUploadSettings(): array
+    {
+        $settings = json_decode($this->getDocumentUploadSettingsJson(), true, flags: \JSON_THROW_ON_ERROR);
+        static::assertIsArray($settings);
+
+        return $settings;
+    }
+
+    private function getDocumentUploadSettingsJson(): string
     {
         $controller = new ProductActionController(
             static::createStub(VariantCombinationLoader::class),
@@ -70,9 +90,6 @@ class ProductActionControllerTest extends TestCase
             new ProductDocumentConfig($this->eventDispatcher, ['pdf', 'docx'], 1024, new MediaFileExtensionListProvider($this->eventDispatcher, ['pdf', 'docx', '264'], [])),
         );
 
-        $settings = json_decode((string) $controller->getDocumentUploadSettings(Context::createDefaultContext())->getContent(), true, flags: \JSON_THROW_ON_ERROR);
-        static::assertIsArray($settings);
-
-        return $settings;
+        return (string) $controller->getDocumentUploadSettings(Context::createDefaultContext())->getContent();
     }
 }

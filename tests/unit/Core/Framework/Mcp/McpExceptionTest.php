@@ -46,6 +46,15 @@ class McpExceptionTest extends TestCase
         static::assertSame($previous, $e->getPrevious());
     }
 
+    public function testStoreApiDisabledIsNotFound(): void
+    {
+        $e = McpException::storeApiDisabled();
+
+        static::assertSame(Response::HTTP_NOT_FOUND, $e->getStatusCode());
+        static::assertSame('MCP__STORE_API_DISABLED', $e->getErrorCode());
+        static::assertSame('The Store API MCP endpoint is not enabled for this sales channel.', $e->getMessage());
+    }
+
     public function testDryRunRollbackFailedKeepsTheCauseOutOfTheMessage(): void
     {
         $previous = new \RuntimeException('SQLSTATE[HY000]: secret_table');
@@ -64,6 +73,13 @@ class McpExceptionTest extends TestCase
         $e = McpException::toolResultNotFound('abc');
 
         static::assertSame('Tool result "abc" not found. It may have expired or been stored by another caller.', $e->uri);
+    }
+
+    public function testOpenApiEntityNotFoundNamesTheEntity(): void
+    {
+        $e = McpException::openApiEntityNotFound('product');
+
+        static::assertSame('No OpenAPI schema for entity "product". It does not exist, the API does not expose it, or the caller may not read it.', $e->uri);
     }
 
     public function testAppPromptFailedPassesTheErrorOfTheAppToTheClient(): void

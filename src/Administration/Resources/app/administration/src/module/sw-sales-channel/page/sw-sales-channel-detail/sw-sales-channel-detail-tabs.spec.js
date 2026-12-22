@@ -98,6 +98,10 @@ async function createWrapper({
                 exportTemplateService: {
                     getProductExportTemplateRegistry: () => ({}),
                 },
+                salesChannelService: {
+                    getMaintenancePasswordStatus: () => Promise.resolve({ isSet: false }),
+                    saveMaintenancePassword: () => Promise.resolve(),
+                },
                 systemConfigApiService: Object.assign(
                     new SystemConfigApiService({ get: () => Promise.resolve({ data: [] }) }, { getToken: () => 'token' }),
                     {

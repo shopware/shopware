@@ -187,6 +187,7 @@
                         :sales-channel="salesChannel"
                         :product-export="productExport"
                         :agentic-commerce-export-config="agenticCommerceExportConfig"
+                        :maintenance-password="maintenancePassword"
                         :storefront-sales-channel-criteria="storefrontSalesChannelCriteria"
                         :custom-field-sets="customFieldSets"
                         :is-loading="isLoading"
@@ -201,6 +202,7 @@
                         @valid-file-name="setInvalidFileName(false)"
                         @template-modal-close="onTemplateModalClose"
                         @template-modal-confirm="onTemplateModalConfirm"
+                        @update:maintenance-password="onUpdateMaintenancePassword"
                     />
                 </router-view>
             </template>

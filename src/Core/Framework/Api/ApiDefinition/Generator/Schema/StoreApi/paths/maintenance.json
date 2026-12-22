@@ -1,0 +1,43 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": {
+        "/maintenance/password": {
+            "post": {
+                "tags": ["System & Context"],
+                "summary": "Pass the maintenance mode with the maintenance password",
+                "description": "Stores a maintenance access grant on the context token, so subsequent requests with this `sw-context-token` header pass the maintenance mode. While the maintenance mode is active, other routes respond with status 503 and a `MaintenanceModeError`, whose `errors[].meta.parameters.passwordProtected` tells whether this route can be used. The grant lasts as long as the context token, and is revoked earlier when the maintenance mode or the maintenance password changes. Responses to granted requests are not stored in the HTTP cache. Failed attempts are rate limited per client IP.",
+                "operationId": "authenticateMaintenancePassword",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["password"],
+                                "properties": {
+                                    "password": {
+                                        "description": "The maintenance password of the sales channel.",
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/ContextTokenResponse"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/401",
+                        "description": "The error code `SYSTEM__MAINTENANCE_PASSWORD_INVALID` means the password is wrong, no maintenance password is set, or the maintenance mode is not active. Other error codes mean the `sw-access-key` header is missing or invalid."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429"
+                    }
+                }
+            }
+        }
+    }
+}

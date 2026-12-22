@@ -186,8 +186,7 @@ export default {
 
         'order.id'() {
             this.currentAddress = null;
-            this.defaultShippingAddressId = null;
-            this.defaultBillingAddressId = null;
+            this.pendingDefaultAddressIds = {};
         },
 
         'address.id'(addressId) {

@@ -900,24 +900,13 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
 
     it('should drop the address state of the previous order when the order is replaced', async () => {
         await flushPromises();
+        jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
 
         const orderDetailStore = Shopware.Store.get('swOrderDetail');
-        orderDetailStore.customer.defaultShippingAddressId = 'previous-default-address-id';
+        orderDetailStore.customer.defaultShippingAddressId = 'original-shipping-address';
 
-        const openNewAddressModal = async () => {
-            await wrapper.find('.sw-order-address-selection .sw-select__selection').trigger('click');
-            await flushPromises();
-            await new DOMWrapper(document.body).get('.sw-select-result__add-new-address').trigger('click');
-            await flushPromises();
-        };
-
-        await openNewAddressModal();
-        wrapper.findComponent('.sw-customer-address-form__options').vm.$emit('default-address-change', {
-            name: 'shipping-address',
-            id: 'customer-address-id',
-            value: true,
-        });
-        expect(orderDetailStore.customer.defaultShippingAddressId).toBe('customer-address-id');
+        await openNewAddressModal(wrapper);
+        await markAsDefault(wrapper, 'shipping-address');
 
         orderDetailStore.order = {
             ...orderDetailStore.order,
@@ -928,9 +917,8 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
 
         expect(wrapper.findComponent('.sw-customer-address-form__options').exists()).toBe(false);
 
-        await wrapper.find('.sw-order-address-selection .sw-select__selection').trigger('click');
-        await flushPromises();
-        await new DOMWrapper(document.body).get('.sw-select-option--1').trigger('click');
+        await openAddressSelect(wrapper);
+        await page().get('.sw-select-option--1').trigger('click');
         await flushPromises();
 
         expect(wrapper.emitted('change-address').at(-1)).toEqual([
@@ -942,14 +930,10 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
             },
         ]);
 
-        orderDetailStore.customer.defaultShippingAddressId = 'second-order-default-address-id';
-        await openNewAddressModal();
-        wrapper.findComponent('.sw-customer-address-form__options').vm.$emit('default-address-change', {
-            name: 'shipping-address',
-            id: 'customer-address-id',
-            value: false,
-        });
+        await openNewAddressModal(wrapper);
+        await clickModalButton('save-address');
 
-        expect(orderDetailStore.customer.defaultShippingAddressId).toBe('second-order-default-address-id');
+        expect(repositorySave).toHaveBeenLastCalledWith('customer', orderDetailStore.customer);
+        expect(orderDetailStore.customer.defaultShippingAddressId).toBe('original-shipping-address');
     });
 });

@@ -61,8 +61,10 @@ methods
   collapseAllGroups(type: any): any
   collapseAllItemsInGroup(type: any, group: any): any
   collapseAllItemsInType(type: any): any
+  deprecationTooltip(tool: any): any  [private]
   emitUpdated(patch: any): any
   emptySelection(): any
+  entityPrivilegeTooltip(tool: any, chip: any): any  [private]
   expandAllGroups(type: any): any
   expandAllItemsInGroup(type: any, group: any): any
   expandAllItemsInType(type: any): any
@@ -72,6 +74,7 @@ methods
   getGroupItems(type: any, group: any): any
   groupLabel(type: any, group: any): any
   isDependency(toolName: any): any
+  isEntityPrivilegeChip(...args: any[]): any  [private]
   isFlatType(type: any): any
   isGroupAllSelected(type: any, group: any): any
   isGroupExpanded(type: any, group: any): any
@@ -84,9 +87,13 @@ methods
   isToolSelected(toolName: any): any
   isTypeExpanded(type: any): any
   itemKey(type: any, item: any): any
+  itemLabel(item: any): any  [private]
+  itemSecondaryText(item: any): any  [private]
+  itemTechnicalName(item: any): any  [private]
   loadCapabilities(): any
   missingDependencies(tool: any): any
   missingPrivilegesForTool(toolName: any): any
+  missingPrivilegesTooltip(toolName: any): any  [private]
   onToggleGroupAll(type: any, group: any, checked: any): any
   onToggleItem(type: any, item: any, selected: any): any
   onTogglePrompt(name: any, isSelected: any): any
@@ -95,6 +102,7 @@ methods
   onToggleTypeAll(type: any, enabled: any): any
   privilegeChipClass(chip: any): any
   privilegeChips(tool: any): any
+  replacementLabel(tool: any): any  [private]
   selectionForType(type: any): any
   toggleGroup(type: any, group: any): any
   toggleItem(type: any, item: any): any

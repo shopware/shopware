@@ -980,6 +980,41 @@ class ZugferdDocumentTest extends TestCase
         static::assertSame('20261027', \trim(self::nodeValue($paymentTerm, 'DateTimeString') ?? ''));
     }
 
+    public function testWithSellerInformationCalculatesPaymentDueDateFromDocumentDate(): void
+    {
+        self::mockTime('2026-12-16 10:00:00');
+
+        $documentConfig = DocumentConfigurationFactory::createConfiguration([
+            'documentDate' => '2026-12-10',
+            'paymentDueDate' => '+30 days',
+        ]);
+
+        $document = $this->createDocument();
+        $document->withSellerInformation($documentConfig);
+        $dom = $this->getDom($document);
+
+        $paymentTerm = $dom->getElementsByTagName('SpecifiedTradePaymentTerms')->item(0);
+        static::assertNotNull($paymentTerm);
+        static::assertSame('20270109', \trim(self::nodeValue($paymentTerm, 'DateTimeString') ?? ''));
+    }
+
+    public function testWithSellerInformationUsesDefaultModifierWithDocumentDate(): void
+    {
+        self::mockTime('2026-12-16 10:00:00');
+
+        $documentConfig = DocumentConfigurationFactory::createConfiguration([
+            'documentDate' => '2026-12-10',
+        ]);
+
+        $document = $this->createDocument();
+        $document->withSellerInformation($documentConfig);
+        $dom = $this->getDom($document);
+
+        $paymentTerm = $dom->getElementsByTagName('SpecifiedTradePaymentTerms')->item(0);
+        static::assertNotNull($paymentTerm);
+        static::assertSame('20270109', \trim(self::nodeValue($paymentTerm, 'DateTimeString') ?? ''));
+    }
+
     public function testWithGeneralOrderDataWritesTheInvoiceHeader(): void
     {
         $document = $this->createDocument();

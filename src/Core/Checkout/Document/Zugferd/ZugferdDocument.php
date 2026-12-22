@@ -222,8 +222,13 @@ class ZugferdDocument
             'country' => $documentConfig->getCompanyCountry()?->getIso(),
         ];
 
+        $documentDate = $documentConfig->getDocumentDate();
+        $baseDate = $documentDate !== null && $documentDate !== ''
+            ? new \DateTime($documentDate)
+            : \DateTime::createFromImmutable(Clock::get()->now());
+
         $this->zugferdBuilder
-            ->addDocumentPaymentTerm(null, \DateTime::createFromImmutable(Clock::get()->now())->modify($documentConfig->getPaymentDueDate() ?: '+30 days'))
+            ->addDocumentPaymentTerm(null, $baseDate->modify($documentConfig->getPaymentDueDate() ?: '+30 days'))
             ->setDocumentSeller($documentConfig->getCompanyName() ?? '')
             ->addDocumentSellerTaxRegistration(ZugferdReferenceCodeQualifiers::FISC_NUMB, $documentConfig->getTaxNumber())
             ->addDocumentSellerTaxRegistration(ZugferdReferenceCodeQualifiers::VAT_REGI_NUMB, $documentConfig->getVatId())

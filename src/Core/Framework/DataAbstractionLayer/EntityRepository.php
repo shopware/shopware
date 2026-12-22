@@ -220,6 +220,8 @@ class EntityRepository
     /**
      * Announces a write to the listeners. A dry-run is rolled back, so nothing was written that listeners
      * could react to: cache invalidation, indexing, search cluster updates and plugin listeners must not run.
+     * The indexers would also keep derived data (tree path, child count, inheritance) correct inside the transaction,
+     * so later writes of the same dry-run see that data as it was before, unlike a real run.
      */
     private function dispatchWritten(EntityWrittenContainerEvent $event, Context $context): void
     {

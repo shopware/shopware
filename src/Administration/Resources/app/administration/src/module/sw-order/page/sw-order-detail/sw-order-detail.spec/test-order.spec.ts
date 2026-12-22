@@ -120,8 +120,7 @@ describe('src/module/sw-order/page/sw-order-detail test order', () => {
     });
 
     /**
-     * The stamp lies on the cards and scrolls with them, so a test order is not mistaken for a real one, also on a screenshot.
-     * Assistive technology skips it, because the badge and the banner already say so.
+     * The stamp scrolls with the cards. Assistive technology skips it: the badge and the banner already say so.
      * @behavior
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
      */

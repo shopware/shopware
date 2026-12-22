@@ -20,7 +20,7 @@ class AppRefundHandlerTest extends AbstractAppPaymentHandlerTestCase
     public function testRefund(): void
     {
         $paymentMethodId = $this->getPaymentMethodId('refundable');
-        $orderId = $this->createOrder($paymentMethodId);
+        $orderId = $this->createOrder($paymentMethodId, isTest: true);
         $transactionId = $this->createTransaction($orderId, $paymentMethodId);
         $captureId = $this->createCapture($transactionId);
         $refundId = $this->createRefund($captureId);
@@ -62,6 +62,7 @@ class AppRefundHandlerTest extends AbstractAppPaymentHandlerTestCase
 
         static::assertArrayHasKey('refund', $content);
         static::assertIsArray($content['refund']);
+        static::assertTrue($content['order']['isTest']);
         $this->assertRefundState(OrderTransactionCaptureRefundStates::STATE_COMPLETED, $refundId);
     }
 

@@ -58,7 +58,7 @@ final readonly class DocumentUploader
             $this->assertReferencedDocumentExists($uploadRequest->referencedDocumentId, $uploadRequest->orderId, $context);
         }
 
-        // a test order's document never stays without a number: it gets a TEST number like a generated document
+        // unlike other uploads, a test order's document never stays without a number
         if ($uploadRequest->documentNumber === null && $order->isTest()) {
             $uploadRequest = new DocumentUploadRequest(
                 orderId: $uploadRequest->orderId,
@@ -76,8 +76,6 @@ final readonly class DocumentUploader
     }
 
     /**
-     * Loads the whole order, because a test order's document number comes from its order number.
-     *
      * @throws DocumentV2Exception
      */
     private function loadOrder(DocumentUploadRequest $uploadRequest, Context $context): OrderEntity

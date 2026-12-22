@@ -2,18 +2,9 @@
  * @sw-package framework
  */
 
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+const { report } = require('../utils/administration.fixture');
 
-/**
- * A text block of a snapshot report, as `composer admin:generate-public-api` writes one per unit.
- */
-function report(lines) {
-    return `# Unit\n\n\`\`\`text\n${lines.join('\n')}\n\`\`\`\n`;
-}
-
-/** The snapshot and the sources of a small Administration, by path below its root. */
+/** The snapshot and the sources of the small Administration the rule's specs lint against, by path below its root. */
 const FILES = {
     'public-api/index.json': '{}',
     'public-api/app/sw-host.api.md': report([
@@ -162,19 +153,4 @@ export default class ShopwareClass {
 `,
 };
 
-/**
- * Writes a small Administration with a public API snapshot below a new temporary folder and returns that folder.
- * Name a file below it as the `filename` of a test, so the rule reads this snapshot instead of the real one.
- */
-function writeAdministration() {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'no-unguarded-deprecated-use-'));
-
-    Object.entries(FILES).forEach(([file, content]) => {
-        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        fs.writeFileSync(path.join(root, file), content);
-    });
-
-    return root;
-}
-
-module.exports = { writeAdministration };
+module.exports = { FILES };

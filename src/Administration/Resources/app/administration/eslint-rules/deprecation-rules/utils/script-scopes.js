@@ -5,12 +5,14 @@
  * declaration, and whether it runs inside a silence of that major, so a deprecation it reports stays quiet.
  */
 
-const { createJiti } = require('jiti');
+const { contains } = require('../upgrade-helpers/component-tags');
 const { majorVersionOf, isAtOrBefore, endsWithExit, removingMajors } = require('./flag-conditions');
-const { isFunction, deprecatedVersions, leadingMarkerVersions, functionMarkerVersions } = require('./script-markers');
-
-// The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS module.
-const { parseMarkers } = createJiti(__filename)('./api-markers.ts');
+const {
+    isFunction,
+    commentMarkerVersions,
+    functionMarkerVersions,
+    enclosingDeclarationMarkerVersions,
+} = require('./script-markers');
 
 /** The array methods that run their callback before they return, so a silence around them covers it. */
 const SYNC_CALLBACK_METHODS = new Set([
@@ -27,16 +29,6 @@ const SYNC_CALLBACK_METHODS = new Set([
     'reduceRight',
     'some',
     'sort',
-]);
-
-/** Nodes whose doc comment can mark everything inside of them as deprecated, like a method or a constant. */
-const DECLARATIONS = new Set([
-    'Property',
-    'MethodDefinition',
-    'PropertyDefinition',
-    'FunctionDeclaration',
-    'ClassDeclaration',
-    'VariableDeclaration',
 ]);
 
 /**
@@ -101,9 +93,7 @@ function isSyncCallback(fn) {
  */
 function exitsBefore(earlier, node, fn) {
     for (let current = earlier.parent; current && current !== fn; current = current.parent) {
-        const holdsNode = current.range[0] <= node.range[0] && node.range[1] <= current.range[1];
-
-        if (holdsNode) {
+        if (contains(current, node)) {
             return false;
         }
 
@@ -149,7 +139,7 @@ function fileMarkerVersions(sourceCode) {
     const isTop = first !== undefined && (body.length === 0 || first.range[1] <= body[0].range[0]);
     const isHeader = isTop && first.value.includes('@sw-package');
 
-    return isHeader ? deprecatedVersions(parseMarkers(first.value)) : [];
+    return isHeader ? commentMarkerVersions(first) : [];
 }
 
 /**
@@ -157,15 +147,10 @@ function fileMarkerVersions(sourceCode) {
  * `@deprecated tag:` marker, which the major deletes as a whole.
  */
 function scriptRemovingMajors(sourceCode, node) {
-    const majors = [...removingMajors(node)];
-
-    for (let current = node.parent; current; current = current.parent) {
-        if (DECLARATIONS.has(current.type)) {
-            majors.push(...leadingMarkerVersions(sourceCode, current));
-        }
-    }
-
-    return majors;
+    return [
+        ...removingMajors(node),
+        ...enclosingDeclarationMarkerVersions(sourceCode, node),
+    ];
 }
 
 /**

@@ -153,6 +153,14 @@ new RuleTester({
             ...template("<span>{{ $feature.isActive('DOCUMENT_GENERATION_REWORK') ? newLabel : oldLabel }}</span>"),
             name: 'a named flag in an interpolation',
         },
+        {
+            ...template("<span>{# {{ feature.isActive('v6.8.0.0') }} #}</span>"),
+            name: 'an interpolated check inside a Twig comment',
+        },
+        {
+            ...template('<span>{{ "feature.isActive(\'v6.8.0.0\')" }}</span>'),
+            name: 'a check written inside a string of an interpolation',
+        },
     ],
     invalid: [
         {

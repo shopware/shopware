@@ -233,7 +233,7 @@ describe('restrict-allow-deprecation', () => {
                         messageId: 'foreign',
                         data: {
                             expected: '\'The component "sw-old-card" is deprecated\'',
-                            message: 'The component "sw-old-card" is deprecated',
+                            message: 'The component "sw-old-card" is deprecated and will be removed in Shopware 6.8.',
                             directory: 'src/app/sw-old-card',
                         },
                         line: 3,

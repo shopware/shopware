@@ -2,7 +2,7 @@ import DocumentApiService from 'src/core/service/api/document.api.service';
 import createLoginService from 'src/core/service/login.service';
 import createHTTPClient from 'src/core/factory/http.factory';
 import MockAdapter from 'axios-mock-adapter';
-import { allowDeprecation } from 'test/_helper_/deprecations';
+import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
 
 /**
  * @sw-package checkout
@@ -291,6 +291,32 @@ describe('documentService', () => {
         documentApiService.getDocumentPreview(orderId, orderDeepLink, type, {});
         expect(didRequest).toBeTruthy();
     });
+
+    /**
+     * @characterization
+     * @deprecated tag:v6.9.0 - Test will be removed with document generation v1.
+     */
+    it.deprecated('DOCUMENT_GENERATION_REWORK')(
+        'notifies the listener about failed documents without reporting createDocumentEvent()',
+        async () => {
+            const { documentApiService, clientMock } = getDocumentApiService();
+            const listener = jest.fn();
+            documentApiService.setListener(listener);
+            const error = { code: 'DOCUMENT__NUMBER_ALREADY_EXISTS' };
+
+            clientMock.onPost('/_action/order/document/invoice/create').reply(400, { errors: [error] });
+            clientMock
+                .onGet('/_action/order/order-id/DEEP_LINK/document/invoice/preview')
+                .reply(500, new Blob([JSON.stringify({ errors: [error] })], { type: 'application/json' }));
+
+            await documentApiService.createDocument('order-id', 'invoice', {});
+            await documentApiService.getDocumentPreview('order-id', 'DEEP_LINK', 'invoice', {});
+
+            expect(listener).toHaveBeenNthCalledWith(1, { action: 'create-document-fail', payload: error });
+            expect(listener).toHaveBeenNthCalledWith(2, { action: 'create-document-fail', payload: error });
+            expect(deprecations).not.toHaveTriggered('documentService.createDocumentEvent()');
+        },
+    );
 
     it('calls getDocument with correct endpoint', async () => {
         const { documentApiService, clientMock } = getDocumentApiService();

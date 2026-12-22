@@ -79,6 +79,7 @@ methods
   createDocument(orderId: any, documentTypeName: any, params: any, referencedDocumentId: any, file: any): any  [deprecated tag:v6.9.0]
   createDocumentV2(params: any, referencedDocumentId: any): any
   createdComponent(): any
+  deprecatedOnCancelCreation(): any  [deprecated tag:v6.9.0] [private]
   documentTypeAvailable(documentType: any): any  [deprecated tag:v6.8.0]
   documentTypeLabel(document: any): any
   downloadDocument(documentId: any, documentDeepLink: any, fileType: any): any

@@ -722,6 +722,20 @@ class SearchCasesTest extends TestCase
             'expectedFirst' => 'j4-target',
         ];
 
+        $ids = new IdsCollection();
+        yield 'query with a fraction and an inch mark finds the fraction written with "Inch"' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j5-target', 'DE-J5-1', 'Garden Hose 3/4 Inch'),
+                self::product($ids, 'j5-other', 'DE-J5-2', 'Garden Hose 1/2 Inch'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'garden hose 3/4"',
+            'expectedFirst' => 'j5-target',
+        ];
+
         // Trailing-zero decimal equivalence: a query whose decimal differs
         // from the indexed value only in trailing zeros (`5.00` vs `5.0`)
         // must still find the doc. The `sw_decimal_normalize_token`

@@ -17,6 +17,7 @@ use Shopware\Core\Framework\Api\Acl\AclCriteriaValidator;
 use Shopware\Core\Framework\Api\Acl\AclVersionMergeValidator;
 use Shopware\Core\Framework\Api\Acl\UserRoleAssignmentService;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
+use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\AllStoreApiSchemaMigrationScopeProvider;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\BundleSchemaPathCollection;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\CachedEntitySchemaGenerator;
@@ -259,9 +260,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(EntitySchemaGenerator::class),
         ]);
 
-    $services->set(OpenApiDefinitionSchemaBuilder::class)
+    $services->set(FieldConstraintResolver::class)
         ->args([
             tagged_iterator('shopware.api.enum_provider'),
+        ]);
+
+    $services->set(OpenApiDefinitionSchemaBuilder::class)
+        ->args([
+            service(FieldConstraintResolver::class),
         ]);
 
     $services->set(OpenApiPathBuilder::class);

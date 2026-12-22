@@ -737,6 +737,21 @@ class SearchCasesTest extends TestCase
         ];
 
         $ids = new IdsCollection();
+        yield 'query with a fraction and an inch mark does not find the joined digits' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j8-target', 'DE-J8-1', 'Kabel G3/4" 25 m'),
+                self::product($ids, 'j8-other', 'DE-J8-2', 'Kabel 34 25 m'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'kabel 3/4" 25 m',
+            'expectedFirst' => 'j8-target',
+            'mustNotContainKeys' => ['j8-other'],
+        ];
+
+        $ids = new IdsCollection();
         yield 'query with a plus sign after a letter-digit word finds the word written without it' => [
             'ids' => $ids,
             'products' => [

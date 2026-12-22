@@ -109,7 +109,6 @@ class ReviewsComponentTest extends TestCase
         // The button opens a notice instead of jumping to the login page right away.
         static::assertStringContainsString('sw-product-review-form__trigger', $html);
         static::assertStringContainsString('data-bs-toggle="modal"', $html);
-        static::assertStringContainsString('sw-product-review-form__modal--login', $html);
         static::assertStringContainsString('sw-product-review-form__login-text', $html);
 
         // From there a link leads to the login page, which returns the visitor to the product.

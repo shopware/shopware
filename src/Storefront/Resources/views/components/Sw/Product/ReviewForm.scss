@@ -23,6 +23,6 @@
     margin: var(--spacer-md) 0 0;
 }
 
-.sw-product-review-form__modal .sw-modal__footer {
-    background-color: var(--bs-gray-100);
+.sw-product-review-form__modal {
+    --bs-modal-footer-bg: var(--bs-gray-100);
 }

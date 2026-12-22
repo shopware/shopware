@@ -77,6 +77,19 @@ class TaxRuleCollectionTest extends TestCase
         );
     }
 
+    public function testLatestActivationDatePrefersDatedRuleOverUndatedRuleInEitherOrder(): void
+    {
+        $undated = new TaxRuleEntity();
+        $undated->setId('undated');
+
+        $dated = new TaxRuleEntity();
+        $dated->setId('dated');
+        $dated->setActiveFrom(new \DateTime('2020-01-01'));
+
+        static::assertSame($dated, (new TaxRuleCollection([$undated, $dated]))->latestActivationDate());
+        static::assertSame($dated, (new TaxRuleCollection([$dated, $undated]))->latestActivationDate());
+    }
+
     public function testHighestTypePosition(): void
     {
         $rule1 = new TaxRuleEntity();

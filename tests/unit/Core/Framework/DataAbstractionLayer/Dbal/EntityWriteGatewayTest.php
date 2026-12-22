@@ -225,8 +225,11 @@ class EntityWriteGatewayTest extends TestCase
             }
         };
 
-        $rowLoader = static::createStub(RowLoader::class);
-        $rowLoader->method('load')->willReturn($loadedStates);
+        $rowLoader = $this->createMock(RowLoader::class);
+        $rowLoader->expects($this->once())
+            ->method('load')
+            ->with('changeset_test', $commandPrimaryKeys)
+            ->willReturn($loadedStates);
 
         $connection = $this->createTransactionConnection();
         $gateway = $this->createGateway(connection: $connection, rowLoader: $rowLoader);

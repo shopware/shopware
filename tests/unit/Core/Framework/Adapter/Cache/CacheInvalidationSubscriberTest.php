@@ -613,9 +613,8 @@ class CacheInvalidationSubscriberTest extends TestCase
             ->method('invalidate')
             ->with([EntityCacheKeyGenerator::buildStreamTag($streamId)]);
 
-        $this->createSubscriber()->invalidateStreamsBeforeIndexing(
-            $this->createWrittenEvent('product')
-        );
+        $subscriber = $this->createSubscriber();
+        $subscriber->invalidateStreamsBeforeIndexing($this->createWrittenEvent('product'));
     }
 
     public function testInvalidateStreamsBeforeIndexingSkipsWhenProductStreamIndexerIsDisabled(): void
@@ -623,9 +622,8 @@ class CacheInvalidationSubscriberTest extends TestCase
         $this->connection->expects($this->never())->method('fetchFirstColumn');
         $this->cacheInvalidator->expects($this->never())->method('invalidate');
 
-        $this->createSubscriber(false)->invalidateStreamsBeforeIndexing(
-            $this->createWrittenEvent('product')
-        );
+        $subscriber = $this->createSubscriber(false);
+        $subscriber->invalidateStreamsBeforeIndexing($this->createWrittenEvent('product'));
     }
 
     public function testInvalidateStreamIdsWithProductStreamFilterWrites(): void

@@ -19,6 +19,7 @@ use Shopware\Core\Framework\Store\InAppPurchase\Services\InAppPurchaseProvider;
 use Shopware\Core\Framework\Store\InAppPurchase\Services\InAppPurchaseUpdater;
 use Shopware\Core\Framework\Store\InAppPurchase\Services\KeyFetcher;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -165,5 +166,67 @@ class InAppPurchaseUpdaterTest extends TestCase
         $service->update($context);
 
         static::assertSame($jwt, $systemConfig->get('core.store.iapKey'));
+    }
+
+    public function testUpdateDoesNotWriteUnchangedInAppPurchases(): void
+    {
+        $body = '{"TestApp":"jwt"}';
+
+        $systemConfig = $this->createMock(SystemConfigService::class);
+        $systemConfig->method('getString')->with(InAppPurchaseProvider::CONFIG_STORE_IAP_KEY)->willReturn($body);
+        $systemConfig->expects($this->never())->method('set');
+
+        $this->createUpdater($systemConfig, $body)->update(Context::createDefaultContext());
+    }
+
+    public function testUpdateWritesChangedInAppPurchasesNonSilent(): void
+    {
+        $body = '{"TestApp":"jwt"}';
+
+        $systemConfig = $this->createMock(SystemConfigService::class);
+        $systemConfig->method('getString')->with(InAppPurchaseProvider::CONFIG_STORE_IAP_KEY)->willReturn('{}');
+        $systemConfig->expects($this->once())
+            ->method('set')
+            ->with(InAppPurchaseProvider::CONFIG_STORE_IAP_KEY, $body, null, false);
+
+        $this->createUpdater($systemConfig, $body)->update(Context::createDefaultContext());
+    }
+
+    private function createUpdater(SystemConfigService $systemConfig, string $body): InAppPurchaseUpdater
+    {
+        $client = static::createStub(ClientInterface::class);
+        $client->method('request')->willReturn(new Response(200, [], $body));
+
+        $optionsProvider = static::createStub(AbstractStoreRequestOptionsProvider::class);
+        $optionsProvider->method('getDefaultQueryParameters')->willReturn(['a']);
+        $optionsProvider->method('getAuthenticationHeader')->willReturn(['b']);
+
+        $staticConfig = new StaticSystemConfigService();
+
+        $iap = new InAppPurchase(
+            new InAppPurchaseProvider(
+                $staticConfig,
+                new JWTDecoder(),
+                new KeyFetcher(
+                    static::createStub(ClientInterface::class),
+                    static::createStub(StoreRequestOptionsProvider::class),
+                    $staticConfig,
+                    static::createStub(LoggerInterface::class)
+                ),
+                static::createStub(LoggerInterface::class),
+                new NativeClock()
+            )
+        );
+
+        return new InAppPurchaseUpdater(
+            $client,
+            $systemConfig,
+            'https://test.com',
+            $optionsProvider,
+            $iap,
+            static::createStub(EventDispatcherInterface::class),
+            static::createStub(Connection::class),
+            static::createStub(LoggerInterface::class)
+        );
     }
 }

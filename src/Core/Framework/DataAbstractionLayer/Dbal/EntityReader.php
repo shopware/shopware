@@ -4,7 +4,6 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Defaults;
@@ -554,31 +553,28 @@ class EntityReader implements EntityReaderInterface
     ): void {
         $mapping = $field->getMappingDefinition();
 
-        $versionCondition = '';
-        $versionColumn = $field->is(CascadeDelete::class) ? $this->getMappingVersionColumn($mapping, $definition) : null;
-        if ($versionColumn !== null) {
-            $escapedVersionColumn = EntityDefinitionQueryHelper::escape($versionColumn);
-            if ($context->getVersionId() !== Defaults::LIVE_VERSION && $field->is(Inherited::class) && $context->considerInheritance()) {
-                $definitionTable = EntityDefinitionQueryHelper::escape($definition->getEntityName());
-                $versionCondition = ' AND #alias#.' . $escapedVersionColumn
-                    . ' = COALESCE((SELECT `version_id` FROM ' . $definitionTable
-                    . ' `m2m_v` WHERE `m2m_v`.`id` = #source# AND `m2m_v`.`version_id` = :version), :liveVersion)';
-            } else {
-                $versionCondition = ' AND #alias#.' . $escapedVersionColumn . ' = #root#.version_id';
-            }
-        }
-
         $source = EntityDefinitionQueryHelper::escape($root) . '.' . EntityDefinitionQueryHelper::escape($field->getLocalField());
         if ($field->is(Inherited::class) && $context->considerInheritance()) {
             $source = EntityDefinitionQueryHelper::escape($root) . '.' . EntityDefinitionQueryHelper::escape($field->getPropertyName());
         }
 
+        $alias = EntityDefinitionQueryHelper::escape($root . '.' . $field->getPropertyName() . '.mapping');
+        [$localVersionColumn, $referenceVersionColumn] = $this->getMappingVersionColumns($definition, $field);
+
+        $versionCondition = '';
+        if ($localVersionColumn !== null) {
+            $versionCondition .= ' AND ' . $alias . '.' . $localVersionColumn . ' = '
+                . $this->buildSourceVersion($definition, EntityDefinitionQueryHelper::escape($root), $source, $query, $context);
+        }
+        if ($referenceVersionColumn !== null) {
+            $versionCondition .= ' AND ' . $this->buildReferenceVersionCondition($field, $alias, $localVersionColumn, $referenceVersionColumn, $query, $context);
+        }
+
         $parameters = [
-            '#alias#' => EntityDefinitionQueryHelper::escape($root . '.' . $field->getPropertyName() . '.mapping'),
+            '#alias#' => $alias,
             '#mapping_reference_column#' => EntityDefinitionQueryHelper::escape($field->getMappingReferenceColumn()),
             '#mapping_table#' => EntityDefinitionQueryHelper::escape($mapping->getEntityName()),
             '#mapping_local_column#' => EntityDefinitionQueryHelper::escape($field->getMappingLocalColumn()),
-            '#root#' => EntityDefinitionQueryHelper::escape($root),
             '#source#' => $source,
             '#property#' => EntityDefinitionQueryHelper::escape($root . '.' . $field->getPropertyName() . '.id_mapping'),
         ];
@@ -596,20 +592,170 @@ class EntityReader implements EntityReaderInterface
         );
     }
 
-    private function getMappingVersionColumn(EntityDefinition $mapping, EntityDefinition $referencedDefinition): ?string
+    /**
+     * Returns the escaped version columns of the mapping table for the local and for the reference side.
+     *
+     * The local column is only relevant for cascading associations, the links of others are not cloned into new versions.
+     * If both sides share one column, it belongs to the local side and says nothing about the version of the reference.
+     *
+     * @return array{?string, ?string}
+     */
+    private function getMappingVersionColumns(EntityDefinition $definition, ManyToManyAssociationField $association): array
     {
-        if (!$referencedDefinition->isVersionAware()) {
+        $mapping = $association->getMappingDefinition();
+
+        $local = $this->getMappingVersionColumn($mapping, $definition, $association->getMappingLocalColumn());
+        $reference = $this->getMappingVersionColumn($mapping, $association->getToManyReferenceDefinition(), $association->getMappingReferenceColumn());
+
+        if ($reference === $local) {
+            $reference = null;
+        }
+
+        return [$association->is(CascadeDelete::class) ? $local : null, $reference];
+    }
+
+    private function getMappingVersionColumn(EntityDefinition $mapping, EntityDefinition $definition, string $foreignKey): ?string
+    {
+        if (!$definition->isVersionAware()) {
             return null;
+        }
+
+        // the definition alone is ambiguous when a mapping references the same entity on both sides
+        $versionColumn = preg_replace('/_id\z/', '', $foreignKey) . '_version_id';
+        if ($mapping->getFields()->getByStorageName($versionColumn) instanceof ReferenceVersionField) {
+            return EntityDefinitionQueryHelper::escape($versionColumn);
         }
 
         foreach ($mapping->getFields()->filterInstance(ReferenceVersionField::class) as $field) {
             \assert($field instanceof ReferenceVersionField);
-            if ($field->getVersionReferenceDefinition() === $referencedDefinition) {
-                return $field->getStorageName();
+            if ($field->getVersionReferenceDefinition()->getEntityName() === $definition->getEntityName()) {
+                return EntityDefinitionQueryHelper::escape($field->getStorageName());
             }
         }
 
         return null;
+    }
+
+    /**
+     * The version of the entity whose links are loaded. This is the version of the already resolved root row,
+     * unless the links are inherited from the parent, which can have a different version than the child.
+     */
+    private function buildSourceVersion(EntityDefinition $definition, string $root, string $source, QueryBuilder $query, Context $context): string
+    {
+        $rootId = $root . '.`id`';
+        $rootVersion = $root . '.`version_id`';
+
+        if ($source === $rootId || $context->getVersionId() === Defaults::LIVE_VERSION) {
+            return $rootVersion;
+        }
+
+        return \sprintf(
+            'IF(%s = %s, %s, %s)',
+            $source,
+            $rootId,
+            $rootVersion,
+            $this->buildVersionWithLiveFallback($definition, $source, $query, $context)
+        );
+    }
+
+    private function buildReferenceVersionCondition(
+        ManyToManyAssociationField $association,
+        string $mappingAlias,
+        ?string $localVersionColumn,
+        string $referenceVersionColumn,
+        QueryBuilder $query,
+        Context $context
+    ): string {
+        $mappingVersion = $mappingAlias . '.' . $referenceVersionColumn;
+
+        if ($context->getVersionId() !== Defaults::LIVE_VERSION && !$this->hasCascadingInverseAssociation($association)) {
+            // cloning the reference does not clone the links, so its draft still uses the live ones
+            $this->bindVersions($query, $context);
+
+            return $mappingVersion . ' IN (:version, :liveVersion)';
+        }
+
+        $referenceId = $mappingAlias . '.' . EntityDefinitionQueryHelper::escape($association->getMappingReferenceColumn());
+        $condition = $mappingVersion . ' = '
+            . $this->buildVersionWithLiveFallback($association->getToManyReferenceDefinition(), $referenceId, $query, $context);
+
+        if ($context->getVersionId() === Defaults::LIVE_VERSION || $localVersionColumn === null) {
+            return $condition;
+        }
+
+        // cloning the local entity links the live version of a reference, even if the reference is part of the same draft
+        return '(' . $condition . ' OR ' . $mappingAlias . '.' . $localVersionColumn . ' = :version)';
+    }
+
+    private function hasCascadingInverseAssociation(ManyToManyAssociationField $association): bool
+    {
+        $mapping = $association->getMappingDefinition()->getEntityName();
+
+        foreach ($association->getToManyReferenceDefinition()->getFields()->filterInstance(ManyToManyAssociationField::class) as $field) {
+            \assert($field instanceof ManyToManyAssociationField);
+            if ($field->getMappingDefinition()->getEntityName() === $mapping
+                && $field->getMappingLocalColumn() === $association->getMappingReferenceColumn()
+            ) {
+                return $field->is(CascadeDelete::class);
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Resolves to the context version if the entity exists in it, otherwise to the live version.
+     *
+     * @see EntityDefinitionQueryHelper::joinVersion() for the same rule on the root table
+     */
+    private function buildVersionWithLiveFallback(EntityDefinition $definition, string $id, QueryBuilder $query, Context $context): string
+    {
+        $this->bindVersions($query, $context);
+
+        if ($context->getVersionId() === Defaults::LIVE_VERSION) {
+            return ':liveVersion';
+        }
+
+        return \sprintf(
+            'COALESCE((SELECT `m2m_v`.`version_id` FROM %s `m2m_v` WHERE `m2m_v`.`id` = %s AND `m2m_v`.`version_id` = :version), :liveVersion)',
+            EntityDefinitionQueryHelper::escape($definition->getEntityName()),
+            $id
+        );
+    }
+
+    /**
+     * The version in which the entity was loaded. It can be the live version even if the entity has a draft,
+     * for example when it is joined by an entity that is not version aware.
+     *
+     * @param EntityCollection<Entity> $collection
+     */
+    private function buildLoadedVersion(EntityCollection $collection, string $id, QueryBuilder $query, Context $context): string
+    {
+        $this->bindVersions($query, $context);
+
+        if ($context->getVersionId() === Defaults::LIVE_VERSION) {
+            return ':liveVersion';
+        }
+
+        $draftIds = [];
+        foreach ($collection as $entity) {
+            if ($entity->get('versionId') === $context->getVersionId()) {
+                $draftIds[] = $entity->getUniqueIdentifier();
+            }
+        }
+
+        $query->setParameter('draftIds', Uuid::fromHexToBytesList($draftIds), ArrayParameterType::BINARY);
+
+        return 'IF(' . $id . ' IN (:draftIds), :version, :liveVersion)';
+    }
+
+    private function bindVersions(QueryBuilder $query, Context $context): void
+    {
+        $query->setParameter('liveVersion', Uuid::fromHexToBytes(Defaults::LIVE_VERSION));
+
+        if ($context->getVersionId() !== Defaults::LIVE_VERSION) {
+            $query->setParameter('version', Uuid::fromHexToBytes($context->getVersionId()));
+        }
     }
 
     /**
@@ -1030,69 +1176,40 @@ class EntityReader implements EntityReaderInterface
         $localColumn = EntityDefinitionQueryHelper::escape($association->getMappingLocalColumn());
         $referenceColumn = EntityDefinitionQueryHelper::escape($association->getMappingReferenceColumn());
 
-        $condition = $root . '.' . $referenceColumn . ' = '
-            . EntityDefinitionQueryHelper::escape($association->getToManyReferenceDefinition()->getEntityName()) . '.id';
+        $referenceTable = EntityDefinitionQueryHelper::escape($association->getToManyReferenceDefinition()->getEntityName());
+        $definitionTable = EntityDefinitionQueryHelper::escape($definition->getEntityName());
+        [$localVersionColumn, $referenceVersionColumn] = $this->getMappingVersionColumns($definition, $association);
 
-        $referenceVersionColumn = $this->getMappingVersionColumn(
-            $association->getMappingDefinition(),
-            $association->getToManyReferenceDefinition()
-        );
+        $condition = $root . '.' . $referenceColumn . ' = ' . $referenceTable . '.id';
         if ($referenceVersionColumn !== null) {
-            $condition .= ' AND ' . $root . '.' . EntityDefinitionQueryHelper::escape($referenceVersionColumn) . ' = '
-                . EntityDefinitionQueryHelper::escape($association->getToManyReferenceDefinition()->getEntityName()) . '.version_id';
+            $condition .= ' AND ' . $this->buildReferenceVersionCondition($association, $root, $localVersionColumn, $referenceVersionColumn, $query, $context);
         }
 
         $query
             ->leftJoin(
-                EntityDefinitionQueryHelper::escape($association->getToManyReferenceDefinition()->getEntityName()),
+                $referenceTable,
                 EntityDefinitionQueryHelper::escape($association->getMappingDefinition()->getEntityName()),
                 $root,
                 $condition
             );
-
-        $localVersionColumn = $association->is(CascadeDelete::class)
-            ? $this->getMappingVersionColumn($association->getMappingDefinition(), $definition)
-            : null;
-        $definitionTable = EntityDefinitionQueryHelper::escape($definition->getEntityName());
 
         if (!$association->is(Inherited::class)) {
             $query->andWhere($root . '.' . $localColumn . ' IN (:localIds)');
             $query->setParameter('localIds', Uuid::fromHexToBytesList($collection->getIds()), ArrayParameterType::BINARY);
 
             if ($localVersionColumn !== null) {
-                $escapedVersionColumn = EntityDefinitionQueryHelper::escape($localVersionColumn);
-                if ($context->getVersionId() === Defaults::LIVE_VERSION) {
-                    $query->andWhere($root . '.' . $escapedVersionColumn . ' = :localLiveVersion');
-                    $query->setParameter('localLiveVersion', Uuid::fromHexToBytes(Defaults::LIVE_VERSION), ParameterType::BINARY);
-                } else {
-                    $query->andWhere(
-                        $root . '.' . $escapedVersionColumn
-                        . ' = COALESCE((SELECT `version_id` FROM ' . $definitionTable
-                        . ' `m2m_v` WHERE `m2m_v`.`id` = ' . $root . '.' . $localColumn
-                        . ' AND `m2m_v`.`version_id` = :localVersionId), :localLiveVersion)'
-                    );
-                    $query->setParameter('localVersionId', Uuid::fromHexToBytes($context->getVersionId()), ParameterType::BINARY);
-                    $query->setParameter('localLiveVersion', Uuid::fromHexToBytes(Defaults::LIVE_VERSION), ParameterType::BINARY);
-                }
+                $query->andWhere($root . '.' . $localVersionColumn . ' = '
+                    . $this->buildLoadedVersion($collection, $root . '.' . $localColumn, $query, $context));
             }
         } else {
             // When the association is inherited, we need to join the base entity to the local table
             // the "join column" (column name = property name) contains the id of the parent entity if the association is inherited
-            $joinCondition = $root . '.' . $localColumn . ' = '
-                . $definitionTable . '.'
-                . EntityDefinitionQueryHelper::escape($association->getPropertyName());
+            $source = $definitionTable . '.' . EntityDefinitionQueryHelper::escape($association->getPropertyName());
+            $joinCondition = $root . '.' . $localColumn . ' = ' . $source;
 
             if ($localVersionColumn !== null) {
-                $escapedVersionColumn = EntityDefinitionQueryHelper::escape($localVersionColumn);
-                if ($context->getVersionId() === Defaults::LIVE_VERSION) {
-                    $joinCondition .= ' AND ' . $root . '.' . $escapedVersionColumn . ' = ' . $definitionTable . '.version_id';
-                } else {
-                    $joinCondition .= ' AND ' . $root . '.' . $escapedVersionColumn
-                        . ' = COALESCE((SELECT `version_id` FROM ' . $definitionTable
-                        . ' `m2m_parent_v` WHERE `m2m_parent_v`.`id` = ' . $definitionTable . '.'
-                        . EntityDefinitionQueryHelper::escape($association->getPropertyName())
-                        . ' AND `m2m_parent_v`.`version_id` = :localVersionId), :localLiveVersion)';
-                }
+                $joinCondition .= ' AND ' . $root . '.' . $localVersionColumn . ' = '
+                    . $this->buildSourceVersion($definition, $definitionTable, $source, $query, $context);
             }
             $query->innerJoin(
                 $root,
@@ -1105,18 +1222,8 @@ class EntityReader implements EntityReaderInterface
             $query->setParameter('localIds', Uuid::fromHexToBytesList($collection->getIds()), ArrayParameterType::BINARY);
 
             if ($definition->isVersionAware()) {
-                if ($context->getVersionId() === Defaults::LIVE_VERSION) {
-                    $query->andWhere($definitionTable . '.version_id = :localLiveVersion');
-                    $query->setParameter('localLiveVersion', Uuid::fromHexToBytes(Defaults::LIVE_VERSION), ParameterType::BINARY);
-                } else {
-                    $query->andWhere(
-                        $definitionTable . '.version_id = COALESCE((SELECT `version_id` FROM ' . $definitionTable
-                        . ' `m2m_root_v` WHERE `m2m_root_v`.`id` = ' . $definitionTable
-                        . '.`id` AND `m2m_root_v`.`version_id` = :localVersionId), :localLiveVersion)'
-                    );
-                    $query->setParameter('localVersionId', Uuid::fromHexToBytes($context->getVersionId()), ParameterType::BINARY);
-                    $query->setParameter('localLiveVersion', Uuid::fromHexToBytes(Defaults::LIVE_VERSION), ParameterType::BINARY);
-                }
+                $query->andWhere($definitionTable . '.`version_id` = '
+                    . $this->buildLoadedVersion($collection, $definitionTable . '.`id`', $query, $context));
             }
         }
 

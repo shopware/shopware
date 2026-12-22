@@ -852,6 +852,18 @@ From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatche
 If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 This already works in 6.7.
 
+### Many-to-many associations respect the version of both entities
+
+Reading a many-to-many association returned links of other versions in some cases.
+A live read could contain links that only exist in a draft, for example `tag.products`, and a draft read of `product.options` could contain the live links.
+The DAL now loads the links of the version that is read, with and without a filter, sorting or limit on the association.
+In a draft, an entity that is not part of it is loaded with its live links, and a variant inherits the links from the draft of its parent if there is one.
+The version columns are taken from the `ReferenceVersionField`s of the mapping definition, so the mapping definition does not have to override `isVersionAware()`.
+
+Links of an association with `CascadeDelete(false)` are not copied into a draft.
+In a draft, such an association is empty unless an indexer writes the links for that version, as the product indexer does for `product.categoriesRo`.
+This matches how filters on the association already work.
+
 ## API
 
 ### App template priority requires a value when set explicitly

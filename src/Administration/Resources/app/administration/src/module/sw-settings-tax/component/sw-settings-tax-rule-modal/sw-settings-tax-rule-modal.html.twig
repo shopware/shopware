@@ -2,7 +2,7 @@
 <sw-modal
     :title="$t('sw-settings-tax.taxRuleCard.labelCountryName')"
     class="sw-settings-tax-rule-modal__settings-modal"
-    @modal-close="$emit('modal-close')"
+    @modal-close="onClose"
 >
     {% block sw_settings_tax_rule_modal_form_first_row %}
     <sw-container
@@ -78,13 +78,56 @@
     </sw-container>
     {% endblock %}
 
+    {% block sw_settings_tax_rule_modal_scheduling_guard %}
+    <sw-modal
+        v-if="showSchedulingGuard"
+        :title="$t('sw-settings-tax.taxRuleCard.schedulingGuardTitle')"
+        class="sw-settings-tax-rule-modal__scheduling-guard"
+        variant="small"
+        @modal-close="onSchedulingGuardCancel"
+    >
+        <p>{{ $t('sw-settings-tax.taxRuleCard.schedulingGuardText', { date: formatActiveFrom() }) }}</p>
+
+        <template #modal-footer>
+            <mt-button
+                class="sw-settings-tax-rule-modal__scheduling-guard-cancel"
+                size="small"
+                variant="secondary"
+                @click="onSchedulingGuardCancel"
+            >
+                {{ $t('global.default.cancel') }}
+            </mt-button>
+
+            <mt-button
+                class="sw-settings-tax-rule-modal__scheduling-guard-save-anyway"
+                size="small"
+                variant="secondary"
+                @click="onSchedulingGuardSaveAnyway"
+            >
+                {{ $t('sw-settings-tax.taxRuleCard.schedulingGuardSaveAnyway') }}
+            </mt-button>
+
+            <mt-button
+                class="sw-settings-tax-rule-modal__scheduling-guard-add-rule"
+                size="small"
+                variant="primary"
+                @click="onSchedulingGuardAddRule"
+            >
+                {{ $t('sw-settings-tax.taxRuleCard.schedulingGuardAddRule') }}
+            </mt-button>
+        </template>
+    </sw-modal>
+    {% endblock %}
+
     {% block sw_settings_tax_rule_modal_form_footer %}
     <template #modal-footer>
         {% block sw_settings_tax_rule_modal_form_footer_cancel %}
         <mt-button
+            class="sw-settings-tax-rule-modal__cancel"
             size="small"
             variant="secondary"
-            @click="$emit('modal-close')"
+            :disabled="isCheckingSiblings"
+            @click="onClose"
         >
             {{ $t('global.default.cancel') }}
         </mt-button>
@@ -92,8 +135,10 @@
 
         {% block sw_settings_tax_rule_modal_form_footer_button_create %}
         <mt-button
+            class="sw-settings-tax-rule-modal__save"
             variant="primary"
             size="small"
+            :disabled="isCheckingSiblings"
             @click="onConfirm"
         >
             {{ $t('global.default.save') }}

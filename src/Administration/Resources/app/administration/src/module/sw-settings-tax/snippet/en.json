@@ -94,7 +94,12 @@
       "originYours": "Yours",
       "actionResetToShopware": "Reset to Shopware rate",
       "actionKeepMine": "Keep my rate",
-      "messageSaveError": "The tax rate could not be saved."
+      "messageSaveError": "The tax rate could not be saved.",
+      "schedulingGuardTitle": "This rule would stop applying",
+      "schedulingGuardText": "This country has no other rule in this tax group. Until {date}, it would be taxed with the flat rate of the tax group.",
+      "schedulingGuardAddRule": "Add a new rule from this date",
+      "schedulingGuardSaveAnyway": "Save anyway",
+      "messageSiblingCheckError": "The existing rules could not be checked, so nothing was saved."
     },
     "taxProviderDetail": {
       "textHeadline": "Tax provider",

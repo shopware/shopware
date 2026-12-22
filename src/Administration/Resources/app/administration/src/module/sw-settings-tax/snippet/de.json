@@ -94,7 +94,12 @@
       "originYours": "Eigener Satz",
       "actionResetToShopware": "Auf Shopware-Satz zurücksetzen",
       "actionKeepMine": "Meinen Satz behalten",
-      "messageSaveError": "Der Steuersatz konnte nicht gespeichert werden."
+      "messageSaveError": "Der Steuersatz konnte nicht gespeichert werden.",
+      "schedulingGuardTitle": "Diese Regel würde nicht mehr gelten",
+      "schedulingGuardText": "Für dieses Land gibt es in dieser Steuergruppe keine weitere Regel. Bis zum {date} würde es mit dem pauschalen Steuersatz der Steuergruppe besteuert.",
+      "schedulingGuardAddRule": "Neue Regel ab diesem Datum anlegen",
+      "schedulingGuardSaveAnyway": "Trotzdem speichern",
+      "messageSiblingCheckError": "Die bestehenden Regeln konnten nicht geprüft werden, daher wurde nichts gespeichert."
     },
     "taxProviderDetail": {
       "textHeadline": "Steueranbieter",

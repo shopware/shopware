@@ -91,10 +91,15 @@ keys
   sw-settings-tax.taxRuleCard.labelToZipCode
   sw-settings-tax.taxRuleCard.labelZipCode
   sw-settings-tax.taxRuleCard.messageSaveError
+  sw-settings-tax.taxRuleCard.messageSiblingCheckError
   sw-settings-tax.taxRuleCard.originModified  {shippedTaxRate}
   sw-settings-tax.taxRuleCard.originShopware
   sw-settings-tax.taxRuleCard.originYours
   sw-settings-tax.taxRuleCard.placeholderStates
+  sw-settings-tax.taxRuleCard.schedulingGuardAddRule
+  sw-settings-tax.taxRuleCard.schedulingGuardSaveAnyway
+  sw-settings-tax.taxRuleCard.schedulingGuardText  {date}
+  sw-settings-tax.taxRuleCard.schedulingGuardTitle
   sw-settings-tax.taxRuleCard.searchBarPlaceholder
   sw-settings-tax.taxRuleCard.textDeleteConfirm  {name}
   sw-settings-tax.taxRuleCard.tooltipCountries

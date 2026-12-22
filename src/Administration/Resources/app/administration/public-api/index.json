@@ -15631,6 +15631,7 @@
                 "sw_settings_tax_rule_modal_form_footer_button_create",
                 "sw_settings_tax_rule_modal_form_footer_cancel",
                 "sw_settings_tax_rule_modal_form_second_row",
+                "sw_settings_tax_rule_modal_scheduling_guard",
                 "sw_settings_tax_rule_modal_tax_active_from",
                 "sw_settings_tax_rule_modal_tax_rate",
                 "sw_settings_tax_rule_modal_type_select"
@@ -45572,6 +45573,9 @@
         "sw-settings-tax.taxRuleCard.messageSaveError": [
             "sw-settings-tax"
         ],
+        "sw-settings-tax.taxRuleCard.messageSiblingCheckError": [
+            "sw-settings-tax"
+        ],
         "sw-settings-tax.taxRuleCard.originModified": [
             "sw-settings-tax"
         ],
@@ -45582,6 +45586,18 @@
             "sw-settings-tax"
         ],
         "sw-settings-tax.taxRuleCard.placeholderStates": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.schedulingGuardAddRule": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.schedulingGuardSaveAnyway": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.schedulingGuardText": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.schedulingGuardTitle": [
             "sw-settings-tax"
         ],
         "sw-settings-tax.taxRuleCard.searchBarPlaceholder": [

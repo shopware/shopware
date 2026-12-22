@@ -46,6 +46,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Preset\Specification\ContentSys
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\CopilotSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\SlotSpecification;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\StoredSchemaResolver;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
 use Shopware\Core\Framework\ContentSystem\Mapping\MappingCandidate;
@@ -140,6 +141,46 @@ class InfoControllerTest extends TestCase
         static::assertSame('content-text', $data['types'][0]['illustration']);
         static::assertSame('Alert', $data['types'][0]['label']);
         static::assertSame('plugin.alert.label', $data['types'][0]['labelSnippet']);
+
+        $this->assertMatchesResponseSchema('content-system-element-types', $content);
+    }
+
+    #[TestDox('includes the preview property of each element type and the title and snippets of each slot')]
+    public function testContentSystemElementTypesIncludesPreviewPropertyAndSlotFields(): void
+    {
+        $this->shopIdProvider->expects($this->never())->method('getShopId');
+
+        $spec = new ContentSystemElementTypeSpecification(
+            name: 'Sw:Alert',
+            label: 'Alert',
+            description: 'Alert component',
+            icon: null,
+            category: null,
+            copilot: new CopilotSpecification('Alert summary', []),
+            properties: [],
+            slots: [
+                new SlotSpecification('content', null, [], 'Alert content', 'Content', 'plugin.alert.slot.title', 'plugin.alert.slot.description'),
+                new SlotSpecification('footer', 1, [], ''),
+            ],
+            source: 'core',
+            previewProperty: 'text',
+        );
+
+        $registry = static::createStub(AbstractContentSystemElementTypeRegistry::class);
+        $registry->method('all')->willReturn(['Sw:Alert' => $spec]);
+
+        $response = $this->createController(elementTypeRegistry: $registry)->getContentSystemElementTypes();
+
+        $content = $response->getContent();
+        static::assertIsString($content);
+        $data = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame('text', $data['types'][0]['previewProperty']);
+        static::assertSame('Content', $data['types'][0]['slots'][0]['title']);
+        static::assertSame('plugin.alert.slot.title', $data['types'][0]['slots'][0]['titleSnippet']);
+        static::assertSame('plugin.alert.slot.description', $data['types'][0]['slots'][0]['descriptionSnippet']);
+        static::assertArrayNotHasKey('title', $data['types'][0]['slots'][1]);
+        static::assertArrayNotHasKey('titleSnippet', $data['types'][0]['slots'][1]);
+        static::assertArrayNotHasKey('descriptionSnippet', $data['types'][0]['slots'][1]);
 
         $this->assertMatchesResponseSchema('content-system-element-types', $content);
     }

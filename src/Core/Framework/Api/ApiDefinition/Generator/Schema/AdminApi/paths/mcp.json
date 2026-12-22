@@ -199,7 +199,7 @@
                                     "type": "array",
                                     "items": {
                                         "type": "object",
-                                        "required": ["name"],
+                                        "required": ["name", "deprecated"],
                                         "properties": {
                                             "name": {
                                                 "type": "string",
@@ -215,6 +215,14 @@
                                                 "type": "array",
                                                 "items": {"type": "string"},
                                                 "description": "Tool names that are automatically included when this tool is selected."
+                                            },
+                                            "deprecated": {
+                                                "type": "boolean",
+                                                "description": "Whether the tool is deprecated."
+                                            },
+                                            "replacedBy": {
+                                                "type": ["string", "null"],
+                                                "description": "Name of the tool that replaces a deprecated tool."
                                             },
                                             "requiredPrivileges": {
                                                 "oneOf": [
@@ -283,11 +291,13 @@
                                             "type": "array",
                                             "items": {
                                                 "type": "object",
-                                                "required": ["name"],
+                                                "required": ["name", "deprecated"],
                                                 "properties": {
                                                     "name": {"type": "string", "example": "shopware-entity-search"},
                                                     "description": {"type": ["string", "null"]},
                                                     "dependencies": {"type": "array", "items": {"type": "string"}},
+                                                    "deprecated": {"type": "boolean", "description": "Whether the tool is deprecated."},
+                                                    "replacedBy": {"type": ["string", "null"], "description": "Name of the tool that replaces a deprecated tool."},
                                                     "requiredPrivileges": {
                                                         "oneOf": [
                                                             {

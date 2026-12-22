@@ -542,12 +542,17 @@ export default {
             });
         },
 
-        /** @private */
+        /**
+         * `v-tooltip` sets its message as HTML, so the replacement is escaped: it is a tool title, such as the label
+         * of an app tool, or the raw `replacedBy` value.
+         *
+         * @private
+         */
         deprecationTooltip(tool) {
             const replacement = this.replacementLabel(tool);
             if (!replacement) return this.$t('sw-integration.mcp.deprecatedTooltip');
 
-            return this.$t('sw-integration.mcp.deprecatedReplacedByTooltip', { tool: replacement });
+            return this.$t('sw-integration.mcp.deprecatedReplacedByTooltip', { tool: escape(replacement) });
         },
 
         itemKey(type, item) {

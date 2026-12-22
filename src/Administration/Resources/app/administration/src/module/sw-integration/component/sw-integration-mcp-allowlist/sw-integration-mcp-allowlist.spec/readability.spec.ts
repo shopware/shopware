@@ -234,6 +234,38 @@ describe('sw-integration-mcp-allowlist readability', () => {
         ]);
     });
 
+    /**
+     * @behavior
+     * `v-tooltip` sets its message as HTML, and the title of a replacement can be an app tool label.
+     */
+    it('escapes the title of the replacement in the deprecation tooltip', async () => {
+        const wrapper = await createWrapper({
+            tools: [
+                {
+                    name: 'swag-old-export',
+                    title: 'Old Export',
+                    group: 'state',
+                    dependencies: [],
+                    deprecated: true,
+                    replacedBy: 'swag-new-export',
+                },
+                {
+                    name: 'swag-new-export',
+                    title: '<img src=x onerror=alert(1)>',
+                    group: 'state',
+                    dependencies: [],
+                    deprecated: false,
+                    replacedBy: null,
+                },
+            ],
+        });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__deprecated-badge').attributes('data-tooltip')).toBe(
+            'sw-integration.mcp.deprecatedReplacedByTooltip {"tool":"&lt;img src=x onerror=alert(1)&gt;"}',
+        );
+    });
+
     /** @behavior */
     it('expands and collapses a group with a toggle button that holds only the group label', async () => {
         const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete, mediaUpload] });

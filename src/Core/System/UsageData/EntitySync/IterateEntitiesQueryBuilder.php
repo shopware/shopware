@@ -199,7 +199,7 @@ class IterateEntitiesQueryBuilder
             return $queryBuilder;
         }
 
-        // one list of all test rows: for NOT EXISTS, MySQL would look up the order of every row it reads or skips
+        // one list of all test rows: for NOT EXISTS, MySQL may look up the order of every row it reads or skips
         $testRows = $this->createQueryBuilder();
 
         $previousAlias = '';

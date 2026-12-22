@@ -55,9 +55,11 @@ Filters and associations always apply.
 
 * replaces the ids of the criteria with `[$id]`, or creates a new criteria with that id,
 * removes the limit and the offset, and sets the total count mode to `TOTAL_COUNT_MODE_NONE`,
-* calls `search()`, which reads the entity directly, without an id search first.
+* calls `search()`.
 
-A limit or an offset would send `get()` through the entity searcher and add an id query.
+`search()` reads the entity directly when the criteria has no term, sortings, queries, group fields or filters on to-many associations.
+Otherwise an id search still runs first.
+A limit or an offset would also send `get()` through the entity searcher and add an id query.
 The argument order matches `get()` in the Administration.
 It is the most common of these reads, with about 140 call sites in core.
 
@@ -108,11 +110,15 @@ first(criteria: Criteria, contextOrOptions?: apiContext | RepositoryCacheOptions
 ```
 
 Each copies the criteria with `Criteria.fromCriteria()` and sets the limit to 1 and the total count mode to 0.
+The Administration `Criteria` is page-based, and the server computes the offset as `limit * (page - 1)`.
+So the helpers also set the page to `limit * (page - 1) + 1`, or to 1 without a limit.
+The copy then starts at the same offset as the caller's criteria, as in PHP.
 `exists()` and `firstId()` call `searchIds()`, and `first()` calls `search()`.
 
-`get()` copies its criteria with `Criteria.fromCriteria()` and sets the total count mode to 0 on the copy.
-It returns one entity and never reads the total.
+`get()` copies its criteria with `Criteria.fromCriteria()` before it sets the ids.
 Today it changes the ids of the caller's criteria, and after this change it leaves the caller's criteria as it is.
+Its server read does not change.
+When the request has ids, the server ignores the limit, the page and the total count mode, so `get()` already runs no count and no limited id search.
 
 ## Consequences
 
@@ -125,13 +131,14 @@ Today it changes the ids of the caller's criteria, and after this change it leav
 
 * `EntityRepository` and `SalesChannelRepository` are marked `@final`, so the new methods do not break subclasses.
   Decorating them is already not supported.
-* `StaticEntityRepository` extends `EntityRepository`, so tests can stub the new methods with the existing search queue.
+* `StaticEntityRepository` extends `EntityRepository`, and `StaticSalesChannelRepository` extends `SalesChannelRepository`.
+  Tests can stub the new methods with the existing search queue.
 * Subscribers to criteria and search events also see the helper reads.
   `exists()` and `firstId()` show up as `searchIds` reads with a limit of 1.
 * Administration plugins that mock `Repository` in Jest only need the new methods when the code under test calls them.
 
 ### Administration
 
-* Every `get()` that finds its entity runs one query fewer on the server.
+* `get()` no longer changes the caller's criteria.
 * `exists()`, `firstId()` and `first()` make the cheap read the short one.
   The JS `Criteria` default for `search()` and `searchIds()` does not change.

@@ -96,9 +96,9 @@ What a test order changes, all keyed on `order.isTest`:
 * **Admin.** A badge in the order list, shown by default, with a filter to hide them.
   A badge, a banner and a "TEST ORDER" stamp in the detail, and sales channels get a "Start test session" button.
   The dashboard statistics, the customer card's order count and the statistics of Agentic Commerce sales channels leave test orders out.
-* **Analytics and GMV.** Usage data collection, the order telemetry metrics and the storefront's Google Analytics purchase tracking skip test orders.
+* **Analytics and GMV.** Usage data collection, the order telemetry metrics, the storefront's Google Analytics purchase tracking and Commercial's licensing turnover report, the GMV collection, skip test orders.
   Usage data also skips records of other entities whose own `isTest` is true.
-  Commercial's licensing turnover report and the GMV collection count them like any other order, because a test order can be paid for real.
+  The GMV collectors filter on the column instead of the SaaS custom field they check today.
 
 Deferred to later iterations: a sales channel setting that marks every order in the channel as a test order and lets a test session pass maintenance mode, and a cleanup action that deletes all test orders before go-live.
 With that setting on, the create order screen's "Test order" toggle is on and locked.
@@ -114,7 +114,7 @@ With that setting on, the create order screen's "Test order" toggle is on and lo
   The promotion recount subtracts the redemptions of test orders, which a new index on the column finds; with 300,000 orders it takes about as long as before.
 * A new column with an index and a migration, a new ACL permission, an Admin API route that issues the token, storefront routes to start and end a test session, a Store API header, a config parameter for the token lifetime, and a session attribute in the storefront.
 * Commercial follows in companion PRs.
-  The B2B budget subscriber skips flagged orders.
+  The GMV collectors and the B2B budget subscriber skip flagged orders.
   Subscriptions inherit the flag through the stored converted order, so renewals are test orders too; the subscription gets a badge and a filter in the list, and a badge, a banner and a "TEST SUBSCRIPTION" stamp in the detail.
   Pending orders and quotes store the flag when they are requested, and the context restored to place them adds the state, like order assembly does.
 * The epic's acceptance criteria change in one point: test orders consume normal order numbers, only document numbers stay out of the productive ranges.

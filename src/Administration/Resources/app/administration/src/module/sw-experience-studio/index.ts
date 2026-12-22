@@ -18,6 +18,18 @@ Shopware.Component.register('sw-experience-studio-detail', () => import('./page/
 Shopware.Component.register('sw-experience-studio-preview-tab', () => import('./page/sw-experience-studio-preview-tab'));
 
 /**
+ * The editor of one item outside of a workspace. It shares the editing logic of the canvas editor.
+ *
+ * @private
+ * @sw-package discovery
+ */
+Shopware.Component.extend(
+    'sw-experience-studio-single-editor',
+    'sw-experience-studio-detail',
+    () => import('./page/sw-experience-studio-single-editor'),
+);
+
+/**
  * @private
  * @sw-package discovery
  */
@@ -72,7 +84,43 @@ Shopware.Component.register('sw-experience-studio-canvas', () => import('./compo
  * @private
  * @sw-package discovery
  */
+Shopware.Component.register(
+    'sw-experience-studio-single-frame',
+    () => import('./component/sw-experience-studio-single-frame'),
+);
+
+/**
+ * @private
+ * @sw-package discovery
+ */
+Shopware.Component.register(
+    'sw-experience-studio-frame-toolbar',
+    () => import('./component/sw-experience-studio-frame-toolbar'),
+);
+
+/**
+ * @private
+ * @sw-package discovery
+ */
 Shopware.Component.register('sw-experience-studio-frame-menu', () => import('./component/sw-experience-studio-frame-menu'));
+
+/**
+ * @private
+ * @sw-package discovery
+ */
+Shopware.Component.register(
+    'sw-experience-studio-settings-panel',
+    () => import('./component/sw-experience-studio-settings-panel'),
+);
+
+/**
+ * @private
+ * @sw-package discovery
+ */
+Shopware.Component.register(
+    'sw-experience-studio-panel-resizer',
+    () => import('./component/sw-experience-studio-panel-resizer'),
+);
 
 /**
  * @private
@@ -463,9 +511,10 @@ Shopware.Module.register('sw-experience-studio', {
                 noNav: true,
             },
         },
+        // Without an ID, the single editor opens the item that the user last had open there.
         detail: {
-            component: 'sw-experience-studio-detail',
-            path: 'detail/:id',
+            component: 'sw-experience-studio-single-editor',
+            path: 'detail/:id?',
             meta: {
                 parentPath: 'sw.experience.studio.index',
                 privilege: 'experience_studio.viewer',

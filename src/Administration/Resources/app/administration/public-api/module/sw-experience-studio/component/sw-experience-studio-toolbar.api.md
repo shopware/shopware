@@ -17,6 +17,7 @@ props
   isLoading?: boolean  default=false  [private]
   isSavingAll?: boolean  default=false  [private]
   previewSalesChannelId?: string  default=null  [private]
+  saveLabel?: string  default=''  [private]
 
 emits
   discard-layout(...args: any[])  [private]
@@ -24,6 +25,7 @@ emits
   save(...args: any[])  [private]
 
 slots
+  center  {}  block=sw_experience_studio_toolbar_center  [private]
   workspace-switcher  {}  block=sw_experience_studio_toolbar_left  [private]
 
 data
@@ -42,8 +44,9 @@ methods
 
 blocks
   sw_experience_studio_toolbar  [private]
+    sw_experience_studio_toolbar_center  [after v-if] [private]
     sw_experience_studio_toolbar_left  [private]
-    sw_experience_studio_toolbar_right  [private]
+    sw_experience_studio_toolbar_right  [after v-if] [private]
       sw_experience_studio_toolbar_sales_channel_select  [private]
 
 refs

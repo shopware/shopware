@@ -23,6 +23,10 @@ const workspaceRoute = {
 function createEditor(dirty: boolean) {
     const editor = reactive({
         isLeaveConfirmed: false,
+        editorRouteNames: [
+            'sw.experience.studio.editor',
+            'sw.experience.studio.workspace',
+        ],
         isWorkspaceTransitioning: false,
         isSavingAll: false,
         pendingWorkspaceAction: null as unknown,

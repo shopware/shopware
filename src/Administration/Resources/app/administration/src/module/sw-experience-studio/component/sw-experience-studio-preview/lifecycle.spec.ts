@@ -163,6 +163,22 @@ describe('Experience Studio preview request lifecycle', () => {
         expect(assignLoadingFrame).not.toHaveBeenCalled();
     });
 
+    /** @characterization */
+    it('shows that it loads, and not that a product is missing, while the parent still looks for the product', async () => {
+        const loader = '.sw-experience-studio-preview__loader';
+        const missingProduct = 'sw-experience-studio.detail.preview.missingEntityContext';
+        wrapper = await createWrapper();
+        await wrapper.setProps({ entityId: null, isEntityPending: true });
+
+        expect(wrapper.find(loader).exists()).toBe(true);
+        expect(wrapper.html()).not.toContain(missingProduct);
+
+        await wrapper.setProps({ isEntityPending: false });
+
+        expect(wrapper.find(loader).exists()).toBe(false);
+        expect(wrapper.html()).toContain(missingProduct);
+    });
+
     it('shows an error instead of the preview when the first request fails', async () => {
         request.mockRejectedValue(new Error('HTTP 400'));
         wrapper = await createWrapper();

@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { defineComponent, h, type PropType } from 'vue';
 import metaInfoPlugin from 'src/app/plugin/meta-info.plugin';
 import type CriteriaType from 'src/core/data/criteria.data';
+import type RepositoryFactory from 'src/core/data/repository-factory.data';
 import type { PreviewTabSelection } from '../../../util/preview-tab-link.util';
 
 type FakeLanguage = { id: string; name: string; active: boolean };
@@ -200,7 +201,11 @@ const selectStub = defineComponent({
 });
 
 /** @private */
-export async function createWrapper(selection: PreviewTabSelection = {}, layoutId = 'summer-sale') {
+export async function createWrapper(
+    selection: PreviewTabSelection = {},
+    layoutId = 'summer-sale',
+    shop: Pick<RepositoryFactory, 'create'> = repositoryFactory as never,
+) {
     // The plugin refuses a second installation, but every mounted app installs it again.
     (metaInfoPlugin as unknown as { pluginInstalled: boolean }).pluginInstalled = false;
     const wrapper = mount(await wrapTestComponent('sw-experience-studio-preview-tab', { sync: true }), {
@@ -208,7 +213,7 @@ export async function createWrapper(selection: PreviewTabSelection = {}, layoutI
         global: {
             plugins: [metaInfoPlugin],
             provide: {
-                repositoryFactory,
+                repositoryFactory: shop,
                 contentSystemLayoutWriteService: { write: jest.fn(), liveRevisionIds: jest.fn().mockResolvedValue({}) },
             },
             mocks: {

@@ -17,6 +17,7 @@ props
   iconSize?: string | null  default=null  [private]
   label: string  [private]
   pressed?: boolean | null  default=null  [private]
+  tooltipPosition?: TooltipPosition  default='top'  [private]
 
 emits
   click(...args: any[])  [private]

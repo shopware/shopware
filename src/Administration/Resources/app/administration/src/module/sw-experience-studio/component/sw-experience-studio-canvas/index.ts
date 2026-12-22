@@ -61,6 +61,11 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: 800,
         },
+        settingsClosable: {
+            type: Boolean,
+            required: false,
+            default: true,
+        },
         isResizingSettings: {
             type: Boolean,
             required: false,

@@ -47,6 +47,7 @@ computed
 
 methods
   applySalesChannel(salesChannelId: string | null, context: PreviewLanguageContext | null): void  [private]
+  findStartEntityId(): Promise<string | null>  [private]
   loadLayout(): Promise<ContentLayoutEntity | null>  [private]
   loadPreview(): Promise<void>  [private]
   onEntityChange(entityId: string | null): void  [private]

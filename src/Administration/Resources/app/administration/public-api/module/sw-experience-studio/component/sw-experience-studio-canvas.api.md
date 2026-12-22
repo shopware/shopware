@@ -17,6 +17,7 @@ props
   isResizingSettings?: boolean  default=false  [private]
   isResizingSidebar?: boolean  default=false  [private]
   layoutName?: string  default=''  [private]
+  settingsClosable?: boolean  default=true  [private]
   settingsMaxWidth?: number  default=800  [private]
   settingsTitle?: string  default=''  [private]
   settingsWidth?: number  default=320  [private]

@@ -12,6 +12,9 @@ async function createWrapper(canvasHeight: number, viewport: Viewport = 'desktop
                 'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
                     sync: true,
                 }),
+                'sw-experience-studio-frame-toolbar': await wrapTestComponent('sw-experience-studio-frame-toolbar', {
+                    sync: true,
+                }),
             },
         },
         props: {

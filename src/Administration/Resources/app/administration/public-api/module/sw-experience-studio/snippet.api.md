@@ -59,6 +59,7 @@ keys
   sw-experience-studio.detail.canvas.previewLabel  {name, number, viewport}
   sw-experience-studio.detail.canvas.resetZoom
   sw-experience-studio.detail.canvas.resizeEast
+  sw-experience-studio.detail.canvas.resizeSettings
   sw-experience-studio.detail.canvas.resizeSidebar
   sw-experience-studio.detail.canvas.resizeSouth
   sw-experience-studio.detail.canvas.resizeWest
@@ -803,9 +804,19 @@ keys
   sw-experience-studio.previewTab.noSalesChannel
   sw-experience-studio.previewTab.noSalesChannelDescription
   sw-experience-studio.previewTab.toolbarLabel
-  sw-experience-studio.shell.editor
   sw-experience-studio.shell.overview
+  sw-experience-studio.shell.singleEditor
   sw-experience-studio.shell.toolbarLabel
+  sw-experience-studio.shell.workspaces
+  sw-experience-studio.singleEditor.backToOverview
+  sw-experience-studio.singleEditor.emptyDescription
+  sw-experience-studio.singleEditor.emptyTitle
+  sw-experience-studio.singleEditor.leaveDescription
+  sw-experience-studio.singleEditor.loadErrorDescription
+  sw-experience-studio.singleEditor.loadErrorTitle
+  sw-experience-studio.singleEditor.missingDescription
+  sw-experience-studio.singleEditor.missingTitle
+  sw-experience-studio.singleEditor.saved  {name}
   sw-experience-studio.styles.align-self.description
   sw-experience-studio.styles.align-self.label
   sw-experience-studio.styles.align-self.options.auto.label

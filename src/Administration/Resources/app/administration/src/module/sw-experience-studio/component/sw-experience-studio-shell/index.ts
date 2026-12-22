@@ -3,7 +3,7 @@ import template from './sw-experience-studio-shell.html.twig';
 import './sw-experience-studio-shell.scss';
 import { getExperienceStudioShellStore } from '../../store/experience-studio-shell.store';
 
-type ShellArea = 'overview' | 'editor';
+type ShellArea = 'overview' | 'single' | 'editor';
 
 interface ShellToolbarItem {
     area: ShellArea;
@@ -13,8 +13,8 @@ interface ShellToolbarItem {
 }
 
 /**
- * The frame of the Experience Studio: the main toolbar on the left that changes between the Overview and the editor,
- * and the content of the current area next to it.
+ * The frame of the Experience Studio: the main toolbar on the left that changes between the Overview, the single
+ * editor and the canvas of the workspaces, and the content of the current area next to it.
  *
  * @private
  * @sw-package discovery
@@ -27,7 +27,11 @@ export default Shopware.Component.wrapComponentConfig({
             type: String as PropType<ShellArea>,
             required: true,
             validator(value: string): boolean {
-                return ['overview', 'editor'].includes(value);
+                return [
+                    'overview',
+                    'single',
+                    'editor',
+                ].includes(value);
             },
         },
     },
@@ -45,9 +49,16 @@ export default Shopware.Component.wrapComponentConfig({
                     },
                 },
                 {
+                    // Without an item, the single editor opens the item that the user last had open there.
+                    area: 'single',
+                    icon: 'regular-layer-group',
+                    label: this.$t('sw-experience-studio.shell.singleEditor'),
+                    to: { name: 'sw.experience.studio.detail' },
+                },
+                {
                     area: 'editor',
-                    icon: 'regular-folder',
-                    label: this.$t('sw-experience-studio.shell.editor'),
+                    icon: 'regular-tools',
+                    label: this.$t('sw-experience-studio.shell.workspaces'),
                     to: { name: 'sw.experience.studio.editor' },
                 },
             ];

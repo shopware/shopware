@@ -1,0 +1,94 @@
+.sw-experience-studio-single-frame {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--color-background-secondary-default);
+
+    &.is--resizing {
+        cursor: col-resize;
+        user-select: none;
+    }
+
+    &__sidebar,
+    &__settings {
+        flex-grow: 0;
+        flex-shrink: 0;
+        min-width: 0;
+        background: var(--color-elevation-surface-default);
+    }
+
+    &__sidebar {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+        border-right: 1px solid var(--color-border-primary-default);
+    }
+
+    // The settings panel lays itself out, see `sw-experience-studio-settings-panel`.
+    &__settings {
+        border-left: 1px solid var(--color-border-primary-default);
+    }
+
+    &__panel-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    &__panel-content > * {
+        height: 100%;
+    }
+
+    // The gap between the panels and the preview is the padding of the stage.
+    &__stage {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--scale-size-16);
+        min-width: 0;
+        min-height: 0;
+        padding: var(--scale-size-24);
+        overflow: auto;
+    }
+
+    // Usually in the toolbar of the editor page, see the prop `toolbarTarget`.
+    &__frame-toolbar {
+        display: flex;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    // A device that is wider than the stage keeps its width, and the stage scrolls.
+    // A new viewport animates the width as on the canvas. Only the viewport sets the width, so no drag lags behind.
+    &__preview {
+        display: flex;
+        flex: 1 1 0;
+        min-height: 0;
+        margin-inline: auto;
+        overflow: hidden;
+        border-radius: var(--border-radius-m);
+        background: var(--color-elevation-surface-default);
+        box-shadow: 0 4px 18px 0 var(--color-elevation-shadow-default);
+        transition: width 300ms ease;
+    }
+
+    // A sibling of the sidebar, which clips its overflow; centred on the sidebar edge by its inline position.
+    &__sidebar-resizer {
+        z-index: 3;
+        top: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        &__preview {
+            transition: none;
+        }
+    }
+}

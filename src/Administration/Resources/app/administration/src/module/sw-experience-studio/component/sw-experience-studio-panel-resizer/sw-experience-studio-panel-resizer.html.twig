@@ -1,0 +1,15 @@
+{% block sw_experience_studio_panel_resizer %}
+<!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
+<div
+    class="sw-experience-studio-panel-resizer"
+    role="separator"
+    aria-orientation="vertical"
+    :aria-label="label"
+    :aria-valuenow="width"
+    :aria-valuemin="minWidth"
+    :aria-valuemax="maxWidth"
+    tabindex="0"
+    @pointerdown="$emit('resize-start', $event)"
+    @keydown="$emit('resize-keydown', $event)"
+></div>
+{% endblock %}

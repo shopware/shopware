@@ -1,0 +1,14 @@
+// The parent sets the edge that the handle sits on: its top, its left or right, and its layer.
+.sw-experience-studio-panel-resizer {
+    position: absolute;
+    bottom: 0;
+    width: 8px;
+    cursor: col-resize;
+
+    // No focus ring on purpose: the handle is a pointer control, its arrow keys are a convenience.
+    &:hover,
+    &:focus-visible {
+        background: var(--color-shopware-brand-50);
+        outline: 0;
+    }
+}

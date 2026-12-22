@@ -7,7 +7,7 @@ import '../../../store/experience-studio-workspace.store';
 const methods = (detailComponent as unknown as { methods: Record<string, (...args: unknown[]) => unknown> }).methods;
 
 const SIDEBAR_RESIZER = '.sw-experience-studio-canvas__sidebar-resizer';
-const SETTINGS_RESIZER = '.sw-experience-studio-canvas__settings-resizer';
+const SETTINGS_RESIZER = '.sw-experience-studio-settings-panel__resizer';
 
 function mockPointerCapture(element: Element): { release: jest.Mock } {
     let capturedPointerId: number | null = null;
@@ -67,6 +67,15 @@ describe('Experience Studio sidebar resizing', () => {
                     mocks: { $route: { name: 'sw.experience.studio.detail', params: { id: 'layout-1' } } },
                     stubs: {
                         'sw-page': { template: '<div><slot name="content" /></div>' },
+                        'sw-experience-studio-settings-panel': await wrapTestComponent(
+                            'sw-experience-studio-settings-panel',
+                            {
+                                sync: true,
+                            },
+                        ),
+                        'sw-experience-studio-panel-resizer': await wrapTestComponent('sw-experience-studio-panel-resizer', {
+                            sync: true,
+                        }),
                         'sw-experience-studio-canvas': canvasComponent,
                         'sw-experience-studio-toolbar': true,
                         'sw-experience-studio-sidebar-tree': true,

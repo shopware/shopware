@@ -31,4 +31,24 @@ describe('module/sw-experience-studio/component/sw-experience-studio-toolbar', (
         expect(selectors[0].props('entity')).toBe('sales_channel');
         wrapper.unmount();
     });
+
+    /** @characterization */
+    it('shows a centre only when the page fills it, and no empty space for a missing workspace switcher', async () => {
+        const component = await wrapTestComponent('sw-experience-studio-toolbar', { sync: true });
+        const stubs = { 'sw-entity-single-select': true };
+        const withCenter = shallowMount(component, {
+            slots: { center: '<span class="test-tools">Tools</span>' },
+            global: { stubs },
+        });
+        const withoutCenter = shallowMount(component, { global: { stubs } });
+
+        expect(withCenter.get('.sw-experience-studio-toolbar__center .test-tools').text()).toBe('Tools');
+        expect(withCenter.classes()).toContain('has--center');
+        expect(withCenter.find('.sw-experience-studio-toolbar__left').exists()).toBe(false);
+        expect(withoutCenter.find('.sw-experience-studio-toolbar__center').exists()).toBe(false);
+        expect(withoutCenter.classes()).not.toContain('has--center');
+
+        withCenter.unmount();
+        withoutCenter.unmount();
+    });
 });

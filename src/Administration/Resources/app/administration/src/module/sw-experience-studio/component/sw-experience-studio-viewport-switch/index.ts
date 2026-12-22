@@ -3,6 +3,7 @@ import {
     VIEWPORT_ICONS,
     VIEWPORT_LABELS,
     VIEWPORT_PRESETS,
+    type TooltipPosition,
     type Viewport,
     type ViewportPreset,
 } from '../sw-experience-studio-canvas/canvas.config';
@@ -28,6 +29,12 @@ export default Shopware.Component.wrapComponentConfig({
             type: Boolean,
             required: false,
             default: false,
+        },
+        /** The side on which the tooltips open. Tools at the upper edge of the window have no room above them. */
+        tooltipPosition: {
+            type: String as PropType<TooltipPosition>,
+            required: false,
+            default: 'top',
         },
     },
 

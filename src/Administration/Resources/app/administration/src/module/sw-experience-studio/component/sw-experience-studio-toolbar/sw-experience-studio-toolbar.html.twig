@@ -1,8 +1,23 @@
 {% block sw_experience_studio_toolbar %}
-<div class="sw-experience-studio-toolbar">
+<div
+    class="sw-experience-studio-toolbar"
+    :class="{ 'has--center': !!$slots.center }"
+>
     {% block sw_experience_studio_toolbar_left %}
-    <div class="sw-experience-studio-toolbar__left">
+    <div
+        v-if="$slots['workspace-switcher']"
+        class="sw-experience-studio-toolbar__left"
+    >
         <slot name="workspace-switcher"></slot>
+    </div>
+    {% endblock %}
+
+    {% block sw_experience_studio_toolbar_center %}
+    <div
+        v-if="$slots.center"
+        class="sw-experience-studio-toolbar__center"
+    >
+        <slot name="center"></slot>
     </div>
     {% endblock %}
 
@@ -95,7 +110,7 @@
                             :is-loading="isSavingAll || isLoading"
                             @click="onSave"
                         >
-                            {{ $t('sw-experience-studio.workspace.saveAll') }}
+                            {{ saveLabel || $t('sw-experience-studio.workspace.saveAll') }}
                         </mt-button>
                     </div>
                 </div>

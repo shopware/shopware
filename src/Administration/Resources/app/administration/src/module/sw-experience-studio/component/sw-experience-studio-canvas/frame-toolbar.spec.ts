@@ -28,6 +28,9 @@ async function createWrapper(props: { frames?: typeof frames } = {}) {
         },
         global: {
             stubs: {
+                'sw-experience-studio-frame-toolbar': await wrapTestComponent('sw-experience-studio-frame-toolbar', {
+                    sync: true,
+                }),
                 'sw-experience-studio-frame-menu': await wrapTestComponent('sw-experience-studio-frame-menu', {
                     sync: true,
                 }),

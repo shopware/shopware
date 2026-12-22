@@ -1102,7 +1102,8 @@
         "resizeEast": "Resize preview frame from the right",
         "resizeSouth": "Resize preview frame from the bottom",
         "resizeWest": "Resize preview frame from the left",
-        "resizeSidebar": "Resize sidebar"
+        "resizeSidebar": "Resize sidebar",
+        "resizeSettings": "Resize settings"
       },
       "assignmentModal": {
         "title": "Layout assignments",
@@ -1383,7 +1384,19 @@
     "shell": {
       "toolbarLabel": "Experience Studio",
       "overview": "Overview",
-      "editor": "Editor"
+      "singleEditor": "Editor",
+      "workspaces": "Workspaces"
+    },
+    "singleEditor": {
+      "emptyTitle": "No layout open",
+      "emptyDescription": "Open a layout to edit it on its own.",
+      "missingTitle": "This layout no longer exists",
+      "missingDescription": "Another user may have deleted it. Go back to the overview to open a different layout.",
+      "backToOverview": "Back to overview",
+      "loadErrorTitle": "The layout could not be loaded",
+      "loadErrorDescription": "Try again, or go back to the overview to open a different layout.",
+      "leaveDescription": "This layout has unsaved changes. Save or discard them before you continue.",
+      "saved": "Saved “{name}”."
     },
     "overview": {
       "emptyValue": {

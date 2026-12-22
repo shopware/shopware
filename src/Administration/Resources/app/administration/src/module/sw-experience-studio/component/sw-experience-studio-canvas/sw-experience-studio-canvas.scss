@@ -225,22 +225,6 @@
         font-size: var(--font-size-xs);
     }
 
-    &__frame-history,
-    &__viewport-controls {
-        display: flex;
-        align-items: center;
-        gap: var(--scale-size-4);
-        padding-right: var(--scale-size-8);
-        border-right: 1px solid var(--color-border-primary-default);
-    }
-
-    &__frame-actions {
-        display: flex;
-        align-items: center;
-        gap: var(--scale-size-4);
-        min-width: 0;
-    }
-
     &__preview {
         display: flex;
         flex: 1 1 auto;
@@ -315,33 +299,8 @@
         max-width: min(800px, 100%);
     }
 
-    &__panel--settings.is--resizing,
     &__sidebar.is--resizing {
         user-select: none;
-    }
-
-    &__panel-header {
-        z-index: 1;
-        display: flex;
-        flex: 0 0 48px;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 0 12px 0 16px;
-        border-bottom: 1px solid var(--color-border-primary-default);
-        background: var(--color-elevation-surface-default);
-
-        h2 {
-            flex: 1;
-            min-width: 0;
-            margin: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            color: var(--color-text-primary-default);
-            font-size: var(--font-size-s);
-            font-weight: var(--font-weight-semibold);
-        }
     }
 
     &__panel-content {
@@ -352,27 +311,6 @@
 
     &__panel-content > * {
         height: 100%;
-    }
-
-    &__settings-resizer,
-    &__sidebar-resizer {
-        position: absolute;
-        z-index: 2;
-        bottom: 0;
-        width: 8px;
-        cursor: col-resize;
-
-        // No focus ring on purpose: the handles are pointer controls, their arrow keys are a convenience.
-        &:hover,
-        &:focus-visible {
-            background: var(--color-shopware-brand-50);
-            outline: 0;
-        }
-    }
-
-    &__settings-resizer {
-        top: 48px;
-        left: -4px;
     }
 
     // A sibling of the sidebar, which clips its overflow; centred on the sidebar edge by its inline position.

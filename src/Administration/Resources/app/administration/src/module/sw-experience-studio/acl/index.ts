@@ -14,6 +14,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'property_group_option:read',
                 'sales_channel:read',
                 'product:read',
+                // The preview starts with a product of its sales channel.
+                'product_visibility:read',
                 'category:read',
                 'landing_page:read',
                 'product_content_layout:read',

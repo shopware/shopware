@@ -271,6 +271,18 @@ describe('Experience Studio settings panel resizing', () => {
                         mocks: { $route: { params: {} } },
                         stubs: {
                             'sw-page': { template: '<div><slot name="content" /></div>' },
+                            'sw-experience-studio-settings-panel': await wrapTestComponent(
+                                'sw-experience-studio-settings-panel',
+                                {
+                                    sync: true,
+                                },
+                            ),
+                            'sw-experience-studio-panel-resizer': await wrapTestComponent(
+                                'sw-experience-studio-panel-resizer',
+                                {
+                                    sync: true,
+                                },
+                            ),
                             'sw-experience-studio-canvas': canvasComponent,
                             'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
                                 sync: true,
@@ -339,9 +351,7 @@ describe('Experience Studio settings panel resizing', () => {
                     (wrapper.get('.sw-experience-studio-canvas__panel--settings').element as HTMLElement).style.width,
                 ).toBe(`${expectedWidth}px`);
 
-                await wrapper
-                    .get('.sw-experience-studio-canvas__settings-resizer')
-                    .trigger('keydown', { key: 'ArrowRight' });
+                await wrapper.get('.sw-experience-studio-settings-panel__resizer').trigger('keydown', { key: 'ArrowRight' });
                 await wrapper.get('[data-frame-id="second"] .test-preview').trigger('click');
                 expect(
                     (wrapper.get('.sw-experience-studio-canvas__panel--settings').element as HTMLElement).style.width,
@@ -357,7 +367,7 @@ describe('Experience Studio settings panel resizing', () => {
             const sidebar = () => view.get('.sw-experience-studio-canvas__panel--settings').element as HTMLElement;
             expect(sidebar().style.width).toBe('320px');
 
-            await wrapper.get('.sw-experience-studio-canvas__settings-resizer').trigger('keydown', { key: 'ArrowLeft' });
+            await wrapper.get('.sw-experience-studio-settings-panel__resizer').trigger('keydown', { key: 'ArrowLeft' });
             await wrapper.get('[data-frame-id="first"] .test-media').trigger('click');
             expect(sidebar().style.width).toBe('340px');
 
@@ -389,6 +399,15 @@ describe('Experience Studio settings panel resizing', () => {
                     mocks: { $route: { name: 'sw.experience.studio.detail', params: { id: 'layout-1' } } },
                     stubs: {
                         'sw-page': { template: '<div><slot name="content" /></div>' },
+                        'sw-experience-studio-settings-panel': await wrapTestComponent(
+                            'sw-experience-studio-settings-panel',
+                            {
+                                sync: true,
+                            },
+                        ),
+                        'sw-experience-studio-panel-resizer': await wrapTestComponent('sw-experience-studio-panel-resizer', {
+                            sync: true,
+                        }),
                         'sw-experience-studio-canvas': canvasComponent,
                         'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
                             sync: true,
@@ -406,7 +425,7 @@ describe('Experience Studio settings panel resizing', () => {
         jest.spyOn(workspace.element, 'getBoundingClientRect').mockReturnValue({ width: 1200 } as DOMRect);
         const canvas = wrapper.findComponent(canvasComponent as Component);
         await canvas.setData({ isSettingsOpen: true });
-        const separator = canvas.get('.sw-experience-studio-canvas__settings-resizer');
+        const separator = canvas.get('.sw-experience-studio-settings-panel__resizer');
 
         await separator.trigger('keydown', { key: 'ArrowLeft' });
 

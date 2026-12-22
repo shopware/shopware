@@ -9,6 +9,7 @@ links:
   - ../../../src/Core/Framework/ContentSystem/Adapter/docs/entity-rendering.md
   - layout-management.md
   - layout-workspaces.md
+  - layout-single-editor.md
 ---
 
 # Layout overview
@@ -675,7 +676,7 @@ Rule: R16
   The UX spec has no such kind yet, and it can come at a later stage.
 - Header and footer layouts.
 - The editor for a single item.
-  A separate ticket plans it.
+  [Single layout editor](layout-single-editor.md) describes it.
   A workspace opens with the canvas, as [Layout workspaces](layout-workspaces.md) describes.
 - The other parts of the Experience Studio.
 

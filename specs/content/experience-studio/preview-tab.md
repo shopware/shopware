@@ -17,8 +17,9 @@ A merchant who wants to review a page, show it to a colleague or send it to some
 ## Business rules
 
 - **R1** A merchant opens the preview of one layout in a new browser tab.
-  The merchant opens it from the menu of the layout's frame in the Experience Studio, or from the details of the layout in the Overview.
+  The merchant opens it from the menu of the layout's frame in the Experience Studio, from the [Single layout editor](layout-single-editor.md), or from the details of the layout in the Overview.
   From a frame, the preview starts with the frame's preview entity and language, and with the sales channel selected in the Experience Studio.
+  From the single editor, the preview starts in the same way, with the selections of its preview.
   From the Overview, the preview starts with the sales channel and the preview entity that [Layout overview](layout-overview.md) R11 describes.
   It always starts at Desktop, whatever width the frame shows.
   Why: The tab is opened to look at the page in full size; a narrower width is one click away.
@@ -300,7 +301,7 @@ Rule: R9
 - Updating an open preview tab automatically after a save.
 - Editing the layout, selecting elements or jumping to an element in the Experience Studio from the preview tab.
 - Previewing a whole workspace or several layouts in one tab.
-- Opening the preview from places other than a frame's menu and the Overview.
+- Opening the preview from places other than a frame's menu, the single editor and the Overview.
 - Custom viewport widths, and a fixed desktop width.
 - The design of the preview tab, such as the frame around the page and the exact widths of the viewports.
 - Access for people without an Administration account, such as a public preview link for external reviewers.

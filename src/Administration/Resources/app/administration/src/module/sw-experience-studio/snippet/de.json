@@ -1102,7 +1102,8 @@
         "resizeEast": "Vorschau am rechten Rand skalieren",
         "resizeSouth": "Vorschau am unteren Rand skalieren",
         "resizeWest": "Vorschau am linken Rand skalieren",
-        "resizeSidebar": "Breite der Seitenleiste anpassen"
+        "resizeSidebar": "Breite der Seitenleiste anpassen",
+        "resizeSettings": "Breite der Einstellungen anpassen"
       },
       "assignmentModal": {
         "title": "Layout-Zuweisungen",
@@ -1383,7 +1384,19 @@
     "shell": {
       "toolbarLabel": "Experience Studio",
       "overview": "Übersicht",
-      "editor": "Editor"
+      "singleEditor": "Editor",
+      "workspaces": "Arbeitsbereiche"
+    },
+    "singleEditor": {
+      "emptyTitle": "Kein Layout geöffnet",
+      "emptyDescription": "Öffne ein Layout, um es einzeln zu bearbeiten.",
+      "missingTitle": "Dieses Layout gibt es nicht mehr",
+      "missingDescription": "Vielleicht hat es jemand anderes gelöscht. Geh zurück zur Übersicht, um ein anderes Layout zu öffnen.",
+      "backToOverview": "Zurück zur Übersicht",
+      "loadErrorTitle": "Das Layout konnte nicht geladen werden",
+      "loadErrorDescription": "Versuche es erneut oder geh zurück zur Übersicht, um ein anderes Layout zu öffnen.",
+      "leaveDescription": "Dieses Layout hat ungespeicherte Änderungen. Speichere oder verwirf sie, bevor Du fortfährst.",
+      "saved": "„{name}“ gespeichert."
     },
     "overview": {
       "emptyValue": {

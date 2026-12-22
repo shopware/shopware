@@ -8,6 +8,12 @@ async function createWrapper(frames: Frame[] = [], width = 1200, height = 800, a
     const wrapper = shallowMount((await wrapTestComponent('sw-experience-studio-canvas', { sync: true })) as Component, {
         global: {
             stubs: {
+                'sw-experience-studio-settings-panel': await wrapTestComponent('sw-experience-studio-settings-panel', {
+                    sync: true,
+                }),
+                'sw-experience-studio-panel-resizer': await wrapTestComponent('sw-experience-studio-panel-resizer', {
+                    sync: true,
+                }),
                 'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
                     sync: true,
                 }),
@@ -179,6 +185,12 @@ describe('Experience Studio canvas zoom toolbar', () => {
         wrapper = shallowMount((await wrapTestComponent('sw-experience-studio-canvas', { sync: true })) as Component, {
             global: {
                 stubs: {
+                    'sw-experience-studio-settings-panel': await wrapTestComponent('sw-experience-studio-settings-panel', {
+                        sync: true,
+                    }),
+                    'sw-experience-studio-panel-resizer': await wrapTestComponent('sw-experience-studio-panel-resizer', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
                         sync: true,
                     }),

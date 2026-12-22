@@ -77,6 +77,15 @@ export default Shopware.Component.wrapComponentConfig({
             type: String,
             default: null,
         },
+        /**
+         * The parent still looks for the product, category or landing page of the preview. Until then the preview
+         * shows that it loads, and not that the product, category or landing page is missing.
+         */
+        isEntityPending: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
         interactionMode: {
             type: String as PropType<PreviewInteractionMode>,
             required: false,
@@ -182,7 +191,9 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         showInitialLoader(): boolean {
-            return this.isPreviewLoading && !this.hasAnyPreviewFrame;
+            const waitsForEntity = this.isEntityPending && !this.entityId;
+
+            return (this.isPreviewLoading || waitsForEntity) && !this.hasAnyPreviewFrame;
         },
 
         showOutdatedPreviewError(): boolean {

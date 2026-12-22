@@ -143,17 +143,15 @@ class ProductVariantsSubscriber implements EventSubscriberInterface, ResetInterf
                 ]
             );
             $this->connection->executeStatement(
-                'DELETE FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `version_id` = :versionId AND `product_version_id` = :productVersionId AND `property_group_option_id` NOT IN (:optionIds);',
+                'DELETE FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `version_id` = :versionId AND `property_group_option_id` NOT IN (:optionIds);',
                 [
                     'parentId' => Uuid::fromHexToBytes($parentId),
                     'versionId' => $versionId,
-                    'productVersionId' => $versionId,
                     'optionIds' => Uuid::fromHexToBytesList(array_column($configuratorSettingPayload, 'optionId')),
                 ],
                 [
                     'parentId' => ParameterType::BINARY,
                     'versionId' => ParameterType::BINARY,
-                    'productVersionId' => ParameterType::BINARY,
                     'optionIds' => ArrayParameterType::BINARY,
                 ]
             );
@@ -322,16 +320,14 @@ class ProductVariantsSubscriber implements EventSubscriberInterface, ResetInterf
         $existingIds = [];
         $versionId = Uuid::fromHexToBytes($context->getVersionId());
         $rows = $this->connection->fetchAllAssociative(
-            'SELECT `id`, `property_group_option_id` FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `version_id` = :versionId AND `product_version_id` = :productVersionId',
+            'SELECT `id`, `property_group_option_id` FROM `product_configurator_setting` WHERE `product_id` = :parentId AND `version_id` = :versionId',
             [
                 'parentId' => Uuid::fromHexToBytes($parentId),
                 'versionId' => $versionId,
-                'productVersionId' => $versionId,
             ],
             [
                 'parentId' => ParameterType::BINARY,
                 'versionId' => ParameterType::BINARY,
-                'productVersionId' => ParameterType::BINARY,
             ]
         );
         foreach ($rows as $row) {

@@ -51,10 +51,5 @@
             "default",
             "major"
         ]
-    },
-    "systemConfigApiService.getConfig() is deprecated. Use `getSchema` instead.": {
-        "src/module/sw-sales-channel/page/sw-sales-channel-detail/index.js": [
-            "default"
-        ]
     }
 }

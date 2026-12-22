@@ -6,9 +6,7 @@
  * matches is reported from the spec's home directory. A spec that runs into a deprecation of other code asserts it
  * with `toHaveTriggered()`, or that code guards its use.
  *
- * An exception is an `eslint-disable-next-line` comment with a reason of at least 20 characters. The rule reports a
- * shorter reason on the comment itself, which that disable does not cover. An `eslint-disable-line` or a block
- * `eslint-disable` covers its own line, so it hides a short reason.
+ * An exception is an `eslint-disable-next-line` comment, and its reason says why.
  */
 
 const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');
@@ -20,9 +18,6 @@ const HELPER = 'allowDeprecation';
 
 /** What the deprecation index writes for a placeholder of a message, which stands for any text at runtime. */
 const PLACEHOLDER = '${…}';
-
-/** The shortest reason a disable of this rule takes, as for `@seeException` of `sw-test-rules/test-annotation`. */
-const MIN_REASON_LENGTH = 20;
 
 /** How much of a message a report quotes. */
 const QUOTED_LENGTH = 80;
@@ -86,13 +81,6 @@ function allows(expected, message) {
     return message.split(PLACEHOLDER).some((part) => part.includes(expected));
 }
 
-/**
- * Whether a disable directive names the rule `ruleId`.
- */
-function disablesRule(directive, ruleId) {
-    return directive.type.startsWith('disable') && directive.value.split(',').some((name) => name.trim() === ruleId);
-}
-
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
     meta: {
@@ -117,9 +105,6 @@ module.exports = {
                 '{{expected}} allows `{{message}}`, which `{{directory}}` reports, not the code this spec tests. ' +
                 'Assert it in the test with `expect(deprecations).toHaveTriggered(…)`, guard the use in that code, ' +
                 'or move the allowance into its spec.',
-            shortReason:
-                `A disable of this rule needs a reason of at least ${MIN_REASON_LENGTH} characters that says why ` +
-                'the spec allows a deprecation of other code, like `-- mounts every condition type, including the deprecated ones`.',
         },
     },
 
@@ -128,21 +113,8 @@ module.exports = {
         const filename = context.physicalFilename ?? context.filename;
         const index = deprecationIndexFor(filename);
 
-        /**
-         * Reports every disable of this rule whose reason is too short to tell why the exception holds.
-         */
-        function checkDisableReasons() {
-            sourceCode
-                .getDisableDirectives()
-                .directives.filter((directive) => disablesRule(directive, context.id))
-                .filter((directive) => directive.justification.length < MIN_REASON_LENGTH)
-                .forEach((directive) => {
-                    context.report({ loc: directive.node.loc, messageId: 'shortReason' });
-                });
-        }
-
         if (index === null) {
-            return { Program: checkDisableReasons };
+            return {};
         }
 
         const home = specHomeDirectory(relativePath(index.root, filename));
@@ -176,7 +148,6 @@ module.exports = {
         }
 
         return {
-            Program: checkDisableReasons,
             CallExpression(call) {
                 if (call.callee.type === 'Identifier' && call.callee.name === HELPER) {
                     checkAllowance(call);

@@ -151,14 +151,6 @@ Component.register('sw-example', {
 Pass a registered major flag and a version like `v6.8.0.0`. Anything else could never throw, so it logs a console error instead.
 
 The guard is the first statement, so no early return or condition skips it.
-A deprecated `async` member hops a microtask right after its guard, so a caller's `Feature.silence()` covers only the guard and the body still reports its own deprecated calls.
-`sw-deprecation-rules/require-deprecation-guard` checks the hop, and the editor offers to insert it:
-
-```js
-Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', 'sw-example.saveOld() is deprecated. Use save() instead.');
-// Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
-await Promise.resolve();
-```
 
 `@private` symbols and identifiers starting with `_` are no public contract and need no guard.
 Neither do values, types, lifecycle hooks, `data`, `watch`, `provide`, `inject`, store `state` and `getters`, which core runs for every instance or have no use to guard.

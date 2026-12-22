@@ -393,8 +393,6 @@ export default {
                 'V6_8_0_0',
                 'sw-order-promotion-field.toggleAutomaticPromotions() is deprecated. Will be removed without replacement. See `applyAutomaticPromotions` for an alternative.',
             );
-            // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
-            await Promise.resolve();
 
             if (this.deprecatedHasOrderUnsavedChanges) {
                 Shopware.Feature.silence('V6_8_0_0', () => {

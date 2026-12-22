@@ -135,6 +135,99 @@ class MakeTaxMigrationCommandTest extends TestCase
         static::assertArrayNotHasKey(self::PROJECT_DIR . '/' . $old, $filesystem->dumpedFiles());
     }
 
+    public function testUnchangedBranchFilesKeepTheirTimestamp(): void
+    {
+        $filesystem = $this->createProject('{"DE": {"standard_rate": 20}}');
+        $generated = (new DefaultTaxRatesMigrationGenerator())->generate(['DE' => ['standard_rate' => 20]], ['DE' => ['standard_rate' => 19]], 1700000001);
+        static::assertNotNull($generated);
+        $migration = 'src/Core/Migration/V6_6/Migration1700000001DefaultTaxRates.php';
+        $test = 'tests/migration/Core/V6_6/Migration1700000001DefaultTaxRatesTest.php';
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $migration, $generated->migration);
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $test, $generated->test);
+        $before = $filesystem->dumpedFiles();
+
+        $tester = $this->createTester($filesystem, self::BASE, [$migration, $test], []);
+
+        static::assertSame(0, $tester->execute([]));
+        static::assertStringContainsString('Unchanged ' . $migration, $tester->getDisplay());
+        static::assertStringContainsString('Unchanged ' . $test, $tester->getDisplay());
+        static::assertStringNotContainsString('Removed', $tester->getDisplay());
+        static::assertSame($before, $filesystem->dumpedFiles());
+    }
+
+    public function testChangedRatesRegenerateWithANewTimestamp(): void
+    {
+        $filesystem = $this->createProject('{"DE": {"standard_rate": 21}}');
+        $generated = (new DefaultTaxRatesMigrationGenerator())->generate(['DE' => ['standard_rate' => 20]], ['DE' => ['standard_rate' => 19]], 1700000001);
+        static::assertNotNull($generated);
+        $migration = 'src/Core/Migration/V6_6/Migration1700000001DefaultTaxRates.php';
+        $test = 'tests/migration/Core/V6_6/Migration1700000001DefaultTaxRatesTest.php';
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $migration, $generated->migration);
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $test, $generated->test);
+
+        $tester = $this->createTester($filesystem, self::BASE, [$migration, $test], []);
+
+        static::assertSame(0, $tester->execute([]));
+        static::assertStringContainsString('Removed ' . $migration, $tester->getDisplay());
+        static::assertStringNotContainsString('Unchanged', $tester->getDisplay());
+        static::assertArrayNotHasKey(self::PROJECT_DIR . '/' . $migration, $filesystem->dumpedFiles());
+        $new = $this->dumpedPaths($filesystem, '#/Migration\d+DefaultTaxRates\.php$#');
+        static::assertCount(1, $new);
+        static::assertStringContainsString('\'standard_rate\' => 21,', $filesystem->dumpedFiles()[$new[0]]);
+    }
+
+    public function testStaleBranchFilesAreRemovedNextToAMatchingMigration(): void
+    {
+        $filesystem = $this->createProject('{"DE": {"standard_rate": 20}}');
+        $generated = (new DefaultTaxRatesMigrationGenerator())->generate(['DE' => ['standard_rate' => 20]], ['DE' => ['standard_rate' => 19]], 1700000001);
+        static::assertNotNull($generated);
+        $migration = 'src/Core/Migration/V6_6/Migration1700000001DefaultTaxRates.php';
+        $test = 'tests/migration/Core/V6_6/Migration1700000001DefaultTaxRatesTest.php';
+        $staleMigration = 'src/Core/Migration/V6_6/Migration1700000002DefaultTaxRates.php';
+        $staleTest = 'tests/migration/Core/V6_6/Migration1700000002DefaultTaxRatesTest.php';
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $migration, $generated->migration);
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $test, $generated->test);
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $staleMigration, 'x');
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $staleTest, 'x');
+
+        $tester = $this->createTester($filesystem, self::BASE, [$staleMigration, $staleTest, $migration, $test], []);
+
+        static::assertSame(0, $tester->execute([]));
+        static::assertStringContainsString('Removed ' . $staleMigration, $tester->getDisplay());
+        static::assertStringContainsString('Removed ' . $staleTest, $tester->getDisplay());
+        static::assertStringContainsString('Unchanged ' . $migration, $tester->getDisplay());
+        static::assertStringContainsString('Unchanged ' . $test, $tester->getDisplay());
+        $dumped = $filesystem->dumpedFiles();
+        static::assertArrayNotHasKey(self::PROJECT_DIR . '/' . $staleMigration, $dumped);
+        static::assertArrayNotHasKey(self::PROJECT_DIR . '/' . $staleTest, $dumped);
+        static::assertSame($generated->migration, $dumped[self::PROJECT_DIR . '/' . $migration]);
+        static::assertSame($generated->test, $dumped[self::PROJECT_DIR . '/' . $test]);
+    }
+
+    public function testMatchingMigrationWithADifferingTestIsRegenerated(): void
+    {
+        $filesystem = $this->createProject('{"DE": {"standard_rate": 20}}');
+        $generated = (new DefaultTaxRatesMigrationGenerator())->generate(['DE' => ['standard_rate' => 20]], ['DE' => ['standard_rate' => 19]], 1700000001);
+        static::assertNotNull($generated);
+        $migration = 'src/Core/Migration/V6_6/Migration1700000001DefaultTaxRates.php';
+        $test = 'tests/migration/Core/V6_6/Migration1700000001DefaultTaxRatesTest.php';
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $migration, $generated->migration);
+        $filesystem->dumpFile(self::PROJECT_DIR . '/' . $test, 'edited by hand');
+
+        $tester = $this->createTester($filesystem, self::BASE, [$migration, $test], []);
+
+        static::assertSame(0, $tester->execute([]));
+        static::assertStringContainsString('Removed ' . $migration, $tester->getDisplay());
+        static::assertStringContainsString('Removed ' . $test, $tester->getDisplay());
+        static::assertStringNotContainsString('Unchanged', $tester->getDisplay());
+        $dumped = $filesystem->dumpedFiles();
+        static::assertArrayNotHasKey(self::PROJECT_DIR . '/' . $migration, $dumped);
+        static::assertArrayNotHasKey(self::PROJECT_DIR . '/' . $test, $dumped);
+        $newTests = $this->dumpedPaths($filesystem, '#/Migration\d+DefaultTaxRatesTest\.php$#');
+        static::assertCount(1, $newTests);
+        static::assertStringNotContainsString('edited by hand', $dumped[$newTests[0]]);
+    }
+
     public function testGeneratedFilesMatchOnlyTheGeneratedNames(): void
     {
         static::assertTrue(GeneratedMigrationFiles::isGenerated('src/Core/Migration/V6_6/Migration1700000001DefaultTaxRates.php'));

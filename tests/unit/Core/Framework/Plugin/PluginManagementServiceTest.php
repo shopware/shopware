@@ -40,7 +40,7 @@ class PluginManagementServiceTest extends TestCase
             ->method('extract');
 
         $pluginManagementService = new PluginManagementService(
-            '',
+            '/var/www/shopware',
             static::createStub(PluginZipDetector::class),
             $extractor,
             $pluginService,
@@ -78,7 +78,7 @@ class PluginManagementServiceTest extends TestCase
             ->method('clearContainerCache');
 
         $pluginManagementService = new PluginManagementService(
-            '',
+            '/var/www/shopware',
             $pluginZipDetector,
             $extractor,
             $pluginService,
@@ -111,7 +111,7 @@ class PluginManagementServiceTest extends TestCase
             ->with('/some/zip/file.zip');
 
         $pluginManagementService = new PluginManagementService(
-            '',
+            '/var/www/shopware',
             $pluginZipDetector,
             $extractor,
             $pluginService,
@@ -135,7 +135,7 @@ class PluginManagementServiceTest extends TestCase
             ->method('refreshPlugins');
 
         $pluginManagementService = new PluginManagementService(
-            '',
+            '/var/www/shopware',
             static::createStub(PluginZipDetector::class),
             static::createStub(ExtensionExtractor::class),
             $pluginService,
@@ -157,7 +157,7 @@ class PluginManagementServiceTest extends TestCase
         $fs->expects($this->never())->method('remove');
 
         $pluginManagementService = new PluginManagementService(
-            '',
+            '/var/www/shopware',
             static::createStub(PluginZipDetector::class),
             static::createStub(ExtensionExtractor::class),
             static::createStub(PluginService::class),
@@ -182,7 +182,7 @@ class PluginManagementServiceTest extends TestCase
         $fs->expects($this->never())->method('remove');
 
         $pluginManagementService = new PluginManagementService(
-            '',
+            '/var/www/shopware',
             static::createStub(PluginZipDetector::class),
             static::createStub(ExtensionExtractor::class),
             static::createStub(PluginService::class),
@@ -207,7 +207,7 @@ class PluginManagementServiceTest extends TestCase
         $fs->expects($this->once())->method('remove');
 
         $pluginManagementService = new PluginManagementService(
-            '',
+            '/var/www/shopware',
             static::createStub(PluginZipDetector::class),
             static::createStub(ExtensionExtractor::class),
             static::createStub(PluginService::class),
@@ -261,6 +261,7 @@ class PluginManagementServiceTest extends TestCase
         yield 'current directory resolving to project root' => ['.'];
         yield 'slash resolving to project root' => ['/'];
         yield 'traversal outside project directory' => ['../outside'];
+        yield 'sibling directory sharing the project prefix' => ['../shopware-evil'];
     }
 
     public function testDeleteRemovesOnlyIntendedPluginDirectory(): void

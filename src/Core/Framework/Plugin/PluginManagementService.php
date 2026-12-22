@@ -123,7 +123,7 @@ class PluginManagementService
 
         $projectDir = Path::canonicalize($this->projectDir);
         $path = Path::canonicalize($this->projectDir . '/' . $pluginPath);
-        if ($path === $projectDir || $path === '/' || ($projectDir !== '' && !Path::isBasePath($projectDir, $path))) {
+        if ($path === $projectDir || !Path::isBasePath($projectDir, $path)) {
             throw PluginException::cannotDeleteInvalidPath($plugin->getName());
         }
 

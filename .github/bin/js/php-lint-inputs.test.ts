@@ -152,6 +152,12 @@ for (const [name, files] of [
     });
 }
 
+test('a merge group is skipped just below the limit of the compare API', async () => {
+    const files = Array.from({ length: 299 }, () => ({ filename: ADMIN_FILE }));
+
+    assert.equal((await run(files, { eventName: 'merge_group' })).skip, 'true');
+});
+
 test('a merge group runs the lint when the comparison fails', async () => {
     const result = await run(new Error('API down'), { eventName: 'merge_group' });
 

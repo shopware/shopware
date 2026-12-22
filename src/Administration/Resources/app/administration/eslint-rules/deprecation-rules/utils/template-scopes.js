@@ -2,19 +2,13 @@
  * @sw-package framework
  *
  * Tells where an element of a template the Vue parser read renders relative to a major: whether a `v-if` chain of the
- * major flag removes it, and whether a `<sw-silence-deprecations>` silences it. Also reads what Twig templates keep as
- * text, the interpolations.
+ * major flag removes it, and whether a `<sw-silence-deprecations>` silences it.
  */
 
-const espree = require('espree');
 const { majorVersionOf, directiveMajorTruth, removingMajors } = require('./flag-conditions');
-const { isFunction } = require('./script-markers');
 
 /** The component that silences the deprecations of the components on its first level. */
 const SILENCE_ELEMENT = 'sw-silence-deprecations';
-
-/** An interpolation of a Twig template, which the Vue parser keeps as text. */
-const INTERPOLATION = /\{\{([\s\S]*?)\}\}/g;
 
 /**
  * The camelCase name of a kebab-case attribute, like `ruleFilter` for `rule-filter`.
@@ -166,79 +160,6 @@ function passesTruthy(element, prop) {
     return attribute !== undefined && !(expression?.type === 'Literal' && !expression.value);
 }
 
-/**
- * The free identifiers of an expression parsed on its own, without property names and parameters, with the `parent`
- * of every node set.
- */
-function freeIdentifiers(expression) {
-    const identifiers = [];
-    const parameters = new Set();
-    const pending = [{ node: expression, parent: null }];
-
-    while (pending.length > 0) {
-        const { node, parent } = pending.pop();
-        const isPropertyName = parent?.type === 'MemberExpression' && parent.property === node && !parent.computed;
-        const isKey = parent?.type === 'Property' && parent.key === node && !parent.computed && !parent.shorthand;
-
-        node.parent = parent;
-
-        if (isFunction(node)) {
-            node.params.filter((param) => param.type === 'Identifier').forEach((param) => parameters.add(param.name));
-        }
-
-        if (node.type === 'Identifier' && !isPropertyName && !isKey) {
-            identifiers.push(node);
-        }
-
-        Object.entries(node)
-            .filter(([key]) => key !== 'parent')
-            .flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
-            .filter((child) => typeof child?.type === 'string')
-            .forEach((child) => pending.push({ node: child, parent: node }));
-    }
-
-    return identifiers.filter((identifier) => !parameters.has(identifier.name));
-}
-
-/**
- * The names that `v-for` and slot scopes of `element` and the elements around it declare.
- */
-function scopeNamesOf(element) {
-    const names = new Set();
-
-    for (let current = element; current?.type === 'VElement'; current = current.parent) {
-        current.variables.forEach((variable) => names.add(variable.id.name));
-    }
-
-    return names;
-}
-
-/**
- * The identifiers that the interpolations of a text of a Twig template read from the component, like `total` of
- * `{{ total }}`, with their offset in the source. Names a `v-for` or a slot scope declares are left out.
- */
-function interpolatedIdentifiers(sourceCode, text) {
-    const raw = sourceCode.text.slice(...text.range);
-    const scopeNames = scopeNamesOf(text.parent);
-
-    return [...raw.matchAll(INTERPOLATION)].flatMap((match) => {
-        let program;
-
-        try {
-            program = espree.parse(`(${match[1]})`, { ecmaVersion: 'latest', range: true });
-        } catch {
-            return [];
-        }
-
-        // The `(` in front of the expression shifts the parsed offsets by one.
-        const offset = text.range[0] + match.index + '{{'.length - 1;
-
-        return freeIdentifiers(program.body[0].expression)
-            .filter((identifier) => !scopeNames.has(identifier.name))
-            .map((identifier) => ({ identifier, range: identifier.range.map((position) => offset + position) }));
-    });
-}
-
 module.exports = {
     SILENCE_ELEMENT,
     propNameOf,
@@ -246,5 +167,4 @@ module.exports = {
     conditionRemovingMajors,
     silencingMajor,
     passesTruthy,
-    interpolatedIdentifiers,
 };

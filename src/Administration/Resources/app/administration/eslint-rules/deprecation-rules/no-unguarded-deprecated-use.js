@@ -17,6 +17,7 @@ const {
     componentGuardOf,
     memberLabel,
 } = require('./utils/deprecation-index');
+const { twigInterpolations, locOf } = require('./upgrade-helpers/twig-interpolations');
 const {
     isRemovedBy,
     staticName,
@@ -32,7 +33,6 @@ const {
     conditionRemovingMajors,
     silencingMajor,
     passesTruthy,
-    interpolatedIdentifiers,
 } = require('./utils/template-scopes');
 const { templateMarkersAbove } = require('./utils/template-markers');
 const { isAtOrBefore } = require('./utils/flag-conditions');
@@ -468,15 +468,17 @@ module.exports = {
          * Checks the interpolations of a text of a Twig template, like `{{ total }}`.
          */
         function checkInterpolations(text) {
-            interpolatedIdentifiers(sourceCode, text).forEach(({ identifier, range }) => {
-                const use = templateUseOf(identifier, false);
-                const loc = { start: sourceCode.getLocFromIndex(range[0]), end: sourceCode.getLocFromIndex(range[1]) };
+            twigInterpolations(sourceCode, text)
+                .flatMap(({ references }) => references)
+                .forEach((identifier) => {
+                    const use = templateUseOf(identifier, false);
+                    const at = { loc: locOf(sourceCode, identifier) };
 
-                // A wrapper in text has no attribute that a marker could name, and it reports nothing at runtime.
-                if (use && !use.wrapper) {
-                    checkTemplateUse({ ...use, at: { loc }, element: text.parent, attribute: null, silenceable: false });
-                }
-            });
+                    // A wrapper in text has no attribute that a marker could name, and it reports nothing at runtime.
+                    if (use && !use.wrapper) {
+                        checkTemplateUse({ ...use, at, element: text.parent, attribute: null, silenceable: false });
+                    }
+                });
         }
 
         /**
@@ -513,7 +515,7 @@ module.exports = {
             {
                 VElement: checkElement,
                 VText(text) {
-                    if (templateOwners.length > 0 && text.value.includes('{{')) {
+                    if (templateOwners.length > 0) {
                         checkInterpolations(text);
                     }
                 },

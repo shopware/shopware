@@ -117,6 +117,14 @@ describe('no-unguarded-deprecated-use in templates', () => {
                 ...template('<p>{{ deprecatedOldTotal }}</p>'),
             },
             {
+                name: 'an arrow parameter in an interpolation with the name of a deprecated member',
+                ...template('<p>{{ list.map(({ oldTotal }) => oldTotal) }}</p>'),
+            },
+            {
+                name: 'an interpolation in a Twig comment',
+                ...template('<p>{# {{ oldTotal }} #}</p>'),
+            },
+            {
                 name: 'a deprecated component silenced in a deprecated component',
                 ...template(
                     '<sw-silence-deprecations flag="V6_8_0_0"><sw-old-card /></sw-silence-deprecations>',

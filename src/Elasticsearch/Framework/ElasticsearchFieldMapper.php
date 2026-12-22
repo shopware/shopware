@@ -207,7 +207,7 @@ class ElasticsearchFieldMapper
 
             if ($type === CustomFieldTypes::HTML) {
                 if (\is_string($customField) && $customField !== '') {
-                    $customFields[$name] = ElasticsearchIndexingUtils::stripText($customField);
+                    $customFields[$name] = ElasticsearchIndexingUtils::stripHtml($customField);
                 }
 
                 continue;

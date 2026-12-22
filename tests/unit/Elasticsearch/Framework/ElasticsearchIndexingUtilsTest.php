@@ -176,22 +176,29 @@ class ElasticsearchIndexingUtilsTest extends TestCase
         static::assertSame($expected4, $result4);
     }
 
-    #[DataProvider('stripTextHtmlProvider')]
-    public function testStripTextKeepsWordBoundariesAndDecodesEntities(string $input, string $expected): void
+    public function testStripTextKeepsEntitiesAndWhitespace(): void
     {
-        static::assertSame($expected, ElasticsearchIndexingUtils::stripText($input));
+        static::assertSame('Tom &amp; Jerry  &lt;b&gt;', ElasticsearchIndexingUtils::stripText('Tom &amp; Jerry  &lt;b&gt;'));
+    }
+
+    #[DataProvider('stripHtmlProvider')]
+    public function testStripHtml(string $input, string $expected): void
+    {
+        static::assertSame($expected, ElasticsearchIndexingUtils::stripHtml($input));
     }
 
     /**
      * @return iterable<string, array{string, string}>
      */
-    public static function stripTextHtmlProvider(): iterable
+    public static function stripHtmlProvider(): iterable
     {
         yield 'adjacent paragraphs' => ['<p>first</p><p>second</p>', 'first second'];
         yield 'line break' => ['first<br>second<br/>third', 'first second third'];
         yield 'list items' => ['<ul><li>one</li><li>two</li></ul>', 'one two'];
         yield 'heading followed by paragraph' => ['<h2>Title</h2><p>Body</p>', 'Title Body'];
         yield 'table cells' => ['<table><tr><td>a</td><td>b</td></tr></table>', 'a b'];
+        yield 'table caption' => ['<table><caption>Sizes</caption><tr><td>S</td></tr></table>', 'Sizes S'];
+        yield 'details and summary' => ['<details><summary>Material</summary>Steel</details>', 'Material Steel'];
         yield 'inline tag inside a word' => ['H<sub>2</sub>O and <b>bo</b>ld', 'H2O and bold'];
         yield 'named entities' => ['<p>AT&amp;T &quot;501216&quot;</p>', 'AT&T "501216"'];
         yield 'non-breaking space' => ['<p>100&nbsp;ml</p>', '100 ml'];
@@ -202,11 +209,11 @@ class ElasticsearchIndexingUtilsTest extends TestCase
         yield 'empty string' => ['', ''];
     }
 
-    public function testStripTextTruncatesAfterCleaning(): void
+    public function testStripHtmlTruncatesAfterCleaning(): void
     {
         $input = str_repeat('<p>a</p>', ElasticsearchIndexingUtils::TEXT_MAX_LENGTH);
 
-        $result = ElasticsearchIndexingUtils::stripText($input);
+        $result = ElasticsearchIndexingUtils::stripHtml($input);
 
         static::assertSame(ElasticsearchIndexingUtils::TEXT_MAX_LENGTH, mb_strlen($result));
         static::assertStringStartsWith('a a a', $result);

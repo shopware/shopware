@@ -185,7 +185,9 @@ describe('module/sw-cms/component/sw-cms-page-form', () => {
             },
         });
 
-        expect(wrapper.vm.getBlockTitle(appPage.sections[0].blocks[0])).toBe('Probe block ONE');
-        expect(wrapper.vm.getBlockTitle(appPage.sections[0].blocks[1])).toBe('Probe block TWO');
+        const blockCards = wrapper.findAll('.sw-cms-page-form__block-card');
+        expect(blockCards).toHaveLength(2);
+        expect(blockCards[0].text()).toContain('Probe block ONE');
+        expect(blockCards[1].text()).toContain('Probe block TWO');
     });
 });

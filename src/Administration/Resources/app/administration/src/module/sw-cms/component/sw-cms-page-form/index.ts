@@ -82,8 +82,11 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             const appBlockName = (block.customFields as { appBlockName?: string } | null | undefined)?.appBlockName;
-            if (typeof appBlockName === 'string' && this.cmsBlocks[`app-renderer-${appBlockName}`]) {
-                return this.cmsBlocks[`app-renderer-${appBlockName}`]!.label ?? '';
+            if (typeof appBlockName === 'string') {
+                const appBlock = this.cmsBlocks[`app-renderer-${appBlockName}`];
+                if (appBlock) {
+                    return appBlock.label ?? '';
+                }
             }
 
             if (this.cmsBlocks[block.type]) {

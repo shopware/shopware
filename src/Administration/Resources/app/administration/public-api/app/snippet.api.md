@@ -733,7 +733,6 @@ keys
   global.sw-media-preview-v2.captionsLoadError
   global.sw-media-preview-v2.fallbackAudioTagSupport
   global.sw-media-preview-v2.fallbackVideoTagSupport
-  global.sw-media-preview-v2.textLoadFailed
   global.sw-media-preview-v2.textNoMedia
   global.sw-media-preview-v2.warningUnsupportedFormat  {format}
   global.sw-media-preview.fallbackAudioTagSupport

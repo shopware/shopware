@@ -86,20 +86,16 @@ $sw-media-preview-v2-play-icon-circle-size: 42px;
         padding: 0;
     }
 
-    // The page of the icon is three quarters as wide as it is high and follows the width of its parent,
-    // so the box takes its width from the height of the preview and the icon never overflows it.
+    // The icon takes its size from the `size` of `mt-file-icon`, which the preview picks for its own size.
     .sw-media-preview-v2__file-icon {
         position: absolute;
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        height: 60%;
-        max-width: 100%;
-        aspect-ratio: 3 / 4;
+        display: flex;
 
         &.is--above-player {
             top: 40%;
-            height: 50%;
         }
     }
 
@@ -112,8 +108,8 @@ $sw-media-preview-v2-play-icon-circle-size: 42px;
 
     .sw-media-preview-v2__warning-icon {
         position: absolute;
-        bottom: 2px;
-        left: 2px;
+        bottom: var(--scale-size-8);
+        left: var(--scale-size-8);
         z-index: $sw-media-preview-v2-locked-icon-z-index;
     }
 

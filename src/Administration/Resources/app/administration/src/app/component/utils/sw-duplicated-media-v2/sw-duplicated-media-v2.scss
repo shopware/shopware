@@ -47,11 +47,22 @@
         padding: 8px;
     }
 
+    // Both previews are the same box: 40px inside the border, which is the smallest size the file icon shows
+    // its format label in. The existing file is a list row of `sw-media-base-item`, the uploaded file matches it.
+    .sw-duplicated-media-v2__target-preview,
+    .sw-media-base-item.is--list .sw-media-base-item__preview-container {
+        box-sizing: content-box;
+        border: 1px solid var(--color-border-secondary-default);
+        border-radius: var(--border-radius-xs);
+        background-color: var(--color-elevation-surface-raised);
+    }
+
     .sw-duplicated-media-v2__target-preview {
         position: relative;
         width: 40px;
         height: 40px;
         grid-row: 1 / span 2;
+        align-self: center;
         overflow: hidden;
 
         .sw-media-preview-v2__item {
@@ -59,6 +70,11 @@
             max-width: none;
             max-height: 100%;
         }
+    }
+
+    // The 40px previews of both files have no room for the format and load warnings of the preview.
+    .sw-media-preview-v2__warning-icon {
+        display: none;
     }
 
     .sw-duplicated-media-v2__target-label {

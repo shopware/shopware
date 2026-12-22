@@ -43,13 +43,13 @@
                             :format="fileIconFormat"
                             :label="fileIconLabel"
                             :broken="fileIconBroken"
-                            size="fluid"
+                            :size="fileIconSize"
                             show-format
                         />
                     </div>
                     <mt-icon
                         v-if="fileIconBroken"
-                        v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.textLoadFailed') }"
+                        v-tooltip.bottom="{ message: $t('sw-media.sidebar.infoMissingFile.descriptionMissingFile') }"
                         class="sw-media-preview-v2__warning-icon"
                         name="regular-exclamation-triangle"
                         size="16px"
@@ -86,13 +86,13 @@
                             :format="fileIconFormat"
                             :label="fileIconLabel"
                             :broken="fileIconBroken"
-                            size="fluid"
+                            :size="fileIconSize"
                             show-format
                         />
                     </div>
                     <mt-icon
                         v-if="fileIconBroken"
-                        v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.textLoadFailed') }"
+                        v-tooltip.bottom="{ message: $t('sw-media.sidebar.infoMissingFile.descriptionMissingFile') }"
                         class="sw-media-preview-v2__warning-icon"
                         name="regular-exclamation-triangle"
                         size="16px"
@@ -118,6 +118,7 @@
                 :preload="videoPreloadValue"
                 controlsList="nodownload"
                 class="sw-media-preview-v2__item"
+                @error.self="onMediaLoadError"
             >
                 <source
                     :src="previewUrl"
@@ -138,7 +139,7 @@
                 {{ $t('global.sw-media-preview-v2.fallbackVideoTagSupport') }}
             </video>
             <button
-                v-if="!showControls && !showVideoFallback && !hidePlayButton"
+                v-if="showPlayButton && !showVideoFallback"
                 class="sw-media-preview-v2__play-button"
                 @click="onPlayClick"
             >
@@ -166,7 +167,7 @@
                         :format="fileIconFormat"
                         :label="fileIconLabel"
                         :broken="fileIconBroken"
-                        size="fluid"
+                        :size="fileIconSize"
                         show-format
                     />
                 </div>
@@ -195,7 +196,7 @@
                 {{ $t('global.sw-media-preview-v2.fallbackAudioTagSupport') }}
             </audio>
             <button
-                v-if="!showControls && !hidePlayButton"
+                v-if="showPlayButton"
                 class="sw-media-preview-v2__play-button"
                 @click="onPlayClick"
             >
@@ -233,13 +234,13 @@
                         :format="fileIconFormat"
                         :label="fileIconLabel"
                         :broken="fileIconBroken"
-                        size="fluid"
+                        :size="fileIconSize"
                         show-format
                     />
                 </div>
                 <mt-icon
                     v-if="fileIconBroken"
-                    v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.textLoadFailed') }"
+                    v-tooltip.bottom="{ message: $t('sw-media.sidebar.infoMissingFile.descriptionMissingFile') }"
                     class="sw-media-preview-v2__warning-icon"
                     name="regular-exclamation-triangle"
                     size="16px"

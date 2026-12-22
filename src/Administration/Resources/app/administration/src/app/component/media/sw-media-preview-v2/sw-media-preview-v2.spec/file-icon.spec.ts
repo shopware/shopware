@@ -61,10 +61,65 @@ describe('src/app/component/media/sw-media-preview-v2 file icon', () => {
     });
 
     /** @characterization */
-    it.activeFeatureFlags(['v6.8.0.0'])('scales the icon with the preview instead of a fixed size', async () => {
+    it.activeFeatureFlags(['v6.8.0.0']).each([
+        [
+            'a preview that is not measured yet',
+            0,
+            0,
+            48,
+        ],
+        [
+            'the 40px box of a list row, with the format label',
+            40,
+            40,
+            40,
+        ],
+        [
+            'a box too small for the format label',
+            30,
+            30,
+            24,
+        ],
+        [
+            'a medium grid tile',
+            120,
+            100,
+            56,
+        ],
+        [
+            'a large grid tile',
+            320,
+            240,
+            96,
+        ],
+        [
+            'a narrow preview, by its width',
+            36,
+            200,
+            40,
+        ],
+    ])('sizes the icon for %s', async (_description, width, height, size) => {
+        jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
+        jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height);
+        jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(height);
+
         const wrapper = await createWrapper(createMedia());
 
-        expect(wrapper.find('.mt-file-icon').attributes('style')).toBeUndefined();
+        expect(wrapper.find('.mt-file-icon').attributes('style')).toContain(`var(--scale-size-${size})`);
+    });
+
+    /**
+     * The preview has no height of its own in a list row, so the icon got the default size and left its 40px box.
+     * @characterization
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('sizes the icon for the box around a preview without a height', async () => {
+        jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(40);
+        jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(0);
+        jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40);
+
+        const wrapper = await createWrapper(createMedia());
+
+        expect(wrapper.find('.mt-file-icon').attributes('style')).toContain('var(--scale-size-40)');
     });
 
     /** @characterization */
@@ -112,7 +167,9 @@ describe('src/app/component/media/sw-media-preview-v2 file icon', () => {
 
         expect(wrapper.find('img').exists()).toBe(false);
         expect(wrapper.find('.mt-file-icon').classes()).toContain('mt-file-icon--broken');
-        expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe('global.sw-media-preview-v2.textLoadFailed');
+        expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe(
+            'sw-media.sidebar.infoMissingFile.titleMissingFile',
+        );
         expect(wrapper.find('.sw-media-preview-v2__warning-icon').exists()).toBe(true);
     });
 
@@ -121,7 +178,9 @@ describe('src/app/component/media/sw-media-preview-v2 file icon', () => {
         const wrapper = await createWrapper(createMedia({ fileName: null, fileExtension: null, mimeType: null, url: null }));
 
         expect(wrapper.find('.mt-file-icon').classes()).toContain('mt-file-icon--broken');
-        expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe('global.sw-media-preview-v2.textLoadFailed');
+        expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe(
+            'sw-media.sidebar.infoMissingFile.titleMissingFile',
+        );
         expect(wrapper.find('.sw-media-preview-v2__warning-icon').exists()).toBe(true);
     });
 
@@ -165,8 +224,31 @@ describe('src/app/component/media/sw-media-preview-v2 file icon', () => {
             expect(wrapper.find('video').exists()).toBe(false);
             expect(wrapper.find('.sw-media-preview-v2__play-button').exists()).toBe(false);
             expect(wrapper.find('.mt-file-icon').classes()).toContain('mt-file-icon--broken');
-            expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe('global.sw-media-preview-v2.textLoadFailed');
+            expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe(
+                'sw-media.sidebar.infoMissingFile.titleMissingFile',
+            );
             expect(wrapper.find('.sw-media-preview-v2__warning-icon').exists()).toBe(true);
+            expect(wrapper.emitted('media-preview-load-error')).toHaveLength(1);
+        },
+    );
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'falls back to the broken icon for a video the browser loads but cannot decode',
+        async () => {
+            const wrapper = await createWrapper(
+                createMedia({
+                    fileName: 'clip',
+                    fileExtension: 'mp4',
+                    mimeType: 'video/mp4',
+                    url: 'https://example.com/clip.mp4',
+                }),
+            );
+
+            await wrapper.find('video').trigger('error');
+
+            expect(wrapper.find('video').exists()).toBe(false);
+            expect(wrapper.find('.mt-file-icon').classes()).toContain('mt-file-icon--broken');
             expect(wrapper.emitted('media-preview-load-error')).toHaveLength(1);
         },
     );
@@ -240,7 +322,9 @@ describe('src/app/component/media/sw-media-preview-v2 file icon', () => {
         await wrapper.find('img').trigger('error');
 
         expect(wrapper.find('.mt-file-icon').classes()).toContain('mt-file-icon--broken');
-        expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe('global.sw-media-preview-v2.textLoadFailed');
+        expect(wrapper.find('.mt-file-icon').attributes('aria-label')).toBe(
+            'sw-media.sidebar.infoMissingFile.titleMissingFile',
+        );
         expect(wrapper.find('.sw-media-preview-v2__warning-icon').exists()).toBe(true);
     });
 

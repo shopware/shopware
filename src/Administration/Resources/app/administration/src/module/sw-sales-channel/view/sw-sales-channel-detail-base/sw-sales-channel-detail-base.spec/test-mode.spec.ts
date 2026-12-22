@@ -65,7 +65,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-base/test-mod
     });
 
     /**
-     * Sales channels get a button that opens the Storefront in test mode.
+     * Storefront sales channels get a "Start test session" button.
      * @behavior
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
      */

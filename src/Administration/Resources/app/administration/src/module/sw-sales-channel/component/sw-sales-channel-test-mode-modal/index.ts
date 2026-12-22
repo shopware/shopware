@@ -40,17 +40,15 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     computed: {
-        // The Storefront serves only sales channels that are saved as active
+        // The Storefront only knows the saved sales channel, so these checks ignore unsaved edits
         isSalesChannelActive(): boolean {
             return !!this.salesChannel.getOrigin().active;
         },
 
-        // In maintenance mode, the Storefront starts a test session only for IP addresses on the allowlist
         isSalesChannelInMaintenance(): boolean {
             return !!this.salesChannel.getOrigin().maintenance;
         },
 
-        // The Storefront serves only saved domains
         hasDomains(): boolean {
             return !!this.salesChannel.getOrigin().domains?.length;
         },
@@ -64,8 +62,7 @@ export default Shopware.Component.wrapComponentConfig({
             return !this.isLoading && (this.session?.domains.length ?? 0) > 0;
         },
 
-        // Language and currency of each domain as the Domains card shows them, keyed by domain id.
-        // They come from the saved sales channel, like the domains of the session, so an unsaved edit does not relabel a domain.
+        // Language and currency of each saved domain by its id, as the Domains card shows them
         domainLabels(): Record<string, string> {
             const labels: Record<string, string> = {};
 
@@ -112,7 +109,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         // Posts the token in a form, so it never ends up in a URL, the browser history or access logs.
-        // It submits right in the click handler, because browsers block new tabs that open later.
+        // Submits right in the click, because browsers block new tabs that open later.
         onOpenDomain(domain: TestSessionDomain, token: string): void {
             const form = document.createElement('form');
             form.method = 'POST';

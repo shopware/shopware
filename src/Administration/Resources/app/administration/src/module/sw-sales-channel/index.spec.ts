@@ -5,7 +5,7 @@ import PrivilegesService from 'src/app/service/privileges.service';
 
 describe('src/module/sw-sales-channel', () => {
     beforeAll(() => {
-        // The module registers its ACL privileges on import, which needs the privileges service
+        // The module registers its privileges on import
         Shopware.Application.addServiceProvider('privileges', () => new PrivilegesService());
 
         jest.requireActual('./index');

@@ -2,7 +2,7 @@ import type { PropType } from 'vue';
 import template from './sw-sales-channel-detail-test-mode.html.twig';
 
 /**
- * Opens the Storefront of a sales channel in a test session, whose orders are test orders.
+ * Opens the Storefront of a sales channel in a test session.
  *
  * @sw-package checkout
  *

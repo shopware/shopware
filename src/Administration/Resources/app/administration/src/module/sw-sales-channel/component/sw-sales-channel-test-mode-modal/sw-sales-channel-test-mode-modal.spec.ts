@@ -37,9 +37,7 @@ const SAVED_DOMAINS: DomainEntity[] = [
 ];
 
 type WrapperOptions = {
-    // the domains of the sales channel as edited in the detail page
     domains?: DomainEntity[];
-    // the domains of the saved sales channel
     savedDomains?: DomainEntity[];
     isSavedActive?: boolean;
     isSavedInMaintenance?: boolean;

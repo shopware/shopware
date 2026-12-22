@@ -13,7 +13,7 @@ const TEST_SESSION: TestSession = {
 async function createWrapper({
     privileges = ['orders.create_test_orders'],
     create = jest.fn().mockResolvedValue(TEST_SESSION),
-    // the domains as edited in the detail page, the saved sales channel always has one
+    // the edited domains; the saved sales channel always has one
     domains = [{ id: 'domain-id' }],
 } = {}) {
     const wrapper = mount(await wrapTestComponent('sw-sales-channel-detail-test-mode', { sync: true }), {

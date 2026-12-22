@@ -26,7 +26,7 @@ export type TestSession = {
 };
 
 /**
- * Issues the token that starts a test session in the Storefront, together with a start URL per domain.
+ * Issues a test session token with a start URL per domain.
  *
  * @private
  */

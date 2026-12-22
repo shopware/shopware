@@ -7,6 +7,7 @@
 
 const path = require('path');
 const { stringValue } = require('../upgrade-helpers/component-tags');
+const { isFunction } = require('./script-markers');
 
 /** The functions a spec registers a test with. */
 const TEST_FUNCTIONS = new Set([
@@ -153,12 +154,7 @@ function helperFlags(helperCall) {
  * // { kind: 'deprecated', flags: ['v6.8.0.0'], body: <the arrow function> }
  */
 function jestTestOf(call) {
-    const body = call.arguments.find((argument) =>
-        [
-            'ArrowFunctionExpression',
-            'FunctionExpression',
-        ].includes(argument.type),
-    );
+    const body = call.arguments.find(isFunction);
     const registrar = withoutEach(call.callee);
 
     if (!body) {

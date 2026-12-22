@@ -10,9 +10,9 @@
  * in the spec's home directory. What a mounted component renders below it stays Jest's job.
  */
 
-const { stringValue } = require('./upgrade-helpers/component-tags');
-const { deprecationIndexFor, relativePath } = require('./utils/deprecation-index');
-const { unwrap, featureCheckOf, majorVersionOf, isAtOrBefore } = require('./utils/flag-conditions');
+const { walk, contains, stringValue } = require('./upgrade-helpers/component-tags');
+const { deprecationIndexFor, relativePath, memberLabel } = require('./utils/deprecation-index');
+const { unwrap, featureCheckOf, majorVersionOf, templateFlag, isAtOrBefore } = require('./utils/flag-conditions');
 const { isFunction, leadingMarkerVersions } = require('./utils/script-markers');
 const { staticName, fileMarkerVersions } = require('./utils/script-scopes');
 const { subjectUnitsOf, jestTestOf } = require('./utils/spec-files');
@@ -81,20 +81,6 @@ function isDescribeCall(node) {
 }
 
 /**
- * The flag of a test helper for a major version, like `v6.8.0.0` for `v6.8.0`.
- */
-function helperFlag(version) {
-    return `${version}.0`;
-}
-
-/**
- * Whether the source of `outer` holds `inner`.
- */
-function holds(outer, inner) {
-    return inner.range[0] >= outer.range[0] && inner.range[1] <= outer.range[1];
-}
-
-/**
  * The function of a `beforeEach()` or `beforeAll()` call, `null` for any other call.
  */
 function setupHookBodyOf(call) {
@@ -131,26 +117,14 @@ function isReturnedValue(node) {
 }
 
 /**
- * Calls `visit` for `node` and every node below it.
- */
-function forEachNode(sourceCode, node, visit) {
-    visit(node);
-
-    (sourceCode.visitorKeys[node.type] ?? [])
-        .flatMap((key) => node[key])
-        .filter((child) => typeof child?.type === 'string')
-        .forEach((child) => forEachNode(sourceCode, child, visit));
-}
-
-/**
  * The flag literals that `node` holds, in strings and in object keys, as `{ majors, named, allBut }`. `allBut` holds
  * the flags of a returned comparison like `(flag) => flag !== 'DOCUMENT_GENERATION_REWORK'`, which answers every other
  * flag with `true`.
  */
-function flagLiteralsIn(sourceCode, node) {
+function flagLiteralsIn(node) {
     const flags = { majors: [], named: [], allBut: [] };
 
-    forEachNode(sourceCode, node, (current) => {
+    walk(node, (current) => {
         const text = current.type === 'Property' && !current.computed ? (current.key.name ?? null) : stringValue(current);
 
         if (text !== null && majorVersionOf(text)) {
@@ -177,8 +151,8 @@ function flagLiteralsIn(sourceCode, node) {
  * every flag but a named one with `true`, or, unless it is a list, it names no flag at all and answers the major like
  * any other flag. A fake or a list that decides only named flags, and an empty list, stay allowed.
  */
-function decidesMajor(sourceCode, node) {
-    const { majors, named, allBut } = flagLiteralsIn(sourceCode, node);
+function decidesMajor(node) {
+    const { majors, named, allBut } = flagLiteralsIn(node);
 
     if (majors.length > 0 || allBut.length > 0) {
         return true;
@@ -249,18 +223,6 @@ function guardedMembersOf(units) {
     });
 
     return members;
-}
-
-/**
- * How a report names a member, like `` `sw-order-list.getDelivery()` `` for a method.
- */
-function memberLabel(found, name) {
-    const called = [
-        'methods',
-        'actions',
-    ].includes(found.section);
-
-    return `\`${found.unit}.${name}${called ? '()' : ''}\``;
 }
 
 /**
@@ -429,7 +391,7 @@ module.exports = {
          * `beforeEach()` starts the deprecation log of the test.
          */
         function withSetupHooks(current) {
-            const hooks = finishedHooks.filter((hook) => holds(hook.scope, current.call));
+            const hooks = finishedHooks.filter((hook) => contains(hook.scope, current.call));
             const eachHooks = hooks.filter(({ hook }) => hook === 'beforeEach');
 
             return {
@@ -492,7 +454,8 @@ module.exports = {
                 }
 
                 const activeFlag = activatingFlag(current.test, version);
-                const data = { what: memberLabel(found, name), version, flag: helperFlag(version), activeFlag };
+                const what = memberLabel(found.unit, name, found.section);
+                const data = { what, version, flag: templateFlag(version), activeFlag };
 
                 reportOnce('touch', { node, messageId: activeFlag ? 'majorTouches' : 'plainTouches', data });
             });
@@ -508,7 +471,7 @@ module.exports = {
             const isMajorTest = current.test.kind === 'deprecated' && majorVersionOf(current.test.flags[0] ?? '');
 
             if (isMajorTest && read && !current.asserts && !allowsDeprecations) {
-                const data = { what: memberLabel(read.found, read.name) };
+                const data = { what: memberLabel(read.found.unit, read.name, read.found.section) };
 
                 reportOnce('unasserted', { node: read.node, messageId: 'unasserted', data });
             }
@@ -534,7 +497,7 @@ module.exports = {
 
             if (mounted) {
                 const version = deprecatedComponents.get(mounted);
-                const data = { component: mounted, version, flag: helperFlag(version) };
+                const data = { component: mounted, version, flag: templateFlag(version) };
 
                 context.report({ node: current.call.callee, messageId: 'deprecatedSubjectPlain', data });
             }
@@ -546,7 +509,7 @@ module.exports = {
         function recordAround(node) {
             const current = open.at(-1);
 
-            return current && holds(current.body, node) ? current : null;
+            return current && contains(current.body, node) ? current : null;
         }
 
         /**
@@ -581,7 +544,7 @@ module.exports = {
             const flag = featureCheckOf(call)?.flag;
 
             if (flag && majorVersionOf(flag)) {
-                context.report({ node: call, messageId: 'flagCheck', data: { flag: helperFlag(majorVersionOf(flag)) } });
+                context.report({ node: call, messageId: 'flagCheck', data: { flag: templateFlag(majorVersionOf(flag)) } });
             }
         }
 
@@ -595,7 +558,7 @@ module.exports = {
                     ? property.value.properties.find((entry) => (entry.key?.name ?? stringValue(entry.key)) === 'isActive')
                     : null;
 
-            if (isActive && decidesMajor(sourceCode, isActive.value)) {
+            if (isActive && decidesMajor(isActive.value)) {
                 context.report({ node: isActive, messageId: 'localFeatureMock' });
             }
         }
@@ -612,7 +575,7 @@ module.exports = {
             const isFlagList = GLOBAL_OBJECTS.has(object) && property === 'activeFeatureFlags';
             const isCheck = /(?:^|\.)Feature$/.test(object) && property === 'isActive';
 
-            if ((isFlagList || isCheck) && decidesMajor(sourceCode, assignment.right)) {
+            if ((isFlagList || isCheck) && decidesMajor(assignment.right)) {
                 context.report({ node: assignment.left, messageId: 'manualFlag', data: { what: `\`${target}\`` } });
             }
         }
@@ -629,9 +592,9 @@ module.exports = {
                 /(?:^|\.)Feature$/.test(staticName(object) ?? '') &&
                 stringValue(method) === 'isActive';
 
-            if (isSpy && mocksResult(chainOf(call)) && decidesMajor(sourceCode, chainOf(call))) {
+            if (isSpy && mocksResult(chainOf(call)) && decidesMajor(chainOf(call))) {
                 context.report({ node: call, messageId: 'manualFlag', data: { what: '`spyOn(Feature, "isActive")`' } });
-            } else if (/(?:^|\.)Feature\.init$/.test(callee) && object && decidesMajor(sourceCode, object)) {
+            } else if (/(?:^|\.)Feature\.init$/.test(callee) && object && decidesMajor(object)) {
                 context.report({ node: call, messageId: 'manualFlag', data: { what: `\`${callee}()\`` } });
             }
         }
@@ -647,7 +610,7 @@ module.exports = {
                 return;
             }
 
-            forEachNode(sourceCode, fn.body, (node) => {
+            walk(fn.body, (node) => {
                 const isBuilder = node.type === 'CallExpression' && COMPONENT_BUILDERS.has(staticName(node.callee));
 
                 if (isBuilder && stringValue(node.arguments[0])) {

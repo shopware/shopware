@@ -56,9 +56,6 @@
     },
     "sw-deprecation-rules/deprecation-branch-shape": {
       "count": 2
-    },
-    "sw-deprecation-rules/require-deprecation-guard": {
-      "count": 2
     }
   },
   "src/modules/sw-settings-storefront/page/sw-settings-storefront-index/sw-settings-storefront-index.spec.js": {

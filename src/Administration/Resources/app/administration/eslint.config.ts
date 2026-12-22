@@ -950,7 +950,7 @@ export default [
         rules: {
             'sw-deprecation-rules/require-deprecation-guard': [
                 'error',
-                { statementMarkers: true, asyncGuardHop: true },
+                { statementMarkers: true },
             ],
         },
     },

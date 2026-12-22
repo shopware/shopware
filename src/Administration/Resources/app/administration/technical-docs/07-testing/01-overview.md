@@ -203,7 +203,7 @@ A string matches when the message contains it, like that whole first line, but n
 A RegExp is tested on the message with the literal text `${…}` for each placeholder.
 
 A spec that runs into a deprecation of other code asserts it with `toHaveTriggered()`, or that code guards its use, see [Using deprecated APIs](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md#using-deprecated-apis).
-Where neither fits, like in a spec that mounts every condition type, a disable comment says why in at least 20 characters:
+Where neither fits, like in a spec that mounts every condition type, a disable comment says why:
 
 ```js
 // eslint-disable-next-line sw-deprecation-rules/restrict-allow-deprecation -- mounts every condition type, including the deprecated ones

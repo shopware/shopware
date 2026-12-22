@@ -9424,11 +9424,6 @@
       "count": 1
     }
   },
-  "src/module/sw-product-stream/component/sw-product-stream-value/sw-product-stream-value.html.twig": {
-    "sw-deprecation-rules/deprecation-branch-shape": {
-      "count": 1
-    }
-  },
   "src/module/sw-product-stream/component/sw-product-stream-value/sw-product-stream-value.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 5

@@ -314,6 +314,7 @@ The sweep makes these changes:
   A bare `<template>` that held the kept side is unwrapped.
 - It removes `it.deprecated('v6.8.0.0')` tests, the `describe()` blocks they leave without a test, with their hooks, and the spec files it left without a test.
 - It removes members marked `@deprecated tag:v6.8.0` that start with their runtime guard or are `@private`, once neither their file nor the template it imports uses them.
+- On the files it changed, it removes the imports, the constants without side effects, the destructured names, the functions and the types that nothing uses any more.
 
 It leaves these for a person and lists them at the end:
 
@@ -327,7 +328,7 @@ It does not touch these at all:
 
 - public members without a runtime guard, `data()` entries, attributes and elements that a template marker names, and whole components, files and Twig blocks marked for the major,
 - uses in other files, like a component that extends the one it changed,
-- `allowDeprecation()` patterns of the removed deprecations, imports, declarations and parameters left unused, and tests the removal left without an assertion.
+- `allowDeprecation()` patterns of the removed deprecations, unused parameters, and tests the removal left without an assertion.
   The lint reports these after the sweep.
 
 After the sweep, review `git diff` and work through the list:

@@ -40,18 +40,12 @@ describe('module/sw-cms/component/sw-cms-sidebar (app blocks)', () => {
         };
 
         const page = {
-            sections: new EntityCollection(
-                [],
-                'sections',
-                null,
-                null,
-                [
-                    new Entity('1111', 'section', {
-                        type: 'sidebar',
-                        blocks: new EntityCollection([], 'blocks', null, null, []),
-                    }),
-                ],
-            ),
+            sections: new EntityCollection([], 'sections', null, null, [
+                new Entity('1111', 'section', {
+                    type: 'sidebar',
+                    blocks: new EntityCollection([], 'blocks', null, null, []),
+                }),
+            ]),
             type: CMS.PAGE_TYPES.LISTING,
         };
 

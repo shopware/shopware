@@ -150,6 +150,12 @@ Such fields now use the column type of their closest registered parent, so the c
 Filters nested in a `MultiFilter` and post filters are not checked.
 `Criteria::hasEqualsFilter()` is deprecated and will be removed in 6.9, use `$criteria->hasFilter(EqualsFilter::class, $field)` instead.
 
+### Product listing rating aggregation
+
+Extensions that inspect the rating filter in `ProductListingCollectFilterEvent` now receive a `MaxAggregation` named `rating` directly.
+If you accessed the inner aggregation through `rating-exists`, use the `rating` aggregation instead.
+The Store API still returns the maximum under `rating`.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.

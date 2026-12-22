@@ -11,7 +11,13 @@ import {
     missingEntityPrivilegeChips,
 } from 'src/core/helper/mcp-privilege.helper';
 import escape from 'lodash-es/escape';
-import { buildGroups, humanizeLabel, humanizeCommonPrefix } from './mcp-allowlist.utils';
+import {
+    buildGroups,
+    humanizeLabel,
+    humanizeCommonPrefix,
+    isResourceGranted,
+    isResourceUriAvailable,
+} from './mcp-allowlist.utils';
 import template from './sw-integration-mcp-allowlist.html.twig';
 import './sw-integration-mcp-allowlist.scss';
 
@@ -157,7 +163,7 @@ export default {
         staleResourceUris() {
             if (this.resourcesAllowlist === null) return [];
             const available = this.availableResources.map((r) => r.uri);
-            return this.resourcesAllowlist.filter((uri) => !available.includes(uri));
+            return this.resourcesAllowlist.filter((uri) => !isResourceUriAvailable(uri, available));
         },
 
         stalePromptNames() {
@@ -213,7 +219,7 @@ export default {
                 Object.entries(this.resourceGroups).forEach(([prefix, resources]) => {
                     if (!activePrefixes.has(prefix)) return;
                     resources.forEach((resource) => {
-                        if (!this.resourcesAllowlist.includes(resource.uri)) {
+                        if (!isResourceGranted(resource.uri, this.resourcesAllowlist)) {
                             suggestions.push({ kind: 'resource', name: resource.uri });
                         }
                     });
@@ -570,12 +576,13 @@ export default {
         // Resources
         isResourceSelected(uri) {
             if (this.resourcesAllowlist === null) return true;
-            return this.resourcesAllowlist.includes(uri);
+            return isResourceGranted(uri, this.resourcesAllowlist);
         },
 
+        /** Deselecting drops every entry that grants the resource, including concrete URIs of a template. */
         onToggleResource(uri, isSelected) {
             const current = this.resourcesAllowlist ?? [];
-            const updated = isSelected ? [...current, uri] : current.filter((u) => u !== uri);
+            const updated = isSelected ? [...current, uri] : current.filter((entry) => !isResourceGranted(uri, [entry]));
             this.emitUpdated({ resources: updated });
         },
 
@@ -645,7 +652,7 @@ export default {
                 const uris = items.map((r) => r.uri);
                 const updated = checked
                     ? [...current, ...uris.filter((u) => !current.includes(u))]
-                    : current.filter((u) => !uris.includes(u));
+                    : current.filter((entry) => !uris.some((uri) => isResourceGranted(uri, [entry])));
                 this.emitUpdated({ resources: updated });
                 return;
             }
@@ -680,6 +687,10 @@ export default {
         typeSelectedCount(type) {
             const selection = this.selectionForType(type);
             if (selection === null) return this.typeTotal(type);
+
+            if (type === 'resources') {
+                return this.allNamesForType(type).filter((uri) => isResourceGranted(uri, selection)).length;
+            }
 
             const selected = new Set(selection);
             return this.allNamesForType(type).filter((name) => selected.has(name)).length;

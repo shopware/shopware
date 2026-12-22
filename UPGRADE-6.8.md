@@ -2015,6 +2015,7 @@ $redemptions = $promotion->getOrdersPerCustomerCount()[$customerId] ?? 0;
 
 // After
 $criteria = (new Criteria())
+    ->addFilter(new EqualsFilter('isTest', false))
     ->addFilter(new EqualsFilter('orderCustomer.customerId', $customerId))
     ->addFilter(new EqualsFilter('lineItems.promotionId', $promotion->getId()));
 

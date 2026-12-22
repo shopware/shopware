@@ -483,7 +483,7 @@ class StoreApiGenerator implements ApiDefinitionGeneratorInterface
         // a DELETE only confirms removal and returns no localised payload
         $this->injectHeaderParameter($specs, 'swLanguageId', 'sw-language-id', skipDelete: true);
         $this->injectHeaderParameter($specs, 'swContextSource', 'sw-context-source', skipDelete: false);
-        // every request resolves a context, and a test session decides about the orders it places
+        // every request resolves a context, which checks this header
         $this->injectHeaderParameter($specs, 'swTestSession', 'sw-test-session', skipDelete: false);
     }
 

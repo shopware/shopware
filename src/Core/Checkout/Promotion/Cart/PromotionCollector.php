@@ -459,7 +459,7 @@ class PromotionCollector implements CartDataCollectorInterface
     }
 
     /**
-     * Counts the orders of the customer that redeemed a promotion with a per-customer limit, without cancelled orders.
+     * Counts the orders of the customer that redeemed a promotion with a per-customer limit, without cancelled and test orders.
      *
      * @return array<string, int> keyed by promotion id
      */
@@ -496,6 +496,7 @@ class PromotionCollector implements CartDataCollectorInterface
               AND order_line_item.promotion_id IN (:promotionIds)
               AND order_line_item.version_id = :versionId
               AND state_machine_state.technical_name != :cancelledState
+              AND `order`.is_test = 0
             GROUP BY order_line_item.promotion_id
         SQL;
 

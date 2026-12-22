@@ -17,7 +17,11 @@ const newSnippetModalStub = {
     template: '<div class="sw-settings-country-new-snippet-modal"></div>',
 };
 
-type CustomFieldFixture = { name: string; config: { label?: Record<string, string> } | null };
+type CustomFieldFixture = {
+    name: string;
+    type: string;
+    config: { customFieldType?: string; label?: Record<string, string> } | null;
+};
 
 async function createWrapper({
     customFields = [] as CustomFieldFixture[],
@@ -100,11 +104,19 @@ async function openSnippetModal(wrapper: VueWrapper) {
 
 describe('src/module/sw-settings-country/component/sw-settings-country-address-handling/custom-field-snippets', () => {
     /** @characterization */
-    it('should offer the custom fields of address custom field sets as snippets', async () => {
+    it('should offer only active text and number fields from address custom field sets', async () => {
         const { wrapper, customFieldRepository } = await createWrapper({
             customFields: [
-                { name: 'floor', config: { label: { 'en-GB': 'Floor' } } },
-                { name: 'delivery_note', config: null },
+                { name: 'floor', type: 'int', config: { customFieldType: 'number', label: { 'en-GB': 'Floor' } } },
+                { name: 'delivery_note', type: 'text', config: null },
+                { name: 'unit', type: 'int', config: null },
+                { name: 'distance', type: 'float', config: null },
+                { name: 'photo', type: 'text', config: { customFieldType: 'media' } },
+                { name: 'colour', type: 'text', config: { customFieldType: 'colorpicker' } },
+                { name: 'contact', type: 'select', config: { customFieldType: 'entity' } },
+                { name: 'options', type: 'select', config: null },
+                { name: 'flag', type: 'bool', config: null },
+                { name: 'cost', type: 'price', config: null },
             ],
         });
 
@@ -114,6 +126,8 @@ describe('src/module/sw-settings-country/component/sw-settings-country-address-h
             { id: 'address/first_name', name: 'sw-custom-snippet.address.firstName' },
             { id: 'custom_fields/floor', name: 'Floor' },
             { id: 'custom_fields/delivery_note', name: 'delivery_note' },
+            { id: 'custom_fields/unit', name: 'unit' },
+            { id: 'custom_fields/distance', name: 'distance' },
         ]);
 
         const [criteria] = customFieldRepository.search.mock.calls[0];
@@ -123,13 +137,16 @@ describe('src/module/sw-settings-country/component/sw-settings-country-address-h
                 field: 'customFieldSet.relations.entityName',
                 value: 'customer_address|order_address',
             },
+            { type: 'equals', field: 'active', value: true },
         ]);
     });
 
     /** @characterization */
     it('should label custom field snippets by the custom field label', async () => {
         const { wrapper } = await createWrapper({
-            customFields: [{ name: 'floor', config: { label: { 'en-GB': 'Floor' } } }],
+            customFields: [
+                { name: 'floor', type: 'int', config: { customFieldType: 'number', label: { 'en-GB': 'Floor' } } },
+            ],
         });
 
         const getLabelProperty = wrapper.findComponent(multiSnippetDragAndDropStub).props('getLabelProperty') as (

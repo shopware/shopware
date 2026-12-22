@@ -10,9 +10,7 @@
             {%- if snippetPath starts with 'custom_fields/' -%}
                 {#- custom fields have no snippet file, their value is read from the address directly -#}
                 {%- set customFieldValue = address.customFields[snippetPath|slice(14)] ?? null -%}
-                {%- if customFieldValue is iterable -%}
-                    {{- customFieldValue|filter(value => value is scalar)|join(', ') -}}
-                {%- elseif customFieldValue is scalar and customFieldValue is not bool -%}
+                {%- if customFieldValue is scalar and customFieldValue is not bool -%}
                     {{- customFieldValue -}}
                 {%- endif -%}
             {%- else -%}

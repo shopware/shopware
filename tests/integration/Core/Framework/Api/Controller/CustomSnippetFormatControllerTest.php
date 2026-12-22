@@ -351,7 +351,7 @@ class CustomSnippetFormatControllerTest extends TestCase
             'expectedHtml' => 'Vin',
         ];
 
-        yield 'render custom fields' => [
+        yield 'render text and numeric custom fields and skip arrays' => [
             'payload' => [
                 'format' => [
                     [
@@ -369,14 +369,14 @@ class CustomSnippetFormatControllerTest extends TestCase
                     'address' => [
                         'firstName' => 'Vin',
                         'customFields' => [
-                            'floor' => 3,
+                            'floor' => 0,
                             'delivery_note' => '<b>Ring twice</b>',
-                            'tags' => ['front door', ['nested'], 'garage'],
+                            'tags' => ['front door', 'garage'],
                         ],
                     ],
                 ],
             ],
-            'expectedHtml' => 'Vin 3<br/>&lt;b&gt;Ring twice&lt;/b&gt;<br/>front door, garage',
+            'expectedHtml' => 'Vin 0<br/>&lt;b&gt;Ring twice&lt;/b&gt;',
         ];
 
         yield 'render custom fields ignores missing, empty and boolean values' => [

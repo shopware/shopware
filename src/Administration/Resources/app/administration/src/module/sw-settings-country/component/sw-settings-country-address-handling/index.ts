@@ -52,6 +52,12 @@ const DefaultAddressFormat = [
 ] as string[][];
 const PREVIEW_LOADING_HIDE_DELAY = 300 as number;
 const CUSTOM_FIELD_SNIPPET_PREFIX = 'custom_fields/';
+const ADDRESS_CUSTOM_FIELD_TYPES = [
+    'text',
+    'number',
+    'int',
+    'float',
+];
 const ADDRESS_ENTITIES = ['customer_address', 'order_address'];
 
 /**
@@ -540,6 +546,7 @@ export default Component.wrapComponentConfig({
             const criteria = new Criteria(1, 500);
             criteria
                 .addFilter(Criteria.equalsAny('customFieldSet.relations.entityName', ADDRESS_ENTITIES))
+                .addFilter(Criteria.equals('active', true))
                 .addSorting(Criteria.sort('name', 'ASC'));
 
             const customFields = await this.repositoryFactory
@@ -554,7 +561,11 @@ export default Component.wrapComponentConfig({
             const labels: Record<string, string> = {};
 
             customFields.forEach((customField) => {
-                const config = customField.config as { label?: { [key: string]: string } } | null;
+                const config = customField.config as { customFieldType?: string; label?: Record<string, string> } | null;
+                if (!ADDRESS_CUSTOM_FIELD_TYPES.includes(config?.customFieldType || customField.type)) {
+                    return;
+                }
+
                 const label = getInlineSnippet(config?.label ?? {}) as string;
 
                 labels[customField.name] = label || customField.name;

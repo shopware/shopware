@@ -8,6 +8,7 @@ use Shopware\Core\Content\Test\Media\MediaFixtures;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * @internal
@@ -98,5 +99,26 @@ class FileNameProviderTest extends TestCase
         );
 
         static::assertSame($existingFileName . '_(1)', $new);
+    }
+
+    public function testItSkipsEveryTakenName(): void
+    {
+        $existing = $this->getJpg();
+
+        $existingFileName = $existing->getFileName();
+        static::assertIsString($existingFileName);
+
+        static::getContainer()->get('media.repository')->create([
+            [
+                'id' => Uuid::randomHex(),
+                'mimeType' => 'image/jpg',
+                'fileExtension' => 'jpg',
+                'fileName' => $existingFileName . '_(1)',
+            ],
+        ], $this->context);
+
+        $new = $this->nameProvider->provide($existingFileName, 'jpg', null, $this->context);
+
+        static::assertSame($existingFileName . '_(2)', $new);
     }
 }

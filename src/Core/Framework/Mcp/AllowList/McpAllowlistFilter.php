@@ -29,6 +29,9 @@ class McpAllowlistFilter
      * shopware://tool-result/ URIs are always allowed — they are session-scoped
      * internal resources produced by tool calls, not app-registered resources.
      *
+     * An allowlist entry is a concrete URI or a resource template, and a template allows every
+     * concrete URI of it. See {@see McpResourceUriMatcher}.
+     *
      * @param list<string> $allowlist
      */
     public function isResourceReadDenied(string $resourceUri, array $allowlist): bool
@@ -37,7 +40,7 @@ class McpAllowlistFilter
             return false;
         }
 
-        return !\in_array($resourceUri, $allowlist, true);
+        return !McpResourceUriMatcher::isAllowed($resourceUri, $allowlist);
     }
 
     /**

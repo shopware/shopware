@@ -2,6 +2,7 @@ node_modules/
 .vscode
 /test-results/
 /playwright-report/
+/pre-update-results/
 /post-update-results/
 /playwright/.cache/
 /playwright/.auth/

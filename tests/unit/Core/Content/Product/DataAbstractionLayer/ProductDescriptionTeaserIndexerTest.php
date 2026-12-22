@@ -44,7 +44,7 @@ class ProductDescriptionTeaserIndexerTest extends TestCase
         $query->method('getOffset')->willReturn(['offset' => 50]);
 
         $factory = static::createStub(IteratorFactory::class);
-        $factory->method('createIterator')->willReturn($query);
+        $factory->method('createIndexingIterator')->willReturn($query);
 
         $message = $this->createIndexer(iteratorFactory: $factory)->iterate(null);
 
@@ -59,7 +59,7 @@ class ProductDescriptionTeaserIndexerTest extends TestCase
         $query->method('fetch')->willReturn([]);
 
         $factory = static::createStub(IteratorFactory::class);
-        $factory->method('createIterator')->willReturn($query);
+        $factory->method('createIndexingIterator')->willReturn($query);
 
         static::assertNull($this->createIndexer(iteratorFactory: $factory)->iterate(null));
     }
@@ -118,7 +118,7 @@ class ProductDescriptionTeaserIndexerTest extends TestCase
         $query->method('fetchCount')->willReturn(42);
 
         $factory = static::createStub(IteratorFactory::class);
-        $factory->method('createIterator')->willReturn($query);
+        $factory->method('createIndexingIterator')->willReturn($query);
 
         static::assertSame(42, $this->createIndexer(iteratorFactory: $factory)->getTotal());
     }

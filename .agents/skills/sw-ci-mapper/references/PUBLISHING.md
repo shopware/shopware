@@ -13,8 +13,9 @@ Publish yourself only when the user asks for it and the session can write to Con
    Writing needs two permissions: the session may call the write operations, and the connection to Confluence was granted write access.
    When a write is refused for a missing scope, the user has to connect the connector again and accept the write access, changing the setting of the session is not enough.
    Never delete a page, an attachment or any other content, report what is left over instead.
-3. Write only under the root page "CI pipeline documentation" unless the owners name another.
-   It holds three pages: "About sw-ci-mapper" and the two section pages, "CI pipeline inventory" and "CI pipeline audit".
+3. Write only under the root page "CI pipeline documentation".
+   The user names the page it sits under: ask for it when it is not given, and never pick a place yourself.
+   The root page holds three pages: "About sw-ci-mapper" and the two section pages, "CI pipeline inventory" and "CI pipeline audit".
 
    ```text
    CI pipeline documentation

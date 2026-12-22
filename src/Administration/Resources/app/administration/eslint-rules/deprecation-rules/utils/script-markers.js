@@ -24,11 +24,17 @@ const DECLARATIONS = new Set([
     'VariableDeclaration',
 ]);
 
+/** The accessors of a computed written as an object, like `total: { get() {}, set(value) {} }`. */
+const COMPUTED_ACCESSORS = new Set([
+    'get',
+    'set',
+]);
+
 /**
- * Whether `node` is a function, where a ternary in an expression body has no statement to carry its marker.
+ * Whether `node` is a function of any form: a declaration, an expression or an arrow.
  */
 function isFunction(node) {
-    return ['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node.type);
+    return ['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node?.type);
 }
 
 /**
@@ -109,6 +115,25 @@ function memberMarkerVersions(sourceCode, node) {
 }
 
 /**
+ * The computed whose accessor `member` is, like `total` for the `get` of `computed: { total: { get() {} } }`, or else
+ * `member` itself. The marker of such an accessor sits on its computed.
+ */
+function computedOf(member) {
+    const accessors = member.parent;
+    const computed = accessors?.parent;
+    const section = computed?.parent?.parent;
+    const isAccessor =
+        member.type === 'Property' &&
+        COMPUTED_ACCESSORS.has(member.key.name) &&
+        computed?.type === 'Property' &&
+        computed.value === accessors &&
+        section?.type === 'Property' &&
+        section.key.name === 'computed';
+
+    return isAccessor ? computed : member;
+}
+
+/**
  * The `@deprecated tag:` versions of every declaration around `node`, innermost first, see `DECLARATIONS`, like the
  * member around a callback that holds it, the computed around its `get`, or the class around its method.
  * The major deletes such a declaration as a whole, with everything inside it, so it removes `node` with it.
@@ -169,7 +194,9 @@ function branchMarkerVersions(sourceCode, condition) {
 }
 
 module.exports = {
+    isFunction,
     deprecatedVersions,
+    computedOf,
     memberMarkerVersions,
     enclosingDeclarationMarkerVersions,
     branchMarkerVersions,

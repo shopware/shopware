@@ -1014,6 +1014,7 @@ While a checkout runs in test mode, the sales channel context in the payment val
 Both are absent in live checkouts.
 They describe the visitor's session, which can differ from the order.
 Once the order exists, read `order.isTest` instead, for example from the payment payloads, also on pages after the order, such as when a placed order is paid again.
+
 ### Signed ACL token for app backends
 
 App backends can now check what the current Administration user is allowed to do without calling the shop.

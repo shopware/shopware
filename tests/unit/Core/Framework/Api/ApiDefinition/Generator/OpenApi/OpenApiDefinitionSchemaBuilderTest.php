@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\OpenApi
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\FieldConstraintResolver;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldEnumProviderInterface;
@@ -51,7 +52,7 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
     public function testEntityNameConversion(): void
     {
-        $schema = $this->schemaBuilder->getSchemaByDefinition(
+        $schema = $this->schemaBuilder->createSchemas(
             $this->definitionRegistry->get(SimpleDefinition::class),
             '/simple',
             false
@@ -62,7 +63,7 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
     public function testAssociationSchemas(): void
     {
-        $schema = $this->schemaBuilder->getSchemaByDefinition(
+        $schema = $this->schemaBuilder->createSchemas(
             $this->definitionRegistry->get(ComplexDefinition::class),
             '/complex',
             false
@@ -73,13 +74,13 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
     public function testRequiredAssociationIsOnlyRequiredInFlatSchema(): void
     {
-        $schema = $this->schemaBuilder->getSchemaByDefinition(
+        $schema = $this->schemaBuilder->createSchemas(
             $this->definitionRegistry->get(ComplexDefinition::class),
             '/complex',
             false
         );
-        $flatSchema = json_decode($schema['Complex']->toJson(), true, flags: \JSON_THROW_ON_ERROR);
-        $jsonApiSchema = json_decode($schema['ComplexJsonApi']->toJson(), true, flags: \JSON_THROW_ON_ERROR);
+        $flatSchema = $schema['Complex'];
+        $jsonApiSchema = $schema['ComplexJsonApi'];
 
         static::assertContains('idField', $flatSchema['required']);
         static::assertContains('simpleManys', $flatSchema['required']);
@@ -89,14 +90,14 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
     public function testRequiredFieldsAreLimitedToGeneratedProperties(): void
     {
-        $schema = $this->schemaBuilder->getSchemaByDefinition(
+        $schema = $this->schemaBuilder->createSchemas(
             $this->definitionRegistry->get(DefinitionWithHiddenRequiredTranslation::class),
             '/definition-with-hidden-required-translation',
             true
         );
 
-        $flatSchema = json_decode($schema['DefinitionWithHiddenRequiredTranslation']->toJson(), true, flags: \JSON_THROW_ON_ERROR);
-        $jsonApiSchema = json_decode($schema['DefinitionWithHiddenRequiredTranslationJsonApi']->toJson(), true, flags: \JSON_THROW_ON_ERROR);
+        $flatSchema = $schema['DefinitionWithHiddenRequiredTranslation'];
+        $jsonApiSchema = $schema['DefinitionWithHiddenRequiredTranslationJsonApi'];
 
         static::assertSame(['id', 'visible'], $flatSchema['required']);
         static::assertSame(['id', 'visible'], $jsonApiSchema['allOf'][1]['required']);
@@ -106,12 +107,12 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
     public function testTypeConversion(): void
     {
-        $schema = $this->schemaBuilder->getSchemaByDefinition(
+        $schema = $this->schemaBuilder->createSchemas(
             $this->definitionRegistry->get(SimpleDefinition::class),
             '/simple',
             false
         );
-        $properties = json_decode($schema['Simple']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+        $properties = $schema['Simple']['properties'];
         static::assertArrayHasKey('id', $properties);
         static::assertArrayHasKey('type', $properties['id']);
         static::assertSame('string', $properties['id']['type']);
@@ -142,12 +143,12 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
     public function testFlagConversion(): void
     {
-        $schema = $this->schemaBuilder->getSchemaByDefinition(
+        $schema = $this->schemaBuilder->createSchemas(
             $this->definitionRegistry->get(SimpleDefinition::class),
             '/simple',
             false
         );
-        $properties = json_decode($schema['Simple']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+        $properties = $schema['Simple']['properties'];
 
         static::assertArrayHasKey('requiredField', $properties);
         static::assertArrayHasKey('readOnlyField', $properties);
@@ -165,12 +166,12 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         );
         $enumProvider->method('getChoices')->willReturn(['first', 'second']);
 
-        $schema = (new OpenApiDefinitionSchemaBuilder(new FieldConstraintResolver([$enumProvider])))->getSchemaByDefinition(
+        $schema = (new OpenApiDefinitionSchemaBuilder(new FieldConstraintResolver([$enumProvider])))->createSchemas(
             $this->definitionRegistry->get(SimpleDefinition::class),
             '/simple',
             false
         );
-        $properties = json_decode($schema['Simple']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+        $properties = $schema['Simple']['properties'];
 
         static::assertSame(['first', 'second'], $properties['stringField']['enum']);
         static::assertArrayNotHasKey('enum', $properties['intField']);
@@ -178,12 +179,12 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
     public function testComputedAndRuntimeJsonFieldsAreReadOnly(): void
     {
-        $schema = $this->schemaBuilder->getSchemaByDefinition(
+        $schema = $this->schemaBuilder->createSchemas(
             $this->definitionRegistry->get(DefinitionWithReadOnlyJsonFields::class),
             '/definition-with-read-only-json-fields',
             false
         );
-        $properties = json_decode($schema['DefinitionWithReadOnlyJsonFields']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+        $properties = $schema['DefinitionWithReadOnlyJsonFields']['properties'];
 
         static::assertArrayNotHasKey('readOnly', $properties['writableJson']);
         static::assertTrue($properties['computedJson']['readOnly']);
@@ -192,12 +193,12 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
     public function testExtensionConversion(): void
     {
-        $schema = $this->schemaBuilder->getSchemaByDefinition(
+        $schema = $this->schemaBuilder->createSchemas(
             $this->definitionRegistry->get(SimpleExtendedDefinition::class),
             '/simple-extended',
             false
         );
-        $properties = json_decode($schema['SimpleExtended']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+        $properties = $schema['SimpleExtended']['properties'];
 
         static::assertArrayHasKey('extensions', $properties);
         static::assertArrayHasKey('properties', $properties['extensions']);
@@ -213,10 +214,10 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         $definition->addExtension($extension);
 
         try {
-            $fullSchema = $this->schemaBuilder->getSchemaByDefinition($definition, '/json-override-entity', true);
-            $schema = $this->schemaBuilder->getExtensionSchemaByDefinition($definition, '/json-override-entity', true);
-            $fullProperties = json_decode($fullSchema['JsonOverrideEntity']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
-            $properties = json_decode($schema['JsonOverrideEntity']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+            $fullSchema = $this->schemaBuilder->createSchemas($definition, '/json-override-entity', true);
+            $schema = $this->schemaBuilder->createExtensionSchemas($definition, '/json-override-entity', true);
+            $fullProperties = $fullSchema['JsonOverrideEntity']['properties'];
+            $properties = $schema['JsonOverrideEntity']['properties'];
 
             static::assertSame(['extensions'], array_keys($properties));
             static::assertSame($fullProperties['extensions'], $properties['extensions']);
@@ -231,13 +232,13 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
 
     public function testAssociationDescriptions(): void
     {
-        $schema = $this->schemaBuilder->getSchemaByDefinition(
+        $schema = $this->schemaBuilder->createSchemas(
             $this->definitionRegistry->get(ComplexDefinition::class),
             '/complex',
             false
         );
 
-        $properties = json_decode($schema['Complex']->toJson(), true, flags: \JSON_THROW_ON_ERROR)['properties'];
+        $properties = $schema['Complex']['properties'];
 
         // Test ManyToOne association description
         static::assertArrayHasKey('simpleTo', $properties);
@@ -252,5 +253,43 @@ class OpenApiDefinitionSchemaBuilderTest extends TestCase
         // Test with empty description
         static::assertArrayHasKey('simpleToWithEmptyDescription', $properties);
         static::assertArrayNotHasKey('description', $properties['simpleToWithEmptyDescription']);
+    }
+
+    public function testJsonTypeOmitsTheJsonApiSchema(): void
+    {
+        $schema = $this->schemaBuilder->createSchemas(
+            $this->definitionRegistry->get(SimpleDefinition::class),
+            '/simple',
+            false,
+            apiType: DefinitionService::TYPE_JSON
+        );
+
+        static::assertSame(['Simple'], array_keys($schema));
+        static::assertSame(['description', 'required', 'properties', 'type'], array_keys($schema['Simple']));
+    }
+
+    public function testRelationshipsAreReferencedInTheFlatSchemaAndLinkedInTheJsonApiSchema(): void
+    {
+        $schema = $this->schemaBuilder->createSchemas(
+            $this->definitionRegistry->get(ComplexDefinition::class),
+            '/complex',
+            false
+        );
+
+        static::assertSame(
+            ['$ref' => '#/components/schemas/Simple', 'description' => 'A reference to a simple entity'],
+            $schema['Complex']['properties']['simpleTo']
+        );
+        static::assertSame(
+            ['description' => 'Multiple simple entities', 'type' => 'array', 'items' => ['$ref' => '#/components/schemas/Simple']],
+            $schema['Complex']['properties']['simpleManys']
+        );
+
+        $resource = $schema['ComplexJsonApi']['allOf'][1];
+        static::assertSame(['$ref' => '#/components/schemas/resource'], $schema['ComplexJsonApi']['allOf'][0]);
+        static::assertArrayNotHasKey('simpleTo', $resource['properties']);
+        static::assertSame('object', $resource['properties']['relationships']['properties']['simpleTo']['type']);
+        static::assertSame('simple', $resource['properties']['relationships']['properties']['simpleTo']['properties']['data']['properties']['type']['example']);
+        static::assertSame('array', $resource['properties']['relationships']['properties']['simpleManys']['properties']['data']['type']);
     }
 }

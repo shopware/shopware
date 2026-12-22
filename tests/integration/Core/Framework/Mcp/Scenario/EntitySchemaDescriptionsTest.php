@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Integration\Core\Framework\Mcp\Scenario;
 
 use Doctrine\DBAL\Connection;
-use OpenApi\Annotations\Property;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi\OpenApiDefinitionSchemaBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
@@ -43,15 +42,9 @@ class EntitySchemaDescriptionsTest extends McpScenarioTestCase
         $registry = static::getContainer()->get(DefinitionInstanceRegistry::class);
         $builder = static::getContainer()->get(OpenApiDefinitionSchemaBuilder::class);
 
-        $schema = $builder->getSchemaByDefinition($registry->get(CategoryDefinition::class), '/category', false);
+        $schema = $builder->createSchemas($registry->get(CategoryDefinition::class), '/category', false);
 
-        $enum = null;
-        foreach ($schema['Category']->properties as $property) {
-            \assert($property instanceof Property);
-            if ($property->property === 'type') {
-                $enum = $property->enum;
-            }
-        }
+        $enum = $schema['Category']['properties']['type']['enum'] ?? null;
 
         static::assertIsArray($enum);
         static::assertEqualsCanonicalizing(array_values($enum), array_values($this->fieldsOf('category')['type']['allowedValues']));

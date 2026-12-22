@@ -40,6 +40,7 @@ test(
             ];
 
             for (const type of documents) {
+                // eslint-disable-next-line playwright/no-conditional-in-test -- the loop runs once per document type
                 if (requiresCreditNote.includes(type)) {
                     await ShopAdmin.attemptsTo(AddCreditItem(order.id));
                 }
@@ -50,6 +51,7 @@ test(
                     referencedDocumentId: invoiceDocumentId,
                 })();
 
+                // eslint-disable-next-line playwright/no-conditional-in-test -- the loop runs once per document type
                 if (type === 'invoice') {
                     invoiceDocumentId = documentId;
                 }

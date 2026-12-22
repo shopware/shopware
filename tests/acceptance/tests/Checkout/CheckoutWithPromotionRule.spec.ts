@@ -87,10 +87,12 @@ test.describe('Newsletter recipient promotion', () => {
                 SubmitOrder,
             }) => {
                 const customer =
+                    // eslint-disable-next-line playwright/no-conditional-in-test -- the test runs once per customer type
                     customerType === 'Guest'
                         ? { ...DefaultSalesChannel.customer, id: IdProvider.getIdPair().uuid, email: guestCustomerEmail }
                         : await TestDataService.createCustomer();
 
+                // eslint-disable-next-line playwright/no-conditional-in-test -- the test runs once per customer type
                 if (customerType === 'Registered') {
                     await ShopCustomer.attemptsTo(Login(customer));
                 }
@@ -107,6 +109,7 @@ test.describe('Newsletter recipient promotion', () => {
                     formatPrice(productGrossPrice),
                 );
 
+                // eslint-disable-next-line playwright/no-conditional-in-test -- the test runs once per customer type
                 if (customerType === 'Registered') {
                     const promoItem = await StorefrontOffCanvasCart.getLineItemByPromotionName(promotionName);
                     await ShopCustomer.expects(promoItem.promotionLabel).toContainText(promotionName);
@@ -117,6 +120,7 @@ test.describe('Newsletter recipient promotion', () => {
                 }
 
                 await ShopCustomer.presses(StorefrontOffCanvasCart.goToCheckoutButton);
+                // eslint-disable-next-line playwright/no-conditional-in-test -- the test runs once per customer type
                 if (customerType === 'Guest') {
                     await StorefrontAccountLogin.page.waitForURL('**/checkout/register', { waitUntil: 'commit' });
                     await ShopCustomer.expects(StorefrontAccountLogin.registerEmailInput).toBeVisible();

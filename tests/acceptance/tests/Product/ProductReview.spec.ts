@@ -60,6 +60,7 @@ test(
             await ShopCustomer.expects(StorefrontProductDetail.reviewLoginForm).toBeVisible();
             await ShopCustomer.expects(StorefrontProductDetail.forgottenPasswordLink).toBeVisible();
             await ShopCustomer.attemptsTo(LoginViaReviewsTab(product, customer));
+            // eslint-disable-next-line playwright/no-conditional-in-test -- the caches are only cleared on SaaS and PaaS instances
             if (InstanceMeta.isSaaS || InstanceMeta.isPaaS) {
                 await TestDataService.clearCaches();
             }

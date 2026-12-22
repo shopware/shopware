@@ -16,6 +16,7 @@ test(
             const acceptAllButton = StorefrontHome.consentAcceptAllCookiesButton;
             const isAcceptAllVisible = await acceptAllButton.isVisible().catch(() => false);
             // The button might be visible if acceptAllCookies config is enabled from a previous test
+            // eslint-disable-next-line playwright/no-conditional-in-test -- only logs a hint, the assertions below decide
             if (isAcceptAllVisible) {
                 console.warn('Accept All Cookies button is visible - this may indicate config bleed from previous test');
             }

@@ -226,6 +226,7 @@ test.describe('Commercial accounts without a contact person', () => {
 
             await test.step('The order confirmation mail addresses the company', async () => {
                 // Mailpit is only available on local/CI instances, not on SaaS or PaaS.
+                // eslint-disable-next-line playwright/no-conditional-in-test -- the step depends on the instance type
                 if (InstanceMeta.isSaaS || InstanceMeta.isPaaS) {
                     return;
                 }

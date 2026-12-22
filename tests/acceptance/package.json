@@ -11,7 +11,7 @@
   "scripts": {
     "format": "prettier --config \"$npm_package_config_prettier_config\" --check \"**/*.{js,cjs,ts}\"",
     "format:fix": "prettier --config \"$npm_package_config_prettier_config\" --write \"**/*.{js,cjs,ts}\" --cache",
-    "lint": "eslint . --ext .ts",
+    "lint": "eslint . --ext .ts --max-warnings 0",
     "lint:fix": "npm run lint -- --fix",
     "act": "npx playwright test --ui"
   },

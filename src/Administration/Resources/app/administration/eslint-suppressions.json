@@ -943,6 +943,11 @@
       "count": 83
     }
   },
+  "src/app/component/form/sw-colorpicker-deprecated/sw-colorpicker.html.twig": {
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 1
+    }
+  },
   "src/app/component/form/sw-compact-colorpicker/index.js": {
     "filename-rules/not-match": {
       "count": 1
@@ -1601,6 +1606,9 @@
   "src/app/component/meteor/sw-meteor-card/sw-meteor-card.html.twig": {
     "sw-deprecation-rules/deprecation-branch-shape": {
       "count": 1
+    },
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 1
     }
   },
   "src/app/component/meteor/sw-meteor-page/sw-meteor-page.html.twig": {
@@ -1741,6 +1749,11 @@
   },
   "src/app/component/rule/condition-type/sw-condition-line-item-purchase-price/index.js": {
     "filename-rules/not-match": {
+      "count": 1
+    }
+  },
+  "src/app/component/rule/condition-type/sw-condition-line-item-purchase-price/sw-condition-line-item-purchase-price.html.twig": {
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
       "count": 1
     }
   },
@@ -4872,6 +4885,9 @@
     },
     "filename-rules/not-match": {
       "count": 1
+    },
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 3
     }
   },
   "src/module/sw-bulk-edit/component/sw-bulk-edit-save-modal-process/sw-bulk-edit-save-modal-process.spec.js": {
@@ -8272,6 +8288,9 @@
   "src/module/sw-mail-template/page/sw-mail-template-index/sw-mail-template-index.html.twig": {
     "sw-deprecation-rules/deprecation-branch-shape": {
       "count": 2
+    },
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 2
     }
   },
   "src/module/sw-mail-template/view/sw-mail-template-view-header-footer/index.js": {
@@ -8391,6 +8410,9 @@
       "count": 1
     },
     "sw-deprecation-rules/deprecation-branch-shape": {
+      "count": 1
+    },
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
       "count": 1
     }
   },
@@ -8792,11 +8814,17 @@
     "max-params": {
       "count": 1
     },
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 7
+    },
     "sw-deprecation-rules/require-deprecation-guard": {
       "count": 7
     }
   },
   "src/module/sw-order/component/sw-order-document-card/sw-order-document-card.html.twig": {
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 3
+    },
     "vue/max-template-depth": {
       "count": 7
     }
@@ -9007,6 +9035,9 @@
   "src/module/sw-order/component/sw-order-select-document-type-modal/sw-order-select-document-type-modal.html.twig": {
     "sw-deprecation-rules/no-sw-radio-field-usage": {
       "count": 1
+    },
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 1
     }
   },
   "src/module/sw-order/component/sw-order-select-document-type-modal/sw-order-select-document-type-modal.spec.js": {
@@ -9068,6 +9099,11 @@
     },
     "sw-deprecation-rules/deprecation-branch-shape": {
       "count": 2
+    }
+  },
+  "src/module/sw-order/component/sw-order-state-history-card/sw-order-state-history-card.html.twig": {
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 3
     }
   },
   "src/module/sw-order/component/sw-order-state-history-modal/index.ts": {
@@ -9251,6 +9287,9 @@
     }
   },
   "src/module/sw-order/view/sw-order-create-base/sw-order-create-base.html.twig": {
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 4
+    },
     "vue/max-template-depth": {
       "count": 2
     }
@@ -9322,6 +9361,11 @@
       "count": 1
     },
     "sw-deprecation-rules/deprecation-branch-shape": {
+      "count": 1
+    }
+  },
+  "src/module/sw-order/view/sw-order-detail-documents/sw-order-detail-documents.html.twig": {
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
       "count": 1
     }
   },
@@ -9618,6 +9662,11 @@
   "src/module/sw-product/component/sw-product-price-form/index.js": {
     "filename-rules/not-match": {
       "count": 1
+    }
+  },
+  "src/module/sw-product/component/sw-product-price-form/sw-product-price-form.html.twig": {
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 2
     }
   },
   "src/module/sw-product/component/sw-product-price-form/sw-product-price-form.spec.js": {
@@ -9930,6 +9979,9 @@
     },
     "sw-deprecation-rules/deprecation-branch-shape": {
       "count": 2
+    },
+    "sw-deprecation-rules/no-unguarded-deprecated-use": {
+      "count": 1
     }
   },
   "src/module/sw-product/page/sw-product-detail/sw-product-detail.analytics.spec.ts": {

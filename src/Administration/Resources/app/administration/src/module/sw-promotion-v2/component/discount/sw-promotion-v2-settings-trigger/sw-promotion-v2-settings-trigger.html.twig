@@ -32,6 +32,7 @@
         {% endblock %}
 
         {% block sw_promotion_v2_settings_trigger_rule_selection_selection %}
+        {# @deprecated tag:v6.8.0 - Remove `:rule-filter`, the rule select then uses its default rule filter. #}
         <sw-select-rule-create
             v-model:rules="discount.discountRules"
             local-mode

@@ -974,6 +974,23 @@ export default [
             'sw-deprecation-rules/deprecation-branch-shape': 'error',
         },
     },
+    // Uses of deprecated APIs stop at their major and are silenced before it, see
+    // coding-guidelines/administration/feature-flags-and-deprecations.md
+    {
+        files: [
+            'src/**/*.js',
+            'src/**/*.ts',
+            'src/**/*.html.twig',
+        ],
+        ignores: [
+            'src/**/*.spec.js',
+            'src/**/*.spec.ts',
+            'src/**/*.spec/**',
+        ],
+        rules: {
+            'sw-deprecation-rules/no-unguarded-deprecated-use': 'error',
+        },
+    },
 
     // Source files only, tests may cast mocks and swallow errors
     {

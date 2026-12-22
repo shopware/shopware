@@ -2,6 +2,7 @@
 <div class="sw-promotion-v2-cart-condition-form">
 
     {% block sw_promotion_v2_cart_condition_form_rules_field %}
+    {# @deprecated tag:v6.8.0 - Remove `:rule-filter`, the rule select then uses its default rule filter. #}
     <sw-select-rule-create
         v-if="promotion"
         v-model:rules="promotion.cartRules"
@@ -119,6 +120,7 @@
             >
 
                 {% block sw_promotion_v2_cart_condition_setgroup_rules_field %}
+                {# @deprecated tag:v6.8.0 - Remove `:rule-filter`, the rule select then uses its default rule filter. #}
                 <sw-select-rule-create
                     v-model:rules="group.setGroupRules"
                     class="sw-promotion-v2-cart-condition-form__setgroup-rules"

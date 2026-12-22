@@ -1,0 +1,60 @@
+/**
+ * @sw-package framework
+ *
+ * Finds the `@deprecated tag:` markers of a template that tell what a major removes: the Twig and HTML comments
+ * directly above an element, like `{# @deprecated tag:v6.8.0 - Remove `@loading-change`. #}`.
+ */
+
+const { createJiti } = require('jiti');
+const { deprecatedVersions } = require('./script-markers');
+
+// The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS module.
+const { parseTemplateMarkers } = createJiti(__filename)('./api-markers.ts');
+
+/** A Twig or an HTML comment of a template. */
+const TEMPLATE_COMMENT = /\{#[\s\S]*?#\}|<!--[\s\S]*?-->/g;
+
+/** A name a marker quotes in backticks, like `` `:rule-filter` ``. */
+const QUOTED_NAME = /`([^`]+)`/g;
+
+/**
+ * Where the Twig and HTML comments right before `offset` start, with only whitespace between them.
+ * `offset` itself when no comment stands right before it.
+ */
+function commentRunStart(text, offset) {
+    let start = offset;
+
+    for (;;) {
+        const before = text.slice(0, start).trimEnd();
+        const opener = before.endsWith('#}') ? '{#' : before.endsWith('-->') ? '<!--' : null;
+        const openerStart = opener ? before.lastIndexOf(opener) : -1;
+
+        if (openerStart < 0) {
+            return start;
+        }
+
+        start = openerStart;
+    }
+}
+
+/**
+ * The well-formed `@deprecated tag:` markers of the comments directly above `offset` of a template, as
+ * `{ version, names }` with the names their comment quotes in backticks. Use it for the marker above an element.
+ *
+ * @example
+ * // {# @deprecated tag:v6.8.0 - Remove `@loading-change`. #}
+ * templateMarkersAbove(text, element.range[0]); // [{ version: 'v6.8.0', names: ['@loading-change'] }]
+ */
+function templateMarkersAbove(text, offset) {
+    const run = text.slice(commentRunStart(text, offset), offset);
+
+    return [...run.matchAll(TEMPLATE_COMMENT)].flatMap(([comment]) => {
+        const names = [...comment.matchAll(QUOTED_NAME)].map(([, name]) => name);
+
+        return deprecatedVersions(parseTemplateMarkers(comment)).map((version) => ({ version, names }));
+    });
+}
+
+module.exports = {
+    templateMarkersAbove,
+};

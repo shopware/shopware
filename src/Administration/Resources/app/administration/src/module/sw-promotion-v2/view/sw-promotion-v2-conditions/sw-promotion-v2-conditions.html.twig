@@ -51,6 +51,7 @@
     >
 
         {% block sw_promotion_v2_rule_conditions_rule_select_customer %}
+        {# @deprecated tag:v6.8.0 - Remove `:rule-filter`, the rule select then uses its default rule filter. #}
         <sw-select-rule-create
             v-if="promotion"
             v-model:rules="promotion.personaRules"
@@ -74,6 +75,7 @@
         {% endblock %}
 
         {% block sw_promotion_v2_rule_conditions_rule_select_order_conditions %}
+        {# @deprecated tag:v6.8.0 - Remove `:rule-filter`, the rule select then uses its default rule filter. #}
         <sw-select-rule-create
             v-if="promotion"
             v-model:rules="promotion.orderRules"

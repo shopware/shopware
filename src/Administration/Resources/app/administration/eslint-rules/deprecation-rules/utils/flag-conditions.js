@@ -88,6 +88,20 @@ function majorVersionOf(flag) {
 }
 
 /**
+ * The major flag of a version as scripts write it, like `V6_8_0_0` for `v6.8.0`.
+ */
+function scriptFlag(version) {
+    return `V${version.slice(1).replace(/\./g, '_')}_0`;
+}
+
+/**
+ * The major flag of a version as templates write it, like `v6.8.0.0` for `v6.8.0`.
+ */
+function templateFlag(version) {
+    return `${version}.0`;
+}
+
+/**
  * Whether the major `a` comes before or with the major `b`, like `v6.8.0` before `v6.9.0`.
  */
 function isAtOrBefore(a, b) {
@@ -340,10 +354,13 @@ function removingMajors(node) {
 module.exports = {
     featureCheckOf,
     majorVersionOf,
+    scriptFlag,
+    templateFlag,
     isAtOrBefore,
     conditionOf,
     majorTruth,
     directiveMajorTruth,
+    endsWithExit,
     statementsOf,
     removingMajors,
 };

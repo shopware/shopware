@@ -134,6 +134,16 @@ function computedOf(member) {
 }
 
 /**
+ * The `@deprecated tag:` versions of the member that the function `fn` is, like a method marked
+ * `@deprecated tag:v6.8.0`, with a computed's `get` and `set` read as the computed. Empty for a callback.
+ */
+function functionMarkerVersions(sourceCode, fn) {
+    const member = memberOf(fn);
+
+    return member ? leadingMarkerVersions(sourceCode, computedOf(member)) : [];
+}
+
+/**
  * The `@deprecated tag:` versions of every declaration around `node`, innermost first, see `DECLARATIONS`, like the
  * member around a callback that holds it, the computed around its `get`, or the class around its method.
  * The major deletes such a declaration as a whole, with everything inside it, so it removes `node` with it.
@@ -196,7 +206,9 @@ function branchMarkerVersions(sourceCode, condition) {
 module.exports = {
     isFunction,
     deprecatedVersions,
+    commentMarkerVersions,
     computedOf,
+    functionMarkerVersions,
     memberMarkerVersions,
     enclosingDeclarationMarkerVersions,
     branchMarkerVersions,

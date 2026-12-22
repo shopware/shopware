@@ -736,6 +736,20 @@ class SearchCasesTest extends TestCase
             'expectedFirst' => 'j5-target',
         ];
 
+        $ids = new IdsCollection();
+        yield 'query with a plus sign after a letter-digit word finds the word written without it' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j6-target', 'DE-J6-1', 'Galaxy S9 Plus Case'),
+                self::product($ids, 'j6-other', 'DE-J6-2', 'Galaxy S10 Case'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'galaxy s9+ case',
+            'expectedFirst' => 'j6-target',
+        ];
+
         // Trailing-zero decimal equivalence: a query whose decimal differs
         // from the indexed value only in trailing zeros (`5.00` vs `5.0`)
         // must still find the doc. The `sw_decimal_normalize_token`

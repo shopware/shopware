@@ -121,7 +121,7 @@ class AdminSearchRegistryTest extends TestCase
                                 'type' => 'custom',
                                 'tokenizer' => 'whitespace',
                                 'char_filter' => ['sw_decimal_normalize', 'sw_unit_glue'],
-                                'filter' => ['sw_short_part_keyword_marker', 'sw_inch_fraction_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter'],
+                                'filter' => ['sw_short_part_keyword_marker', 'sw_plus_suffix_multiplexer', 'sw_inch_fraction_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter'],
                             ],
                         ],
                         'filter' => [
@@ -144,6 +144,16 @@ class AdminSearchRegistryTest extends TestCase
                             'sw_short_part_keyword_marker' => [
                                 'type' => 'keyword_marker',
                                 'keywords_pattern' => '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*',
+                            ],
+                            'sw_plus_suffix_strip' => [
+                                'type' => 'pattern_replace',
+                                'pattern' => '(?i)^([a-z0-9]*(?:[a-z][0-9]|[0-9][a-z]))\++$',
+                                'replacement' => '$1',
+                            ],
+                            'sw_plus_suffix_multiplexer' => [
+                                'type' => 'multiplexer',
+                                'filters' => ['sw_plus_suffix_strip'],
+                                'preserve_original' => true,
                             ],
                             'sw_inch_fraction_catenate' => [
                                 'type' => 'pattern_replace',

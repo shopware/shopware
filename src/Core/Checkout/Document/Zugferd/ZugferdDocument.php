@@ -277,7 +277,7 @@ class ZugferdDocument
                 $lineItem->getLabel(),
                 '',
                 $product?->getProductNumber(),
-                globalIDType: ZugferdSchemeIdentifiers::ISO_6523_0088,
+                globalIDType: ZugferdSchemeIdentifiers::ISO_6523_0160,
                 globalID: $product?->getEan(),
                 brandName: $product?->getManufacturer()?->getName()
             );

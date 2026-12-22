@@ -2,9 +2,6 @@
  * @sw-package framework
  */
 
-import positionIdentifiers from './position-identifiers.json';
-import dataSetIds from './data-sets.json';
-
 const missingTests = [
     'src/app/adapter/view/sw-vue-devtools.ts',
     'src/app/component/media/sw-media-add-thumbnail-form/index.js',
@@ -86,7 +83,6 @@ const missingTests = [
     'src/app/component/utils/sw-step-item/index.js',
     'src/app/component/utils/sw-text-preview/index.js',
     'src/app/component/utils/sw-upload-listener/index.js',
-    'src/app/component/utils/sw-verify-user-modal/index.js',
     'src/app/component/utils/sw-vnode-renderer/index.js',
     'src/app/component/wizard/sw-wizard-dot-navigation/index.js',
     'src/app/component/wizard/sw-wizard-page/index.js',
@@ -103,7 +99,6 @@ const missingTests = [
     'src/app/plugin/sanitize.plugin.js',
     'src/app/route/index.js',
     'src/app/service/feature.service.ts',
-    'src/app/service/locale-to-language.service.js',
     'src/app/state/index.js',
     'src/core/adapter/view.adapter.ts',
     'src/core/data/ShopwareError.ts',
@@ -325,7 +320,6 @@ const missingTests = [
     'src/module/sw-experience-studio/store/experience-studio-element-type.store.ts',
     'src/module/sw-experience-studio/store/experience-studio-style-option.store.ts',
     'src/module/sw-experience-studio/types/editor-history.types.ts',
-    'src/module/sw-experience-studio/util/content-element-label.util.ts',
     'src/module/sw-experience-studio/util/sales-channel-criteria.util.ts',
     'src/module/sw-extension/index.js',
     'src/module/sw-extension/mixin/sw-extension-error.mixin.js',
@@ -515,4 +509,4 @@ const missingTests = [
 /**
  * @private
  */
-export { missingTests, positionIdentifiers, dataSetIds };
+export { missingTests };

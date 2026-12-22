@@ -49,6 +49,32 @@ class ElementTypeSpecificationDtoTest extends TestCase
         static::assertSame([], $schema['slots']);
     }
 
+    public function testPassesPreviewPropertyToTheSpecification(): void
+    {
+        $dto = new ElementTypeSpecificationDto(
+            'Tab',
+            'A tab.',
+            null,
+            null,
+            new CopilotSpecificationDto('Tab.', []),
+            ['title' => new PropertySpecificationDto('title', 'string', false, true, 'Title', 'Title.', null, null, null)],
+            [],
+            previewProperty: 'title',
+        );
+
+        $schema = $dto->toContentSystemElementTypeSpecification('Sw:Tabs:Tab', 'core')->toSchema();
+
+        static::assertArrayHasKey('previewProperty', $schema);
+        static::assertSame('title', $schema['previewProperty']);
+    }
+
+    public function testLeavesPreviewPropertyOutOfTheSpecificationWhenUnset(): void
+    {
+        $schema = $this->buildMinimalDto()->toContentSystemElementTypeSpecification('Sw:Empty', 'core')->toSchema();
+
+        static::assertArrayNotHasKey('previewProperty', $schema);
+    }
+
     private function buildMinimalDto(): ElementTypeSpecificationDto
     {
         return new ElementTypeSpecificationDto(

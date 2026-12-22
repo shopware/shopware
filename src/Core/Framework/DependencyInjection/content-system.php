@@ -4,8 +4,11 @@ namespace Shopware\Core\Framework\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Content\Media\Core\Application\AbstractMediaUrlGenerator;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultReader;
 use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\EntityLayoutContextFactory;
 use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\EntityLayoutResolver;
 use Shopware\Core\Framework\ContentSystem\Adapter\FactoryHelper\NavigationAliasResolver;
@@ -15,8 +18,13 @@ use Shopware\Core\Framework\ContentSystem\Adapter\RenderingSpecificationResolver
 use Shopware\Core\Framework\ContentSystem\Adapter\RootSourceRegistry;
 use Shopware\Core\Framework\ContentSystem\Api\ContentDiagnoseController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentInlineMappingParseController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutCreateController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutDraftController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutLabelController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutManagementController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutMutationController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutOverviewController;
+use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutOverviewViewController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentLayoutWriteController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewController;
 use Shopware\Core\Framework\ContentSystem\Api\ContentPreviewPageBuilder;
@@ -70,10 +78,19 @@ use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleO
 use Shopware\Core\Framework\ContentSystem\Layout\Element\Style\Validation\StyleOptionConstraintDeriver;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
 use Shopware\Core\Framework\ContentSystem\Layout\Field\StoredElementListFieldSerializer;
+use Shopware\Core\Framework\ContentSystem\Layout\Label\LayoutLabelManager;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutAdmission;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutDefaultSeeder;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutRowLock;
 use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteBoundary;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutAssigner;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutCopier;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutCreator;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutDefaultChanger;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutDeleter;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutOverviewLoader;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutOverviewViewStore;
+use Shopware\Core\Framework\ContentSystem\Layout\Overview\LayoutOverviewWorkspaceLoader;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\ContentSystemLayoutProvisioner;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\LayoutPresetPayloadCompiler;
 use Shopware\Core\Framework\ContentSystem\Layout\Preset\Loader\ContentSystemLayoutPresetAppLoader;
@@ -152,6 +169,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\RowLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteOutcome;
+use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\System\Language\LanguageLoader;
 use Shopware\Core\System\SalesChannel\Api\StructEncoder;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
@@ -844,6 +862,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(InlineMappingInterpolator::class)
         ->args([
             service(MappingRuntimeResolver::class),
+            service(HtmlSanitizer::class),
         ]);
 
     $services->set(InlineMappingExpander::class)
@@ -890,11 +909,22 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.event_subscriber');
 
     // Default-layout gate (system config change, content_layout delete)
-    $services->set(ContentLayoutDefaultValidator::class)
+    $services->set(ContentLayoutAssignableIndex::class)
         ->args([
             service(DefinitionInstanceRegistry::class),
-            service(LayoutRootSourceReader::class),
+        ]);
+
+    $services->set(ContentLayoutDefaultReader::class)
+        ->args([
+            service(ContentLayoutAssignableIndex::class),
             service(Connection::class),
+        ]);
+
+    $services->set(ContentLayoutDefaultValidator::class)
+        ->args([
+            service(ContentLayoutAssignableIndex::class),
+            service(ContentLayoutDefaultReader::class),
+            service(LayoutRootSourceReader::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -1006,6 +1036,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(RootSourceRegistry::class),
             service(LayoutRevisionService::class),
             service(DefinitionInstanceRegistry::class),
+            service(ContentLayoutAssignableIndex::class),
         ]);
 
     // Persisted Layout Mutation Actions (Admin API)
@@ -1053,5 +1084,115 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(LayoutRevisionService::class),
             service(StoredTreeCodec::class),
+        ]);
+
+    // Layout overview of the Experience Studio (Admin API)
+    $services->set(LayoutOverviewWorkspaceLoader::class)
+        ->args([
+            service(Connection::class),
+            service(AbstractMediaUrlGenerator::class),
+        ]);
+
+    $services->set(LayoutOverviewLoader::class)
+        ->args([
+            service(Connection::class),
+            service(LayoutOverviewWorkspaceLoader::class),
+            service(ClockInterface::class),
+            service(ContentLayoutAssignableIndex::class),
+            service(ContentLayoutDefaultReader::class),
+        ]);
+
+    $services->set(ContentLayoutOverviewController::class)
+        ->public()
+        ->args([
+            service(LayoutOverviewLoader::class),
+        ]);
+
+    // Labels of the Layout overview (Admin API)
+    $services->set(LayoutLabelManager::class)
+        ->args([
+            service(Connection::class),
+            service(ClockInterface::class),
+        ]);
+
+    $services->set(ContentLayoutLabelController::class)
+        ->public()
+        ->args([
+            service(LayoutLabelManager::class),
+        ]);
+
+    // Create action of the Layout overview (Admin API)
+    $services->set(LayoutCreator::class)
+        ->args([
+            service(Connection::class),
+            service(LayoutRevisionService::class),
+            service('landing_page.repository'),
+            service('landing_page_content_layout.repository'),
+            service(ClockInterface::class),
+        ]);
+
+    $services->set(ContentLayoutCreateController::class)
+        ->public()
+        ->args([
+            service(LayoutCreator::class),
+        ]);
+
+    // Copy and delete actions of the Layout overview (Admin API)
+    $services->set(LayoutCopier::class)
+        ->args([
+            service(Connection::class),
+            service(LayoutRevisionService::class),
+            service('content_layout.repository'),
+        ]);
+
+    $services->set(LayoutDeleter::class)
+        ->args([
+            service(Connection::class),
+            service(DefinitionInstanceRegistry::class),
+            service(ContentLayoutAssignableIndex::class),
+            service(ContentLayoutDefaultReader::class),
+            service('content_layout.repository'),
+            service('landing_page.repository'),
+            service('content_workspace.repository'),
+            service(LayoutRowLock::class),
+        ]);
+
+    $services->set(LayoutAssigner::class)
+        ->args([
+            service(Connection::class),
+            service(DefinitionInstanceRegistry::class),
+            service(ContentLayoutAssignableIndex::class),
+        ]);
+
+    $services->set(LayoutDefaultChanger::class)
+        ->args([
+            service(Connection::class),
+            service(SystemConfigService::class),
+            service('sales_channel.repository'),
+            service(ContentLayoutAssignableIndex::class),
+            service(ContentLayoutDefaultReader::class),
+            service(LayoutRowLock::class),
+        ]);
+
+    $services->set(ContentLayoutManagementController::class)
+        ->public()
+        ->args([
+            service(LayoutCopier::class),
+            service(LayoutDeleter::class),
+            service(LayoutAssigner::class),
+            service(LayoutDefaultChanger::class),
+        ]);
+
+    // Saved views of the Layout overview (Admin API)
+    $services->set(LayoutOverviewViewStore::class)
+        ->args([
+            service(Connection::class),
+            service(ClockInterface::class),
+        ]);
+
+    $services->set(ContentLayoutOverviewViewController::class)
+        ->public()
+        ->args([
+            service(LayoutOverviewViewStore::class),
         ]);
 };

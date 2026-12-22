@@ -10,6 +10,8 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\Aggregate\CategoryContentLayout\CategoryContentLayoutDefinition;
 use Shopware\Core\Content\LandingPage\Aggregate\LandingPageContentLayout\LandingPageContentLayoutDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductContentLayout\ProductContentLayoutDefinition;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutAssignableIndex;
+use Shopware\Core\Framework\ContentSystem\Adapter\Entity\ContentLayoutDefaultReader;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutDefinition;
 use Shopware\Core\Framework\ContentSystem\Validation\ContentLayoutDefaultValidator;
@@ -78,7 +80,7 @@ class ContentLayoutDefaultValidatorTest extends TestCase
         $reader = static::createMock(LayoutRootSourceReader::class);
         $reader->expects($this->never())->method('rootSources');
 
-        (new ContentLayoutDefaultValidator($this->createDefinitionRegistry(), $reader, static::createStub(Connection::class)))->validateDefaultChange(
+        $this->buildValidator(static::createStub(Connection::class), $reader)->validateDefaultChange(
             new BeforeSystemConfigChangedEvent(ProductContentLayoutDefinition::CONFIG_KEY_DEFAULT_CONTENT_LAYOUT, null, null)
         );
     }
@@ -89,7 +91,7 @@ class ContentLayoutDefaultValidatorTest extends TestCase
         $reader = static::createMock(LayoutRootSourceReader::class);
         $reader->expects($this->never())->method('rootSources');
 
-        (new ContentLayoutDefaultValidator($this->createDefinitionRegistry(), $reader, static::createStub(Connection::class)))->validateDefaultChange(
+        $this->buildValidator(static::createStub(Connection::class), $reader)->validateDefaultChange(
             new BeforeSystemConfigChangedEvent(ProductContentLayoutDefinition::CONFIG_KEY_DEFAULT_CONTENT_LAYOUT, '', null)
         );
     }
@@ -110,7 +112,7 @@ class ContentLayoutDefaultValidatorTest extends TestCase
         $reader = static::createMock(LayoutRootSourceReader::class);
         $reader->expects($this->never())->method('rootSources');
 
-        (new ContentLayoutDefaultValidator($this->createDefinitionRegistry(), $reader, static::createStub(Connection::class)))->validateDefaultChange(
+        $this->buildValidator(static::createStub(Connection::class), $reader)->validateDefaultChange(
             new BeforeSystemConfigChangedEvent('core.cms.default_product_cms_page', 'not-a-layout', null)
         );
     }
@@ -118,7 +120,7 @@ class ContentLayoutDefaultValidatorTest extends TestCase
     #[TestDox('blocks deleting a layout that is configured as a default')]
     public function testBlocksDeletingADefaultLayout(): void
     {
-        $this->expectExceptionObject(ContentSystemException::defaultContentLayoutDeletion([$this->ids->get('layout')]));
+        $this->expectExceptionObject(ContentSystemException::layoutIsDefault($this->ids->get('layout')));
 
         $this->createValidator(configuredDefaults: [$this->ids->get('layout')])->validateDeletion(
             $this->deleteEvent($this->ids->get('layout'))
@@ -145,12 +147,23 @@ class ContentLayoutDefaultValidatorTest extends TestCase
         );
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn(array_map(
-            static fn (string $layoutId) => json_encode(['_value' => $layoutId], \JSON_THROW_ON_ERROR),
+        $connection->method('fetchAllAssociative')->willReturn(array_map(
+            static fn (string $layoutId): array => [
+                'configuration_key' => ProductContentLayoutDefinition::CONFIG_KEY_DEFAULT_CONTENT_LAYOUT,
+                'sales_channel_id' => null,
+                'configuration_value' => json_encode(['_value' => $layoutId], \JSON_THROW_ON_ERROR),
+            ],
             $configuredDefaults,
         ));
 
-        return new ContentLayoutDefaultValidator($this->createDefinitionRegistry(), $reader, $connection);
+        return $this->buildValidator($connection, $reader);
+    }
+
+    private function buildValidator(Connection $connection, LayoutRootSourceReader $rootSourceReader): ContentLayoutDefaultValidator
+    {
+        $assignableIndex = new ContentLayoutAssignableIndex($this->createDefinitionRegistry());
+
+        return new ContentLayoutDefaultValidator($assignableIndex, new ContentLayoutDefaultReader($assignableIndex, $connection), $rootSourceReader);
     }
 
     private function createDefinitionRegistry(): DefinitionInstanceRegistry

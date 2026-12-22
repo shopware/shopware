@@ -9,9 +9,10 @@
     isolation: isolate;
 
     &__sidebar {
+        position: relative;
         z-index: 10;
         display: flex;
-        flex: 0 0 320px;
+        flex: none;
         flex-direction: column;
         min-width: 0;
         min-height: 0;
@@ -224,67 +225,6 @@
         font-size: var(--font-size-xs);
     }
 
-    &__frame-history,
-    &__viewport-controls {
-        display: flex;
-        align-items: center;
-        gap: var(--scale-size-4);
-        padding-right: var(--scale-size-8);
-        border-right: 1px solid var(--color-border-primary-default);
-    }
-
-    &__frame-actions {
-        display: flex;
-        align-items: center;
-        gap: var(--scale-size-4);
-        min-width: 0;
-    }
-
-    &__viewport-button,
-    &__close-panel,
-    &__zoom-controls button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 32px;
-        min-height: 32px;
-        padding: 4px;
-        border: 0;
-        border-radius: 4px;
-        background: transparent;
-        color: var(--color-icon-secondary-default);
-        cursor: pointer;
-
-        &:hover:not(:disabled) {
-            background: var(--color-background-tertiary-default);
-            color: var(--color-text-primary-default);
-        }
-
-        &:focus-visible {
-            outline: 2px solid var(--color-border-brand-default);
-            outline-offset: 1px;
-        }
-
-        &:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-        }
-    }
-
-    &__viewport-button[aria-pressed="true"] {
-        background: var(--color-background-brand-default);
-        color: var(--color-text-brand-default);
-    }
-
-    &__custom-viewport {
-        padding: 4px 8px;
-        border-radius: 4px;
-        background: var(--color-background-tertiary-default);
-        color: var(--color-text-secondary-default);
-        font-size: var(--font-size-xs);
-        white-space: nowrap;
-    }
-
     &__preview {
         display: flex;
         flex: 1 1 auto;
@@ -359,32 +299,8 @@
         max-width: min(800px, 100%);
     }
 
-    &__panel--settings.is--resizing {
+    &__sidebar.is--resizing {
         user-select: none;
-    }
-
-    &__panel-header {
-        z-index: 1;
-        display: flex;
-        flex: 0 0 48px;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 0 12px 0 16px;
-        border-bottom: 1px solid var(--color-border-primary-default);
-        background: var(--color-elevation-surface-default);
-
-        h2 {
-            flex: 1;
-            min-width: 0;
-            margin: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            color: var(--color-text-primary-default);
-            font-size: var(--font-size-s);
-            font-weight: var(--font-weight-semibold);
-        }
     }
 
     &__panel-content {
@@ -397,20 +313,10 @@
         height: 100%;
     }
 
-    &__settings-resizer {
-        position: absolute;
-        z-index: 2;
-        top: 48px;
-        bottom: 0;
-        left: -4px;
-        width: 8px;
-        cursor: col-resize;
-
-        &:hover,
-        &:focus-visible {
-            background: var(--color-shopware-brand-50);
-            outline: 0;
-        }
+    // A sibling of the sidebar, which clips its overflow; centred on the sidebar edge by its inline position.
+    &__sidebar-resizer {
+        z-index: 11;
+        top: 0;
     }
 
     &__zoom-controls {
@@ -442,10 +348,6 @@
     }
 
     @media screen and (max-width: 900px) {
-        &__sidebar {
-            flex-basis: 280px;
-        }
-
         &__stage {
             padding: var(--scale-size-12) var(--scale-size-20);
         }

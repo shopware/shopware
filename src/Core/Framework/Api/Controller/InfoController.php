@@ -143,7 +143,7 @@ class InfoController extends AbstractController
         // Fetch unlimited message_queue_stats
         $entries = $gateway->list('message_queue_stats', -1);
 
-        return new JsonResponse(array_map(static fn (array $entry) => [
+        return new JsonResponse(array_map(static fn (array $entry): array => [
             'name' => $entry['key'],
             'size' => $entry['count'],
         ], array_values($entries)));
@@ -361,7 +361,7 @@ class InfoController extends AbstractController
     public function getRoutes(): JsonResponse
     {
         $endpoints = array_map(
-            static fn (RouteInfo $endpoint) => ['path' => $endpoint->path, 'methods' => $endpoint->methods],
+            static fn (RouteInfo $endpoint): array => ['path' => $endpoint->path, 'methods' => $endpoint->methods],
             $this->apiRouteInfoResolver->getApiRoutes(ApiRouteScope::ID)
         );
 
@@ -372,7 +372,7 @@ class InfoController extends AbstractController
     public function getContentSystemElementTypes(): JsonResponse
     {
         $types = array_map(
-            fn (ContentSystemElementTypeSpecification $def) => $this->elementTypeSchema($def),
+            fn (ContentSystemElementTypeSpecification $def): array => $this->elementTypeSchema($def),
             array_values($this->elementTypeRegistry->all())
         );
 
@@ -397,7 +397,7 @@ class InfoController extends AbstractController
     {
         // Decoded as the preset insert decodes the served payload, so the walk sees the elements the insert attaches.
         $presets = array_map(
-            fn (ContentSystemLayoutPresetSpecification $preset) => [
+            fn (ContentSystemLayoutPresetSpecification $preset): array => [
                 ...$preset->toArray(),
                 'defaultBindingRootSources' => $this->defaultBindingRootSources->forElements($this->draftLayoutDecoder->decode($preset->payload)),
             ],
@@ -437,7 +437,7 @@ class InfoController extends AbstractController
     private function styleOptionSchemas(): array
     {
         return array_map(
-            static fn (StyleOptionSpecification $spec) => $spec->toSchema(),
+            static fn (StyleOptionSpecification $spec): array => $spec->toSchema(),
             $this->styleOptionRegistry->allResolved()
         );
     }

@@ -1,0 +1,56 @@
+.sw-experience-studio-overview-workspace-note {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--scale-size-4);
+    min-width: 0;
+    max-width: 100%;
+
+    &__note {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--scale-size-4);
+        min-width: 0;
+        max-width: 100%;
+        padding: var(--scale-size-2) var(--scale-size-6);
+        border: 0;
+        border-radius: var(--border-radius-xs);
+        font-family: inherit;
+        font-size: var(--font-size-2xs);
+        font-weight: var(--font-weight-medium);
+        line-height: var(--font-line-height-2xs);
+        cursor: pointer;
+
+        .mt-icon {
+            flex: 0 0 auto;
+            color: inherit;
+        }
+
+        &:focus-visible {
+            outline: var(--scale-size-2) solid var(--color-border-brand-selected);
+            outline-offset: var(--scale-size-2);
+        }
+    }
+
+    &__text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    // On the picture of a card the note must be readable on each picture.
+    &--card &__note {
+        background: color-mix(in srgb, var(--color-zinc-900) 65%, transparent);
+        color: var(--color-static-white);
+        backdrop-filter: blur(var(--scale-size-12));
+    }
+
+    &--cell &__note {
+        background: var(--color-interaction-secondary-pressed);
+        color: var(--color-text-primary-default);
+
+        &:hover {
+            background: var(--color-border-primary-default);
+        }
+    }
+}

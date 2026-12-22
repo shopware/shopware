@@ -1,0 +1,139 @@
+// The colours are the colour families of Meteor: a light tint behind a dark shade, and the other way round in the
+// dark theme. No blue, so a label does not look like a link or a scheduled change. Green takes the positive tokens,
+// because the Administration defines `--color-emerald-*` with an older palette of its own. Yellow takes its darkest
+// text in the light theme, because the usual shade has too little contrast on its tint.
+.sw-experience-studio-overview-label-chip {
+    --sw-experience-studio-label-background: var(--color-zinc-100);
+    --sw-experience-studio-label-text: var(--color-zinc-700);
+    --sw-experience-studio-label-dot: var(--color-zinc-400);
+
+    display: inline-block;
+    box-sizing: border-box;
+    flex: none;
+    overflow: hidden;
+    max-width: 100%;
+    padding: 0 var(--scale-size-6);
+    border-radius: var(--border-radius-xs);
+    background: var(--sw-experience-studio-label-background);
+    color: var(--sw-experience-studio-label-text);
+    font-size: var(--font-size-2xs);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--scale-size-20);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+
+    &--medium {
+        padding: 0 var(--scale-size-8);
+        line-height: var(--scale-size-24);
+    }
+
+    &--dot {
+        width: var(--scale-size-10);
+        height: var(--scale-size-10);
+        padding: 0;
+        background: var(--sw-experience-studio-label-dot);
+    }
+
+    &.is--orange {
+        --sw-experience-studio-label-background: var(--color-pumpkin-100);
+        --sw-experience-studio-label-text: var(--color-pumpkin-700);
+        --sw-experience-studio-label-dot: var(--color-pumpkin-500);
+    }
+
+    &.is--amber {
+        --sw-experience-studio-label-background: var(--color-orange-100);
+        --sw-experience-studio-label-text: var(--color-orange-700);
+        --sw-experience-studio-label-dot: var(--color-orange-500);
+    }
+
+    &.is--yellow {
+        --sw-experience-studio-label-background: var(--color-yellow-100);
+        --sw-experience-studio-label-text: var(--color-yellow-800);
+        --sw-experience-studio-label-dot: var(--color-yellow-500);
+    }
+
+    &.is--green {
+        --sw-experience-studio-label-background: var(--color-background-positive-default);
+        --sw-experience-studio-label-text: var(--color-text-positive-default);
+        --sw-experience-studio-label-dot: var(--color-icon-positive-default);
+    }
+
+    &.is--teal {
+        --sw-experience-studio-label-background: var(--color-cyan-100);
+        --sw-experience-studio-label-text: var(--color-cyan-700);
+        --sw-experience-studio-label-dot: var(--color-cyan-600);
+    }
+
+    &.is--purple {
+        --sw-experience-studio-label-background: var(--color-purple-100);
+        --sw-experience-studio-label-text: var(--color-purple-700);
+        --sw-experience-studio-label-dot: var(--color-purple-600);
+    }
+
+    &.is--pink {
+        --sw-experience-studio-label-background: var(--color-pink-100);
+        --sw-experience-studio-label-text: var(--color-pink-700);
+        --sw-experience-studio-label-dot: var(--color-pink-500);
+    }
+
+    &.is--red {
+        --sw-experience-studio-label-background: var(--color-red-100);
+        --sw-experience-studio-label-text: var(--color-red-700);
+        --sw-experience-studio-label-dot: var(--color-red-500);
+    }
+}
+
+[data-theme="dark"] .sw-experience-studio-overview-label-chip {
+    --sw-experience-studio-label-background: var(--color-zinc-700);
+    --sw-experience-studio-label-text: var(--color-zinc-200);
+    --sw-experience-studio-label-dot: var(--color-zinc-400);
+
+    &.is--orange {
+        --sw-experience-studio-label-background: var(--color-pumpkin-800);
+        --sw-experience-studio-label-text: var(--color-pumpkin-200);
+        --sw-experience-studio-label-dot: var(--color-pumpkin-400);
+    }
+
+    &.is--amber {
+        --sw-experience-studio-label-background: var(--color-orange-800);
+        --sw-experience-studio-label-text: var(--color-orange-200);
+        --sw-experience-studio-label-dot: var(--color-orange-400);
+    }
+
+    &.is--yellow {
+        --sw-experience-studio-label-background: var(--color-yellow-800);
+        --sw-experience-studio-label-text: var(--color-yellow-200);
+        --sw-experience-studio-label-dot: var(--color-yellow-400);
+    }
+
+    &.is--green {
+        --sw-experience-studio-label-background: var(--color-background-positive-default);
+        --sw-experience-studio-label-text: var(--color-text-positive-default);
+        --sw-experience-studio-label-dot: var(--color-icon-positive-default);
+    }
+
+    &.is--teal {
+        --sw-experience-studio-label-background: var(--color-cyan-800);
+        --sw-experience-studio-label-text: var(--color-cyan-200);
+        --sw-experience-studio-label-dot: var(--color-cyan-400);
+    }
+
+    &.is--purple {
+        --sw-experience-studio-label-background: var(--color-purple-800);
+        --sw-experience-studio-label-text: var(--color-purple-200);
+        --sw-experience-studio-label-dot: var(--color-purple-400);
+    }
+
+    &.is--pink {
+        --sw-experience-studio-label-background: var(--color-pink-800);
+        --sw-experience-studio-label-text: var(--color-pink-200);
+        --sw-experience-studio-label-dot: var(--color-pink-400);
+    }
+
+    &.is--red {
+        --sw-experience-studio-label-background: var(--color-red-800);
+        --sw-experience-studio-label-text: var(--color-red-200);
+        --sw-experience-studio-label-dot: var(--color-red-400);
+    }
+}

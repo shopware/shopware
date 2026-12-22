@@ -50,6 +50,7 @@ use Shopware\Core\Test\Integration\App\TestAppServer;
 use Shopware\Core\Test\Integration\DataAbstractionLayer\LowCostPasswordFieldSerializer;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
+use Shopware\Core\Test\Integration\Twig\AllowedFragmentController;
 use Shopware\Core\Test\Stub\ContentSystem\TestElementTypeLoader;
 use Shopware\Core\Test\Stub\ContentSystem\TestMultiReferenceGatingLoader;
 use Shopware\Core\Test\Stub\ContentSystem\TestMultiReferenceGatingLoaderConfigSerializer;
@@ -322,6 +323,18 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(AclTestController::class)
         ->public();
+
+    $services->set(AllowedFragmentController::class)
+        ->tag('controller.service_arguments')
+        ->tag('shopware.twig.allowed_controller', [
+            'controller' => AllowedFragmentController::class . '::renderAction',
+        ])
+        ->tag('shopware.twig.allowed_controller', [
+            'controller' => AllowedFragmentController::class . '::renderContextAction',
+        ])
+        ->tag('shopware.twig.allowed_controller', [
+            'controller' => AllowedFragmentController::class . '::renderNamedContextArgumentAction',
+        ]);
 
     $services->set('test_payment_decoration', AppPaymentHandler::class)
         ->decorate(AppPaymentHandler::class)

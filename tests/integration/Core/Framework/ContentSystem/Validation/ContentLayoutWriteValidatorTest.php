@@ -18,10 +18,12 @@ use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Validation\LayoutGate;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -161,7 +163,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             [ContentSystemException::UNKNOWN_ROOT_SOURCE],
-            fn () => $this->repository()->create([$this->layout('definitely-not-a-root-source', TestElementTypeLoader::RESOLVABLE)], $context),
+            fn (): EntityWrittenContainerEvent => $this->repository()->create([$this->layout('definitely-not-a-root-source', TestElementTypeLoader::RESOLVABLE)], $context),
         );
     }
 
@@ -192,7 +194,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             [ContentSystemException::INVALID_ELEMENT_ID],
-            fn () => $this->repository()->create([$payload], $context),
+            fn (): EntityWrittenContainerEvent => $this->repository()->create([$payload], $context),
         );
 
         static::assertNull($this->repository()->searchIds(new Criteria([$layoutId]), $context)->firstId());
@@ -224,7 +226,7 @@ class ContentLayoutWriteValidatorTest extends TestCase
 
         WriteViolations::assertRejected(
             [$expectedErrorCode],
-            fn () => $this->repository()->create([$payload], $context),
+            fn (): EntityWrittenContainerEvent => $this->repository()->create([$payload], $context),
         );
 
         static::assertNull($this->repository()->searchIds(new Criteria([$layoutId]), $context)->firstId());
@@ -390,8 +392,9 @@ class ContentLayoutWriteValidatorTest extends TestCase
         $layoutId = $this->ids->get('layout');
         $this->repository()->create([$this->layout('none', TestElementTypeLoader::RESOLVABLE, $layoutId)], $context);
 
-        try {
-            $this->writer()->sync(
+        WriteViolations::assertRejectedAt(
+            ['/save/0/' . $this->ids->get('element') => ViolationCode::UnregisteredComponent->value],
+            fn (): WriteResult => $this->writer()->sync(
                 [
                     new SyncOperation('save', ContentLayoutDefinition::ENTITY_NAME, SyncOperation::ACTION_UPSERT, [
                         ['id' => $layoutId, 'layout' => $this->tree(self::UNREGISTERED_COMPONENT)],
@@ -401,12 +404,8 @@ class ContentLayoutWriteValidatorTest extends TestCase
                     ]),
                 ],
                 WriteContext::createFromContext($context)
-            );
-            static::fail('Expected the gate to reject the saved layout.');
-        } catch (WriteException $exception) {
-            $errors = iterator_to_array($exception->getErrors(), false);
-            static::assertStringStartsWith('/save/0/', $errors[0]['source']['pointer']);
-        }
+            ),
+        );
     }
 
     #[TestDox('accepts a rename of a layout whose stored root source is not registered')]

@@ -127,7 +127,7 @@ class EntityCollectionLoader extends AbstractContentDataLoader
             return $this->emptyCollectionResult($entityName);
         }
 
-        $entityIds = \array_map(static fn (string $entityId) => u($entityId)->lower()->toString(), $entityIds);
+        $entityIds = \array_map(static fn (string $entityId): string => u($entityId)->lower()->toString(), $entityIds);
 
         // An unsubstituted placeholder left literal in the stored list passes LoaderInputResolver::dereference()
         // untouched; guard after the lowercase (Uuid::VALID_PATTERN is lowercase-only) instead of reaching

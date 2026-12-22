@@ -4,7 +4,6 @@ import detailComponent from './index';
 const component = detailComponent as unknown as {
     created: () => void;
     beforeRouteUpdate: (to: RouteLocationNormalized) => boolean;
-    computed: Record<string, (...args: unknown[]) => unknown>;
     methods: Record<string, (...args: unknown[]) => unknown>;
 };
 
@@ -25,7 +24,7 @@ function createEditor(params: Record<string, string> = {}) {
         isLoadingLayoutTypes: false,
         loadMappingCandidates: jest.fn(),
         onHistoryKeydown: jest.fn(),
-        pendingLinkedLayoutId: null as string | null,
+        createdComponent: component.methods.createdComponent,
         isWorkspacePickerOpen: false,
     };
 }
@@ -69,27 +68,40 @@ describe('Experience Studio workspace entry', () => {
         component.created.call(editor);
 
         expect(editor.openWorkspace).toHaveBeenCalledWith('workspace-1');
-        expect(editor.workspaceStore.activate).not.toHaveBeenCalled();
+        expect(editor.isWorkspacePickerOpen).toBe(false);
     });
 
-    it('holds a linked layout until the user selects a workspace', () => {
-        const editor = createEditor({ id: 'linked-layout' });
+    /**
+     * The store still names the workspace of the previous visit while the canvas of a new editor is empty. A save
+     * while the workspace of the route loads, or after it failed to load, removed all frames of the previous one.
+     * @characterization
+     */
+    it('drops the workspace of the previous visit before it opens the workspace of the route', () => {
+        const editor = createEditor({ workspaceId: 'workspace-b' });
+        editor.workspaceStore.activeWorkspace = { id: 'workspace-a' };
         component.created.call(editor);
 
-        expect(editor.pendingLinkedLayoutId).toBe('linked-layout');
-        expect(editor.isWorkspacePickerOpen).toBe(true);
-        expect(component.computed.layoutId.call({ activeLayoutId: null, $route: editor.$route })).toBe('');
+        expect(editor.workspaceStore.activate).toHaveBeenCalledWith(null);
+        expect(editor.workspaceStore.activate.mock.invocationCallOrder[0]).toBeLessThan(
+            editor.openWorkspace.mock.invocationCallOrder[0],
+        );
     });
 
-    it('opens a linked layout inside the active workspace on navigation', () => {
-        const editor = { workspaceStore: { activeWorkspace: { id: 'workspace' } }, openLayoutById: jest.fn() };
-        const destination = {
-            name: 'sw.experience.studio.detail',
-            params: { id: 'linked-layout' },
-        } as unknown as RouteLocationNormalized;
+    /** @characterization */
+    it('opens a different workspace of the route like the workspace switch does', () => {
+        const editor = {
+            workspaceStore: { activeWorkspace: { id: 'workspace-a' } },
+            requestWorkspaceAction: jest.fn(),
+            onEditorRouteUpdate: component.methods.onEditorRouteUpdate,
+        };
+        const route = (workspaceId: string) =>
+            ({ name: 'sw.experience.studio.workspace', params: { workspaceId } }) as unknown as RouteLocationNormalized;
 
-        expect(component.beforeRouteUpdate.call(editor, destination)).toBe(false);
-        expect(editor.openLayoutById).toHaveBeenCalledWith('linked-layout');
+        expect(component.beforeRouteUpdate.call(editor, route('workspace-a'))).toBe(true);
+        expect(editor.requestWorkspaceAction).not.toHaveBeenCalled();
+
+        expect(component.beforeRouteUpdate.call(editor, route('workspace-b'))).toBe(false);
+        expect(editor.requestWorkspaceAction).toHaveBeenCalledWith({ type: 'open', id: 'workspace-b' });
     });
 
     it('does not create a standalone layout without a workspace', () => {

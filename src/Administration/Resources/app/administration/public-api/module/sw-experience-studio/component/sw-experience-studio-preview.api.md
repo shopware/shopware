@@ -14,6 +14,8 @@ component sw-experience-studio-preview  private  ts  [private]
 props
   entityId?: string  default=null  [private]
   entityType?: string  default=null  [private]
+  interactionMode?: PreviewInteractionMode  default='select'  [private]
+  isEntityPending?: boolean  default=false  [private]
   languageId?: string  default=null  [private]
   layout?: ContentLayoutEntity | null  default=null  [private]
   salesChannelId?: string  default=null  [private]
@@ -44,6 +46,7 @@ computed
   viewportClass: string  [private]
 
 methods
+  applyInteractionMode(previewUrl: string): string  [private]
   assignLoadingFrame(url: string): void  [private]
   captureActiveFrameScrollPosition(): PreviewScrollPosition | null  [private]
   getActiveFrameElement(): HTMLIFrameElement | null  [private]

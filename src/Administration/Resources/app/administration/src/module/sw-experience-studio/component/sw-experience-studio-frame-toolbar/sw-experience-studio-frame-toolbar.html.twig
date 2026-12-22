@@ -1,0 +1,41 @@
+{% block sw_experience_studio_frame_toolbar %}
+<div class="sw-experience-studio-frame-toolbar">
+    <div
+        v-if="$slots.controls"
+        class="sw-experience-studio-frame-toolbar__history"
+    >
+        <slot name="controls"></slot>
+    </div>
+
+    <sw-experience-studio-viewport-switch
+        class="sw-experience-studio-frame-toolbar__viewport-controls"
+        :viewport="viewport"
+        :tooltip-position="tooltipPosition"
+        @pointerdown.stop
+        @change="$emit('viewport-change', $event)"
+    />
+
+    <div class="sw-experience-studio-frame-toolbar__actions">
+        <sw-experience-studio-frame-menu
+            ref="frameMenu"
+            :label="label"
+            :can-open-preview="canOpenPreview"
+            :allow-open-another="allowOpenAnother"
+            :tooltip-position="tooltipPosition"
+            @open-another="$emit('open-another')"
+            @open-preview="$emit('open-preview')"
+            @translate="$emit('translate')"
+        >
+            <template
+                v-if="$slots.menu"
+                #default="{ popoverClass }"
+            >
+                <slot
+                    name="menu"
+                    :popover-class="popoverClass"
+                ></slot>
+            </template>
+        </sw-experience-studio-frame-menu>
+    </div>
+</div>
+{% endblock %}

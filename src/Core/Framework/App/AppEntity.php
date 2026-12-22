@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\App;
 
+use Shopware\Core\Content\Cms\Migration\App\AppCmsMigrationMappingCollection;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleEntity;
 use Shopware\Core\Framework\App\Aggregate\ActionButton\ActionButtonCollection;
 use Shopware\Core\Framework\App\Aggregate\AppContentSystemBindingSpecification\AppContentSystemBindingSpecificationCollection;
@@ -20,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCustomFieldsTrait;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Script\ScriptCollection;
 use Shopware\Core\Framework\Webhook\WebhookCollection;
@@ -34,6 +36,7 @@ use Shopware\Core\System\TaxProvider\TaxProviderCollection;
  * @phpstan-import-type SourceConfig from AppDefinition
  */
 #[Package('framework')]
+#[BecomesInternal(version: 'v6.8.0')]
 class AppEntity extends Entity
 {
     use EntityCustomFieldsTrait;
@@ -53,7 +56,7 @@ class AppEntity extends Entity
 
     protected string $version;
 
-    protected bool $allowDisable;
+    protected bool $allowDisable = true;
 
     protected ?string $baseAppUrl = null;
 
@@ -64,9 +67,9 @@ class AppEntity extends Entity
     protected ?string $inAppPurchasesGatewayUrl = null;
 
     /**
-     * @var list<Module>
+     * @var list<Module>|null
      */
-    protected array $modules;
+    protected ?array $modules = [];
 
     /**
      * @var Module|null
@@ -74,9 +77,9 @@ class AppEntity extends Entity
     protected ?array $mainModule = null;
 
     /**
-     * @var list<Cookie>
+     * @var list<Cookie>|null
      */
-    protected array $cookies;
+    protected ?array $cookies = [];
 
     /**
      * @var list<string>|null
@@ -105,9 +108,9 @@ class AppEntity extends Entity
 
     protected string $integrationId;
 
-    protected bool $active;
+    protected bool $active = false;
 
-    protected bool $configurable;
+    protected bool $configurable = false;
 
     protected ?IntegrationEntity $integration = null;
 
@@ -142,6 +145,8 @@ class AppEntity extends Entity
      */
     protected ?AppCmsBlockCollection $cmsBlocks = null;
 
+    protected ?AppCmsMigrationMappingCollection $cmsMigrationMappings = null;
+
     protected ?AppFlowActionCollection $flowActions = null;
 
     protected ?AppFlowEventCollection $flowEvents = null;
@@ -159,7 +164,7 @@ class AppEntity extends Entity
      */
     protected ?EntityCollection $appShippingMethods = null;
 
-    protected int $templateLoadPriority;
+    protected int $templateLoadPriority = 0;
 
     protected string $sourceType = 'local';
 
@@ -293,7 +298,7 @@ class AppEntity extends Entity
      */
     public function getModules(): array
     {
-        return $this->modules;
+        return $this->modules ?? [];
     }
 
     /**
@@ -325,7 +330,7 @@ class AppEntity extends Entity
      */
     public function getCookies(): array
     {
-        return $this->cookies;
+        return $this->cookies ?? [];
     }
 
     /**
@@ -608,6 +613,16 @@ class AppEntity extends Entity
     public function setCmsBlocks(AppCmsBlockCollection $cmsBlocks): void
     {
         $this->cmsBlocks = $cmsBlocks;
+    }
+
+    public function getCmsMigrationMappings(): ?AppCmsMigrationMappingCollection
+    {
+        return $this->cmsMigrationMappings;
+    }
+
+    public function setCmsMigrationMappings(AppCmsMigrationMappingCollection $cmsMigrationMappings): void
+    {
+        $this->cmsMigrationMappings = $cmsMigrationMappings;
     }
 
     public function getFlowActions(): ?AppFlowActionCollection

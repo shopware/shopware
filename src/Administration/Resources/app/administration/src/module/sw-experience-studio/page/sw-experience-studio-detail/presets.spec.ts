@@ -16,7 +16,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
         },
     ];
 
-    it('localizes picker text while keeping element and preset identifiers', () => {
+    it('localizes picker text while keeping element and preset identifiers @spec:ES-PRESETS-014', () => {
         const translations: Record<string, string> = {
             'plugin.element': 'Bild',
             'plugin.preset': 'Medien und Text',
@@ -53,7 +53,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
         );
     });
 
-    it('allows any preset at the root but gates slot presets by their root component', () => {
+    it('allows any preset at the root but gates slot presets by their root component @spec:ES-PRESETS-006', () => {
         const allowed = new Set(['Sw:Content:Text']);
         const unrestrictedContext = { isOfferedOnRootSource: methods.isOfferedOnRootSource };
         const rootPayload = { parentElementId: null, slotName: null, anchorElement: null };
@@ -138,7 +138,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
                 false,
             ],
         ])(
-            'on a layout with root source %s, a restricted preset for a %s payload is allowed: %s',
+            'on a layout with root source %s, a restricted preset for a %s payload is allowed: %s @spec:ES-PRESETS-007',
             (rootSource, _label, payload, expected) => {
                 expect(
                     methods.isPresetAllowedForPayload.call(createContext(rootSource), restrictedPreset, payload, allowed),
@@ -158,7 +158,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
         });
     });
 
-    it('appends allowed presets to the picker elements and filters disallowed ones in slots', () => {
+    it('appends allowed presets to the picker elements and filters disallowed ones in slots @spec:ES-PRESETS-006', () => {
         const vm = {
             pendingAddElementPayload: { parentElementId: 'parent-1', slotName: 'content', anchorElement: null },
             getStructurallyAvailableTypesForPayload: () => textTypes,
@@ -216,7 +216,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
         ]);
     });
 
-    it('inserts a preset at the root through a single insert-preset mutation', async () => {
+    it('inserts a preset at the root through a single insert-preset mutation @spec:ES-PRESETS-003', async () => {
         const executeStructuralDraftMutation = jest.fn();
         const vm = {
             pendingAddElementPayload: { parentElementId: null, slotName: null, anchorElement: null },
@@ -236,7 +236,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
         expect(vm.onCloseElementPicker).toHaveBeenCalled();
     });
 
-    it('passes the parent and slot when inserting a preset into a slot', async () => {
+    it('passes the parent and slot when inserting a preset into a slot @spec:ES-PRESETS-004', async () => {
         const executeStructuralDraftMutation = jest.fn();
         const vm = {
             pendingAddElementPayload: { parentElementId: 'parent-1', slotName: 'content', anchorElement: null },

@@ -184,6 +184,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-preview', (
             resetPreviewFrames: jest.fn(),
             requestActiveFrameScrollPosition: jest.fn().mockResolvedValue(null),
             assignLoadingFrame: jest.fn(),
+            applyInteractionMode: methods.applyInteractionMode,
         };
 
         await methods.loadPreview.call(vm);

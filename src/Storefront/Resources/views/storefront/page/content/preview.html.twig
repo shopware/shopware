@@ -7,6 +7,10 @@
         The preview bridge reports element selection, outlines hovered elements, preserves scroll position across
         reloads, and scrolls to elements requested by the settings panel.
 
+        Opened with `?mode=view`, as in the preview tab of the Experience Studio, the page is not inspected: nothing is
+        outlined or selected, and interactive elements work as in the Storefront. Only leaving the page is prevented,
+        so the preview keeps showing the previewed layout.
+
         Editing used to live here, as `contenteditable` plus a floating `execCommand` toolbar. It was removed because
         the preview shows RESOLVED output while storage holds the authored source: a text carrying a `{{ '{{' }}map:product.name{{ '}}' }}`
         token renders as the product's name, and committing the edited `innerHTML` back would have replaced the token
@@ -19,6 +23,7 @@
             const ELEMENT_ID_ATTRIBUTE = 'data-element-id';
             const HOVER_CLASS = 'sw-experience-studio-preview-hovered';
             const interactiveSelector = 'a, button, [role="button"], input[type="submit"], input[type="button"]';
+            const isViewMode = new URLSearchParams(window.location.search).get('mode') === 'view';
             let hoveredElement = null;
 
             function emitPreviewMessage(type, payload) {
@@ -150,6 +155,64 @@
                 });
             }
 
+            function leavesPage(anchor) {
+                if (!anchor.hasAttribute('href')) {
+                    return false;
+                }
+
+                const target = new URL(anchor.href, window.location.href);
+
+                return target.origin !== window.location.origin
+                    || target.pathname !== window.location.pathname
+                    || target.search !== window.location.search
+                    || target.hash === '';
+            }
+
+            window.addEventListener('message', handleParentMessage);
+
+            document.addEventListener('submit', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }, true);
+
+            if (isViewMode) {
+                // The main navigation opens an entry that has a flyout by script, without the default action of its link.
+                const scriptOpenedLinkSelector = '[data-navbar] a.dropdown-toggle';
+
+                const keepPreviewedPage = function (event) {
+                    const anchor = event.target instanceof Element ? event.target.closest('a') : null;
+
+                    if (!anchor) {
+                        return;
+                    }
+
+                    // A middle-click, or a click with Ctrl, Cmd or Shift, opens even a link within the page in another browser tab.
+                    const opensAnotherTab = event.type === 'auxclick' || event.ctrlKey || event.metaKey || event.shiftKey;
+
+                    if (opensAnotherTab ? anchor.hasAttribute('href') : leavesPage(anchor)) {
+                        event.preventDefault();
+                    }
+
+                    // That script opens the entry only for a click with a pointer, which must not reach it.
+                    // A click by keyboard reaches it and opens the flyout, as in the Storefront.
+                    if (event.type === 'click' && event.detail > 0 && anchor.matches(scriptOpenedLinkSelector)) {
+                        event.stopPropagation();
+                    }
+                };
+
+                document.addEventListener('click', keepPreviewedPage, true);
+                document.addEventListener('auxclick', keepPreviewedPage, true);
+
+                // The variant switch loads the page of the selected variant by script, without a link or a form submit.
+                document.addEventListener('change', function (event) {
+                    if (event.target instanceof Element && event.target.closest('[data-variant-switch]')) {
+                        event.stopPropagation();
+                    }
+                }, true);
+
+                return;
+            }
+
             const inspectStyle = document.createElement('style');
             inspectStyle.textContent = ''
                 + 'html, body, a, button, [role="button"], input[type="submit"], input[type="button"] { cursor: crosshair !important; }'
@@ -186,11 +249,6 @@
                 event.stopPropagation();
             }, true);
 
-            document.addEventListener('submit', function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-            }, true);
-
             document.addEventListener('keydown', function (event) {
                 if (event.key !== 'Enter' && event.key !== ' ') {
                     return;
@@ -203,8 +261,6 @@
                 event.preventDefault();
                 event.stopPropagation();
             }, true);
-
-            window.addEventListener('message', handleParentMessage);
         })();
     </script>
 {% endblock %}

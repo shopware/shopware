@@ -271,7 +271,7 @@ class ContentSystemElementTypePersisterTest extends TestCase
         $connection = static::createMock(Connection::class);
         $connection->expects($this->once())
             ->method('transactional')
-            ->willReturnCallback(static function (\Closure $work) use ($repo) {
+            ->willReturnCallback(static function (\Closure $work) use ($repo): null {
                 static::assertSame([], $repo->upserts);
                 static::assertSame([], $repo->deletes);
 
@@ -639,7 +639,7 @@ class ContentSystemElementTypePersisterTest extends TestCase
     private function runTransactionStub(): Connection
     {
         $connection = static::createStub(Connection::class);
-        $connection->method('transactional')->willReturnCallback(static function (\Closure $work) {
+        $connection->method('transactional')->willReturnCallback(static function (\Closure $work): null {
             $work();
 
             return null;

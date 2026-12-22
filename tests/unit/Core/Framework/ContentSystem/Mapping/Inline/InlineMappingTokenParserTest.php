@@ -357,10 +357,21 @@ class InlineMappingTokenParserTest extends TestCase
         yield 'no markup at all' => ['{{map:product.name}}', false];
         yield 'after a stray closing bracket' => ['a > b {{map:product.name}}', false];
         yield 'quoted greater-than inside an attribute' => ['<a title="a > {{map:product.name}}">x</a>', true];
+        yield 'in a JavaScript string in a script element' => ['<script>const name = \'{{map:product.name}}\';</script>', true];
+        yield 'in a style element' => ['<style>p::after { content: "{{map:product.name}}"; }</style>', true];
+        yield 'in a textarea element' => ['<textarea>{{map:product.name}}</textarea>', true];
+        yield 'in a title element' => ['<title>{{map:product.name}}</title>', true];
+        yield 'in an uppercase script element with attributes' => ['<SCRIPT type="module">{{map:product.name}}</SCRIPT>', true];
+        yield 'in a script element opened by a self-closing start tag' => ['<script/>{{map:product.name}}', true];
+        yield 'a tag inside script content does not end it' => ['<script>"<p></p>" + {{map:product.name}}</script>', true];
+        yield 'an end tag with a longer name does not end script' => ['<script>"</scripts>" + {{map:product.name}}</script>', true];
+        yield 'after a closed script element' => ['<script>run()</script>{{map:product.name}}', false];
+        yield 'after a script end tag in another case with whitespace' => ['<script>run()</SCRIPT >{{map:product.name}}', false];
+        yield 'in an element whose name only starts like a raw text element' => ['<scripts>{{map:product.name}}</scripts>', false];
     }
 
     #[DataProvider('markupPositionProvider')]
-    #[TestDox('detects whether a token sits inside an HTML tag')]
+    #[TestDox('detects whether a token sits inside an HTML tag or the content of a raw text element')]
     public function testParseMarksTokensInsideMarkup(string $text, bool $expected): void
     {
         $tokens = $this->parser()->parse($text);
@@ -379,6 +390,29 @@ class InlineMappingTokenParserTest extends TestCase
         $resolved = $parser->replaceTokens($text, $tokens, static fn (): string => 'Shirt', budget: new InlineMappingExpansionBudget());
 
         static::assertSame('<a title="a > {{map:product.name}}">Shirt</a>', $resolved);
+    }
+
+    #[TestDox('keeps the raw text state across the tokens of one text')]
+    public function testParseCarriesTheRawTextStateAcrossTokens(): void
+    {
+        $tokens = $this->parser()->parse('<script>{{map:product.name}} {{map:product.name}}</script>{{map:product.name}}');
+
+        static::assertSame([true, true, false], array_map(static fn (InlineMappingToken $token): bool => $token->insideMarkup, $tokens));
+    }
+
+    /**
+     * A sanitized value keeps quotes raw, so a value like `';alert(1);//` would end a JavaScript string.
+     */
+    #[TestDox('never resolves a mapping token inside a script element')]
+    public function testReplaceTokensLeavesScriptTokensLiteral(): void
+    {
+        $parser = $this->parser();
+        $text = '<script>const name = \'{{map:product.name}}\';</script><p>{{map:product.name}}</p>';
+        $tokens = $parser->parse($text);
+
+        $resolved = $parser->replaceTokens($text, $tokens, static fn (): string => '\';alert(1);//', budget: new InlineMappingExpansionBudget());
+
+        static::assertSame('<script>const name = \'{{map:product.name}}\';</script><p>\';alert(1);//</p>', $resolved);
     }
 
     public function testCountsLiteralTextAfterTheLastReplacementAgainstTheBudget(): void

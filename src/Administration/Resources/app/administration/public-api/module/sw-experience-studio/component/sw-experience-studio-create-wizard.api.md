@@ -13,7 +13,10 @@ component sw-experience-studio-create-wizard  private  ts  [private]
 
 props
   isLoadingTypes?: boolean  default=false  [private]
+  isProcessing?: boolean  default=false  [private]
+  isValid?: boolean  default=true  [private]
   name?: string  default=''  [private]
+  nameError?: string  default=null  [private]
   selectedType?: string  default=null  [private]
   typeLoadError?: string  default=null  [private]
   typeOptions?: LayoutTypeOption[]  default=factory  [private]
@@ -23,6 +26,9 @@ emits
   complete(...args: any[])  [private]
   update:name(...args: any[])  [private]
   update:selected-type(...args: any[])  [private]
+
+slots
+  additional-fields  {}  block=sw_experience_studio_create_wizard_additional_fields  [private]
 
 computed
   createWizardDescriptionSnippet: string  [private]
@@ -44,4 +50,9 @@ methods
 
 blocks
   sw_experience_studio_create_wizard  [private]
+    sw_experience_studio_create_wizard_additional_fields  [private]
+    sw_experience_studio_create_wizard_content  [private]
+
+position-ids
+  sw-experience-studio-create-wizard  tabs  host=mt-tabs  block=sw_experience_studio_create_wizard_content  [public]
 ```

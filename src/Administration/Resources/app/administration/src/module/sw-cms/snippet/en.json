@@ -240,7 +240,7 @@
           },
           "infoText": {
             "autoSlideTitle": "Accessibility concerns",
-            "autoSlide": "Enabling this feature may make parts of your storefront inaccessible to users with disabilities. This may result in non-compliance with accessibility laws applicable in your jurisdiction (e.g., the European Accessibility Act). By proceeding, you acknowledge this risk and accept full responsibility.",
+            "autoSlide": "Enabling this feature may make parts of your storefront inaccessible to users with disabilities. Automatically advancing slides have no pause control, which can prevent your storefront from meeting WCAG success criterion 2.2.2. This may result in non-compliance with accessibility laws applicable in your jurisdiction (e.g., the European Accessibility Act). By proceeding, you acknowledge this risk and accept full responsibility. For visitors who prefer reduced motion, slides only change manually and without animation.",
             "listingElement": "This element's product data is automatically loaded by the category associated with this layout. The content just shows a sample preview."
           }
         },
@@ -414,7 +414,7 @@
             "productStreamSorting": "Select a sorting..."
           },
           "helpText": {
-            "minWidth": "Enter the minimum width with your desired unit. For example: 200px",
+            "minWidth": "Enter the minimum width in pixels. For example: 200px",
             "displayMode": "<ul><li><strong>Original:</strong> The content is scaled to the height or width of the product box, so that they always fit into their designated area. The content is never scaled up.</li><li><strong>Fixed height:</strong> The content is scaled to the height or width of the product box, so that they always fit into their designated area. The content can be scaled up.</li><li><strong>Cropped:</strong> The content is scaled to the height or width of the product box. Any overflow is cropped.</li></ul>"
           },
           "productAssignmentTypeOptions": {
@@ -893,6 +893,17 @@
           "textDeleteConfirm": "Are you sure you really want to delete the layout \"{pageName}\"?",
           "buttonRename": "Rename"
         }
+      }
+    },
+    "extension": {
+      "sw-experience-studio-create-wizard": {
+        "blankTab": "Blank layout",
+        "migrationTab": "From Shopping Experiences",
+        "migrationDescription": "Start from an existing Shopping Experiences layout. Its sections, blocks and elements are rebuilt with Experience Studio elements. A layout with elements without an equivalent cannot be migrated, and anything that still needs a value has to be completed before you can save.",
+        "cmsPageLabel": "Shopping Experiences layout",
+        "cmsPagePlaceholder": "Select a layout...",
+        "migrationError": "The layout could not be migrated.",
+        "migrationElementNotMapped": "The layout could not be migrated: there is no equivalent for the element \"{elementType}\" yet."
       }
     }
   },

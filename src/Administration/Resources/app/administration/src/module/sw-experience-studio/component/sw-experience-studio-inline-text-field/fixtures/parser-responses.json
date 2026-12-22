@@ -105,5 +105,220 @@
     {
         "text": "Just words.",
         "tokens": []
+    },
+    {
+        "text": "{{map:product.name}}",
+        "tokens": [
+            {
+                "path": "product.name",
+                "match": "{{map:product.name}}",
+                "canonicalToken": "{{map:product.name}}",
+                "offset": 0,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<p>Buy the {{map:product.name}} and {{ map:product.price }}</p>",
+        "tokens": [
+            {
+                "path": "product.name",
+                "match": "{{map:product.name}}",
+                "canonicalToken": "{{map:product.name}}",
+                "offset": 11,
+                "insideMarkup": false,
+                "malformed": false
+            },
+            {
+                "path": "product.price",
+                "match": "{{ map:product.price }}",
+                "canonicalToken": "{{map:product.price}}",
+                "offset": 36,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<p>Buy <strong>{{map:product.name}}</strong> now</p>",
+        "tokens": [
+            {
+                "path": "product.name",
+                "match": "{{map:product.name}}",
+                "canonicalToken": "{{map:product.name}}",
+                "offset": 15,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<p>Größe 🙂 {{map:product.name}} für {{map:product.price}}</p>",
+        "tokens": [
+            {
+                "path": "product.name",
+                "match": "{{map:product.name}}",
+                "canonicalToken": "{{map:product.name}}",
+                "offset": 16,
+                "insideMarkup": false,
+                "malformed": false
+            },
+            {
+                "path": "product.price",
+                "match": "{{map:product.price}}",
+                "canonicalToken": "{{map:product.price}}",
+                "offset": 42,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<p>Before {{ map:product }} after</p>",
+        "tokens": [
+            {
+                "path": "product",
+                "match": "{{ map:product }}",
+                "canonicalToken": null,
+                "offset": 10,
+                "insideMarkup": false,
+                "malformed": true
+            }
+        ]
+    },
+    {
+        "text": "<p>Before {{ map:not valid!! }} after</p>",
+        "tokens": [
+            {
+                "path": "not valid!!",
+                "match": "{{ map:not valid!! }}",
+                "canonicalToken": null,
+                "offset": 10,
+                "insideMarkup": false,
+                "malformed": true
+            }
+        ]
+    },
+    {
+        "text": "<p>{{map:}}</p>",
+        "tokens": [
+            {
+                "path": "",
+                "match": "{{map:}}",
+                "canonicalToken": null,
+                "offset": 3,
+                "insideMarkup": false,
+                "malformed": true
+            }
+        ]
+    },
+    {
+        "text": "<textarea>{{map:product.name}}</textarea>",
+        "tokens": [
+            {
+                "path": "product.name",
+                "match": "{{map:product.name}}",
+                "canonicalToken": "{{map:product.name}}",
+                "offset": 10,
+                "insideMarkup": true,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<textarea>Before {{map:product}} after</textarea>",
+        "tokens": [
+            {
+                "path": "product",
+                "match": "{{map:product}}",
+                "canonicalToken": null,
+                "offset": 17,
+                "insideMarkup": true,
+                "malformed": true
+            }
+        ]
+    },
+    {
+        "text": "3 < 5 {{map:product.name}}",
+        "tokens": [
+            {
+                "path": "product.name",
+                "match": "{{map:product.name}}",
+                "canonicalToken": "{{map:product.name}}",
+                "offset": 6,
+                "insideMarkup": true,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<a title=\"{{map:product.name}}\">Link</a>",
+        "tokens": [
+            {
+                "path": "product.name",
+                "match": "{{map:product.name}}",
+                "canonicalToken": "{{map:product.name}}",
+                "offset": 10,
+                "insideMarkup": true,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<p>&#123;&#123;map:product.name&#125;&#125;</p>",
+        "tokens": []
+    },
+    {
+        "text": "<p>&#123;&#123;map:product.name}} and {{map:product.price}}</p>",
+        "tokens": [
+            {
+                "path": "product.price",
+                "match": "{{map:product.price}}",
+                "canonicalToken": "{{map:product.price}}",
+                "offset": 38,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<p>{{ma{{map:}}p:product.name}}</p>",
+        "tokens": [
+            {
+                "path": "",
+                "match": "{{map:}}",
+                "canonicalToken": null,
+                "offset": 7,
+                "insideMarkup": false,
+                "malformed": true
+            }
+        ]
+    },
+    {
+        "text": "<p>{{0}} {{abc:0}} {{map:product.name}}</p>",
+        "tokens": [
+            {
+                "path": "product.name",
+                "match": "{{map:product.name}}",
+                "canonicalToken": "{{map:product.name}}",
+                "offset": 19,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
+    },
+    {
+        "text": "<!-- > {{map:product.name}} --> Visible",
+        "tokens": [
+            {
+                "path": "product.name",
+                "match": "{{map:product.name}}",
+                "canonicalToken": "{{map:product.name}}",
+                "offset": 7,
+                "insideMarkup": false,
+                "malformed": false
+            }
+        ]
     }
 ]

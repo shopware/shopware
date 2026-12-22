@@ -1,5 +1,6 @@
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import {
+    collectContentElementIds,
     findElementLocation,
     updateElementPropertiesInLayout,
     updateElementStyleInLayout,
@@ -76,6 +77,17 @@ describe('walking content elements', () => {
 
         expect(walkContentElements([], visit)).toBe(true);
         expect(visit).not.toHaveBeenCalled();
+    });
+
+    /** @characterization */
+    it('collects the ids of an element and all its descendants', () => {
+        expect(collectContentElementIds(layout[0])).toEqual([
+            'root',
+            'child',
+            'grandchild',
+            'sibling',
+            'aside',
+        ]);
     });
 
     it('finds deeply nested elements in their original array', () => {

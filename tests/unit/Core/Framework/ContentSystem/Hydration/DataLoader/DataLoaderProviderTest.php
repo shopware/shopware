@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Hydration\DataLoader;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\ContentSystem\ContentSystemException;
 use Shopware\Core\Framework\ContentSystem\Hydration\DataLoader\AbstractContentDataLoader;
@@ -22,7 +23,7 @@ class DataLoaderProviderTest extends TestCase
     public function testGetReturnsRegisteredLoader(): void
     {
         $loader = static::createStub(AbstractContentDataLoader::class);
-        $locator = new ServiceLocator(['entity' => fn () => $loader]);
+        $locator = new ServiceLocator(['entity' => fn (): Stub => $loader]);
 
         $provider = new DataLoaderProvider($locator);
 

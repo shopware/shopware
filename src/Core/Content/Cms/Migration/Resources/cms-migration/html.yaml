@@ -1,0 +1,5 @@
+# Old element "html": raw HTML. The text is stored as is and sanitized when it is rendered.
+layout:
+  - component: Sw:Content:Text
+    properties:
+      text: { config: content }

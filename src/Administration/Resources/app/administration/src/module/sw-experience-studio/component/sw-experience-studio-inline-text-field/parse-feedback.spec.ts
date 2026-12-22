@@ -1,7 +1,16 @@
 import { mount } from '@vue/test-utils';
 import type { Component } from 'vue';
 import type { ContentSystemInlineMappingToken } from 'src/core/service/api/content-system-mapping-candidate.api.service';
+import { parseInlineMappingTokensOnce } from '../../util/inline-mapping-parse.util';
 import inlineTextFieldComponent from './index';
+import { resetInlineMappingParses } from './index.spec/isolated-inline-mapping-parse';
+
+jest.mock(
+    '../../util/inline-mapping-parse.util',
+    () =>
+        jest.requireActual<{ isolatedInlineMappingParseUtil: object }>('./index.spec/isolated-inline-mapping-parse')
+            .isolatedInlineMappingParseUtil,
+);
 
 type ParseResponse = { revision: number; tokens: ContentSystemInlineMappingToken[] };
 type PendingParse = {
@@ -36,6 +45,7 @@ describe('Experience Studio inline text parse feedback', () => {
     ];
 
     beforeEach(() => {
+        resetInlineMappingParses();
         jest.useFakeTimers();
         requests = [];
         const parseInlineMappingTokens = jest.fn(
@@ -86,6 +96,43 @@ describe('Experience Studio inline text parse feedback', () => {
         expect(field.find('[role="status"]').text()).toContain('mapping.loadingText');
         expect(field.findComponent({ name: 'mt-text-editor' }).exists()).toBe(false);
         expect(field.emitted('update:value')).toBeUndefined();
+    });
+
+    /**
+     * A text the structure tree already parsed opens the field without a request of its own.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4967419584
+     */
+    it('opens the editor from a parse of the same text without a new request', async () => {
+        const treeParse = parseInlineMappingTokensOnce(value);
+        await resolveParse(0, tokens);
+        await treeParse;
+
+        const field = mountField();
+        await flushPromises();
+
+        expect(requests).toHaveLength(1);
+        expect(field.find('[role="status"]').exists()).toBe(false);
+        expect(field.find('.sw-experience-studio-mapping-token').text()).toBe('category.description');
+    });
+
+    /**
+     * A parse of the same text still in flight is shared, and the field opens once it answers.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4967419584
+     */
+    it('waits for a pending parse of the same text instead of sending another', async () => {
+        void parseInlineMappingTokensOnce(value);
+
+        const field = mountField();
+        await flushPromises();
+        expect(requests).toHaveLength(1);
+        expect(field.find('[role="status"]').exists()).toBe(true);
+
+        await resolveParse(0, tokens);
+
+        expect(requests).toHaveLength(1);
+        expect(field.find('.sw-experience-studio-mapping-token').text()).toBe('category.description');
     });
 
     it('shows a translated failure and Retry without changing the authored value', async () => {
@@ -161,6 +208,33 @@ describe('Experience Studio inline text parse feedback', () => {
         expect(editor.getHTML()).toBe(html);
         expect(editor.state.selection.from).toBe(selection.from);
         expect(field.emitted('update:value')).toHaveLength(emitted!.length);
+    });
+
+    /**
+     * An edited text that the structure tree parsed already sends no request after the edit pause.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4967419584
+     */
+    it('takes the parse of an edited text from an earlier parse of the same text', async () => {
+        const field = mountField();
+        await resolveParse(0, tokens);
+        const editor = getEditor();
+        editor.commands.setTextSelection(4);
+        editor.commands.insertContent('typed');
+        await flushPromises();
+        const emitted = field.emitted('update:value');
+        const editedValue = emitted![emitted!.length - 1][0] as string;
+
+        const treeParse = parseInlineMappingTokensOnce(editedValue);
+        await resolveParse(1, tokens);
+        await treeParse;
+
+        jest.advanceTimersByTime(800);
+        await flushPromises();
+
+        expect(requests).toHaveLength(2);
+        expect(field.find('[role="alert"]').exists()).toBe(false);
+        expect(editor.getHTML()).toContain('typed');
     });
 
     it('keeps ordinary typing enabled while its background parse is pending', async () => {

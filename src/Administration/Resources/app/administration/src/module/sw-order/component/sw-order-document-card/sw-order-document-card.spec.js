@@ -6,7 +6,7 @@
 import { config, mount } from '@vue/test-utils';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import { createPinia, setActivePinia } from 'pinia';
-import { DOCUMENT_TYPES } from '../../service/documentV2.service';
+import DocumentV2Service, { DOCUMENT_TYPES } from '../../service/documentV2.service';
 import { allowDeprecation } from 'test/_helper_/deprecations';
 import DocumentApiService from 'src/core/service/api/document.api.service';
 
@@ -262,6 +262,7 @@ async function createWrapper(props = defaultProps, routeName = 'sw.order.detail.
                     getAvailableDocumentTypes: () => Promise.resolve({}),
                     getErrorTranslation: () => null,
                     getDocumentTypeLabel: (technicalName, label) => label?.['en-GB'] ?? `${technicalName}--type-snippet`,
+                    getDocumentFamily: (technicalName) => new DocumentV2Service().getDocumentFamily(technicalName),
                 },
                 numberRangeService: {
                     reserve: () => Promise.resolve({ number: '1000' }),
@@ -852,6 +853,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             '',
             undefined,
             null,
+            undefined,
         );
         const numberChangedNotification = expect.objectContaining({
             variant: 'info',
@@ -900,6 +902,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '',
                 undefined,
                 null,
+                undefined,
             );
             expect(getDocumentV2Mock).toHaveBeenCalledWith('1234', 'html');
             dispatchEventSpy.mockRestore();
@@ -946,6 +949,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '',
                 undefined,
                 null,
+                undefined,
             );
             expect(getDocumentV2Mock).not.toHaveBeenCalled();
             expect(getDocumentArchiveV2Mock).toHaveBeenCalledWith(['1234']);
@@ -985,6 +989,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '',
                 undefined,
                 null,
+                undefined,
             );
             expect(wrapper.vm.showSendDocumentModal).toBe(true);
         },
@@ -1058,6 +1063,58 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
                 '1000',
                 '2026-07-06T00:00:00.000Z',
                 '',
+                null,
+                undefined,
+                undefined,
+            );
+        },
+    );
+
+    /**
+     * Credit note and cancellation previews rendered against the latest invoice of the order,
+     * because the referenced invoice was not sent.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23894
+     */
+    it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK'])(
+        'should preview a V2 document against the selected invoice',
+        async () => {
+            URL.createObjectURL = jest.fn().mockReturnValue('blob:preview');
+            global.activeAclRoles = ['order.editor', 'document.viewer'];
+
+            wrapper = await createWrapper(defaultProps, 'sw.order.detail.details', {
+                'sw-order-create-document-modal': {
+                    emits: ['update:documentType', 'preview-show'],
+                    template: '<div class="create-document-modal" />',
+                },
+            });
+            await wrapper.find('.sw-order-document-grid-button').trigger('click');
+            const modal = wrapper.findComponent('.create-document-modal');
+            modal.vm.$emit('update:documentType', { technicalName: 'storno' });
+            await flushPromises();
+
+            modal.vm.$emit(
+                'preview-show',
+                {
+                    documentComment: '',
+                    documentDate: '2026-07-06T00:00:00.000Z',
+                    documentNumber: '1000',
+                },
+                'html',
+                'older-invoice-id',
+            );
+            await flushPromises();
+
+            expect(getDocumentPreviewV2Mock).toHaveBeenCalledWith(
+                '1234',
+                'storno',
+                'html',
+                '1000',
+                '2026-07-06T00:00:00.000Z',
+                '',
+                'older-invoice-id',
+                undefined,
+                undefined,
             );
         },
     );
@@ -1486,6 +1543,65 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         ).toBe('Invoice');
     });
 
+    it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK']).each([
+        [DOCUMENT_TYPES.ZUGFERD_INVOICE, DOCUMENT_TYPES.INVOICE],
+        [DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE, DOCUMENT_TYPES.INVOICE],
+        [DOCUMENT_TYPES.ZUGFERD_CREDIT_NOTE, DOCUMENT_TYPES.CREDIT_NOTE],
+        [DOCUMENT_TYPES.ZUGFERD_EMBEDDED_CREDIT_NOTE, DOCUMENT_TYPES.CREDIT_NOTE],
+        [DOCUMENT_TYPES.ZUGFERD_CANCELLATION_INVOICE, DOCUMENT_TYPES.CANCELLATION_INVOICE],
+        [DOCUMENT_TYPES.ZUGFERD_EMBEDDED_CANCELLATION_INVOICE, DOCUMENT_TYPES.CANCELLATION_INVOICE],
+        [DOCUMENT_TYPES.INVOICE, DOCUMENT_TYPES.INVOICE],
+        [DOCUMENT_TYPES.DELIVERY_NOTE, DOCUMENT_TYPES.DELIVERY_NOTE],
+    ])('should label a %s document by its family %s', async (typeName, family) => {
+        wrapper = await createWrapper(defaultProps, 'sw.order.detail.documents');
+
+        await wrapper.setData({
+            documents: getCollection('document', [{ ...documentFixture, typeName }]),
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell--typeName').text()).toBe(`${family}--type-snippet`);
+    });
+
+    // The attach view has no formats column, so the document type is all that tells ZUGFeRD documents apart.
+    it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK'])(
+        'should label a legacy ZUGFeRD document by its own type in the attach view',
+        async () => {
+            wrapper = await createWrapper({ ...defaultProps, attachView: true });
+
+            await wrapper.setData({
+                documents: getCollection('document', [
+                    { ...documentFixture, typeName: DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE },
+                ]),
+            });
+            await flushPromises();
+
+            expect(wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell--typeName').text()).toBe(
+                `${DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE}--type-snippet`,
+            );
+        },
+    );
+
+    // Legacy document generation remains supported while DOCUMENT_GENERATION_REWORK is toggleable.
+    // Its formats column shows a plain and a ZUGFeRD embedded invoice alike as PDF.
+    it.deprecated('DOCUMENT_GENERATION_REWORK')(
+        'should label a legacy ZUGFeRD document by its own type with document generation v1',
+        async () => {
+            wrapper = await createWrapper(defaultProps, 'sw.order.detail.documents');
+
+            await wrapper.setData({
+                documents: getCollection('document', [
+                    { ...documentFixture, typeName: DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE },
+                ]),
+            });
+            await flushPromises();
+
+            expect(wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell--documentType-name').text()).toBe(
+                `${DOCUMENT_TYPES.ZUGFERD_EMBEDDED_INVOICE}--type-snippet`,
+            );
+        },
+    );
+
     it('should exclude app-provided document types from documentTypeCriteria', async () => {
         global.activeAclRoles = [];
         wrapper = await createWrapper();
@@ -1543,6 +1659,71 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
         const fileTypes = row.find('.sw-data-grid__cell--fileTypes');
 
         expect(fileTypes.text()).toBe('pdf--snippet, html--snippet');
+    });
+
+    /**
+     * A ZUGFeRD-only document was listed with an extra PDF, because its deprecated primary media file
+     * points at the same media as its ZUGFeRD document file.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23515
+     */
+    it('should not list the legacy media files of a V2 document as extra formats on available formats column', async () => {
+        wrapper = await createWrapper(defaultProps, 'sw.order.detail.documents');
+
+        await wrapper.setData({
+            documents: getCollection('document', [
+                {
+                    ...documentFixture,
+                    documentFiles: [
+                        { documentFormat: 'zugferd_embedded_pdf', mediaId: 'zugferdMedia' },
+                        { documentFormat: 'html', mediaId: 'htmlMedia' },
+                    ],
+                    documentMediaFileId: 'zugferdMedia',
+                    documentMediaFile: { id: 'zugferdMedia', fileExtension: 'pdf' },
+                    documentA11yMediaFileId: 'htmlMedia',
+                    documentA11yMediaFile: { id: 'htmlMedia', fileExtension: 'html' },
+                },
+            ]),
+        });
+
+        await flushPromises();
+
+        const row = wrapper.find('.sw-data-grid__row--0');
+        const fileTypes = row.find('.sw-data-grid__cell--fileTypes');
+
+        expect(fileTypes.text()).toBe('zugferd_embedded_pdf--snippet, html--snippet');
+    });
+
+    /**
+     * Formats generated by document generation v1 and v2 for the same document are all listed,
+     * so switching between both versions keeps every generated file reachable.
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23744#discussion_r4838468595
+     */
+    it('should list a legacy media file of another generation next to the V2 formats on available formats column', async () => {
+        wrapper = await createWrapper(defaultProps, 'sw.order.detail.documents');
+
+        await wrapper.setData({
+            documents: getCollection('document', [
+                {
+                    ...documentFixture,
+                    documentFiles: [
+                        { documentFormat: 'zugferd_embedded_pdf', mediaId: 'zugferdMedia' },
+                    ],
+                    documentMediaFileId: 'legacyPdfMedia',
+                    documentMediaFile: { id: 'legacyPdfMedia', fileExtension: 'pdf' },
+                    documentA11yMediaFileId: null,
+                    documentA11yMediaFile: null,
+                },
+            ]),
+        });
+
+        await flushPromises();
+
+        const row = wrapper.find('.sw-data-grid__row--0');
+        const fileTypes = row.find('.sw-data-grid__cell--fileTypes');
+
+        expect(fileTypes.text()).toBe('zugferd_embedded_pdf--snippet, pdf--snippet');
     });
 
     it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK'])(

@@ -1,9 +1,10 @@
 import { mount } from '@vue/test-utils';
 import sidebarTreeNodeComponent from './index';
-import { getContentElementLabel } from '../../util/content-element-label.util';
+import { getContentElementLabelSegments } from '../../util/content-element-label.util';
 
 jest.mock('../../util/content-element-label.util', () => ({
-    getContentElementLabel: jest.fn(),
+    getContentElementLabelSegments: jest.fn(),
+    getInlineMappingPreviewText: () => null,
 }));
 
 const SYSTEM_LANGUAGE_ID = '2fbb5fe2e29a4d70aa5854ce7ce3e20b';
@@ -14,14 +15,20 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
     const methods = (sidebarTreeNodeComponent as unknown as { methods: Record<string, (...args: unknown[]) => unknown> })
         .methods;
 
-    const labelMock = getContentElementLabel as jest.Mock;
+    const labelMock = getContentElementLabelSegments as jest.Mock;
 
     beforeEach(() => {
         labelMock.mockReset();
+        labelMock.mockReturnValue([{ kind: 'text', text: 'Label' }]);
     });
 
-    it('labels the node using its selected language and the Administration type-label fallback', () => {
-        labelMock.mockReturnValue('Headline');
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468908
+     */
+    it('labels the node using its language chain and the Administration type-label fallback', () => {
+        const headline = [{ kind: 'text', text: 'Headline' }];
+        labelMock.mockReturnValue(headline);
         const contentElement = {
             id: 'element-1',
             component: 'Sw:Content:Text',
@@ -29,22 +36,63 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         const declaredProperties = {
             title: { translatable: true },
         };
+        const textType = {
+            properties: declaredProperties,
+            previewProperty: 'title',
+            label: 'Text',
+            labelSnippet: 'element.text',
+        };
         const elementTypeStore = {
-            getByName: (name: string) =>
-                name === 'Sw:Content:Text'
-                    ? { properties: declaredProperties, label: 'Text', labelSnippet: 'element.text' }
-                    : null,
+            getByName: (name: string) => (name === 'Sw:Content:Text' ? textType : null),
         };
 
         expect(
-            computed.label.call({
+            computed.labelSegments.call({
                 contentElement,
                 elementTypeStore,
-                languageId: 'german',
+                languageIdChain: ['german', 'parent'],
                 typeLabel: 'Fließtext',
             }),
-        ).toBe('Headline');
-        expect(labelMock).toHaveBeenCalledWith(contentElement, declaredProperties, 'german', 'Fließtext');
+        ).toBe(headline);
+        expect(labelMock).toHaveBeenCalledWith(contentElement, textType, ['german', 'parent'], {
+            fallback: 'Fließtext',
+            resolveMappingLabel: expect.any(Function) as unknown,
+        });
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932
+     * @seeException Decided in this pull request: a raw mapping token in a row label tells an editor nothing,
+     * so the label shows the readable name of the mapped field from the catalogue.
+     */
+    it('names the mapping tokens of the label through the mapping catalogue', () => {
+        computed.labelSegments.call({
+            contentElement: { id: 'element-1', component: 'Sw:Content:Text' },
+            elementTypeStore: { getByName: () => null },
+            languageIdChain: [SYSTEM_LANGUAGE_ID],
+            typeLabel: 'Text',
+            mappingCandidates: [{ path: 'product.name', label: 'mapping.productName' }],
+            $te: (key: string) => key === 'mapping.productName',
+            $t: () => 'Product name',
+        });
+        const options = (labelMock.mock.calls as unknown[][])[0][3] as { resolveMappingLabel: (path: string) => string };
+        const { resolveMappingLabel } = options;
+
+        expect(resolveMappingLabel('product.name')).toBe('Product name');
+        expect(resolveMappingLabel('category.name')).toBe('category.name');
+    });
+
+    /** @characterization */
+    it('reads the label segments as one plain text', () => {
+        expect(
+            computed.label.call({
+                labelSegments: [
+                    { kind: 'text', text: 'Buy the ' },
+                    { kind: 'mapping', text: 'Product name' },
+                ],
+            }),
+        ).toBe('Buy the Product name');
     });
 
     it('labels the node without declared properties and type label when its type is not in the store', () => {
@@ -53,14 +101,17 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             component: 'Sw:Content:Unknown',
         };
 
-        computed.label.call({
+        computed.labelSegments.call({
             contentElement,
             elementTypeStore: { getByName: () => null },
-            languageId: SYSTEM_LANGUAGE_ID,
+            languageIdChain: [SYSTEM_LANGUAGE_ID],
             typeLabel: undefined,
         });
 
-        expect(labelMock).toHaveBeenCalledWith(contentElement, undefined, SYSTEM_LANGUAGE_ID, undefined);
+        expect(labelMock).toHaveBeenCalledWith(contentElement, null, [SYSTEM_LANGUAGE_ID], {
+            fallback: undefined,
+            resolveMappingLabel: expect.any(Function) as unknown,
+        });
     });
 
     it('translates the element type label through Administration snippets', () => {
@@ -205,12 +256,18 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                     ],
                 }),
             },
+            resolveAddBlockedReason: () => null,
+            $te: () => false,
+            $t: (key: string) => key,
         };
 
         expect(computed.slotEntries.call(vm)).toEqual([
             {
                 name: 'content',
+                title: 'content',
+                description: '',
                 elements: [],
+                addBlockedReason: null,
             },
         ]);
     });
@@ -219,6 +276,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         const $emit = jest.fn();
         const vm = {
             $emit,
+            resetDragState: jest.fn(),
         };
 
         methods.onDropElement.call(
@@ -254,7 +312,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
                     aside: [{ id: 'aside', component: 'content:text' }],
                 },
             },
-            collectSubtreeIds: methods.collectSubtreeIds,
             onDropElement: jest.fn(),
         }) as { data: { elementId: string; elementComponent: string; subtreeIds: string[] } };
 
@@ -301,7 +358,9 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             },
         };
 
-        methods.onAddElement.call(vm, 'content', { currentTarget: trigger } as unknown as MouseEvent);
+        methods.onAddElement.call(vm, { name: 'content', addBlockedReason: null }, {
+            currentTarget: trigger,
+        } as unknown as MouseEvent);
 
         expect($emit).toHaveBeenCalledWith('add-element', {
             parentElementId: 'element-id',

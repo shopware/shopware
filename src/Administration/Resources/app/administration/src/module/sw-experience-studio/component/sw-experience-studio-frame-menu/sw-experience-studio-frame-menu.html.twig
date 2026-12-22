@@ -11,7 +11,12 @@
         <slot :popover-class="popoverClass"></slot>
     </div>
     <mt-button
-        v-tooltip="{ message: $t('sw-experience-studio.detail.translationSettings.openAction'), width: 'auto' }"
+        ref="translate"
+        v-tooltip="{
+            message: $t('sw-experience-studio.detail.translationSettings.openAction'),
+            width: 'auto',
+            position: tooltipPosition,
+        }"
         class="sw-experience-studio-frame-menu__translate"
         variant="tertiary"
         size="x-small"
@@ -28,12 +33,37 @@
             />
         </template>
     </mt-button>
+    <mt-button
+        v-tooltip="{ message: openPreviewTooltip, width: 'auto', position: tooltipPosition }"
+        class="sw-experience-studio-frame-menu__open-preview"
+        variant="tertiary"
+        size="x-small"
+        square
+        :disabled="!canOpenPreview"
+        :aria-label="$t('sw-experience-studio.detail.canvas.openPreviewInNewTab')"
+        @pointerdown.stop
+        @click.stop="$emit('open-preview')"
+    >
+        <template #iconFront>
+            <mt-icon
+                name="regular-external-link"
+                size="16px"
+                decorative
+            />
+        </template>
+    </mt-button>
     <div
+        v-if="allowOpenAnother"
         class="sw-experience-studio-frame-menu__divider"
         aria-hidden="true"
     ></div>
     <mt-button
-        v-tooltip="{ message: $t('sw-experience-studio.detail.canvas.openAnotherPreview'), width: 'auto' }"
+        v-if="allowOpenAnother"
+        v-tooltip="{
+            message: $t('sw-experience-studio.detail.canvas.openAnotherPreview'),
+            width: 'auto',
+            position: tooltipPosition,
+        }"
         class="sw-experience-studio-frame-menu__open-another"
         variant="tertiary"
         size="x-small"

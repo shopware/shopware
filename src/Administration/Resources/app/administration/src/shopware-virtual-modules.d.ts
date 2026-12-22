@@ -727,6 +727,13 @@ declare module 'shopware:stores/inAppPurchaseCheckout' {
 }
 
 /** @experimental stableVersion:v6.8.0 */
+declare module 'shopware:stores/userVerification' {
+    const useStore: () => PiniaRootState['userVerification'];
+
+    export default useStore;
+}
+
+/** @experimental stableVersion:v6.8.0 */
 declare module 'shopware:stores/extensionComponentSections' {
     const useStore: () => PiniaRootState['extensionComponentSections'];
 
@@ -771,6 +778,20 @@ declare module 'shopware:stores/error' {
 /** @experimental stableVersion:v6.8.0 */
 declare module 'shopware:stores/experienceStudioEditor' {
     const useStore: () => PiniaRootState['experienceStudioEditor'];
+
+    export default useStore;
+}
+
+/** @experimental stableVersion:v6.8.0 */
+declare module 'shopware:stores/experienceStudioShell' {
+    const useStore: () => PiniaRootState['experienceStudioShell'];
+
+    export default useStore;
+}
+
+/** @experimental stableVersion:v6.8.0 */
+declare module 'shopware:stores/experienceStudioWorkspace' {
+    const useStore: () => PiniaRootState['experienceStudioWorkspace'];
 
     export default useStore;
 }

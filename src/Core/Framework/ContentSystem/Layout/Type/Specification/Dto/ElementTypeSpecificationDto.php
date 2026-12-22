@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\Dto;
 
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
+use Shopware\Core\Framework\ContentSystem\Layout\Type\Validation\PreviewProperty;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -10,6 +11,7 @@ use Symfony\Component\Validator\Constraints as Assert;
  * @internal
  */
 #[Package('framework')]
+#[PreviewProperty]
 final readonly class ElementTypeSpecificationDto
 {
     /**
@@ -38,6 +40,8 @@ final readonly class ElementTypeSpecificationDto
         public ?string $labelSnippet = null,
         #[Assert\NotBlank(allowNull: true)]
         public ?string $descriptionSnippet = null,
+        #[Assert\NotBlank(allowNull: true)]
+        public ?string $previewProperty = null,
     ) {
     }
 
@@ -67,6 +71,7 @@ final readonly class ElementTypeSpecificationDto
             $this->illustration,
             $this->labelSnippet,
             $this->descriptionSnippet,
+            $this->previewProperty,
         );
     }
 }

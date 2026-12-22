@@ -30,6 +30,7 @@ class DependencyInjectionException extends HttpException
     public const DATA_LOADER_SOURCE_WITHOUT_CONFIG_SERIALIZER = 'FRAMEWORK__DATA_LOADER_SOURCE_WITHOUT_CONFIG_SERIALIZER';
     public const DATA_LOADER_CLASS_IS_ABSTRACT = 'FRAMEWORK__DATA_LOADER_CLASS_IS_ABSTRACT';
     public const MAPPING_CANDIDATE_PROVIDER_KEY_COLLISION = 'FRAMEWORK__MAPPING_CANDIDATE_PROVIDER_KEY_COLLISION';
+    public const TWIG_CONTROLLER_TAG_MISSING_CONTROLLER = 'FRAMEWORK__TWIG_CONTROLLER_TAG_MISSING_CONTROLLER';
     public const DUPLICATE_REVERSE_MANY_TO_MANY_ASSOCIATION = 'FRAMEWORK__DUPLICATE_REVERSE_MANY_TO_MANY_ASSOCIATION';
     private const MCP_DUPLICATE_TOOL_NAME = 'FRAMEWORK__MCP_DUPLICATE_TOOL_NAME';
     private const MCP_UNKNOWN_TOOL_DEPENDENCY = 'FRAMEWORK__MCP_UNKNOWN_TOOL_DEPENDENCY';
@@ -262,6 +263,16 @@ class DependencyInjectionException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::PARAMETER_HAS_WRONG_TYPE,
             \sprintf('Parameter "%s" should be: "%s". Got: "%s"', $parameter, $expectedType, $actualType)
+        );
+    }
+
+    public static function twigControllerTagMissingController(string $serviceId): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::TWIG_CONTROLLER_TAG_MISSING_CONTROLLER,
+            'Service "{{ serviceId }}" is tagged as "shopware.twig.allowed_controller" without a "controller" attribute in the form "ClassName::method".',
+            ['serviceId' => $serviceId],
         );
     }
 

@@ -1,0 +1,7 @@
+name: 'Text block'
+category: content
+priority: 100
+illustration: preset-media-and-text
+layout: []
+description: 'A preset.'
+icon: regular-circle

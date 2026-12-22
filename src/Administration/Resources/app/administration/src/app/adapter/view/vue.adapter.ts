@@ -28,13 +28,16 @@ import MtProgressBar from '@shopware-ag/meteor-component-library/dist/esm/MtProg
 import MtButton from '@shopware-ag/meteor-component-library/dist/esm/MtButton';
 import MtCheckbox from '@shopware-ag/meteor-component-library/dist/esm/MtCheckbox';
 import MtRadioGroupRoot from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupRoot';
+import MtRadioGroupList from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupList';
 import MtRadioGroupItem from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupItem';
+import MtRadioGroupCardItem from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupCardItem';
 import MtRadioGroupCustomItem from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupCustomItem';
 import MtRadioGroupIndicator from '@shopware-ag/meteor-component-library/dist/esm/MtRadioGroupIndicator';
 import MtEmailField from '@shopware-ag/meteor-component-library/dist/esm/MtEmailField';
 import MtEmptyState from '@shopware-ag/meteor-component-library/dist/esm/MtEmptyState';
 import MtNumberField from '@shopware-ag/meteor-component-library/dist/esm/MtNumberField';
 import MtPasswordField from '@shopware-ag/meteor-component-library/dist/esm/MtPasswordField';
+import MtSegmentedControl from '@shopware-ag/meteor-component-library/dist/esm/MtSegmentedControl';
 import MtSelect from '@shopware-ag/meteor-component-library/dist/esm/MtSelect';
 import MtSlider from '@shopware-ag/meteor-component-library/dist/esm/MtSlider';
 import MtSwitch from '@shopware-ag/meteor-component-library/dist/esm/MtSwitch';
@@ -437,13 +440,16 @@ export default class VueAdapter extends ViewAdapter {
             MtButton,
             MtCheckbox,
             MtRadioGroupRoot,
+            MtRadioGroupList,
             MtRadioGroupItem,
+            MtRadioGroupCardItem,
             MtRadioGroupCustomItem,
             MtRadioGroupIndicator,
             MtEmailField,
             MtEmptyState,
             MtNumberField,
             MtPasswordField,
+            MtSegmentedControl,
             MtSelect,
             MtSlider,
             MtSwitch,

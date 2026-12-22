@@ -43,6 +43,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\MockClock;
@@ -233,8 +234,9 @@ class LayoutRevisionServiceTest extends TestCase
         $styleOptions->expects($this->never())->method('all');
         $events = [];
 
-        try {
-            $this->service($reconciler, $this->observedRowLock($events), $this->store($events), $this->quietCacheInvalidator(), $this->emptyRepository(), $seeder, $styleOptions)->appendRevision(
+        WriteViolations::assertRejectedAt(
+            ['/0/layout' => ContentSystemException::INVALID_LAYOUT_STRUCTURE],
+            fn (): array => $this->service($reconciler, $this->observedRowLock($events), $this->store($events), $this->quietCacheInvalidator(), $this->emptyRepository(), $seeder, $styleOptions)->appendRevision(
                 self::LAYOUT_ID,
                 self::DRAFT_ID,
                 self::HEAD,
@@ -243,11 +245,8 @@ class LayoutRevisionServiceTest extends TestCase
                     StoredElementBuilder::create('Sw:Block', 'twin')->build(),
                 ]),
                 Context::createDefaultContext(),
-            );
-            static::fail('Expected the repeated element id to be rejected.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getViolations()->get(0)->getCode());
-        }
+            ),
+        );
     }
 
     #[TestDox('rejects a client defect the write boundary finds on a draft edit as an invalid layout write')]
@@ -255,12 +254,12 @@ class LayoutRevisionServiceTest extends TestCase
     {
         $defect = ContentSystemException::invalidFieldValueType('layout', 'StoredElement', 'string');
 
-        try {
-            $this->appendThroughBoundaryFailing($defect);
-            static::fail('Expected the client defect to be rejected as a layout write.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame(ContentSystemException::INVALID_FIELD_VALUE_TYPE, $exception->getViolations()->get(0)->getCode());
-        }
+        WriteViolations::assertRejectedAt(
+            ['/0/layout' => ContentSystemException::INVALID_FIELD_VALUE_TYPE],
+            function () use ($defect): void {
+                $this->appendThroughBoundaryFailing($defect);
+            },
+        );
     }
 
     #[DataProvider('rowRejectionProvider')]

@@ -11,6 +11,7 @@ use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutCollection;
 use Shopware\Core\Framework\ContentSystem\Layout\Entity\ContentLayoutEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
@@ -154,7 +155,7 @@ class ElementStylePersistenceTest extends TestCase
         // would succeed with the unknown breakpoint silently stripped.
         WriteViolations::assertRejected(
             [ContentSystemException::INVALID_MAP_KEY],
-            fn () => $this->repository()->create([$this->layout($layoutId, ['test-responsive-integer' => ['bogus-breakpoint' => 6]])], $context),
+            fn (): EntityWrittenContainerEvent => $this->repository()->create([$this->layout($layoutId, ['test-responsive-integer' => ['bogus-breakpoint' => 6]])], $context),
         );
 
         static::assertNull($this->repository()->searchIds(new Criteria([$layoutId]), $context)->firstId());

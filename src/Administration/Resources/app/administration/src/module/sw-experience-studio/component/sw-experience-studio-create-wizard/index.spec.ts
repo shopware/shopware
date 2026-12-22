@@ -11,12 +11,16 @@ describe('module/sw-experience-studio/component/sw-experience-studio-create-wiza
             trimmedName: 'My layout',
             selectedType: 'product',
             isLoadingTypes: false,
+            isValid: true,
+            isProcessing: false,
         };
 
         expect(computed.isCompletable.call(vm)).toBe(true);
         expect(computed.isCompletable.call({ ...vm, trimmedName: '' })).toBe(false);
         expect(computed.isCompletable.call({ ...vm, selectedType: null })).toBe(false);
         expect(computed.isCompletable.call({ ...vm, isLoadingTypes: true })).toBe(false);
+        expect(computed.isCompletable.call({ ...vm, isValid: false })).toBe(false);
+        expect(computed.isCompletable.call({ ...vm, isProcessing: true })).toBe(false);
     });
 
     it('emits complete payload with normalized values', () => {

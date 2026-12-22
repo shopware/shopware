@@ -23,7 +23,7 @@ export interface ContentSystemMappingCandidate {
     valueType: string;
     /** Declared property types that accept this candidate, computed by the server's mapping compatibility rule. */
     compatibleTypes: string[];
-    /** Whether the server's inline mapping interpolator can safely render this candidate as text. */
+    /** Whether the server's inline mapping interpolator can render this candidate as rich text. */
     inlineMappable: boolean;
     /** Canonical server-generated token text, or null when the path is not valid inline token syntax. */
     canonicalToken: string | null;

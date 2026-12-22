@@ -45,6 +45,7 @@ class HtmlSanitizerTest extends TestCase
     {
         $sanitizer = new HtmlSanitizer(cacheEnabled: false, sets: $this->sets, fieldSets: $this->fieldSets, enabled: $enabled);
 
+        static::assertSame($enabled, $sanitizer->isEnabled());
         static::assertSame($expected, $sanitizer->sanitize('<invalid-tag>Lorem Ipsum dolor sit amet</invalid-tag>', null));
     }
 

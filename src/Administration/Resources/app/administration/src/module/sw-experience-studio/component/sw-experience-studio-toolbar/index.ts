@@ -36,6 +36,12 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: false,
         },
+        /** The label of the button that saves the changed layouts. */
+        saveLabel: {
+            type: String,
+            required: false,
+            default: '',
+        },
     },
 
     emits: [

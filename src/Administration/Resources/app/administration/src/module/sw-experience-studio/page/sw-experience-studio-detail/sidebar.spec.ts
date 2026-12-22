@@ -46,7 +46,16 @@ async function createWrapper(renderMenus = false, role: 'viewer' | 'editor' | 'c
                 mocks: { $route: { name: 'sw.experience.studio.detail', params: { id: 'layout-a' } } },
                 stubs: {
                     'sw-page': { template: '<div><slot name="content" /></div>' },
+                    'sw-experience-studio-settings-panel': await wrapTestComponent('sw-experience-studio-settings-panel', {
+                        sync: true,
+                    }),
+                    'sw-experience-studio-panel-resizer': await wrapTestComponent('sw-experience-studio-panel-resizer', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-canvas': canvasComponent,
+                    'sw-experience-studio-icon-button': await wrapTestComponent('sw-experience-studio-icon-button', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-layout-tree': layoutTreeComponent,
                     'sw-experience-studio-preview-list': previewListComponent,
                     'sw-experience-studio-frame-menu': true,
@@ -170,7 +179,7 @@ describe('Experience Studio sidebar navigation', () => {
 
         expect(wrapper.get('.sw-experience-studio-sidebar-tree__header h3').text()).toBe('Summer collection');
         const tree = wrapper.getComponent<ComponentPublicInstance>('.sw-experience-studio-sidebar-tree');
-        expect(tree.props()).toMatchObject({ languageId: 'a'.repeat(32) });
+        expect(tree.props()).toMatchObject({ languageIdChain: ['a'.repeat(32), Shopware.Defaults.systemLanguageId] });
     });
 
     it('opens the close confirmation without selecting the layout row', async () => {
@@ -244,7 +253,7 @@ describe('Experience Studio sidebar navigation', () => {
         await flushPromises();
 
         expect(sidebar().get('.sw-experience-studio-sidebar-tree__header h3').text()).toBe('Summer collection');
-        expect(sidebar().find('.sw-experience-studio-canvas__panel-header').exists()).toBe(false);
+        expect(sidebar().find('.sw-experience-studio-settings-panel__header').exists()).toBe(false);
         const treeHeader = sidebar().get('.sw-experience-studio-sidebar-tree__header');
         expect(treeHeader.element.firstElementChild).toBe(
             treeHeader.get('.sw-experience-studio-sidebar-tree__back-button').element,
@@ -317,7 +326,7 @@ describe('Experience Studio sidebar navigation', () => {
         expect(actions.findAll('button')).toHaveLength(2);
         expect(sidebar.find('.sw-experience-studio-detail__layouts-empty-state').exists()).toBe(false);
         expect(sidebar.findAll('h2, h3')).toHaveLength(1);
-        expect(sidebar.find('.sw-experience-studio-canvas__panel-header').exists()).toBe(false);
+        expect(sidebar.find('.sw-experience-studio-settings-panel__header').exists()).toBe(false);
         expect(sidebar.find('[aria-label="sw-experience-studio.detail.canvas.settings"]').exists()).toBe(false);
     });
 
@@ -437,7 +446,7 @@ describe('Experience Studio sidebar navigation', () => {
             await wrapper.get('.sw-experience-studio-sidebar-tree__back-button').trigger('click');
             expect(wrapper.find('.sw-experience-studio-canvas__panel--settings').exists()).toBe(true);
 
-            await wrapper.get('.sw-experience-studio-canvas__close-panel').trigger('click');
+            await wrapper.get('.sw-experience-studio-settings-panel__close').trigger('click');
             expect(wrapper.find('.sw-experience-studio-canvas__panel--settings').exists()).toBe(false);
             expect(wrapper.find('.sw-experience-studio-detail__open-layouts').exists()).toBe(true);
         },

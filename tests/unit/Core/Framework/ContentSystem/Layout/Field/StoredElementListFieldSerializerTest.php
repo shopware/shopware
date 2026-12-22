@@ -46,10 +46,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
+use Symfony\Component\Validator\Constraints\Collection;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -133,17 +134,13 @@ class StoredElementListFieldSerializerTest extends TestCase
         $calls = [];
         $field = $this->createField();
         $data = ['id' => 'layout-1', 'elements' => [['id' => 'el', 'component' => 'Sw:Block', 'properties' => [12 => 'x']]]];
+        $serializer = $this->recordingSerializer($calls);
 
-        $exception = null;
+        WriteViolations::assertRejectedAt(
+            ['/0/elements' => ContentSystemException::INVALID_MAP_KEY],
+            fn (): array => $serializer->normalize($field, $data, $this->parameters()),
+        );
 
-        try {
-            $this->recordingSerializer($calls)->normalize($field, $data, $this->parameters());
-        } catch (WriteConstraintViolationException $caught) {
-            $exception = $caught;
-        }
-
-        static::assertInstanceOf(WriteConstraintViolationException::class, $exception, 'Expected the decode step to reject the payload.');
-        static::assertSame(ContentSystemException::INVALID_MAP_KEY, $exception->getViolations()->get(0)->getCode());
         static::assertSame([], $calls);
     }
 
@@ -156,17 +153,13 @@ class StoredElementListFieldSerializerTest extends TestCase
             ['id' => 'el', 'component' => 'Sw:Block', 'properties' => []],
             ['id' => 'el', 'component' => 'Sw:Block', 'properties' => []],
         ]];
+        $serializer = $this->recordingSerializer($calls);
 
-        $exception = null;
+        WriteViolations::assertRejectedAt(
+            ['/0/elements' => ContentSystemException::INVALID_LAYOUT_STRUCTURE],
+            fn (): array => $serializer->normalize($field, $data, $this->parameters()),
+        );
 
-        try {
-            $this->recordingSerializer($calls)->normalize($field, $data, $this->parameters());
-        } catch (WriteConstraintViolationException $caught) {
-            $exception = $caught;
-        }
-
-        static::assertInstanceOf(WriteConstraintViolationException::class, $exception, 'Expected LayoutWriteBoundary to reject the repeated element id.');
-        static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $exception->getViolations()->get(0)->getCode());
         static::assertSame([], $calls);
     }
 
@@ -233,20 +226,13 @@ class StoredElementListFieldSerializerTest extends TestCase
             $this->admission($this->boundary($seeder), $this->treeConstraints()),
         );
 
-        $exception = null;
-
-        try {
-            $serializer->normalize($this->createField(), [
+        WriteViolations::assertRejectedAt(
+            ['/0/elements' => ContentSystemException::BOX_SPACING_INVALID_VALUE],
+            fn (): array => $serializer->normalize($this->createField(), [
                 'id' => 'layout-1',
                 'elements' => [['id' => 'el', 'component' => 'text']],
-            ], $this->parameters());
-        } catch (WriteConstraintViolationException $caught) {
-            $exception = $caught;
-        }
-
-        static::assertInstanceOf(WriteConstraintViolationException::class, $exception, 'Expected a write rejection.');
-        static::assertSame(ContentSystemException::BOX_SPACING_INVALID_VALUE, $exception->getViolations()->get(0)->getCode());
-        static::assertSame('/elements', $exception->getViolations()->get(0)->getPropertyPath());
+            ], $this->parameters()),
+        );
     }
 
     #[TestDox('preserves a partial breakpoint map and seeds its base default on a raw-array write')]
@@ -461,22 +447,11 @@ class StoredElementListFieldSerializerTest extends TestCase
         $field = $this->createField();
         $kvPair = new KeyValuePair('elements', [$payload], false);
 
-        $exception = null;
-
-        try {
-            iterator_to_array(
+        WriteViolations::assertRejectedAt(
+            ['/0/elements' => ContentSystemException::INVALID_MAP_KEY],
+            fn (): array => iterator_to_array(
                 $this->serializerWithPassthroughValidator()->encode($field, $this->existence(), $kvPair, $this->parameters())
-            );
-        } catch (WriteConstraintViolationException $caught) {
-            $exception = $caught;
-        }
-
-        static::assertInstanceOf(WriteConstraintViolationException::class, $exception, 'Encoding a numeric wiring key did not raise a WriteConstraintViolationException.');
-        static::assertCount(1, $exception->getViolations());
-        static::assertSame('/elements', $exception->getViolations()->get(0)->getPropertyPath());
-        static::assertSame(
-            ContentSystemException::INVALID_MAP_KEY,
-            $exception->getViolations()->get(0)->getCode()
+            ),
         );
     }
 
@@ -543,18 +518,12 @@ class StoredElementListFieldSerializerTest extends TestCase
 
         $options = [];
 
-        $exception = null;
-
-        try {
-            iterator_to_array(
+        WriteViolations::assertRejectedAt(
+            ['/0/elements/0/style/display' => Collection::NO_SUCH_FIELD_ERROR],
+            fn (): array => iterator_to_array(
                 $serializer->encode($field, $this->existence(), new KeyValuePair('elements', $payload, false), $this->parameters())
-            );
-        } catch (WriteConstraintViolationException $caught) {
-            $exception = $caught;
-        }
-
-        static::assertInstanceOf(WriteConstraintViolationException::class, $exception, 'The second write reused the descriptor built for the first, so the dropped style option stayed admissible.');
-        static::assertSame('/elements/0/style/display', $exception->getViolations()->get(0)->getPropertyPath());
+            ),
+        );
     }
 
     #[TestDox('decodes a JSON string to a stored element list')]

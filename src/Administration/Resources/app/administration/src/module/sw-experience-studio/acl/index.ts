@@ -14,6 +14,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'property_group_option:read',
                 'sales_channel:read',
                 'product:read',
+                // The preview starts with a product of its sales channel.
+                'product_visibility:read',
                 'category:read',
                 'landing_page:read',
                 'product_content_layout:read',
@@ -43,6 +45,8 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
             ],
         },
         creator: {
+            // A new page gets its landing page, which the server creates with the page. The role grants no privilege on
+            // landing pages: it would allow any landing page through the generic API.
             privileges: [
                 'content_layout:create',
             ],
@@ -52,6 +56,9 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
             ],
         },
         deleter: {
+            // The server deletes the assignments of a layout, and with a page the landing page that the Overview created
+            // with it. The role grants no privilege on assignments or landing pages: it would allow the change of any of
+            // them through the generic API, and only the editor role changes assignments.
             privileges: [
                 'content_layout:delete',
                 'content_workspace:delete',

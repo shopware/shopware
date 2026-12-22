@@ -1,10 +1,15 @@
 import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router';
 import type { LayoutTreeItem } from '../../component/sw-experience-studio-layout-tree';
+import type { SlotAddBlocker } from '../../component/sw-experience-studio-sidebar-tree-node';
+import type { PendingElementOperation } from '../../util/pending-element-operation.util';
 import type { ContentWorkspace, WorkspaceConfiguration } from '../../types/workspace.types';
 import type { ExperienceStudioWorkspaceStore } from '../../store/experience-studio-workspace.store';
 import { createWorkspaceConfiguration, copyWorkspaceConfiguration } from '../../util/workspace-configuration.util';
 import type Repository from 'src/core/data/repository.data';
-import type { ContentSystemElementTypeSpecification } from 'src/core/service/api/content-system-element-type.api.service';
+import type {
+    ContentSystemElementTypeSlot,
+    ContentSystemElementTypeSpecification,
+} from 'src/core/service/api/content-system-element-type.api.service';
 import type {
     ContentLayoutDiagnosePayload,
     ContentLayoutDiagnoseResponse,
@@ -27,6 +32,15 @@ import type { ContentSystemMappingCandidate } from 'src/core/service/api/content
 
 import type { ContentElementNode } from 'src/core/service/content-element.types';
 import { getStorefrontSalesChannelCriteria } from 'src/module/sw-experience-studio/util/sales-channel-criteria.util';
+import {
+    getPreviewLanguageOptions,
+    loadPreviewLanguageContext,
+    resolvePreviewEntityId,
+    resolvePreviewSalesChannel,
+    type PreviewLanguageContext,
+    type PreviewSalesChannel,
+} from 'src/module/sw-experience-studio/util/preview-selection.util';
+import { openPreviewTab } from 'src/module/sw-experience-studio/util/preview-tab-link.util';
 import type {
     ContentLayoutEntity,
     ContentLayoutRepository,
@@ -42,6 +56,13 @@ import {
     updateElementPropertiesInLayout,
     updateElementStyleInLayout,
 } from 'src/module/sw-experience-studio/util/content-element.util';
+import {
+    MIN_SETTINGS_WIDTH,
+    MIN_SIDEBAR_WIDTH,
+    DEFAULT_SIDEBAR_WIDTH,
+    MAX_SIDEBAR_WIDTH,
+} from 'src/module/sw-experience-studio/component/sw-experience-studio-canvas/canvas.config';
+import type { EditorLayoutRef } from 'src/module/sw-experience-studio/component/sw-experience-studio-canvas/canvas.config';
 import 'src/module/sw-experience-studio/store/experience-studio-editor.store';
 import 'src/module/sw-experience-studio/store/experience-studio-element-type.store';
 import 'src/module/sw-experience-studio/store/experience-studio-layout-preset.store';
@@ -49,6 +70,12 @@ import 'src/module/sw-experience-studio/store/experience-studio-mapping-candidat
 import 'src/module/sw-experience-studio/store/experience-studio-style-option.store';
 import { translateContentSystemText } from '../../util/content-system-translation.util';
 import { getLayoutTranslationFields, type LayoutTranslationField } from '../../util/layout-translation.util';
+import {
+    addLayoutPreviewAssignments,
+    getLayoutRootSource,
+    resolveLayoutPreviewContext,
+    type LayoutPreviewContext,
+} from '../../util/layout-preview-context.util';
 import template from './sw-experience-studio-detail.html.twig';
 import './sw-experience-studio-detail.scss';
 
@@ -73,6 +100,16 @@ const MUTATION_ERROR_SNIPPETS: Record<string, string> = {
 };
 
 type WorkspaceAction = { type: 'open'; id: string } | { type: 'create'; name: string } | { type: 'delete'; id: string };
+
+// An action that waits for the merchant to save or discard the open layouts with unsaved changes.
+type PendingAction = WorkspaceAction | { type: 'leave'; to: string };
+
+// The routes of the login, which a logout and the end of the session open. The session is over then, so the editor
+// can neither ask about unsaved changes nor save them, and must not keep the merchant from the login.
+const LOGIN_ROUTE_PREFIXES = [
+    'sw.login.',
+    'sw.inactivity.login.',
+];
 
 type Viewport = 'mobile' | 'tablet-landscape' | 'desktop' | 'custom';
 
@@ -113,12 +150,6 @@ type LayoutTypeOption = {
     icon: string;
 };
 
-type LayoutPreviewContext = {
-    entityType: string;
-    entityId: string | null;
-    salesChannelId: string | null;
-};
-
 type ExperienceStudioOpenLayout = {
     id: string;
     layout: ContentLayoutEntity;
@@ -149,16 +180,7 @@ type ExperienceStudioCanvasFrame = {
     previewEntityId: string | null;
     languageId: string;
     isActive: boolean;
-};
-
-type ExperienceStudioCanvasRef = {
-    openSettingsPanel: (showStructure?: boolean) => void;
-    closeSettingsPanel: () => void;
-    closePanel: () => void;
-    fitCanvasToFrame: () => void;
-    fitCanvasToFrames: () => void;
-    getWorkspaceConfiguration: () => WorkspaceConfiguration;
-    copyFrameState: (sourceFrameId: string, frameId: string) => void;
+    isNew: boolean;
 };
 
 type DraftMutationOperation =
@@ -185,12 +207,37 @@ type ContentSystemEntityTypeService = {
     getEntityTypes: () => Promise<string[]>;
 };
 
+function hasReachedMaxElements(
+    slot: ContentSystemElementTypeSlot,
+    elementCount: number,
+): slot is ContentSystemElementTypeSlot & { maxElements: number } {
+    return slot.maxElements !== null && elementCount >= slot.maxElements;
+}
+
 const DEFAULT_ELEMENT_SETTINGS_WIDTH = 320;
-const MIN_ELEMENT_SETTINGS_WIDTH = 320;
+const MIN_ELEMENT_SETTINGS_WIDTH = MIN_SETTINGS_WIDTH;
 const MAX_ELEMENT_SETTINGS_WIDTH = 800;
 const RICH_TEXT_ELEMENT_SETTINGS_WIDTH = 640;
-const ELEMENT_SETTINGS_RESIZE_STEP = 20;
+const PANEL_RESIZE_STEP = 20;
+/** Workspace width the settings panel leaves to a sidebar of default width. */
+const DEFAULT_SIDEBAR_RESERVE = 280;
 const MIN_PREVIEW_WIDTH = 320;
+
+type ResizablePanel = 'elementSettings' | 'sidebar';
+
+/**
+ * Prevents the default of an arrow key on a resize separator and returns the width change it requests,
+ * or `null` for any other key. `growKey` is the arrow that points away from the panel.
+ */
+function getArrowKeyWidthDelta(event: KeyboardEvent, growKey: 'ArrowLeft' | 'ArrowRight'): number | null {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+        return null;
+    }
+
+    event.preventDefault();
+
+    return event.key === growKey ? PANEL_RESIZE_STEP : -PANEL_RESIZE_STEP;
+}
 
 type ExperienceStudioDetailState = {
     isWorkspacePickerOpen: boolean;
@@ -198,22 +245,17 @@ type ExperienceStudioDetailState = {
     workspaceName: string;
     managedWorkspace: ContentWorkspace | null;
     isDeleteWorkspaceModalOpen: boolean;
-    pendingWorkspaceAction: WorkspaceAction | null;
+    pendingWorkspaceAction: PendingAction | null;
+    isLeaveConfirmed: boolean;
     workspaceCanvasConfiguration: WorkspaceConfiguration | null;
     isRestoringWorkspace: boolean;
     isWorkspaceTransitioning: boolean;
     workspaceError: boolean;
-    pendingLinkedLayoutId: string | null;
     layout: ContentLayoutEntity | null;
     openLayouts: ExperienceStudioOpenLayout[];
     frames: ExperienceStudioPreviewFrame[];
     activeFrameId: string | null;
-    previewLanguageContext: {
-        salesChannelId: string;
-        defaultLanguageId: string;
-        languageIds: string[];
-        languageNames: Record<string, string>;
-    } | null;
+    previewLanguageContext: PreviewLanguageContext | null;
     previewLanguageRequestSequence: number;
     isLayoutPickerOpen: boolean;
     isCreateLayoutModalOpen: boolean;
@@ -230,10 +272,14 @@ type ExperienceStudioDetailState = {
     isElementPickerOpen: boolean;
     pendingAddElementPayload: AddElementPayload | null;
     pickerAnchorElement: HTMLElement | null;
+    /** The element in the toolbar for the tools of the preview, when the layout of the editor puts them there. */
+    frameToolbarTarget: HTMLElement | null;
     pickerTop: number;
     pickerLeft: number;
     mutationQueue: Promise<void>;
     pendingMutationCount: number;
+    /** Duplicates, deletes and moves waiting for their server round trip, shown as placeholders in the structure tree. */
+    pendingElementOperations: PendingElementOperation[];
     diagnostics: ContentSystemViolation[];
     showDiagnostics: boolean;
     diagnoseRequestSequence: number;
@@ -249,6 +295,8 @@ type ExperienceStudioDetailState = {
     assignmentLayoutId: string | null;
     elementSettingsWidth: number;
     isResizingElementSettings: boolean;
+    sidebarWidth: number;
+    isResizingSidebar: boolean;
     resizeStartX: number;
     resizeStartWidth: number;
     resizeMoveHandler: ((event: PointerEvent) => void) | null;
@@ -283,11 +331,11 @@ export default Shopware.Component.wrapComponentConfig({
             managedWorkspace: null,
             isDeleteWorkspaceModalOpen: false,
             pendingWorkspaceAction: null,
+            isLeaveConfirmed: false,
             workspaceCanvasConfiguration: null,
             isRestoringWorkspace: false,
             isWorkspaceTransitioning: false,
             workspaceError: false,
-            pendingLinkedLayoutId: null,
             layout: null,
             openLayouts: [],
             frames: [],
@@ -309,10 +357,12 @@ export default Shopware.Component.wrapComponentConfig({
             isElementPickerOpen: false,
             pendingAddElementPayload: null,
             pickerAnchorElement: null,
+            frameToolbarTarget: null,
             pickerTop: 0,
             pickerLeft: 0,
             mutationQueue: Promise.resolve(),
             pendingMutationCount: 0,
+            pendingElementOperations: [],
             diagnostics: [],
             showDiagnostics: false,
             diagnoseRequestSequence: 0,
@@ -328,6 +378,8 @@ export default Shopware.Component.wrapComponentConfig({
             assignmentLayoutId: null,
             elementSettingsWidth: DEFAULT_ELEMENT_SETTINGS_WIDTH,
             isResizingElementSettings: false,
+            sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
+            isResizingSidebar: false,
             resizeStartX: 0,
             resizeStartWidth: DEFAULT_ELEMENT_SETTINGS_WIDTH,
             resizeMoveHandler: null,
@@ -377,14 +429,27 @@ export default Shopware.Component.wrapComponentConfig({
             return this.previewLanguageContext?.languageNames[languageId] ?? '';
         },
 
-        previewLanguageOptions(): Array<{ value: string; label: string }> {
-            const context = this.previewLanguageContext;
-            if (!this.isPreviewLanguageContextReady || !context) {
-                return [];
+        /** The languages the storefront reads a translatable value in, in order, as `ContextFactory` builds them. */
+        activeLanguageIdChain(): string[] {
+            const languageId = this.activeLanguageId;
+            const systemLanguageId = anchorLanguageId();
+            if (languageId === systemLanguageId) {
+                return [systemLanguageId];
             }
-            return context.languageIds
-                .map((value) => ({ value, label: context.languageNames[value] ?? value }))
-                .sort((first, second) => first.label.localeCompare(second.label));
+            const parentLanguageId = this.previewLanguageContext?.languageParentIds[languageId];
+            return parentLanguageId ? [languageId, parentLanguageId, systemLanguageId] : [languageId, systemLanguageId];
+        },
+
+        previewLanguageOptions(): Array<{ value: string; label: string }> {
+            return this.isPreviewLanguageContextReady ? getPreviewLanguageOptions(this.previewLanguageContext) : [];
+        },
+
+        /**
+         * Loading a layout or a workspace, or a structural change on its way to the server: actions that replace the
+         * open layouts wait. Only loading shows the loader on the canvas, a change keeps the preview in sight.
+         */
+        isBusy(): boolean {
+            return this.isLoading || this.pendingMutationCount > 0;
         },
 
         isPreviewLanguageContextReady(): boolean {
@@ -446,6 +511,7 @@ export default Shopware.Component.wrapComponentConfig({
                         previewEntityId: isActive ? this.previewEntityId : frame.previewEntityId,
                         languageId,
                         isActive,
+                        isNew: document.isNew,
                     },
                 ];
             });
@@ -468,13 +534,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         layoutLoadCriteria() {
-            const criteria = new Criteria(1, 1);
-
-            criteria.addAssociation('productContentLayouts');
-            criteria.addAssociation('categoryContentLayouts');
-            criteria.addAssociation('landingPageContentLayouts');
-
-            return criteria;
+            return addLayoutPreviewAssignments(new Criteria(1, 1));
         },
 
         resolvedPreviewContext(): LayoutPreviewContext | null {
@@ -495,6 +555,68 @@ export default Shopware.Component.wrapComponentConfig({
 
         allowDelete(): boolean {
             return this.acl.can('experience_studio.deleter');
+        },
+
+        /** The routes of this page. A change between them keeps the page and its open layouts. */
+        editorRouteNames(): string[] {
+            return [
+                'sw.experience.studio.editor',
+                'sw.experience.studio.workspace',
+            ];
+        },
+
+        /*
+         * The single editor extends this page. It overrides `editorRouteNames` and the computed properties from here to
+         * `leaveDescription`: they are what it shows differently from the canvas of a workspace.
+         */
+        shellArea(): 'single' | 'editor' {
+            return 'editor';
+        },
+
+        /** The component that arranges the structure, the previews and the settings. */
+        editorLayoutComponent(): string {
+            return 'sw-experience-studio-canvas';
+        },
+
+        showEditorLayout(): boolean {
+            return true;
+        },
+
+        /** Without a workspace, the canvas has nothing to edit, and nothing to save the arrangement to. */
+        isEditorInert(): boolean {
+            return (
+                !this.workspaceStore.activeWorkspace || this.isWorkspaceTransitioning || this.pendingWorkspaceAction !== null
+            );
+        },
+
+        isSettingsPanelClosable(): boolean {
+            return true;
+        },
+
+        showStructureBackButton(): boolean {
+            return true;
+        },
+
+        /**
+         * The preview that is shown before its product, category or landing page is known. A canvas waits for it
+         * before it shows a preview, so it has none.
+         */
+        pendingPreviewEntityFrameId(): string | null {
+            return null;
+        },
+
+        /** A canvas shows the tools of each preview on the preview. A layout with one preview shows them in the toolbar. */
+        showFrameToolbarInToolbar(): boolean {
+            return false;
+        },
+
+        toolbarSaveLabel(): string {
+            return this.$t('sw-experience-studio.workspace.saveAll');
+        },
+
+        /** The question before unsaved changes are lost. */
+        leaveDescription(): string {
+            return this.$t('sw-experience-studio.workspace.manager.switchDirtyDescription');
         },
 
         layoutTypeOptions(): LayoutTypeOption[] {
@@ -700,15 +822,11 @@ export default Shopware.Component.wrapComponentConfig({
         this.historyKeydownHandler = (event: KeyboardEvent): void => {
             this.onHistoryKeydown(event);
         };
-        this.pendingLinkedLayoutId = (this.$route.params.id as string | undefined) ?? null;
         void this.ensureLayoutTypesLoaded();
-        const workspaceId = this.$route.params.workspaceId as string | undefined;
-        if (workspaceId) {
-            void this.openWorkspace(workspaceId);
-        } else {
-            this.workspaceStore.activate(null);
-            this.isWorkspacePickerOpen = true;
-        }
+        // The store still names the workspace of the previous visit, while this canvas is empty. A save until the
+        // workspace of the route is loaded, or after it failed to load, would remove all frames of that workspace.
+        this.workspaceStore.activate(null);
+        this.createdComponent();
         void this.loadElementTypes();
         void this.loadStyleOptions();
         void this.loadLayoutPresets();
@@ -721,27 +839,22 @@ export default Shopware.Component.wrapComponentConfig({
         }
     },
 
-    beforeRouteLeave(_to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext): void {
-        void this.scheduleWorkspaceSetup()
-            .then(() => this.workspaceStore.flush())
+    beforeRouteLeave(to: RouteLocationNormalized, _from: RouteLocationNormalized, next: NavigationGuardNext): void {
+        if (LOGIN_ROUTE_PREFIXES.some((prefix) => String(to.name).startsWith(prefix))) {
+            next();
+            return;
+        }
+
+        void this.mayLeaveEditor(to)
+            .then((mayLeave) => mayLeave && this.scheduleWorkspaceSetup().then(() => this.workspaceStore.flush()))
             .then(
                 (saved) => next(saved ? undefined : false),
                 () => next(false),
             );
     },
 
-    beforeRouteUpdate(to: RouteLocationNormalized): boolean {
-        const id = to.params.workspaceId as string | undefined;
-        if (id && id !== this.workspaceStore.activeWorkspace?.id) {
-            void this.requestWorkspaceAction({ type: 'open', id });
-            return false;
-        }
-        const layoutId = to.params.id as string | undefined;
-        if (to.name === 'sw.experience.studio.detail' && layoutId && this.workspaceStore.activeWorkspace) {
-            void this.openLayoutById(layoutId);
-            return false;
-        }
-        return true;
+    beforeRouteUpdate(to: RouteLocationNormalized): boolean | Promise<boolean> {
+        return this.onEditorRouteUpdate(to);
     },
 
     beforeUnmount(): void {
@@ -754,12 +867,40 @@ export default Shopware.Component.wrapComponentConfig({
             document.removeEventListener('keydown', this.historyKeydownHandler);
         }
 
-        this.stopElementSettingsResize();
+        this.stopPanelResize();
 
         this.editorStore.reset();
     },
 
     methods: {
+        /**
+         * A function ref, because the Administration loads the toolbar async: the element appears only after the page
+         * is mounted.
+         */
+        setFrameToolbarTarget(element: unknown): void {
+            this.frameToolbarTarget = element instanceof HTMLElement ? element : null;
+        },
+
+        /** Opens the workspace of the route, or asks for one. */
+        createdComponent(): void {
+            const workspaceId = this.$route.params.workspaceId as string | undefined;
+            if (workspaceId) {
+                void this.openWorkspace(workspaceId);
+            } else {
+                this.isWorkspacePickerOpen = true;
+            }
+        },
+
+        /** A change between the routes of this page: the canvas opens the workspace of the route. */
+        onEditorRouteUpdate(to: RouteLocationNormalized): boolean | Promise<boolean> {
+            const id = to.params.workspaceId as string | undefined;
+            if (id && id !== this.workspaceStore.activeWorkspace?.id) {
+                void this.requestWorkspaceAction({ type: 'open', id });
+                return false;
+            }
+            return true;
+        },
+
         notifyWorkspaceSaveError(): void {
             this.createNotificationError({
                 message: this.$t('sw-experience-studio.workspace.manager.saveError'),
@@ -788,11 +929,11 @@ export default Shopware.Component.wrapComponentConfig({
             if (workspaceId !== this.workspaceStore.activeWorkspace?.id || this.isRestoringWorkspace) {
                 return;
             }
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
-            if (!canvas) {
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
+            const configuration = canvas?.getWorkspaceConfiguration?.();
+            if (!configuration) {
                 return;
             }
-            const configuration = canvas.getWorkspaceConfiguration();
             configuration.previewSalesChannelId = this.previewSalesChannelId;
             configuration.frames = this.frames
                 .filter((item) => this.openLayouts.some((document) => document.id === item.layoutId && !document.isNew))
@@ -845,11 +986,6 @@ export default Shopware.Component.wrapComponentConfig({
                     this.createNotificationWarning({
                         message: this.$t('sw-experience-studio.workspace.manager.missingReferences'),
                     });
-                }
-                if (this.pendingLinkedLayoutId) {
-                    const linkedId = this.pendingLinkedLayoutId;
-                    this.pendingLinkedLayoutId = null;
-                    await this.openLayoutById(linkedId);
                 }
             } catch {
                 this.workspaceError = true;
@@ -906,30 +1042,8 @@ export default Shopware.Component.wrapComponentConfig({
             return { openLayouts, frames, missingReferences };
         },
 
-        async loadPreviewLanguageContext(
-            salesChannelId: string | null,
-        ): Promise<ExperienceStudioDetailState['previewLanguageContext']> {
-            if (!salesChannelId) {
-                return null;
-            }
-            const criteria = new Criteria(1, 1);
-            criteria.addAssociation('languages');
-            const salesChannel = await this.salesChannelRepository.get(
-                salesChannelId as EntityKey<'sales_channel'>,
-                Shopware.Context.api,
-                criteria,
-            );
-            const languages = salesChannel?.languages?.filter((language) => language.active) ?? [];
-            const defaultLanguage = languages.find((language) => language.id === salesChannel?.languageId) ?? languages[0];
-            if (!defaultLanguage) {
-                return null;
-            }
-            return {
-                salesChannelId,
-                defaultLanguageId: defaultLanguage.id,
-                languageIds: languages.map((language) => language.id),
-                languageNames: Object.fromEntries(languages.map((language) => [language.id, language.name] as const)),
-            };
+        loadPreviewLanguageContext(salesChannelId: string | null): Promise<PreviewLanguageContext | null> {
+            return loadPreviewLanguageContext(this.salesChannelRepository, salesChannelId);
         },
 
         applyPreviewLanguageContext(
@@ -992,7 +1106,6 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         async restoreFramePreviewEntity(item: ExperienceStudioPreviewFrame, layout: ContentLayoutEntity): Promise<boolean> {
-            let missingReference = false;
             const entityType = this.resolvePreviewContext(layout)?.entityType;
             if (!entityType) {
                 if (this.layoutTypeLoadError !== null) {
@@ -1005,75 +1118,24 @@ export default Shopware.Component.wrapComponentConfig({
 
                 return false;
             }
-            const entityRepository = this.repositoryFactory.create(entityType as keyof EntitySchema.EntityKeys);
-            if (item.previewEntityId) {
-                const entityCriteria = new Criteria(1, 1);
-                entityCriteria.setIds([item.previewEntityId]);
-                const found = await entityRepository.searchIds(entityCriteria, Shopware.Context.api);
-                if (!found.data.includes(item.previewEntityId)) {
-                    item.previewEntityId = null;
-                    missingReference = true;
-                }
-            }
-            if (!item.previewEntityId) {
-                const defaults = await entityRepository.search(new Criteria(1, 1), Shopware.Context.api);
-                item.previewEntityId = defaults.first()?.id ?? null;
-            }
+            const { entityId, missingEntity } = await resolvePreviewEntityId(
+                this.repositoryFactory.create(entityType as keyof EntitySchema.EntityKeys),
+                item.previewEntityId,
+            );
+            item.previewEntityId = entityId;
 
-            return missingReference;
+            return missingEntity;
         },
 
         /**
          * A saved channel without an active language falls back to a default channel, like a deleted one.
          */
-        async restoreWorkspacePreviewContext(savedSalesChannelId: string | null): Promise<{
-            salesChannelId: string | null;
-            languageContext: ExperienceStudioDetailState['previewLanguageContext'];
-            missingSalesChannel: boolean;
-        }> {
-            const restored = await this.restoreWorkspaceSalesChannel(savedSalesChannelId);
-            const languageContext = await this.loadPreviewLanguageContext(restored.salesChannelId);
-            if (!restored.salesChannelId || languageContext) {
-                return {
-                    salesChannelId: restored.salesChannelId,
-                    languageContext,
-                    missingSalesChannel: restored.missingReference,
-                };
-            }
-            const fallback = await this.restoreWorkspaceSalesChannel(null);
-            if (!fallback.salesChannelId || fallback.salesChannelId === restored.salesChannelId) {
-                return { salesChannelId: restored.salesChannelId, languageContext: null, missingSalesChannel: true };
-            }
-            return {
-                salesChannelId: fallback.salesChannelId,
-                languageContext: await this.loadPreviewLanguageContext(fallback.salesChannelId),
-                missingSalesChannel: true,
-            };
-        },
-
-        async restoreWorkspaceSalesChannel(savedSalesChannelId: string | null): Promise<{
-            salesChannelId: string | null;
-            missingReference: boolean;
-        }> {
-            let missingReference = false;
-            let salesChannelId = savedSalesChannelId;
-            if (salesChannelId) {
-                const channelCriteria = getStorefrontSalesChannelCriteria(1);
-                channelCriteria.addFilter(Criteria.equals('id', salesChannelId));
-                const channels = await this.salesChannelRepository.search(channelCriteria, Shopware.Context.api);
-                if (!channels.length) {
-                    salesChannelId = null;
-                    missingReference = true;
-                }
-            }
-            if (!salesChannelId) {
-                const channels = await this.salesChannelRepository.search(
-                    this.defaultSalesChannelCriteria,
-                    Shopware.Context.api,
-                );
-                salesChannelId = channels.first()?.id ?? null;
-            }
-            return { salesChannelId, missingReference };
+        restoreWorkspacePreviewContext(savedSalesChannelId: string | null): Promise<PreviewSalesChannel> {
+            return resolvePreviewSalesChannel(
+                this.salesChannelRepository,
+                savedSalesChannelId,
+                this.defaultSalesChannelCriteria,
+            );
         },
 
         resetWorkspaceEditor(): void {
@@ -1109,7 +1171,7 @@ export default Shopware.Component.wrapComponentConfig({
             if (
                 this.isWorkspaceTransitioning ||
                 this.isSavingAll ||
-                this.isLoading ||
+                this.isBusy ||
                 this.openLayouts.some((item) => item.isSaving)
             ) {
                 return;
@@ -1143,7 +1205,64 @@ export default Shopware.Component.wrapComponentConfig({
             if (save && !(await this.saveAllOpenLayouts())) {
                 return;
             }
+            if (action.type === 'leave') {
+                await this.leaveEditor(action.to);
+                return;
+            }
             await this.executeWorkspaceAction(action);
+        },
+
+        /**
+         * Asks the merchant to save or discard the open layouts with unsaved changes before the editor closes, like a
+         * switch of the workspace does. It asks only after a running save, so a click on Save right before the leave
+         * does not lead to a question about changes that the save stores.
+         */
+        async mayLeaveEditor(to: RouteLocationNormalized): Promise<boolean> {
+            if (this.isLeaveConfirmed || this.editorRouteNames.includes(String(to.name))) {
+                return true;
+            }
+            await this.waitForRunningSaves();
+            await this.mutationQueue;
+            this.syncActiveLayoutState();
+            if (!this.openLayouts.some((item) => this.isLayoutDirty(item))) {
+                return true;
+            }
+            this.pendingWorkspaceAction = { type: 'leave', to: to.fullPath };
+            return false;
+        },
+
+        /** Resolves when no layout is saved any more. */
+        waitForRunningSaves(): Promise<void> {
+            const isSaving = () => this.isSavingAll || this.openLayouts.some((item) => item.isSaving);
+
+            if (!isSaving()) {
+                return Promise.resolve();
+            }
+
+            return new Promise((resolve) => {
+                const stop = this.$watch(isSaving, (saving: boolean) => {
+                    if (!saving) {
+                        stop();
+                        resolve();
+                    }
+                });
+            });
+        },
+
+        async leaveEditor(to: string): Promise<void> {
+            this.isWorkspaceTransitioning = true;
+            this.isLeaveConfirmed = true;
+            try {
+                const failure = await this.$router.push(to);
+
+                // The single editor stays mounted when the target is a different item, so the question has to close.
+                if (!failure) {
+                    this.pendingWorkspaceAction = null;
+                }
+            } finally {
+                this.isLeaveConfirmed = false;
+                this.isWorkspaceTransitioning = false;
+            }
         },
 
         cancelWorkspaceAction(): void {
@@ -1170,7 +1289,7 @@ export default Shopware.Component.wrapComponentConfig({
                     if (!deletingInactiveWorkspace) {
                         this.resetWorkspaceEditor();
                         this.workspaceCanvasConfiguration = createWorkspaceConfiguration();
-                        await this.$router.replace({ name: 'sw.experience.studio.index' });
+                        await this.$router.replace({ name: 'sw.experience.studio.editor' });
                     }
                     this.isWorkspacePickerOpen = true;
                 } else {
@@ -1352,6 +1471,26 @@ export default Shopware.Component.wrapComponentConfig({
             });
         },
 
+        /**
+         * Opens the saved state of the frame's layout in a new browser tab, starting with the frame's selections.
+         * The viewport is left out, so the tab starts with the desktop viewport, which fills the browser tab,
+         * whatever width the frame shows.
+         * A layout that was never saved has no saved state, so its frame offers no preview tab yet.
+         */
+        openPreviewInNewTab(frameId: string): void {
+            const frame = this.canvasFrames.find((item) => item.id === frameId);
+
+            if (!frame || frame.isNew) {
+                return;
+            }
+
+            openPreviewTab(this.$router, frame.layout.id, {
+                ...(frame.previewEntityId ? { entityId: frame.previewEntityId } : {}),
+                ...(frame.languageId ? { languageId: frame.languageId } : {}),
+                ...(this.previewSalesChannelId ? { salesChannelId: this.previewSalesChannelId } : {}),
+            });
+        },
+
         async openAnotherPreview(sourceFrameId: string): Promise<void> {
             this.syncActiveLayoutState();
             const source = this.frames.find((frame) => frame.id === sourceFrameId);
@@ -1364,9 +1503,9 @@ export default Shopware.Component.wrapComponentConfig({
                 previewEntityId: source.previewEntityId,
                 languageId: source.languageId ?? anchorLanguageId(),
             };
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             canvas?.closeSettingsPanel();
-            canvas?.copyFrameState(source.id, frame.id);
+            canvas?.copyFrameState?.(source.id, frame.id);
             this.frames.push(frame);
             this.activateFrame(frame.id);
             await this.loadDefaultPreviewEntity();
@@ -1440,7 +1579,7 @@ export default Shopware.Component.wrapComponentConfig({
                 this.syncActiveLayoutState();
                 this.isLayoutPickerOpen = false;
                 await this.$nextTick();
-                const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+                const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
 
                 if (isFirstOpenLayout) {
                     canvas?.fitCanvasToFrame();
@@ -1479,7 +1618,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.currentViewport = frame.viewport;
             this.previewEntityId = frame.previewEntityId;
             this.elementSettingsWidth = DEFAULT_ELEMENT_SETTINGS_WIDTH;
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             canvas?.closeSettingsPanel();
             this.editorStore.initialize(frame.layoutId);
             this.showDiagnostics = false;
@@ -1494,7 +1633,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.editorStore.activeLayoutId = null;
             this.diagnostics = [];
             this.showDiagnostics = false;
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             canvas?.closePanel();
         },
 
@@ -1610,9 +1749,11 @@ export default Shopware.Component.wrapComponentConfig({
             const workspaceWidth = workspace?.getBoundingClientRect().width ?? Number.POSITIVE_INFINITY;
 
             // Reserve the sidebar, separator and preview columns of the workspace grid.
+            const sidebarReserve = DEFAULT_SIDEBAR_RESERVE + this.sidebarWidth - DEFAULT_SIDEBAR_WIDTH;
+
             return Math.max(
                 MIN_ELEMENT_SETTINGS_WIDTH,
-                Math.min(MAX_ELEMENT_SETTINGS_WIDTH, workspaceWidth - 280 - 8 - MIN_PREVIEW_WIDTH),
+                Math.min(MAX_ELEMENT_SETTINGS_WIDTH, workspaceWidth - sidebarReserve - 8 - MIN_PREVIEW_WIDTH),
             );
         },
 
@@ -1624,13 +1765,25 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         onElementSettingsResizeKeydown(event: KeyboardEvent): void {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
-                return;
-            }
+            const delta = getArrowKeyWidthDelta(event, 'ArrowLeft');
 
-            event.preventDefault();
-            const delta = event.key === 'ArrowLeft' ? ELEMENT_SETTINGS_RESIZE_STEP : -ELEMENT_SETTINGS_RESIZE_STEP;
-            this.setElementSettingsWidth(this.elementSettingsWidth + delta);
+            if (delta !== null) {
+                this.setElementSettingsWidth(this.elementSettingsWidth + delta);
+            }
+        },
+
+        setSidebarWidth(width: number): void {
+            this.sidebarWidth = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, width));
+            // The sidebar width bounds the settings panel width.
+            this.setElementSettingsWidth(this.elementSettingsWidth);
+        },
+
+        onSidebarResizeKeydown(event: KeyboardEvent): void {
+            const delta = getArrowKeyWidthDelta(event, 'ArrowRight');
+
+            if (delta !== null) {
+                this.setSidebarWidth(this.sidebarWidth + delta);
+            }
         },
 
         onViewportChange(viewport: Viewport): void {
@@ -1678,6 +1831,15 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         onElementSettingsResizeStart(event: PointerEvent): void {
+            this.startPanelResize(event, 'elementSettings');
+        },
+
+        onSidebarResizeStart(event: PointerEvent): void {
+            this.startPanelResize(event, 'sidebar');
+        },
+
+        startPanelResize(event: PointerEvent, panel: ResizablePanel): void {
+            this.stopPanelResize();
             event.preventDefault();
             const resizeHandle = event.currentTarget as HTMLElement | null;
 
@@ -1688,13 +1850,18 @@ export default Shopware.Component.wrapComponentConfig({
             this.resizeHandle = resizeHandle;
             this.resizePointerId = event.pointerId;
             this.resizeStartX = event.clientX;
-            this.resizeStartWidth = this.elementSettingsWidth;
-            this.isResizingElementSettings = true;
+            this.resizeStartWidth = panel === 'sidebar' ? this.sidebarWidth : this.elementSettingsWidth;
+            this.isResizingElementSettings = panel === 'elementSettings';
+            this.isResizingSidebar = panel === 'sidebar';
             this.resizeMoveHandler = (moveEvent: PointerEvent): void => {
-                this.onElementSettingsResizeMove(moveEvent);
+                if (panel === 'sidebar') {
+                    this.onSidebarResizeMove(moveEvent);
+                } else {
+                    this.onElementSettingsResizeMove(moveEvent);
+                }
             };
             this.resizeEndHandler = (): void => {
-                this.stopElementSettingsResize();
+                this.stopPanelResize();
             };
             document.addEventListener('pointermove', this.resizeMoveHandler);
             document.addEventListener('pointerup', this.resizeEndHandler, { once: true });
@@ -1712,7 +1879,15 @@ export default Shopware.Component.wrapComponentConfig({
             this.setElementSettingsWidth(width);
         },
 
-        stopElementSettingsResize(): void {
+        onSidebarResizeMove(event: PointerEvent): void {
+            if (!this.isResizingSidebar) {
+                return;
+            }
+
+            this.setSidebarWidth(this.resizeStartWidth + (event.clientX - this.resizeStartX));
+        },
+
+        stopPanelResize(): void {
             if (this.resizeMoveHandler) {
                 document.removeEventListener('pointermove', this.resizeMoveHandler);
             }
@@ -1736,6 +1911,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.resizeHandle = null;
             this.resizePointerId = null;
             this.isResizingElementSettings = false;
+            this.isResizingSidebar = false;
         },
 
         async loadDefaultPreviewEntity(): Promise<void> {
@@ -1825,7 +2001,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.editorStore.initialize(layout.id);
             this.syncActiveLayoutState();
             void this.$nextTick(() => {
-                const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+                const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
 
                 if (isFirstOpenLayout) {
                     canvas?.fitCanvasToFrame();
@@ -1836,96 +2012,11 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         getLayoutRootSource(layout: Entity<'content_layout'> | null): string | null {
-            const rootSource = (layout as Entity<'content_layout'> & { rootSource?: unknown })?.rootSource;
-
-            return typeof rootSource === 'string' && rootSource.length > 0 ? rootSource : null;
-        },
-
-        getFirstAssociationEntry(association: unknown): Record<string, unknown> | null {
-            if (!association) {
-                return null;
-            }
-
-            const firstMethod = (association as { first?: () => unknown }).first;
-
-            if (typeof firstMethod === 'function') {
-                return (firstMethod.call(association) as Record<string, unknown> | null) ?? null;
-            }
-
-            if (Array.isArray(association)) {
-                return (association[0] as Record<string, unknown> | undefined) ?? null;
-            }
-
-            return null;
-        },
-
-        resolveAssignedPreviewContext(layout: Entity<'content_layout'> | null): LayoutPreviewContext | null {
-            if (!layout) {
-                return null;
-            }
-
-            const productAssignment = this.getFirstAssociationEntry(layout.productContentLayouts);
-
-            if (productAssignment?.productId) {
-                return {
-                    entityType: 'product',
-                    entityId: productAssignment.productId as string,
-                    salesChannelId: (productAssignment.salesChannelId as string | null) ?? null,
-                };
-            }
-
-            const categoryAssignment = this.getFirstAssociationEntry(layout.categoryContentLayouts);
-
-            if (categoryAssignment?.categoryId) {
-                return {
-                    entityType: 'category',
-                    entityId: categoryAssignment.categoryId as string,
-                    salesChannelId: (categoryAssignment.salesChannelId as string | null) ?? null,
-                };
-            }
-
-            const landingPageAssignment = this.getFirstAssociationEntry(layout.landingPageContentLayouts);
-
-            if (landingPageAssignment?.landingPageId) {
-                return {
-                    entityType: 'landing_page',
-                    entityId: landingPageAssignment.landingPageId as string,
-                    salesChannelId: (landingPageAssignment.salesChannelId as string | null) ?? null,
-                };
-            }
-
-            return null;
+            return getLayoutRootSource(layout);
         },
 
         resolvePreviewContext(layout: Entity<'content_layout'> | null): LayoutPreviewContext | null {
-            if (!layout) {
-                return null;
-            }
-
-            const assignedContext = this.resolveAssignedPreviewContext(layout);
-            const rootSource = this.getLayoutRootSource(layout);
-
-            if (!rootSource) {
-                return assignedContext;
-            }
-
-            if (!this.availableLayoutTypes.includes(rootSource)) {
-                return null;
-            }
-
-            if (assignedContext?.entityType === rootSource) {
-                return {
-                    entityType: rootSource,
-                    entityId: assignedContext.entityId,
-                    salesChannelId: assignedContext.salesChannelId,
-                };
-            }
-
-            return {
-                entityType: rootSource,
-                entityId: null,
-                salesChannelId: null,
-            };
+            return resolveLayoutPreviewContext(layout, this.availableLayoutTypes);
         },
 
         async loadElementTypes(): Promise<void> {
@@ -2033,7 +2124,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.settingsPanelMode = 'translations';
             this.elementSettingsWidth = DEFAULT_ELEMENT_SETTINGS_WIDTH;
             this.adjustElementSettingsWidth();
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             canvas?.openSettingsPanel(false);
         },
 
@@ -2066,7 +2157,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             this.settingsPanelMode = 'element';
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             if (wasTranslations) {
                 this.elementSettingsWidth = DEFAULT_ELEMENT_SETTINGS_WIDTH;
                 this.adjustElementSettingsWidth();
@@ -2190,12 +2281,14 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            await this.executeStructuralDraftMutation(
-                'duplicate',
-                {
-                    elementId,
-                },
-                (response) => response.affectedElementIds[0] ?? this.selectedElementId,
+            await this.whileElementOperationPending({ elementId, operation: 'duplicate' }, () =>
+                this.executeStructuralDraftMutation(
+                    'duplicate',
+                    {
+                        elementId,
+                    },
+                    (response) => response.affectedElementIds[0] ?? this.selectedElementId,
+                ),
             );
         },
 
@@ -2204,21 +2297,27 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            await this.executeStructuralDraftMutation(
-                'remove',
-                {
-                    elementId,
-                },
-                (response) => {
-                    if (!this.selectedElementId) {
-                        return null;
-                    }
-
-                    const selectedLocation = findElementLocation(response.layout, this.selectedElementId);
-
-                    return selectedLocation ? this.selectedElementId : null;
-                },
+            await this.whileElementOperationPending({ elementId, operation: 'delete' }, () =>
+                this.executeStructuralDraftMutation(
+                    'remove',
+                    {
+                        elementId,
+                    },
+                    // `clearInvalidFrameSelections` already dropped a selection the delete removed.
+                    () => this.selectedElementId,
+                ),
             );
+        },
+
+        /** Lists the operation as pending until `run` settles, whether it applied or failed. */
+        async whileElementOperationPending(pending: PendingElementOperation, run: () => Promise<void>): Promise<void> {
+            this.pendingElementOperations.push(pending);
+
+            try {
+                await run();
+            } finally {
+                this.pendingElementOperations.splice(this.pendingElementOperations.indexOf(pending), 1);
+            }
         },
 
         async onMoveElement(payload: MoveElementPayload): Promise<void> {
@@ -2229,15 +2328,27 @@ export default Shopware.Component.wrapComponentConfig({
             const layoutElements = this.layout.layout;
             const normalizedMoveIndex = this.normalizeMoveIndex(layoutElements, payload);
 
-            await this.executeStructuralDraftMutation(
-                'move',
+            await this.whileElementOperationPending(
                 {
                     elementId: payload.elementId,
-                    newParentId: payload.newParentElementId,
-                    newSlot: payload.newSlotName,
-                    index: normalizedMoveIndex,
+                    operation: 'move',
+                    target: {
+                        parentElementId: payload.newParentElementId,
+                        slotName: payload.newSlotName,
+                        index: payload.newIndex,
+                    },
                 },
-                () => payload.elementId,
+                () =>
+                    this.executeStructuralDraftMutation(
+                        'move',
+                        {
+                            elementId: payload.elementId,
+                            newParentId: payload.newParentElementId,
+                            newSlot: payload.newSlotName,
+                            index: normalizedMoveIndex,
+                        },
+                        () => payload.elementId,
+                    ),
             );
         },
 
@@ -2263,6 +2374,28 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             return payload.newIndex;
+        },
+
+        /** Whether the move would put the element back where it already is. */
+        isMoveWithoutEffect(payload: MoveElementPayload): boolean {
+            const layoutElements = this.layout?.layout ?? [];
+            const sourceLocation = findElementLocation(layoutElements, payload.elementId);
+            const targetElements = this.resolveMoveTargetElements(
+                layoutElements,
+                payload.newParentElementId,
+                payload.newSlotName,
+            );
+
+            if (!sourceLocation || sourceLocation.elements !== targetElements) {
+                return false;
+            }
+
+            if (payload.newIndex === null) {
+                return sourceLocation.index === targetElements.length - 1;
+            }
+
+            // Inserting before the element itself or before its next sibling keeps its position.
+            return payload.newIndex === sourceLocation.index || payload.newIndex === sourceLocation.index + 1;
         },
 
         resolveMoveTargetElements(
@@ -2579,7 +2712,6 @@ export default Shopware.Component.wrapComponentConfig({
             const frameId = this.activeFrameId;
             const rootSource = this.resolveMutationRootSource();
             this.pendingMutationCount += 1;
-            this.isLoading = true;
 
             const mutation = this.mutationQueue.then(async () => {
                 const openLayout = this.openLayouts.find((item) => item.layout === layout);
@@ -2623,7 +2755,6 @@ export default Shopware.Component.wrapComponentConfig({
                 .catch(() => undefined)
                 .finally(() => {
                     this.pendingMutationCount -= 1;
-                    this.isLoading = this.pendingMutationCount > 0;
                 });
 
             await mutation;
@@ -2663,14 +2794,12 @@ export default Shopware.Component.wrapComponentConfig({
 
         // Slot eligibility without the root source filter: a preset is judged on its own root sources, not its root type's.
         getStructurallyAvailableTypesForPayload(payload: AddElementPayload | null): ContentSystemElementTypeSpecification[] {
-            const allTypes = this.elementTypeStore.allTypes;
-
             if (!payload) {
                 return [];
             }
 
             if (payload.parentElementId === null) {
-                return allTypes;
+                return this.elementTypeStore.allTypes;
             }
 
             if (!payload.slotName || !this.layout) {
@@ -2684,16 +2813,22 @@ export default Shopware.Component.wrapComponentConfig({
                 return [];
             }
 
+            return this.getStructurallyAvailableTypesForSlot(parentElement, payload.slotName);
+        },
+
+        getStructurallyAvailableTypesForSlot(
+            parentElement: ContentElementNode,
+            slotName: string,
+        ): ContentSystemElementTypeSpecification[] {
+            const allTypes = this.elementTypeStore.allTypes;
             const parentType = this.elementTypeStore.getByName(parentElement.component);
-            const slotDefinition = parentType?.slots.find((slot) => slot.name === payload.slotName);
+            const slotDefinition = parentType?.slots.find((slot) => slot.name === slotName);
 
             if (!slotDefinition) {
                 return allTypes;
             }
 
-            const existingElements = parentElement.slots?.[payload.slotName] ?? [];
-
-            if (slotDefinition.maxElements !== null && existingElements.length >= slotDefinition.maxElements) {
+            if (hasReachedMaxElements(slotDefinition, parentElement.slots?.[slotName]?.length ?? 0)) {
                 return [];
             }
 
@@ -2704,6 +2839,28 @@ export default Shopware.Component.wrapComponentConfig({
             return slotDefinition.allowList
                 .map((typeName) => this.elementTypeStore.getByName(typeName))
                 .filter((type): type is ContentSystemElementTypeSpecification => type !== null);
+        },
+
+        /** Lets the sidebar tree explain a disabled add button with the rules the element picker applies. */
+        getSlotAddBlocker(parentElement: ContentElementNode, slotName: string): SlotAddBlocker | null {
+            // Without loaded types every slot would look as if no type fits.
+            if (this.elementTypeStore.allTypes.length === 0) {
+                return null;
+            }
+
+            const slotDefinition = this.elementTypeStore
+                .getByName(parentElement.component)
+                ?.slots.find((slot) => slot.name === slotName);
+
+            if (slotDefinition && hasReachedMaxElements(slotDefinition, parentElement.slots?.[slotName]?.length ?? 0)) {
+                return { reason: 'slot-full', maxElements: slotDefinition.maxElements };
+            }
+
+            if (this.getStructurallyAvailableTypesForSlot(parentElement, slotName).length === 0) {
+                return { reason: 'no-type-available' };
+            }
+
+            return null;
         },
 
         canInsertIntoSlot(
@@ -2724,7 +2881,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return ignoreElementId === null || element.id !== ignoreElementId;
             });
 
-            if (slotDefinition.maxElements !== null && existingElements.length >= slotDefinition.maxElements) {
+            if (hasReachedMaxElements(slotDefinition, existingElements.length)) {
                 return false;
             }
 
@@ -2864,7 +3021,7 @@ export default Shopware.Component.wrapComponentConfig({
 
             const isActive = this.activeLayoutId === layoutId;
             if (isActive) {
-                const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+                const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
                 canvas?.closeSettingsPanel();
             }
             if (openLayout.isNew) {
@@ -2927,10 +3084,15 @@ export default Shopware.Component.wrapComponentConfig({
                 });
             } else {
                 this.createNotificationSuccess({
-                    message: this.$t('sw-experience-studio.workspace.saved'),
+                    message: this.getSaveSuccessMessage(),
                 });
             }
             return failures.length === 0;
+        },
+
+        /** The message after all changed layouts were saved. */
+        getSaveSuccessMessage(): string {
+            return this.$t('sw-experience-studio.workspace.saved');
         },
 
         async saveOpenLayout(layoutId: string): Promise<boolean> {

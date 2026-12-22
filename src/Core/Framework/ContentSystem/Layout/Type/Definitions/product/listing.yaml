@@ -58,8 +58,17 @@ properties:
 
 slots:
   - name: filters-panel
+    title: "Filter panel"
+    titleSnippet: "sw-experience-studio.elements.product-listing.slots.filters-panel.title"
     description: "Filter panel shown above the product grid, next to the sorting actions from the lg breakpoint and above them on smaller breakpoints."
+    descriptionSnippet: "sw-experience-studio.elements.product-listing.slots.filters-panel.description"
   - name: product-grid
+    title: "Product grid"
+    titleSnippet: "sw-experience-studio.elements.product-listing.slots.product-grid.title"
     description: "Container slot for product grid rendering."
+    descriptionSnippet: "sw-experience-studio.elements.product-listing.slots.product-grid.description"
   - name: pagination
+    title: "Pagination"
+    titleSnippet: "sw-experience-studio.elements.product-listing.slots.pagination.title"
     description: "Container slot for pagination controls."
+    descriptionSnippet: "sw-experience-studio.elements.product-listing.slots.pagination.description"

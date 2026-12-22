@@ -17,6 +17,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail custom-fi
             ensureLayoutTypesLoaded: jest.fn(),
             onHistoryKeydown: jest.fn(),
             historyKeydownHandler: null,
+            createdComponent: jest.fn(),
         };
         jest.spyOn(Shopware.Store.get('adminMenu'), 'collapseSidebar').mockImplementation(() => {});
         (detailComponent as unknown as { created: () => void }).created.call(vm);

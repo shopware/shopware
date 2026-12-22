@@ -58,7 +58,16 @@ async function createWrapper() {
                 mocks: { $route: { params: {} } },
                 stubs: {
                     'sw-page': { template: '<div><slot name="content" /></div>' },
+                    'sw-experience-studio-settings-panel': await wrapTestComponent('sw-experience-studio-settings-panel', {
+                        sync: true,
+                    }),
+                    'sw-experience-studio-panel-resizer': await wrapTestComponent('sw-experience-studio-panel-resizer', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-canvas': canvas,
+                    'sw-experience-studio-frame-toolbar': await wrapTestComponent('sw-experience-studio-frame-toolbar', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-frame-menu': await wrapTestComponent('sw-experience-studio-frame-menu', {
                         sync: true,
                     }),
@@ -126,7 +135,7 @@ describe('Experience Studio settings follow the active frame', () => {
                 destination,
                 'first-preview',
             ]) {
-                await wrapper.get('[role="separator"]').trigger('keydown', { key: 'ArrowLeft' });
+                await wrapper.get('.sw-experience-studio-settings-panel__resizer').trigger('keydown', { key: 'ArrowLeft' });
                 await wrapper.get(`[data-frame-id="${frameId}"] .sw-experience-studio-canvas__move-handle`).trigger('click');
                 await flushPromises();
 
@@ -149,7 +158,7 @@ describe('Experience Studio settings follow the active frame', () => {
         async (panel) => {
             wrapper = await createWrapper();
             await openSettings('first-preview', panel);
-            await wrapper.get('[role="separator"]').trigger('keydown', { key: 'ArrowLeft' });
+            await wrapper.get('.sw-experience-studio-settings-panel__resizer').trigger('keydown', { key: 'ArrowLeft' });
             const initialWidth = (wrapper.get('.sw-experience-studio-canvas__panel--settings').element as HTMLElement).style
                 .width;
 

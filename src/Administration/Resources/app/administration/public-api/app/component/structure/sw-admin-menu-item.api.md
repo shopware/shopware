@@ -64,6 +64,7 @@ computed
   moduleColorStyle: any  [private]
   navigationIconColor: any  [private]
   navigationIconName: any  [private]
+  opensInNewTab: any  [private]
   routeKeepsFolderOpen: any  [private]
   routerLinkActiveClass: any  [private]
   routerLinkExactActiveClass: any  [private]

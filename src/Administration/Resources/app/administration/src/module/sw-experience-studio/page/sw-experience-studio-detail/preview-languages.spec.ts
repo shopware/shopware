@@ -12,6 +12,7 @@ function languageContext(salesChannelId: string, languageId: string) {
         defaultLanguageId: languageId,
         languageIds: [languageId],
         languageNames: { [languageId]: languageId },
+        languageParentIds: { [languageId]: null },
     };
 }
 
@@ -64,6 +65,7 @@ describe('preview languages in the selected sales channel', () => {
             defaultLanguageId: 'german',
             languageIds: ['french', 'german'],
             languageNames: { french: 'French', german: 'German' },
+            languageParentIds: { french: null, german: 'parent' },
         });
         expect(get).toHaveBeenCalledWith('selected', Shopware.Context.api, expect.anything());
     });

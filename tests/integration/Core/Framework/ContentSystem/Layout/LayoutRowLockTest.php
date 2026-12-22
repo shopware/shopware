@@ -43,7 +43,7 @@ class LayoutRowLockTest extends TestCase
 
         $this->expectExceptionObject(ContentSystemException::contentLayoutNotFound($layoutId));
 
-        $this->rowLock->run($layoutId, static fn () => static::fail('The operation must not run for an unknown layout.'));
+        $this->rowLock->run($layoutId, static fn (): never => static::fail('The operation must not run for an unknown layout.'));
     }
 
     #[TestDox('rolls back what a failing operation wrote')]

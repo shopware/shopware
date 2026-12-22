@@ -70,7 +70,7 @@ describe('canvas workspace restoration', () => {
         expect(wrapper.find('.page-tree').exists()).toBe(false);
         expect(wrapper.find('.sw-experience-studio-canvas__panel--settings').exists()).toBe(false);
         expect(
-            wrapper.find('.sw-experience-studio-canvas__sidebar .sw-experience-studio-canvas__panel-header').exists(),
+            wrapper.find('.sw-experience-studio-canvas__sidebar .sw-experience-studio-settings-panel__header').exists(),
         ).toBe(false);
     });
 

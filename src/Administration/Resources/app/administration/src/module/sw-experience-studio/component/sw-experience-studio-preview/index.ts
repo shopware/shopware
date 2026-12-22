@@ -8,6 +8,12 @@ const { cloneDeep } = Shopware.Utils.object;
 
 type Viewport = 'mobile' | 'tablet-landscape' | 'desktop' | 'custom';
 
+/**
+ * `select` lets the merchant pick elements in the page, as in a frame of the editor.
+ * `view` shows the page as a shopper uses it, but keeps it on the previewed page.
+ */
+type PreviewInteractionMode = 'select' | 'view';
+
 type ContentSystemPreviewService = {
     previewEntityUrl: (payload: {
         layout: unknown[];
@@ -71,6 +77,21 @@ export default Shopware.Component.wrapComponentConfig({
             type: String,
             default: null,
         },
+        /**
+         * The parent still looks for the product, category or landing page of the preview. Until then the preview
+         * shows that it loads, and not that the product, category or landing page is missing.
+         */
+        isEntityPending: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
+        interactionMode: {
+            type: String as PropType<PreviewInteractionMode>,
+            required: false,
+            default: 'select',
+            validator: (value: string) => ['select', 'view'].includes(value),
+        },
     },
 
     data() {
@@ -106,7 +127,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return;
             }
 
-            if (payload.type === 'select-element') {
+            if (payload.type === 'select-element' && this.interactionMode !== 'view') {
                 this.$emit('select-element', payload.elementId ?? null);
             }
 
@@ -170,7 +191,9 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         showInitialLoader(): boolean {
-            return this.isPreviewLoading && !this.hasAnyPreviewFrame;
+            const waitsForEntity = this.isEntityPending && !this.entityId;
+
+            return (this.isPreviewLoading || waitsForEntity) && !this.hasAnyPreviewFrame;
         },
 
         showOutdatedPreviewError(): boolean {
@@ -479,6 +502,17 @@ export default Shopware.Component.wrapComponentConfig({
             this.loadingFrame = targetFrame;
         },
 
+        applyInteractionMode(previewUrl: string): string {
+            if (this.interactionMode !== 'view') {
+                return previewUrl;
+            }
+
+            const url = new URL(previewUrl, window.location.origin);
+            url.searchParams.set('mode', 'view');
+
+            return url.toString();
+        },
+
         async loadPreview(): Promise<void> {
             const previewService = Shopware.Service('contentSystemPreviewService') as ContentSystemPreviewService;
             const layout = this.layout;
@@ -524,7 +558,7 @@ export default Shopware.Component.wrapComponentConfig({
 
                 this.previewLoadError = null;
                 this.pendingScrollPosition = scrollPosition;
-                this.assignLoadingFrame(previewUrl);
+                this.assignLoadingFrame(this.applyInteractionMode(previewUrl));
             } catch {
                 if (requestId !== this.latestRequestId) {
                     return;

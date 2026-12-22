@@ -1,0 +1,31 @@
+{% block sw_experience_studio_settings_panel %}
+<aside
+    class="sw-experience-studio-settings-panel"
+    :class="{ 'is--resizing': isResizing }"
+    :aria-label="heading"
+>
+    <sw-experience-studio-panel-resizer
+        class="sw-experience-studio-settings-panel__resizer"
+        :label="$t('sw-experience-studio.detail.canvas.resizeSettings')"
+        :width="width"
+        :min-width="minWidth"
+        :max-width="maxWidth"
+        @resize-start="$emit('resize-start', $event)"
+        @resize-keydown="$emit('resize-keydown', $event)"
+    />
+    <header class="sw-experience-studio-settings-panel__header">
+        <h2>{{ heading }}</h2>
+        <sw-experience-studio-icon-button
+            v-if="closable"
+            class="sw-experience-studio-settings-panel__close"
+            icon="regular-times"
+            :label="$t('sw-experience-studio.detail.canvas.closePanel')"
+            @click="$emit('close')"
+        />
+    </header>
+    <slot name="toolbar"></slot>
+    <div class="sw-experience-studio-settings-panel__content">
+        <slot></slot>
+    </div>
+</aside>
+{% endblock %}

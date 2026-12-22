@@ -64,4 +64,7 @@ methods
 
 blocks
   sw_experience_studio_element_settings  [private]
+
+position-ids
+  sw-experience-studio-element-settings  tabs  host=mt-tabs  block=sw_experience_studio_element_settings  [public]
 ```

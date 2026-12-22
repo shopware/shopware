@@ -91,6 +91,7 @@ export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
                     defaultLanguageId: english,
                     languageIds: [english, german],
                     languageNames: { [english]: 'English', [german]: 'German' },
+                    languageParentIds: { [english]: null, [german]: null },
                 },
                 frames: [english, german].map((languageId, index) => ({
                     id: index === 0 ? 'english-frame' : 'german-frame',
@@ -133,7 +134,16 @@ export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
                 mocks: { $route: { params: {} } },
                 stubs: {
                     'sw-page': { template: '<div><slot name="content" /></div>' },
+                    'sw-experience-studio-settings-panel': await wrapTestComponent('sw-experience-studio-settings-panel', {
+                        sync: true,
+                    }),
+                    'sw-experience-studio-panel-resizer': await wrapTestComponent('sw-experience-studio-panel-resizer', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-canvas': await wrapTestComponent('sw-experience-studio-canvas', { sync: true }),
+                    'sw-experience-studio-frame-toolbar': await wrapTestComponent('sw-experience-studio-frame-toolbar', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-frame-menu': await wrapTestComponent('sw-experience-studio-frame-menu', {
                         sync: true,
                     }),

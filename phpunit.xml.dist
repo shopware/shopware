@@ -126,7 +126,6 @@
             <file>src/Core/Test/Stub/Doctrine/TestExceptionFactory.php</file>
             <file>src/Core/Test/Stub/EventDispatcher/AssertingEventDispatcher.php</file>
             <file>src/Core/Test/Stub/Framework/BundleFixture.php</file>
-            <file>src/Core/Test/Stub/Framework/Util/InMemoryUtilFilesystem.php</file>
             <file>src/Core/Test/Stub/Framework/Util/NullRawDefinitionHtmlPurifierConfig.php</file>
             <file>src/Core/Test/Stub/Framework/Util/StaticHtmlPurifierConfigProvider.php</file>
             <file>src/Core/Test/AppSystemTestBehaviour.php</file>
@@ -175,9 +174,7 @@
             <file>src/Core/Framework/ContentSystem/Hydration/DataLoader/ContentSystemDataLoaderTypeDescriptor.php</file>
             <file>src/Core/Framework/ContentSystem/Layout/Type/Specification/CopilotSpecification.php</file>
             <file>src/Core/Framework/ContentSystem/Layout/Type/Specification/PropertySpecification.php</file>
-            <file>src/Core/Framework/ContentSystem/Layout/Type/Specification/SlotSpecification.php</file>
             <file>src/Core/Framework/ContentSystem/Layout/Type/Specification/Dto/CopilotSpecificationDto.php</file>
-            <file>src/Core/Framework/ContentSystem/Layout/Type/Specification/Dto/SlotSpecificationDto.php</file>
             <file>src/Core/Framework/ContentSystem/Layout/Type/Validation/ValidPropertyConstraints.php</file>
             <file>src/Core/Framework/ContentSystem/Layout/Type/Loader/ResolvedElementTypeSpecificationDto.php</file>
             <file>src/Core/Framework/ContentSystem/Schema/ContentLayoutAssignableEntitySchemaGenerator.php</file>
@@ -262,6 +259,7 @@
             <directory>tests/integration/Core/Framework/Telemetry</directory>
             <directory>tests/integration/Core/Framework/TestCaseBase</directory>
             <directory>tests/integration/Core/Framework/Translation</directory>
+            <directory>tests/integration/Core/Framework/Update</directory>
             <directory>tests/integration/Core/Framework/Util</directory>
             <directory>tests/integration/Core/Framework/Webhook</directory>
         </testsuite>

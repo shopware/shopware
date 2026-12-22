@@ -1,0 +1,58 @@
+{% block sw_experience_studio_overview_header %}
+<header class="sw-experience-studio-overview-header">
+    <div class="sw-experience-studio-overview-header__title">
+        <mt-text
+            :id="headingId"
+            class="sw-experience-studio-overview-header__heading"
+            as="h2"
+            size="l"
+            weight="semibold"
+        >
+            {{ heading }}
+            <span class="sw-experience-studio-overview-header__count">({{ count }})</span>
+        </mt-text>
+
+        <span
+            v-if="workspace?.createdBy"
+            class="sw-experience-studio-overview-header__subline"
+        >
+            <mt-avatar
+                class="sw-experience-studio-overview-header__creator-avatar"
+                size="2xs"
+                :first-name="creatorName.firstName"
+                :last-name="creatorName.lastName"
+                :image-url="workspace.createdBy.avatarUrl ?? undefined"
+                aria-hidden="true"
+            />
+            <span class="sw-experience-studio-overview-header__creator">{{ $t('sw-experience-studio.overview.workspace.createdBy', { name: workspace.createdBy.name }) }}</span>
+        </span>
+    </div>
+
+    <mt-button
+        v-if="workspace"
+        class="sw-experience-studio-overview-header__open-workspace"
+        variant="primary"
+        size="small"
+        @click="$emit('open-workspace', workspace.id)"
+    >
+        {{ $t('sw-experience-studio.overview.workspace.open') }}
+    </mt-button>
+
+    <mt-button
+        v-if="allowCreate"
+        class="sw-experience-studio-overview-header__create"
+        variant="primary"
+        size="small"
+        @click="$emit('create')"
+    >
+        <template #iconFront>
+            <mt-icon
+                name="regular-plus-xs"
+                size="10"
+                aria-hidden="true"
+            />
+        </template>
+        {{ createLabel }}
+    </mt-button>
+</header>
+{% endblock %}

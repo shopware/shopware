@@ -28,6 +28,11 @@ class ProductContentLayoutDefinition extends AbstractContentLayoutAssignableDefi
 
     final public const CONFIG_KEY_DEFAULT_CONTENT_LAYOUT = 'core.content_system.default_product_content_layout';
 
+    public function getHydratorClass(): string
+    {
+        return ProductContentLayoutHydrator::class;
+    }
+
     public function getEntityName(): string
     {
         return self::ENTITY_NAME;

@@ -49,11 +49,89 @@ describe('src/module/sw-experience-studio/acl/index.ts', () => {
         expect(editor?.dependencies).toContain('experience_studio.viewer');
     });
 
+    /**
+     * The preview of a template starts with a product that is visible in its sales channel. The API refuses this search
+     * without the read privilege for the visibilities.
+     * @behavior
+     * @see specs/content/experience-studio/layout-single-editor.md
+     * @seeException The decision is the agreed spec ES-SINGLE-EDITOR, which no GitHub thread holds.
+     */
+    it('lets viewers search the products of a sales channel, but not change their visibility', () => {
+        const granted = [
+            'viewer',
+            'editor',
+            'creator',
+            'deleter',
+        ]
+            .flatMap((role) => privileges.getPrivilegeRole(`experience_studio.${role}`)?.privileges ?? [])
+            .filter((privilege) => typeof privilege === 'string' && privilege.startsWith('product_visibility:'));
+
+        expect(privileges.getPrivilegeRole('experience_studio.viewer')?.privileges).toContain('product_visibility:read');
+        expect(granted).toEqual(['product_visibility:read']);
+    });
+
     it('registers only the standard Experience Studio permissions', () => {
         const entries = privileges.getPrivilegesMappings().map(({ category, parent, key }) => ({ category, parent, key }));
 
         expect(entries).toEqual([
             { category: 'permissions', parent: 'content', key: 'experience_studio' },
+        ]);
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('lets the deleter role delete layouts and workspaces', () => {
+        const deleter = privileges.getPrivilegeRole('experience_studio.deleter');
+
+        expect(deleter?.privileges).toEqual([
+            'content_layout:delete',
+            'content_workspace:delete',
+        ]);
+        expect(deleter?.dependencies).toEqual(['experience_studio.viewer']);
+    });
+
+    /**
+     * A privilege of the assignment entities would allow the change of any assignment through the generic API. The
+     * server deletes the assignments of a layout with the layout, so the deleter role needs none.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('lets only the editor role change assignments @spec:ES-MANAGE-052', () => {
+        const changesAssignments = (role: string) =>
+            (privileges.getPrivilegeRole(`experience_studio.${role}`)?.privileges ?? []).filter(
+                (privilege) => typeof privilege === 'string' && /_content_layout:(create|update|delete)$/.test(privilege),
+            );
+
+        expect(changesAssignments('editor')).toHaveLength(9);
+        expect(changesAssignments('viewer')).toEqual([]);
+        expect(changesAssignments('creator')).toEqual([]);
+        expect(changesAssignments('deleter')).toEqual([]);
+    });
+
+    /**
+     * A privilege to create or delete landing pages would allow the change of any landing page through the generic
+     * API. The server creates and deletes the landing pages of a page itself, so no role needs one.
+     * @behavior
+     * @see https://github.com/shopware/shopware/issues/23856
+     * @seeException The decision is the spec in specs/content/experience-studio, which the issue tracks.
+     */
+    it('grants no privilege that changes landing pages @spec:ES-MANAGE-051', () => {
+        const granted = [
+            'viewer',
+            'editor',
+            'creator',
+            'deleter',
+        ]
+            .flatMap((role) => privileges.getPrivilegeRole(`experience_studio.${role}`)?.privileges ?? [])
+            .filter((privilege): privilege is string => typeof privilege === 'string');
+
+        expect(granted).toContain('landing_page:read');
+        expect(granted.filter((privilege) => /^landing_page(_sales_channel|_translation)?:/.test(privilege))).toEqual([
+            'landing_page:read',
         ]);
     });
 

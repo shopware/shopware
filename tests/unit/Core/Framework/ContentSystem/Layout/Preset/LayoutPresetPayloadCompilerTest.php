@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\ContentSystem\Layout\Preset;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
@@ -351,6 +352,7 @@ class LayoutPresetPayloadCompilerTest extends TestCase
     }
 
     #[TestDox('expands a preset reference inside a slot and a reference inside a referenced preset')]
+    #[Group('spec:ES-PRESETS-017')]
     public function testCompileExpandsReferencesInSlotsAndNestedPresets(): void
     {
         $captured = [];

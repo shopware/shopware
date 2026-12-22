@@ -76,6 +76,7 @@ function createEditor(elements: ContentElementNode[]) {
         syncActiveLayoutState: jest.fn(),
         createNotificationSuccess: jest.fn(),
         createNotificationError: jest.fn(),
+        getSaveSuccessMessage: methods.getSaveSuccessMessage,
         $t: (key: string) => key,
     };
     return { editor, write, reloaded };

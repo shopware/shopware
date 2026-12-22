@@ -69,7 +69,7 @@
                                                         },
                                                         "inlineMappable": {
                                                             "type": "boolean",
-                                                            "description": "Whether the server's inline mapping interpolator can render this candidate as text."
+                                                            "description": "Whether the server's inline mapping interpolator can render this candidate as rich text."
                                                         },
                                                         "canonicalToken": {
                                                             "type": ["string", "null"],

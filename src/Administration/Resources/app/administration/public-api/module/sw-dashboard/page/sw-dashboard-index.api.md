@@ -43,4 +43,8 @@ blocks
           sw_dashboard_index_content_intro  [private]
             sw_dashboard_index_content_intro_content_headline  [private]
             sw_dashboard_index_content_intro_welcome_message  [private]
+
+position-ids
+  sw-dashboard__after-content  componentSection  host=sw-extension-component-section  block=sw_dashboard_index_content  [public]
+  sw-dashboard__before-content  componentSection  host=sw-extension-component-section  block=sw_dashboard_index_content  [public]
 ```

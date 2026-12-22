@@ -33,7 +33,6 @@ use Shopware\Core\Framework\ContentSystem\Layout\Scaffolding\VirtualRootWrapper;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Registry\AbstractContentSystemElementTypeRegistry;
 use Shopware\Core\Framework\ContentSystem\Layout\Type\Specification\ContentSystemElementTypeSpecification;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingExpander;
-use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingInterpolator;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingMetadata;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingToken;
 use Shopware\Core\Framework\ContentSystem\Mapping\Inline\InlineMappingTokenParser;
@@ -328,7 +327,7 @@ class ElementLoweringTest extends TestCase
         yield 'false is a value' => [MappingSourceResolution::resolved(false), 'product.active', 'boolean', 'Sw:MappedBoolean', true, ['text' => false], 'Hi 0!'];
         yield 'integer zero is a value' => [MappingSourceResolution::resolved(0), 'product.stock', 'integer', 'Sw:MappedInteger', 7, ['text' => 0], 'Hi 0!'];
         yield 'number zero is a value' => [MappingSourceResolution::resolved(0.0), 'product.price', 'number', 'Sw:MappedNumber', 1.0, ['text' => 0.0], 'Hi 0!'];
-        yield 'inline escaping' => [MappingSourceResolution::resolved('<b>&"'), 'product.name', 'string', 'Sw:Content:Text', 'Fallback', ['text' => '<b>&"'], 'Hi &lt;b&gt;&amp;&quot;!'];
+        yield 'inline sanitized HTML' => [MappingSourceResolution::resolved('<b>&"'), 'product.name', 'string', 'Sw:Content:Text', 'Fallback', ['text' => '<b>&"'], 'Hi <b>&amp;"</b>!'];
     }
 
     public function testUnknownInlineSourceDoesNotLoadDataOrDisableCaching(): void
@@ -936,12 +935,7 @@ class ElementLoweringTest extends TestCase
         return new InlineMappingExpander(
             $mappingInspector,
             $parser,
-            new InlineMappingInterpolator(
-                new MappingRuntimeResolver(
-                    $candidates,
-                    $mappingInspector,
-                ),
-            ),
+            MappingTestFactory::interpolator($candidates, $mappingInspector),
         );
     }
 

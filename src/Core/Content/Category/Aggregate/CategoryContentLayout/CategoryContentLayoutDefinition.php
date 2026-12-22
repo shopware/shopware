@@ -24,6 +24,11 @@ class CategoryContentLayoutDefinition extends AbstractContentLayoutAssignableDef
 
     final public const CONFIG_KEY_DEFAULT_CONTENT_LAYOUT = 'core.content_system.default_category_content_layout';
 
+    public function getHydratorClass(): string
+    {
+        return CategoryContentLayoutHydrator::class;
+    }
+
     public function getEntityName(): string
     {
         return self::ENTITY_NAME;

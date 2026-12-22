@@ -15,10 +15,13 @@ props
   allowCreate?: boolean  default=false  [private]
   frames?: CanvasFrame[]  default=factory  [private]
   isResizingSettings?: boolean  default=false  [private]
+  isResizingSidebar?: boolean  default=false  [private]
   layoutName?: string  default=''  [private]
+  settingsClosable?: boolean  default=true  [private]
   settingsMaxWidth?: number  default=800  [private]
   settingsTitle?: string  default=''  [private]
   settingsWidth?: number  default=320  [private]
+  sidebarWidth?: number  default=DEFAULT_SIDEBAR_WIDTH  [private]
   workspaceConfiguration?: WorkspaceConfiguration | null  default=null  [private]
 
 emits
@@ -27,6 +30,7 @@ emits
   frame-activate(...args: any[])  [private]
   frame-close(...args: any[])  [private]
   frame-open-another(...args: any[])  [private]
+  frame-open-preview(...args: any[])  [private]
   frame-translate(...args: any[])  [private]
   frame-viewport-change(...args: any[])  [private]
   open-layout(...args: any[])  [private]
@@ -34,6 +38,8 @@ emits
   settings-open(...args: any[])  [private]
   settings-resize-keydown(...args: any[])  [private]
   settings-resize-start(...args: any[])  [private]
+  sidebar-resize-keydown(...args: any[])  [private]
+  sidebar-resize-start(...args: any[])  [private]
 
 slots
   frame-controls  { frame }  block=(root)  [private]
@@ -64,6 +70,8 @@ data
   isHydratingWorkspace: any  [private]
   isSettingsOpen: any  [private]
   isViewportTransitioning: any  [private]
+  maxSidebarWidth: any  [private]
+  minSidebarWidth: any  [private]
   resizeDirections: any  [private]
   viewportIcons: any  [private]
   viewportTransitionTimer: any  [private]

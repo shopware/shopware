@@ -6804,7 +6804,7 @@
   },
   "src/module/sw-experience-studio/component/sw-experience-studio-sidebar-tree/index.ts": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
+      "count": 1
     },
     "no-restricted-syntax": {
       "count": 1
@@ -12986,7 +12986,7 @@
   },
   "src/module/sw-users-permissions/components/sw-users-permissions-user-listing/sw-users-permissions-user-listing.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 12
+      "count": 11
     }
   },
   "src/module/sw-users-permissions/index.js": {

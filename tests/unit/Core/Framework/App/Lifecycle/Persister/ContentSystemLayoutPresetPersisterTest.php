@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\App\Lifecycle\Persister;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\Aggregate\AppContentSystemLayoutPreset\AppContentSystemLayoutPresetCollection;
@@ -28,10 +29,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\Filesystem;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Core\Test\Stub\Framework\Util\StaticFilesystem;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\SharedLockInterface;
 use Symfony\Component\Lock\Store\InMemoryStore;
@@ -82,6 +83,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
     }
 
     #[TestDox('updates an existing preset when its hash changes, reusing the row id')]
+    #[Group('spec:ES-PRESETS-010')]
     public function testUpdatesExistingPresetWhenHashChanges(): void
     {
         $existing = $this->existingEntity('preset-hero', 'DemoApp:Hero', 'outdated-hash');
@@ -120,6 +122,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
     }
 
     #[TestDox('deletes stored presets that are no longer shipped by the app, and invalidates the registry')]
+    #[Group('spec:ES-PRESETS-010')]
     public function testDeletesPresetsNotPresentInFiles(): void
     {
         $obsolete = $this->existingEntity('preset-old', 'DemoApp:Old', 'hash');
@@ -289,6 +292,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
     }
 
     #[TestDox('rejects an app preset with an unresolvable reference before persisting anything')]
+    #[Group('spec:ES-PRESETS-012')]
     public function testRejectsUnresolvablePresetReference(): void
     {
         $loader = $this->dtoLoader([
@@ -413,7 +417,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
     private function runTransactionStub(): Connection
     {
         $connection = static::createStub(Connection::class);
-        $connection->method('transactional')->willReturnCallback(static function (\Closure $work) {
+        $connection->method('transactional')->willReturnCallback(static function (\Closure $work): null {
             $work();
 
             return null;
@@ -432,7 +436,7 @@ class ContentSystemLayoutPresetPersisterTest extends TestCase
             manifest: static::createStub(Manifest::class),
             app: $app,
             context: Context::createDefaultContext(),
-            appFilesystem: new Filesystem(sys_get_temp_dir()),
+            appFilesystem: new StaticFilesystem(),
             defaultLocale: 'en-GB',
         );
     }

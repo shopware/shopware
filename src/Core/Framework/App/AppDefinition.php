@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\App;
 
+use Shopware\Core\Content\Cms\Migration\App\AppCmsMigrationMappingDefinition;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
 use Shopware\Core\Framework\App\Aggregate\ActionButton\ActionButtonDefinition;
 use Shopware\Core\Framework\App\Aggregate\AppContentSystemBindingSpecification\AppContentSystemBindingSpecificationDefinition;
@@ -114,13 +115,13 @@ class AppDefinition extends EntityDefinition
             (new BoolField('allow_disable', 'allowDisable'))->addFlags(new Required())->setDescription('When boolean value is `true`, then the users have the option to deactivate specific aspects of the app.'),
             (new StringField('base_app_url', 'baseAppUrl', 1024))->setDescription('Root URL for an app.'),
             (new ListField('allowed_hosts', 'allowedHosts', StringField::class))->setDescription('Indicates the allowed or permitted hosts that the application can communicate with or accept requests from.'),
-            (new IntField('template_load_priority', 'templateLoadPriority'))->setDescription('A numerical value to prioritize one of the templates from the list.'),
+            (new IntField('template_load_priority', 'templateLoadPriority'))->addFlags(new Required())->setDescription('A numerical value to prioritize one of the templates from the list.'),
             new StringField('checkout_gateway_url', 'checkoutGatewayUrl'),
             new StringField('context_gateway_url', 'contextGatewayUrl'),
             new StringField('in_app_purchases_gateway_url', 'inAppPurchasesGatewayUrl'),
-            new StringField('source_type', 'sourceType'),
+            (new StringField('source_type', 'sourceType', 20))->addFlags(new Required()),
             new JsonField('source_config', 'sourceConfig'),
-            new BoolField('self_managed', 'selfManaged'),
+            (new BoolField('self_managed', 'selfManaged'))->addFlags(new Required()),
             (new ListField('requested_privileges', 'requestedPrivileges', StringField::class))->addFlags(new Required()),
 
             (new TranslationsAssociationField(AppTranslationDefinition::class, 'app_id'))->addFlags(new Required(), new CascadeDelete()),
@@ -144,6 +145,7 @@ class AppDefinition extends EntityDefinition
             (new OneToManyAssociationField('taxProviders', TaxProviderDefinition::class, 'app_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('scriptConditions', AppScriptConditionDefinition::class, 'app_id'))->addFlags(new CascadeDelete())->removeFlag(ApiAware::class),
             (new OneToManyAssociationField('cmsBlocks', AppCmsBlockDefinition::class, 'app_id'))->addFlags(new CascadeDelete()),
+            (new OneToManyAssociationField('cmsMigrationMappings', AppCmsMigrationMappingDefinition::class, 'app_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('contentElementTypes', AppContentSystemElementTypeDefinition::class, 'app_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('styleOptions', AppContentSystemStyleOptionDefinition::class, 'app_id'))->addFlags(new CascadeDelete()),
             (new OneToManyAssociationField('bindingSpecifications', AppContentSystemBindingSpecificationDefinition::class, 'app_id'))->addFlags(new CascadeDelete()),

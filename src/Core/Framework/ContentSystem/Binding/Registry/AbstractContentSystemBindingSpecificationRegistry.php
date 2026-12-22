@@ -33,7 +33,7 @@ abstract class AbstractContentSystemBindingSpecificationRegistry
     {
         return array_values(array_filter(
             $this->all(),
-            static fn (BindingSpecification $specification) => $specification->type() === $type,
+            static fn (BindingSpecification $specification): bool => $specification->type() === $type,
         ));
     }
 

@@ -27,7 +27,7 @@ async function createWrapper(total = 2, search = jest.fn()) {
                 'sw-modal': { template: '<div><slot /><footer><slot name="modal-footer" /></footer></div>' },
                 'sw-data-grid': grid,
                 'sw-provide': { inheritAttrs: false, template: '<slot />' },
-                'sw-loader': true,
+                'mt-loader': true,
                 'sw-pagination': true,
             },
         },

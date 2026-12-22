@@ -5,6 +5,7 @@
     variant="default"
     @modal-close="onCancel"
 >
+    {% block sw_experience_studio_create_wizard_content %}
     <p class="sw-experience-studio-create-wizard__description">
         {{ $t(createWizardDescriptionSnippet) }}
     </p>
@@ -14,6 +15,7 @@
         :label="$t('sw-experience-studio.createWizard.nameLabel')"
         :placeholder="$t('sw-experience-studio.createWizard.namePlaceholder')"
         :model-value="name"
+        :error="nameError ? { detail: nameError } : null"
         @update:model-value="onNameChange"
         @keypress.enter="onComplete"
     />
@@ -71,6 +73,11 @@
             </button>
         </div>
     </div>
+    {% endblock %}
+
+    {% block sw_experience_studio_create_wizard_additional_fields %}
+    <slot name="additional-fields"></slot>
+    {% endblock %}
 
     <template #modal-footer>
         <mt-button
@@ -82,6 +89,7 @@
 
         <mt-button
             variant="primary"
+            :is-loading="isProcessing"
             :disabled="!isCompletable || undefined"
             @click="onComplete"
         >

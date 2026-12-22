@@ -95,4 +95,10 @@ blocks
         sw_system_config_content_compile_notice  [scope: card, config, index, tab, tabIndex]
     sw_system_config_content_tabs  [after v-if]
     sw_system_config_global_compile_notice
+
+position-ids
+  sw-system-config  tabs  host=mt-tabs  block=sw_system_config_content_tabs
+  sw-system-config-content  card  host=mt-card  block=sw_system_config_content_card
+  sw-system-config-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_system_config_content_card
+  sw-system-config-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_system_config_content_card
 ```

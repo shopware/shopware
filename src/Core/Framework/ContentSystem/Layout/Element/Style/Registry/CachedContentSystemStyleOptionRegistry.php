@@ -34,7 +34,7 @@ class CachedContentSystemStyleOptionRegistry extends AbstractContentSystemStyleO
      */
     public function all(): array
     {
-        return $this->cache->get(self::CACHE_KEY, fn () => $this->inner->all());
+        return $this->cache->get(self::CACHE_KEY, fn (): array => $this->inner->all());
     }
 
     /**
@@ -42,7 +42,7 @@ class CachedContentSystemStyleOptionRegistry extends AbstractContentSystemStyleO
      */
     public function allResolved(): array
     {
-        return $this->cache->get(self::RESOLVED_CACHE_KEY, fn () => $this->inner->allResolved());
+        return $this->cache->get(self::RESOLVED_CACHE_KEY, fn (): array => $this->inner->allResolved());
     }
 
     public function invalidate(): void

@@ -8,8 +8,12 @@ import '../../store/experience-studio-element-type.store';
 
 const english = Shopware.Defaults.systemLanguageId;
 const german = 'a'.repeat(32);
+const austrian = 'b'.repeat(32);
 
-async function createWrapper(languageId: string = english, title = { [english]: 'Details', [german]: 'Einzelheiten' }) {
+async function createWrapper(
+    languageIdChain: string[] = [english],
+    title: Record<string, string> = { [english]: 'Details', [german]: 'Einzelheiten' },
+) {
     const type = {
         ...translationType({ title: translationProperty() }),
         name: 'Sw:Test:Tab',
@@ -37,7 +41,7 @@ async function createWrapper(languageId: string = english, title = { [english]: 
     const layout = { id: 'layout', name: 'Layout', layout: elements };
     const draft = JSON.stringify(layout);
     const wrapper = mount(treeComponent as Component, {
-        props: { layout, languageId },
+        props: { layout, languageIdChain },
         global: {
             provide: { acl: { can: () => false } },
             mocks: {
@@ -64,34 +68,68 @@ describe('sidebar tree content languages', () => {
         (Shopware.Store.get('experienceStudioElementType' as never) as ExperienceStudioElementTypeStore).$reset();
     });
 
-    it('updates root and nested titles while keeping one label and an Administration type tooltip per node', async () => {
+    it('updates root and nested titles while keeping one label and an Administration type tooltip on each icon', async () => {
         const adminLanguage = Shopware.Context.api.languageId;
         view = await createWrapper();
         const labels = () =>
             view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__name').map((node) => node.text());
         const tooltips = () =>
-            view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__label').map((node) => node.attributes('title'));
+            view.wrapper
+                .findAll('.sw-experience-studio-sidebar-tree-node__type-icon-box')
+                .map(
+                    (icon) =>
+                        document
+                            .getElementById(icon.attributes('aria-describedby') ?? '')
+                            ?.querySelector('.mt-tooltip__content')?.textContent,
+                );
 
         expect(labels()).toEqual(['Details', 'Overview']);
         expect(tooltips()).toEqual(['Registerkarte', 'Registerkarte']);
 
-        await view.wrapper.setProps({ languageId: german });
+        await view.wrapper.setProps({ languageIdChain: [german, english] });
         expect(labels()).toEqual(['Einzelheiten', 'Übersicht']);
         expect(tooltips()).toEqual(['Registerkarte', 'Registerkarte']);
 
-        await view.wrapper.setProps({ languageId: english });
+        await view.wrapper.setProps({ languageIdChain: [english] });
         expect(labels()).toEqual(['Details', 'Overview']);
         expect(JSON.stringify(view.layout)).toBe(view.draft);
         expect(view.wrapper.emitted()).toEqual({});
         expect(Shopware.Context.api.languageId).toBe(adminLanguage);
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468908
+     */
+    it('shows the system-language title for a language without an entry', async () => {
+        view = await createWrapper([german, english], { [english]: 'Details' });
+
+        expect(view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__name').map((node) => node.text())).toEqual([
+            'Details',
+            'Übersicht',
+        ]);
+        expect(JSON.stringify(view.layout)).toBe(view.draft);
+        expect(view.wrapper.emitted()).toEqual({});
+    });
+
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/23932#discussion_r4961468908
+     */
+    it('shows the parent-language title on root and nested elements for a language without an entry', async () => {
+        view = await createWrapper([austrian, german, english]);
+
+        expect(view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__name').map((node) => node.text())).toEqual([
+            'Einzelheiten',
+            'Übersicht',
+        ]);
+    });
+
     it.each([
-        { [english]: 'Details' },
         { [english]: 'Details', [german]: '' },
         { [english]: 'Details', [german]: '   ' },
-    ])('uses the Administration type label when the selected title is missing or blank: %j', async (title) => {
-        view = await createWrapper(german, title);
+    ])('uses the Administration type label when the selected title is blank: %j', async (title) => {
+        view = await createWrapper([german, english], title);
 
         expect(view.wrapper.findAll('.sw-experience-studio-sidebar-tree-node__name').map((node) => node.text())).toEqual([
             'Registerkarte',

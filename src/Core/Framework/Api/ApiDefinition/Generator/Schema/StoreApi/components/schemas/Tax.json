@@ -25,6 +25,11 @@
                         "description": "Name defined for a Tax.",
                         "type": "string"
                     },
+                    "technicalName": {
+                        "description": "Technical name of a tax group shipped by Shopware, such as `standard_rate`. Null for tax groups created by the merchant.",
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "position": {
                         "description": "The order of the tabs of your defined taxes in the storefront by entering numerical values like 1,2,3, etc. Added since version: 6.4.0.0.",
                         "type": "integer",

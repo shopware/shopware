@@ -230,15 +230,15 @@ describe('missingEntityPrivilegeChips', () => {
             entityParam: 'entity',
             operations: ['read', 'update'],
             entityRequirements: [
-                { entityParam: 'entity', operations: ['read'], oneOf: false },
-                { entityParam: 'entity', operations: ['update'], oneOf: false },
+                { entityParam: 'entity', operations: ['read'], dependsOnArguments: false },
+                { entityParam: 'entity', operations: ['update'], dependsOnArguments: false },
             ],
         };
         const upsert = {
             static: [],
             entityParam: 'entity',
             operations: ['create', 'update'],
-            entityRequirements: [{ entityParam: 'entity', operations: ['create', 'update'], oneOf: true }],
+            entityRequirements: [{ entityParam: 'entity', operations: ['create', 'update'], dependsOnArguments: true }],
         };
 
         /**
@@ -265,7 +265,7 @@ describe('missingEntityPrivilegeChips', () => {
             const requirements = {
                 entityParam: 'entity',
                 operations: ['read', 'update'],
-                entityRequirements: [{ entityParam: 'entity', operations: ['read', 'update'], oneOf: false }],
+                entityRequirements: [{ entityParam: 'entity', operations: ['read', 'update'], dependsOnArguments: false }],
             };
 
             expect(missingEntityPrivilegeChips(requirements, ['product:read'])).toStrictEqual([
@@ -287,22 +287,22 @@ describe('entityRequirementGroups', () => {
                 entityParam: 'entity',
                 operations: ['read', 'create', 'update'],
                 entityRequirements: [
-                    { entityParam: 'entity', operations: ['read'], oneOf: false },
-                    { entityParam: 'entity', operations: ['create', 'update'], oneOf: true },
+                    { entityParam: 'entity', operations: ['read'], dependsOnArguments: false },
+                    { entityParam: 'entity', operations: ['create', 'update'], dependsOnArguments: true },
                 ],
             }),
         ).toStrictEqual([
-            { oneOf: false, chips: ['<entity>:read'] },
-            { oneOf: true, chips: ['<entity>:create', '<entity>:update'] },
+            { dependsOnArguments: false, chips: ['<entity>:read'] },
+            { dependsOnArguments: true, chips: ['<entity>:create', '<entity>:update'] },
         ]);
     });
 
     it('falls back to one one-of group without entityRequirements', () => {
         expect(entityRequirementGroups({ entityParam: 'entity', operations: ['create', 'update'] })).toStrictEqual([
-            { oneOf: true, chips: ['<entity>:create', '<entity>:update'] },
+            { dependsOnArguments: true, chips: ['<entity>:create', '<entity>:update'] },
         ]);
         expect(entityRequirementGroups({ entityParam: 'entity', operations: ['read'] })).toStrictEqual([
-            { oneOf: false, chips: ['<entity>:read'] },
+            { dependsOnArguments: false, chips: ['<entity>:read'] },
         ]);
     });
 

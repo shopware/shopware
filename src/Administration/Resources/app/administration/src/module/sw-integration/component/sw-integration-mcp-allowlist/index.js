@@ -471,7 +471,9 @@ export default {
             const group = groups.find((candidate) => candidate.chips.includes(chip));
             if (!group || groups.flatMap((candidate) => candidate.chips).length < 2) return hint;
 
-            const key = group.oneOf ? 'sw-integration.mcp.needsOneOf' : 'sw-integration.mcp.needsAllOf';
+            const key = group.dependsOnArguments
+                ? 'sw-integration.mcp.needsOperationsOfCall'
+                : 'sw-integration.mcp.needsAllOf';
             const requirement = this.$t(key, { privileges: group.chips.join(', ') }, group.chips.length);
 
             return `${escape(requirement)}<br>${hint}`;
@@ -548,12 +550,17 @@ export default {
             });
         },
 
-        /** @private */
+        /**
+         * `v-tooltip` sets its message as HTML, so the replacement is escaped: it is a tool title, such as the label
+         * of an app tool, or the raw `replacedBy` value.
+         *
+         * @private
+         */
         deprecationTooltip(tool) {
             const replacement = this.replacementLabel(tool);
             if (!replacement) return this.$t('sw-integration.mcp.deprecatedTooltip');
 
-            return this.$t('sw-integration.mcp.deprecatedReplacedByTooltip', { tool: replacement });
+            return this.$t('sw-integration.mcp.deprecatedReplacedByTooltip', { tool: escape(replacement) });
         },
 
         itemKey(type, item) {

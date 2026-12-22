@@ -1,143 +1,10 @@
 /**
  * @sw-package fundamentals@framework
  */
-import { mount, flushPromises } from '@vue/test-utils';
-import 'src/module/sw-integration/component/sw-integration-mcp-allowlist';
-
-const entityUpsert = {
-    name: 'shopware-entity-upsert',
-    title: 'Entity Upsert',
-    group: 'entity',
-    dependencies: [],
-    requiredPrivileges: { static: [], entityParam: 'entity', operations: ['create', 'update'] },
-};
-
-const stateTransition = {
-    name: 'shopware-state-transition',
-    title: 'State Transition',
-    description: 'Moves an order, delivery or transaction to its next state.',
-    group: 'entity',
-    dependencies: [],
-    requiredPrivileges: {
-        static: [],
-        entityParam: 'entity',
-        operations: ['read', 'update'],
-        entityRequirements: [
-            { entityParam: 'entity', operations: ['read'], oneOf: false },
-            { entityParam: 'entity', operations: ['update'], oneOf: false },
-        ],
-    },
-};
-
-const entityDelete = {
-    name: 'shopware-entity-delete',
-    group: 'entity',
-    dependencies: [],
-    requiredPrivileges: null,
-};
-
-const mediaUpload = {
-    name: 'shopware-media-upload',
-    title: 'Media Upload',
-    group: 'media',
-    dependencies: [],
-    requiredPrivileges: null,
-};
-
-const mcpToolService = {
-    getCapabilities: jest.fn(),
-};
-
-type Capability = Record<string, unknown>;
-
-async function createWrapper({
-    tools = [],
-    resources = [],
-    prompts = [],
-    props = {},
-}: {
-    tools?: Capability[];
-    resources?: Capability[];
-    prompts?: Capability[];
-    props?: Record<string, unknown>;
-} = {}) {
-    mcpToolService.getCapabilities.mockResolvedValue({ tools, resources, prompts });
-
-    const wrapper = mount(await wrapTestComponent('sw-integration-mcp-allowlist', { sync: true }), {
-        global: {
-            provide: {
-                mcpToolService,
-                acl: { can: () => true },
-            },
-            mocks: {
-                $t: (key: string, params?: Record<string, unknown>) => (params ? `${key} ${JSON.stringify(params)}` : key),
-            },
-            directives: {
-                tooltip: {
-                    beforeMount(el: HTMLElement, binding: { value?: { message?: string; disabled?: boolean } }) {
-                        el.dataset.tooltip = binding.value?.message ?? '';
-                        el.dataset.tooltipDisabled = String(!!binding.value?.disabled);
-                    },
-                },
-            },
-            stubs: {
-                'mt-banner': { template: '<div class="mt-banner-stub"><slot /></div>' },
-                'mt-badge': {
-                    props: ['variant'],
-                    template: '<span class="mt-badge-stub" :data-variant="variant"><slot /></span>',
-                },
-                'mt-switch': true,
-                'mt-icon': true,
-                'mt-link': true,
-                'mt-checkbox': true,
-                'mt-empty-state': true,
-            },
-        },
-        props: {
-            allowlist: { tools: [], resources: [], prompts: [] },
-            disabled: false,
-            isAdmin: false,
-            unrestrictedWhenUnset: false,
-            grantedPrivileges: [],
-            ...props,
-        },
-    });
-    await flushPromises();
-
-    return wrapper;
-}
-
-async function expandTools(wrapper: Awaited<ReturnType<typeof createWrapper>>) {
-    await wrapper.find('.sw-integration-mcp-allowlist__type-header').trigger('click');
-}
-
-function toolLabels(wrapper: Awaited<ReturnType<typeof createWrapper>>) {
-    return wrapper.findAll('mt-checkbox-stub[label]').map((checkbox) => checkbox.attributes('label'));
-}
-
-function privilegeChip(wrapper: Awaited<ReturnType<typeof createWrapper>>, text: string) {
-    const chip = wrapper.findAll('.mt-badge-stub').find((badge) => badge.text() === text);
-    if (!chip) {
-        throw new Error(`No privilege chip "${text}" is rendered.`);
-    }
-
-    return chip;
-}
+import { createWrapper, entityDelete, entityUpsert, expandTools, mediaUpload, toolLabels } from './test-utils';
 
 /**
- * `v-tooltip` sets its message as HTML: returns the text of every line.
- */
-function tooltipLines(element: ReturnType<typeof privilegeChip>) {
-    const tooltip = document.createElement('div');
-    tooltip.innerHTML = element.attributes('data-tooltip') ?? '';
-
-    return Array.from(tooltip.childNodes)
-        .map((node) => node.textContent)
-        .filter((text) => !!text);
-}
-
-/**
- * The allowlist shows tool titles, group headers, a deprecation badge and per-entity privilege hints.
+ * The allowlist shows tool titles, group headers and a deprecation badge.
  * @behavior
  * @see https://github.com/shopware/shopware/issues/23879#issuecomment-7586293853
  */
@@ -234,6 +101,38 @@ describe('sw-integration-mcp-allowlist readability', () => {
         ]);
     });
 
+    /**
+     * @behavior
+     * `v-tooltip` sets its message as HTML, and the title of a replacement can be an app tool label.
+     */
+    it('escapes the title of the replacement in the deprecation tooltip', async () => {
+        const wrapper = await createWrapper({
+            tools: [
+                {
+                    name: 'swag-old-export',
+                    title: 'Old Export',
+                    group: 'state',
+                    dependencies: [],
+                    deprecated: true,
+                    replacedBy: 'swag-new-export',
+                },
+                {
+                    name: 'swag-new-export',
+                    title: '<img src=x onerror=alert(1)>',
+                    group: 'state',
+                    dependencies: [],
+                    deprecated: false,
+                    replacedBy: null,
+                },
+            ],
+        });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__deprecated-badge').attributes('data-tooltip')).toBe(
+            'sw-integration.mcp.deprecatedReplacedByTooltip {"tool":"&lt;img src=x onerror=alert(1)&gt;"}',
+        );
+    });
+
     /** @behavior */
     it('expands and collapses a group with a toggle button that holds only the group label', async () => {
         const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete, mediaUpload] });
@@ -285,198 +184,6 @@ describe('sw-integration-mcp-allowlist readability', () => {
         ).toStrictEqual([
             '<entity>:create',
             '<entity>:update',
-        ]);
-    });
-
-    /** @behavior */
-    it('warns about a per-entity tool when the role grants none of its operations on any entity', async () => {
-        const wrapper = await createWrapper({
-            // the unselected second tool keeps the selection partial, so the tool list is shown
-            tools: [entityUpsert, entityDelete],
-            props: {
-                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                grantedPrivileges: [
-                    'product:read',
-                    'log_entry:create',
-                    'user_config:update',
-                ],
-            },
-        });
-        await expandTools(wrapper);
-
-        expect(wrapper.find('.sw-integration-mcp-allowlist__coverage-banner').text()).toContain(
-            'sw-integration.mcp.coverageWarning {"count":1}',
-        );
-        expect(wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-list').text()).toBe(
-            'sw-integration.mcp.missingPrivilegesList {"privileges":"<entity>:create, <entity>:update"}',
-        );
-        expect(privilegeChip(wrapper, '<entity>:create').attributes('data-variant')).toBe('critical');
-        expect(privilegeChip(wrapper, '<entity>:update').attributes('data-variant')).toBe('critical');
-    });
-
-    /**
-     * `v-tooltip` sets its message with `innerHTML`, which read `<entity>` as a tag and showed `Missing privileges: :delete`.
-     * @regression
-     * @see https://github.com/shopware/shopware/pull/24091
-     */
-    it('shows the per-entity privileges of the missing privileges tooltip as text', async () => {
-        const wrapper = await createWrapper({
-            // the warning icon is part of the header of a tool with a description;
-            // the unselected second tool keeps the selection partial, so the tool list is shown
-            tools: [{ ...entityUpsert, description: 'Creates or updates entities.' }, entityDelete],
-            props: {
-                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                grantedPrivileges: ['product:read'],
-            },
-        });
-        await expandTools(wrapper);
-
-        const icon = wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-icon');
-        const tooltip = document.createElement('div');
-        tooltip.innerHTML = icon.attributes('data-tooltip') ?? '';
-
-        expect(tooltip.textContent).toBe(
-            'sw-integration.mcp.missingPrivilegesTooltip {"privileges":"<entity>:create, <entity>:update"}',
-        );
-    });
-
-    /**
-     * Entity Upsert needs create only for new records and update only for records with an id.
-     * @regression
-     * @see https://github.com/shopware/shopware/pull/24091
-     */
-    it('does not warn about a per-entity tool when the role grants one of its operations', async () => {
-        const wrapper = await createWrapper({
-            // the unselected second tool keeps the selection partial, so the tool list is shown
-            tools: [entityUpsert, entityDelete],
-            props: {
-                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                grantedPrivileges: [
-                    'product:read',
-                    'product:update',
-                ],
-            },
-        });
-        await expandTools(wrapper);
-
-        expect(wrapper.find('.sw-integration-mcp-allowlist__coverage-banner').exists()).toBe(false);
-        // Each chip keeps its own colour: new records still need a create privilege.
-        expect(privilegeChip(wrapper, '<entity>:create').attributes('data-variant')).toBe('critical');
-        expect(privilegeChip(wrapper, '<entity>:update').attributes('data-variant')).toBe('neutral');
-    });
-
-    /** @behavior */
-    it('says that the privilege depends on the entity when some entity grants the operation', async () => {
-        const wrapper = await createWrapper({
-            // the unselected second tool keeps the selection partial, so the tool list is shown
-            tools: [entityUpsert, entityDelete],
-            props: {
-                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                grantedPrivileges: [
-                    'category:create',
-                    'product:update',
-                ],
-            },
-        });
-        await expandTools(wrapper);
-
-        expect(wrapper.find('.sw-integration-mcp-allowlist__coverage-banner').exists()).toBe(false);
-
-        const chip = privilegeChip(wrapper, '<entity>:update');
-        expect(chip.attributes('data-variant')).toBe('neutral');
-        expect(tooltipLines(chip)).toStrictEqual([
-            'sw-integration.mcp.needsOneOf {"privileges":"<entity>:create, <entity>:update"}',
-            'sw-integration.mcp.entityPrivilegeHint',
-        ]);
-        expect(chip.attributes('data-tooltip-disabled')).toBe('false');
-    });
-
-    /**
-     * State Transition declares read and update separately and needs both.
-     * A role with only `order:read` got no warning because the operations were read as "any of".
-     * @regression
-     * @see https://github.com/shopware/shopware/pull/24091
-     */
-    it('warns about a tool that needs all of its per-entity privileges when the role grants only one', async () => {
-        const wrapper = await createWrapper({
-            // the unselected second tool keeps the selection partial, so the tool list is shown
-            tools: [stateTransition, entityDelete],
-            props: {
-                allowlist: { tools: ['shopware-state-transition'], resources: [], prompts: [] },
-                grantedPrivileges: ['order:read'],
-            },
-        });
-        await expandTools(wrapper);
-
-        expect(wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-list').text()).toBe(
-            'sw-integration.mcp.missingPrivilegesList {"privileges":"<entity>:update"}',
-        );
-
-        await wrapper.find('.sw-integration-mcp-allowlist__item-header').trigger('click');
-
-        expect(privilegeChip(wrapper, '<entity>:read').attributes('data-variant')).toBe('neutral');
-        expect(privilegeChip(wrapper, '<entity>:update').attributes('data-variant')).toBe('critical');
-        expect(tooltipLines(privilegeChip(wrapper, '<entity>:update'))).toStrictEqual([
-            'sw-integration.mcp.needsAllOf {"privileges":"<entity>:read, <entity>:update"}',
-            'sw-integration.mcp.entityPrivilegeHint',
-        ]);
-    });
-
-    /** @behavior */
-    it('says that a tool needs one of the operations of a one-of declaration', async () => {
-        const wrapper = await createWrapper({
-            tools: [
-                {
-                    ...entityUpsert,
-                    description: 'Creates or updates entities.',
-                    requiredPrivileges: {
-                        ...entityUpsert.requiredPrivileges,
-                        entityRequirements: [{ entityParam: 'entity', operations: ['create', 'update'], oneOf: true }],
-                    },
-                },
-                entityDelete,
-            ],
-            props: {
-                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                grantedPrivileges: ['product:update'],
-            },
-        });
-        await expandTools(wrapper);
-
-        expect(wrapper.find('.sw-integration-mcp-allowlist__coverage-banner').exists()).toBe(false);
-
-        await wrapper.find('.sw-integration-mcp-allowlist__item-header').trigger('click');
-
-        expect(tooltipLines(privilegeChip(wrapper, '<entity>:create'))).toStrictEqual([
-            'sw-integration.mcp.needsOneOf {"privileges":"<entity>:create, <entity>:update"}',
-            'sw-integration.mcp.entityPrivilegeHint',
-        ]);
-    });
-
-    /** @behavior */
-    it('keeps checking static privileges next to the per-entity ones', async () => {
-        const wrapper = await createWrapper({
-            tools: [
-                {
-                    ...entityUpsert,
-                    requiredPrivileges: { static: ['system_config:read'], entityParam: 'entity', operations: ['update'] },
-                },
-                entityDelete,
-            ],
-            props: {
-                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                grantedPrivileges: ['product:update'],
-            },
-        });
-        await expandTools(wrapper);
-
-        expect(wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-list').text()).toBe(
-            'sw-integration.mcp.missingPrivilegesList {"privileges":"system_config:read"}',
-        );
-        expect(privilegeChip(wrapper, 'system_config:read').attributes('data-tooltip-disabled')).toBe('true');
-        // A single per-entity privilege needs no "all of" or "one of".
-        expect(tooltipLines(privilegeChip(wrapper, '<entity>:update'))).toStrictEqual([
-            'sw-integration.mcp.entityPrivilegeHint',
         ]);
     });
 

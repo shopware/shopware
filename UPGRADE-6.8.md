@@ -1881,7 +1881,7 @@ An integration whose role lacks one of them can no longer call the tool.
 
 ## MCP tools: PHPStan checks the annotations of extension tools
 
-The PHPStan rule `McpToolReadOnlyAnnotationRule` (identifier `shopware.mcpToolReadOnlyAnnotation`) moves from `core-rules.neon` to `rules.neon`, so it also checks the MCP tools of plugins and bundles.
+The PHPStan rule `McpToolAnnotationRule` (identifier `shopware.mcpToolAnnotation`) moves from `core-rules.neon` to `rules.neon`, so it also checks the MCP tools of plugins and bundles.
 It reports a tool whose `#[McpToolRequires]` privileges are all `:read` but whose `#[McpTool]` annotations set no `readOnlyHint`.
 It also reports a `readOnlyHint: true` tool that declares a privilege that is not a `:read` privilege, and a `destructiveHint: false` tool that declares a `:delete` privilege.
 
@@ -2296,12 +2296,13 @@ All tabs and cards of the product detail page are always visible; the `modeSetti
 
 These parts were removed:
 
-- `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` and `showAdvanceModeSetting`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
+- `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab`, `showAdvanceModeSetting`, `showModeSetting` and `advanceModeEnabled`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
 - the store `swProductDetail`: the state `advancedModeSetting`, the loading key `advancedMode` and the getters `showModeSetting` and `advanceModeEnabled`
 - the user config `mode.setting.advancedModeSettings`, which is no longer read or written
+- the component `sw-product-settings-mode`
+- the computed property `showModeSetting` of `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form`
 
-The computed `showModeSetting` of `sw-product-detail`, `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form` read the removed store getter.
-Overrides must no longer hide content based on it.
+Remove conditions on these members from your overrides, for example `v-if="showModeSetting"`, because the content they guarded always shows.
 
 ## Legacy rule condition components are removed
 

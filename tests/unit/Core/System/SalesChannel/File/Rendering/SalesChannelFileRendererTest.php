@@ -824,7 +824,7 @@ final readonly class SalesChannelFileRendererTestHierarchyBuilder implements Tem
  * @internal
  *
  * Behaves like Twig's filesystem loader on a case-insensitive file system: a template exists under any spelling
- * of its path and is compiled separately for each requested spelling.
+ * of its path, every spelling loads the same file, and it is compiled separately for each requested spelling.
  */
 final readonly class SalesChannelFileRendererTestCaseInsensitiveLoader implements LoaderInterface
 {
@@ -845,7 +845,8 @@ final readonly class SalesChannelFileRendererTestCaseInsensitiveLoader implement
     {
         $code = $this->templates[mb_strtolower($name)] ?? throw new LoaderError(\sprintf('Template "%s" is not defined.', $name));
 
-        return new Source($code, $name);
+        // The lower-case name stands for the one file behind every spelling
+        return new Source($code, $name, mb_strtolower($name));
     }
 
     public function getCacheKey(string $name): string

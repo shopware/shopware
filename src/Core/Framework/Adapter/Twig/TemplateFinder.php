@@ -86,10 +86,8 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
 
         // If we are trying to load the same file as the template, we do are not allowed to search the hierarchy
         // up to the source file as that has already been searched and that would lead to an endless template inheritance.
-        // The paths are compared case-insensitively: a case-insensitive file system (macOS, Windows) loads `agents.md.twig`
-        // and `AGENTS.md.twig` as the same file, so extending the other spelling of the own file would resolve to itself.
 
-        if ($sourceBundleName !== null && $sourcePath !== null && mb_strtolower($sourcePath) === mb_strtolower($templatePath)) {
+        if ($sourceBundleName !== null && $sourcePath !== null && $this->isSameTemplate($sourceBundleName, $sourcePath, $templatePath)) {
             $index = \array_search($sourceBundleName, $modifiedQueue, true);
 
             if (\is_int($index)) {
@@ -133,6 +131,46 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
         }
 
         throw new LoaderError(\sprintf('Unable to load template "%s". (Looked into: %s)', $templatePath, implode(', ', array_values($modifiedQueue))));
+    }
+
+    /**
+     * WHY: a case-insensitive file system (macOS, Windows) loads `agents.md.twig` and `AGENTS.md.twig` as the same file,
+     * so extending the other spelling of the own file would resolve to itself. On a case-sensitive file system both
+     * spellings can be two files, and then the other spelling is a template of its own, like on trunk.
+     */
+    private function isSameTemplate(string $bundleName, string $sourcePath, string $templatePath): bool
+    {
+        if ($sourcePath === $templatePath) {
+            return true;
+        }
+
+        if (mb_strtolower($sourcePath) !== mb_strtolower($templatePath)) {
+            return false;
+        }
+
+        $source = '@' . $bundleName . '/' . $sourcePath;
+        $template = '@' . $bundleName . '/' . $templatePath;
+
+        if (!$this->loader->exists($source) || !$this->loader->exists($template)) {
+            return false;
+        }
+
+        $sourceFile = $this->loader->getSourceContext($source)->getPath();
+        $templateFile = $this->loader->getSourceContext($template)->getPath();
+
+        // Only two files on disk can prove two templates. A template without a file, like a generated alias, counts as the own one.
+        if ($sourceFile === '' || $templateFile === '' || $sourceFile === $templateFile) {
+            return true;
+        }
+
+        $sourceStat = stat($sourceFile);
+        $templateStat = stat($templateFile);
+
+        if ($sourceStat === false || $templateStat === false) {
+            return true;
+        }
+
+        return $sourceStat['dev'] === $templateStat['dev'] && $sourceStat['ino'] === $templateStat['ino'];
     }
 
     private function getSourceBundleName(string $source): ?string

@@ -17,6 +17,7 @@ use Twig\Cache\FilesystemCache;
 use Twig\Environment;
 use Twig\Error\LoaderError;
 use Twig\Loader\LoaderInterface;
+use Twig\Source;
 
 /**
  * @internal
@@ -154,6 +155,45 @@ class TemplateFinderTest extends TestCase
         static::assertSame($first, $second);
     }
 
+    public function testOtherSpellingOfTheOwnFileResolvesToTheParent(): void
+    {
+        // A case-insensitive file system loads both spellings from the same file, here under two paths
+        $file = __DIR__ . '/_fixtures/template-finder-case-variants/first.html.twig';
+        $finder = $this->createFinderWithFiles([
+            '@SwagPlugin/index.html.twig' => $file,
+            '@SwagPlugin/Index.html.twig' => \dirname($file) . '/../template-finder-case-variants/first.html.twig',
+            '@Framework/index.html.twig' => $file,
+        ]);
+
+        static::assertSame('@Framework/index.html.twig', $finder->find('index.html.twig', false, '@SwagPlugin/Index.html.twig'));
+    }
+
+    public function testOtherSpellingThatIsAnotherFileKeepsTheOverrideAbove(): void
+    {
+        // A case-sensitive file system can hold both spellings as two files
+        $first = __DIR__ . '/_fixtures/template-finder-case-variants/first.html.twig';
+        $second = __DIR__ . '/_fixtures/template-finder-case-variants/second.html.twig';
+        $finder = $this->createFinderWithFiles([
+            '@SwagTheme/index.html.twig' => $first,
+            '@SwagPlugin/index.html.twig' => $first,
+            '@SwagPlugin/Index.html.twig' => $second,
+            '@Framework/index.html.twig' => $first,
+        ]);
+
+        static::assertSame('@SwagTheme/index.html.twig', $finder->find('index.html.twig', false, '@SwagPlugin/Index.html.twig'));
+    }
+
+    public function testOtherSpellingWithoutFileCountsAsTheOwnTemplate(): void
+    {
+        $finder = $this->createFinderWithFiles([
+            '@SwagPlugin/index.html.twig' => '',
+            '@SwagPlugin/Index.html.twig' => '',
+            '@Framework/index.html.twig' => '',
+        ]);
+
+        static::assertSame('@Framework/index.html.twig', $finder->find('index.html.twig', false, '@SwagPlugin/Index.html.twig'));
+    }
+
     /**
      * @return iterable<string, array<int, string>>
      */
@@ -214,18 +254,6 @@ class TemplateFinderTest extends TestCase
             '@SwagTheme/documents/base.html.twig',
         ];
 
-        yield 'skip the source bundle when the source extends another spelling of its own file' => [
-            'files/agentic/AGENTS.md.twig',
-            false,
-            [
-                'SwagTheme',
-                'Framework',
-            ],
-            $coreBundles,
-            '@SwagTheme/files/agentic/agents.md.twig',
-            '@Framework/files/agentic/AGENTS.md.twig',
-        ];
-
         yield 'find correct template without source' => [
             '@Framework/documents/invoice.html.twig',
             false,
@@ -270,5 +298,25 @@ class TemplateFinderTest extends TestCase
             '@Framework/documents/invoice.html.twig',
             null,
         ];
+    }
+
+    /**
+     * @param array<string, string> $files file path of each template, the namespaces from the highest to the lowest priority
+     */
+    private function createFinderWithFiles(array $files): TemplateFinder
+    {
+        $this->loader->method('exists')->willReturnCallback(static fn (string $name): bool => \array_key_exists($name, $files));
+        $this->loader->method('getSourceContext')->willReturnCallback(static fn (string $name): Source => new Source('', $name, $files[$name]));
+
+        $bundles = [];
+        foreach (array_keys($files) as $name) {
+            $bundles[mb_substr(explode('/', $name, 2)[0], 1)] = true;
+        }
+
+        $this->hierarchyBuilder->expects($this->once())->method('buildHierarchy')->willReturn($bundles);
+        $this->twig->expects($this->once())->method('getCache');
+        $this->templateScopeDetector->expects($this->never())->method('getScopes');
+
+        return $this->finder;
     }
 }

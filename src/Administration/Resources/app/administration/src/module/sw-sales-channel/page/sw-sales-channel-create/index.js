@@ -58,8 +58,9 @@ export default {
                         message: this.$t('sw-sales-channel.detail.messageMeasurementUnitsSetError'),
                     });
                 })
-                .finally(() => {
+                .finally(async () => {
                     this.$super('createdComponent');
+                    await this.loadStoreApiMcpEnabled();
                     this.isLoading = false;
                 });
         },

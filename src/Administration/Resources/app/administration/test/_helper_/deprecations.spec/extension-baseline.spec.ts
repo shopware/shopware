@@ -229,6 +229,21 @@ describe('test/_helper_/deprecations - extension deprecation baseline', () => {
         });
     });
 
+    describe('outside a test, while the major is inactive', () => {
+        /**
+         * A spec file that imports a module calling `Feature.silence()`, as in
+         * `export const state = Shopware.Feature.silence('V6_8_0_0', () => Shopware.State);`.
+         * @characterization
+         */
+        it('keeps a silenced usage out of the baseline in an update run', () => {
+            useExtensionBaseline({});
+            useBaselineUpdateRun();
+
+            expect(outsideTest(() => Shopware.Feature.silence('V7_0_0_0', callFromExtension))).toBe('');
+            expect(usedBaselineEntries()).toEqual([]);
+        });
+    });
+
     describe('outside a test, once the major is active', () => {
         /** @characterization */
         it.activeFeatureFlags(['v7.0.0.0'])('lets a usage the baseline lists pass instead of throwing', () => {

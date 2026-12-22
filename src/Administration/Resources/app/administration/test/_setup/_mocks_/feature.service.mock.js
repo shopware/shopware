@@ -42,8 +42,9 @@ function triggerDeprecationOrThrow(majorFlag, message, options) {
         return;
     }
 
-    // Outside a test, e.g. while a spec file imports an extension's modules, nothing records the deprecation.
-    if (this.isKnownMajor(majorFlag) && isBaselinedOutsideTest(message, options?._blame)) {
+    // Outside a test, e.g. while a spec file imports an extension's modules, nothing records the deprecation. A
+    // silenced one stays out of the baseline, as in a test.
+    if (this.isKnownMajor(majorFlag) && !feature.isSilenced(majorFlag) && isBaselinedOutsideTest(message, options?._blame)) {
         return;
     }
 

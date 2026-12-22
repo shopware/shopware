@@ -27,14 +27,12 @@
         }
     }
 
-    // Spans the scrolling content, so the test order stamp scrolls with the cards.
-    // At least as high as the visible area, so a short tab fits the stamp without a scrollbar.
+    // Anchors the stamp to the scrolling content; a short tab still fits it without a scrollbar.
     &__content {
         position: relative;
         min-height: 100%;
     }
 
-    // Decorative watermark that takes no clicks.
     // Above the data grid's sticky header cells (z-index up to 7), below loaders and overlays (300+).
     &__test-order-stamp {
         position: absolute;
@@ -45,8 +43,7 @@
         user-select: none;
     }
 
-    // 650px lays it across the order status and the first line items, below the banner and the tabs.
-    // A shorter tab centres it.
+    // Across the order status and the first line items, centered on a shorter tab.
     &__test-order-stamp-text {
         position: absolute;
         left: 50%;

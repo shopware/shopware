@@ -8,6 +8,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\SearchRanking;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\WriteProtected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
@@ -63,6 +64,9 @@ class TaxRuleDefinition extends EntityDefinition
             ]))->setDescription('Parameter that designates to which zip code the tax rule is applicable.'),
             (new FkField('tax_id', 'taxId', TaxDefinition::class))->addFlags(new Required())->setDescription('Unique identity of tax.'),
             (new DateTimeField('active_from', 'activeFrom'))->setDescription('Date and time when the tax rule is enabled.'),
+            (new FloatField('shipped_tax_rate', 'shippedTaxRate'))->addFlags(new WriteProtected())->setDescription('Rate of tax Shopware ships for this tax rule, set by migrations only.'),
+            (new DateTimeField('shipped_at', 'shippedAt'))->addFlags(new WriteProtected())->setDescription('Date and time when the shipped rate of the tax rule last changed, set by migrations only.'),
+            (new DateTimeField('shipped_reviewed_at', 'shippedReviewedAt'))->setDescription('Date and time when the shipped rate of the tax rule was last reviewed.'),
             new ManyToOneAssociationField('type', 'tax_rule_type_id', TaxRuleTypeDefinition::class, 'id'),
             new ManyToOneAssociationField('country', 'country_id', CountryDefinition::class, 'id'),
             new ManyToOneAssociationField('tax', 'tax_id', TaxDefinition::class, 'id'),

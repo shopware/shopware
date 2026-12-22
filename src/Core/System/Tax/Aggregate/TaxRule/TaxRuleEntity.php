@@ -39,6 +39,12 @@ class TaxRuleEntity extends Entity
 
     protected ?\DateTimeInterface $activeFrom = null;
 
+    protected ?float $shippedTaxRate = null;
+
+    protected ?\DateTimeInterface $shippedAt = null;
+
+    protected ?\DateTimeInterface $shippedReviewedAt = null;
+
     public function getTaxId(): string
     {
         return $this->taxId;
@@ -139,5 +145,35 @@ class TaxRuleEntity extends Entity
     public function setActiveFrom(?\DateTimeInterface $activeFrom): void
     {
         $this->activeFrom = $activeFrom;
+    }
+
+    public function getShippedTaxRate(): ?float
+    {
+        return $this->shippedTaxRate;
+    }
+
+    public function setShippedTaxRate(?float $shippedTaxRate): void
+    {
+        $this->shippedTaxRate = $shippedTaxRate;
+    }
+
+    public function getShippedAt(): ?\DateTimeInterface
+    {
+        return $this->shippedAt;
+    }
+
+    public function setShippedAt(?\DateTimeInterface $shippedAt): void
+    {
+        $this->shippedAt = $shippedAt;
+    }
+
+    public function getShippedReviewedAt(): ?\DateTimeInterface
+    {
+        return $this->shippedReviewedAt;
+    }
+
+    public function setShippedReviewedAt(?\DateTimeInterface $shippedReviewedAt): void
+    {
+        $this->shippedReviewedAt = $shippedReviewedAt;
     }
 }

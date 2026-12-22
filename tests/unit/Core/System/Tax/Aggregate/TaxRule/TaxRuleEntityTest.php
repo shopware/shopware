@@ -35,6 +35,9 @@ class TaxRuleEntityTest extends TestCase
         $rule->setTaxRate(19.0);
         $rule->setData(['zipCode' => '48624']);
         $rule->setActiveFrom($activeFrom);
+        $rule->setShippedTaxRate(19.0);
+        $rule->setShippedAt($activeFrom);
+        $rule->setShippedReviewedAt($activeFrom);
 
         static::assertSame('tax-id', $rule->getTaxId());
         static::assertSame($tax, $rule->getTax());
@@ -45,6 +48,9 @@ class TaxRuleEntityTest extends TestCase
         static::assertSame(19.0, $rule->getTaxRate());
         static::assertSame(['zipCode' => '48624'], $rule->getData());
         static::assertSame($activeFrom, $rule->getActiveFrom());
+        static::assertSame(19.0, $rule->getShippedTaxRate());
+        static::assertSame($activeFrom, $rule->getShippedAt());
+        static::assertSame($activeFrom, $rule->getShippedReviewedAt());
     }
 
     public function testGetTypeFallsBackToAnEmptyTypeWhenUnset(): void

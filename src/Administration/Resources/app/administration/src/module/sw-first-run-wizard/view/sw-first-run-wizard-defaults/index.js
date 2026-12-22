@@ -1,3 +1,4 @@
+import useNotification from 'src/app/composables/use-notification';
 import template from './sw-first-run-wizard-defaults.html.twig';
 import './sw-first-run-wizard-defaults.scss';
 
@@ -17,6 +18,7 @@ export default {
         return {
             isLoading: false,
             defaultSalesChannelCardLoaded: false,
+            aiDiscoverabilityLoading: false,
             salesChannel: null,
             configData: {
                 null: {
@@ -41,7 +43,7 @@ export default {
                     position: 'right',
                     variant: 'primary',
                     action: this.nextAction.bind(this),
-                    disabled: !this.defaultSalesChannelCardLoaded,
+                    disabled: !this.defaultSalesChannelCardLoaded || this.aiDiscoverabilityLoading || this.isLoading,
                 },
             ];
 
@@ -86,9 +88,19 @@ export default {
         async nextAction() {
             this.isLoading = true;
 
-            await this.$refs.defaultSalesChannelCard.saveSalesChannelVisibilityConfig();
+            try {
+                await this.$refs.defaultSalesChannelCard.saveSalesChannelVisibilityConfig();
+                await this.$refs.aiDiscoverability?.save();
+            } catch {
+                useNotification().createNotificationError({
+                    message: this.$t('sw-first-run-wizard.defaults.messageSaveError'),
+                });
 
-            this.isLoading = false;
+                return;
+            } finally {
+                this.isLoading = false;
+            }
+
             this.$emit('frw-redirect', 'sw.first.run.wizard.index.mailer.selection');
         },
 

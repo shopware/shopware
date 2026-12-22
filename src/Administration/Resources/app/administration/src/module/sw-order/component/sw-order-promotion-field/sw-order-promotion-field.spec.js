@@ -90,18 +90,21 @@ function storeHasAutomaticPromotions() {
 
 /**
  * Lets the deprecated toggle run without a real changeset generator, which needs an entity instead of the fixture.
+ * Silenced, as the test setup is not an extension whose override of the deprecated computed should report.
  */
 function overrideHasOrderUnsavedChanges(hasOrderUnsavedChanges) {
-    Shopware.Component.override('sw-order-promotion-field', {
-        computed: {
-            hasOrderUnsavedChanges() {
-                return hasOrderUnsavedChanges;
+    Shopware.Feature.silence('V6_8_0_0', () => {
+        Shopware.Component.override('sw-order-promotion-field', {
+            computed: {
+                hasOrderUnsavedChanges() {
+                    return hasOrderUnsavedChanges;
+                },
             },
-        },
+        });
     });
 }
 
-async function createWrapper(privileges = []) {
+async function createWrapper(privileges = [], provide = {}) {
     const notificationMixin = {
         methods: {
             createNotificationError() {},
@@ -177,6 +180,7 @@ async function createWrapper(privileges = []) {
                         return privileges.includes(identifier);
                     },
                 },
+                ...provide,
             },
         },
         mixins: [notificationMixin],
@@ -279,6 +283,24 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
         expect(autoPromotions).toEqual(['05b5decd-072f-437e-84a3-8be5fb5e5fa7', 'auto-applied-promotion']);
         expect(wrapper.emitted('error')).toBeUndefined();
         expect(wrapper.emitted('reload-entity-data')).toBeTruthy();
+    });
+
+    /** @characterization */
+    it('should report rejected automatic promotions as a recalculation error', async () => {
+        createStateMapper();
+
+        const error = new Error('promotions rejected');
+        const onError = jest.fn();
+        const wrapper = await createWrapper(['order.editor'], {
+            orderService: { applyAutomaticPromotions: () => Promise.reject(error) },
+            swOrderDetailOnSaveAndReload: (afterSaveFn) => afterSaveFn(),
+            swOrderDetailOnError: onError,
+        });
+
+        await wrapper.find('.sw-order-promotion-field__apply_auto_promotions__button').trigger('click');
+        await flushPromises();
+
+        expect(onError).toHaveBeenCalledWith(error, true);
     });
 
     it('should save versioned order before removing promotion code', async () => {
@@ -400,7 +422,7 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
 
     describe('core use of the deprecated automatic promotion members', () => {
         // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.
-        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members without reporting them', async () => {
+        it.deprecated('v6.8.0.0')('applies overrides of the deprecated members, reporting only the overrides', async () => {
             const toggleOverride = jest.fn(() => Promise.resolve());
             const emitLoadingChangeOverride = jest.fn();
             Shopware.Component.override('sw-order-promotion-field', {
@@ -432,7 +454,10 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
             await wrapper.vm.onSubmitCode('Redeem675');
             expect(emitLoadingChangeOverride).toHaveBeenCalledWith(true);
 
-            expect(deprecations).not.toHaveTriggered('sw-order-promotion-field.');
+            ['computed "automaticPromotions"', 'method "toggleAutomaticPromotions"', 'method "emitLoadingChange"'].forEach(
+                (member) => expect(deprecations).toHaveTriggered(`overrides the deprecated ${member}`),
+            );
+            expect(deprecations).not.toHaveTriggered(/^sw-order-promotion-field\./);
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the automatic promotion members.

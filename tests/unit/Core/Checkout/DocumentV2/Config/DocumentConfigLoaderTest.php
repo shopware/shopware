@@ -860,15 +860,13 @@ class DocumentConfigLoaderTest extends TestCase
      */
     private function createMediaRepository(): StaticEntityRepository
     {
-        $mediaRepository = new StaticEntityRepository(
+        return new StaticEntityRepository(
             [new MediaCollection([
                 $this->createMedia(self::COMPANY_INFO_LOGO_ID),
                 $this->createMedia(self::LEGACY_LOGO_ID),
             ])],
             new MediaDefinition(),
         );
-
-        return $mediaRepository;
     }
 
     private function createMedia(string $id): MediaEntity

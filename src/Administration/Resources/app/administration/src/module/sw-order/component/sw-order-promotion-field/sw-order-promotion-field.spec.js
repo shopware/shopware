@@ -475,28 +475,6 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
             // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
             expect(wrapper.vm.disabledAutoPromotions).toBe(true);
         });
-
-        // @deprecated tag:v6.8.0 - Test will be removed together with `toggleAutomaticPromotions`.
-        it.deprecated('v6.8.0.0')('silences only the guard of the toggle, not its body', async () => {
-            overrideHasOrderUnsavedChanges(false);
-            createStateMapper();
-
-            const wrapper = await createWrapper();
-            // An extension's deprecated call from inside the toggle still reports.
-            // eslint-disable-next-line sw-test-rules/no-vm-access -- the injection has no rendered counterpart
-            wrapper.vm.swOrderDetailOnSaveAndReload = () => {
-                // eslint-disable-next-line sw-test-rules/no-vm-access -- extensions reach the deprecated member on the instance
-                wrapper.vm.handleUnsavedOrderChangesResponse();
-            };
-
-            // eslint-disable-next-line sw-test-rules/no-vm-access -- the data field is not rendered
-            wrapper.vm.disabledAutoPromotions = true;
-            await flushPromises();
-
-            expect(deprecations).toHaveTriggered(
-                'sw-order-promotion-field.handleUnsavedOrderChangesResponse() is deprecated.',
-            );
-        });
     });
 
     it.activeFeatureFlags(['v6.8.0.0'])('changes automatic promotions only through the apply button', async () => {

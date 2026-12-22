@@ -273,6 +273,13 @@ export default {
                     this.currentAddress = null;
 
                     this.onAddressChange(address.id);
+                })
+                .catch(() => {
+                    this.createNotificationError({
+                        message: this.$t('sw-order.detail.messageSaveError'),
+                    });
+
+                    return Store.get('swOrderDetail').loadCustomer(customerId, true);
                 });
         },
 

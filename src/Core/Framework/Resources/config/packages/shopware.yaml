@@ -5,6 +5,7 @@ parameters:
     APP_URL: "%env(string:APP_URL)%"
     env(REDIS_PREFIX): ''
     env(SHOPWARE_DISABLE_UPDATE_CHECK): ''
+    env(SHOPWARE_DAL_INDEXING_BATCH_SIZE): '500'
 
 shopware:
     http_cache:
@@ -136,6 +137,10 @@ shopware:
             - 'klar_source'
             - 'klar_cpid'
             - 'klar_adid'
+            # Reverse proxies must keep these on landing-page requests when the legacy cache bypass is active.
+            # With CACHE_REWORK or starting with 6.8, keep them on cart widget requests to track visits to cached pages.
+            - 'affiliateCode' # Shopware
+            - 'campaignCode' # Shopware
 
         # Cache policies (feature flag CACHE_REWORK)
         policies:
@@ -527,6 +532,7 @@ shopware:
 
     dal:
         batch_size: 125
+        indexing_batch_size: '%env(int:SHOPWARE_DAL_INDEXING_BATCH_SIZE)%'
         max_rule_prices: 100
         versioning:
             expire_days: 30

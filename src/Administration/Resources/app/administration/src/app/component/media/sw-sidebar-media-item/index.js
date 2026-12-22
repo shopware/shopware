@@ -119,11 +119,17 @@ export default {
         },
 
         async getSubFolders() {
+            const folderId = this.mediaFolderId;
             const criteria = new Criteria(1, 50);
-            criteria.addFilter(Criteria.equals('parentId', this.mediaFolderId));
+            criteria.addFilter(Criteria.equals('parentId', folderId));
 
             const folder = await this.mediaFolderRepository.search(criteria, Context.api);
-            this.subFolders = folder;
+
+            // Ignore the response of a folder that is no longer open.
+            if (folderId === this.mediaFolderId) {
+                this.subFolders = folder;
+            }
+
             return folder;
         },
 
@@ -148,10 +154,15 @@ export default {
         },
 
         async extendList() {
+            const { mediaFolderId, term } = this;
             const criteria = this.getListingCriteria();
 
             const searchResult = await this.mediaRepository.search(criteria, Context.api);
-            this.mediaItems = this.mediaItems.concat(searchResult);
+
+            // Ignore the page of a list that is no longer shown.
+            if (mediaFolderId === this.mediaFolderId && term === this.term) {
+                this.mediaItems = this.mediaItems.concat(searchResult);
+            }
 
             return this.mediaItems;
         },
@@ -163,10 +174,18 @@ export default {
 
             this.isLoading = true;
 
+            const { mediaFolderId, term } = this;
             const criteria = this.getListingCriteria();
 
-            this.mediaItems = await this.mediaRepository.search(criteria, Context.api);
-            this.total = this.mediaItems.total;
+            const searchResult = await this.mediaRepository.search(criteria, Context.api);
+
+            // Outdated response: the request for the current folder or term is still loading.
+            if (mediaFolderId !== this.mediaFolderId || term !== this.term) {
+                return this.mediaItems;
+            }
+
+            this.mediaItems = searchResult;
+            this.total = searchResult.total;
             this.isLoading = false;
 
             return this.mediaItems;

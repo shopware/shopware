@@ -1071,9 +1071,7 @@ export default {
 
                         // @deprecated tag:v6.8.0 - Remove the call; display and purchase prices inherit independently.
                         if (!this.feature.isActive('V6_8_0_0')) {
-                            Shopware.Feature.silence('V6_8_0_0', () => {
-                                this.syncVariantPriceInheritance();
-                            });
+                            Shopware.Feature.silence('V6_8_0_0', () => this.syncVariantPriceInheritance());
                         }
                     } else {
                         Shopware.Store.get('swProductDetail').parentProduct = {};

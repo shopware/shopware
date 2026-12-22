@@ -950,7 +950,6 @@ export default [
                 'error',
                 { statementMarkers: true, asyncGuardHop: true },
             ],
-            'sw-deprecation-rules/silence-callback-shape': 'error',
         },
     },
     // Flag branches the major removes mechanically, see

@@ -7,9 +7,11 @@ use Mcp\Capability\RegistryInterface;
 use Mcp\Schema\JsonRpc\Request;
 use Mcp\Schema\Request\CallToolRequest;
 use Mcp\Schema\Tool;
+use Mcp\Schema\ToolAnnotations;
 use Mcp\Server\RequestContext;
 use Mcp\Server\Session\SessionInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -59,6 +61,32 @@ class AppMcpToolLoaderTest extends TestCase
                 annotations: null,
             ),
         ], $this->registeredTools($this->loader));
+    }
+
+    #[DataProvider('annotationCases')]
+    public function testTheManifestFlagsBecomeToolAnnotations(?bool $readOnly, ?bool $destructive, ?ToolAnnotations $expected): void
+    {
+        $this->storage->method('forActiveApps')->willReturn([$this->feature($this->toolConfig(readOnly: $readOnly, destructive: $destructive))]);
+
+        static::assertEquals($expected, $this->registeredTools($this->loader)[0]->annotations);
+    }
+
+    /**
+     * @return iterable<string, array{bool|null, bool|null, ToolAnnotations|null}>
+     */
+    public static function annotationCases(): iterable
+    {
+        yield 'no flags send no annotations' => [null, null, null];
+        yield 'read-only only' => [true, null, new ToolAnnotations(readOnlyHint: true)];
+        yield 'destructive only leaves readOnlyHint unset' => [null, true, new ToolAnnotations(destructiveHint: true)];
+        yield 'additive write' => [false, false, new ToolAnnotations(readOnlyHint: false, destructiveHint: false)];
+    }
+
+    public function testAnOmittedFlagIsNotSerialised(): void
+    {
+        $this->storage->method('forActiveApps')->willReturn([$this->feature($this->toolConfig(readOnly: true))]);
+
+        static::assertSame(['readOnlyHint' => true], $this->registeredTools($this->loader)[0]->annotations?->jsonSerialize());
     }
 
     public function testTheInputSchemaBecomesAJsonSchema(): void
@@ -220,8 +248,10 @@ class AppMcpToolLoaderTest extends TestCase
         ?array $inputSchema = null,
         array $label = ['en-GB' => 'Sync Orders'],
         array $description = ['en-GB' => 'Imports new orders from the ERP'],
+        ?bool $readOnly = null,
+        ?bool $destructive = null,
     ): McpToolConfig {
-        return new McpToolConfig($name, $url, [], $inputSchema, new TranslatedString($label), new TranslatedString($description));
+        return new McpToolConfig($name, $url, [], $inputSchema, new TranslatedString($label), new TranslatedString($description), $readOnly, $destructive);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\McpToolsetSessionStorage;
@@ -38,6 +39,11 @@ class McpToolAnnotationsTest extends TestCase
     #[DataProvider('adminTools')]
     public function testAdminToolsListReturnsTheAnnotations(string $protocolVersion, string $toolName, array $expected): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $browser = $this->getBrowser();
         $sessionId = $this->initialize($browser, '/api/_mcp', $protocolVersion);
 
@@ -66,7 +72,9 @@ class McpToolAnnotationsTest extends TestCase
             'shopware-entity-upsert' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
             'shopware-media-upload' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => true],
             'shopware-entity-delete' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
+            'shopware-entity-sync' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
             'shopware-order-state' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
+            'shopware-state-transition' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
             'shopware-system-config-write' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
             'shopware-theme-config' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
         ];

@@ -26,6 +26,7 @@ data
   cleanUpIndividualCodes: any
   isLoading: any
   isSaveSuccessful: any
+  isSaving: any  [private]
   promotion: any
   saveCallbacks: any
   showCodeTypeChangeModal: any
@@ -33,6 +34,7 @@ data
 computed
   identifier: any
   isCreateMode: any
+  listingRoute: any  [private]
   promotionCriteria: any
   promotionDetailTabs: any
   promotionGroupRepository: any
@@ -43,6 +45,7 @@ computed
 methods
   cleanUpCodes(cleanUpIndividual: any, cleanUpFixed: any): any
   createdComponent(): any
+  hasUnsavedChanges(): any  [private]
   loadEntityData(): Promise<any>
   onCancel(): any
   onChangeLanguage(): any
@@ -51,6 +54,7 @@ methods
   onConfirmSave(): any
   onDeleteIndividualCodesFinish(): any
   onGenerateIndividualCodesFinish(): any
+  onPromotionNotFound(): any  [private]
   onSave(): any
   saveFinish(): any
   savePromotion(): Promise<any>

@@ -9,7 +9,7 @@ import Criteria from 'src/core/data/criteria.data';
 let repositoryFactoryMock;
 let repositoryFactoryCreateMock;
 
-async function createWrapper(propsOverride = {}, repositoryFactoryOverride = {}) {
+async function createWrapper(propsOverride = {}, repositoryFactoryOverride = {}, stubsOverride = {}) {
     const productMediaRepositoryMock = {
         create: jest.fn(() => {
             return {
@@ -152,6 +152,7 @@ async function createWrapper(propsOverride = {}, repositoryFactoryOverride = {})
                 'sw-context-menu-divider': true,
                 'sw-media-modal-v2': true,
                 'sw-provide': { template: '<slot/>', inheritAttrs: false },
+                ...stubsOverride,
             },
         },
     });
@@ -248,11 +249,77 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         });
     });
 
+    it('should apply a checked filter option right away and show the number of applied filters', async () => {
+        Shopware.Store.get('swProductDetail').product.configuratorSettings = [
+            {
+                isDeleted: false,
+                position: 1,
+                option: { id: 'option-red', groupId: 'group-color', name: 'Red', translated: { name: 'Red' } },
+            },
+        ];
+
+        const wrapper = await createWrapper(
+            {
+                selectedGroups: [{ id: 'group-color', name: 'Color', translated: { name: 'Color' }, position: 1 }],
+            },
+            {},
+            {
+                'sw-tree-item': await wrapTestComponent('sw-tree-item', { sync: true }),
+                'sw-vnode-renderer': await wrapTestComponent('sw-vnode-renderer', { sync: true }),
+            },
+        );
+        const filterButton = wrapper.find('.sw-product-variants-overview__filter-button');
+        const findBadge = () => filterButton.find('.sw-product-variants-overview__filter-badge');
+        const findMenuButton = (text) =>
+            wrapper
+                .findAll('.sw-product-variants-overview__filter-buttons .mt-button')
+                .find((button) => button.text() === text);
+
+        expect(findBadge().exists()).toBe(false);
+
+        await filterButton.trigger('click');
+        await wrapper.find('[data-item-id="group-color"] .sw-tree-item__toggle').trigger('click');
+        await wrapper.find('[data-item-id="option-red"] .sw-tree-item__selection input').setValue(true);
+        await flushPromises();
+        expect(findBadge().text()).toBe('1');
+
+        await findMenuButton('sw-product.variations.overview.filterReset').trigger('click');
+        await flushPromises();
+        expect(findBadge().exists()).toBe(false);
+    });
+
+    it('should close the filter menu on a click outside of it', async () => {
+        const wrapper = await createWrapper();
+        const menu = wrapper.find('.sw-product-variants-overview__filter-list-button .sw-context-menu');
+
+        await wrapper.find('.sw-product-variants-overview__filter-button').trigger('click');
+        expect(menu.attributes('style')).toBeFalsy();
+
+        document.body.click();
+        await flushPromises();
+
+        expect(menu.attributes('style')).toBe('display: none;');
+    });
+
     it('should have an disabled generate variants button', async () => {
         const wrapper = await createWrapper();
         const generateVariantsButton = wrapper.find('.sw-product-variants__generate-action');
         expect(generateVariantsButton.exists()).toBeTruthy();
-        expect(generateVariantsButton.attributes('disabled')).toBeDefined();
+        // Inside mt-tooltip, mt-button uses aria-disabled instead of the native attribute so hovering still works
+        expect(generateVariantsButton.attributes('aria-disabled')).toBe('true');
+        expect(generateVariantsButton.attributes('aria-describedby')).toMatch(/^mt-tooltip--/);
+
+        await generateVariantsButton.trigger('click');
+        expect(wrapper.emitted('generator-open')).toBeUndefined();
+    });
+
+    it('should open the variant generator when clicking the enabled generate variants button', async () => {
+        global.activeAclRoles = ['product.creator'];
+
+        const wrapper = await createWrapper();
+        await wrapper.find('.sw-product-variants__generate-action').trigger('click');
+
+        expect(wrapper.emitted('generator-open')).toHaveLength(1);
     });
 
     it('should have an enabled generate variants button', async () => {
@@ -262,6 +329,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         const generateVariantsButton = wrapper.find('.sw-product-variants__generate-action');
         expect(generateVariantsButton.exists()).toBeTruthy();
         expect(generateVariantsButton.attributes('disabled')).toBeUndefined();
+        expect(generateVariantsButton.attributes('aria-describedby')).toBeUndefined();
     });
 
     it('should enable selection deleting of list variants', async () => {
@@ -343,7 +411,6 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
     it('should add the downloads column when the product type is equal "digital"', async () => {
         const wrapper = await createWrapper(
             {
-                productStates: ['is-download'],
                 productType: 'digital',
             },
             {
@@ -389,7 +456,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         };
 
         const wrapper = await createWrapper(
-            { productStates: ['is-download'], productType: 'digital' },
+            { productType: 'digital' },
             {
                 create: () => ({
                     search: () => Promise.resolve([item]),
@@ -434,7 +501,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         };
 
         const wrapper = await createWrapper(
-            { productStates: ['is-download'], productType: 'digital' },
+            { productType: 'digital' },
             {
                 create: () => ({
                     search: () => Promise.resolve([item]),
@@ -505,6 +572,52 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         wrapper.vm.onInheritanceRestore(variant, currency);
 
         expect(variant.price).toBeNull();
+    });
+
+    /**
+     * Restoring the inheritance of a currency price left a hole in the price array.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23827
+     */
+    it('should remove only the restored currency price without leaving a hole', async () => {
+        global.activeAclRoles = ['product.editor'];
+
+        const variant = {
+            id: 1,
+            productNumber: '1',
+            options: [],
+            price: [
+                { currencyId: 'eurCurrencyId', gross: '10', net: '10' },
+                { currencyId: 'chfCurrencyId', gross: '123', net: '123' },
+                { currencyId: 'gbpCurrencyId', gross: '20', net: '20' },
+            ],
+        };
+
+        const currency = { id: 'eurCurrencyId', isoCode: 'EUR', isSystemDefault: true, translated: { name: 'Euro' } };
+        const store = Shopware.Store.get('swProductDetail');
+        const chfCurrency = {
+            id: 'chfCurrencyId',
+            isoCode: 'CHF',
+            isSystemDefault: true,
+            translated: { name: 'Swiss franc' },
+        };
+        store.currencies = [currency, chfCurrency];
+        store.defaultCurrency = currency;
+        store.variants = [variant];
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        const chfCell = wrapper.find('.sw-data-grid__body .sw-data-grid__cell--price-chfCurrencyId-net');
+        await chfCell.trigger('dblclick');
+
+        const inheritanceSwitch = chfCell.findComponent('.sw-product-detail-context-prices__inherited-icon');
+        await inheritanceSwitch.vm.$emit('inheritance-restore');
+
+        expect(variant.price).toEqual([
+            { currencyId: 'eurCurrencyId', gross: '10', net: '10' },
+            { currencyId: 'gbpCurrencyId', gross: '20', net: '20' },
+        ]);
     });
 
     it('buildSearchQuery modifies criteria correctly', async () => {

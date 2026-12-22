@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Checkout\Promotion\Cart;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -151,15 +152,13 @@ class PromotionRedemptionLockerTest extends TestCase
         $connection = $this->createMock(PrimaryReadReplicaConnection::class);
         $connection->expects($this->once())->method('ensureConnectedToPrimary');
 
-        $kernelConnection = new \ReflectionProperty(Kernel::class, 'connection');
-        $previousConnection = $kernelConnection->getValue();
-        $kernelConnection->setValue(null, $connection);
+        $previousConnection = ConnectionSwappingKernel::swapConnection($connection);
 
         try {
             (new PromotionRedemptionLocker($lockFactory))
                 ->acquireLocks(new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag()));
         } finally {
-            $kernelConnection->setValue(null, $previousConnection);
+            ConnectionSwappingKernel::swapConnection($previousConnection);
         }
     }
 
@@ -339,5 +338,19 @@ class PromotionRedemptionLockerTest extends TestCase
         $locker = new PromotionRedemptionLocker(static::createStub(LockFactory::class));
         $key = $locker->getLockKey('promotion-id');
         static::assertSame('promotion-promotion-id', $key);
+    }
+}
+
+/**
+ * @internal
+ */
+class ConnectionSwappingKernel extends Kernel
+{
+    public static function swapConnection(?Connection $connection): ?Connection
+    {
+        $previousConnection = self::$connection;
+        self::$connection = $connection;
+
+        return $previousConnection;
     }
 }

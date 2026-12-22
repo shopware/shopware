@@ -225,6 +225,17 @@ describe('src/core/feature', () => {
             expect(warn.mock.calls).toEqual([['[Deprecation]', 'afterAwaitMethod() is deprecated.']]);
         });
 
+        it('passes on the rejection of an async callback, with the silencing already over', async () => {
+            const loading = Feature.silence('V7_0_0_0', async () => {
+                await Promise.resolve();
+
+                throw new Error('legacy path failed');
+            });
+
+            expect(Feature.isSilenced('V7_0_0_0')).toBe(false);
+            await expect(loading).rejects.toThrow('legacy path failed');
+        });
+
         it('silences nothing and logs an error for an unknown flag', () => {
             const error = jest.spyOn(console, 'error').mockImplementation(() => {});
             const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});

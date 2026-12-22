@@ -20,10 +20,11 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
     use SalesChannelApiTestBehaviour;
+    use StoreApiMcpTestBehaviour;
 
     public function testStoreApiMcpAdvertisesReducedMetaToolSet(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $sessionId = $this->initialize($browser);
 
         $tools = $this->listTools($browser, $sessionId);
@@ -41,7 +42,7 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
 
     public function testStoreApiMcpToolSearchCarriesEnableUsageHint(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $sessionId = $this->initialize($browser);
 
         $result = $this->callTool($browser, $sessionId, 'shopware-tool-search', ['query' => 'context']);
@@ -54,7 +55,7 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
 
     public function testStoreApiMcpToolsetEnableRevealsHiddenToolsAndSignalsListChanged(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $sessionId = $this->initialize($browser);
 
         // The store-api toolset is listed and not yet enabled.
@@ -87,7 +88,7 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
 
     public function testStoreApiInitializeResponseInstructionsGuideToolDiscovery(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $browser->request('POST', '/store-api/_mcp', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
             'jsonrpc' => '2.0',
             'method' => 'initialize',
@@ -117,7 +118,7 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
 
     public function testStoreApiInitializeDeclaresToolsListChanged(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $browser->request('POST', '/store-api/_mcp', [], [], ['CONTENT_TYPE' => 'application/json'], json_encode([
             'jsonrpc' => '2.0',
             'method' => 'initialize',
@@ -138,7 +139,7 @@ class StoreApiMcpCapabilityDiscoveryTest extends TestCase
 
     public function testStoreApiToolResultsGoThroughTheResultRenderer(): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $sessionId = $this->initialize($browser);
 
         $result = $this->callTool($browser, $sessionId, 'shopware-toolsets-list', []);

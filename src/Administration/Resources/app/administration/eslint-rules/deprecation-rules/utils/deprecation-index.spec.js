@@ -270,28 +270,23 @@ describe('deprecation-index', () => {
             expect.arrayContaining([
                 {
                     message: 'sw-base.onSave() is deprecated.',
-                    kind: 'guard',
                     file: 'src/app/sw-base/index.js',
                 },
                 {
                     message: 'The old usage of "sw-old" is deprecated.',
-                    kind: 'oldUsage',
                     file: 'src/app/sw-old/index.ts',
                 },
                 {
                     message: 'legacy() is deprecated.',
-                    kind: 'guard',
                     file: 'src/core/helper/legacy.helper.ts',
                 },
                 {
                     message: 'The component "sw-child" is deprecated and will be removed in Shopware v6.8.0.0.',
-                    kind: 'component',
                     file: 'src/app/sw-base/index.js',
                 },
                 {
                     message:
                         'The prop "legacy" of the component "sw-child" is deprecated and will be removed in Shopware 6.8.',
-                    kind: 'prop',
                     file: 'src/app/sw-base/index.js',
                 },
             ]),

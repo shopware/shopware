@@ -157,8 +157,11 @@ describe('src/app/component/rule/condition-type/*.js', () => {
     });
 
     beforeEach(() => {
+        // eslint-disable-next-line sw-deprecation-rules/restrict-allow-deprecation -- mounts every condition type, including the deprecated ones
         allowDeprecation('The component "sw-condition-line-item-in-category" is deprecated');
+        // eslint-disable-next-line sw-deprecation-rules/restrict-allow-deprecation -- mounts every condition type, including the deprecated ones
         allowDeprecation('The component "sw-condition-line-item-purchase-price" is deprecated');
+        // eslint-disable-next-line sw-deprecation-rules/restrict-allow-deprecation -- mounts every condition type, including the deprecated ones
         allowDeprecation('The component "sw-condition-time-range" is deprecated');
         Shopware.Store.get('ruleConditionsConfig').config = ruleConditionsConfig;
     });

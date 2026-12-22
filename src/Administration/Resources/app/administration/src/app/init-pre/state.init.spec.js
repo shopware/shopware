@@ -2,13 +2,9 @@
  * @sw-package framework
  */
 import initState from 'src/app/init-pre/state.init';
-import { allowDeprecation } from 'test/_helper_/deprecations';
+import { deprecations } from 'test/_helper_/deprecations';
 
 describe('src/app/init-pre/state.init.ts', () => {
-    beforeEach(() => {
-        allowDeprecation('Shopware.State is deprecated');
-    });
-
     initState();
 
     it('should contain all state methods', () => {
@@ -23,6 +19,7 @@ describe('src/app/init-pre/state.init.ts', () => {
         expect(Shopware.State.subscribeAction).toBeDefined();
         expect(Shopware.State.registerModule).toBeDefined();
         expect(Shopware.State.unregisterModule).toBeDefined();
+        expect(deprecations).toHaveTriggered('Shopware.State is deprecated');
     });
 
     it('should initialized all state modules', () => {

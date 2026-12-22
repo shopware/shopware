@@ -134,6 +134,53 @@ beforeAll(() => {
     }
 ```
 
+## Deprecations
+
+In core's own Jest run, a test fails when it runs into a deprecation that it neither asserts nor allows, unless the [deprecation baseline](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md#deprecation-baseline) lists it.
+A test that means to reach a deprecation asserts it with `toHaveTriggered()`:
+
+```js
+import { deprecations } from 'test/_helper_/deprecations';
+
+// @deprecated tag:v6.8.0 - The test will be removed with the old usage of sw-loader.
+it.deprecated('v6.8.0.0')('renders the legacy loader', async () => {
+    await createWrapper();
+
+    expect(deprecations).toHaveTriggered('The old usage of "sw-loader" is deprecated');
+});
+```
+
+`allowDeprecation()` in a `beforeEach` lets every test of its `describe` run into a deprecation.
+It belongs in the spec of the deprecated code itself:
+
+```js
+import { allowDeprecation } from 'test/_helper_/deprecations';
+
+beforeEach(() => {
+    allowDeprecation('The component "sw-empty-state" is deprecated');
+});
+```
+
+`sw-deprecation-rules/restrict-allow-deprecation` checks that
+
+- the argument is a string or RegExp literal, or a `const` of one in the same file;
+- it matches a message that a guard or a `deprecated` option in `src/` reports;
+- every message it matches is reported from the directory of the spec, or for a split spec in `<name>.spec/`, from the directory that holds that folder.
+
+Lint reads each message from the source.
+A guard's message keeps a placeholder for each value of its template literal.
+A `deprecated` option gives the first line the runtime reports, like `The component "sw-empty-state" is deprecated and will be removed in Shopware v6.9.0.0.`, without the comment and the `Used in:` path below it.
+A string matches when the message contains it, like that whole first line, but not across a placeholder.
+A RegExp is tested on the message with the literal text `${…}` for each placeholder.
+
+A spec that runs into a deprecation of other code asserts it with `toHaveTriggered()`, or that code guards its use, see [Using deprecated APIs](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md#using-deprecated-apis).
+Where neither fits, like in a spec that mounts every condition type, a disable comment says why:
+
+```js
+// eslint-disable-next-line sw-deprecation-rules/restrict-allow-deprecation -- mounts every condition type, including the deprecated ones
+allowDeprecation('The component "sw-condition-time-range" is deprecated');
+```
+
 ## Coding Guidelines
 
 See [Administration testing](../../../../../../../coding-guidelines/administration/testing.md).

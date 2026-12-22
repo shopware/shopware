@@ -991,6 +991,19 @@ export default [
             'sw-deprecation-rules/no-unguarded-deprecated-use': 'error',
         },
     },
+    // allowDeprecation() only allows deprecations of the code its spec tests, see
+    // technical-docs/07-testing/01-overview.md
+    {
+        files: [
+            'src/**/*.spec.js',
+            'src/**/*.spec.ts',
+            'src/**/*.spec/**/*.js',
+            'src/**/*.spec/**/*.ts',
+        ],
+        rules: {
+            'sw-deprecation-rules/restrict-allow-deprecation': 'error',
+        },
+    },
 
     // Source files only, tests may cast mocks and swallow errors
     {

@@ -42,60 +42,31 @@ public function get(string $id, Context $context, ?Criteria $criteria = null): ?
 
 `SalesChannelRepository` takes a `SalesChannelContext` instead of a `Context`.
 
-Each method clones the criteria, so the caller's object does not change.
-Filters and associations always apply.
+Each method works on a clone of the criteria, so the caller's object does not change:
 
-`exists()`, `firstId()` and `first()`:
+```
+one = clone(criteria) with limit 1, offset null, total count mode NONE
 
-* set the limit to 1 and the total count mode to `TOTAL_COUNT_MODE_NONE`,
-* keep sortings and the offset,
-* call the existing `searchIds()` (`exists()`, `firstId()`) or `search()` (`first()`).
+exists(criteria)  = searchIds(one).getIds() !== []
+firstId(criteria) = searchIds(one).firstId()
+first(criteria)   = search(one).getEntities().first()
 
-`get()`:
+get(id, criteria) = search(clone(criteria) ?? new Criteria()
+                        with ids [id], limit null, offset null, total count mode NONE
+                    ).getEntities().get(id)
+```
 
-* replaces the ids of the criteria with `[$id]`, or creates a new criteria with that id,
-* removes the limit and the offset, and sets the total count mode to `TOTAL_COUNT_MODE_NONE`,
-* calls `search()`.
+Filters, associations and sortings of the caller's criteria stay.
+The helpers drop the offset, so `first()` returns the first match and `exists()` checks for any match.
+A caller that needs a later record uses `search()` with an offset.
+`get()` drops the limit and the offset because either one sends `search()` through the entity searcher and adds an id query.
+Without them, `search()` reads the entity directly when the criteria has no term, sortings, queries, group fields or filters on to-many associations.
 
-`search()` reads the entity directly when the criteria has no term, sortings, queries, group fields or filters on to-many associations.
-Otherwise an id search still runs first.
-A limit or an offset would also send `get()` through the entity searcher and add an id query.
-The argument order matches `get()` in the Administration.
+The argument order of `get()` matches `get()` in the Administration.
 It is the most common of these reads, with about 140 call sites in core.
 
-`firstId()`, `first()` and `get()` do not support entities with a combined primary key, such as mapping definitions.
-`exists()` supports them.
-
-```php
-public function exists(Criteria $criteria, Context $context): bool
-{
-    $criteria = (clone $criteria)
-        ->setLimit(1)
-        ->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
-
-    return $this->searchIds($criteria, $context)->getIds() !== [];
-}
-
-public function firstId(Criteria $criteria, Context $context): ?string
-{
-    $criteria = (clone $criteria)
-        ->setLimit(1)
-        ->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
-
-    return $this->searchIds($criteria, $context)->firstId();
-}
-
-public function get(string $id, Context $context, ?Criteria $criteria = null): ?Entity
-{
-    $criteria = ($criteria === null ? new Criteria() : clone $criteria)
-        ->setIds([$id])
-        ->setLimit(null)
-        ->setOffset(null)
-        ->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
-
-    return $this->search($criteria, $context)->getEntities()->get($id);
-}
-```
+`firstId()` returns and `get()` takes a single string id, so they do not support entities with a combined primary key, such as mapping definitions.
+`exists()` and `first()` support them.
 
 ### Administration: `exists()`, `firstId()` and `first()` on `Repository`
 
@@ -109,10 +80,8 @@ firstId(criteria: Criteria, contextOrOptions?: apiContext | RepositoryCacheOptio
 first(criteria: Criteria, contextOrOptions?: apiContext | RepositoryCacheOptions, cacheOptions?: RepositoryCacheOptions): Promise<Entity<EntityName> | null>;
 ```
 
-Each copies the criteria with `Criteria.fromCriteria()` and sets the limit to 1 and the total count mode to 0.
-The Administration `Criteria` is page-based, and the server computes the offset as `limit * (page - 1)`.
-So the helpers also set the page to `limit * (page - 1) + 1`, or to 1 without a limit.
-The copy then starts at the same offset as the caller's criteria, as in PHP.
+Each copies the criteria with `Criteria.fromCriteria()` and sets the page to 1, the limit to 1 and the total count mode to 0.
+As in PHP, the copy starts at the first match, even when the caller's criteria is on a later page of a listing.
 `exists()` and `firstId()` call `searchIds()`, and `first()` calls `search()`.
 
 `get()` copies its criteria with `Criteria.fromCriteria()` before it sets the ids.

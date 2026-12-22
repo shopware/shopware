@@ -1,9 +1,7 @@
 import MemoryStorage from 'src/helper/storage/memory-storage.helper';
 import CookieStorageHelper from 'src/helper/storage/cookie-storage.helper';
 
-/**
- * Name of the cookie that marks a test session, see `CheckoutTestMode::MARKER_COOKIE` in the core.
- */
+/** Same cookie as `CheckoutTestMode::MARKER_COOKIE` in the core. */
 const TEST_SESSION_MARKER_COOKIE = 'sw-test-session';
 
 /**
@@ -55,8 +53,7 @@ export default class AppClientService {
     }
 
     /**
-     * The token of a test session carries the `testMode` claim, so starting or ending a test session uses another key
-     * and fetches a token that matches.
+     * A test session's token carries the `testMode` claim, so it is cached under its own key.
      */
     // @ts-ignore
     private getStorageKey() {
@@ -70,7 +67,7 @@ export default class AppClientService {
         if (!this.storage.getItem(key)) {
             const data = await this.fetchHeaders();
 
-            // the token response sets or expires the marker cookie for the session the token was issued for
+            // the response also syncs the marker cookie, so the key may have changed
             this.storage.setItem(this.getStorageKey(), JSON.stringify(data));
 
             return data.headers;

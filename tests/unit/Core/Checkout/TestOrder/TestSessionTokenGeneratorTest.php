@@ -51,9 +51,6 @@ class TestSessionTokenGeneratorTest extends TestCase
         $this->generator($issuedAt->modify('+16 minutes'), 'PT15M')->verify($created['token'], self::SALES_CHANNEL_ID);
     }
 
-    /**
-     * The time constraint of the shop's JWT configuration skips the times a token lacks, so the expiry has to be required separately.
-     */
     public function testATokenWithoutExpiryIsRejected(): void
     {
         $now = new \DateTimeImmutable();
@@ -147,9 +144,6 @@ class TestSessionTokenGeneratorTest extends TestCase
         $generator->verify($token . 'x', self::SALES_CHANNEL_ID);
     }
 
-    /**
-     * Every storefront and Store API request builds the generator, so a wrong lifetime fails only the issuing of tokens.
-     */
     public function testAWrongLifetimeStillVerifiesTokens(): void
     {
         $now = new \DateTimeImmutable();

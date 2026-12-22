@@ -79,10 +79,7 @@ export default Component.wrapComponentConfig({
             return this.selectedTechnicalName;
         },
 
-        /**
-         * Test orders get their document numbers from the order number on the server,
-         * so the modal neither previews nor reserves a number from the number range.
-         */
+        /** The server derives the document numbers of test orders from the order number. */
         isTestOrder(): boolean {
             return !!this.order.isTest;
         },

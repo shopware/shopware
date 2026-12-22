@@ -14,10 +14,8 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Keeps the marker cookie in line with the session mark of a test session: it sets the cookie for a marked session
- * and expires it for an unmarked one, on storefront responses that no shared cache stores.
- * A cached page is the same for every visitor and must never carry the cookie,
- * so on cached pages the bar can lag behind the session until the next uncached response, a checkout page at the latest.
+ * Syncs the marker cookie with the session mark on every storefront response that no shared cache may store.
+ * Cached pages are shared by all visitors and never carry it, so their bar can lag until the next uncached response.
  *
  * @internal
  */
@@ -25,8 +23,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
 {
     /**
-     * Carries whether the session is marked for the request's sales channel from {@see self::readSessionMark()}
-     * to {@see self::syncMarkerCookie()}.
+     * Whether the session is marked for the request's sales channel, absent while unknown.
      */
     private const ATTRIBUTE_MARKED = 'sw-test-session-marked';
 
@@ -34,9 +31,9 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
     {
         return [
             KernelEvents::RESPONSE => [
-                // before Symfony's session listener (-1000) saves the session: reading it afterwards would start it again
+                // before the session is saved (-1000), since reading it later would start it again
                 ['readSessionMark', -900],
-                // after the cache response subscriber (-1500) decided whether the response may be cached
+                // after the cache headers are set (-1500)
                 ['syncMarkerCookie', -1600],
             ],
         ];
@@ -52,7 +49,7 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
 
         $session = $request->getSession();
 
-        // an unknown mark leaves the cookie as it is, reading a closed session would start it again
+        // reading a closed session would start it again, so the cookie stays as it is
         if (!$session->isStarted()) {
             return;
         }
@@ -76,7 +73,7 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
 
         $response = $event->getResponse();
 
-        // a stored response would hand the cookie to every visitor of the page
+        // a cached response would hand the cookie to every visitor
         if ($this->mayBeStoredBySharedCache($response)) {
             return;
         }
@@ -109,7 +106,7 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * Symfony's HTTP cache stores what {@see Response::isCacheable()} accepts, reverse proxies may also store other public responses.
+     * Reverse proxies may also store public responses that {@see Response::isCacheable()} rejects.
      */
     private function mayBeStoredBySharedCache(Response $response): bool
     {

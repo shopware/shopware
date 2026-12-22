@@ -100,9 +100,6 @@ class TestSessionControllerTest extends TestCase
         $controller->create(self::SALES_CHANNEL_ID, Context::createDefaultContext());
     }
 
-    /**
-     * A headless frontend has no start route; it sends the token in the Store API header.
-     */
     public function testAHeadlessSalesChannelGetsATokenWithoutStartUrls(): void
     {
         $repository = new StaticEntityRepository([new SalesChannelCollection([

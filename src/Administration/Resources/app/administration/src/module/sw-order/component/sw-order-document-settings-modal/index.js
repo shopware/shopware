@@ -68,10 +68,7 @@ export default {
     },
 
     computed: {
-        /**
-         * Test orders get their document numbers from the order number on the server,
-         * so the modal neither previews nor reserves a number from the number range.
-         */
+        /** The server derives the document numbers of test orders from the order number. */
         isTestOrder() {
             return !!this.order?.isTest;
         },

@@ -28,7 +28,7 @@
             }
         }
 
-        // below the sticky test session bar while it shows, see test-session-bar.plugin
+        // below the test session bar while it shows
         .checkout-aside-container {
             position: sticky;
             top: var(--test-session-bar-height, 0);

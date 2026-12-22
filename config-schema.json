@@ -416,6 +416,12 @@
                     "minimum": 1,
                     "title": "Timeout in seconds for app webhook MCP tool calls."
                 },
+                "listen_streams_per_principal": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 3,
+                    "title": "Open subscriptions/listen streams one Admin API client may hold at the same time on the stateless protocol revision. Each stream holds a PHP worker for up to 25 seconds. The count is per host with the default flock LOCK_DSN and across hosts with a shared lock store like Redis."
+                },
                 "tool_result_cache_ttl": {
                     "type": "integer",
                     "minimum": 60,
@@ -431,8 +437,8 @@
                                 "legacy",
                                 "auto"
                             ],
-                            "default": "legacy",
-                            "title": "MCP protocol revisions the Admin API endpoint serves. \"legacy\" serves the handshake revisions up to 2025-11-25. \"auto\" also serves the stateless 2026-07-28 revision, and the client picks."
+                            "default": "auto",
+                            "title": "MCP protocol revisions the Admin API endpoint serves. \"auto\" (default) serves the handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision, and the client picks. \"legacy\" serves only the handshake revisions."
                         },
                         "store_api": {
                             "type": "string",
@@ -440,8 +446,8 @@
                                 "legacy",
                                 "auto"
                             ],
-                            "default": "legacy",
-                            "title": "MCP protocol revisions the Store API endpoint serves. \"legacy\" serves the handshake revisions up to 2025-11-25. \"auto\" also serves the stateless 2026-07-28 revision, and the client picks."
+                            "default": "auto",
+                            "title": "MCP protocol revisions the Store API endpoint serves. \"auto\" (default) serves the handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision, and the client picks. \"legacy\" serves only the handshake revisions."
                         }
                     },
                     "title": "MCP protocol revisions each endpoint serves."

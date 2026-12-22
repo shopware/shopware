@@ -18,10 +18,34 @@ function silencesMajor(instance: ComponentInternalInstance, majorFlag: string): 
 }
 
 /**
+ * Whether `instance` is the wrapper Vue renders around an async component, which the running Administration
+ * puts around every lazily registered component, but a Jest mount does not.
+ */
+function isAsyncWrapper(instance: ComponentInternalInstance): boolean {
+    return '__asyncLoader' in instance.type;
+}
+
+/**
  * The instance whose template created the vnode of `instance`, kept by Vue as the internal `vnode.ctx`.
+ * An async wrapper creates the vnode of the component it loads, so the author is the wrapper's own author.
  */
 function authorOf(instance: ComponentInternalInstance): ComponentInternalInstance | null {
-    return (instance.vnode as { ctx?: ComponentInternalInstance | null }).ctx ?? null;
+    const ctx = (instance.vnode as { ctx?: ComponentInternalInstance | null }).ctx ?? null;
+
+    return ctx && isAsyncWrapper(ctx) ? authorOf(ctx) : ctx;
+}
+
+/**
+ * The parent component of `instance`, skipping the async wrappers in between.
+ */
+function parentOf(instance: ComponentInternalInstance): ComponentInternalInstance | null {
+    let parent = instance.parent;
+
+    while (parent && isAsyncWrapper(parent)) {
+        parent = parent.parent;
+    }
+
+    return parent;
 }
 
 /**
@@ -34,7 +58,7 @@ function authorOf(instance: ComponentInternalInstance): ComponentInternalInstanc
  */
 function isSilencedByScope(majorFlag: string): boolean {
     for (let current = getCurrentInstance(); current; current = authorOf(current)) {
-        const parent = current.parent;
+        const parent = parentOf(current);
 
         if (parent && silencesMajor(parent, majorFlag) && authorOf(parent) === authorOf(current)) {
             return true;

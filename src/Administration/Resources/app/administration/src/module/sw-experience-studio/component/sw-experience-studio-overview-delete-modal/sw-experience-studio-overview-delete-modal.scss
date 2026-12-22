@@ -1,0 +1,19 @@
+// The modal renders in a portal outside of this element, so the rules are not nested under one block.
+.sw-experience-studio-overview-delete-modal__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--scale-size-12);
+}
+
+// The content spaces its parts itself. Meteor sets the banner margin with a scoped selector, a single class does not
+// override it.
+.sw-experience-studio-overview-delete-modal__content .mt-banner.sw-experience-studio-overview-delete-modal__banner {
+    margin-bottom: 0;
+}
+
+.sw-experience-studio-overview-delete-modal__footer {
+    display: flex;
+    flex: 1;
+    justify-content: flex-end;
+    gap: var(--scale-size-8);
+}

@@ -1,0 +1,31 @@
+.sw-experience-studio-overview-nav {
+    // Meteor has no size token for the width of the panel.
+    --sw-experience-studio-overview-nav-width: 300px;
+
+    display: flex;
+    flex: 0 0 var(--sw-experience-studio-overview-nav-width);
+    flex-direction: column;
+    min-height: 0;
+    border-right: var(--scale-size-1) solid var(--color-border-primary-default);
+    background: var(--color-elevation-surface-default);
+
+    &__header {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        height: var(--scale-size-48);
+        padding: 0 var(--scale-size-16);
+        border-bottom: var(--scale-size-1) solid var(--color-border-primary-default);
+
+        h1 {
+            margin: 0;
+        }
+    }
+
+    // One scroll container for the groups of the panel
+    &__sections {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+    }
+}

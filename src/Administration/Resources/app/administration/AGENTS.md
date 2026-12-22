@@ -55,6 +55,8 @@ If it does not match a component, check the release notes ("What's new") between
 
 - Use Meteor components; do not add new usages of `sw-*` components that are deprecated in favor of one.
 - Do not use components that Meteor marks as experimental.
+- When Meteor has no fitting component, reuse the custom component that already covers the concept, such as an icon button, and extend it when it lacks something.
+- Build a concept that has no component yet once, as its own component, instead of as markup and styles inside each component that needs it.
 - Use Meteor design tokens instead of hard-coded values and do not override them; prefix Administration-own tokens with `--sw-`.
 - Use icons from the Meteor icon kit.
 - Write snippet text along the content guidelines and use glossary terms exactly.

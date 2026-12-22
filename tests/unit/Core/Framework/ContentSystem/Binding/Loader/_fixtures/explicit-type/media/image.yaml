@@ -1,0 +1,4 @@
+bindings:
+  image-binding:
+    type: Sw:Media:Image
+    label: x

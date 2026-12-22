@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shopware Spec Implement"
+  short_description: "Implement an agreed behaviour spec test-first."
+  default_prompt: "Implement the examples of this spec test-first."

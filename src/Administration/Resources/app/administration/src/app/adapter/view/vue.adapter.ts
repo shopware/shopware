@@ -37,6 +37,7 @@ import MtEmailField from '@shopware-ag/meteor-component-library/dist/esm/MtEmail
 import MtEmptyState from '@shopware-ag/meteor-component-library/dist/esm/MtEmptyState';
 import MtNumberField from '@shopware-ag/meteor-component-library/dist/esm/MtNumberField';
 import MtPasswordField from '@shopware-ag/meteor-component-library/dist/esm/MtPasswordField';
+import MtSegmentedControl from '@shopware-ag/meteor-component-library/dist/esm/MtSegmentedControl';
 import MtSelect from '@shopware-ag/meteor-component-library/dist/esm/MtSelect';
 import MtSlider from '@shopware-ag/meteor-component-library/dist/esm/MtSlider';
 import MtSwitch from '@shopware-ag/meteor-component-library/dist/esm/MtSwitch';
@@ -448,6 +449,7 @@ export default class VueAdapter extends ViewAdapter {
             MtEmptyState,
             MtNumberField,
             MtPasswordField,
+            MtSegmentedControl,
             MtSelect,
             MtSlider,
             MtSwitch,

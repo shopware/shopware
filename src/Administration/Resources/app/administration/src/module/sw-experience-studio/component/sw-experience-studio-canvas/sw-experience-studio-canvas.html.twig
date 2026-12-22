@@ -1,0 +1,316 @@
+<div
+    role="application"
+    class="sw-experience-studio-canvas"
+    :class="{ 'is--gesturing': isDraggingCanvas }"
+    :aria-label="layoutName"
+    @pointerdown="onBackgroundPointerDown"
+    @wheel="onCanvasWheel"
+    @contextmenu="onCanvasContextMenu"
+    @keydown.esc="closePanel"
+>
+    <aside
+        class="sw-experience-studio-canvas__sidebar"
+        :class="{ 'is--resizing': isResizingSidebar }"
+        :style="{ flexBasis: sidebarWidth + 'px' }"
+        :aria-label="activePanel === 'structure' ? layoutName : $t('sw-experience-studio.workspace.layouts.title')"
+    >
+        <div class="sw-experience-studio-canvas__panel-content">
+            <slot
+                v-if="activePanel === 'structure'"
+                name="structure"
+                :back-to-layouts="closeStructurePanel"
+            ></slot>
+            <div
+                v-else
+                class="sw-experience-studio-canvas__layouts"
+            >
+                <slot
+                    name="layouts"
+                    :open-structure="openStructure"
+                ></slot>
+            </div>
+        </div>
+    </aside>
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
+    <div
+        class="sw-experience-studio-canvas__sidebar-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        :aria-label="$t('sw-experience-studio.detail.canvas.resizeSidebar')"
+        :aria-valuenow="sidebarWidth"
+        :aria-valuemin="minSidebarWidth"
+        :aria-valuemax="maxSidebarWidth"
+        tabindex="0"
+        :style="{ left: sidebarWidth - 4 + 'px' }"
+        @pointerdown="$emit('sidebar-resize-start', $event)"
+        @keydown="$emit('sidebar-resize-keydown', $event)"
+    ></div>
+
+    <div
+        ref="workspace"
+        class="sw-experience-studio-canvas__stage"
+    >
+        <div
+            ref="background"
+            class="sw-experience-studio-canvas__background"
+            :style="backgroundStyle"
+        ></div>
+
+        <div
+            class="sw-experience-studio-canvas__world"
+            :class="{ 'is--viewport-transitioning': isViewportTransitioning }"
+            :style="worldStyle"
+        >
+            <section
+                v-for="frame in frames"
+                :key="frame.id"
+                class="sw-experience-studio-canvas__frame"
+                :class="{ 'is--viewport-transitioning': isViewportTransitioning, 'is--active': frame.isActive }"
+                :style="frameStyleFor(frame)"
+                :data-frame-id="frame.id"
+                :aria-label="frame.ariaLabel ?? frame.label ?? frame.layout.name"
+                @click.stop="activateFrame(frame.id)"
+            >
+                <header class="sw-experience-studio-canvas__frame-header">
+                    <button
+                        class="sw-experience-studio-canvas__move-handle"
+                        type="button"
+                        :aria-label="$t('sw-experience-studio.detail.canvas.moveFrame')"
+                        :title="$t('sw-experience-studio.detail.canvas.moveFrame')"
+                        @pointerdown.stop="onFrameMoveStart"
+                        @keydown="onFrameMoveKeydown"
+                    >
+                        <mt-icon
+                            :name="viewportIcons[frame.viewport]"
+                            size="16px"
+                            decorative
+                        />
+                        <span class="sw-experience-studio-canvas__frame-heading">
+                            <span class="sw-experience-studio-canvas__frame-name">{{ frame.label ?? frame.layout.name }}</span>
+                            <span
+                                v-if="frame.languageLabel"
+                                class="sw-experience-studio-canvas__frame-language"
+                                :title="frame.languageLabel"
+                            >{{ frame.languageLabel }}</span>
+                        </span>
+                    </button>
+
+                    <mt-button
+                        class="sw-experience-studio-canvas__close-frame"
+                        variant="tertiary"
+                        size="x-small"
+                        square
+                        :aria-label="$t('sw-experience-studio.detail.canvas.closeFrame', { name: frame.ariaLabel ?? frame.label ?? frame.layout.name })"
+                        :title="$t('sw-experience-studio.detail.canvas.closeFrame', { name: frame.ariaLabel ?? frame.label ?? frame.layout.name })"
+                        @pointerdown.stop
+                        @click.stop="$emit('frame-close', frame.id)"
+                    >
+                        <template #iconFront>
+                            <mt-icon
+                                name="regular-times"
+                                size="16px"
+                                decorative
+                            />
+                        </template>
+                    </mt-button>
+                </header>
+
+                <div
+                    v-if="frame.isActive"
+                    class="sw-experience-studio-canvas__frame-toolbar"
+                    role="toolbar"
+                    :aria-label="$t('sw-experience-studio.detail.canvas.previewActions', { name: frame.ariaLabel ?? frame.label ?? frame.layout.name })"
+                >
+                    <div
+                        v-if="$slots['frame-controls']"
+                        class="sw-experience-studio-canvas__frame-history"
+                    >
+                        <slot
+                            name="frame-controls"
+                            :frame="frame"
+                        ></slot>
+                    </div>
+
+                    <sw-experience-studio-viewport-switch
+                        class="sw-experience-studio-canvas__viewport-controls"
+                        :viewport="frame.viewport"
+                        @pointerdown.stop
+                        @change="onViewportChange($event, frame.id)"
+                    />
+
+                    <div class="sw-experience-studio-canvas__frame-actions">
+                        <sw-experience-studio-frame-menu
+                            :label="$t('sw-experience-studio.detail.canvas.previewActions', { name: frame.ariaLabel ?? frame.label ?? frame.layout.name })"
+                            :can-open-preview="!frame.isNew"
+                            @open-another="$emit('frame-open-another', frame.id)"
+                            @open-preview="$emit('frame-open-preview', frame.id)"
+                            @translate="$emit('frame-translate', frame.id)"
+                        >
+                            <template
+                                v-if="$slots['frame-menu']"
+                                #default="{ popoverClass }"
+                            >
+                                <slot
+                                    name="frame-menu"
+                                    :frame="frame"
+                                    :popover-class="popoverClass"
+                                ></slot>
+                            </template>
+                        </sw-experience-studio-frame-menu>
+                    </div>
+                </div>
+
+                <div class="sw-experience-studio-canvas__preview">
+                    <slot
+                        v-if="visibleFrames.includes(frame)"
+                        name="preview"
+                        :frame="frame"
+                    ></slot>
+                </div>
+
+                <button
+                    v-for="direction in resizeDirections"
+                    :key="`${frame.id}-${direction}`"
+                    class="sw-experience-studio-canvas__resize-handle"
+                    :class="`is--${direction}`"
+                    type="button"
+                    tabindex="-1"
+                    :aria-label="resizeHandleLabel(direction)"
+                    @pointerdown.stop="onFrameResizeStart($event, direction)"
+                ></button>
+            </section>
+            <div
+                v-if="!frames.length"
+                class="sw-experience-studio-canvas__empty"
+            ></div>
+        </div>
+
+        <aside
+            v-if="isSettingsOpen"
+            class="sw-experience-studio-canvas__panel sw-experience-studio-canvas__panel--settings"
+            :class="{ 'is--resizing': isResizingSettings }"
+            :style="{ width: settingsWidth + 'px' }"
+            role="region"
+            :aria-label="settingsTitle || $t('sw-experience-studio.detail.canvas.settings')"
+        >
+            <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -->
+            <div
+                class="sw-experience-studio-canvas__settings-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                :aria-valuenow="settingsWidth"
+                aria-valuemin="320"
+                :aria-valuemax="settingsMaxWidth"
+                tabindex="0"
+                @pointerdown="$emit('settings-resize-start', $event)"
+                @keydown="$emit('settings-resize-keydown', $event)"
+            ></div>
+            <header class="sw-experience-studio-canvas__panel-header">
+                <h2>{{ settingsTitle || $t('sw-experience-studio.detail.canvas.settings') }}</h2>
+                <sw-experience-studio-icon-button
+                    class="sw-experience-studio-canvas__close-panel"
+                    icon="regular-times"
+                    :label="$t('sw-experience-studio.detail.canvas.closePanel')"
+                    @click="closeSettingsPanel"
+                />
+            </header>
+            <slot name="settings-toolbar"></slot>
+            <div class="sw-experience-studio-canvas__panel-content">
+                <slot name="settings"></slot>
+            </div>
+        </aside>
+
+        <div
+            class="sw-experience-studio-canvas__zoom-controls"
+            role="toolbar"
+            :aria-label="$t('sw-experience-studio.detail.canvas.zoomToolbar')"
+        >
+            <sw-experience-studio-icon-button
+                icon="regular-minus"
+                :label="$t('sw-experience-studio.detail.canvas.zoomOut')"
+                :disabled="!canZoomOut"
+                @pointerdown.stop
+                @click="changeCanvasZoom(-0.1)"
+            />
+            <span>{{ Math.round(canvasZoom * 100) }}%</span>
+            <sw-experience-studio-icon-button
+                icon="regular-plus"
+                :label="$t('sw-experience-studio.detail.canvas.zoomIn')"
+                :disabled="canvasZoom >= 1.5"
+                @pointerdown.stop
+                @click="changeCanvasZoom(0.1)"
+            />
+            <div
+                class="sw-experience-studio-canvas__zoom-divider"
+                aria-hidden="true"
+            ></div>
+            <sw-experience-studio-icon-button
+                icon="regular-compress-arrows"
+                icon-size="var(--scale-size-18)"
+                :label="$t('sw-experience-studio.detail.canvas.resetZoom')"
+                @pointerdown.stop
+                @click="resetCanvasZoom"
+            />
+            <div
+                class="sw-experience-studio-canvas__zoom-divider"
+                aria-hidden="true"
+            ></div>
+            <sw-experience-studio-icon-button
+                icon="regular-expand-arrows"
+                icon-size="var(--scale-size-18)"
+                :label="$t('sw-experience-studio.detail.canvas.fit')"
+                :disabled="frames.length === 0"
+                @pointerdown.stop
+                @click="fitCanvasToFrames"
+            />
+        </div>
+
+        <mt-dropdown-menu-root
+            v-if="contextMenuPosition"
+            :open="true"
+            :modal="false"
+            @update:open="onContextMenuOpenChange"
+        >
+            <mt-dropdown-menu-portal>
+                <mt-action-menu
+                    class="sw-experience-studio-canvas__context-menu"
+                    :reference="contextMenuReference"
+                    :side-offset="0"
+                    :collision-padding="8"
+                    :aria-label="$t('sw-experience-studio.detail.canvas.contextMenu')"
+                >
+                    <mt-action-menu-group>
+                        <mt-action-menu-item
+                            icon="regular-folder"
+                            @select="$emit('open-layout')"
+                        >
+                            {{ $t('global.default.open') }}
+                        </mt-action-menu-item>
+                        <mt-action-menu-item
+                            icon="regular-plus"
+                            :disabled="!allowCreate"
+                            @select="$emit('create-layout')"
+                        >
+                            {{ $t('sw-experience-studio.workspace.layouts.create') }}
+                        </mt-action-menu-item>
+                    </mt-action-menu-group>
+                    <mt-action-menu-group>
+                        <mt-action-menu-item
+                            icon="regular-compress-arrows"
+                            @select="resetCanvasZoom"
+                        >
+                            {{ $t('sw-experience-studio.detail.canvas.zoomTo100') }}
+                        </mt-action-menu-item>
+                        <mt-action-menu-item
+                            icon="regular-expand-arrows"
+                            :disabled="frames.length === 0"
+                            @select="fitCanvasToFrames"
+                        >
+                            {{ $t('sw-experience-studio.detail.canvas.fit') }}
+                        </mt-action-menu-item>
+                    </mt-action-menu-group>
+                </mt-action-menu>
+            </mt-dropdown-menu-portal>
+        </mt-dropdown-menu-root>
+    </div>
+</div>

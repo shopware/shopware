@@ -18,6 +18,13 @@ class MediaThumbnailCollection extends EntityCollection
         return $this;
     }
 
+    public function sortByWidth(): self
+    {
+        $this->sortBy(static fn (MediaThumbnailEntity $thumbnail): int => $thumbnail->getWidth());
+
+        return $this;
+    }
+
     public function getApiAlias(): string
     {
         return 'media_thumbnail_collection';

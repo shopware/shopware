@@ -1,0 +1,5 @@
+// The menu renders in a portal outside of the component. A column that is not selected keeps the room of its tick, so
+// the names of the columns stay in one line.
+.sw-experience-studio-overview-column-menu__menu [data-off] .mt-icon {
+    visibility: hidden;
+}

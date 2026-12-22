@@ -1,0 +1,40 @@
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
+
+$display-classes: ();
+
+@each $breakpoint, $value in $grid-breakpoints {
+    $display-classes: append($display-classes, '.display-#{$breakpoint}', comma);
+}
+
+.sw-content-page {
+    // WHY: Hiding outside the visible breakpoints, instead of forcing a display value inside them,
+    // keeps each element's own display such as the grid layout of grid items.
+    // SYNC-WITH: Sw/Grid/Container.php buildPlacementRules() applies the same visibility rule.
+    @each $breakpoint, $value in $grid-breakpoints {
+        @include media-breakpoint-only($breakpoint) {
+            :is(#{$display-classes}):not(.display-#{$breakpoint}) {
+                display: none !important;
+            }
+        }
+    }
+
+    @each $breakpoint, $value in $grid-breakpoints {
+        @include media-breakpoint-only($breakpoint) {
+            $align-items: ('start', 'end', 'center', 'stretch');
+            @each $align-item in $align-items {
+                .align-items-#{$breakpoint}-#{$align-item} {
+                    align-items: $align-item;
+                }
+            }
+
+            $justify-items: ('start', 'end', 'center', 'stretch');
+            @each $justify-item in $justify-items {
+                .justify-items-#{$breakpoint}-#{$justify-item} {
+                    justify-items: $justify-item;
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,237 @@
+// The table of the concept: columns divided by lines, striped rows, and a white head. The element around it is as
+// wide as the table, also when the table is wider than the list and scrolls sideways, so the actions for the checked
+// items cover the whole head.
+.sw-experience-studio-overview-table {
+    // The widest a name or the workspaces of an item get. A longer text ends with an ellipsis and shows whole in its
+    // tooltip, so one long text does not push the other columns out of view.
+    --sw-experience-studio-overview-table-text-max-width: 320px;
+
+    width: fit-content;
+    min-width: 100%;
+    font-size: var(--font-size-xs);
+    line-height: var(--font-line-height-xs);
+
+    &__table {
+        width: 100%;
+        background: var(--color-elevation-surface-default);
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    // While items are checked, the actions for them cover the head next to the checkbox of the page, and stay at the
+    // top while the list scrolls, as the head does. They take no room: the table starts where they start. The head
+    // cells stay below them, so screen readers still name the column of each cell, and their line at the bottom shows.
+    &__bulk {
+        display: flex;
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        box-sizing: border-box;
+        align-items: center;
+        height: calc(var(--scale-size-64) - var(--scale-size-1));
+        margin-bottom: calc(var(--scale-size-1) - var(--scale-size-64));
+        margin-left: var(--scale-size-64);
+        padding: 0 var(--scale-size-20);
+        border-left: var(--scale-size-1) solid var(--color-border-secondary-default);
+        background: var(--color-elevation-surface-default);
+    }
+
+    th,
+    td {
+        height: var(--scale-size-40);
+        padding: 0 var(--scale-size-20);
+        border-left: var(--scale-size-1) solid var(--color-border-secondary-default);
+        color: var(--color-text-primary-default);
+        font-weight: var(--font-weight-regular);
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    th:first-child,
+    td:first-child {
+        border-left: 0;
+    }
+
+    thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        height: var(--scale-size-64);
+        border-bottom: var(--scale-size-1) solid var(--color-border-secondary-default);
+        background: var(--color-elevation-surface-default);
+        font-weight: var(--font-weight-semibold);
+    }
+
+    tbody tr:nth-child(even) {
+        background: var(--color-elevation-surface-sunken);
+    }
+
+    tbody tr:last-child > * {
+        border-bottom: var(--scale-size-1) solid var(--color-border-secondary-default);
+    }
+
+    thead th:hover {
+        background: var(--color-elevation-surface-sunken);
+    }
+
+    & tbody &__row:hover,
+    & tbody &__row.is--selected,
+    & tbody &__row.is--checked {
+        background: var(--color-background-brand-default);
+    }
+
+    &__column-sort {
+        justify-content: space-between;
+        width: 100%;
+        height: 100%;
+        font-weight: inherit;
+    }
+
+    &__column-sort,
+    &__item {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--scale-size-8);
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+    }
+
+    &__item:focus-visible,
+    &__column-sort:focus-visible {
+        outline: var(--scale-size-2) solid var(--color-border-brand-selected);
+        outline-offset: var(--scale-size-2);
+    }
+
+    &__item {
+        max-width: var(--sw-experience-studio-overview-table-text-max-width);
+    }
+
+    &__name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__default {
+        flex: 0 0 auto;
+    }
+
+    &__labels {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--scale-size-4);
+        min-width: 0;
+    }
+
+    &__workspaces {
+        display: block;
+        max-width: var(--sw-experience-studio-overview-table-text-max-width);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__usage.is--unused {
+        color: var(--color-text-tertiary-default);
+    }
+
+    // The column with the checkboxes of the selection, as wide as the padding of the toolbar on both sides of a
+    // checkbox, so the checkboxes line up with the search above. Each checkbox has a label for screen readers only.
+    & &__check {
+        width: var(--scale-size-64);
+        padding: 0;
+
+        // A table shrinks a column to its content when the viewport is narrow, and the width of a cell does not
+        // prevent that. The checkbox has the width of the column, so the column never gets narrower.
+        .mt-field--checkbox__container {
+            box-sizing: border-box;
+            width: var(--scale-size-64);
+            min-width: var(--scale-size-64);
+        }
+
+        .mt-field--checkbox__container .mt-field--checkbox {
+            margin-bottom: 0;
+        }
+
+        .mt-field--checkbox__container .mt-field--checkbox__content {
+            display: flex;
+            justify-content: center;
+        }
+
+        // The field with the label spans the whole width, so it leaves the layout and only screen readers read it.
+        .mt-field--checkbox__content > .mt-field {
+            position: absolute;
+            width: var(--scale-size-1);
+            height: var(--scale-size-1);
+            margin: 0;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+
+    // Meteor lifts the input and the box of a checkbox with a z-index. Each cell keeps them inside, so they do not
+    // cover the sticky head of the table while the list scrolls under it.
+    & tbody &__check {
+        isolation: isolate;
+    }
+
+    // The column with the menu of each item stays at the right edge while the table scrolls sideways, so each of its
+    // cells brings the background of its row, and a shadow at its left edge separates it from the scrolled columns.
+    & &__actions {
+        position: sticky;
+        right: 0;
+        width: var(--scale-size-48);
+        padding: 0;
+        background: var(--color-elevation-surface-default);
+
+        &::before {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: calc(-1 * var(--scale-size-8));
+            width: var(--scale-size-8);
+            background: linear-gradient(to right, transparent, var(--color-elevation-shadow-default));
+            content: "";
+            pointer-events: none;
+        }
+    }
+
+    // A table shrinks a column to its content when the viewport is narrow, and the width of a cell does not prevent
+    // that. The menu has the width of the column, so the column never gets narrower and the table scrolls instead.
+    &__actions-content {
+        display: flex;
+        flex: none;
+        justify-content: center;
+        box-sizing: border-box;
+        width: var(--scale-size-48);
+        min-width: var(--scale-size-48);
+    }
+
+    & thead &__actions {
+        z-index: 2;
+    }
+
+    & tbody tr:nth-child(even) &__actions {
+        background: var(--color-elevation-surface-sunken);
+    }
+
+    & tbody &__row:hover &__actions,
+    & tbody &__row.is--selected &__actions,
+    & tbody &__row.is--checked &__actions {
+        background:
+            linear-gradient(var(--color-background-brand-default), var(--color-background-brand-default)),
+            var(--color-elevation-surface-default);
+    }
+
+    & thead &__check:hover,
+    & thead &__actions:hover {
+        background: var(--color-elevation-surface-default);
+    }
+}

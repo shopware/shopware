@@ -1,0 +1,4 @@
+meta:
+  label: "Tab"
+  description: "A tab."
+  previewProperty: headline

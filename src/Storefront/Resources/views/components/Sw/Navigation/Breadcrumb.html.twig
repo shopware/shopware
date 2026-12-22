@@ -1,0 +1,53 @@
+{# ludtwig-ignore-file #}
+{# @sw-package discovery #}
+{# @internal #}
+
+{#
+    Renders the category path — resolved by the breadcrumb data loader into a BreadcrumbCollection —
+    as a Bootstrap breadcrumb, marking the current (last) entry as the active page.
+#}
+
+{% props
+    breadcrumb = null,
+    showHome = false,
+%}
+
+{% set breadcrumbDivider = 'url(data:image/svg+xml,' ~ source('@Storefront/assets/icon/solid/arrow-medium-right.svg')|url_encode ~ ')' %}
+
+{% set attributeDefaults = {
+    class: 'sw-breadcrumb',
+    'aria-label': 'general.breadcrumbLabel'|trans|striptags,
+    style: '--bs-breadcrumb-divider: ' ~ breadcrumbDivider ~ ';',
+} %}
+
+{% set hasBreadcrumb = breadcrumb and breadcrumb|length > 0 %}
+
+{% if hasBreadcrumb %}
+    <nav {{ attributes.defaults(attributeDefaults) }}>
+        {% set activeId = breadcrumb|last.categoryId %}
+
+        {% block breadcrumb_list %}
+            <ol class="sw-breadcrumb__list breadcrumb">
+                {% if showHome %}
+                    <twig:Sw:Navigation:BreadcrumbItem
+                        :url="path('frontend.home.page')"
+                        :name="'general.homeLink'|trans"
+                    />
+                {% endif %}
+
+                {% for crumb in breadcrumb %}
+                    {% set isActive = crumb.categoryId is same as(activeId) %}
+                    {% set crumbUrl = seoUrl('frontend.navigation.page', { navigationId: crumb.categoryId }) %}
+
+                    <twig:Sw:Navigation:BreadcrumbItem
+                        :url="crumbUrl"
+                        :name="crumb.name"
+                        :type="crumb.type"
+                        :shouldOpenInNewTab="crumb.shouldOpenInNewTab"
+                        :isActive="isActive"
+                    />
+                {% endfor %}
+            </ol>
+        {% endblock %}
+    </nav>
+{% endif %}

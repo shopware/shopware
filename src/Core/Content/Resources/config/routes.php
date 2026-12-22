@@ -7,6 +7,7 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
  */
 return static function (RoutingConfigurator $routes): void {
     $routes->import('../../Cms/SalesChannel/**/*Controller.php', 'attribute');
+    $routes->import('../../Cms/Migration/Api/*Controller.php', 'attribute');
     $routes->import('../../Product/**/*Controller.php', 'attribute');
     $routes->import('../../Media/**/*Controller.php', 'attribute');
     $routes->import('../../Media/SalesChannel/**/*Route.php', 'attribute');
@@ -29,4 +30,5 @@ return static function (RoutingConfigurator $routes): void {
     $routes->import('../../ProductExport/SalesChannel/**/*Route.php', 'attribute');
     $routes->import('../../Sitemap/SalesChannel/**/*Route.php', 'attribute');
     $routes->import('../../Flow/**/*Controller.php', 'attribute');
+    $routes->import('.', 'content_system');
 };

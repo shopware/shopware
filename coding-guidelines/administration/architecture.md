@@ -30,6 +30,8 @@ These rules apply to code under `src/Administration/Resources/app/administration
 - Use BEM-style class names and Meteor design tokens for Administration styling. Avoid inline styles.
 - Before using `sw-*` components, check if there are equivalents for them in the Meteor component library.
 - Do not use experimental Meteor components.
+- When Meteor has no fitting component, build the concept once as its own component and reuse it, in the module or in `src/app/component` when other modules need it.
+  Copies of markup and styles drift apart: each one gets its own sizes, hover colours and focus styles, and a fix reaches only one of them.
 
 ## Data access
 

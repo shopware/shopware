@@ -2,8 +2,13 @@
 
 namespace Shopware\Core\Framework\App;
 
+use Shopware\Core\Content\Cms\Migration\App\AppCmsMigrationMappingCollection;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleEntity;
 use Shopware\Core\Framework\App\Aggregate\ActionButton\ActionButtonCollection;
+use Shopware\Core\Framework\App\Aggregate\AppContentSystemBindingSpecification\AppContentSystemBindingSpecificationCollection;
+use Shopware\Core\Framework\App\Aggregate\AppContentSystemElementType\AppContentSystemElementTypeCollection;
+use Shopware\Core\Framework\App\Aggregate\AppContentSystemLayoutPreset\AppContentSystemLayoutPresetCollection;
+use Shopware\Core\Framework\App\Aggregate\AppContentSystemStyleOption\AppContentSystemStyleOptionCollection;
 use Shopware\Core\Framework\App\Aggregate\AppPaymentMethod\AppPaymentMethodCollection;
 use Shopware\Core\Framework\App\Aggregate\AppScriptCondition\AppScriptConditionCollection;
 use Shopware\Core\Framework\App\Aggregate\AppShippingMethod\AppShippingMethodEntity;
@@ -140,9 +145,19 @@ class AppEntity extends Entity
      */
     protected ?AppCmsBlockCollection $cmsBlocks = null;
 
+    protected ?AppCmsMigrationMappingCollection $cmsMigrationMappings = null;
+
     protected ?AppFlowActionCollection $flowActions = null;
 
     protected ?AppFlowEventCollection $flowEvents = null;
+
+    protected ?AppContentSystemElementTypeCollection $contentElementTypes = null;
+
+    protected ?AppContentSystemStyleOptionCollection $styleOptions = null;
+
+    protected ?AppContentSystemBindingSpecificationCollection $bindingSpecifications = null;
+
+    protected ?AppContentSystemLayoutPresetCollection $layoutPresets = null;
 
     /**
      * @var EntityCollection<AppShippingMethodEntity>|null
@@ -600,6 +615,16 @@ class AppEntity extends Entity
         $this->cmsBlocks = $cmsBlocks;
     }
 
+    public function getCmsMigrationMappings(): ?AppCmsMigrationMappingCollection
+    {
+        return $this->cmsMigrationMappings;
+    }
+
+    public function setCmsMigrationMappings(AppCmsMigrationMappingCollection $cmsMigrationMappings): void
+    {
+        $this->cmsMigrationMappings = $cmsMigrationMappings;
+    }
+
     public function getFlowActions(): ?AppFlowActionCollection
     {
         return $this->flowActions;
@@ -618,6 +643,46 @@ class AppEntity extends Entity
     public function setFlowEvents(AppFlowEventCollection $flowEvents): void
     {
         $this->flowEvents = $flowEvents;
+    }
+
+    public function getContentElementTypes(): ?AppContentSystemElementTypeCollection
+    {
+        return $this->contentElementTypes;
+    }
+
+    public function setContentElementTypes(AppContentSystemElementTypeCollection $contentElementTypes): void
+    {
+        $this->contentElementTypes = $contentElementTypes;
+    }
+
+    public function getStyleOptions(): ?AppContentSystemStyleOptionCollection
+    {
+        return $this->styleOptions;
+    }
+
+    public function setStyleOptions(AppContentSystemStyleOptionCollection $styleOptions): void
+    {
+        $this->styleOptions = $styleOptions;
+    }
+
+    public function getBindingSpecifications(): ?AppContentSystemBindingSpecificationCollection
+    {
+        return $this->bindingSpecifications;
+    }
+
+    public function setBindingSpecifications(AppContentSystemBindingSpecificationCollection $bindingSpecifications): void
+    {
+        $this->bindingSpecifications = $bindingSpecifications;
+    }
+
+    public function getLayoutPresets(): ?AppContentSystemLayoutPresetCollection
+    {
+        return $this->layoutPresets;
+    }
+
+    public function setLayoutPresets(AppContentSystemLayoutPresetCollection $layoutPresets): void
+    {
+        $this->layoutPresets = $layoutPresets;
     }
 
     /**

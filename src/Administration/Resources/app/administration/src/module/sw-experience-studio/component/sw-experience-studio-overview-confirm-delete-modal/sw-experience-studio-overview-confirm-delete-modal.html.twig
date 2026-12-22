@@ -1,0 +1,46 @@
+{% block sw_experience_studio_overview_confirm_delete_modal %}
+<mt-modal-root
+    :is-open="true"
+    :closable="!isDeleting"
+    @change="onModalChange"
+>
+    <mt-modal
+        class="sw-experience-studio-overview-confirm-delete-modal"
+        width="s"
+        :title="title"
+    >
+        <mt-text size="s">
+            {{ text }}
+        </mt-text>
+
+        <mt-banner
+            v-if="hasError"
+            class="sw-experience-studio-overview-confirm-delete-modal__error"
+            variant="critical"
+        >
+            {{ failedText }}
+        </mt-banner>
+
+        <template #footer>
+            <div class="sw-experience-studio-overview-confirm-delete-modal__footer">
+                <mt-button
+                    class="sw-experience-studio-overview-confirm-delete-modal__cancel"
+                    variant="secondary"
+                    :disabled="isDeleting || undefined"
+                    @click="$emit('close')"
+                >
+                    {{ $t('global.default.cancel') }}
+                </mt-button>
+                <mt-button
+                    class="sw-experience-studio-overview-confirm-delete-modal__confirm"
+                    variant="critical"
+                    :is-loading="isDeleting"
+                    @click="confirm"
+                >
+                    {{ $t('global.default.delete') }}
+                </mt-button>
+            </div>
+        </template>
+    </mt-modal>
+</mt-modal-root>
+{% endblock %}

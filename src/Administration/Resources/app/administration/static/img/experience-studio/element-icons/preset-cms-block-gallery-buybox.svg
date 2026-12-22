@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="128" viewBox="0 0 200 128" fill="none">
+  <defs>
+    <linearGradient id="paper" x1="30" y1="18" x2="160" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" />
+      <stop offset="1" stop-color="#f3f8ff" />
+    </linearGradient>
+    <linearGradient id="wash" x1="40" y1="30" x2="160" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#eaf5ff" />
+      <stop offset="1" stop-color="#d3eaff" />
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#62b8ff" />
+      <stop offset="1" stop-color="#1895ff" />
+    </linearGradient>
+    <filter id="frame-shadow" x="0" y="0" width="200" height="128" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#24436b" flood-opacity="0.14" />
+    </filter>
+  </defs>
+  <g stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="16" y="14" width="168" height="100" rx="8" fill="url(#paper)" stroke="#9eb3ce" filter="url(#frame-shadow)" />
+    <g>
+      <rect x="30" y="30" width="16" height="20" rx="4" fill="url(#wash)" stroke="#1895ff" />
+      <circle cx="42.16" cy="35.4" r="2.2" fill="#54afff" stroke="none" />
+      <path d="M31 49l4.8 -9.8 4 5.6 2.56 -3.8 2.64 8Z" fill="url(#blue)" stroke="none" />
+      <rect x="30" y="54" width="16" height="20" rx="4" fill="url(#wash)" stroke="#1895ff" />
+      <circle cx="42.16" cy="59.4" r="2.2" fill="#54afff" stroke="none" />
+      <path d="M31 73l4.8 -9.8 4 5.6 2.56 -3.8 2.64 8Z" fill="url(#blue)" stroke="none" />
+      <rect x="30" y="78" width="16" height="20" rx="4" fill="url(#wash)" stroke="#1895ff" />
+      <circle cx="42.16" cy="83.4" r="2.2" fill="#54afff" stroke="none" />
+      <path d="M31 97l4.8 -9.8 4 5.6 2.56 -3.8 2.64 8Z" fill="url(#blue)" stroke="none" />
+      <rect x="50" y="30" width="58" height="68" rx="4" fill="url(#wash)" stroke="#1895ff" />
+      <circle cx="94.08" cy="48.36" r="6.96" fill="#54afff" stroke="none" />
+      <path d="M51 97l17.4 -33.32 14.5 19.04 9.28 -12.92 14.82 27.2Z" fill="url(#blue)" stroke="none" />
+      <path d="M118 38h32" fill="none" stroke="#17265c" stroke-width="4" />
+      <g transform="translate(118 46) scale(0.33)">
+        <path d="m12 1 3.4 7 7.6 1.1-5.5 5.4 1.3 7.5-6.8-3.5L5.2 22l1.3-7.5L1 9.1 7.6 8Z" fill="#1895ff" stroke="#1895ff" />
+      </g>
+      <g transform="translate(127 46) scale(0.33)">
+        <path d="m12 1 3.4 7 7.6 1.1-5.5 5.4 1.3 7.5-6.8-3.5L5.2 22l1.3-7.5L1 9.1 7.6 8Z" fill="#1895ff" stroke="#1895ff" />
+      </g>
+      <g transform="translate(136 46) scale(0.33)">
+        <path d="m12 1 3.4 7 7.6 1.1-5.5 5.4 1.3 7.5-6.8-3.5L5.2 22l1.3-7.5L1 9.1 7.6 8Z" fill="#1895ff" stroke="#1895ff" />
+      </g>
+      <g transform="translate(145 46) scale(0.33)">
+        <path d="m12 1 3.4 7 7.6 1.1-5.5 5.4 1.3 7.5-6.8-3.5L5.2 22l1.3-7.5L1 9.1 7.6 8Z" fill="#1895ff" stroke="#1895ff" />
+      </g>
+      <g transform="translate(154 46) scale(0.33)">
+        <path d="m12 1 3.4 7 7.6 1.1-5.5 5.4 1.3 7.5-6.8-3.5L5.2 22l1.3-7.5L1 9.1 7.6 8Z" fill="#e2ecf7" stroke="#c4d5e8" />
+      </g>
+      <path d="M118 64h48" fill="none" stroke="#a7b8cf" stroke-width="3" />
+      <path d="M118 72h36" fill="none" stroke="#c4d5e8" stroke-width="3" />
+      <rect x="118" y="82" width="50" height="14" rx="4" fill="url(#blue)" stroke="#1895ff" />
+      <path d="M132 89h22" fill="none" stroke="white" stroke-width="2.5" />
+    </g>
+  </g>
+</svg>

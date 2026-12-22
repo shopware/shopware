@@ -2,8 +2,8 @@
  * @sw-package framework
  *
  * The sweep of a major as an autofix: it keeps the side of each branch that runs with the major flag on, and removes
- * the `it.deprecated()` tests, guarded or private members and marked template attributes of the major. What it cannot
- * remove, it reports.
+ * the `it.deprecated()` tests, guarded or private members and marked template attributes of the major. With
+ * `removeUnused` it also removes the declarations these removals leave unused. What it cannot remove, it reports.
  * `npm run codemod:sweep-major` runs it, the lint never; technical-docs/05-global-object/02-feature-flags-deprecations.md
  * says what it changes and what it leaves to a person.
  */
@@ -12,7 +12,6 @@ const fs = require('fs');
 const path = require('path');
 const { stringValue, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
 const {
-    unwrap,
     featureCheckOf,
     majorVersionOf,
     conditionOf,
@@ -35,6 +34,7 @@ const { TEMPLATE_COMMENT, templateCommentsAbove, templateMarkerAnchor } = requir
 const { directiveOf, vIfChainOf } = require('./utils/template-scopes');
 const { jestTestOf, isTestFile, isSpecFile, holdsTest, suiteBodyOf, isEmptySuite } = require('./utils/spec-files');
 const { keyName, optionVersion, isGuardCall } = require('./utils/deprecation-index');
+const { isPure, unusedDeclarations } = require('./utils/unused-declarations');
 const { escapeRegExp } = require('./utils/escape-reg-exp');
 const {
     lineStart,
@@ -65,29 +65,6 @@ const BINDING_DIRECTIVES = new Set([
     'bind',
     'on',
     'model',
-]);
-
-/** Expressions that only compute a value from their operands, so dropping one changes nothing. */
-const COMPOSED = new Set([
-    'BinaryExpression',
-    'LogicalExpression',
-    'ConditionalExpression',
-    'TemplateLiteral',
-    'ArrayExpression',
-    'ObjectExpression',
-    'Property',
-    'SpreadElement',
-    'MemberExpression',
-]);
-
-/** Expressions that create a value without running code. */
-const PLAIN_VALUES = new Set([
-    'Literal',
-    'Identifier',
-    'ThisExpression',
-    'ArrowFunctionExpression',
-    'FunctionExpression',
-    'ClassExpression',
 ]);
 
 /** A Twig tag, like `{% endblock %}`, which the Vue parser of a Twig template leaves out of the element tree. */
@@ -124,31 +101,6 @@ function isBareReturn(statement) {
  */
 function isFunctionBody(block) {
     return block.type === 'BlockStatement' && /Function/.test(block.parent.type);
-}
-
-/**
- * Whether evaluating `node` has no side effect: literals, names, functions, and objects, arrays, members and
- * operators of such. Calls, `new`, assignments, `await` and `delete` count as side effects.
- */
-function isPure(node) {
-    const current = unwrap(node);
-
-    if (!current || PLAIN_VALUES.has(current.type)) {
-        return true;
-    }
-
-    if (current.type === 'UnaryExpression') {
-        return current.operator !== 'delete' && isPure(current.argument);
-    }
-
-    if (!COMPOSED.has(current.type)) {
-        return false;
-    }
-
-    return ['left', 'right', 'test', 'consequent', 'alternate', 'object', 'property', 'key', 'value', 'argument']
-        .map((key) => current[key])
-        .concat(current.expressions ?? [], current.elements ?? [], current.properties ?? [])
-        .every((child) => child === null || child === undefined || isPure(child));
 }
 
 /**
@@ -280,6 +232,7 @@ module.exports = {
                 type: 'object',
                 properties: {
                     version: { type: 'string', pattern: '^v\\d+\\.\\d+\\.0$' },
+                    removeUnused: { type: 'boolean' },
                 },
                 required: ['version'],
                 additionalProperties: false,
@@ -292,6 +245,7 @@ module.exports = {
             emptyDescribe: 'This `describe()` has no test left, so it goes with its hooks.',
             member: '{{version}} removes `{{name}}`, which is marked for it.',
             binding: '{{version}} removes `{{name}}`, which the marker above the element names.',
+            unusedDeclaration: '`{{name}}` is unused once the code of the major is gone.',
             undetermined:
                 'The sweep leaves this branch: `{{condition}}` stays open with {{flag}} on. Rewrite it by hand.',
             sideEffectBeforeCheck:
@@ -318,7 +272,7 @@ module.exports = {
     create(context) {
         const { sourceCode } = context;
         const { text } = sourceCode;
-        const { version } = context.options[0];
+        const { version, removeUnused = false } = context.options[0];
         const isSpec = isSpecFile(context.filename);
         const scriptPlans = [];
         const templatePlans = [];
@@ -873,6 +827,17 @@ module.exports = {
         }
 
         /**
+         * Plans the removal of the declarations the sweep left unused.
+         */
+        function planUnused() {
+            unusedDeclarations(sourceCode).forEach(({ statement, names, edit }) => {
+                const report = { node: statement, messageId: 'unusedDeclaration', data: { name: names.join('`, `') } };
+
+                plan(scriptPlans, report, [edit ?? removeStatements(sourceCode, [statement])]);
+            });
+        }
+
+        /**
          * Reports a spec without a test: one the sweep runner deletes, or one whose calls may register tests.
          */
         function checkSpecFile(program) {
@@ -905,6 +870,10 @@ module.exports = {
                 }
             },
             'Program:exit'(program) {
+                if (removeUnused) {
+                    planUnused();
+                }
+
                 flush(scriptPlans);
                 checkSpecFile(program);
             },

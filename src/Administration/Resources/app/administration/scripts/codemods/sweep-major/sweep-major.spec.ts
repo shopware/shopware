@@ -173,7 +173,6 @@ describe('scripts/codemods/sweep-major', () => {
     /** @characterization */
     it('keeps the new side of a branch and removes what the major deprecated across passes', () => {
         expect(read(root, 'src/app/sw-example/index.js')).toBe(`import template from './sw-example.html.twig';
-import { loadOld } from './legacy';
 
 export default {
     template,
@@ -213,10 +212,8 @@ export function label(entity: Entity): string {
     });
 
     /** @characterization */
-    it('removes the deprecated tests', () => {
-        expect(read(root, 'src/app/sw-example/sw-example.spec.js')).toBe(`import { deprecations } from './deprecations';
-
-describe('sw-example', () => {
+    it('removes the deprecated tests and the declarations only they used', () => {
+        expect(read(root, 'src/app/sw-example/sw-example.spec.js')).toBe(`describe('sw-example', () => {
     it('loads', () => {
         expect(1).toBe(1);
     });
@@ -254,6 +251,7 @@ runSharedTests();
             member: 1,
             deprecatedTest: 3,
             emptyDescribe: 1,
+            unusedDeclaration: 2,
         });
         expect(result.changedFiles).toEqual([
             'src/app/sw-example/index.js',
@@ -264,14 +262,14 @@ runSharedTests();
         ]);
         expect(result.unfinished).toEqual([]);
         expect(result.left.map(({ file, line, column, fatal }) => ({ file, line, column, fatal }))).toEqual([
-            { file: 'src/app/sw-example/index.js', line: 16, column: 17, fatal: false },
+            { file: 'src/app/sw-example/index.js', line: 15, column: 17, fatal: false },
             { file: 'src/app/sw-shared/sw-shared.spec.js', line: 1, column: 1, fatal: false },
             { file: 'src/app/sw-split/sw-split.spec/rendering.spec.js', line: 1, column: 1, fatal: false },
         ]);
         expect(result.left[0].message).toContain('The sweep leaves this branch');
         expect(result.left[1].message).toContain('This spec has no test of its own');
         expect(result.left[2].message).toContain('This spec has no test.');
-        expect(formatSummary('v6.8.0', result)).toContain('Swept v6.8.0: 8 changes in 5 files.');
+        expect(formatSummary('v6.8.0', result)).toContain('Swept v6.8.0: 10 changes in 5 files.');
     });
 
     /** @characterization */

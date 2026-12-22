@@ -939,9 +939,6 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
-    "sw-deprecation-rules/restrict-allow-deprecation": {
-      "count": 1
-    },
     "sw-test-rules/no-vm-access": {
       "count": 83
     }

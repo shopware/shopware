@@ -48,6 +48,7 @@ describe('components/form/sw-colorpicker', () => {
     });
 
     beforeEach(async () => {
+        // eslint-disable-next-line sw-deprecation-rules/restrict-allow-deprecation -- the deprecated colorpicker still renders sw-popover in its old usage
         allowDeprecation('The old usage of "sw-popover" is deprecated');
         wrapper = await createWrapper();
     });

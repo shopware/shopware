@@ -3,7 +3,14 @@
  */
 
 const { AST, parseForESLint } = require('vue-eslint-parser');
-const { featureCheckOf, majorVersionOf, conditionOf, majorTruth, directiveMajorTruth } = require('./flag-conditions');
+const {
+    featureCheckOf,
+    majorVersionOf,
+    conditionOf,
+    majorTruth,
+    directiveMajorTruth,
+    removingMajors,
+} = require('./flag-conditions');
 const { expressionTruths } = require('../../../scripts/generate-public-api/read/flag-conditions');
 const { createFlagContext } = require('../../../scripts/generate-public-api/model/flag-states');
 
@@ -174,6 +181,45 @@ describe('directiveMajorTruth', () => {
         );
 
         expect(directiveMajorTruth(element.startTag.attributes[0])).toBeNull();
+    });
+});
+
+describe('removingMajors', () => {
+    /** The call `this.old()` of a script. */
+    function oldCallOf(code) {
+        return nodesOf(code).find((node) => node.type === 'CallExpression' && node.callee.property?.name === 'old');
+    }
+
+    /** @characterization */
+    it.each([
+        ["if (!Shopware.Feature.isActive('V6_8_0_0')) { this.old(); }", ['v6.8.0']],
+        ["if (Shopware.Feature.isActive('V6_8_0_0')) { this.load(); } else { this.old(); }", ['v6.8.0']],
+        ["function load() { if (Shopware.Feature.isActive('V6_8_0_0')) { return; } this.old(); }", ['v6.8.0']],
+        ["const value = Shopware.Feature.isActive('V6_8_0_0') ? this.load() : this.old();", ['v6.8.0']],
+        ["const value = !Shopware.Feature.isActive('V6_8_0_0') && this.old();", ['v6.8.0']],
+        ["const value = Shopware.Feature.isActive('V6_8_0_0') || this.old();", ['v6.8.0']],
+        ["if (!Shopware.Feature.isActive('V6_8_0_0')) { items.forEach(() => { this.old(); }); }", ['v6.8.0']],
+        [
+            "if (!Shopware.Feature.isActive('V6_9_0_0')) { if (!Shopware.Feature.isActive('V6_8_0_0')) { this.old(); } }",
+            [
+                'v6.8.0',
+                'v6.9.0',
+            ],
+        ],
+    ])('finds the majors that remove the call in %s', (code, majors) => {
+        expect(removingMajors(oldCallOf(code))).toEqual(majors);
+    });
+
+    /** @characterization */
+    it.each([
+        ["if (Shopware.Feature.isActive('V6_8_0_0')) { this.old(); }"],
+        ["if (!Shopware.Feature.isActive('V6_8_0_0') || hasTabs) { this.old(); }"],
+        ["function load() { if (Shopware.Feature.isActive('V6_8_0_0') && hasTabs) { return; } this.old(); }"],
+        ["function load() { if (!Shopware.Feature.isActive('V6_8_0_0')) { return; } this.old(); }"],
+        ["const value = Shopware.Feature.isActive('V6_8_0_0') && this.old();"],
+        ["if (!Shopware.Feature.isActive('DOCUMENT_GENERATION_REWORK')) { this.old(); }"],
+    ])('finds no major that removes the call in %s', (code) => {
+        expect(removingMajors(oldCallOf(code))).toEqual([]);
     });
 });
 

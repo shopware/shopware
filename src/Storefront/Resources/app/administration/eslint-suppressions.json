@@ -115,6 +115,9 @@
     },
     "max-lines": {
       "count": 1
+    },
+    "sw-deprecation-rules/require-deprecation-guard": {
+      "count": 2
     }
   },
   "src/modules/sw-theme-manager/page/sw-theme-manager-detail/sw-theme-manager-detail.html.twig": {

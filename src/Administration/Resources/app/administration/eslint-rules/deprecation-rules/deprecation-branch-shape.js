@@ -11,9 +11,10 @@ const { createJiti } = require('jiti');
 const { walk } = require('./upgrade-helpers/component-tags');
 const { twigInterpolations } = require('./upgrade-helpers/twig-interpolations');
 const { featureCheckOf, majorVersionOf, conditionOf, majorTruth } = require('./utils/flag-conditions');
+const { deprecatedVersions, branchMarkerVersions, memberMarkerVersions } = require('./utils/script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
-const { parseMarkers, parseTemplateMarkers } = createJiti(__filename)('./utils/api-markers.ts');
+const { parseTemplateMarkers } = createJiti(__filename)('./utils/api-markers.ts');
 
 /** The directives that render or show an element on a condition of their own. */
 const BRANCH_DIRECTIVES = new Set([
@@ -23,9 +24,6 @@ const BRANCH_DIRECTIVES = new Set([
 
 /** The directive of a later link in a `v-if` chain. */
 const ELSE_IF_DIRECTIVE = 'else-if';
-
-/** Statements and members a marker of a ternary may go above, the innermost one around the ternary. */
-const MARKER_HOLDER = /Statement$|Declaration$|^Property$|^PropertyDefinition$/;
 
 /** How `flagAsValue` says that a check is read as a value, in a script or a directive and in an interpolation. */
 const VALUE_READING = 'is read as a value';
@@ -42,13 +40,6 @@ const USAGE = {
     elseIfLink: 'elseIfLink',
     value: 'value',
 };
-
-/**
- * Whether `node` is a function, where a ternary in an expression body has no statement to carry its marker.
- */
-function isFunction(node) {
-    return ['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node.type);
-}
 
 /**
  * The name of the directive whose expression `container` is, like `if` for `v-if`; `null` for an interpolation,
@@ -92,68 +83,6 @@ function usageOf(condition) {
     }
 
     return USAGE.value;
-}
-
-/**
- * The innermost statement or member around a ternary, `null` when a function comes first, like an arrow body.
- */
-function holderOf(ternary) {
-    for (let current = ternary.parent; current && !isFunction(current); current = current.parent) {
-        if (MARKER_HOLDER.test(current.type)) {
-            return current;
-        }
-    }
-
-    return null;
-}
-
-/**
- * The nodes of a script the marker of a branch may go directly above: the `if` or the short-circuit statement itself.
- * A ternary may carry it itself, before its test, or on the innermost statement or member around it.
- */
-function scriptMarkerAnchors(condition) {
-    const { parent } = condition;
-
-    if (parent.type !== 'ConditionalExpression') {
-        return [parent];
-    }
-
-    return [
-        parent,
-        condition,
-        holderOf(parent),
-    ].filter(Boolean);
-}
-
-/**
- * The function the script node runs in, `null` at the top level of the file.
- */
-function enclosingFunction(node) {
-    for (let current = node.parent; current; current = current.parent) {
-        if (isFunction(current)) {
-            return current;
-        }
-    }
-
-    return null;
-}
-
-/**
- * The declaration whose doc comment describes `fn`: the member of an object or class it is the value of, the
- * function declaration itself, or the variable it initialises. `null` for a callback or another inline function.
- */
-function memberOf(fn) {
-    const { parent } = fn;
-
-    if (fn.type === 'FunctionDeclaration') {
-        return fn;
-    }
-
-    if (['Property', 'MethodDefinition', 'PropertyDefinition'].includes(parent.type) && parent.value === fn) {
-        return parent;
-    }
-
-    return parent.type === 'VariableDeclarator' && parent.init === fn ? parent.parent : null;
 }
 
 /**
@@ -205,24 +134,6 @@ function commentRunStart(text, offset) {
     }
 }
 
-/**
- * The versions of the well-formed `@deprecated tag:` markers among `matches`. `valid-api-markers` reports the
- * malformed ones.
- */
-function deprecatedVersions(matches) {
-    return matches
-        .map((match) => match.marker)
-        .filter((marker) => marker?.tag === 'deprecated')
-        .map((marker) => marker.version);
-}
-
-/**
- * The versions of the well-formed `@deprecated tag:` markers in `comments` of a script.
- */
-function commentMarkerVersions(comments) {
-    return comments.flatMap((comment) => deprecatedVersions(parseMarkers(comment.value)));
-}
-
 /** @type {import('eslint').Rule.RuleModule} */
 module.exports = {
     meta: {
@@ -264,15 +175,6 @@ module.exports = {
         const checkedConditions = new Set();
 
         /**
-         * The comments directly above a script node, or above the export of it.
-         */
-        function commentsAbove(node) {
-            const commented = node.parent?.type.startsWith('Export') ? node.parent : node;
-
-            return sourceCode.getCommentsBefore(commented);
-        }
-
-        /**
          * The `@deprecated tag:` versions of the comments directly above the branch of `condition` itself.
          */
         function ownMarkerVersions(condition, inTemplate) {
@@ -283,10 +185,7 @@ module.exports = {
                 return deprecatedVersions(parseTemplateMarkers(sourceCode.text.slice(start, anchor.range[0])));
             }
 
-            // A ternary and its test start at the same token unless the test has parentheses, so dedupe the comments.
-            const comments = new Set(scriptMarkerAnchors(condition).flatMap(commentsAbove));
-
-            return commentMarkerVersions([...comments]);
+            return branchMarkerVersions(sourceCode, condition);
         }
 
         /**
@@ -294,10 +193,7 @@ module.exports = {
          * so the major deletes the branch with the whole member. A member of another major does not mark the branch.
          */
         function isRemovedWithMember(branch, version) {
-            const fn = enclosingFunction(branch);
-            const member = fn ? memberOf(fn) : null;
-
-            return member !== null && commentMarkerVersions(commentsAbove(member)).includes(version);
+            return memberMarkerVersions(sourceCode, branch).includes(version);
         }
 
         /**

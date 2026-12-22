@@ -254,7 +254,8 @@ lifecycle. What the marker sits on decides what it requires:
 | a function, method, `computed` accessor, getter or class constructor | `triggerDeprecationOrThrow()` with the tag's major as its **first** statement |
 | a component, in its file header or on its `export default` | the root `deprecated` option, with the tag's version |
 | a prop | the prop's `deprecated` option, with the tag's version |
-| a value, type, import, lifecycle hook, `data`, `watch`, `provide`, `inject`, store `state` or `getters`, a `Component.register()` call, or a statement inside a body | nothing |
+| a value, type, import, lifecycle hook, `data`, `watch`, `provide`, `inject`, store `state` or `getters`, or a statement at the top level of a file, like a `Component.register()` call | nothing |
+| a statement inside a function | a branch of the tag's major around it, or a member marked for that major that holds it, see below |
 
 A file header without a component covers every export of the file. `@private`, `_`-prefixed and `#private`
 declarations are skipped. A class core creates on its own, like an API service, may guard each method instead of
@@ -262,13 +263,18 @@ its constructor. Any other function core runs on its own takes an
 `eslint-disable-next-line sw-deprecation-rules/require-deprecation-guard -- <reason>`.
 
 A deprecated component carries its marker in its own file, because the rule only reads the file it lints.
-A marker on the `Component.register()` call is a reminder for the removal.
+A marker on its `Component.register()` call does not mark the component.
 
 The rule also checks the other way round: every `triggerDeprecationOrThrow('<flag>', …)` call needs a
 `@deprecated tag:` marker on a declaration or statement that encloses it, or in the file header, and the nearest
 of them has to announce the major of the flag. A guard of a deprecated argument or usage pattern takes a
-`// @deprecated tag:vX.Y.Z - …` comment right above it. Such a marker on a statement inside a body is a reminder
-for the removal and no announcement of a public element.
+`// @deprecated tag:vX.Y.Z - …` comment right above it.
+Such a marker announces no public element.
+
+A marker alone removes nothing, so a `@deprecated tag:` marker above a statement inside a function needs something that removes the statement in the tag's major:
+a branch of that major's flag around it, like `if (!Shopware.Feature.isActive('V6_9_0_0')) { … }` with its own marker above it, code after an early exit of that major, or a member marked for that major that holds the statement, also in a callback inside it or in the `get` or `set` of a marked computed.
+The marker names the major of that branch or member.
+Markers that belong to something else are left to the checks that own them: above a branch of a major flag (`deprecation-branch-shape`), above a guard or an `if` that starts with one, above a local function or class, which needs a guard of its own, and above `this.x = …` in a constructor, which declares a class member.
 
 The `deprecated` option is an object literal with a string `version`, so the rule can compare it with the marker.
 A marker counts once it follows the grammar of `valid-api-markers`, which reports any other.

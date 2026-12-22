@@ -7,7 +7,12 @@
 
 const { createJiti } = require('jiti');
 const { majorVersionOf, isAtOrBefore, endsWithExit, removingMajors } = require('./flag-conditions');
-const { isFunction, deprecatedVersions, leadingMarkerVersions, functionMarkerVersions } = require('./script-markers');
+const {
+    isFunction,
+    deprecatedVersions,
+    functionMarkerVersions,
+    enclosingDeclarationMarkerVersions,
+} = require('./script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS module.
 const { parseMarkers } = createJiti(__filename)('./api-markers.ts');
@@ -27,16 +32,6 @@ const SYNC_CALLBACK_METHODS = new Set([
     'reduceRight',
     'some',
     'sort',
-]);
-
-/** Nodes whose doc comment can mark everything inside of them as deprecated, like a method or a constant. */
-const DECLARATIONS = new Set([
-    'Property',
-    'MethodDefinition',
-    'PropertyDefinition',
-    'FunctionDeclaration',
-    'ClassDeclaration',
-    'VariableDeclaration',
 ]);
 
 /**
@@ -157,15 +152,10 @@ function fileMarkerVersions(sourceCode) {
  * `@deprecated tag:` marker, which the major deletes as a whole.
  */
 function scriptRemovingMajors(sourceCode, node) {
-    const majors = [...removingMajors(node)];
-
-    for (let current = node.parent; current; current = current.parent) {
-        if (DECLARATIONS.has(current.type)) {
-            majors.push(...leadingMarkerVersions(sourceCode, current));
-        }
-    }
-
-    return majors;
+    return [
+        ...removingMajors(node),
+        ...enclosingDeclarationMarkerVersions(sourceCode, node),
+    ];
 }
 
 /**

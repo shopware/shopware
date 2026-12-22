@@ -5,7 +5,7 @@
 API report of component `sw-radio-panel` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-radio-panel  private  js  [private]
+component sw-radio-panel  private  js  [deprecated tag:v6.9.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/base/sw-radio-panel/index.js  [private]
   template src/app/component/base/sw-radio-panel/sw-radio-panel.html.twig  [private]
@@ -39,7 +39,7 @@ methods
   toggle(): any  [private]
 
 blocks
-  sw_radio_panel  [private]
+  sw_radio_panel  [deprecated tag:v6.9.0] [private]
     sw_radio_panel_body  [private]
       sw_radio_panel_body_radio  [private]
       sw_radio_panel_body_slot  [private]

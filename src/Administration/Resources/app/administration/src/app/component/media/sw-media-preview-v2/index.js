@@ -1,4 +1,10 @@
-import { isPlayableMediaFormat, shouldShowUnsupportedFormatWarning } from 'src/app/service/media-format.service';
+import {
+    getFileIconFormat,
+    getFileNameOfUrl,
+    getMimeTypeByFileName,
+    isPlayableMediaFormat,
+    shouldShowUnsupportedFormatWarning,
+} from 'src/app/service/media-format.service';
 import { getVideoCaptions, loadCaptionTracks, releaseCaptionTracks } from 'src/app/service/video-caption.service';
 import useNotification from 'src/app/composables/use-notification';
 import template from './sw-media-preview-v2.html.twig';
@@ -24,12 +30,26 @@ const { fileReader, EventBus } = Shopware.Utils;
 export default {
     template,
 
-    inject: ['repositoryFactory', 'feature'],
+    inject: {
+        repositoryFactory: { from: 'repositoryFactory' },
+        feature: { from: 'feature' },
+        // Only the file icon needs it, so a parent that does not provide it still renders the preview.
+        fileValidationService: {
+            from: 'fileValidationService',
+            default: () => Shopware.Service('fileValidationService'),
+        },
+    },
 
     emits: ['click', 'media-preview-play', 'media-preview-load-error'],
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement. The preview renders `mt-file-icon` instead of the placeholder images.
+     */
     placeholderThumbnailsBasePath: '/administration/administration/static/img/media-preview/',
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement. `mt-file-icon` derives the icon from the file name and mime type.
+     */
     placeHolderThumbnails: {
         application: {
             'adobe.illustrator': 'icons-multicolor-file-thumbnail-ai',
@@ -122,6 +142,7 @@ export default {
             dataUrl: '',
             urlPreviewFailed: false,
             imagePreviewFailed: false,
+            videoPreviewFailed: false,
             captionTracks: [],
         };
     },
@@ -188,6 +209,10 @@ export default {
             return /.*svg.*/.test(this.mimeType);
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement. The preview renders `mt-file-icon` instead of the placeholder images.
+         */
+        // eslint-disable-next-line sw-deprecation-rules/require-deprecation-guard -- the placeholder images without the v6.8.0.0 flag read it on every render
         placeholderIcon() {
             if (!this.mimeType) {
                 return 'icons-multicolor-file-thumbnail-broken';
@@ -204,8 +229,80 @@ export default {
             return 'icons-multicolor-file-thumbnail-normal';
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement. The preview renders `mt-file-icon` instead of the placeholder images.
+         */
+        // eslint-disable-next-line sw-deprecation-rules/require-deprecation-guard -- the placeholder images without the v6.8.0.0 flag read it on every render
         placeholderIconPath() {
             return `${this.$options.placeholderThumbnailsBasePath}${this.placeholderIcon}.svg`;
+        },
+
+        /**
+         * Name of the file behind the preview, with its extension. A media entity keeps name and extension apart,
+         * a browser `File` has only the full name, and a URL carries it in its path.
+         */
+        fileIconName() {
+            const source = this.trueSource;
+
+            if (!source || typeof source !== 'object') {
+                return '';
+            }
+
+            if (source instanceof URL) {
+                return getFileNameOfUrl(source);
+            }
+
+            if (source.fileName) {
+                return this.mediaNameFilter(source, source.fileName);
+            }
+
+            return source.name ?? '';
+        },
+
+        /**
+         * Mime type the file icon is derived from. The type of a URL is taken from its file extension, as the browser
+         * cannot read it.
+         */
+        fileIconMimeType() {
+            if (!this.isUrl) {
+                return this.mimeType;
+            }
+
+            return getMimeTypeByFileName(this.fileIconName, this.fileValidationService);
+        },
+
+        /**
+         * Format of the file icon, from the mime type the server detected for a stored media entity. A picked file
+         * and a URL have no such mime type, so the icon derives their format from the file name.
+         */
+        fileIconFormat() {
+            return getFileIconFormat(this.trueSource?.mimeType, this.fileValidationService);
+        },
+
+        /**
+         * Accessible name of the file icon. The broken icon only shows a cross, so its name says what happened.
+         */
+        fileIconLabel() {
+            if (this.fileIconBroken) {
+                return this.$t('global.sw-media-preview-v2.textLoadFailed');
+            }
+
+            return this.fileIconName || this.fileIconMimeType;
+        },
+
+        /**
+         * The file cannot be shown: the browser could not load the image or video, or the media has no file.
+         */
+        fileIconBroken() {
+            return this.imagePreviewFailed || this.videoPreviewFailed || (!this.mimeType && !this.fileIconName);
+        },
+
+        /**
+         * A private video cannot be streamed, and one the browser could not load has nothing to show. Both show the
+         * file icon instead of the video. Without the major flag a failed video keeps its element, as before.
+         */
+        showVideoFallback() {
+            return this.mediaIsPrivate || (this.videoPreviewFailed && this.feature.isActive('v6.8.0.0'));
         },
 
         lockIsVisible() {
@@ -326,6 +423,7 @@ export default {
         source() {
             this.urlPreviewFailed = false;
             this.imagePreviewFailed = false;
+            this.videoPreviewFailed = false;
             this.fetchSourceIfNecessary();
         },
         previewUrl(newUrl, oldUrl) {
@@ -471,6 +569,7 @@ export default {
          * The browser could not load the video, e.g. as the file is broken or its codec is not supported.
          */
         onMediaLoadError() {
+            this.videoPreviewFailed = true;
             this.$emit('media-preview-load-error', { item: this.trueSource });
         },
 

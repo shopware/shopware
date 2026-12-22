@@ -12,6 +12,7 @@ component sw-media-preview-v2  public  js
 
 inject
   feature
+  fileValidationService
   repositoryFactory
 
 props
@@ -35,6 +36,7 @@ data
   imagePreviewFailed: any
   trueSource: any
   urlPreviewFailed: any
+  videoPreviewFailed: any
   width: any
 
 computed
@@ -43,6 +45,11 @@ computed
   alt: any
   assetFilter: any
   canBeTransparent: any
+  fileIconBroken: any
+  fileIconFormat: any
+  fileIconLabel: any
+  fileIconMimeType: any
+  fileIconName: any
   hasVideoCover: any
   isFile: any
   isIcon: any
@@ -56,10 +63,11 @@ computed
   mediaRepository: any
   mimeType: any
   mimeTypeGroup: any
-  placeholderIcon: any
-  placeholderIconPath: any
+  placeholderIcon: any  [deprecated tag:v6.8.0]
+  placeholderIconPath: any  [deprecated tag:v6.8.0]
   previewUrl: any
   showUnsupportedFormatWarning: any
+  showVideoFallback: any
   sourceSet: any
   transparencyClass: any
   videoCaptions: any
@@ -95,9 +103,13 @@ blocks
     sw_media_preview_v2_file_types  [after v-if]
       sw_media_preview_v2_file_type_check
         sw_media_preview_v2_file_type_audio
+          sw_media_preview_v2_file_type_audio_file_icon  [from v6.8.0]
         sw_media_preview_v2_file_type_image
+          sw_media_preview_v2_file_type_image_file_icon  [from v6.8.0]
         sw_media_preview_v2_file_type_placeholder
+          sw_media_preview_v2_file_type_placeholder_file_icon  [from v6.8.0]
         sw_media_preview_v2_file_type_video
+          sw_media_preview_v2_file_type_video_file_icon  [from v6.8.0]
           sw_media_preview_v2_video_captions
         sw_media_preview_v2_unsupported_format_warning
     sw_media_preview_v2_no_media

@@ -86,6 +86,23 @@ $sw-media-preview-v2-play-icon-circle-size: 42px;
         padding: 0;
     }
 
+    // The page of the icon is three quarters as wide as it is high and follows the width of its parent,
+    // so the box takes its width from the height of the preview and the icon never overflows it.
+    .sw-media-preview-v2__file-icon {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        height: 60%;
+        max-width: 100%;
+        aspect-ratio: 3 / 4;
+
+        &.is--above-player {
+            top: 40%;
+            height: 50%;
+        }
+    }
+
     .sw-media-preview-v2__locked-icon {
         position: absolute;
         top: 2px;

@@ -1,5 +1,11 @@
 import { startC2pa } from 'src/core/helper/ai-origin.helper';
-import { isPlayableMediaFormat, shouldShowUnsupportedFormatWarning } from 'src/app/service/media-format.service';
+import {
+    getFileIconFormat,
+    getFileNameOfUrl,
+    getMimeTypeByFileName,
+    isPlayableMediaFormat,
+    shouldShowUnsupportedFormatWarning,
+} from 'src/app/service/media-format.service';
 import template from './sw-media-upload-v2.html.twig';
 import './sw-media-upload-v2.scss';
 
@@ -9,18 +15,6 @@ const { fileReader } = Shopware.Utils;
 const { fileSize } = Shopware.Utils.format;
 const INPUT_TYPE_FILE_UPLOAD = 'file-upload';
 const INPUT_TYPE_URL_UPLOAD = 'url-upload';
-
-/**
- * Mime types the server also detects for more specific formats, e.g. `text/plain` for a CSV file
- * or `application/zip` for an office document. They say less about the file than its extension.
- */
-const GENERIC_MIME_TYPES = [
-    'application/octet-stream',
-    'text/plain',
-    'application/zip',
-    'application/x-zip',
-    'application/x-zip-compressed',
-];
 
 function isDuplicationException(error) {
     return error?.response?.data?.errors?.some((err) => {
@@ -251,35 +245,29 @@ export default {
             const file = this.previewFile;
 
             if (file instanceof URL) {
-                // An extension can belong to several mime types, e.g. `mp3` to `video/mp3` and `audio/mpeg`.
-                // A playable one wins, so the file is not reported as an unsupported format.
-                const mimeTypes = this.fileValidationService.getMimeTypesByFileName(this.previewFileName);
-
-                return mimeTypes.find(isPlayableMediaFormat) ?? mimeTypes[0] ?? '';
+                return getMimeTypeByFileName(this.previewFileName, this.fileValidationService);
             }
 
             return file?.mimeType ?? file?.type ?? '';
         },
 
         /**
-         * Format of the file icon of a stored media entity, taken from its mime type. The server detects that from
-         * the content of the file, so it wins over the extension, which is only part of the name. Without a result
-         * the icon derives the format from the file name. A picked file and a URL have no such mime type.
+         * Format of the file icon, from the mime type the server detected for a stored media entity. A picked file
+         * and a URL have no such mime type, so the icon derives their format from the file name.
          */
         previewFileFormat() {
-            const mimeType = this.previewFile?.mimeType;
-
-            if (!mimeType || GENERIC_MIME_TYPES.includes(mimeType)) {
-                return undefined;
-            }
-
-            return this.fileValidationService.extensionByType[mimeType]?.[0];
+            return getFileIconFormat(this.previewFile?.mimeType, this.fileValidationService);
         },
 
         /**
          * Accessible name of the file icon. A picked file has no separate file name text, so the icon carries it.
+         * The broken icon of a video that could not be loaded only shows a cross, so its name says what happened.
          */
         previewFileLabel() {
+            if (this.videoPreviewFailed) {
+                return this.$t('global.sw-media-preview-v2.textLoadFailed');
+            }
+
             return this.previewFileName || this.previewMimeType;
         },
 
@@ -525,17 +513,7 @@ export default {
                 return this.urlUploadFileName;
             }
 
-            try {
-                const path = new URL(url.href);
-                path.search = '';
-                path.hash = '';
-
-                const { fileName, extension } = fileReader.getNameAndExtensionFromUrl(path);
-
-                return this.mediaNameFilter({ fileName, fileExtension: extension }, fileName);
-            } catch (_error) {
-                return '';
-            }
+            return getFileNameOfUrl(url);
         },
 
         onRemoveMediaItem() {

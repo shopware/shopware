@@ -81,15 +81,17 @@ describe('src/app/component/media/sw-media-upload-v2 video in the single file pr
 
     /** @characterization */
     it.activeFeatureFlags(['v6.8.0.0'])(
-        'should fall back to the file icon when the browser cannot load the video',
+        'should fall back to the broken file icon, named after the failure, when the browser cannot load the video',
         async () => {
             const wrapper = await createWrapper({ source: storedVideo });
 
             await wrapper.find('.sw-media-upload-v2__preview video source').trigger('error');
 
-            const preview = wrapper.find('.sw-media-upload-v2__preview.is--file-icon');
+            const icon = wrapper.find('.sw-media-upload-v2__preview.is--file-icon .mt-file-icon');
 
-            expect(preview.find('.mt-file-icon__format').text()).toBe('MP4');
+            expect(icon.classes()).toContain('mt-file-icon--broken');
+            expect(icon.attributes('aria-label')).toBe('global.sw-media-preview-v2.textLoadFailed');
+            expect(wrapper.find('.sw-media-upload-v2__warning-icon').exists()).toBe(true);
             expect(wrapper.find('video').exists()).toBe(false);
         },
     );

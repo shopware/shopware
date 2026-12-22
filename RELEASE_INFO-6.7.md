@@ -1537,6 +1537,23 @@ Available without the flag:
 - `mt-file-icon` is registered globally and can be used in Administration extensions.
 - `sw-media-preview-v2` has the new prop `hide-play-button`, previews a picked video file, and emits `media-preview-load-error` when a video cannot be loaded.
 
+### `sw-media-preview-v2` shows the Meteor file icon for media without a preview behind the `v6.8.0.0` feature flag
+
+With the `v6.8.0.0` feature flag, `sw-media-preview-v2` renders the Meteor `mt-file-icon` with the format label, for example `PDF`, instead of the static placeholder images.
+This covers the grid tiles, the list rows, the sidebar and the media modal of the media library, and every other place that renders the preview.
+The icon shows for a file without an image, video or audio preview, above the player of an audio file, for a private video, and for a video the browser does not play, together with the unsupported format warning.
+It scales with the preview and hides its label in small previews, so it never overflows a tile.
+For a stored media entity the format follows its MIME type, and its file extension only for a generic or unknown MIME type.
+A file of unknown type shows the plain page icon.
+An image or video the browser could not load, and a media entity without a file, show the `broken` state of the icon, with the same warning triangle and tooltip as an unsupported format, saying that the file could not be loaded.
+`sw-media-upload-v2` shows the same broken icon and warning for a selected video the browser could not load.
+Without the flag, the placeholder images render as before.
+
+The new markup has its own blocks inside the existing ones, `sw_media_preview_v2_file_type_image_file_icon`, `sw_media_preview_v2_file_type_video_file_icon`, `sw_media_preview_v2_file_type_audio_file_icon` and `sw_media_preview_v2_file_type_placeholder_file_icon`.
+The placeholder images, the computed properties `placeholderIcon` and `placeholderIconPath`, the options `placeHolderThumbnails` and `placeholderThumbnailsBasePath`, and the files `static/img/media-preview/icons-multicolor-file-thumbnail-*.svg` are deprecated for 6.8, see [`sw-media-preview-v2` placeholder images](./UPGRADE-6.8.md#sw-media-preview-v2-placeholder-images).
+
+Available without the flag, the media format service exports `GENERIC_MIME_TYPES`, the MIME types the server also detects for more specific formats.
+
 ### The public API snapshot shows when a component is deprecated
 
 The report of a component in `public-api/` now shows the `@deprecated` or `@bc-change` marker of the component on its `component` line, for example `component sw-order-user-card  public  js  [deprecated tag:v6.8.0]`.

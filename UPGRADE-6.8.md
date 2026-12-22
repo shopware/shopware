@@ -2063,6 +2063,24 @@ The product, customer and order Admin OpenSearch indexes gained the numeric `aut
 If `ENABLE_OPENSEARCH_FOR_ADMIN_API` is enabled, rebuild the Admin OpenSearch indexes with `bin/console es:admin:index` after upgrading to 6.8 or enabling `v6.8.0.0`.
 Custom decorators that replace index mappings or documents must include this field to support insertion-order sorting.
 
+## `sw-media-preview-v2` placeholder images
+
+`sw-media-preview-v2` no longer renders the static placeholder images for media without a preview.
+It renders the Meteor `mt-file-icon` instead, which derives the icon and the format label from the file name and the MIME type, and shows a `broken` state for media the browser could not load.
+
+The following were removed:
+
+| Removed | Use instead |
+|---|---|
+| The `<img class="sw-media-preview-v2__placeholder">` elements in the blocks `sw_media_preview_v2_file_type_image`, `sw_media_preview_v2_file_type_video`, `sw_media_preview_v2_file_type_audio` and `sw_media_preview_v2_file_type_placeholder` | The blocks `sw_media_preview_v2_file_type_image_file_icon`, `sw_media_preview_v2_file_type_video_file_icon`, `sw_media_preview_v2_file_type_audio_file_icon` and `sw_media_preview_v2_file_type_placeholder_file_icon`, which render `mt-file-icon` inside `.sw-media-preview-v2__file-icon` |
+| The computed properties `placeholderIcon` and `placeholderIconPath` | The props of `mt-file-icon`: `fileIconName`, `fileIconMimeType`, `fileIconFormat`, `fileIconLabel` and `fileIconBroken` |
+| The component options `placeHolderThumbnails` and `placeholderThumbnailsBasePath` | `mt-file-icon` resolves the icon from the file name and the MIME type itself |
+| The files `src/Administration/Resources/app/administration/static/img/media-preview/icons-multicolor-file-thumbnail-*.svg` | `mt-file-icon`, which is registered globally and can be used in any Administration template |
+
+A video the browser could not load shows the broken file icon instead of the video element and its play button.
+Styles and selectors that target `.sw-media-preview-v2__placeholder` no longer match.
+Use `.sw-media-preview-v2__file-icon` for the box of the icon.
+
 ## `sw-media-upload-v2` preview blocks
 
 In the `regular` variant, the single file preview of `sw-media-upload-v2` no longer renders every selected file through `sw-media-preview-v2`.

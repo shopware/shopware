@@ -35,6 +35,17 @@
 
     {% block sw_settings_tax_list_smart_bar_actions %}
     <template #smart-bar-actions>
+        {% block sw_settings_tax_list_smart_bar_actions_review %}
+        <mt-button
+            class="sw-settings-tax-list__button-review"
+            variant="secondary"
+            size="default"
+            @click="$router.push({ name: 'sw.settings.tax.review' })"
+        >
+            {{ $t('sw-settings-tax.list.buttonReview') }}
+        </mt-button>
+        {% endblock %}
+
         {% block sw_settings_tax_list_smart_bar_actions_add %}
         <mt-button
             v-tooltip.bottom="{
@@ -63,6 +74,22 @@
     {% block sw_settings_tax_list_content %}
     <template #content>
         <sw-card-view>
+            {% block sw_settings_tax_list_review_notice %}
+            <mt-banner
+                v-if="reviewCount > 0"
+                class="sw-settings-tax-list__review-notice"
+                variant="attention"
+            >
+                {{ $t('sw-settings-tax.list.reviewNotice', { count: reviewCount }, reviewCount) }}
+                <router-link
+                    class="sw-settings-tax-list__review-notice-link"
+                    :to="{ name: 'sw.settings.tax.review' }"
+                >
+                    {{ $t('sw-settings-tax.list.reviewNoticeLink') }}
+                </router-link>
+            </mt-banner>
+            {% endblock %}
+
             {% block sw_settings_tax_list_content_card %}
             <mt-card
                 position-identifier="sw-settings-tax-list-content"

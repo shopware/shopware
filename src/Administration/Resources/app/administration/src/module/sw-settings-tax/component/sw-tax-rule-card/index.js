@@ -1,3 +1,11 @@
+import {
+    applyKeepMyRate,
+    applyResetToShopwareRate,
+    getOrigin,
+    isModified,
+    needsReview,
+    saveReloaded,
+} from '../../service/shipped-tax-rate.service';
 import template from './sw-tax-rule-card.html.twig';
 import './sw-tax-rule-card.scss';
 
@@ -7,8 +15,6 @@ import './sw-tax-rule-card.scss';
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
-
-const SHIPPED_RATE_TOLERANCE = 0.0005;
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -205,42 +211,23 @@ export default {
         },
 
         getOrigin(taxRule) {
-            if (taxRule.shippedTaxRate === null || taxRule.shippedTaxRate === undefined) {
-                return 'yours';
-            }
-
-            return Math.abs(taxRule.taxRate - taxRule.shippedTaxRate) < SHIPPED_RATE_TOLERANCE ? 'shopware' : 'modified';
+            return getOrigin(taxRule);
         },
 
         isModified(taxRule) {
-            return this.getOrigin(taxRule) === 'modified';
+            return isModified(taxRule);
         },
 
         needsReview(taxRule) {
-            if (!this.isModified(taxRule)) {
-                return false;
-            }
-
-            if (!taxRule.shippedReviewedAt) {
-                return true;
-            }
-
-            return new Date(taxRule.shippedReviewedAt) < new Date(taxRule.shippedAt);
+            return needsReview(taxRule);
         },
 
         onResetToShopwareRate(taxRule) {
-            return this.saveRule(taxRule.id, (rule) => {
-                rule.taxRate = rule.shippedTaxRate;
-            });
+            return this.saveRule(taxRule.id, applyResetToShopwareRate);
         },
 
         onKeepMyRate(taxRule) {
-            return this.saveRule(taxRule.id, (rule) => {
-                // never earlier than shippedAt, so a slow client clock cannot leave the change unacknowledged
-                const reviewedAt = Math.max(Date.now(), new Date(rule.shippedAt).getTime() || 0);
-
-                rule.shippedReviewedAt = new Date(reviewedAt).toISOString();
-            });
+            return this.saveRule(taxRule.id, applyKeepMyRate);
         },
 
         /**
@@ -249,13 +236,7 @@ export default {
         saveRule(id, applyChange) {
             this.cardLoading = true;
 
-            return this.taxRuleRepository
-                .get(id)
-                .then((rule) => {
-                    applyChange(rule);
-
-                    return this.taxRuleRepository.save(rule);
-                })
+            return saveReloaded(this.taxRuleRepository, id, applyChange)
                 .catch(() => {
                     this.createNotificationError({
                         message: this.$t('sw-settings-tax.taxRuleCard.messageSaveError'),

@@ -1,3 +1,4 @@
+import { createShippedRulesCriteria, needsReview } from '../../service/shipped-tax-rate.service';
 import { SHIPPED_TAX_NAMES } from '../../constant/sw-settings-tax.constant';
 import template from './sw-settings-tax-list.html.twig';
 import './sw-settings-tax-list.scss';
@@ -29,6 +30,7 @@ export default {
             defaultTaxRateId: null,
             selectedDefaultTaxRateId: null,
             showSortingModal: false,
+            reviewCount: 0,
         };
     },
 
@@ -41,6 +43,9 @@ export default {
     computed: {
         taxRepository() {
             return this.repositoryFactory.create('tax');
+        },
+        taxRuleRepository() {
+            return this.repositoryFactory.create('tax_rule');
         },
         taxProviderRepository() {
             return this.repositoryFactory.create('tax_provider');
@@ -60,7 +65,15 @@ export default {
         },
     },
 
+    created() {
+        this.createdComponent();
+    },
+
     methods: {
+        createdComponent() {
+            this.loadReviewCount();
+        },
+
         getList() {
             const criteria = new Criteria(this.page, this.limit);
             this.isLoading = true;
@@ -92,6 +105,17 @@ export default {
                 });
 
             this.loadTaxProviders();
+        },
+
+        loadReviewCount() {
+            return this.taxRuleRepository
+                .search(createShippedRulesCriteria())
+                .then((rules) => {
+                    this.reviewCount = rules.filter((rule) => needsReview(rule)).length;
+                })
+                .catch(() => {
+                    this.reviewCount = 0;
+                });
         },
 
         editLink(taxProviderId) {
@@ -174,6 +198,7 @@ export default {
             return this.taxRepository.delete(id).then(() => {
                 this.invalidateTaxCaches();
                 this.getList();
+                this.loadReviewCount();
             });
         },
 

@@ -13,6 +13,7 @@ async function createWrapper(privileges = [], additionalOptions = {}) {
         {
             global: {
                 mocks: {
+                    ...(additionalOptions.$t ? { $t: additionalOptions.$t } : {}),
                     $route: {
                         query: {
                             page: 1,
@@ -46,6 +47,12 @@ async function createWrapper(privileges = [], additionalOptions = {}) {
                                             },
                                         },
                                     ]);
+                                }
+
+                                if (entity === 'tax_rule') {
+                                    additionalOptions.searchSpy?.();
+
+                                    return Promise.resolve(additionalOptions.taxRules ?? []);
                                 }
 
                                 return Promise.resolve([
@@ -132,6 +139,7 @@ async function createWrapper(privileges = [], additionalOptions = {}) {
                         },
                         template: `
                     <div>
+                        <button class="stub-sort" @click="$emit('column-sort', { dataIndex: 'name' })"></button>
                         <span v-for="column in columns" :key="column.property" class="column-label">{{ $t(column.label) }}</span>
                         <template v-for="item in (dataSource || items)">
                             <slot name="actions" v-bind="{ item }"></slot>
@@ -143,8 +151,11 @@ async function createWrapper(privileges = [], additionalOptions = {}) {
                     },
                     'sw-language-switch': true,
                     'sw-context-menu-item': true,
-                    'sw-search-bar': true,
+                    'sw-search-bar': {
+                        template: '<button class="stub-search" @click="$emit(\'search\', \'x\')"></button>',
+                    },
                     'sw-modal': true,
+                    'mt-banner': { template: '<div class="mt-banner"><slot></slot></div>' },
                     'router-link': { template: '<a class="router-link"><slot></slot></a>' },
 
                     'sw-button-process': {
@@ -162,6 +173,107 @@ async function createWrapper(privileges = [], additionalOptions = {}) {
 }
 
 describe('module/sw-settings-tax/page/sw-settings-tax-list', () => {
+    /**
+     * @behavior
+     * @see adr/2026-11-26-own-the-default-tax-rates-end-to-end.md
+     */
+    describe('review notice', () => {
+        const rule = (overrides) => ({
+            id: 'r',
+            taxRate: 20,
+            shippedTaxRate: 19,
+            shippedAt: '2026-03-01T00:00:00Z',
+            shippedReviewedAt: null,
+            ...overrides,
+        });
+
+        // reports the interpolated count and the plural count, which the global mock drops
+        const $t = (key, params, count) => (params?.count === undefined ? key : `${key}|${params.count}|${count}`);
+
+        const noticeCount = async (taxRules) => {
+            const wrapper = await createWrapper(['tax.viewer'], { taxRules, $t });
+            await flushPromises();
+
+            return { wrapper, notice: wrapper.find('.sw-settings-tax-list__review-notice') };
+        };
+
+        /**
+         * @behavior
+         * @see adr/2026-11-26-own-the-default-tax-rates-end-to-end.md
+         */
+        it('shows the notice for a modified rule that was never reviewed', async () => {
+            const { notice } = await noticeCount([rule({ id: 'a' }), rule({ id: 'b' })]);
+
+            expect(notice.exists()).toBe(true);
+            expect(notice.text()).toContain('sw-settings-tax.list.reviewNotice');
+            expect(notice.text()).toContain('sw-settings-tax.list.reviewNotice|2|2');
+        });
+
+        /** @behavior */
+        it('passes a count of one for a single rule', async () => {
+            const { notice } = await noticeCount([rule()]);
+
+            expect(notice.text()).toContain('sw-settings-tax.list.reviewNotice|1|1');
+        });
+
+        /** @behavior */
+        it('does not refetch the rules when the listing is searched or sorted', async () => {
+            const searchSpy = jest.fn(() => Promise.resolve([]));
+            const wrapper = await createWrapper(['tax.viewer'], { taxRules: [], searchSpy });
+            await flushPromises();
+            const before = searchSpy.mock.calls.length;
+
+            await wrapper.find('.stub-search').trigger('click');
+            await wrapper.find('.stub-sort').trigger('click');
+            await flushPromises();
+
+            expect(before).toBe(1);
+            expect(searchSpy).toHaveBeenCalledTimes(before);
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-11-26-own-the-default-tax-rates-end-to-end.md
+         */
+        it('stays quiet for an acknowledged divergence', async () => {
+            const { notice } = await noticeCount([rule({ shippedReviewedAt: '2026-04-01T00:00:00Z' })]);
+
+            expect(notice.exists()).toBe(false);
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-11-26-own-the-default-tax-rates-end-to-end.md
+         */
+        it('raises the notice again after a newer shipped change', async () => {
+            const { notice } = await noticeCount([
+                rule({ shippedAt: '2026-05-01T00:00:00Z', shippedReviewedAt: '2026-04-01T00:00:00Z' }),
+            ]);
+
+            expect(notice.exists()).toBe(true);
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-11-26-own-the-default-tax-rates-end-to-end.md
+         */
+        it('ignores rules that match the shipped rate', async () => {
+            const { notice } = await noticeCount([rule({ taxRate: 19 }), rule({ shippedTaxRate: null })]);
+
+            expect(notice.exists()).toBe(false);
+        });
+
+        /**
+         * @behavior
+         * @see adr/2026-11-26-own-the-default-tax-rates-end-to-end.md
+         */
+        it('keeps the review page reachable when nothing needs review', async () => {
+            const { wrapper } = await noticeCount([]);
+
+            expect(wrapper.find('.sw-settings-tax-list__button-review').exists()).toBe(true);
+        });
+    });
+
     it('should be able to create a new tax', async () => {
         const wrapper = await createWrapper(['tax.creator']);
         await flushPromises();

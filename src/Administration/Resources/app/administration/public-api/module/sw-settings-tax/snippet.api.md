@@ -26,10 +26,13 @@ keys
   sw-settings-tax.general.placeholderSearchBar
   sw-settings-tax.general.taxRateSymbol
   sw-settings-tax.list.buttonAddTax
+  sw-settings-tax.list.buttonReview
   sw-settings-tax.list.columnDefault
   sw-settings-tax.list.columnDefaultTaxRate
   sw-settings-tax.list.columnName
   sw-settings-tax.list.messageDeleteSuccess  {name}
+  sw-settings-tax.list.reviewNotice  {count}  plural/2
+  sw-settings-tax.list.reviewNoticeLink
   sw-settings-tax.list.taxCardTitle
   sw-settings-tax.list.taxProvider.cardTitle
   sw-settings-tax.list.taxProvider.changePriorityButton
@@ -44,6 +47,25 @@ keys
   sw-settings-tax.list.taxProvider.statusChangedSuccess.inactive  {name}
   sw-settings-tax.list.textDeleteConfirm  {name}
   sw-settings-tax.list.textHeadline
+  sw-settings-tax.review.actionKeepMine
+  sw-settings-tax.review.actionResetToShopware
+  sw-settings-tax.review.cardTitle
+  sw-settings-tax.review.columnActiveFrom
+  sw-settings-tax.review.columnCountry
+  sw-settings-tax.review.columnInstalledRate
+  sw-settings-tax.review.columnRuleType
+  sw-settings-tax.review.columnShopwareRate
+  sw-settings-tax.review.columnStatus
+  sw-settings-tax.review.columnTaxGroup
+  sw-settings-tax.review.emptyStateDescription
+  sw-settings-tax.review.emptyStateTitle
+  sw-settings-tax.review.errorStateDescription
+  sw-settings-tax.review.errorStateTitle
+  sw-settings-tax.review.messageLoadError
+  sw-settings-tax.review.messageSaveError
+  sw-settings-tax.review.statusKept
+  sw-settings-tax.review.statusNeedsReview
+  sw-settings-tax.review.textHeadline
   sw-settings-tax.taxProviderDetail.cardTitleAvailability
   sw-settings-tax.taxProviderDetail.cardTitleSettings
   sw-settings-tax.taxProviderDetail.infoText
@@ -52,6 +74,8 @@ keys
   sw-settings-tax.taxProviderDetail.labelPriority
   sw-settings-tax.taxProviderDetail.placeholderAvailabilityRule
   sw-settings-tax.taxProviderDetail.textHeadline
+  sw-settings-tax.taxRuleCard.actionKeepMine
+  sw-settings-tax.taxRuleCard.actionResetToShopware
   sw-settings-tax.taxRuleCard.cardTitle
   sw-settings-tax.taxRuleCard.createStateDescription
   sw-settings-tax.taxRuleCard.emptyStateDescription
@@ -61,10 +85,15 @@ keys
   sw-settings-tax.taxRuleCard.labelCountryName
   sw-settings-tax.taxRuleCard.labelCreateNew
   sw-settings-tax.taxRuleCard.labelFromZipCode
+  sw-settings-tax.taxRuleCard.labelOrigin
   sw-settings-tax.taxRuleCard.labelStates
   sw-settings-tax.taxRuleCard.labelTaxRate
   sw-settings-tax.taxRuleCard.labelToZipCode
   sw-settings-tax.taxRuleCard.labelZipCode
+  sw-settings-tax.taxRuleCard.messageSaveError
+  sw-settings-tax.taxRuleCard.originModified  {shippedTaxRate}
+  sw-settings-tax.taxRuleCard.originShopware
+  sw-settings-tax.taxRuleCard.originYours
   sw-settings-tax.taxRuleCard.placeholderStates
   sw-settings-tax.taxRuleCard.searchBarPlaceholder
   sw-settings-tax.taxRuleCard.textDeleteConfirm  {name}

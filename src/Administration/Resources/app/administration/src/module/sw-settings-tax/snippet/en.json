@@ -19,7 +19,7 @@
         "changePriorityButton": "Change priority",
         "editDetailsLink": "Edit details",
         "labelActive": "Active",
-        "messageEmptyTitle":  "No tax provider found",
+        "messageEmptyTitle": "No tax provider found",
         "statusChangedSuccess": {
           "active": "Tax provider \"{name}\" is now active.",
           "inactive": "Tax provider \"{name}\" is now inactive."
@@ -30,7 +30,10 @@
           "saveSuccessful": "Tax provider priorities has been saved.",
           "errorMessage": "An error occurred while saving."
         }
-      }
+      },
+      "buttonReview": "Compare with Shopware",
+      "reviewNotice": "{count} tax rate differs from the rate Shopware ships | {count} tax rates differ from the rates Shopware ships",
+      "reviewNoticeLink": "Review tax rates"
     },
     "detail": {
       "textHeadline": "New tax rate",
@@ -45,6 +48,27 @@
       "messageSaveSuccess": "Tax rate has been saved.",
       "defaultTaxLabel": "Use for new products",
       "defaultTaxHelpText": "This tax rate will be preselected when creating new products. This can only be set for one single tax rate."
+    },
+    "review": {
+      "textHeadline": "Compare tax rates with Shopware",
+      "cardTitle": "Rates that differ from Shopware",
+      "columnCountry": "Country",
+      "columnTaxGroup": "Tax",
+      "columnRuleType": "Applies to",
+      "columnActiveFrom": "Active from",
+      "columnInstalledRate": "Installed rate",
+      "columnShopwareRate": "Shopware rate",
+      "columnStatus": "Status",
+      "statusNeedsReview": "Needs review",
+      "statusKept": "Kept",
+      "actionKeepMine": "Keep my rate",
+      "actionResetToShopware": "Reset to Shopware rate",
+      "emptyStateTitle": "All rates match Shopware",
+      "emptyStateDescription": "No tax rate differs from the rate Shopware ships",
+      "messageSaveError": "The tax rate could not be saved.",
+      "messageLoadError": "The tax rates could not be loaded.",
+      "errorStateTitle": "Tax rates could not be loaded",
+      "errorStateDescription": "Reload the page to try again."
     },
     "taxRuleCard": {
       "tooltipCountries": "If not all available countries are shown, type in a name to access undisplayed countries. Countries may be created or edited in Settings/Countries.",

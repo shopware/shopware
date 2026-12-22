@@ -19,7 +19,7 @@
         "changePriorityButton": "Priorität ändern",
         "editDetailsLink": "Bearbeiten",
         "labelActive": "Aktiv",
-        "messageEmptyTitle":  "Kein Steueranbieter gefunden",
+        "messageEmptyTitle": "Kein Steueranbieter gefunden",
         "statusChangedSuccess": {
           "active": "Steueranbieter \"{name}\" ist jetzt aktiv.",
           "inactive": "Steueranbieter \"{name}\" ist jetzt inaktiv."
@@ -30,7 +30,10 @@
           "saveSuccessful": "Die Prioritäten der Steueranbieter wurden gespeichert.",
           "errorMessage": "Ein Fehler ist beim Speichern aufgetreten."
         }
-      }
+      },
+      "buttonReview": "Mit Shopware vergleichen",
+      "reviewNotice": "{count} Steuersatz weicht vom Satz ab, den Shopware ausliefert | {count} Steuersätze weichen von den Sätzen ab, die Shopware ausliefert",
+      "reviewNoticeLink": "Steuersätze prüfen"
     },
     "detail": {
       "textHeadline": "Neuer Steuersatz",
@@ -45,6 +48,27 @@
       "messageSaveSuccess": "Steuersatz gespeichert.",
       "defaultTaxLabel": "Für neue Produkte verwenden",
       "defaultTaxHelpText": "Dieser Steuersatz wird beim Anlegen neuer Produkte vorausgewählt. Dies kann nur für einen einzigen Steuersatz gesetzt werden."
+    },
+    "review": {
+      "textHeadline": "Steuersätze mit Shopware vergleichen",
+      "cardTitle": "Sätze, die von Shopware abweichen",
+      "columnCountry": "Land",
+      "columnTaxGroup": "Steuer",
+      "columnRuleType": "Gilt für",
+      "columnActiveFrom": "Gültig ab",
+      "columnInstalledRate": "Installierter Satz",
+      "columnShopwareRate": "Shopware-Satz",
+      "columnStatus": "Status",
+      "statusNeedsReview": "Prüfung nötig",
+      "statusKept": "Beibehalten",
+      "actionKeepMine": "Meinen Satz beibehalten",
+      "actionResetToShopware": "Auf Shopware-Satz zurücksetzen",
+      "emptyStateTitle": "Alle Sätze entsprechen Shopware",
+      "emptyStateDescription": "Kein Steuersatz weicht vom Satz ab, den Shopware ausliefert",
+      "messageSaveError": "Der Steuersatz konnte nicht gespeichert werden.",
+      "messageLoadError": "Die Steuersätze konnten nicht geladen werden.",
+      "errorStateTitle": "Steuersätze konnten nicht geladen werden",
+      "errorStateDescription": "Lade die Seite neu, um es erneut zu versuchen."
     },
     "taxRuleCard": {
       "tooltipCountries": "Falls nicht alle verfügbaren Länder angezeigt werden, gib einen konkreten Namen ein, um dieses Land auswählen zu können. Länder können über Einstellungen/Länder bearbeitet und neu angelegt werden.",

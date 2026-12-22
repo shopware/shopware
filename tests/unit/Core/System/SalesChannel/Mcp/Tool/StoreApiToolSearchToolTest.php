@@ -50,6 +50,20 @@ class StoreApiToolSearchToolTest extends TestCase
         // Store API now uses progressive disclosure, so tool-search nudges toward the enable path.
         static::assertArrayHasKey('usage', $data->meta);
         static::assertStringContainsString('shopware-toolset-enable', $data->meta['usage']);
+        static::assertStringContainsString('Before you call it', $data->meta['usage'], 'clients that call only advertised tools refuse a call made before the toolset is enabled');
+    }
+
+    public function testEmptyResultCarriesNoUsageHint(): void
+    {
+        $registry = new Registry();
+        $registry->registerTool(self::tool('shopware-store-api-product-search', 'Search products'), 'Acme\\ProductSearchTool');
+
+        $tool = new StoreApiToolSearchTool($registry, new ToolSearch());
+
+        $data = $tool('xylophone');
+
+        static::assertSame([], $data->data);
+        static::assertArrayNotHasKey('usage', $data->meta, 'a hint to enable a toolset costs the model two useless steps when nothing matched');
     }
 
     public function testStatelessResultNamesTheToolsetAndPointsToToolsetsInTheUrl(): void

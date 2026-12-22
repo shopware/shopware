@@ -34,15 +34,18 @@ data
   activeFilter: any
   filterOptions: any
   filterWindowOpen: any
+  hasDeferredRefetch: any  [private]
   includeOptions: any
   modalLoading: any
   priceEdit: any
   productDownloadFolderId: any
+  refetchOnChangeOf: any
   showBulkEditModal: any
   showDeleteModal: any
   sortBy: any
   sortDirection: any
   toBeDeletedVariantIds: any
+  variantsSearchCount: any  [private]
 
 computed
   appliedFilterCount: any
@@ -72,7 +75,7 @@ methods
   getDownloadsSource(item: any): any
   getFilterCriteria(): any
   getFilterOptions(): any
-  getList(): Promise<any>
+  getList(options?: any = {}): Promise<any>
   getOptionsForGroup(groupId: any): any
   isActiveFieldInherited(variant: any): any
   isMediaFieldInherited(variant: any): any
@@ -95,6 +98,7 @@ methods
   onVariationDelete(item: any): any
   removeFile(fileName: any, item: any): any
   resetFilterOptions(): any
+  showsInlineEdit(): any  [private]
   successfulUpload(event: any, item: any): any
   toggleBulkEditModal(): any
   updateVariantListingConfig(variantIds: any): any

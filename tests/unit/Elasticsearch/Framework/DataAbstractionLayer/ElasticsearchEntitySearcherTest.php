@@ -406,7 +406,7 @@ class ElasticsearchEntitySearcherTest extends TestCase
         $this->createPriceSearcher($client, $hydrator, $dispatcher)->search($this->getProductDefinition(), $criteria, $context);
 
         static::assertCount(1, $requests);
-        static::assertFalse($requests[0]['allow_partial_search_results']);
+        static::assertSame(['index', 'search_type', 'body'], array_keys($requests[0]));
         static::assertSame([
             ['productNumber' => ['order' => FieldSorting::ASCENDING]],
             ['_score' => ['order' => FieldSorting::DESCENDING]],
@@ -457,8 +457,7 @@ class ElasticsearchEntitySearcherTest extends TestCase
 
         $client = $this->createMock(Client::class);
         $client->expects($this->once())->method('search')->with(static::callback(static function (array $params): bool {
-            return !\array_key_exists('allow_partial_search_results', $params)
-                && !isset($params['body']['query']['function_score'])
+            return !isset($params['body']['query']['function_score'])
                 && array_column($params['body']['sort'], '_script') !== [];
         }))->willReturn([]);
 
@@ -491,21 +490,29 @@ class ElasticsearchEntitySearcherTest extends TestCase
         yield 'more than hundred price fields' => [[$price], $context];
     }
 
-    public function testCheapestPriceSortingUsesTheScriptAfterABadRequest(): void
+    /**
+     * @param \Throwable|array<string, mixed> $rejected
+     */
+    #[DataProvider('rejectedCheapestPriceScoreSearchProvider')]
+    public function testCheapestPriceSortingUsesTheScriptAfterARejectedSearch(\Throwable|array $rejected): void
     {
         $criteria = new Criteria();
         $criteria->addSorting(new FieldSorting('cheapestPrice'));
 
         $requests = [];
         $client = $this->createMock(Client::class);
-        $client->expects($this->exactly(2))->method('search')->willReturnCallback(static function (array $params) use (&$requests): array {
+        $client->expects($this->exactly(2))->method('search')->willReturnCallback(static function (array $params) use (&$requests, $rejected): array {
             $requests[] = $params;
 
-            if (\count($requests) === 1) {
-                throw new BadRequestHttpException('field value function must not produce negative scores');
+            if (\count($requests) > 1) {
+                return ['hits' => ['hits' => [['_id' => 'a', '_score' => 1.5]]]];
             }
 
-            return ['hits' => ['hits' => [['_id' => 'a', '_score' => 1.5]]]];
+            if ($rejected instanceof \Throwable) {
+                throw $rejected;
+            }
+
+            return $rejected;
         });
 
         $hydrator = $this->createMock(AbstractElasticsearchSearchHydrator::class);
@@ -519,9 +526,21 @@ class ElasticsearchEntitySearcherTest extends TestCase
         $this->createPriceSearcher($client, $hydrator)->search($this->getProductDefinition(), $criteria, Context::createDefaultContext());
 
         static::assertArrayHasKey('function_score', $requests[0]['body']['query']);
-        static::assertArrayNotHasKey('allow_partial_search_results', $requests[1]);
         static::assertArrayNotHasKey('query', $requests[1]['body']);
         static::assertSame(['_script'], array_keys($requests[1]['body']['sort'][0]));
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable|array<string, mixed>}>
+     */
+    public static function rejectedCheapestPriceScoreSearchProvider(): iterable
+    {
+        yield 'every shard fails' => [new BadRequestHttpException('field value function must not produce negative scores')];
+
+        yield 'one shard fails' => [[
+            '_shards' => ['total' => 3, 'successful' => 2, 'failed' => 1],
+            'hits' => ['hits' => [['_id' => 'b', '_score' => 2.0]]],
+        ]];
     }
 
     public function testCheapestPriceSortingDoesNotRepeatOtherFailures(): void

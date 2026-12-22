@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
+use OpenSearchDSL\Aggregation\Bucketing\FilterAggregation as DslFilterAggregation;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\TermLevel\TermQuery;
 use OpenSearchDSL\Search;
@@ -283,10 +284,9 @@ class ElasticsearchEntityAggregatorTest extends TestCase
 
         static::assertCount(6, $request);
 
-        $header = ['index' => 'sw_product', 'search_type' => 'dfs_query_then_fetch'];
-        static::assertSame($header + ['allow_partial_search_results' => false], $request[0]);
-        static::assertSame($header + ['allow_partial_search_results' => false], $request[2]);
-        static::assertSame($header, $request[4]);
+        foreach ([0, 2, 4] as $header) {
+            static::assertSame(['index' => 'sw_product', 'search_type' => 'dfs_query_then_fetch'], $request[$header]);
+        }
 
         foreach ([0 => 'asc', 1 => 'desc'] as $index => $order) {
             $search = $request[2 * $index + 1];
@@ -389,7 +389,11 @@ class ElasticsearchEntityAggregatorTest extends TestCase
         yield 'more than hundred price fields' => [$range, $context];
     }
 
-    public function testCheapestPriceRangeUsesTheScriptWhenASearchFails(): void
+    /**
+     * @param array<string, mixed> $rejected
+     */
+    #[DataProvider('rejectedCheapestPriceSearchProvider')]
+    public function testCheapestPriceRangeUsesTheScriptAfterARejectedSearch(array $rejected): void
     {
         $criteria = new Criteria();
         $criteria->addAggregation(
@@ -399,7 +403,7 @@ class ElasticsearchEntityAggregatorTest extends TestCase
 
         $client = $this->createMock(Client::class);
         $client->expects($this->once())->method('msearch')->willReturn(['responses' => [
-            ['error' => ['type' => 'search_phase_execution_exception'], 'status' => 400],
+            $rejected,
             ['hits' => ['hits' => []]],
             ['aggregations' => ['manufacturers' => ['buckets' => []]]],
         ]]);
@@ -417,6 +421,44 @@ class ElasticsearchEntityAggregatorTest extends TestCase
         );
 
         $this->createPriceAggregator($client, $hydrator)->aggregate($this->getProductDefinition(), $criteria, Context::createDefaultContext());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function rejectedCheapestPriceSearchProvider(): iterable
+    {
+        yield 'every shard fails' => [['error' => ['type' => 'search_phase_execution_exception'], 'status' => 400]];
+
+        yield 'one shard fails' => [[
+            '_shards' => ['total' => 3, 'successful' => 2, 'failed' => 1],
+            'hits' => ['hits' => [['_id' => 'b', 'fields' => []]]],
+        ]];
+    }
+
+    public function testCheapestPriceRangeKeepsTheScriptWhenAListenerChangedItsAggregation(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAggregation(new FilterAggregation(
+            'price-filter',
+            new StatsAggregation('price', 'cheapestPrice', sum: false, avg: false),
+            [new EqualsFilter('product.active', true)]
+        ));
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(ElasticsearchEntityAggregatorSearchEvent::class, static function (ElasticsearchEntityAggregatorSearchEvent $event): void {
+            $aggregation = $event->getSearch()->getAggregations()['price-filter'];
+            static::assertInstanceOf(DslFilterAggregation::class, $aggregation);
+            $aggregation->setFilter(new TermQuery('active', false));
+        });
+
+        $client = $this->createMock(Client::class);
+        $client->expects($this->never())->method('msearch');
+        $client->expects($this->once())->method('search')->with(static::callback(static function (array $params): bool {
+            return $params['body']['aggregations']['price-filter']['filter'] === ['term' => ['active' => false]];
+        }))->willReturn([]);
+
+        $this->createPriceAggregator($client, dispatcher: $dispatcher)->aggregate($this->getProductDefinition(), $criteria, Context::createDefaultContext());
     }
 
     private function createPriceAggregator(

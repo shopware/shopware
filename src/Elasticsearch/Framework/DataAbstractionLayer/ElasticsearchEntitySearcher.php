@@ -185,9 +185,12 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
                 'index' => $index,
                 'search_type' => $this->searchType,
                 'body' => $body,
-                'allow_partial_search_results' => false,
             ]);
         } catch (BadRequestHttpException|BadRequest400Exception) { // @phpstan-ignore catch.deprecatedClass (the client for multiple hosts throws BadRequest400Exception until it is removed in v6.8.0)
+            return null;
+        }
+
+        if (($response['_shards']['failed'] ?? 0) > 0) {
             return null;
         }
 

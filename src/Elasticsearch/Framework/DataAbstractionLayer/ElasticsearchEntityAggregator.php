@@ -95,7 +95,7 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
      */
     private function aggregateByCheapestPriceScore(string $index, array $body, Search $search, EntityDefinition $definition, Criteria $criteria, Context $context): ?array
     {
-        $ranges = isset($body['min_score']) ? [] : $this->getCheapestPriceRanges($body, $criteria, $context);
+        $ranges = isset($body['min_score']) ? [] : $this->getCheapestPriceRanges($body, $definition, $criteria, $context);
 
         if ($ranges === []) {
             return null;
@@ -122,7 +122,7 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
                     return null;
                 }
 
-                $searches[] = $header + ['allow_partial_search_results' => false];
+                $searches[] = $header;
                 $searches[] = $hit->toArray() + ['timeout' => $this->timeout];
             }
         }
@@ -134,8 +134,10 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
 
         $responses = $this->client->msearch(['body' => $searches])['responses'];
 
-        if (array_column($responses, 'error') !== []) {
-            return null;
+        foreach ($responses as $item) {
+            if (isset($item['error']) || ($item['_shards']['failed'] ?? 0) > 0) {
+                return null;
+            }
         }
 
         $response = $body['aggregations'] !== [] ? array_pop($responses) : [];
@@ -157,22 +159,28 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
      *
      * @return array<string, array<Filter>>
      */
-    private function getCheapestPriceRanges(array $body, Criteria $criteria, Context $context): array
+    private function getCheapestPriceRanges(array $body, EntityDefinition $definition, Criteria $criteria, Context $context): array
     {
         $ranges = [];
 
         foreach ($criteria->getAggregations() as $name => $aggregation) {
+            $stats = $aggregation;
             $filters = [];
-            while ($aggregation instanceof FilterAggregation) {
-                $filters = [...$filters, ...$aggregation->getFilter()];
-                $aggregation = $aggregation->getAggregation();
+            while ($stats instanceof FilterAggregation) {
+                $filters = [...$filters, ...$stats->getFilter()];
+                $stats = $stats->getAggregation();
             }
 
-            if (!$aggregation instanceof StatsAggregation || $aggregation->fetchAvg() || $aggregation->fetchSum()) {
+            if (!$stats instanceof StatsAggregation || $stats->fetchAvg() || $stats->fetchSum()) {
                 continue;
             }
 
-            $node = $body['aggregations'][$name] ?? [];
+            $node = $this->criteriaParser->parseAggregation($aggregation, $definition, $context)?->toArray();
+
+            if (json_encode($node) !== json_encode($body['aggregations'][$name] ?? null)) {
+                continue;
+            }
+
             while (\count($node['aggregations'] ?? []) === 1) {
                 $node = current($node['aggregations']);
             }

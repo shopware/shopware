@@ -10784,9 +10784,6 @@
     },
     "max-lines": {
       "count": 1
-    },
-    "sw-deprecation-rules/no-unguarded-deprecated-use": {
-      "count": 1
     }
   },
   "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-tabs.spec.js": {

@@ -662,6 +662,8 @@ Extensions that count redemptions themselves should skip orders with `isTest`.
 Test orders are left out of a customer's `orderCount`, `orderTotalAmount` and `lastOrderDate`, the statistics in the Administration, the order telemetry metrics and the usage data.
 The usage data also leaves out records of other collected entities whose own `isTest` field is `true`.
 Extensions that keep their own order statistics should skip orders with `isTest`.
+The default order export profile has a new last column `is_test`: `1` for test orders, `0` for all others.
+Your own export profiles stay unchanged; map `isTest` in them to get the column.
 
 ### Cache values are read in the format they were written
 

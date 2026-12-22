@@ -3,13 +3,7 @@
  */
 
 import { nextTick } from 'vue';
-import {
-    advancedModeSettings,
-    createWrapper,
-    registerCmsPageStoreStub,
-    setupProductDetailPage,
-    silenceBaselinedPageDeprecations,
-} from './setup';
+import { createWrapper, registerCmsPageStoreStub, setupProductDetailPage, silenceBaselinedPageDeprecations } from './setup';
 
 describe('module/sw-product/page/sw-product-detail', () => {
     let wrapper;
@@ -70,7 +64,6 @@ describe('module/sw-product/page/sw-product-detail', () => {
             await flushPromises();
 
             Shopware.Store.get('swProductDetail').product = { parentId: null };
-            Shopware.Store.get('swProductDetail').advancedModeSetting = advancedModeSettings;
 
             await nextTick();
 
@@ -122,7 +115,6 @@ describe('module/sw-product/page/sw-product-detail', () => {
         await flushPromises();
 
         Shopware.Store.get('swProductDetail').product = { parentId: 'parent-id' };
-        Shopware.Store.get('swProductDetail').advancedModeSetting = advancedModeSettings;
 
         await nextTick();
 
@@ -145,7 +137,6 @@ describe('module/sw-product/page/sw-product-detail', () => {
         await flushPromises();
 
         Shopware.Store.get('swProductDetail').product = { parentId: null };
-        Shopware.Store.get('swProductDetail').advancedModeSetting = advancedModeSettings;
 
         await nextTick();
 

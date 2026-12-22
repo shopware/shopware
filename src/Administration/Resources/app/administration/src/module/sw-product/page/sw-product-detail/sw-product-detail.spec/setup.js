@@ -5,51 +5,6 @@
 import { mount } from '@vue/test-utils';
 import 'src/module/sw-settings-seo/component/sw-seo-url/store';
 
-/**
- * An advanced mode user setting with the switch on and the general tab cards enabled.
- * Assign it to the `advancedModeSetting` store state to show the advanced tabs.
- */
-export const advancedModeSettings = {
-    value: {
-        advancedMode: {
-            label: 'sw-product.general.textAdvancedMode',
-            enabled: true,
-        },
-        settings: [
-            {
-                key: 'general_information',
-                label: 'sw-product.detailBase.cardTitleProductInfo',
-                enabled: true,
-                name: 'general',
-            },
-            {
-                key: 'prices',
-                label: 'sw-product.detailBase.cardTitlePrices',
-                enabled: true,
-                name: 'general',
-            },
-            {
-                key: 'deliverability',
-                label: 'sw-product.detailBase.cardTitleDeliverabilityInfo',
-                enabled: true,
-                name: 'general',
-            },
-            {
-                key: 'visibility_structure',
-                label: 'sw-product.detailBase.cardTitleVisibilityStructure',
-                enabled: true,
-                name: 'general',
-            },
-            {
-                key: 'labelling',
-                label: 'sw-product.detailBase.cardTitleSettings',
-                enabled: true,
-                name: 'general',
-            },
-        ],
-    },
-};
-
 const defaultSalesChannelData = {
     'core.defaultSalesChannel.active': false,
     'core.defaultSalesChannel.salesChannel': ['98432def39fc4624b33213a56b8c944d'],

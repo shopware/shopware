@@ -89,7 +89,7 @@ async function createWrapper({ promotion = {}, repositorySearch } = {}) {
                 },
                 'sw-entity-multi-select': {
                     template: '<input type="select" multiple="true" class="sw-field sw-entity-multi-select"></input>',
-                    props: ['value', 'disabled'],
+                    props: ['value', 'disabled', 'entityCollection'],
                 },
                 'sw-promotion-v2-sales-channel-select': {
                     template: '<input type="select" class="sw-field sw-promotion-v2-sales-channel-select"></input>',
@@ -173,6 +173,22 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-conditions', () =
         expect(repositorySearch).toHaveBeenCalledTimes(1);
         expect(repositorySearch.mock.calls[0][0].limit).toBe(26);
         expect(wrapper.vm.excludedPromotions).toHaveLength(26);
+    });
+
+    /** @characterization */
+    it('should show the exclusions of a promotion that replaces the displayed one', async () => {
+        let exclusionsOnServer = [{ id: 'exclusionId' }];
+        const wrapper = await createWrapper({
+            repositorySearch: () => Promise.resolve(createPromotionCollection(exclusionsOnServer)),
+        });
+        await flushPromises();
+
+        exclusionsOnServer = [{ id: 'reloadedExclusionId' }];
+        await wrapper.setProps({ promotion: createPromotion({ exclusionIds: ['reloadedExclusionId'] }) });
+        await flushPromises();
+
+        const exclusionSelect = wrapper.getComponent('.sw-promotion-v2-conditions__rules-exclusion-selection');
+        expect([...exclusionSelect.props('entityCollection')].map(({ id }) => id)).toEqual(['reloadedExclusionId']);
     });
 
     describe('rule filter of the customer rule select', () => {

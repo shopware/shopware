@@ -6,6 +6,7 @@
 import type Criteria from '@shopware-ag/meteor-admin-sdk/es/data/Criteria';
 import { defineComponent } from 'vue';
 import type { LocationQuery, RouteLocationNamedRaw } from 'vue-router';
+import { useListingRefetch } from 'src/app/helper/refetch-on-entity-change.helper';
 
 /* @private */
 export {};
@@ -37,6 +38,8 @@ export default Shopware.Mixin.register(
             entitySearchable: boolean;
             freshSearchTerm: boolean;
             previousRouteName: string;
+            refetchOnChangeOf: string | null;
+            refetchRoute: string | null;
         } {
             return {
                 page: 1,
@@ -52,6 +55,9 @@ export default Shopware.Mixin.register(
                 entitySearchable: true,
                 freshSearchTerm: false,
                 previousRouteName: '',
+                // A page that sets the entity it lists refetches silently when apps report changes to it.
+                refetchOnChangeOf: null,
+                refetchRoute: null,
             };
         },
 
@@ -93,6 +99,10 @@ export default Shopware.Mixin.register(
         },
 
         created() {
+            if (this.refetchOnChangeOf) {
+                useListingRefetch(this.refetchOnChangeOf, this, this.$router);
+            }
+
             this.previousRouteName = this.$route.name as string;
 
             if (this.disableRouteParams) {
@@ -129,7 +139,7 @@ export default Shopware.Mixin.register(
         watch: {
             // Watch for changes in query parameters and update listing
             $route(newRoute, oldRoute) {
-                if (this.disableRouteParams || oldRoute.name !== newRoute.name) {
+                if (this.disableRouteParams || this.refetchRoute === newRoute.fullPath || oldRoute.name !== newRoute.name) {
                     return;
                 }
 
@@ -350,7 +360,9 @@ export default Shopware.Mixin.register(
                 this.getList();
             },
 
-            getList() {
+            // A refetch on entity changes passes `{ silent: true }`: the page keeps its rows instead of showing its loader.
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the pages' overrides read the options
+            getList(options?: { silent?: boolean }) {
                 Shopware.Utils.debug.warn(
                     'Listing Mixin',
                     'When using the listing mixin you have to implement your custom "getList()" method.',

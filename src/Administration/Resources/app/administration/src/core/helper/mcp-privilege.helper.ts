@@ -85,12 +85,13 @@ export function chipOperation(chip: string): string {
 
 /**
  * One `#[McpToolRequires(entityParam: ..., operations: [...])]` declaration of a tool.
- * A call needs every declaration; `oneOf` means it needs only one of the operations (Upsert creates or updates).
+ * A call needs every declaration; `dependsOnArguments` means the operations a call needs depend on its arguments (Upsert creates or updates),
+ * so the role needs at least one of them for some calls to work.
  */
 interface EntityRequirement {
     entityParam: string;
     operations: string[];
-    oneOf: boolean;
+    dependsOnArguments: boolean;
 }
 
 interface RequiredPrivileges {
@@ -142,13 +143,13 @@ function entityRequirements(requiredPrivileges: RequiredPrivileges | null | unde
         return [];
     }
 
-    return [{ entityParam, operations, oneOf: true }];
+    return [{ entityParam, operations, dependsOnArguments: true }];
 }
 
 function isEntityRequirementMet(requirement: EntityRequirement, grantedPrivileges: string[]): boolean {
     const isGranted = (operation: string) => isOperationGrantedForAnyEntity(operation, grantedPrivileges);
 
-    return requirement.oneOf ? requirement.operations.some(isGranted) : requirement.operations.every(isGranted);
+    return requirement.dependsOnArguments ? requirement.operations.some(isGranted) : requirement.operations.every(isGranted);
 }
 
 function requirementChips(requirement: EntityRequirement): string[] {
@@ -160,7 +161,7 @@ function requirementChips(requirement: EntityRequirement): string[] {
  * only then the tool cannot succeed whatever entity it is called with.
  *
  * A call needs every declaration ("all of"): State Transition declares read and update separately and needs both.
- * The operations of one declaration with `oneOf` are alternatives: Entity Upsert declares create and update, but needs
+ * The operations a call needs from one declaration with `dependsOnArguments` follow its arguments: Entity Upsert declares create and update, but needs
  * create only for new records and update only for records with an id, so a role with only "product:update" can use it.
  * The chip of each operation keeps its own colour, see privilegeChipClass of the MCP allowlist.
  *
@@ -179,20 +180,21 @@ export function missingEntityPrivilegeChips(
 
 /**
  * Groups the entity chips of a tool for display: one group with every chip a call needs ("all of"),
- * plus one group per declaration that needs only one of its chips ("one of").
+ * plus one group per declaration whose needed operations depend on the arguments of the call.
  *
  * @private
  */
 export function entityRequirementGroups(
     requiredPrivileges: RequiredPrivileges | null | undefined,
-): { oneOf: boolean; chips: string[] }[] {
+): { dependsOnArguments: boolean; chips: string[] }[] {
     const requirements = entityRequirements(requiredPrivileges);
-    const isAlternative = (requirement: EntityRequirement) => requirement.oneOf && requirement.operations.length > 1;
+    const isAlternative = (requirement: EntityRequirement) =>
+        requirement.dependsOnArguments && requirement.operations.length > 1;
 
     const allOf = [...new Set(requirements.filter((requirement) => !isAlternative(requirement)).flatMap(requirementChips))];
-    const oneOf = requirements
+    const dependingOnArguments = requirements
         .filter(isAlternative)
-        .map((requirement) => ({ oneOf: true, chips: requirementChips(requirement) }));
+        .map((requirement) => ({ dependsOnArguments: true, chips: requirementChips(requirement) }));
 
-    return [...(allOf.length > 0 ? [{ oneOf: false, chips: allOf }] : []), ...oneOf];
+    return [...(allOf.length > 0 ? [{ dependsOnArguments: false, chips: allOf }] : []), ...dependingOnArguments];
 }

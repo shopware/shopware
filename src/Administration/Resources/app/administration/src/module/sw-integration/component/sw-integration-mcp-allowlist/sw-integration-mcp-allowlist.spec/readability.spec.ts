@@ -23,8 +23,8 @@ const stateTransition = {
         entityParam: 'entity',
         operations: ['read', 'update'],
         entityRequirements: [
-            { entityParam: 'entity', operations: ['read'], oneOf: false },
-            { entityParam: 'entity', operations: ['update'], oneOf: false },
+            { entityParam: 'entity', operations: ['read'], dependsOnArguments: false },
+            { entityParam: 'entity', operations: ['update'], dependsOnArguments: false },
         ],
     },
 };
@@ -417,7 +417,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         const chip = privilegeChip(wrapper, '<entity>:update');
         expect(chip.attributes('data-variant')).toBe('neutral');
         expect(tooltipLines(chip)).toStrictEqual([
-            'sw-integration.mcp.needsOneOf {"privileges":"<entity>:create, <entity>:update"}',
+            'sw-integration.mcp.needsOperationsOfCall {"privileges":"<entity>:create, <entity>:update"}',
             'sw-integration.mcp.entityPrivilegeHint',
         ]);
         expect(chip.attributes('data-tooltip-disabled')).toBe('false');
@@ -455,7 +455,34 @@ describe('sw-integration-mcp-allowlist readability', () => {
     });
 
     /** @behavior */
-    it('says that a tool needs one of the operations of a one-of declaration', async () => {
+    it('warns about a multi-operation declaration without argument dependency when only one operation is granted', async () => {
+        const wrapper = await createWrapper({
+            tools: [
+                {
+                    ...entityUpsert,
+                    requiredPrivileges: {
+                        ...entityUpsert.requiredPrivileges,
+                        entityRequirements: [
+                            { entityParam: 'entity', operations: ['create', 'update'], dependsOnArguments: false },
+                        ],
+                    },
+                },
+                entityDelete,
+            ],
+            props: {
+                allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
+                grantedPrivileges: ['product:update'],
+            },
+        });
+        await expandTools(wrapper);
+
+        expect(wrapper.find('.sw-integration-mcp-allowlist__missing-privileges-list').text()).toBe(
+            'sw-integration.mcp.missingPrivilegesList {"privileges":"<entity>:create, <entity>:update"}',
+        );
+    });
+
+    /** @behavior */
+    it('says that the operations a tool needs depend on its call when the declaration depends on arguments', async () => {
         const wrapper = await createWrapper({
             tools: [
                 {
@@ -463,7 +490,9 @@ describe('sw-integration-mcp-allowlist readability', () => {
                     description: 'Creates or updates entities.',
                     requiredPrivileges: {
                         ...entityUpsert.requiredPrivileges,
-                        entityRequirements: [{ entityParam: 'entity', operations: ['create', 'update'], oneOf: true }],
+                        entityRequirements: [
+                            { entityParam: 'entity', operations: ['create', 'update'], dependsOnArguments: true },
+                        ],
                     },
                 },
                 entityDelete,
@@ -480,7 +509,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         await wrapper.find('.sw-integration-mcp-allowlist__item-header').trigger('click');
 
         expect(tooltipLines(privilegeChip(wrapper, '<entity>:create'))).toStrictEqual([
-            'sw-integration.mcp.needsOneOf {"privileges":"<entity>:create, <entity>:update"}',
+            'sw-integration.mcp.needsOperationsOfCall {"privileges":"<entity>:create, <entity>:update"}',
             'sw-integration.mcp.entityPrivilegeHint',
         ]);
     });

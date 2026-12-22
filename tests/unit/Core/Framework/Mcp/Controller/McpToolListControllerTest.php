@@ -90,8 +90,8 @@ class McpToolListControllerTest extends TestCase
     {
         $page = new Page([self::makeTool('shopware-entity-delete')], null);
         $entityRequirements = [
-            ['entityParam' => 'entity', 'operations' => ['read'], 'oneOf' => false],
-            ['entityParam' => 'entity', 'operations' => ['update'], 'oneOf' => false],
+            ['entityParam' => 'entity', 'operations' => ['read'], 'dependsOnArguments' => false],
+            ['entityParam' => 'entity', 'operations' => ['update'], 'dependsOnArguments' => false],
         ];
         $privileges = ['static' => ['product:read'], 'entityParam' => 'entity', 'operations' => ['read', 'update'], 'entityRequirements' => $entityRequirements];
         $controller = $this->makeController($page, [], ['shopware-entity-delete' => $privileges]);
@@ -212,7 +212,7 @@ class McpToolListControllerTest extends TestCase
     /**
      * @param Page<Tool> $page
      * @param array<string, list<string>> $toolDependencies
-     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $toolPrivileges
+     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}> $toolPrivileges
      * @param Page<ResourceDefinition>|null $resourcesPage
      * @param Page<Prompt>|null $promptsPage
      */

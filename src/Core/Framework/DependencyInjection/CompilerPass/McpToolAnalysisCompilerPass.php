@@ -145,11 +145,11 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      *
      * `static`, `entityParam` and `operations` merge all declarations of a tool into one flat list.
      * `entityRequirements` keeps one entry per entity declaration in declaration order:
-     * a call needs every entry ("all of"), and an entry with `oneOf` needs only one of its operations.
+     * a call needs every entry ("all of"), and an entry with `dependsOnArguments` needs the operations its call performs.
      */
     private function buildToolPrivilegeMap(ContainerBuilder $container, string $tag, string $paramPrefix): void
     {
-        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $privilegeMap */
+        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}> $privilegeMap */
         $privilegeMap = [];
 
         /** @var array<string, list<array{privilege: ?string, entityParam: ?string, operations: list<string>, whenArgument: ?string, whenArgumentEquals: ?string, exceptDryRun: bool, recordsArgument: ?string, operationsArgument: ?string, entityKey: ?string, modeArgument: ?string}>> $ruleMap */
@@ -212,11 +212,11 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                         $entityRequirements[] = [
                             'entityParam' => $entityParam,
                             'operations' => array_values(array_unique($instance->operations)),
-                            // A declaration with several operations lists alternatives: a call performs one
-                            // of them (Upsert creates or updates). Once declarations narrow their operations
-                            // per call (recordsArgument, modeArgument, operationsArgument), `oneOf` follows
-                            // that narrowing instead of the operation count.
-                            'oneOf' => \count(array_unique($instance->operations)) > 1,
+                            // The operations a call needs follow its arguments for such a declaration
+                            // (recordsArgument, modeArgument, operationsArgument). Without these arguments
+                            // a call needs every listed operation.
+                            'dependsOnArguments' => \count(array_unique($instance->operations)) > 1
+                                && ($instance->operationsArgument !== null || $instance->recordsArgument !== null || $instance->modeArgument !== null),
                         ];
                     }
                 }

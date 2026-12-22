@@ -53,7 +53,7 @@
       "deprecatedReplacedByTooltip": "This tool will be removed in a future version. Use {tool} instead.",
       "entityPrivilegeHint": "Required for the entity the tool is called with. Which privilege that is depends on the call.",
       "needsAllOf": "Needs: {privileges} | Needs all of: {privileges}",
-      "needsOneOf": "Needs one of: {privileges}",
+      "needsOperationsOfCall": "Needs the privileges of the operations the call performs: {privileges}",
       "missingCapabilitySuggestions": "{count} resource(s) or prompt(s) from the same module are not in the allowlist:"
     },
     "detail": {

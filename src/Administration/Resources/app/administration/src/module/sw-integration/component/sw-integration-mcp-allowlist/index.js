@@ -465,7 +465,9 @@ export default {
             const group = groups.find((candidate) => candidate.chips.includes(chip));
             if (!group || groups.flatMap((candidate) => candidate.chips).length < 2) return hint;
 
-            const key = group.oneOf ? 'sw-integration.mcp.needsOneOf' : 'sw-integration.mcp.needsAllOf';
+            const key = group.dependsOnArguments
+                ? 'sw-integration.mcp.needsOperationsOfCall'
+                : 'sw-integration.mcp.needsAllOf';
             const requirement = this.$t(key, { privileges: group.chips.join(', ') }, group.chips.length);
 
             return `${escape(requirement)}<br>${hint}`;

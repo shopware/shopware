@@ -64,7 +64,7 @@ class McpCapabilityCatalogTest extends TestCase
             $registry,
             $this->stubPrivilegeProvider(),
             ['shopware-entity-delete' => ['shopware-entity-search', 'shopware-entity-schema']],
-            ['shopware-entity-delete' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['delete'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['delete'], 'oneOf' => false]]]],
+            ['shopware-entity-delete' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['delete'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['delete'], 'dependsOnArguments' => false]]]],
         );
 
         $tools = $catalog->enrichedTools();
@@ -75,7 +75,7 @@ class McpCapabilityCatalogTest extends TestCase
             $tools[0]['dependencies'],
         );
         static::assertSame(
-            ['static' => [], 'entityParam' => 'entity', 'operations' => ['delete'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['delete'], 'oneOf' => false]]],
+            ['static' => [], 'entityParam' => 'entity', 'operations' => ['delete'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['delete'], 'dependsOnArguments' => false]]],
             $tools[0]['requiredPrivileges'],
         );
     }

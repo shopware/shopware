@@ -105,7 +105,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         $pass = new McpToolAnalysisCompilerPass();
         $pass->process($container);
 
-        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $privileges */
+        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}> $privileges */
         $privileges = $container->getParameter('shopware.mcp.tool_privileges');
 
         static::assertArrayHasKey('my-analysis-static-priv-tool', $privileges);
@@ -126,7 +126,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         $pass = new McpToolAnalysisCompilerPass();
         $pass->process($container);
 
-        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $privileges */
+        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}> $privileges */
         $privileges = $container->getParameter('shopware.mcp.tool_privileges');
 
         static::assertArrayHasKey('my-analysis-dynamic-priv-tool', $privileges);
@@ -135,31 +135,31 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         static::assertSame(['read', 'update'], $privileges['my-analysis-dynamic-priv-tool']['operations']);
         static::assertSame(
             [
-                ['entityParam' => 'entity', 'operations' => ['read'], 'oneOf' => false],
-                ['entityParam' => 'entity', 'operations' => ['update'], 'oneOf' => false],
+                ['entityParam' => 'entity', 'operations' => ['read'], 'dependsOnArguments' => false],
+                ['entityParam' => 'entity', 'operations' => ['update'], 'dependsOnArguments' => false],
             ],
             $privileges['my-analysis-dynamic-priv-tool']['entityRequirements'],
         );
     }
 
-    public function testDeclarationWithSeveralOperationsIsStoredAsOneOfRequirement(): void
+    public function testDeclarationWithSeveralOperationsAndNoArgumentsDoesNotDependOnArguments(): void
     {
         $container = $this->createContainer();
 
-        $def = new Definition(McpAnalysisTestOneOfPrivilegeTool::class);
+        $def = new Definition(McpAnalysisTestSeveralOperationsTool::class);
         $def->addTag('mcp.tool');
-        $container->setDefinition('tool.one-of', $def);
+        $container->setDefinition('tool.several-operations', $def);
 
         $pass = new McpToolAnalysisCompilerPass();
         $pass->process($container);
 
-        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, oneOf: bool}>}> $privileges */
+        /** @var array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}> $privileges */
         $privileges = $container->getParameter('shopware.mcp.tool_privileges');
 
-        static::assertSame(['create', 'update'], $privileges['my-analysis-one-of-priv-tool']['operations']);
+        static::assertSame(['create', 'update'], $privileges['my-analysis-several-operations-tool']['operations']);
         static::assertSame(
-            [['entityParam' => 'entity', 'operations' => ['create', 'update'], 'oneOf' => true]],
-            $privileges['my-analysis-one-of-priv-tool']['entityRequirements'],
+            [['entityParam' => 'entity', 'operations' => ['create', 'update'], 'dependsOnArguments' => false]],
+            $privileges['my-analysis-several-operations-tool']['entityRequirements'],
         );
     }
 
@@ -242,7 +242,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
 
         // The map shown to operators lists every privilege the tool can need, whatever mode or records a call passes.
         static::assertSame(
-            ['my-analysis-conditional-priv-tool' => ['static' => ['order:read', 'product:update'], 'entityParam' => 'entity', 'operations' => ['create', 'update'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['create', 'update'], 'oneOf' => true]]]],
+            ['my-analysis-conditional-priv-tool' => ['static' => ['order:read', 'product:update'], 'entityParam' => 'entity', 'operations' => ['create', 'update'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['create', 'update'], 'dependsOnArguments' => true]]]],
             $container->getParameter('shopware.mcp.tool_privileges'),
         );
 
@@ -275,8 +275,8 @@ class McpToolAnalysisCompilerPassTest extends TestCase
                 'entityParam' => 'entity',
                 'operations' => ['read', 'update'],
                 'entityRequirements' => [
-                    ['entityParam' => 'entity', 'operations' => ['read'], 'oneOf' => false],
-                    ['entityParam' => 'entity', 'operations' => ['update'], 'oneOf' => false],
+                    ['entityParam' => 'entity', 'operations' => ['read'], 'dependsOnArguments' => false],
+                    ['entityParam' => 'entity', 'operations' => ['update'], 'dependsOnArguments' => false],
                 ],
             ]],
             $container->getParameter('shopware.mcp.tool_privileges'),
@@ -446,7 +446,7 @@ class McpToolAnalysisCompilerPassTest extends TestCase
         (new McpToolAnalysisCompilerPass())->process($container);
 
         static::assertSame(
-            ['my-analysis-operations-entity-key-tool' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['create', 'update', 'delete'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['create', 'update', 'delete'], 'oneOf' => true]]]],
+            ['my-analysis-operations-entity-key-tool' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['create', 'update', 'delete'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['create', 'update', 'delete'], 'dependsOnArguments' => true]]]],
             $container->getParameter('shopware.mcp.tool_privileges'),
             'with operationsArgument, entityParam names the key of the entity inside each operation, not a parameter',
         );
@@ -893,9 +893,9 @@ class McpAnalysisTestNameLessTool extends McpToolResponse
 /**
  * @internal
  */
-#[McpTool(name: 'my-analysis-one-of-priv-tool', description: 'tool that creates or updates an entity')]
+#[McpTool(name: 'my-analysis-several-operations-tool', description: 'tool that creates or updates an entity')]
 #[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'])]
-class McpAnalysisTestOneOfPrivilegeTool extends McpToolResponse
+class McpAnalysisTestSeveralOperationsTool extends McpToolResponse
 {
     public function __invoke(string $entity): McpToolResult
     {

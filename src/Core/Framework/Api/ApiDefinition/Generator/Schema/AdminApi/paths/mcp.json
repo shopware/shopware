@@ -234,14 +234,14 @@
                                                             "operations": {"type": "array", "items": {"type": "string"}},
                                                             "entityRequirements": {
                                                                 "type": "array",
-                                                                "description": "One entry per entity privilege declaration. A call needs every entry; an entry with `oneOf` needs only one of its operations.",
+                                                                "description": "One entry per entity privilege declaration. A call needs every entry; an entry with `dependsOnArguments` needs the operations its call performs, which follow the arguments of the call.",
                                                                 "items": {
                                                                     "type": "object",
-                                                                    "required": ["entityParam", "operations", "oneOf"],
+                                                                    "required": ["entityParam", "operations", "dependsOnArguments"],
                                                                     "properties": {
                                                                         "entityParam": {"type": "string"},
                                                                         "operations": {"type": "array", "items": {"type": "string"}},
-                                                                        "oneOf": {"type": "boolean"}
+                                                                        "dependsOnArguments": {"type": "boolean"}
                                                                     }
                                                                 }
                                                             }
@@ -308,14 +308,14 @@
                                                                     "operations": {"type": "array", "items": {"type": "string"}},
                                                                     "entityRequirements": {
                                                                         "type": "array",
-                                                                        "description": "One entry per entity privilege declaration. A call needs every entry; an entry with `oneOf` needs only one of its operations.",
+                                                                        "description": "One entry per entity privilege declaration. A call needs every entry; an entry with `dependsOnArguments` needs the operations its call performs, which follow the arguments of the call.",
                                                                         "items": {
                                                                             "type": "object",
-                                                                            "required": ["entityParam", "operations", "oneOf"],
+                                                                            "required": ["entityParam", "operations", "dependsOnArguments"],
                                                                             "properties": {
                                                                                 "entityParam": {"type": "string"},
                                                                                 "operations": {"type": "array", "items": {"type": "string"}},
-                                                                                "oneOf": {"type": "boolean"}
+                                                                                "dependsOnArguments": {"type": "boolean"}
                                                                             }
                                                                         }
                                                                     }

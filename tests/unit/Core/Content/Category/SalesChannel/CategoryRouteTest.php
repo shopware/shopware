@@ -2,9 +2,6 @@
 
 namespace Shopware\Tests\Unit\Core\Content\Category\SalesChannel;
 
-use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Query\QueryBuilder;
-use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -38,6 +35,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\Language\LanguageLoaderInterface;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
@@ -154,7 +152,7 @@ class CategoryRouteTest extends TestCase
             $categoryRepositoryMock,
             $cmsPageLoader,
             new EntityCmsSlotConfigInheritanceBuilder(
-                $this->createConnectionWithParentLanguageIds($languageCodeChain),
+                $this->createLanguageLoader($languageCodeChain),
             ),
             new CategoryDefinition(),
             static::createStub(CacheTagCollector::class),
@@ -251,7 +249,7 @@ class CategoryRouteTest extends TestCase
         $categoryRoute = new CategoryRoute(
             $categoryRepository,
             $cmsPageLoader,
-            new EntityCmsSlotConfigInheritanceBuilder($this->createConnectionWithParentLanguageIds(['en'])),
+            new EntityCmsSlotConfigInheritanceBuilder($this->createLanguageLoader(['en'])),
             new CategoryDefinition(),
             $cacheTagCollector,
             new ExtensionDispatcher(new EventDispatcher()),
@@ -385,7 +383,7 @@ class CategoryRouteTest extends TestCase
             $categoryRepositoryMock,
             static::createStub(SalesChannelCmsPageLoaderInterface::class),
             new EntityCmsSlotConfigInheritanceBuilder(
-                $this->createConnectionWithParentLanguageIds(['en']),
+                $this->createLanguageLoader(['en']),
             ),
             new CategoryDefinition(),
             static::createStub(CacheTagCollector::class),
@@ -402,32 +400,23 @@ class CategoryRouteTest extends TestCase
     /**
      * @param non-empty-list<string> $languageCodeChain
      */
-    private function createConnectionWithParentLanguageIds(array $languageCodeChain): Connection
+    private function createLanguageLoader(array $languageCodeChain): LanguageLoaderInterface
     {
-        $connection = static::createStub(Connection::class);
-        $queryBuilder = static::createStub(QueryBuilder::class);
+        $languages = [];
+        foreach ($languageCodeChain as $index => $languageCode) {
+            $languageId = self::LANGUAGE_IDS[$languageCode];
+            $parentLanguageCode = $languageCodeChain[$index - 1] ?? null;
 
-        $queryBuilder->method('select')->willReturnSelf();
-        $queryBuilder->method('from')->willReturnSelf();
-        $queryBuilder->method('where')->willReturnSelf();
-        $queryBuilder->method('setParameter')->willReturnSelf();
-
-        $parentLanguageIds = [];
-        for ($i = \count($languageCodeChain) - 1; $i > 0; --$i) {
-            $parentLanguageIds[] = self::LANGUAGE_IDS[$languageCodeChain[$i - 1]];
+            $languages[$languageId] = [
+                'id' => $languageId,
+                'code' => $languageCode,
+                'parentId' => $parentLanguageCode !== null ? self::LANGUAGE_IDS[$parentLanguageCode] : null,
+            ];
         }
-        $parentLanguageIds[] = null;
 
-        $results = array_map(function (?string $parentLanguageId): Result {
-            $result = $this->createStub(Result::class);
-            $result->method('fetchOne')->willReturn($parentLanguageId);
+        $languageLoader = static::createStub(LanguageLoaderInterface::class);
+        $languageLoader->method('loadLanguages')->willReturn($languages);
 
-            return $result;
-        }, $parentLanguageIds);
-
-        $queryBuilder->method('executeQuery')->willReturnOnConsecutiveCalls(...$results);
-        $connection->method('createQueryBuilder')->willReturn($queryBuilder);
-
-        return $connection;
+        return $languageLoader;
     }
 }

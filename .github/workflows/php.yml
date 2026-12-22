@@ -29,14 +29,15 @@ jobs:
     outputs:
       docs_only: ${{ steps.check.outputs.docs_only }}
       skip_lint: ${{ steps.lint-inputs.outputs.skip_lint }}
+      skip_phpstan: ${{ steps.lint-inputs.outputs.skip_phpstan }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: check
         uses: ./.github/actions/markdown-only-changes
 
-      # Rule and reasoning: .github/bin/js/php-lint-inputs.ts. A failed step leaves the output empty and the lint job runs.
-      - name: Detect changes to the inputs of the lint job
+      # Rule and reasoning: .github/bin/js/php-lint-inputs.ts. A failed step leaves the outputs empty and both jobs run.
+      - name: Detect changes to the inputs of the lint and PHPStan jobs
         id: lint-inputs
         continue-on-error: true
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -113,7 +114,7 @@ jobs:
   phpstan:
     needs:
       - markdown-only-changes
-    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
+    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' && needs.markdown-only-changes.outputs.skip_phpstan != 'true' }}
     runs-on: ubuntu-24.04
     name: "PHPStan"
     steps:

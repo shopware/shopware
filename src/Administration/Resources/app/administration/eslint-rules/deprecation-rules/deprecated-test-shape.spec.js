@@ -8,13 +8,7 @@ const path = require('path');
 const { RuleTester } = require('eslint');
 const tsParser = require('@typescript-eslint/parser');
 const rule = require('./deprecated-test-shape');
-
-/**
- * A text block of a snapshot report, as `composer admin:generate-public-api` writes one per unit.
- */
-function report(lines) {
-    return `# Unit\n\n\`\`\`text\n${lines.join('\n')}\n\`\`\`\n`;
-}
+const { report, writeAdministration } = require('./utils/administration.fixture');
 
 /** The snapshot and the sources of a small Administration, by path below its root. */
 const FILES = {
@@ -85,22 +79,7 @@ export default class OrderService {
 `,
 };
 
-/**
- * Writes the small Administration below a new temporary folder and returns that folder, so a test that names a spec
- * below it as its `filename` reads this snapshot instead of the real one.
- */
-function writeAdministration() {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deprecated-test-shape-'));
-
-    Object.entries(FILES).forEach(([file, content]) => {
-        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        fs.writeFileSync(path.join(root, file), content);
-    });
-
-    return root;
-}
-
-const root = writeAdministration();
+const root = writeAdministration(FILES, 'deprecated-test-shape-');
 const hostSpec = path.join(root, 'src/app/sw-host/sw-host.spec.js');
 const oldCardSpec = path.join(root, 'src/app/sw-old-card/sw-old-card.spec.js');
 const orderServiceSpec = path.join(root, 'src/core/order.service.spec.js');

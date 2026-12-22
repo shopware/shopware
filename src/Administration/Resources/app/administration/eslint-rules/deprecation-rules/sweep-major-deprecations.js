@@ -10,8 +10,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { stringValue } = require('./upgrade-helpers/component-tags');
 const {
-    stringValue,
     featureCheckOf,
     majorVersionOf,
     conditionOf,
@@ -959,7 +959,7 @@ module.exports = {
                     }
                 },
                 VText(textNode) {
-                    interpolatedMajorChecks(textNode)
+                    interpolatedMajorChecks(sourceCode, textNode)
                         .filter(({ flag }) => majorVersionOf(flag) === version)
                         .forEach(({ flag }) => {
                             plan(templatePlans, { node: textNode, messageId: 'flagAsValue', data: { flag, version } });

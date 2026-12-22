@@ -4,7 +4,7 @@
 
 const { createJiti } = require('jiti');
 const { featureCheckOf, majorVersionOf, conditionOf, statementsOf, removingMajors } = require('./utils/flag-conditions');
-const { enclosingMemberMarkerVersions } = require('./utils/script-markers');
+const { enclosingDeclarationMarkerVersions } = require('./utils/script-markers');
 
 // The marker grammar is TypeScript so the public API generator can reuse it, jiti loads it into this CommonJS plugin.
 const { parseMarkers } = createJiti(__filename)('./utils/api-markers.ts');
@@ -402,7 +402,7 @@ function componentConfigOf(node) {
  * Two checks are switched on by options:
  *
  * - `statementMarkers`: a marker alone removes nothing, so a statement in a function with a marker above it needs a
- *   branch of that major's flag or a member marked for that major around it, or a guard it runs first.
+ *   branch of that major's flag or a declaration marked for that major around it, or a guard it runs first.
  * - `asyncGuardHop`: a deprecated `async` function follows its guard with `await Promise.resolve();`, so a caller's
  *   `Feature.silence()` covers only the guard and the body still reports its own deprecated calls.
  */
@@ -660,7 +660,7 @@ module.exports = {
 
         /**
          * Reports the `@deprecated tag:` notes above a statement in a function when nothing removes the statement in
-         * the major a note names: no branch of the major flag around it, no member marked for it, no guard first.
+         * the major a note names: no branch of the major flag around it, no declaration marked for it, no guard first.
          */
         function checkStatementMarkers(statement) {
             const isCaseTest = statement.parent.type === 'SwitchCase' && statement.parent.test === statement;
@@ -672,7 +672,7 @@ module.exports = {
 
             const removing = [
                 ...removingMajors(statement),
-                ...enclosingMemberMarkerVersions(sourceCode, statement),
+                ...enclosingDeclarationMarkerVersions(sourceCode, statement),
             ];
 
             notes

@@ -6,7 +6,9 @@
  * sweep leaves them for a person.
  */
 
-const { majorVersionOf } = require('./flag-conditions');
+const { walk } = require('../upgrade-helpers/component-tags');
+const { twigInterpolations } = require('../upgrade-helpers/twig-interpolations');
+const { featureCheckOf, majorVersionOf, conditionOf } = require('./flag-conditions');
 
 /** The directives that render or show an element on a condition of their own. */
 const BRANCH_DIRECTIVES = new Set([
@@ -16,13 +18,6 @@ const BRANCH_DIRECTIVES = new Set([
 
 /** The directive of a later link in a `v-if` chain. */
 const ELSE_IF_DIRECTIVE = 'else-if';
-
-/**
- * An interpolation and a feature check of a literal flag in it. The Vue parser keeps interpolations of Twig files as
- * text, so these checks never reach a `CallExpression` visitor.
- */
-const INTERPOLATION = /\{\{([\s\S]*?)\}\}/g;
-const INTERPOLATED_CHECK = /(?<![\w$])\$?feature\??\.isActive(?:\?\.)?\(\s*(['"`])([^'"`]+)\1\s*\)/i;
 
 /**
  * How the condition around a major flag check is used.
@@ -82,14 +77,25 @@ function usageOf(condition) {
 }
 
 /**
- * The major flag checks in the interpolations of a text of a Twig template, as `{ checkText, flag }`. No branch
- * decides on them, so they are read as values.
+ * The major flag checks in the interpolations of a text of a Twig template as `featureCheckOf()` gives them, one per
+ * condition. The Vue parser keeps interpolations of Twig files as text, so these checks never reach a
+ * `CallExpression` visitor; no branch decides on them, so they are read as values.
  */
-function interpolatedMajorChecks(text) {
-    return [...text.value.matchAll(INTERPOLATION)]
-        .map(([, expression]) => INTERPOLATED_CHECK.exec(expression))
-        .filter((match) => match && majorVersionOf(match[2]))
-        .map(([checkText, , flag]) => ({ checkText, flag }));
+function interpolatedMajorChecks(sourceCode, text) {
+    const checks = new Map();
+
+    twigInterpolations(sourceCode, text).forEach(({ expression }) => {
+        walk(expression, (node) => {
+            const check = node.type === 'CallExpression' ? featureCheckOf(node) : null;
+            const condition = check?.flag && majorVersionOf(check.flag) ? conditionOf(node) : null;
+
+            if (condition && !checks.has(condition)) {
+                checks.set(condition, check);
+            }
+        });
+    });
+
+    return [...checks.values()];
 }
 
 module.exports = {

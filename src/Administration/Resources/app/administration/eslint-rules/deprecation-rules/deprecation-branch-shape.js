@@ -178,11 +178,12 @@ module.exports = {
         }
 
         /**
-         * Reports a major flag check in an interpolation of a Twig template, which no branch decides on.
+         * Reports the major flag checks in the interpolations of a Twig text, which no branch decides on.
          */
         function checkInterpolations(text) {
-            interpolatedMajorChecks(text).forEach(({ checkText, flag }) => {
-                const data = { flag, reading: INTERPOLATION_READING, shape: suggestedShape(checkText, true) };
+            interpolatedMajorChecks(sourceCode, text).forEach((check) => {
+                const shape = suggestedShape(sourceCode.getText(check.call), true);
+                const data = { flag: check.flag, reading: INTERPOLATION_READING, shape };
 
                 context.report({ node: text, messageId: 'flagAsValue', data });
             });

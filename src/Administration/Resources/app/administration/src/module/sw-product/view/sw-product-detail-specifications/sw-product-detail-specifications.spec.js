@@ -472,39 +472,56 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
         expect(cardStyles).toBe('display: none;');
     });
 
-    it('should show Selling Packaging card when product states not includes is-download', async () => {
+    /** @characterization */
+    it('should show Selling Packaging card for a physical product', async () => {
         const wrapper = await createWrapper();
 
         Shopware.Store.get('swProductDetail').product = {
             isNew: () => false,
-            states: ['is-physical'],
+            type: 'physical',
         };
 
         await flushPromises();
 
-        const cardElement = wrapper.find('.sw-product-detail-specification__selling-packaging');
-        const cardStyles = cardElement.attributes('style');
-        await nextTick();
-
-        expect(cardStyles).not.toBe('display: none;');
+        expect(wrapper.find('.sw-product-detail-specification__selling-packaging').exists()).toBe(true);
     });
 
-    it('should not show Selling Packaging card when product states includes is-download', async () => {
+    /** @characterization */
+    it('should not show Selling Packaging and Measurement cards for a digital product', async () => {
         const wrapper = await createWrapper();
 
         Shopware.Store.get('swProductDetail').product = {
             isNew: () => false,
-            states: ['is-download'],
+            type: 'digital',
         };
 
         await flushPromises();
 
-        const cardElement = wrapper.find('.sw-product-detail-specification__selling-packaging');
-
-        expect(cardElement.exists()).toBeFalsy();
+        expect(wrapper.find('.sw-product-detail-specification__selling-packaging').exists()).toBe(false);
+        expect(wrapper.find('.sw-product-detail-specification__measurement').exists()).toBe(false);
     });
 
-    it('should not show Measurement card when product states includes is-download', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with `productStates`.
+    it.deprecated('v6.8.0.0')(
+        'should not show Selling Packaging card when product states includes is-download',
+        async () => {
+            const wrapper = await createWrapper();
+
+            Shopware.Store.get('swProductDetail').product = {
+                isNew: () => false,
+                states: ['is-download'],
+            };
+
+            await flushPromises();
+
+            const cardElement = wrapper.find('.sw-product-detail-specification__selling-packaging');
+
+            expect(cardElement.exists()).toBeFalsy();
+        },
+    );
+
+    // @deprecated tag:v6.8.0 - Test will be removed together with `productStates`.
+    it.deprecated('v6.8.0.0')('should not show Measurement card when product states includes is-download', async () => {
         const wrapper = await createWrapper();
 
         Shopware.Store.get('swProductDetail').product = {
@@ -517,6 +534,48 @@ describe('src/module/sw-product/view/sw-product-detail-specifications', () => {
         const cardElement = wrapper.find('.sw-product-detail-specification__measurement');
 
         expect(cardElement.exists()).toBeFalsy();
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('shows the Measurement card of a physical product', async () => {
+        const wrapper = await createWrapper();
+
+        Shopware.Store.get('swProductDetail').product = {
+            isNew: () => false,
+            type: 'physical',
+        };
+
+        await flushPromises();
+
+        expect(wrapper.find('.sw-product-detail-specification__measurement').exists()).toBe(true);
+    });
+
+    describe('core use of the deprecated productStates member', () => {
+        afterEach(() => {
+            Shopware.Component.getOverrideRegistry().delete('sw-product-detail-specifications');
+        });
+
+        /**
+         * @deprecated tag:v6.8.0 - Test will be removed together with `productStates`.
+         * @characterization
+         */
+        it.deprecated('v6.8.0.0')('hides the Measurement card from an override of productStates', async () => {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                Shopware.Component.override('sw-product-detail-specifications', {
+                    computed: {
+                        productStates() {
+                            return ['is-download'];
+                        },
+                    },
+                });
+            });
+
+            const wrapper = await createWrapper();
+            await flushPromises();
+
+            expect(wrapper.find('.sw-product-detail-specification__measurement').exists()).toBe(false);
+            expect(deprecations).not.toHaveTriggered('sw-product-detail-specifications.productStates is deprecated');
+        });
     });
 
     /**

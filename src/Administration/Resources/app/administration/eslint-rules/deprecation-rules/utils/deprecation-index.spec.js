@@ -5,73 +5,71 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { buildDeprecationIndex, deprecationIndexFor, findMember, componentGuardOf } = require('./deprecation-index');
+const espree = require('espree');
+const {
+    isGuardCall,
+    buildDeprecationIndex,
+    deprecationIndexFor,
+    relativePath,
+    findMember,
+    memberLabel,
+    componentGuardOf,
+} = require('./deprecation-index');
+const { report, writeAdministration } = require('./administration.fixture');
 
-/** A snapshot and sources of a small Administration, by path below its root. */
-const FIXTURE = {
+/** The snapshot and the sources of a small Administration, by path below its root. */
+const FILES = {
     'public-api/index.json': '{}',
-    'public-api/app/sw-base.api.md': `# Component sw-base
-
-\`\`\`text
-component sw-base  public  js
-  source src/app/sw-base/index.js
-  template src/app/sw-base/sw-base.html.twig
-
-inject
-  acl
-  orderApi from orderService
-
-props
-  label?: string  default=null
-  legacy?: boolean  default=false  [deprecated tag:v6.8.0]
-
-data
-  rows: any  [deprecated tag:v6.8.0]
-    nested: any
-
-computed
-  oldTotal: any  [deprecated tag:v6.8.0]
-  oldTotal: any  [deprecated tag:v6.8.0] [private]
-  total: any
-
-methods
-  deprecatedOnSave(): any  [deprecated tag:v6.8.0] [private]
-  lateGuard(): any  [deprecated tag:v6.8.0]
-  onSave(): Promise<any>  [deprecated tag:v6.8.0]
-  spreadOld(order: Order): any  [deprecated tag:v6.8.0]
-\`\`\`
-`,
-    'public-api/app/sw-child.api.md': `# Component sw-child
-
-\`\`\`text
-component sw-child  public  js
-  source src/app/sw-child/index.js
-  extends sw-base
-
-methods
-  onSave(): any
-\`\`\`
-`,
-    'public-api/app/sw-old.api.md': `# Component sw-old
-
-\`\`\`text
-component sw-old  private  ts  [deprecated tag:v6.9.0] [private]
-  source src/app/sw-old/index.ts
-
-props
-  useNew?: boolean  default=false  [private]
-\`\`\`
-`,
-    'public-api/core/foo-service.api.md': `# Service fooService
-
-\`\`\`text
-service fooService  public
-  source src/core/foo.service.ts
-
-methods
-  load(): Promise<any>  [deprecated tag:v6.9.0]
-\`\`\`
-`,
+    'public-api/app/sw-base.api.md': report([
+        'component sw-base  public  js',
+        '  source src/app/sw-base/index.js',
+        '  template src/app/sw-base/sw-base.html.twig',
+        '',
+        'inject',
+        '  acl',
+        '  orderApi from orderService',
+        '',
+        'props',
+        '  label?: string  default=null',
+        '  legacy?: boolean  default=false  [deprecated tag:v6.8.0]',
+        '',
+        'data',
+        '  rows: any  [deprecated tag:v6.8.0]',
+        '    nested: any',
+        '',
+        'computed',
+        '  oldTotal: any  [deprecated tag:v6.8.0]',
+        '  oldTotal: any  [deprecated tag:v6.8.0] [private]',
+        '  total: any',
+        '',
+        'methods',
+        '  deprecatedOnSave(): any  [deprecated tag:v6.8.0] [private]',
+        '  lateGuard(): any  [deprecated tag:v6.8.0]',
+        '  onSave(): Promise<any>  [deprecated tag:v6.8.0]',
+        '  spreadOld(order: Order): any  [deprecated tag:v6.8.0]',
+    ]),
+    'public-api/app/sw-child.api.md': report([
+        'component sw-child  public  js',
+        '  source src/app/sw-child/index.js',
+        '  extends sw-base',
+        '',
+        'methods',
+        '  onSave(): any',
+    ]),
+    'public-api/app/sw-old.api.md': report([
+        'component sw-old  private  ts  [deprecated tag:v6.9.0] [private]',
+        '  source src/app/sw-old/index.ts',
+        '',
+        'props',
+        '  useNew?: boolean  default=false  [private]',
+    ]),
+    'public-api/core/foo-service.api.md': report([
+        'service fooService  public',
+        '  source src/core/foo.service.ts',
+        '',
+        'methods',
+        '  load(): Promise<any>  [deprecated tag:v6.9.0]',
+    ]),
     'src/app/sw-base/index.js': `
 import { spreadMethods } from './deprecated-members';
 
@@ -140,26 +138,12 @@ export function legacy(): void {
     'src/app/sw-base/index.spec.js': "Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'From a spec.');",
 };
 
-/**
- * Writes the fixture below a new temporary folder and returns that folder.
- */
-function writeFixture() {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deprecation-index-'));
-
-    Object.entries(FIXTURE).forEach(([file, content]) => {
-        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        fs.writeFileSync(path.join(root, file), content);
-    });
-
-    return root;
-}
-
 describe('deprecation-index', () => {
     let root;
     let index;
 
     beforeAll(() => {
-        root = writeFixture();
+        root = writeAdministration(FILES, 'deprecation-index-');
         index = buildDeprecationIndex(root);
     });
 
@@ -176,14 +160,13 @@ describe('deprecation-index', () => {
         ]);
         expect(index.components['sw-base']).toMatchObject({
             kind: 'component',
-            private: false,
             deprecated: null,
             source: 'src/app/sw-base/index.js',
             template: 'src/app/sw-base/sw-base.html.twig',
             inject: { acl: 'acl', orderApi: 'orderService' },
         });
         expect(index.components['sw-child'].extends).toBe('sw-base');
-        expect(index.components['sw-old']).toMatchObject({ private: true, deprecated: 'v6.9.0' });
+        expect(index.components['sw-old'].deprecated).toBe('v6.9.0');
         expect(index.services.fooService.source).toBe('src/core/foo.service.ts');
     });
 
@@ -222,9 +205,15 @@ describe('deprecation-index', () => {
 
     /** @characterization */
     it('reads the deprecated option of a component and of a prop', () => {
-        expect(index.components['sw-base'].guard).toEqual({ version: 'v6.8.0', message: null });
-        expect(index.components['sw-base'].members.props.legacy.guard).toEqual({ version: 'v6.8.0', message: null });
-        expect(componentGuardOf(index, 'sw-child')).toEqual({ version: 'v6.8.0', message: null });
+        const componentGuard = { version: 'v6.8.0', message: null, writtenVersion: 'v6.8.0.0' };
+
+        expect(index.components['sw-base'].guard).toEqual(componentGuard);
+        expect(index.components['sw-base'].members.props.legacy.guard).toEqual({
+            version: 'v6.8.0',
+            message: null,
+            writtenVersion: '6.8',
+        });
+        expect(componentGuardOf(index, 'sw-child')).toEqual(componentGuard);
         expect(componentGuardOf(index, 'sw-old')).toBeNull();
     });
 
@@ -247,8 +236,31 @@ describe('deprecation-index', () => {
     });
 
     /** @characterization */
+    it.each([
+        ['methods', '`sw-base.onSave()`'],
+        ['actions', '`sw-base.onSave()`'],
+        ['computed', '`sw-base.onSave`'],
+    ])('names a member of the section %s as %s', (section, label) => {
+        expect(memberLabel('sw-base', 'onSave', section)).toBe(label);
+    });
+
+    /** @characterization */
+    it.each([
+        ["Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'Old.')", true],
+        ["this.feature.triggerDeprecationOrThrow('V6_8_0_0', 'Old.')", true],
+        ["triggerDeprecationOrThrow('V6_8_0_0', 'Old.')", false],
+        ["Shopware.Feature.isActive('V6_8_0_0')", false],
+    ])('reads %s as a guard call: %s', (code, expected) => {
+        const [statement] = espree.parse(code, { ecmaVersion: 'latest' }).body;
+
+        expect(isGuardCall(statement.expression)).toBe(expected);
+    });
+
+    /** @characterization */
     it('maps each source and template to its units', () => {
-        expect(index.byFile['src/app/sw-base/sw-base.html.twig'].map((unit) => unit.name)).toEqual(['sw-base']);
+        const template = relativePath(root, path.join(root, 'src', 'app', 'sw-base', 'sw-base.html.twig'));
+
+        expect(index.byFile[template].map((unit) => unit.name)).toEqual(['sw-base']);
         expect(index.byFile['src/core/foo.service.ts'].map((unit) => unit.name)).toEqual(['fooService']);
     });
 
@@ -258,38 +270,24 @@ describe('deprecation-index', () => {
             expect.arrayContaining([
                 {
                     message: 'sw-base.onSave() is deprecated.',
-                    kind: 'guard',
-                    version: 'v6.8.0',
                     file: 'src/app/sw-base/index.js',
-                    units: ['sw-base'],
                 },
                 {
                     message: 'The old usage of "sw-old" is deprecated.',
-                    kind: 'oldUsage',
-                    version: 'v6.9.0',
                     file: 'src/app/sw-old/index.ts',
-                    units: ['sw-old'],
                 },
                 {
                     message: 'legacy() is deprecated.',
-                    kind: 'guard',
-                    version: 'v6.8.0',
                     file: 'src/core/helper/legacy.helper.ts',
-                    units: [],
                 },
                 {
-                    message: 'The component "sw-child" is deprecated',
-                    kind: 'component',
-                    version: 'v6.8.0',
+                    message: 'The component "sw-child" is deprecated and will be removed in Shopware v6.8.0.0.',
                     file: 'src/app/sw-base/index.js',
-                    units: ['sw-child'],
                 },
                 {
-                    message: 'The prop "legacy" of the component "sw-child" is deprecated',
-                    kind: 'prop',
-                    version: 'v6.8.0',
+                    message:
+                        'The prop "legacy" of the component "sw-child" is deprecated and will be removed in Shopware 6.8.',
                     file: 'src/app/sw-base/index.js',
-                    units: ['sw-child'],
                 },
             ]),
         );

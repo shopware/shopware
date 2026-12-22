@@ -23,17 +23,18 @@
  * byFile      { ['src/…']: Unit[] }  the units whose source or template is that file
  * messages    Message[]
  *
- * Unit     { kind, name, private, deprecated, source, members: { [section]: { [name]: Member } }, … }
+ * Unit     { kind, name, deprecated, source, members: { [section]: { [name]: Member } }, … }
  * Member   { deprecated: 'v6.8.0' | null, private: boolean, guard: Guard | null }
- * Guard    { version: 'v6.8.0', message: string | null }
+ * Guard    { version: 'v6.8.0', message: string | null, writtenVersion?: '6.8' }
  * OldUsage { version, message, preMajorOnly, optOutProp }
- * Message  { message, kind: 'guard' | 'oldUsage' | 'component' | 'prop', version, file, units: string[] }
+ * Message  { message, file }
  * ```
  *
  * `deprecated` is the version of the marker, `guard` what reports at runtime: a member counts as a use only with one.
  * An old usage is the pre-major rendering a component reports with `_blame: 'author'`, like `sw-popover` without
  * Meteor; `preMajorOnly` says the major never reaches its guard, `optOutProp` names a prop whose truthy value skips it.
- * A message keeps `${…}` for each placeholder of its template literal.
+ * A message keeps `${…}` for each placeholder of its template literal. The guard of a `deprecated` option has no
+ * message of its own, but keeps `writtenVersion`, the version as the option writes it, which the plugin's message names.
  *
  * The sections are named as in the snapshot: `props`, `data`, `computed`, `methods` and `inject` of a component,
  * `properties` and `methods` of a service or global, `state`, `getters` and `actions` of a store.
@@ -50,7 +51,7 @@ const { isFunction, computedOf } = require('./script-markers');
 const SNAPSHOT_INDEX = path.join('public-api', 'index.json');
 
 /** The header line of a unit in a report, like `component sw-example  public  js  [deprecated tag:v6.8.0]`. */
-const UNIT_HEADER = /^(component|service|store|global)\s+(\S+)\s+(public|private)\b(.*)$/;
+const UNIT_HEADER = /^(component|service|store|global)\s+(\S+)\s+(?:public|private)\b(.*)$/;
 
 /** A line of a unit before its first section, like `  source src/…/index.js`. */
 const UNIT_META = /^ {2}(source|template|extends) (\S+)/;
@@ -161,14 +162,12 @@ function unitOf(header) {
         ,
         kind,
         name,
-        visibility,
         rest,
     ] = header;
 
     return {
         kind,
         name,
-        private: visibility === 'private',
         deprecated: DEPRECATED_MARKER.exec(rest)?.[1] ?? null,
         // A private unit marks every line `[private]`, a private member in it twice.
         privateMarks: (rest.match(PRIVATE_MARKER) ?? []).length,
@@ -381,14 +380,21 @@ function optOutPropBefore(call) {
 }
 
 /**
+ * The version a `deprecated` option writes, like `v6.8.0.0` for `{ version: 'v6.8.0.0', comment: '…' }` or `6.8`
+ * for `'6.8'`, as the message of the deprecation plugin names it. `null` when it is no string.
+ */
+function writtenVersion(value) {
+    return value.type === 'ObjectExpression'
+        ? staticText(value.properties.find((property) => keyName(property.key) === 'version')?.value)
+        : staticText(value);
+}
+
+/**
  * The major a `deprecated` option names, like `v6.8.0` for `{ version: 'v6.8.0.0', comment: '…' }`, `'v6.8.0.0'`
  * or `'6.8'`, which the deprecation plugin all turns into the flag `V6_8_0_0`.
  */
 function optionVersion(value) {
-    const version =
-        value.type === 'ObjectExpression'
-            ? staticText(value.properties.find((property) => keyName(property.key) === 'version')?.value)
-            : staticText(value);
+    const version = writtenVersion(value);
 
     if (version === null) {
         return null;
@@ -412,6 +418,18 @@ function emptyFacts() {
 }
 
 /**
+ * Whether `node` is a guard call like `Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', '…')`, which reports a
+ * deprecated use at runtime with the message it passes second.
+ */
+function isGuardCall(node) {
+    return (
+        node?.type === 'CallExpression' &&
+        node.callee.type === 'MemberExpression' &&
+        keyName(node.callee.property) === GUARD_NAME
+    );
+}
+
+/**
  * Adds a `triggerDeprecationOrThrow()` call to the facts of its file.
  */
 function addGuardCall(facts, call) {
@@ -425,11 +443,12 @@ function addGuardCall(facts, call) {
 
     const message = staticText(messageNode);
 
+    facts.guardMessages.push(message);
+
     if (blamesAuthor(options)) {
         const preMajorOnly = removingMajors(call).some((removing) => isAtOrBefore(removing, version));
 
         facts.oldUsage = { version, message, preMajorOnly, optOutProp: optOutPropBefore(call) };
-        facts.guardMessages.push({ message, kind: 'oldUsage', version });
 
         return;
     }
@@ -439,8 +458,6 @@ function addGuardCall(facts, call) {
     if (member?.name) {
         facts.memberGuards.push({ ...member, guard: { version, message } });
     }
-
-    facts.guardMessages.push({ message, kind: 'guard', version });
 }
 
 /**
@@ -455,8 +472,10 @@ function addDeprecationOption(facts, property) {
         return;
     }
 
+    const guard = { version, message: null, writtenVersion: writtenVersion(property.value) };
+
     if (prop && sectionOf(prop) === 'props') {
-        facts.propGuards.set(keyName(prop.key), { version, message: null });
+        facts.propGuards.set(keyName(prop.key), guard);
 
         return;
     }
@@ -464,7 +483,7 @@ function addDeprecationOption(facts, property) {
     const isComponent = object.properties.some((other) => COMPONENT_OPTIONS.has(keyName(other.key)));
 
     if (isComponent) {
-        facts.componentGuard = { version, message: null };
+        facts.componentGuard = guard;
     }
 }
 
@@ -518,12 +537,7 @@ function factsOfSource(file) {
     const facts = emptyFacts();
 
     traverse(program, (node) => {
-        const isGuardCall =
-            node.type === 'CallExpression' &&
-            node.callee.type === 'MemberExpression' &&
-            keyName(node.callee.property) === GUARD_NAME;
-
-        if (isGuardCall) {
+        if (isGuardCall(node)) {
             addGuardCall(facts, node);
         } else if (
             node.type === 'Property' &&
@@ -680,6 +694,13 @@ function findMember(index, componentName, name, sections = ['computed', 'methods
 }
 
 /**
+ * How a report names a member of a unit, like `` `sw-order-list.getDelivery()` `` for a method or a store action.
+ */
+function memberLabel(unitName, name, section) {
+    return `\`${unitName}.${name}${CALLED_SECTIONS.has(section) ? '()' : ''}\``;
+}
+
+/**
  * The `deprecated` option a component has, or inherits from the component it extends, nearest first.
  */
 function componentGuardOf(index, name) {
@@ -687,20 +708,25 @@ function componentGuardOf(index, name) {
 }
 
 /**
- * The messages the deprecation plugin builds for the components and props with a `deprecated` option.
- * An extend child reports with its own name, also for what it inherits.
+ * The first line of the message the deprecation plugin reports for a `deprecated` option, like
+ * `The component "sw-example" is deprecated and will be removed in Shopware 6.8.`, see `deprecation.plugin.ts`.
+ */
+function optionMessage(subject, guard) {
+    return `${subject} and will be removed in Shopware ${guard.writtenVersion}.`;
+}
+
+/**
+ * The first lines of the messages the deprecation plugin reports for the components and props with a `deprecated`
+ * option. An extend child reports with its own name, also for what it inherits.
  */
 function optionMessages(index) {
     return Object.values(index.components).flatMap((component) => {
         const chain = extendsChain(index, component.name);
-        const guard = componentGuardOf(index, component.name);
         const owner = chain.find((unit) => unit.guard);
-        const componentMessages = guard
+        const componentMessages = owner
             ? [
                   {
-                      message: `The component "${component.name}" is deprecated`,
-                      kind: 'component',
-                      version: guard.version,
+                      message: optionMessage(`The component "${component.name}" is deprecated`, owner.guard),
                       file: owner.source,
                   },
               ]
@@ -713,9 +739,10 @@ function optionMessages(index) {
             return found.guard
                 ? [
                       {
-                          message: `The prop "${prop}" of the component "${component.name}" is deprecated`,
-                          kind: 'prop',
-                          version: found.guard.version,
+                          message: optionMessage(
+                              `The prop "${prop}" of the component "${component.name}" is deprecated`,
+                              found.guard,
+                          ),
                           file: declaring.source,
                       },
                   ]
@@ -725,7 +752,7 @@ function optionMessages(index) {
         return [
             ...componentMessages,
             ...propMessages,
-        ].map((entry) => ({ ...entry, units: [component.name] }));
+        ];
     });
 }
 
@@ -759,9 +786,7 @@ function buildDeprecationIndex(root) {
     });
 
     sources.facts.forEach((fileFacts, file) => {
-        const units = (index.byFile[file] ?? []).map((unit) => unit.name);
-
-        fileFacts.guardMessages.forEach((entry) => index.messages.push({ ...entry, file, units }));
+        fileFacts.guardMessages.forEach((message) => index.messages.push({ message, file }));
     });
     index.messages.push(...optionMessages(index));
 
@@ -803,9 +828,11 @@ function deprecationIndexFor(filename) {
 module.exports = {
     keyName,
     optionVersion,
+    isGuardCall,
     deprecationIndexFor,
     buildDeprecationIndex,
     relativePath,
     findMember,
+    memberLabel,
     componentGuardOf,
 };

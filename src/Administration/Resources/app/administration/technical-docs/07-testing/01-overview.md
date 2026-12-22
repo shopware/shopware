@@ -196,8 +196,10 @@ beforeEach(() => {
 - it matches a message that a guard or a `deprecated` option in `src/` reports;
 - every message it matches is reported from the directory of the spec, or for a split spec in `<name>.spec/`, from the directory that holds that folder.
 
-Lint reads each message from the source, with a placeholder for every part that only the runtime fills in, like a value in a template literal, or the version, comment and `Used in:` path of a `deprecated` option.
-A string can be any part of the runtime message that covers some text outside of the placeholders, like its whole first line.
+Lint reads each message from the source.
+A guard's message keeps a placeholder for each value of its template literal.
+A `deprecated` option gives the first line the runtime reports, like `The component "sw-empty-state" is deprecated and will be removed in Shopware v6.9.0.0.`, without the comment and the `Used in:` path below it.
+A string matches when the message contains it, like that whole first line, but not across a placeholder.
 A RegExp is tested on the message with the literal text `${…}` for each placeholder.
 
 A spec that runs into a deprecation of other code asserts it with `toHaveTriggered()`, or that code guards its use, see [Using deprecated APIs](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md#using-deprecated-apis).

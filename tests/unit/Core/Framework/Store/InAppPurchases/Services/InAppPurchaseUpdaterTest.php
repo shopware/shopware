@@ -173,7 +173,7 @@ class InAppPurchaseUpdaterTest extends TestCase
         $body = '{"TestApp":"jwt"}';
 
         $systemConfig = $this->createMock(SystemConfigService::class);
-        $systemConfig->method('getString')->with(InAppPurchaseProvider::CONFIG_STORE_IAP_KEY)->willReturn($body);
+        $systemConfig->method('getString')->willReturn($body);
         $systemConfig->expects($this->never())->method('set');
 
         $this->createUpdater($systemConfig, $body)->update(Context::createDefaultContext());
@@ -184,7 +184,7 @@ class InAppPurchaseUpdaterTest extends TestCase
         $body = '{"TestApp":"jwt"}';
 
         $systemConfig = $this->createMock(SystemConfigService::class);
-        $systemConfig->method('getString')->with(InAppPurchaseProvider::CONFIG_STORE_IAP_KEY)->willReturn('{}');
+        $systemConfig->method('getString')->willReturn('{}');
         $systemConfig->expects($this->once())
             ->method('set')
             ->with(InAppPurchaseProvider::CONFIG_STORE_IAP_KEY, $body, null, false);

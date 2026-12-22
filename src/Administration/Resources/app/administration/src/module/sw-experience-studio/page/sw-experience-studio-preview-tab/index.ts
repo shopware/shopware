@@ -7,9 +7,11 @@ import {
 } from '../../component/sw-experience-studio-canvas/canvas.config';
 import {
     createContentLayoutRepository,
+    isMissingLayoutError,
     type ContentLayoutEntity,
     type ContentLayoutRepository,
 } from '../../util/content-layout-repository.util';
+import { findDefaultPreviewEntityId } from '../../util/default-preview-entity.util';
 import {
     addLayoutPreviewAssignments,
     resolveLayoutPreviewContext,
@@ -46,15 +48,6 @@ function isSameSelection(first: PreviewTabSelection, second: PreviewTabSelection
             'salesChannelId',
         ] as const
     ).every((key) => first[key] === second[key]);
-}
-
-/**
- * A link with a malformed layout ID is rejected as a bad request; like a deleted layout, it names no layout.
- */
-function isMissingLayoutError(error: unknown): boolean {
-    const status = (error as { response?: { status?: number } } | null)?.response?.status;
-
-    return status === 400 || status === 404;
 }
 
 /**
@@ -218,7 +211,7 @@ export default Shopware.Component.wrapComponentConfig({
                 }
 
                 this.applySalesChannel(salesChannelId, languageContext);
-                const entityId = await this.resolveEntityId(this.selection.entityId ?? this.previewContext?.entityId);
+                const entityId = await this.resolveEntityId(this.selection.entityId ?? (await this.findStartEntityId()));
                 if (requestId !== this.requestSequence) {
                     return;
                 }
@@ -273,6 +266,21 @@ export default Shopware.Component.wrapComponentConfig({
                 requestedLanguageId && context.languageIds.includes(requestedLanguageId)
                     ? requestedLanguageId
                     : context.defaultLanguageId;
+        },
+
+        /** A link without an entity starts with the same one as the single editor, or else with any that uses the layout. */
+        async findStartEntityId(): Promise<string | null> {
+            const startEntityId = await findDefaultPreviewEntityId(
+                this.repositoryFactory,
+                this.previewEntityType,
+                this.layoutId,
+                this.salesChannelId,
+            ).catch(() => {
+                // A role may not allow this search. The preview then still starts with an entity that uses the layout.
+                return null;
+            });
+
+            return startEntityId ?? this.previewContext?.entityId ?? null;
         },
 
         async resolveEntityId(requestedId: string | null | undefined): Promise<string | null> {

@@ -6,6 +6,11 @@
         overflow: hidden;
     }
 
+    &__frame-toolbar {
+        display: flex;
+        min-width: 0;
+    }
+
     &__workspace {
         position: relative;
         display: flex;

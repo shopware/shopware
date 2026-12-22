@@ -13,16 +13,33 @@ describe('Experience Studio workspace routes', () => {
         expect(await loadEditor?.()).toBeTruthy();
     });
 
-    it('uses the workspace canvas editor for every editor route', () => {
+    it('uses the workspace canvas editor for every editor route of a workspace', () => {
         const routes = Shopware.Module.getModuleRegistry().get('sw-experience-studio')?.routes;
 
         expect(routes?.size).toBe(5);
-        for (const name of ['editor', 'workspace', 'detail']) {
+        for (const name of ['editor', 'workspace']) {
             expect(routes?.get(`sw.experience.studio.${name}`)?.components).toEqual({
                 default: 'sw-experience-studio-detail',
             });
         }
         expect(routes?.has('sw.experience.studio.create')).toBe(false);
+    });
+
+    /**
+     * An item that the merchant opens outside of a workspace opens in the single editor. Without an ID, the single
+     * editor opens the item that the merchant last had open there.
+     * @behavior
+     * @see specs/content/experience-studio/layout-single-editor.md
+     * @seeException The decision is the agreed spec ES-SINGLE-EDITOR, which no GitHub thread holds.
+     */
+    it('opens an item outside of a workspace in the single editor, also without an ID', async () => {
+        const route = Shopware.Module.getModuleRegistry()
+            .get('sw-experience-studio')
+            ?.routes.get('sw.experience.studio.detail');
+
+        expect(route?.components).toEqual({ default: 'sw-experience-studio-single-editor' });
+        expect(route?.path).toMatch(/\/detail\/:id\?$/);
+        expect(await Shopware.Component.getComponentRegistry().get('sw-experience-studio-single-editor')?.()).toBeTruthy();
     });
 
     /**

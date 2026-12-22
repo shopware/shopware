@@ -1,0 +1,52 @@
+// The parent places the panel: its width, its borders and what it lies on.
+.sw-experience-studio-settings-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+
+    &.is--resizing {
+        user-select: none;
+    }
+
+    &__header {
+        z-index: 1;
+        display: flex;
+        flex: 0 0 48px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 12px 0 16px;
+        border-bottom: 1px solid var(--color-border-primary-default);
+        background: var(--color-elevation-surface-default);
+
+        h2 {
+            flex: 1;
+            min-width: 0;
+            margin: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--color-text-primary-default);
+            font-size: var(--font-size-s);
+            font-weight: var(--font-weight-semibold);
+        }
+    }
+
+    &__content {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+    }
+
+    &__content > * {
+        height: 100%;
+    }
+
+    // On the left edge of the panel, below its header.
+    &__resizer {
+        z-index: 2;
+        top: 48px;
+        left: -4px;
+    }
+}

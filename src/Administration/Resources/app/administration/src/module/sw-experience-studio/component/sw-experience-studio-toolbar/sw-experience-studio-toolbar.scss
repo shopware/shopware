@@ -9,15 +9,30 @@
     border-bottom: 1px solid var(--color-border-primary-default);
     background: var(--color-elevation-surface-default);
 
+    // The outer columns are equally wide, so the centre stays in the middle of the toolbar.
+    // The right column is never narrower than its controls, which stay on one line.
+    &.has--center {
+        grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+    }
+
     &__left {
         display: flex;
         align-items: center;
         gap: 24px;
     }
 
+    &__center {
+        display: flex;
+        grid-column: 2;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+    }
+
     &__right {
         display: flex;
-        flex-wrap: wrap;
+        grid-column: -2;
+        flex-wrap: nowrap;
         align-items: center;
         justify-content: flex-end;
         gap: 12px;
@@ -128,8 +143,23 @@
         }
     }
 
+    // In a smaller window, the centre starts on the left.
+    @media screen and (max-width: 1530px) {
+        &.has--center {
+            grid-template-columns: minmax(0, 1fr) max-content;
+        }
+
+        &__center {
+            grid-column: 1;
+            justify-content: flex-start;
+        }
+    }
+
     @media screen and (max-width: 1100px) {
-        grid-template-columns: minmax(0, 1fr);
+        &,
+        &.has--center {
+            grid-template-columns: minmax(0, 1fr);
+        }
 
         &__right {
             justify-content: flex-start;

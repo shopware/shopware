@@ -15,6 +15,7 @@ props
   entityId?: string  default=null  [private]
   entityType?: string  default=null  [private]
   interactionMode?: PreviewInteractionMode  default='select'  [private]
+  isEntityPending?: boolean  default=false  [private]
   languageId?: string  default=null  [private]
   layout?: ContentLayoutEntity | null  default=null  [private]
   salesChannelId?: string  default=null  [private]

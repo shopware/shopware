@@ -41,6 +41,7 @@ privileges
     privilege  landing_page_content_layout:read
     privilege  product:read
     privilege  product_content_layout:read
+    privilege  product_visibility:read
     privilege  property_group:read
     privilege  property_group_option:read
     privilege  sales_channel:read

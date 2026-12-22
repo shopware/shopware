@@ -1,0 +1,42 @@
+{% block sw_experience_studio_detail_workspace_switcher %}{% endblock %}
+
+{% block sw_experience_studio_detail_empty_state %}
+<mt-empty-state
+    v-if="showSingleEditorEmptyState"
+    class="sw-experience-studio-single-editor__empty-state"
+    :icon="singleEditorEmptyState.icon"
+    :headline="singleEditorEmptyState.headline"
+    :description="singleEditorEmptyState.description"
+    centered
+>
+    <template #button>
+        <mt-button
+            v-if="failedSingleLayoutId !== null"
+            class="sw-experience-studio-single-editor__retry"
+            size="small"
+            variant="primary"
+            @click="retryLoad"
+        >
+            {{ $t('sw-experience-studio.workspace.manager.retry') }}
+        </mt-button>
+        <mt-button
+            v-if="isSingleLayoutMissing || failedSingleLayoutId !== null"
+            class="sw-experience-studio-single-editor__back-to-overview"
+            size="small"
+            variant="secondary"
+            @click="backToOverview"
+        >
+            {{ $t('sw-experience-studio.singleEditor.backToOverview') }}
+        </mt-button>
+        <mt-button
+            v-else
+            class="sw-experience-studio-single-editor__open-layout"
+            size="small"
+            variant="secondary"
+            @click="openLayoutPicker"
+        >
+            {{ $t('sw-experience-studio.workspace.layoutPicker.open') }}
+        </mt-button>
+    </template>
+</mt-empty-state>
+{% endblock %}

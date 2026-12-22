@@ -12,8 +12,10 @@ component sw-experience-studio-frame-menu  private  ts  [private]
   visibility-source export  [private]
 
 props
+  allowOpenAnother?: boolean  default=true  [private]
   canOpenPreview?: boolean  default=true  [private]
   label: string  [private]
+  tooltipPosition?: TooltipPosition  default='top'  [private]
 
 emits
   open-another(...args: any[])  [private]
@@ -29,6 +31,12 @@ data
 computed
   openPreviewTooltip: string  [private]
 
+methods
+  focusTranslate(): void  [private]
+
 blocks
   sw_experience_studio_frame_menu  [private]
+
+refs
+  translate  -> mt-button  block=sw_experience_studio_frame_menu  [private]
 ```

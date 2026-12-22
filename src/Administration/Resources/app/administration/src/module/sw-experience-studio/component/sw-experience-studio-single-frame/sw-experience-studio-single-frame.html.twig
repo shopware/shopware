@@ -1,0 +1,118 @@
+{% block sw_experience_studio_single_frame %}
+<div
+    class="sw-experience-studio-single-frame"
+    :class="{ 'is--resizing': isResizingSidebar || isResizingSettings }"
+>
+    {% block sw_experience_studio_single_frame_structure %}
+    <aside
+        class="sw-experience-studio-single-frame__sidebar"
+        :style="{ flexBasis: sidebarWidth + 'px' }"
+        :aria-label="layoutName"
+    >
+        <div class="sw-experience-studio-single-frame__panel-content">
+            <slot
+                name="structure"
+                :back-to-layouts="backToLayouts"
+            ></slot>
+        </div>
+    </aside>
+    <sw-experience-studio-panel-resizer
+        class="sw-experience-studio-single-frame__sidebar-resizer"
+        :label="$t('sw-experience-studio.detail.canvas.resizeSidebar')"
+        :width="sidebarWidth"
+        :min-width="minSidebarWidth"
+        :max-width="maxSidebarWidth"
+        :style="{ left: sidebarWidth - 4 + 'px' }"
+        @resize-start="$emit('sidebar-resize-start', $event)"
+        @resize-keydown="$emit('sidebar-resize-keydown', $event)"
+    />
+    {% endblock %}
+
+    {% block sw_experience_studio_single_frame_stage %}
+    <div
+        v-if="frame"
+        class="sw-experience-studio-single-frame__stage"
+    >
+        <Teleport
+            :to="toolbarTarget"
+            :disabled="!toolbarTarget"
+        >
+            <div
+                class="sw-experience-studio-single-frame__frame-toolbar"
+                role="toolbar"
+                :aria-label="$t('sw-experience-studio.detail.canvas.previewActions', { name: frameLabel })"
+            >
+                <sw-experience-studio-frame-toolbar
+                    ref="frameToolbar"
+                    :viewport="frame.viewport"
+                    :label="$t('sw-experience-studio.detail.canvas.previewActions', { name: frameLabel })"
+                    :can-open-preview="!frame.isNew"
+                    :allow-open-another="false"
+                    :tooltip-position="toolbarTooltipPosition"
+                    @viewport-change="$emit('frame-viewport-change', frame.id, $event)"
+                    @open-preview="$emit('frame-open-preview', frame.id)"
+                    @translate="$emit('frame-translate', frame.id)"
+                >
+                    <template
+                        v-if="$slots['frame-controls']"
+                        #controls
+                    >
+                        <slot
+                            name="frame-controls"
+                            :frame="frame"
+                            :tooltip-position="toolbarTooltipPosition"
+                        ></slot>
+                    </template>
+                    <template
+                        v-if="$slots['frame-menu']"
+                        #menu="{ popoverClass }"
+                    >
+                        <slot
+                            name="frame-menu"
+                            :frame="frame"
+                            :popover-class="popoverClass"
+                        ></slot>
+                    </template>
+                </sw-experience-studio-frame-toolbar>
+            </div>
+        </Teleport>
+
+        <section
+            class="sw-experience-studio-single-frame__preview"
+            :class="`is--${frame.viewport}`"
+            :style="previewStyle"
+            :data-frame-id="frame.id"
+            :aria-label="frameLabel"
+        >
+            <slot
+                name="preview"
+                :frame="frame"
+            ></slot>
+        </section>
+    </div>
+    {% endblock %}
+
+    {% block sw_experience_studio_single_frame_settings %}
+    <sw-experience-studio-settings-panel
+        class="sw-experience-studio-single-frame__settings"
+        :style="{ flexBasis: settingsWidth + 'px' }"
+        :title="settingsTitle"
+        :width="settingsWidth"
+        :max-width="settingsMaxWidth"
+        :closable="settingsClosable"
+        :is-resizing="isResizingSettings"
+        @resize-start="$emit('settings-resize-start', $event)"
+        @resize-keydown="$emit('settings-resize-keydown', $event)"
+        @close="$emit('settings-close')"
+    >
+        <template
+            v-if="$slots['settings-toolbar']"
+            #toolbar
+        >
+            <slot name="settings-toolbar"></slot>
+        </template>
+        <slot name="settings"></slot>
+    </sw-experience-studio-settings-panel>
+    {% endblock %}
+</div>
+{% endblock %}

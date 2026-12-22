@@ -2,7 +2,7 @@ import type Repository from 'src/core/data/repository.data';
 import type ContentSystemLayoutWriteApiService from 'src/core/service/api/content-system-layout-write.api.service';
 import type { ContentLayoutWriteRow } from 'src/core/service/api/content-system-layout-write.api.service';
 import type { ContentElementNode } from 'src/core/service/content-element.types';
-import { createContentLayoutRepository as createRepository } from './content-layout-repository.util';
+import { createContentLayoutRepository as createRepository, isMissingLayoutError } from './content-layout-repository.util';
 import type { ContentLayoutEntity } from './content-layout-repository.util';
 
 const { Criteria } = Shopware.Data;
@@ -352,5 +352,23 @@ describe('module/sw-experience-studio/util/content-layout-repository.util', () =
 
         await expect(repository.save(layout)).rejects.toThrow('Conflict');
         expect(layout.liveRevisionId).toBe('live-1');
+    });
+
+    /** @characterization */
+    it.each([
+        [400, true],
+        [404, true],
+        [403, false],
+        [500, false],
+    ])('reads a request that failed with the status %d as a missing layout: %s', (status, isMissing) => {
+        const error = Object.assign(new Error('Request failed'), { response: { status } });
+
+        expect(isMissingLayoutError(error)).toBe(isMissing);
+    });
+
+    /** @characterization */
+    it('does not read a failure without a response as a missing layout', () => {
+        expect(isMissingLayoutError(new Error('Network Error'))).toBe(false);
+        expect(isMissingLayoutError(null)).toBe(false);
     });
 });

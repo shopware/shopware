@@ -21,6 +21,7 @@
         :label="option.label"
         :pressed="viewport === option.value"
         :disabled="disabled"
+        :tooltip-position="tooltipPosition"
         @click="$emit('change', option.value)"
     />
     {% endblock %}

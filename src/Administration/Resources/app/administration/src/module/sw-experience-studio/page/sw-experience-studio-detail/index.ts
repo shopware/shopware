@@ -57,10 +57,12 @@ import {
     updateElementStyleInLayout,
 } from 'src/module/sw-experience-studio/util/content-element.util';
 import {
+    MIN_SETTINGS_WIDTH,
     MIN_SIDEBAR_WIDTH,
     DEFAULT_SIDEBAR_WIDTH,
     MAX_SIDEBAR_WIDTH,
 } from 'src/module/sw-experience-studio/component/sw-experience-studio-canvas/canvas.config';
+import type { EditorLayoutRef } from 'src/module/sw-experience-studio/component/sw-experience-studio-canvas/canvas.config';
 import 'src/module/sw-experience-studio/store/experience-studio-editor.store';
 import 'src/module/sw-experience-studio/store/experience-studio-element-type.store';
 import 'src/module/sw-experience-studio/store/experience-studio-layout-preset.store';
@@ -101,13 +103,6 @@ type WorkspaceAction = { type: 'open'; id: string } | { type: 'create'; name: st
 
 // An action that waits for the merchant to save or discard the open layouts with unsaved changes.
 type PendingAction = WorkspaceAction | { type: 'leave'; to: string };
-
-// The routes of this page. A change between them keeps the page and its open layouts.
-const EDITOR_ROUTE_NAMES = [
-    'sw.experience.studio.editor',
-    'sw.experience.studio.workspace',
-    'sw.experience.studio.detail',
-];
 
 // The routes of the login, which a logout and the end of the session open. The session is over then, so the editor
 // can neither ask about unsaved changes nor save them, and must not keep the merchant from the login.
@@ -188,16 +183,6 @@ type ExperienceStudioCanvasFrame = {
     isNew: boolean;
 };
 
-type ExperienceStudioCanvasRef = {
-    openSettingsPanel: (showStructure?: boolean) => void;
-    closeSettingsPanel: () => void;
-    closePanel: () => void;
-    fitCanvasToFrame: () => void;
-    fitCanvasToFrames: () => void;
-    getWorkspaceConfiguration: () => WorkspaceConfiguration;
-    copyFrameState: (sourceFrameId: string, frameId: string) => void;
-};
-
 type DraftMutationOperation =
     | 'insert'
     | 'remove'
@@ -230,7 +215,7 @@ function hasReachedMaxElements(
 }
 
 const DEFAULT_ELEMENT_SETTINGS_WIDTH = 320;
-const MIN_ELEMENT_SETTINGS_WIDTH = 320;
+const MIN_ELEMENT_SETTINGS_WIDTH = MIN_SETTINGS_WIDTH;
 const MAX_ELEMENT_SETTINGS_WIDTH = 800;
 const RICH_TEXT_ELEMENT_SETTINGS_WIDTH = 640;
 const PANEL_RESIZE_STEP = 20;
@@ -266,7 +251,6 @@ type ExperienceStudioDetailState = {
     isRestoringWorkspace: boolean;
     isWorkspaceTransitioning: boolean;
     workspaceError: boolean;
-    pendingLinkedLayoutId: string | null;
     layout: ContentLayoutEntity | null;
     openLayouts: ExperienceStudioOpenLayout[];
     frames: ExperienceStudioPreviewFrame[];
@@ -288,6 +272,8 @@ type ExperienceStudioDetailState = {
     isElementPickerOpen: boolean;
     pendingAddElementPayload: AddElementPayload | null;
     pickerAnchorElement: HTMLElement | null;
+    /** The element in the toolbar for the tools of the preview, when the layout of the editor puts them there. */
+    frameToolbarTarget: HTMLElement | null;
     pickerTop: number;
     pickerLeft: number;
     mutationQueue: Promise<void>;
@@ -350,7 +336,6 @@ export default Shopware.Component.wrapComponentConfig({
             isRestoringWorkspace: false,
             isWorkspaceTransitioning: false,
             workspaceError: false,
-            pendingLinkedLayoutId: null,
             layout: null,
             openLayouts: [],
             frames: [],
@@ -372,6 +357,7 @@ export default Shopware.Component.wrapComponentConfig({
             isElementPickerOpen: false,
             pendingAddElementPayload: null,
             pickerAnchorElement: null,
+            frameToolbarTarget: null,
             pickerTop: 0,
             pickerLeft: 0,
             mutationQueue: Promise.resolve(),
@@ -569,6 +555,68 @@ export default Shopware.Component.wrapComponentConfig({
 
         allowDelete(): boolean {
             return this.acl.can('experience_studio.deleter');
+        },
+
+        /** The routes of this page. A change between them keeps the page and its open layouts. */
+        editorRouteNames(): string[] {
+            return [
+                'sw.experience.studio.editor',
+                'sw.experience.studio.workspace',
+            ];
+        },
+
+        /*
+         * The single editor extends this page. It overrides `editorRouteNames` and the computed properties from here to
+         * `leaveDescription`: they are what it shows differently from the canvas of a workspace.
+         */
+        shellArea(): 'single' | 'editor' {
+            return 'editor';
+        },
+
+        /** The component that arranges the structure, the previews and the settings. */
+        editorLayoutComponent(): string {
+            return 'sw-experience-studio-canvas';
+        },
+
+        showEditorLayout(): boolean {
+            return true;
+        },
+
+        /** Without a workspace, the canvas has nothing to edit, and nothing to save the arrangement to. */
+        isEditorInert(): boolean {
+            return (
+                !this.workspaceStore.activeWorkspace || this.isWorkspaceTransitioning || this.pendingWorkspaceAction !== null
+            );
+        },
+
+        isSettingsPanelClosable(): boolean {
+            return true;
+        },
+
+        showStructureBackButton(): boolean {
+            return true;
+        },
+
+        /**
+         * The preview that is shown before its product, category or landing page is known. A canvas waits for it
+         * before it shows a preview, so it has none.
+         */
+        pendingPreviewEntityFrameId(): string | null {
+            return null;
+        },
+
+        /** A canvas shows the tools of each preview on the preview. A layout with one preview shows them in the toolbar. */
+        showFrameToolbarInToolbar(): boolean {
+            return false;
+        },
+
+        toolbarSaveLabel(): string {
+            return this.$t('sw-experience-studio.workspace.saveAll');
+        },
+
+        /** The question before unsaved changes are lost. */
+        leaveDescription(): string {
+            return this.$t('sw-experience-studio.workspace.manager.switchDirtyDescription');
         },
 
         layoutTypeOptions(): LayoutTypeOption[] {
@@ -774,17 +822,11 @@ export default Shopware.Component.wrapComponentConfig({
         this.historyKeydownHandler = (event: KeyboardEvent): void => {
             this.onHistoryKeydown(event);
         };
-        this.pendingLinkedLayoutId = (this.$route.params.id as string | undefined) ?? null;
         void this.ensureLayoutTypesLoaded();
-        const workspaceId = this.$route.params.workspaceId as string | undefined;
         // The store still names the workspace of the previous visit, while this canvas is empty. A save until the
         // workspace of the route is loaded, or after it failed to load, would remove all frames of that workspace.
         this.workspaceStore.activate(null);
-        if (workspaceId) {
-            void this.openWorkspace(workspaceId);
-        } else {
-            this.isWorkspacePickerOpen = true;
-        }
+        this.createdComponent();
         void this.loadElementTypes();
         void this.loadStyleOptions();
         void this.loadLayoutPresets();
@@ -811,18 +853,8 @@ export default Shopware.Component.wrapComponentConfig({
             );
     },
 
-    beforeRouteUpdate(to: RouteLocationNormalized): boolean {
-        const id = to.params.workspaceId as string | undefined;
-        if (id && id !== this.workspaceStore.activeWorkspace?.id) {
-            void this.requestWorkspaceAction({ type: 'open', id });
-            return false;
-        }
-        const layoutId = to.params.id as string | undefined;
-        if (to.name === 'sw.experience.studio.detail' && layoutId && this.workspaceStore.activeWorkspace) {
-            void this.openLayoutById(layoutId);
-            return false;
-        }
-        return true;
+    beforeRouteUpdate(to: RouteLocationNormalized): boolean | Promise<boolean> {
+        return this.onEditorRouteUpdate(to);
     },
 
     beforeUnmount(): void {
@@ -841,6 +873,34 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     methods: {
+        /**
+         * A function ref, because the Administration loads the toolbar async: the element appears only after the page
+         * is mounted.
+         */
+        setFrameToolbarTarget(element: unknown): void {
+            this.frameToolbarTarget = element instanceof HTMLElement ? element : null;
+        },
+
+        /** Opens the workspace of the route, or asks for one. */
+        createdComponent(): void {
+            const workspaceId = this.$route.params.workspaceId as string | undefined;
+            if (workspaceId) {
+                void this.openWorkspace(workspaceId);
+            } else {
+                this.isWorkspacePickerOpen = true;
+            }
+        },
+
+        /** A change between the routes of this page: the canvas opens the workspace of the route. */
+        onEditorRouteUpdate(to: RouteLocationNormalized): boolean | Promise<boolean> {
+            const id = to.params.workspaceId as string | undefined;
+            if (id && id !== this.workspaceStore.activeWorkspace?.id) {
+                void this.requestWorkspaceAction({ type: 'open', id });
+                return false;
+            }
+            return true;
+        },
+
         notifyWorkspaceSaveError(): void {
             this.createNotificationError({
                 message: this.$t('sw-experience-studio.workspace.manager.saveError'),
@@ -869,11 +929,11 @@ export default Shopware.Component.wrapComponentConfig({
             if (workspaceId !== this.workspaceStore.activeWorkspace?.id || this.isRestoringWorkspace) {
                 return;
             }
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
-            if (!canvas) {
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
+            const configuration = canvas?.getWorkspaceConfiguration?.();
+            if (!configuration) {
                 return;
             }
-            const configuration = canvas.getWorkspaceConfiguration();
             configuration.previewSalesChannelId = this.previewSalesChannelId;
             configuration.frames = this.frames
                 .filter((item) => this.openLayouts.some((document) => document.id === item.layoutId && !document.isNew))
@@ -926,11 +986,6 @@ export default Shopware.Component.wrapComponentConfig({
                     this.createNotificationWarning({
                         message: this.$t('sw-experience-studio.workspace.manager.missingReferences'),
                     });
-                }
-                if (this.pendingLinkedLayoutId) {
-                    const linkedId = this.pendingLinkedLayoutId;
-                    this.pendingLinkedLayoutId = null;
-                    await this.openLayoutById(linkedId);
                 }
             } catch {
                 this.workspaceError = true;
@@ -1163,7 +1218,7 @@ export default Shopware.Component.wrapComponentConfig({
          * does not lead to a question about changes that the save stores.
          */
         async mayLeaveEditor(to: RouteLocationNormalized): Promise<boolean> {
-            if (this.isLeaveConfirmed || EDITOR_ROUTE_NAMES.includes(String(to.name))) {
+            if (this.isLeaveConfirmed || this.editorRouteNames.includes(String(to.name))) {
                 return true;
             }
             await this.waitForRunningSaves();
@@ -1198,7 +1253,12 @@ export default Shopware.Component.wrapComponentConfig({
             this.isWorkspaceTransitioning = true;
             this.isLeaveConfirmed = true;
             try {
-                await this.$router.push(to);
+                const failure = await this.$router.push(to);
+
+                // The single editor stays mounted when the target is a different item, so the question has to close.
+                if (!failure) {
+                    this.pendingWorkspaceAction = null;
+                }
             } finally {
                 this.isLeaveConfirmed = false;
                 this.isWorkspaceTransitioning = false;
@@ -1443,9 +1503,9 @@ export default Shopware.Component.wrapComponentConfig({
                 previewEntityId: source.previewEntityId,
                 languageId: source.languageId ?? anchorLanguageId(),
             };
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             canvas?.closeSettingsPanel();
-            canvas?.copyFrameState(source.id, frame.id);
+            canvas?.copyFrameState?.(source.id, frame.id);
             this.frames.push(frame);
             this.activateFrame(frame.id);
             await this.loadDefaultPreviewEntity();
@@ -1519,7 +1579,7 @@ export default Shopware.Component.wrapComponentConfig({
                 this.syncActiveLayoutState();
                 this.isLayoutPickerOpen = false;
                 await this.$nextTick();
-                const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+                const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
 
                 if (isFirstOpenLayout) {
                     canvas?.fitCanvasToFrame();
@@ -1558,7 +1618,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.currentViewport = frame.viewport;
             this.previewEntityId = frame.previewEntityId;
             this.elementSettingsWidth = DEFAULT_ELEMENT_SETTINGS_WIDTH;
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             canvas?.closeSettingsPanel();
             this.editorStore.initialize(frame.layoutId);
             this.showDiagnostics = false;
@@ -1573,7 +1633,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.editorStore.activeLayoutId = null;
             this.diagnostics = [];
             this.showDiagnostics = false;
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             canvas?.closePanel();
         },
 
@@ -1941,7 +2001,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.editorStore.initialize(layout.id);
             this.syncActiveLayoutState();
             void this.$nextTick(() => {
-                const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+                const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
 
                 if (isFirstOpenLayout) {
                     canvas?.fitCanvasToFrame();
@@ -2064,7 +2124,7 @@ export default Shopware.Component.wrapComponentConfig({
             this.settingsPanelMode = 'translations';
             this.elementSettingsWidth = DEFAULT_ELEMENT_SETTINGS_WIDTH;
             this.adjustElementSettingsWidth();
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             canvas?.openSettingsPanel(false);
         },
 
@@ -2097,7 +2157,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             this.settingsPanelMode = 'element';
-            const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+            const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
             if (wasTranslations) {
                 this.elementSettingsWidth = DEFAULT_ELEMENT_SETTINGS_WIDTH;
                 this.adjustElementSettingsWidth();
@@ -2961,7 +3021,7 @@ export default Shopware.Component.wrapComponentConfig({
 
             const isActive = this.activeLayoutId === layoutId;
             if (isActive) {
-                const canvas = this.$refs.experienceStudioCanvas as ExperienceStudioCanvasRef | undefined;
+                const canvas = this.$refs.experienceStudioCanvas as EditorLayoutRef | undefined;
                 canvas?.closeSettingsPanel();
             }
             if (openLayout.isNew) {
@@ -3024,10 +3084,15 @@ export default Shopware.Component.wrapComponentConfig({
                 });
             } else {
                 this.createNotificationSuccess({
-                    message: this.$t('sw-experience-studio.workspace.saved'),
+                    message: this.getSaveSuccessMessage(),
                 });
             }
             return failures.length === 0;
+        },
+
+        /** The message after all changed layouts were saved. */
+        getSaveSuccessMessage(): string {
+            return this.$t('sw-experience-studio.workspace.saved');
         },
 
         async saveOpenLayout(layoutId: string): Promise<boolean> {

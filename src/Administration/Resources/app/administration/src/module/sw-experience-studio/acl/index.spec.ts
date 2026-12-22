@@ -49,6 +49,27 @@ describe('src/module/sw-experience-studio/acl/index.ts', () => {
         expect(editor?.dependencies).toContain('experience_studio.viewer');
     });
 
+    /**
+     * The preview of a template starts with a product that is visible in its sales channel. The API refuses this search
+     * without the read privilege for the visibilities.
+     * @behavior
+     * @see specs/content/experience-studio/layout-single-editor.md
+     * @seeException The decision is the agreed spec ES-SINGLE-EDITOR, which no GitHub thread holds.
+     */
+    it('lets viewers search the products of a sales channel, but not change their visibility', () => {
+        const granted = [
+            'viewer',
+            'editor',
+            'creator',
+            'deleter',
+        ]
+            .flatMap((role) => privileges.getPrivilegeRole(`experience_studio.${role}`)?.privileges ?? [])
+            .filter((privilege) => typeof privilege === 'string' && privilege.startsWith('product_visibility:'));
+
+        expect(privileges.getPrivilegeRole('experience_studio.viewer')?.privileges).toContain('product_visibility:read');
+        expect(granted).toEqual(['product_visibility:read']);
+    });
+
     it('registers only the standard Experience Studio permissions', () => {
         const entries = privileges.getPrivilegesMappings().map(({ category, parent, key }) => ({ category, parent, key }));
 

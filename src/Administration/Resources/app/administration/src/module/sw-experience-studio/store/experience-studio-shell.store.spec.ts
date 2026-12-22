@@ -46,3 +46,39 @@ describe('src/module/sw-experience-studio/store/experience-studio-shell.store', 
         expect(store.overviewQuery).toStrictEqual({ view: 'pages' });
     });
 });
+
+/**
+ * The merchant gets back to the item that the merchant last had open in the single editor, see rule R9 of
+ * specs/content/experience-studio/layout-single-editor.md.
+ * @behavior
+ * @see specs/content/experience-studio/layout-single-editor.md
+ * @seeException The decision is the agreed spec ES-SINGLE-EDITOR, which no GitHub thread holds.
+ */
+describe('src/module/sw-experience-studio/store/experience-studio-shell.store: the last item of the single editor', () => {
+    const store = getExperienceStudioShellStore();
+
+    beforeEach(() => {
+        store.$reset();
+    });
+
+    /** @behavior */
+    it('remembers no item at first, and then the latest item', () => {
+        expect(store.singleEditorLayoutId).toBeNull();
+
+        store.rememberSingleEditorLayout('summer-sale');
+        store.rememberSingleEditorLayout('inspiration');
+
+        expect(store.singleEditorLayoutId).toBe('inspiration');
+    });
+
+    /** @behavior */
+    it('forgets a deleted item only when it is the remembered one', () => {
+        store.rememberSingleEditorLayout('summer-sale');
+
+        store.forgetSingleEditorLayout('old-campaign');
+        expect(store.singleEditorLayoutId).toBe('summer-sale');
+
+        store.forgetSingleEditorLayout('summer-sale');
+        expect(store.singleEditorLayoutId).toBeNull();
+    });
+});

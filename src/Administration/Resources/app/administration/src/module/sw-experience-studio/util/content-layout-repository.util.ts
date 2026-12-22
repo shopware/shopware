@@ -28,6 +28,18 @@ export type ContentLayoutRepository = {
 };
 
 /**
+ * A link with a malformed layout ID is rejected as a bad request; like a deleted layout, it names no layout.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export function isMissingLayoutError(error: unknown): boolean {
+    const status = (error as { response?: { status?: number } } | null)?.response?.status;
+
+    return status === 400 || status === 404;
+}
+
+/**
  * The single typed entry point for `content_layout`. The generated entity schema types the `layout` field as
  * `Array<unknown>`; this wrapper is the one place that names it as element nodes, so no caller has to cast.
  * It saves through the layout write route, because the entity repository cannot write the `layout` field.

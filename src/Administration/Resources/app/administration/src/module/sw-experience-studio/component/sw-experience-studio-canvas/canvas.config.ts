@@ -1,7 +1,11 @@
+import type { WorkspaceConfiguration } from '../../types/workspace.types';
+
 /** @private @sw-package discovery */
 export type Viewport = 'mobile' | 'tablet-landscape' | 'desktop' | 'custom';
 /** @private @sw-package discovery */
 export type ViewportPreset = Exclude<Viewport, 'custom'>;
+/** The side of a tool on which its tooltip opens. @private @sw-package discovery */
+export type TooltipPosition = 'top' | 'bottom';
 /** @private @sw-package discovery */
 export type ResizeDirection = 'w' | 'e' | 's';
 /** @private @sw-package discovery */
@@ -37,6 +41,27 @@ export type CanvasFrame = {
     isActive: boolean;
     /** The layout was never saved, so it has no saved state that a preview tab could show. */
     isNew?: boolean;
+};
+
+/**
+ * What the editor page asks of the component that lays out its structure, previews and settings: the canvas, or the
+ * single frame of the single editor.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export type EditorLayoutRef = {
+    openSettingsPanel: (showStructure?: boolean) => void;
+    closeSettingsPanel: () => void;
+    closePanel: () => void;
+    fitCanvasToFrame: () => void;
+    fitCanvasToFrames: () => void;
+    /** Only a canvas arranges its frames and saves the arrangement to a workspace. */
+    getWorkspaceConfiguration?: () => WorkspaceConfiguration;
+    /** Only a canvas has a second frame that starts as a copy of another. */
+    copyFrameState?: (sourceFrameId: string, frameId: string) => void;
+    /** Only the single frame holds the button of the translations, which gets the focus back when they close. */
+    focusTranslate?: () => void;
 };
 
 /** @private @sw-package discovery */
@@ -100,6 +125,8 @@ export const POSITION_LIMIT = 5000;
 export const CANVAS_ZOOM_SNAP_THRESHOLD = 0.01;
 /** @private @sw-package discovery */
 export const VIEWPORT_TRANSITION_DURATION = 300;
+/** The settings panel is never narrower than this. @private @sw-package discovery */
+export const MIN_SETTINGS_WIDTH = 320;
 /** @private @sw-package discovery */
 export const MIN_SIDEBAR_WIDTH = 240;
 /** @private @sw-package discovery */

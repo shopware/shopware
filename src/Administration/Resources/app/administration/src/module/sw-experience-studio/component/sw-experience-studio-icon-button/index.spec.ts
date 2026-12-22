@@ -1,8 +1,10 @@
 import { mount } from '@vue/test-utils';
+import { tooltipWithPosition } from './index.spec/tooltip-with-position';
 
 async function createWrapper(props: Record<string, unknown> = {}) {
     return mount(await wrapTestComponent('sw-experience-studio-icon-button', { sync: true }), {
         props: { icon: 'regular-times', label: 'Close', ...props },
+        global: { directives: { tooltip: tooltipWithPosition } },
     });
 }
 
@@ -16,6 +18,15 @@ describe('src/module/sw-experience-studio/component/sw-experience-studio-icon-bu
         expect(button.attributes('aria-label')).toBe('Close');
         expect(button.attributes('tooltip-mock-message')).toBe('Close');
         expect(button.attributes('title')).toBeUndefined();
+    });
+
+    /** @characterization */
+    it('opens its tooltip above the button, or below it when the parent asks for that', async () => {
+        const above = await createWrapper();
+        const below = await createWrapper({ tooltipPosition: 'bottom' });
+
+        expect(above.get('button').attributes('tooltip-mock-position')).toBe('top');
+        expect(below.get('button').attributes('tooltip-mock-position')).toBe('bottom');
     });
 
     /** @characterization */

@@ -6,7 +6,7 @@
 >
     {% block sw_experience_studio_detail_content %}
     <template #content>
-        <sw-experience-studio-shell area="editor">
+        <sw-experience-studio-shell :area="shellArea">
             <div class="sw-experience-studio-detail__content">
             {% block sw_experience_studio_detail_toolbar %}
                 <sw-experience-studio-toolbar
@@ -15,10 +15,12 @@
                     :preview-sales-channel-id="previewSalesChannelId"
                     :is-saving-all="isSavingAll"
                     :changed-layouts="changedLayouts"
+                    :save-label="toolbarSaveLabel"
                     @preview-sales-channel-change="onPreviewSalesChannelChange"
                     @save="saveAllOpenLayouts"
                     @discard-layout="onDiscardLayout"
                 >
+                    {% block sw_experience_studio_detail_workspace_switcher %}
                     <template #workspace-switcher>
                         <sw-experience-studio-workspace-switcher
                             :disabled="isBusy || isWorkspaceTransitioning || isSavingAll || openLayouts.some(item => item.isSaving)"
@@ -27,6 +29,20 @@
                             @create="onWorkspaceCreate"
                         />
                     </template>
+                    {% endblock %}
+
+                    {% block sw_experience_studio_detail_toolbar_center %}
+                    <template
+                        v-if="showFrameToolbarInToolbar"
+                        #center
+                    >
+                        <div
+                            :ref="setFrameToolbarTarget"
+                            class="sw-experience-studio-detail__frame-toolbar"
+                            :inert="isEditorInert || undefined"
+                        ></div>
+                    </template>
+                    {% endblock %}
                 </sw-experience-studio-toolbar>
             {% endblock %}
 
@@ -35,9 +51,13 @@
                     ref="workspace"
                     class="sw-experience-studio-detail__workspace"
                     :class="{ 'is-resizing': isResizingElementSettings || isResizingSidebar }"
-                    :inert="!workspaceStore.activeWorkspace || isWorkspaceTransitioning || pendingWorkspaceAction !== null || undefined"
+                    :inert="isEditorInert || undefined"
                 >
-                    <sw-experience-studio-canvas
+                    {% block sw_experience_studio_detail_empty_state %}{% endblock %}
+
+                    <component
+                        :is="editorLayoutComponent"
+                        v-if="showEditorLayout"
                         ref="experienceStudioCanvas"
                         :key="workspaceStore.activeWorkspace?.id ?? 'no-workspace'"
                         :workspace-configuration="workspaceCanvasConfiguration"
@@ -47,9 +67,11 @@
                         :settings-width="elementSettingsWidth"
                         :settings-title="settingsPanelTitle"
                         :settings-max-width="getElementSettingsMaxWidth()"
+                        :settings-closable="isSettingsPanelClosable"
                         :is-resizing-settings="isResizingElementSettings"
                         :sidebar-width="sidebarWidth"
                         :is-resizing-sidebar="isResizingSidebar"
+                        :toolbar-target="frameToolbarTarget"
                         @open-layout="openLayoutPicker"
                         @create-layout="onOpenCreateLayout"
                         @configuration-change="scheduleWorkspaceSetup"
@@ -77,14 +99,19 @@
                                 :entity-type="resolvePreviewContext(frame.layout)?.entityType ?? null"
                                 :entity-id="frame.previewEntityId"
                                 :language-id="frame.languageId"
+                                :is-entity-pending="pendingPreviewEntityFrameId === frame.id"
                                 @select-element="onFrameElementSelect(frame.id, $event)"
                             />
                         </template>
                         {% endblock %}
 
-                        <template #frame-controls="{ frame }">
+                        <template #frame-controls="{ frame, tooltipPosition }">
                             <mt-button
-                                v-tooltip="{ message: $t('sw-experience-studio.detail.toolbar.undo'), width: 'auto' }"
+                                v-tooltip="{
+                                    message: $t('sw-experience-studio.detail.toolbar.undo'),
+                                    width: 'auto',
+                                    position: tooltipPosition,
+                                }"
                                 variant="tertiary"
                                 size="x-small"
                                 square
@@ -102,7 +129,11 @@
                                 </template>
                             </mt-button>
                             <mt-button
-                                v-tooltip="{ message: $t('sw-experience-studio.detail.toolbar.redo'), width: 'auto' }"
+                                v-tooltip="{
+                                    message: $t('sw-experience-studio.detail.toolbar.redo'),
+                                    width: 'auto',
+                                    position: tooltipPosition,
+                                }"
                                 variant="tertiary"
                                 size="x-small"
                                 square
@@ -157,7 +188,7 @@
                                 :layout="layout"
                                 :language-id-chain="activeLanguageIdChain"
                                 :selected-element-id="selectedElementId"
-                                show-back-button
+                                :show-back-button="showStructureBackButton"
                                 :validate-move-target="validateMoveTarget"
                                 :is-move-without-effect="isMoveWithoutEffect"
                                 :get-slot-add-blocker="getSlotAddBlocker"
@@ -314,7 +345,7 @@
                             />
                         </template>
                         {% endblock %}
-                    </sw-experience-studio-canvas>
+                    </component>
                 </div>
             {% endblock %}
 
@@ -407,7 +438,7 @@
                     variant="small"
                     @modal-close="!isWorkspaceTransitioning && !isSavingAll && cancelWorkspaceAction()"
                 >
-                    <p>{{ $t('sw-experience-studio.workspace.manager.switchDirtyDescription') }}</p>
+                    <p>{{ leaveDescription }}</p>
                     <template #modal-footer>
                         <mt-button
                             variant="secondary"

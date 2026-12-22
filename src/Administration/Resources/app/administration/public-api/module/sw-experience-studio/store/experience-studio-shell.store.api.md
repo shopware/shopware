@@ -12,7 +12,10 @@ store experienceStudioShell  private  ts  typed  options  [private]
 
 state
   overviewQuery: LocationQuery  [private]
+  singleEditorLayoutId: string | null  [private]
 
 actions
+  forgetSingleEditorLayout(layoutId: string): void  [private]
   rememberOverviewQuery(query: LocationQuery): void  [private]
+  rememberSingleEditorLayout(layoutId: string): void  [private]
 ```

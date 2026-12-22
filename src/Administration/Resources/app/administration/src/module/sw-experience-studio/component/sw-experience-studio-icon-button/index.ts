@@ -1,4 +1,5 @@
 import type { PropType } from 'vue';
+import type { TooltipPosition } from '../sw-experience-studio-canvas/canvas.config';
 import template from './sw-experience-studio-icon-button.html.twig';
 import './sw-experience-studio-icon-button.scss';
 
@@ -37,6 +38,12 @@ export default Shopware.Component.wrapComponentConfig({
             type: String as PropType<string | null>,
             required: false,
             default: null,
+        },
+        /** The side on which the tooltip opens. A button at the upper edge of the window has no room above it. */
+        tooltipPosition: {
+            type: String as PropType<TooltipPosition>,
+            required: false,
+            default: 'top',
         },
     },
 

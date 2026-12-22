@@ -13,6 +13,7 @@ component sw-experience-studio-viewport-switch  private  ts  [private]
 
 props
   disabled?: boolean  default=false  [private]
+  tooltipPosition?: TooltipPosition  default='top'  [private]
   viewport: Viewport  [private]
 
 emits

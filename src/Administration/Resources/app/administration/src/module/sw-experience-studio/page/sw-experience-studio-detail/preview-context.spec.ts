@@ -50,8 +50,17 @@ async function createWrapper() {
                 mocks: { $route: { name: 'sw.experience.studio.detail', params: { id: 'layout-a' } } },
                 stubs: {
                     'sw-page': { template: '<div><slot name="content" /></div>' },
+                    'sw-experience-studio-settings-panel': await wrapTestComponent('sw-experience-studio-settings-panel', {
+                        sync: true,
+                    }),
+                    'sw-experience-studio-panel-resizer': await wrapTestComponent('sw-experience-studio-panel-resizer', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-canvas': canvasComponent,
                     'sw-experience-studio-frame-menu': frameMenuComponent,
+                    'sw-experience-studio-frame-toolbar': await wrapTestComponent('sw-experience-studio-frame-toolbar', {
+                        sync: true,
+                    }),
                     'sw-data-grid': gridComponent,
                     'sw-provide': { inheritAttrs: false, template: '<slot />' },
                     'sw-experience-studio-toolbar': true,

@@ -1,13 +1,17 @@
 import { mount } from '@vue/test-utils';
 import { h } from 'vue';
+import { tooltipWithPosition } from '../sw-experience-studio-icon-button/index.spec/tooltip-with-position';
 
-async function createWrapper(props: { canOpenPreview?: boolean } = {}) {
+async function createWrapper(
+    props: { canOpenPreview?: boolean; allowOpenAnother?: boolean; tooltipPosition?: 'top' | 'bottom' } = {},
+) {
     return mount(await wrapTestComponent('sw-experience-studio-frame-menu', { sync: true }), {
         props: { label: 'Preview actions', ...props },
         slots: {
             default: ({ popoverClass }: { popoverClass: string }) =>
                 h('input', { 'aria-label': 'Preview entity', 'data-popover-class': popoverClass }),
         },
+        global: { directives: { tooltip: tooltipWithPosition } },
     });
 }
 
@@ -26,6 +30,22 @@ describe('Experience Studio frame toolbar actions', () => {
             /^experience-studio-frame-menu-.+-entity-results$/,
         );
         expect(wrapper.find('[aria-haspopup="dialog"]').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it.each([
+        { asked: undefined, position: 'top' },
+        { asked: 'bottom' as const, position: 'bottom' },
+    ])('opens the tooltips of its actions at the $position', async ({ asked, position }) => {
+        wrapper = await createWrapper(asked ? { tooltipPosition: asked } : {});
+
+        expect(
+            wrapper.findAll('[tooltip-mock-position]').map((action) => action.attributes('tooltip-mock-position')),
+        ).toEqual([
+            position,
+            position,
+            position,
+        ]);
     });
 
     it.each([
@@ -59,6 +79,19 @@ describe('Experience Studio frame toolbar actions', () => {
         await button.trigger('click');
 
         expect(wrapper.emitted(action)).toEqual([[]]);
+    });
+
+    /**
+     * @behavior
+     * @see specs/content/experience-studio/layout-single-editor.md
+     * @seeException The decision is the agreed spec ES-SINGLE-EDITOR, which no GitHub thread holds.
+     */
+    it('offers no second preview when the editor has only one', async () => {
+        wrapper = await createWrapper({ allowOpenAnother: false });
+
+        expect(wrapper.find('.sw-experience-studio-frame-menu__open-another').exists()).toBe(false);
+        expect(wrapper.find('.sw-experience-studio-frame-menu__divider').exists()).toBe(false);
+        expect(wrapper.find('.sw-experience-studio-frame-menu__translate').exists()).toBe(true);
     });
 });
 

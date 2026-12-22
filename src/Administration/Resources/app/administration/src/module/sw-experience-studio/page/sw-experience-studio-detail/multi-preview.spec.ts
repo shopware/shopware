@@ -94,6 +94,12 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
                 mocks: { $route: { params: {} } },
                 stubs: {
                     'sw-page': { template: '<div><slot name="content" /></div>' },
+                    'sw-experience-studio-settings-panel': await wrapTestComponent('sw-experience-studio-settings-panel', {
+                        sync: true,
+                    }),
+                    'sw-experience-studio-panel-resizer': await wrapTestComponent('sw-experience-studio-panel-resizer', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-canvas': canvas,
                     'sw-experience-studio-viewport-switch': await wrapTestComponent('sw-experience-studio-viewport-switch', {
                         sync: true,
@@ -102,6 +108,9 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
                         sync: true,
                     }),
                     'sw-experience-studio-frame-menu': frameMenu,
+                    'sw-experience-studio-frame-toolbar': await wrapTestComponent('sw-experience-studio-frame-toolbar', {
+                        sync: true,
+                    }),
                     'sw-experience-studio-layout-tree': layoutTree,
                     'sw-experience-studio-preview-list': previewList,
                     'sw-provide': { inheritAttrs: false, template: '<slot />' },
@@ -317,7 +326,7 @@ describe('multiple previews of one layout', () => {
         view = await createWrapper();
         const frame = view.wrapper.get('[data-frame-id="first-preview"]');
         const buttons = frame.findAll(
-            '.sw-experience-studio-canvas__frame-history button, .sw-experience-studio-frame-menu button, .sw-experience-studio-canvas__close-frame',
+            '.sw-experience-studio-frame-toolbar__history button, .sw-experience-studio-frame-menu button, .sw-experience-studio-canvas__close-frame',
         );
 
         expect(buttons).toHaveLength(6);

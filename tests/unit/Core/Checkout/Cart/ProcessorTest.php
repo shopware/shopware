@@ -39,9 +39,13 @@ class ProcessorTest extends TestCase
         static::assertFalse($calculated->isPersisted());
 
         $cart->setPersisted(true);
+        $cart->setRevision(4);
+        $cart->setOptimisticSave(true);
 
         $calculated = $processor->process($cart, $context, new CartBehavior());
         static::assertTrue($calculated->isPersisted());
+        static::assertSame(4, $calculated->getRevision());
+        static::assertFalse($calculated->isOptimisticSave());
     }
 
     public function testProcessKeepsTheOrderTransactionOfTheOriginalCart(): void

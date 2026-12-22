@@ -40,6 +40,7 @@ class Processor
             $cart->setSource($original->getSource());
             $cart->setErrorHash($original->getErrorHash());
             $cart->setPersisted($original->isPersisted());
+            $cart->setRevision($original->getRevision());
             $cart->setBehavior($behavior);
             $cart->addState(...$original->getStates());
 

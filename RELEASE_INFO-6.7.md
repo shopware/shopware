@@ -704,7 +704,8 @@ The codes are listed in `src/Core/Framework/Mcp/docs/error-codes.md`.
 ### MCP dry-runs have no side effects outside the database
 
 A dry-run of `shopware-entity-upsert` and `shopware-entity-delete` rolls the write back and now also keeps everything that reacts to the write from running.
-The written events of the DAL are not dispatched and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+The written events of `create()`, `update()`, `upsert()`, `delete()` and `clone()` of `EntityRepository` are not dispatched, and the callbacks registered with `addSuccess()` of `EntityWriteEvent` and `EntityDeleteEvent` do not run.
+`createVersion()` and `merge()` are not covered: the `VersionManager` still dispatches their written events, so a dry-run should not create or merge versions.
 So there is no cache invalidation, no indexing and no search cluster update either.
 Webhooks of apps and of users are not delivered or queued, with and without `WEBHOOKS_REWORK` and whether the admin worker is enabled or not.
 Messages dispatched on the message bus are dropped, the `MailSender` sends no mail, and a sync with `Context::DRY_RUN` dispatches no written events.

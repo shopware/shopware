@@ -7,9 +7,10 @@ const path = require('path');
 const { RuleTester } = require('eslint');
 const vueParser = require('vue-eslint-parser');
 const rule = require('../no-unguarded-deprecated-use');
-const { writeAdministration } = require('./administration.fixture');
+const { writeAdministration } = require('../utils/administration.fixture');
+const { FILES } = require('./administration.fixture');
 
-const root = writeAdministration();
+const root = writeAdministration(FILES, 'no-unguarded-deprecated-use-');
 
 const oldBranch = '<template v-if="!feature.isActive(\'v6.8.0.0\')">';
 const unguardedShape = '`<template v-if="!feature.isActive(\'v6.8.0.0\')">…</template>`';

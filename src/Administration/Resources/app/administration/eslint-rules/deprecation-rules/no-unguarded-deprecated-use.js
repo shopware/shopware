@@ -10,7 +10,13 @@
  * decorated or replaced services, and which handler a deprecated emit or slot reaches.
  */
 
-const { deprecationIndexFor, relativePath, findMember, componentGuardOf } = require('./utils/deprecation-index');
+const {
+    deprecationIndexFor,
+    relativePath,
+    findMember,
+    componentGuardOf,
+    memberLabel,
+} = require('./utils/deprecation-index');
 const {
     isRemovedBy,
     staticName,
@@ -65,13 +71,6 @@ function templateFlag(version) {
  */
 function isCallee(node) {
     return node.parent?.type === 'CallExpression' && node.parent.callee === node;
-}
-
-/**
- * How a message names a member of a unit, like `sw-order-list.getDelivery()` for a method.
- */
-function memberLabel(unitName, name, section) {
-    return `\`${unitName}.${name}${section === 'methods' ? '()' : ''}\``;
 }
 
 /**

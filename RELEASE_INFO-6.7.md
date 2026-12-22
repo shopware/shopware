@@ -668,6 +668,14 @@ A value in an unknown format now throws an `AdapterException` instead of returni
 It replaces the deprecated `getSubscriptionId()`, which only describes a single subscription.
 Payment handlers can identify the subscriptions with it instead of relying on classes of a subscription extension.
 
+### PHPStan checks the annotations of MCP tools
+
+PHP tools of plugins and bundles declare the hints `readOnlyHint` and `destructiveHint` with the `annotations` argument of `#[McpTool]`.
+The new PHPStan rule `shopware.mcpToolAnnotation` of the Shopware static analysis rules checks them against the privileges of the tool, which are the ones of its `#[McpToolRequires]` attributes and the literal ones it checks with `requirePrivilegeResult()`.
+It reports a tool whose privileges are all `:read` but that sets no `readOnlyHint`, a `readOnlyHint: true` tool with a write privilege, and a `destructiveHint: false` tool with a `:delete` privilege.
+Set `readOnlyHint: true` when the tool changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
+Until 6.8.0 the rule only runs on Shopware's own code; add `Shopware\Core\DevOps\StaticAnalyze\PHPStan\Rules\McpToolAnnotationRule` to the `rules` of your PHPStan config to check your tools now.
+
 ### MCP tool search finds the entity tools by entity name
 
 `shopware-tool-search` on `/api/_mcp` now recognises entity names in a query, such as "products" or "shipping methods".
@@ -779,6 +787,17 @@ Extensions should contribute API schema through the bundle schema JSON files und
 It returns `true` by default.
 Return `false` to skip the indexer's index entirely: no index is created or updated, and the Administration search falls back to the database for its entity.
 Use it for indexers that depend on a license or a setting that can change without a container rebuild.
+
+### MCP tools can be marked as deprecated
+
+Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming its replacement:
+
+```php
+#[McpTool(name: 'swag-order-export', meta: [McpCapabilityCatalog::META_DEPRECATED => true, McpCapabilityCatalog::META_REPLACED_BY => 'swag-report-export'])]
+```
+
+The MCP allowlist in the Administration shows these tools with a "Deprecated" badge.
+Keep the deprecation in the tool description too, as that is what the model reads.
 
 ### Product list cross-sellings check parent products on Elasticsearch
 
@@ -1035,6 +1054,27 @@ Frontend checks such as `sw.context.getUserInformation()` are still fine for ren
 
 The `recurring` object of the payment payload has a new `subscriptionIds` field with the IDs of all subscriptions the payment belongs to.
 It replaces the deprecated `subscriptionId` field.
+
+### App MCP tools can declare whether they change shop data
+
+A tool in `Resources/mcp.xml` accepts the optional attributes `read-only` and `destructive`, which Shopware sends as `readOnlyHint` and `destructiveHint` in `tools/list`.
+MCP clients use them to decide when to ask the user before a call.
+
+```xml
+<mcp-tool name="stock-check" url="https://app.example.com/mcp/stock-check" read-only="true">
+    <label>Stock Check</label>
+    <required-privileges>
+        <privilege>product:read</privilege>
+    </required-privileges>
+</mcp-tool>
+```
+
+Set `read-only="true"` for a tool that never changes data, and `destructive="true"` for a tool that can remove or overwrite existing data, or `destructive="false"` for one that only adds data.
+A flag you leave out sends no hint, so clients keep treating the tool as one that may change data and ask the user.
+Existing manifests stay valid and behave as before.
+An app is now rejected on install and update when a tool is `read-only="true"` and also `destructive="true"`, or requires a `<required-privileges>` entry that is not a `:read` privilege.
+It is also rejected when a tool is `destructive="false"` and requires a `:delete` privilege.
+Shopware 6.7.11 to 6.7.17 validate `mcp.xml` against a schema without these attributes and reject the app, so an app that sets them should require at least 6.7.18 in `<compatibility>` of its `manifest.xml`.
 
 ### Failed app MCP tool calls are reported as tool errors
 
@@ -1700,6 +1740,15 @@ Before enabling the flag, check the [theme and reverse proxy guidance](UPGRADE-6
 The merged theme config contains the fields of every ancestor of a theme, also of a grandparent that only the parent theme names in its `configInheritance`.
 These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
 An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
+
+### New Twig blocks around the product listing pagination conditions
+
+The conditions that decide whether the top action bar and the bottom pagination of the product listing are rendered are now wrapped in their own blocks in `storefront/component/product/listing.html.twig`:
+
+- `element_product_listing_pagination_nav_actions_wrapper` wraps the `searchResult.total > 0` condition around `element_product_listing_pagination_nav_actions`.
+- `element_product_listing_pagination_nav_bottom_wrapper` wraps the `searchResult.total > searchResult.limit` condition around `element_product_listing_pagination_nav_bottom`.
+
+Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
 ## Hosting & Configuration
 

@@ -45,6 +45,19 @@
         data-message="{{ productReviewCount > 0 ? 'detail.reviewTitle'|trans({ '%count%': productReviewCount, '%total%': matrix.totalReviewCount }) : '' }}"
     ></p>
 
+    {# Confirms a saved review. Outside the content, so a reload keeps it. #}
+    {% block confirmation %}
+        <twig:Sw:Alert
+            variant="success"
+            class="sw-product-reviews__confirmation d-none"
+            role="status"
+            tabindex="-1"
+            hidden
+        >
+            {{ (customerReviewId ? 'detail.reviewFormSuccessUpdateAlert' : 'detail.reviewFormSuccessAlert')|trans|sw_sanitize }}
+        </twig:Sw:Alert>
+    {% endblock %}
+
     <div class="sw-product-reviews__content">
         {% block content %}
             {% block list %}

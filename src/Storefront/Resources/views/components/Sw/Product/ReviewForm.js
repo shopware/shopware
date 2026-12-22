@@ -3,7 +3,6 @@ export default class ProductReviewForm extends ShopwareComponent {
     static options = {
         productId: null,
         editLabel: null,
-        reviewsSelector: '[data-component="Sw:Product:Reviews"]',
     };
 
     init() {
@@ -21,7 +20,6 @@ export default class ProductReviewForm extends ShopwareComponent {
 
         this.triggerBtn = this.el.querySelector('.sw-product-review-form__trigger');
         this.emptyText = this.el.querySelector('.sw-product-review-form__empty');
-        this.successAlert = this.el.querySelector('.sw-product-review-form__success');
         this.errorAlert = this.el.querySelector('.sw-product-review-form__error');
         this.idInput = this.formEl.querySelector('input[name="id"]');
 
@@ -44,11 +42,6 @@ export default class ProductReviewForm extends ShopwareComponent {
         window.Shopware.off('Form:Response', this.onFormResponse);
         window.Shopware.off('Form:Error', this.onFormError);
         this.modalEl?.removeEventListener('show.bs.modal', this.onModalShow);
-
-        // The confirmation may have moved out of this element.
-        if (this.successAlert && !this.el.contains(this.successAlert)) {
-            this.successAlert.remove();
-        }
     }
 
     /** 
@@ -74,7 +67,6 @@ export default class ProductReviewForm extends ShopwareComponent {
     }
 
     onModalShow() {
-        this.toggle(this.successAlert, false);
         this.toggle(this.errorAlert, false);
     }
 
@@ -91,11 +83,11 @@ export default class ProductReviewForm extends ShopwareComponent {
 
         this.toggle(this.emptyText, false);
         this.setEditLabel();
-        this.placeSuccessAlert();
-        this.toggle(this.successAlert, true);
-        this.closeModal(() => this.successAlert?.focus());
 
-        window.Shopware.emit('ReviewForm:Submitted', { productId: this.options.productId, form: this.formEl });
+        // The review list confirms the review and takes the focus, so the modal has to give it back first.
+        this.closeModal(() => {
+            window.Shopware.emit('ReviewForm:Submitted', { productId: this.options.productId, form: this.formEl });
+        });
     }
 
     closeModal(onClosed) {
@@ -114,30 +106,6 @@ export default class ProductReviewForm extends ShopwareComponent {
         }
 
         this.toggle(this.errorAlert, true);
-    }
-
-    /**
-     * Moves the confirmation above the review list of the same product, if there is one.
-     * It goes before the list, not into it, because the list replaces its content on reload.
-     */
-    placeSuccessAlert() {
-        const reviews = Array.from(document.querySelectorAll(this.options.reviewsSelector))
-            .find((el) => this.readProductId(el) === this.options.productId);
-
-        if (!reviews || !this.successAlert) {
-            return;
-        }
-
-        reviews.before(this.successAlert);
-        this.successAlert.classList.add('is--above-reviews');
-    }
-
-    readProductId(el) {
-        try {
-            return JSON.parse(el.dataset.componentOptions ?? '{}').productId ?? null;
-        } catch {
-            return null;
-        }
     }
 
     setEditLabel() {

@@ -15,15 +15,6 @@
     margin-bottom: 0;
 }
 
-.sw-product-review-form__success {
-    margin: var(--spacer-md) 0 0;
-}
-
-// Set by the JS when the alert moves above the review list.
-.sw-product-review-form__success.is--above-reviews {
-    margin: 0 0 var(--spacer-md);
-}
-
 .sw-product-review-form__login-text {
     margin-bottom: 0;
 }

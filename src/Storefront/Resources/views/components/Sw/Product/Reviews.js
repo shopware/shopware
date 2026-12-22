@@ -10,6 +10,7 @@ export default class ProductReviews extends ShopwareComponent {
     init() {
         this.contentEl = this.el.querySelector('.sw-product-reviews__content');
         this.statusEl = this.el.querySelector('.sw-product-reviews__status');
+        this.confirmationEl = this.el.querySelector('.sw-product-reviews__confirmation');
         this.domParser = new DOMParser();
         this.activeParams = this.paramsFromUrl();
         this.debouncedReload = this.debounce(this.reload.bind(this), 200);
@@ -40,6 +41,7 @@ export default class ProductReviews extends ShopwareComponent {
 
         // Also drops the page, so the list starts at page one.
         this.activeParams = { ...this.withoutReviewParams(), ...params };
+        this.toggleConfirmation(false);
         this.debouncedReload('announce');
     }
 
@@ -49,6 +51,7 @@ export default class ProductReviews extends ShopwareComponent {
         }
 
         this.activeParams.p = page;
+        this.toggleConfirmation(false);
         this.debouncedReload('focus');
     }
 
@@ -59,7 +62,18 @@ export default class ProductReviews extends ShopwareComponent {
 
         // Reset filters and page, so the new review is not filtered out of view.
         this.activeParams = this.withoutReviewParams();
+        this.toggleConfirmation(true);
+        this.confirmationEl?.focus();
         this.debouncedReload();
+    }
+
+    toggleConfirmation(visible) {
+        if (!this.confirmationEl) {
+            return;
+        }
+
+        this.confirmationEl.hidden = !visible;
+        this.confirmationEl.classList.toggle('d-none', !visible);
     }
 
     withoutReviewParams() {

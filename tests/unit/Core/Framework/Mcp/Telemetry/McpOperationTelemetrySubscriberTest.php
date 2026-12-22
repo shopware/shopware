@@ -21,7 +21,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Telemetry\McpOperationTelemetrySubscriber;
-use Shopware\Core\Framework\Mcp\Telemetry\McpTelemetry;
 use Shopware\Core\Framework\Mcp\Telemetry\McpToolCallRecorder;
 use Shopware\Core\Framework\Mcp\Tool\EntitySearchTool;
 use Shopware\Core\Framework\Telemetry\Metrics\Config\MetricConfigProvider;
@@ -96,7 +95,7 @@ class McpOperationTelemetrySubscriberTest extends TestCase
         static::assertIsFloat($duration->value);
         static::assertGreaterThanOrEqual(0.0, $duration->value);
         static::assertSame(
-            ['server' => 'admin', 'method' => 'tools/list', 'tool' => 'none', 'result' => 'success', 'entrypoint' => 'direct'],
+            ['server' => 'admin', 'method' => 'tools/list', 'tool' => 'none', 'result' => 'success'],
             $duration->labels,
         );
         static::assertSame([], $this->meter->getMetrics(McpOperationTelemetrySubscriber::ERROR_METRIC));
@@ -154,38 +153,16 @@ class McpOperationTelemetrySubscriberTest extends TestCase
         static::assertCount(1, $this->meter->getMetrics());
     }
 
-    public function testKeepsTheServerAndEntrypointOfTheStartWhenTheHttpRequestIsGone(): void
+    public function testKeepsTheServerOfTheStartWhenTheHttpRequestIsGone(): void
     {
         // a streamed stateless answer fires the response event after the HTTP request left the stack
         $request = (new ListToolsRequest())->withId(1);
 
-        $this->start($request, 'store-api.mcp.endpoint', 'swag-proxy');
+        $this->start($request, 'store-api.mcp.endpoint');
         $this->requestStack->pop();
         $this->subscriber->onResponse($this->response($request, new ListToolsResult([])));
 
-        $labels = $this->meter->getLabels(McpOperationTelemetrySubscriber::DURATION_METRIC);
-        static::assertSame('store_api', $labels['server']);
-        static::assertSame('swag-proxy', $labels['entrypoint']);
-    }
-
-    public function testLabelsTheEntrypointOfAProxyingExtension(): void
-    {
-        $request = (new ListToolsRequest())->withId(1);
-
-        $this->start($request, entrypoint: 'swag-proxy');
-        $this->subscriber->onResponse($this->response($request, new ListToolsResult([])));
-
-        static::assertSame('swag-proxy', $this->meter->getLabels(McpOperationTelemetrySubscriber::DURATION_METRIC)['entrypoint']);
-    }
-
-    public function testFallsBackToTheDirectEntrypointForAnEmptyAttribute(): void
-    {
-        $request = (new ListToolsRequest())->withId(1);
-
-        $this->start($request, entrypoint: '');
-        $this->subscriber->onResponse($this->response($request, new ListToolsResult([])));
-
-        static::assertSame(McpTelemetry::ENTRYPOINT_DIRECT, $this->meter->getLabels(McpOperationTelemetrySubscriber::DURATION_METRIC)['entrypoint']);
+        static::assertSame('store_api', $this->meter->getLabels(McpOperationTelemetrySubscriber::DURATION_METRIC)['server']);
     }
 
     public function testMatchesTheRouteOfTheCurrentRequestSoASubRequestCounts(): void
@@ -193,7 +170,7 @@ class McpOperationTelemetrySubscriberTest extends TestCase
         $request = (new ListToolsRequest())->withId(1);
         $this->requestStack->push(new Request(attributes: ['_route' => 'frontend.swag.proxy']));
 
-        $this->start($request, entrypoint: 'swag-proxy');
+        $this->start($request);
         $this->subscriber->onResponse($this->response($request, new ListToolsResult([])));
 
         static::assertSame('admin', $this->meter->getLabels(McpOperationTelemetrySubscriber::DURATION_METRIC)['server']);
@@ -207,7 +184,7 @@ class McpOperationTelemetrySubscriberTest extends TestCase
         $this->subscriber->onResponse($this->response($request, CallToolResult::success([new TextContent('ok')])));
 
         static::assertSame(
-            ['server' => 'admin', 'method' => 'tools/call', 'tool' => 'shopware-entity-search', 'result' => 'success', 'entrypoint' => 'direct'],
+            ['server' => 'admin', 'method' => 'tools/call', 'tool' => 'shopware-entity-search', 'result' => 'success'],
             $this->meter->getLabels(McpOperationTelemetrySubscriber::DURATION_METRIC),
         );
     }
@@ -284,7 +261,7 @@ class McpOperationTelemetrySubscriberTest extends TestCase
         $this->subscriber->onError(new ErrorEvent($error, $request, static::createStub(SessionInterface::class), null));
 
         static::assertSame(
-            ['server' => 'admin', 'method' => 'tools/call', 'tool' => 'other', 'result' => 'failed', 'entrypoint' => 'direct'],
+            ['server' => 'admin', 'method' => 'tools/call', 'tool' => 'other', 'result' => 'failed'],
             $this->meter->getLabels(McpOperationTelemetrySubscriber::DURATION_METRIC),
         );
         static::assertSame(
@@ -321,13 +298,9 @@ class McpOperationTelemetrySubscriberTest extends TestCase
         );
     }
 
-    private function start(JsonRpcRequest $request, string $route = 'api.mcp.endpoint', ?string $entrypoint = null): void
+    private function start(JsonRpcRequest $request, string $route = 'api.mcp.endpoint'): void
     {
-        $attributes = ['_route' => $route];
-        if ($entrypoint !== null) {
-            $attributes[McpTelemetry::ENTRYPOINT_ATTRIBUTE] = $entrypoint;
-        }
-        $this->requestStack->push(new Request(attributes: $attributes));
+        $this->requestStack->push(new Request(attributes: ['_route' => $route]));
 
         $this->subscriber->onRequest(new RequestEvent($request, static::createStub(SessionInterface::class)));
     }

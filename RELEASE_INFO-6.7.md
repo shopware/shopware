@@ -804,7 +804,7 @@ Use it for indexers that depend on a license or a setting that can change withou
 ### MCP server operation metrics
 
 Behind the `TELEMETRY_METRICS` feature flag, both MCP servers, `/api/_mcp` and `/store-api/_mcp`, emit two metrics.
-`mcp.server.operation.duration` times every JSON-RPC operation per `server`, `method`, `tool`, `result` and `entrypoint`.
+`mcp.server.operation.duration` times every JSON-RPC operation per `server`, `method`, `tool` and `result`.
 `mcp.server.operation.error.count` counts failed operations per `server`, `tool` and `error_type`.
 A tool result with `isError` counts as failed, with the `McpToolError` code as its `error_type`.
 
@@ -828,10 +828,8 @@ shopware:
                             add_allowed_values: [swag-example-tool]
 ```
 
-An extension that forwards MCP calls to one of the endpoints through a sub-request can set the request attribute `McpTelemetry::ENTRYPOINT_ATTRIBUTE` to its own entrypoint name.
-Add that name to the `entrypoint` label of `mcp.server.operation.duration` the same way, otherwise it is reported as `other`.
-
 A tool that returns its own `McpToolError` code adds that code to the `error_type` label of `mcp.server.operation.error.count` the same way, otherwise it is reported as `other`.
+
 ### MCP tools can be marked as deprecated
 
 Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming its replacement:

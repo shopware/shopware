@@ -19,13 +19,13 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Emits the operation metrics of both Shopware MCP servers off the MCP SDK events:
- *  - `mcp.server.operation.duration`: wall time of one JSON-RPC operation, per server, method, tool, outcome and entrypoint,
+ *  - `mcp.server.operation.duration`: wall time of one JSON-RPC operation, per server, method, tool and outcome,
  *  - `mcp.server.operation.error.count`: one per failed operation, per server, tool and error type.
  *
  * The SDK runs a handler in a fiber (handshake era) or a generator (stateless era), so there is no synchronous call to
  * wrap with {@see Telemetry::instrument()}. The timer starts on {@see RequestEvent} and is read back on the matching
  * {@see ResponseEvent} or {@see ErrorEvent}, keyed by the JSON-RPC request object, which the SDK passes to both.
- * The server and entrypoint are taken at the start too: a streamed stateless answer fires its response event while the
+ * The server is taken at the start too: a streamed stateless answer fires its response event while the
  * body is sent, when the HTTP request may already be gone from the request stack.
  *
  * A handler that suspends to ask the client, for example for an elicitation, answers in a later HTTP request.
@@ -64,7 +64,7 @@ class McpOperationTelemetrySubscriber implements EventSubscriberInterface
     private const PRIORITY = -10000;
 
     /**
-     * @var \WeakMap<Request, array{timer: ElapsedTimer, server: string, entrypoint: string}>
+     * @var \WeakMap<Request, array{timer: ElapsedTimer, server: string}>
      */
     private \WeakMap $operations;
 
@@ -99,12 +99,9 @@ class McpOperationTelemetrySubscriber implements EventSubscriberInterface
             return;
         }
 
-        $entrypoint = $httpRequest->attributes->get(McpTelemetry::ENTRYPOINT_ATTRIBUTE);
-
         $this->operations[$event->getRequest()] = [
             'timer' => ElapsedTimer::start(),
             'server' => self::SERVERS[$route],
-            'entrypoint' => \is_string($entrypoint) && $entrypoint !== '' ? $entrypoint : McpTelemetry::ENTRYPOINT_DIRECT,
         ];
     }
 
@@ -153,7 +150,6 @@ class McpOperationTelemetrySubscriber implements EventSubscriberInterface
                 'method' => $request::getMethod(),
                 'tool' => $this->tool($request, self::DURATION_METRIC),
                 'result' => $result,
-                'entrypoint' => $operation['entrypoint'],
             ],
         ));
 

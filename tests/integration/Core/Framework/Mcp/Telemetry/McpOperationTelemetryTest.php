@@ -2,11 +2,9 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\Mcp\Telemetry;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Telemetry\McpOperationTelemetrySubscriber;
-use Shopware\Core\Framework\Mcp\Telemetry\McpTelemetry;
 use Shopware\Core\Framework\Telemetry\Metrics\Metric\Metric;
 use Shopware\Core\Framework\Telemetry\Metrics\Transport\TransportCollection;
 use Shopware\Core\Framework\Test\Telemetry\Transport\TraceableTransport;
@@ -15,15 +13,12 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestKernel;
 use Shopware\Core\Framework\Util\Hasher;
-use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Tests\Integration\Core\Framework\Mcp\StoreApiMcpTestBehaviour;
 use Shopware\Tests\Integration\Core\Framework\Trait\CustomKernelTestBehavior;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Event\RequestEvent;
-use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
@@ -90,11 +85,11 @@ class McpOperationTelemetryTest extends TestCase
         $durations = $this->metrics(McpOperationTelemetrySubscriber::DURATION_METRIC);
         static::assertCount(2, $durations);
         static::assertSame(
-            ['server' => 'admin', 'method' => 'initialize', 'tool' => 'none', 'result' => 'success', 'entrypoint' => 'direct'],
+            ['server' => 'admin', 'method' => 'initialize', 'tool' => 'none', 'result' => 'success'],
             $durations[0]->labels,
         );
         static::assertSame(
-            ['server' => 'admin', 'method' => 'tools/call', 'tool' => 'shopware-toolsets-list', 'result' => 'success', 'entrypoint' => 'direct'],
+            ['server' => 'admin', 'method' => 'tools/call', 'tool' => 'shopware-toolsets-list', 'result' => 'success'],
             $durations[1]->labels,
         );
         static::assertGreaterThan(0, $durations[1]->value);
@@ -124,7 +119,7 @@ class McpOperationTelemetryTest extends TestCase
         $this->callTool($browser, '/api/_mcp', $sessionId, 'swag-no-such-tool');
 
         static::assertSame(
-            ['server' => 'admin', 'method' => 'tools/call', 'tool' => 'other', 'result' => 'failed', 'entrypoint' => 'direct'],
+            ['server' => 'admin', 'method' => 'tools/call', 'tool' => 'other', 'result' => 'failed'],
             $this->metric(McpOperationTelemetrySubscriber::DURATION_METRIC)->labels,
         );
         static::assertSame(
@@ -157,35 +152,9 @@ class McpOperationTelemetryTest extends TestCase
         $this->callTool($browser, '/store-api/_mcp', $sessionId, 'shopware-tool-search', ['query' => 'context']);
 
         static::assertSame(
-            ['server' => 'store_api', 'method' => 'tools/call', 'tool' => 'shopware-tool-search', 'result' => 'success', 'entrypoint' => 'direct'],
+            ['server' => 'store_api', 'method' => 'tools/call', 'tool' => 'shopware-tool-search', 'result' => 'success'],
             $this->metric(McpOperationTelemetrySubscriber::DURATION_METRIC)->labels,
         );
-    }
-
-    /**
-     * @return iterable<string, array{string, string}>
-     */
-    public static function entrypointProvider(): iterable
-    {
-        yield 'value the extension lists, as the fixture does' => ['swag-proxy', 'swag-proxy'];
-        yield 'value nobody lists' => ['swag-unlisted', 'other'];
-    }
-
-    #[DataProvider('entrypointProvider')]
-    public function testLabelsTheEntrypointAnExtensionSetsOnTheRequest(string $entrypoint, string $expected): void
-    {
-        // hooks run after the kernel.request listeners, before the controller, and are cleared before each test
-        EventHookDispatcher::fromContainer(static::getContainer())->on(KernelEvents::REQUEST, static function (RequestEvent $event) use ($entrypoint): void {
-            $event->getRequest()->attributes->set(McpTelemetry::ENTRYPOINT_ATTRIBUTE, $entrypoint);
-        });
-
-        $browser = $this->getBrowser();
-        $sessionId = $this->initialize($browser, '/api/_mcp');
-        $this->transport->reset();
-
-        $this->callTool($browser, '/api/_mcp', $sessionId, 'shopware-toolsets-list');
-
-        static::assertSame($expected, $this->metric(McpOperationTelemetrySubscriber::DURATION_METRIC)->labels['entrypoint']);
     }
 
     protected static function getKernel(): KernelInterface

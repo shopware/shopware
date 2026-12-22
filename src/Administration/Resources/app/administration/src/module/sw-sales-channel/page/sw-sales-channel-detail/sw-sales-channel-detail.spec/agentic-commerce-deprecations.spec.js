@@ -156,18 +156,6 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail/agentic-comme
             );
         });
 
-        // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
-        it.deprecated('v6.8.0.0')('keeps reporting deprecations in the body of the export config load', async () => {
-            await createWrapper({
-                salesChannelResponse: {
-                    typeId: Shopware.Defaults.agenticCommerceTypeId,
-                },
-            });
-            await flushPromises();
-
-            expect(deprecations).toHaveTriggered('systemConfigApiService.getConfig() is deprecated');
-        });
-
         it.activeFeatureFlags(['v6.8.0.0'])(
             'treats an agentic commerce channel as if the deprecated members were removed',
             async () => {

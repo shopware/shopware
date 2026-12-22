@@ -737,9 +737,6 @@ export default {
                 'sw-sales-channel-detail.loadAgenticCommerceExportConfig() is deprecated. Will be removed.',
             );
 
-            // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
-            await Promise.resolve();
-
             this.agenticCommerceExportConfig = this.deprecatedDefaultAgenticCommerceExportConfig.map((configEntry) => {
                 return {
                     ...configEntry,
@@ -785,9 +782,6 @@ export default {
                 'V6_8_0_0',
                 'sw-sales-channel-detail.saveAgenticCommerceExportConfig() is deprecated. Will be removed.',
             );
-
-            // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
-            await Promise.resolve();
 
             if (!this.deprecatedIsAgenticCommerce || !this.salesChannel?.id) {
                 return true;

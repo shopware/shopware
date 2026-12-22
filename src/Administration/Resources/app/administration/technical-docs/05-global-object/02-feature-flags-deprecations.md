@@ -276,21 +276,6 @@ a branch of that major's flag around it, like `if (!Shopware.Feature.isActive('V
 The marker names the major of that branch or member.
 Markers that belong to something else are left to the checks that own them: above a branch of a major flag (`deprecation-branch-shape`), above a guard or an `if` that starts with one, above a local function or class, which needs a guard of its own, and above `this.x = …` in a constructor, which declares a class member.
 
-A deprecated `async` function follows its guard with a microtask hop, so a caller's `Feature.silence()` covers only the guard and the body still reports its own deprecated calls:
-
-```typescript
-async saveOld(): Promise<void> {
-    Shopware.Feature.triggerDeprecationOrThrow('V6_9_0_0', 'sw-example.saveOld() is deprecated. Use save() instead.');
-    // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
-    await Promise.resolve();
-    await this.repository.save(this.entity);
-}
-```
-
-The guard stays the first statement, where the component factory finds it for overrides, and a function with nothing after its guard needs no hop.
-The rule reports a missing hop, and the editor offers to insert it.
-`--fix` does not insert it, because the hop runs the rest of an existing member a microtask later, which a change of its own has to test.
-
 The `deprecated` option is an object literal with a string `version`, so the rule can compare it with the marker.
 A marker counts once it follows the grammar of `valid-api-markers`, which reports any other.
 The inline config of a `Component.register('sw-x', { … })` call is not covered.

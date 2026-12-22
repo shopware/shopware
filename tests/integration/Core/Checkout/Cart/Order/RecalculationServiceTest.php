@@ -1176,6 +1176,30 @@ class RecalculationServiceTest extends TestCase
         static::assertSame(225.98, $order->getAmountTotal());
     }
 
+    public function testRecalculationOfPinnedDeletedPromotion(): void
+    {
+        $cart = $this->generateDemoCart();
+        ['orderId' => $orderId, 'orderDateTime' => $orderDateTime, 'stateId' => $stateId] = $this->persistCart($cart);
+
+        $promotionId = $this->createPromotion(10.0, 'GET5', PromotionDiscountEntity::TYPE_PERCENTAGE);
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->addPromotionItemToVersionedOrder($orderId, $versionId, 'GET5', $orderDateTime, $stateId);
+
+        static::getContainer()->get('promotion.repository')->delete([['id' => $promotionId]], $this->context);
+
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, 224.79);
+
+        $criteria = (new Criteria([$orderId]))->addAssociation('lineItems');
+        $order = $this->orderRepository->search($criteria, $this->context->createWithVersionId($versionId))->getEntities()->get($orderId);
+        static::assertNotNull($order);
+
+        $promotionLineItem = $order->getLineItems()?->filterByType(PromotionProcessor::LINE_ITEM_TYPE)->first();
+        static::assertNotNull($promotionLineItem);
+        static::assertNull($promotionLineItem->getPromotionId());
+        static::assertSame(236.69, $order->getAmountTotal());
+    }
+
     public function testRecalculationOfPinnedPromotionWithProductAdded(): void
     {
         $cart = $this->generateDemoCart();

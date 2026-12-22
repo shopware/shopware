@@ -57,7 +57,7 @@ class PluginFinder
                 ->getIterator();
 
             foreach ($filesystemPlugins as $filesystemPlugin) {
-                $pluginPath = $filesystemPlugin->getRealPath();
+                $pluginPath = $filesystemPlugin->getPathname();
 
                 try {
                     $package = $this->packageProvider->getPluginComposerPackage($pluginPath, $composerIO);
@@ -77,7 +77,7 @@ class PluginFinder
 
                 $plugins[$pluginName] = (new PluginFromFileSystemStruct())->assign([
                     'baseClass' => $pluginName,
-                    'path' => $filesystemPlugin->getPathname(),
+                    'path' => $pluginPath,
                     'managedByComposer' => false,
                     'composerPackage' => $package,
                 ]);

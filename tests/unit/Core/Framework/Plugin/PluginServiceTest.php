@@ -197,7 +197,7 @@ class PluginServiceTest extends TestCase
         $noAutoloadPlugin = (new PluginEntity())->assign([
             'id' => 'no-autoload-id',
             'baseClass' => 'NoAutoload\\Plugin',
-            'path' => 'custom/plugins/NoAutoload',
+            'path' => 'custom/plugins/DirectoryBeforeRename',
         ]);
         $brokenManifestPlugin = (new PluginEntity())->assign([
             'id' => 'broken-manifest-id',

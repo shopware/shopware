@@ -151,14 +151,13 @@ describe('deprecation-index', () => {
         ]);
         expect(index.components['sw-base']).toMatchObject({
             kind: 'component',
-            private: false,
             deprecated: null,
             source: 'src/app/sw-base/index.js',
             template: 'src/app/sw-base/sw-base.html.twig',
             inject: { acl: 'acl', orderApi: 'orderService' },
         });
         expect(index.components['sw-child'].extends).toBe('sw-base');
-        expect(index.components['sw-old']).toMatchObject({ private: true, deprecated: 'v6.9.0' });
+        expect(index.components['sw-old'].deprecated).toBe('v6.9.0');
         expect(index.services.fooService.source).toBe('src/core/foo.service.ts');
     });
 
@@ -234,37 +233,27 @@ describe('deprecation-index', () => {
                 {
                     message: 'sw-base.onSave() is deprecated.',
                     kind: 'guard',
-                    version: 'v6.8.0',
                     file: 'src/app/sw-base/index.js',
-                    units: ['sw-base'],
                 },
                 {
                     message: 'The old usage of "sw-old" is deprecated.',
                     kind: 'oldUsage',
-                    version: 'v6.9.0',
                     file: 'src/app/sw-old/index.ts',
-                    units: ['sw-old'],
                 },
                 {
                     message: 'legacy() is deprecated.',
                     kind: 'guard',
-                    version: 'v6.8.0',
                     file: 'src/core/helper/legacy.helper.ts',
-                    units: [],
                 },
                 {
                     message: 'The component "sw-child" is deprecated',
                     kind: 'component',
-                    version: 'v6.8.0',
                     file: 'src/app/sw-base/index.js',
-                    units: ['sw-child'],
                 },
                 {
                     message: 'The prop "legacy" of the component "sw-child" is deprecated',
                     kind: 'prop',
-                    version: 'v6.8.0',
                     file: 'src/app/sw-base/index.js',
-                    units: ['sw-child'],
                 },
             ]),
         );

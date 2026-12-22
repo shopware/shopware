@@ -23,11 +23,11 @@
  * byFile      { ['src/…']: Unit[] }  the units whose source or template is that file
  * messages    Message[]
  *
- * Unit     { kind, name, private, deprecated, source, members: { [section]: { [name]: Member } }, … }
+ * Unit     { kind, name, deprecated, source, members: { [section]: { [name]: Member } }, … }
  * Member   { deprecated: 'v6.8.0' | null, private: boolean, guard: Guard | null }
  * Guard    { version: 'v6.8.0', message: string | null }
  * OldUsage { version, message, preMajorOnly, optOutProp }
- * Message  { message, kind: 'guard' | 'oldUsage' | 'component' | 'prop', version, file, units: string[] }
+ * Message  { message, kind: 'guard' | 'oldUsage' | 'component' | 'prop', file }
  * ```
  *
  * `deprecated` is the version of the marker, `guard` what reports at runtime: a member counts as a use only with one.
@@ -50,7 +50,7 @@ const { isFunction, computedOf } = require('./script-markers');
 const SNAPSHOT_INDEX = path.join('public-api', 'index.json');
 
 /** The header line of a unit in a report, like `component sw-example  public  js  [deprecated tag:v6.8.0]`. */
-const UNIT_HEADER = /^(component|service|store|global)\s+(\S+)\s+(public|private)\b(.*)$/;
+const UNIT_HEADER = /^(component|service|store|global)\s+(\S+)\s+(?:public|private)\b(.*)$/;
 
 /** A line of a unit before its first section, like `  source src/…/index.js`. */
 const UNIT_META = /^ {2}(source|template|extends) (\S+)/;
@@ -161,14 +161,12 @@ function unitOf(header) {
         ,
         kind,
         name,
-        visibility,
         rest,
     ] = header;
 
     return {
         kind,
         name,
-        private: visibility === 'private',
         deprecated: DEPRECATED_MARKER.exec(rest)?.[1] ?? null,
         // A private unit marks every line `[private]`, a private member in it twice.
         privateMarks: (rest.match(PRIVATE_MARKER) ?? []).length,
@@ -429,7 +427,7 @@ function addGuardCall(facts, call) {
         const preMajorOnly = removingMajors(call).some((removing) => isAtOrBefore(removing, version));
 
         facts.oldUsage = { version, message, preMajorOnly, optOutProp: optOutPropBefore(call) };
-        facts.guardMessages.push({ message, kind: 'oldUsage', version });
+        facts.guardMessages.push({ message, kind: 'oldUsage' });
 
         return;
     }
@@ -440,7 +438,7 @@ function addGuardCall(facts, call) {
         facts.memberGuards.push({ ...member, guard: { version, message } });
     }
 
-    facts.guardMessages.push({ message, kind: 'guard', version });
+    facts.guardMessages.push({ message, kind: 'guard' });
 }
 
 /**
@@ -700,7 +698,6 @@ function optionMessages(index) {
                   {
                       message: `The component "${component.name}" is deprecated`,
                       kind: 'component',
-                      version: guard.version,
                       file: owner.source,
                   },
               ]
@@ -715,7 +712,6 @@ function optionMessages(index) {
                       {
                           message: `The prop "${prop}" of the component "${component.name}" is deprecated`,
                           kind: 'prop',
-                          version: found.guard.version,
                           file: declaring.source,
                       },
                   ]
@@ -725,7 +721,7 @@ function optionMessages(index) {
         return [
             ...componentMessages,
             ...propMessages,
-        ].map((entry) => ({ ...entry, units: [component.name] }));
+        ];
     });
 }
 
@@ -759,9 +755,7 @@ function buildDeprecationIndex(root) {
     });
 
     sources.facts.forEach((fileFacts, file) => {
-        const units = (index.byFile[file] ?? []).map((unit) => unit.name);
-
-        fileFacts.guardMessages.forEach((entry) => index.messages.push({ ...entry, file, units }));
+        fileFacts.guardMessages.forEach((entry) => index.messages.push({ ...entry, file }));
     });
     index.messages.push(...optionMessages(index));
 

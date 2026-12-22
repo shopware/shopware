@@ -8,7 +8,7 @@
                     "Product Document"
                 ],
                 "summary": "Get the upload settings of product documents",
-                "description": "Returns the `shopware.product_documents` settings: allowed file types and file size.",
+                "description": "Returns the `shopware.product_documents` settings: allowed file types and file size. `ProductDocumentAllowedExtensionsEvent` can change the file types, and only types allowed for public media are returned.",
                 "operationId": "getProductDocumentUploadSettings",
                 "responses": {
                     "200": {
@@ -30,7 +30,7 @@
                                             }
                                         },
                                         "allowedMimeTypesByExtension": {
-                                            "description": "Known MIME types for each allowed extension.",
+                                            "description": "Known MIME types for each file type. The keys are exactly the values of `allowedExtensions`. An empty list means that no MIME type is known; the file type is still allowed.",
                                             "type": "object",
                                             "additionalProperties": {
                                                 "type": "array",
@@ -50,7 +50,7 @@
                         }
                     },
                     "401": {
-                        "description": "Unauthorized - the access token is missing or invalid."
+                        "$ref": "#\/components\/responses\/401"
                     }
                 }
             }

@@ -9,6 +9,7 @@ import template from './sw-order-document-card.html.twig';
 import './sw-order-document-card.scss';
 import EntityCollection from '../../../../core/data/entity-collection.data';
 import { DOCUMENT_TYPES, FILE_FORMATS } from '../../service/documentV2.service';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 
 const { Mixin, Store } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -139,6 +140,17 @@ export default {
             }
 
             return 'sw-order-document-settings-modal';
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.9.0 - Will be removed with `documentModal`
+         *
+         * Reads `documentModal` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedDocumentModal() {
+            return readDeprecatedComputed('V6_9_0_0', this, 'documentModal');
         },
 
         documentCardStyles() {
@@ -338,8 +350,12 @@ export default {
                     });
             }
 
-            // @deprecated tag:v6.9.0 - Removed with document generation v1.
-            this.documentService.setListener(this.convertStoreEventToVueEvent);
+            // @deprecated tag:v6.9.0 - Will be removed with document generation v1.
+            if (!Shopware.Feature.isActive('DOCUMENT_GENERATION_REWORK')) {
+                Shopware.Feature.silence('V6_9_0_0', () => {
+                    this.documentService.setListener(this.convertStoreEventToVueEvent);
+                });
+            }
         },
 
         documentTypeLabel(document) {

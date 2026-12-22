@@ -2,13 +2,16 @@
 <div>
     {% block sw_order_detail_documents_card %}
     {# TODO: Replace this temporary banner with MtTabs item tooltip metadata once Meteor supports badge/disabled tab tooltips (https://github.com/shopware/meteor/issues/1182). Only shown on the mt-tabs path; the legacy sw-tabs path still has the tab tooltip. #}
-    <mt-banner
-        v-if="isEditing && isV68Active"
-        class="sw-order-detail-documents__save-warning"
-        variant="attention"
-    >
-        {{ $t('sw-order.documentTab.tooltipSaveBeforeCreateDocument') }}
-    </mt-banner>
+    {# @deprecated tag:v6.8.0 - The wrapping template will be removed and only its content stays, the banner belongs to the mt-tabs path of the order detail page #}
+    <template v-if="feature.isActive('v6.8.0.0') || deprecatedIsV68Active">
+        <mt-banner
+            v-if="isEditing"
+            class="sw-order-detail-documents__save-warning"
+            variant="attention"
+        >
+            {{ $t('sw-order.documentTab.tooltipSaveBeforeCreateDocument') }}
+        </mt-banner>
+    </template>
 
     {# v-show is used here as underlying components influence the loading state and v-if would destroy this behaviour #}
     <sw-order-document-card

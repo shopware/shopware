@@ -3,6 +3,8 @@
  */
 
 import template from './sw-order-detail-documents.html.twig';
+import './sw-order-detail-documents.scss';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 
 const { Store } = Shopware;
 
@@ -21,6 +23,7 @@ export default {
             from: 'swOrderDetailOnLoadingChange',
             default: null,
         },
+        feature: 'feature',
     },
 
     computed: {
@@ -42,6 +45,17 @@ export default {
             );
 
             return this.feature?.isActive('v6.8.0.0');
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `isV68Active`
+         *
+         * Reads `isV68Active` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedIsV68Active() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'isV68Active');
         },
     },
 

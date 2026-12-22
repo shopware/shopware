@@ -185,12 +185,18 @@ export default {
                     continue;
                 }
 
-                const {
-                    requested,
-                    failed,
-                    skipped,
-                    failedItems: documentFailedItems,
-                } = await this.createDocument(documentType, documents);
+                let documentCreation;
+                // @deprecated tag:v6.9.0 - The `if` branch will be removed and only the content of the `else` branch stays, document generation v1 is removed
+                if (!this.feature.isActive('DOCUMENT_GENERATION_REWORK')) {
+                    // `silence()` throws on a returned promise; `createDocument()` silences its own calls after its `await`s.
+                    Shopware.Feature.silence('V6_9_0_0', () => {
+                        documentCreation = this.createDocument(documentType, documents);
+                    });
+                } else {
+                    documentCreation = this.createDocumentV2(documentType, documents);
+                }
+
+                const { requested, failed, skipped, failedItems: documentFailedItems } = await documentCreation;
 
                 totalRequested += requested;
                 totalErrors += failed;
@@ -207,12 +213,12 @@ export default {
         },
 
         /**
-         * @deprecated tag:v6.9.0 - Removed with document generation v1.
+         * @deprecated tag:v6.9.0 - Removed with document generation v1, use `createDocumentV2()` instead.
          */
         async createDocument(documentType, payload) {
             Shopware.Feature.triggerDeprecationOrThrow(
                 'V6_9_0_0',
-                'sw-bulk-edit-save-modal-process.createDocument() is deprecated. Removed with document generation v1.',
+                'sw-bulk-edit-save-modal-process.createDocument() is deprecated. Removed with document generation v1; use createDocumentV2() instead.',
             );
 
             if (this.feature.isActive('DOCUMENT_GENERATION_REWORK')) {
@@ -225,7 +231,9 @@ export default {
                 const response = await this.orderDocumentApiService.generate(documentType, payload);
                 this.document[documentType].isReached = 100;
 
-                return this.getDocumentGenerationResult(response, documentType, requestedTotal);
+                return Shopware.Feature.silence('V6_9_0_0', () =>
+                    this.getDocumentGenerationResult(response, documentType, requestedTotal),
+                );
             }
 
             const chunkedPayload = chunkArray(payload, this.requestsPerPayload);
@@ -236,7 +244,9 @@ export default {
                     const response = await this.orderDocumentApiService.generate(documentType, item);
                     this.document[documentType].isReached = this.document[documentType].isReached + percentages;
 
-                    return this.getDocumentGenerationResult(response, documentType, item.length);
+                    return Shopware.Feature.silence('V6_9_0_0', () =>
+                        this.getDocumentGenerationResult(response, documentType, item.length),
+                    );
                 }),
             );
 

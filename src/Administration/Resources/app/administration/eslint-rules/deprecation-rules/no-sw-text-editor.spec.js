@@ -15,6 +15,8 @@ const scriptTodo = (message) => `// TODO Codemod(6.8, sw-text-editor): ${message
 const twigTodo = (message) => `{# TODO Codemod(6.8, sw-text-editor): ${message} #}`;
 const manual = (reason) => `${EDITOR} Not converted automatically because of ${reason}.`;
 const droppedNote = (names) => `Converted from sw-text-editor. Removed ${names}: mt-text-editor has no replacement.`;
+const OLD_BRANCH =
+    'sw-text-editor is removed. Remove this tag. The mt-text-editor below replaces it and no longer needs the METEOR_TEXT_EDITOR condition.';
 const template = (...lines) => ['<template>', ...lines, '</template>'].join('\n');
 
 /**
@@ -47,6 +49,27 @@ const UNCONVERTIBLE = [
     ['more than one value binding', '<sw-text-editor v-model:value="text" :value="fallback" />'],
     ['content inside the tag', '<sw-text-editor v-model:value="text"><template #label>Text</template></sw-text-editor>'],
     ['Twig syntax in the tag', '<sw-text-editor v-model:value="text" {% if editable %}disabled{% endif %} />'],
+];
+
+/**
+ * Old branches of a finished migration, as `[name, tag]`. Each is followed by `<mt-text-editor v-else>` in its test.
+ */
+const MIGRATED_BRANCHES = [
+    ['a convertible tag', `<sw-text-editor v-if="!feature.isActive('METEOR_TEXT_EDITOR')" v-model:value="text" />`],
+    ['a tag with a listener', `<sw-text-editor v-if="!feature.isActive('METEOR_TEXT_EDITOR')" v-model:value="text" @blur="save" />`],
+    ['a v-else-if tag', `<sw-text-editor v-else-if="!feature.isActive('METEOR_TEXT_EDITOR')" v-model:value="text" />`],
+];
+
+/**
+ * Conditional tags that are no old branch of a finished migration, as `[name, condition, next element]`.
+ */
+const OTHER_BRANCHES = [
+    ['no mt-text-editor follows the flag condition', "!feature.isActive('METEOR_TEXT_EDITOR')", '<p v-else>{{ text }}</p>'],
+    ['the mt-text-editor after it has no v-else', "!feature.isActive('METEOR_TEXT_EDITOR')", '<mt-text-editor v-model="other" />'],
+    ['nothing follows the flag condition', "!feature.isActive('METEOR_TEXT_EDITOR')", ''],
+    ['the condition is not negated', "feature.isActive('METEOR_TEXT_EDITOR')", '<mt-text-editor v-else v-model="text" />'],
+    ['the condition reads another flag', "!feature.isActive('ACME')", '<mt-text-editor v-else v-model="text" />'],
+    ['the condition reads no flag', 'editable', '<mt-text-editor v-else v-model="text" />'],
 ];
 
 new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } }).run('no-sw-text-editor (script)', rule, {
@@ -190,6 +213,27 @@ new RuleTester({ languageOptions: { parser: require('vue-eslint-parser'), ecmaVe
             code: template(`    ${tag}`),
             output: template(`    ${twigTodo(manual(reason))}`, `    ${tag}`),
             errors: [{ message: manual(reason) }],
+        })),
+        ...MIGRATED_BRANCHES.map(([name, tag]) => ({
+            name: `asks to remove the old branch of a finished migration: ${name}`,
+            filename: 'test.html.twig',
+            code: template(`    ${tag}`, '    <mt-text-editor v-else v-model="text" />'),
+            output: template(`    ${twigTodo(OLD_BRANCH)}`, `    ${tag}`, '    <mt-text-editor v-else v-model="text" />'),
+            errors: [{ message: OLD_BRANCH }],
+        })),
+        {
+            name: 'reports a marked old branch again without writing a second TODO',
+            filename: 'test.html.twig',
+            code: template(`    ${twigTodo(OLD_BRANCH)}`, `    ${MIGRATED_BRANCHES[0][1]}`, '    <mt-text-editor v-else v-model="text" />'),
+            output: null,
+            errors: [{ message: OLD_BRANCH }],
+        },
+        ...OTHER_BRANCHES.map(([name, condition, next]) => ({
+            name: `converts a conditional tag when ${name}`,
+            filename: 'test.html.twig',
+            code: template(`    <sw-text-editor v-if="${condition}" v-model:value="text" />`, `    ${next}`),
+            output: template(`    <mt-text-editor v-if="${condition}" v-model="text" />`, `    ${next}`),
+            errors: [{ message: CONVERTED }],
         })),
         {
             name: 'reports a marked tag again without writing a second TODO',

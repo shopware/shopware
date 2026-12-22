@@ -17,12 +17,23 @@
  * Anything else keeps the tag and gets a TODO with the reason: `button-config` and `allow-inline-data-mapping` need
  * custom buttons from the component script, and other attributes, listeners, directives, refs and slots may rely on
  * what only `sw-text-editor` or an override of it does.
+ *
+ * A tag behind `!feature.isActive('METEOR_TEXT_EDITOR')` with an `<mt-text-editor v-else>` after it is already migrated.
+ * It is kept with a TODO to remove that branch.
+ *
  * The sub-components and `Component.override/extend` of all of them only get a TODO. The texts are in
  * `no-sw-text-editor.data.js`.
  */
 
 const { createTodoRule } = require('./upgrade-helpers/create-todo-rule');
-const { readComponentCall, elementName, attributeName, normalizedName, attributeRemovalRange } = require('./upgrade-helpers/component-tags');
+const {
+    readComponentCall,
+    elementName,
+    attributeName,
+    normalizedName,
+    attributeRemovalRange,
+    stringValue,
+} = require('./upgrade-helpers/component-tags');
 const { fail, attempt } = require('./upgrade-helpers/unconvertible');
 const { todoInsertion, todoMessagesAbove } = require('./upgrade-helpers/todo-comment');
 const { TWIG_PATTERN } = require('./utils/template-expressions');
@@ -33,6 +44,9 @@ const OLD_NAME = 'sw-text-editor';
 const NEW_NAME = 'mt-text-editor';
 const { [OLD_NAME]: EDITOR_MESSAGE, ...subComponents } = components;
 const CONVERTED_NOTE = `Converted from ${OLD_NAME}.`;
+const EDITOR_FLAG = 'METEOR_TEXT_EDITOR';
+const OLD_BRANCH_MESSAGE = `${OLD_NAME} is removed. Remove this tag. The ${NEW_NAME} below replaces it and no longer `
+    + `needs the ${EDITOR_FLAG} condition.`;
 
 // Normalized names (see `normalizedName`) that mean the same on both components or are plain markup.
 const KEPT = new Set(['label', 'placeholder', 'disabled', 'error', 'isinlineedit', 'class', 'style', 'id', 'key']);
@@ -160,9 +174,52 @@ function convertTextEditor(sourceCode, element) {
 }
 
 /**
+ * The directive `name` of an element, like `else` for `v-else`, or undefined.
+ */
+function findDirective(element, name) {
+    return element.startTag.attributes.find((attribute) => attribute.directive && attribute.key.name.name === name);
+}
+
+/**
+ * Whether an expression is `!feature.isActive('METEOR_TEXT_EDITOR')`, on any object that has `isActive`.
+ */
+function isEditorFlagInactive(expression) {
+    if (expression?.type !== 'UnaryExpression' || expression.operator !== '!' || expression.argument.type !== 'CallExpression') {
+        return false;
+    }
+
+    const { callee, arguments: [flag] } = expression.argument;
+
+    return callee.type === 'MemberExpression' && callee.property.name === 'isActive' && stringValue(flag) === EDITOR_FLAG;
+}
+
+/**
+ * Whether a `sw-text-editor` tag is the old branch of a finished migration: it only renders while the editor flag is
+ * inactive, and the next element is the `mt-text-editor` with `v-else`.
+ */
+function isMigratedBranch(element) {
+    const condition = findDirective(element, 'if') ?? findDirective(element, 'else-if');
+
+    if (!isEditorFlagInactive(condition?.value?.expression)) {
+        return false;
+    }
+
+    const siblings = element.parent.children.filter((child) => child.type === 'VElement');
+    const next = siblings[siblings.indexOf(element) + 1];
+
+    return next !== undefined && elementName(next) === NEW_NAME && findDirective(next, 'else') !== undefined;
+}
+
+/**
  * Rewrites a `sw-text-editor` tag to `mt-text-editor`, or writes a TODO with the reason it can't.
  */
 function migrateTag(context, element, todo) {
+    if (isMigratedBranch(element)) {
+        todo(element, OLD_BRANCH_MESSAGE, 'template');
+
+        return;
+    }
+
     const sourceCode = context.sourceCode;
     const { result, reason } = attempt(() => convertTextEditor(sourceCode, element));
 

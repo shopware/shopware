@@ -473,6 +473,7 @@ The `--include-inactive` option of `product-export:generate` is unchanged: it st
 The feed replaces the previous file, and the command goes on with the remaining exports.
 The export still logs a warning that it found no products.
 `ExportBehavior` has a new `allowEmpty` option for this: when it is set, `ProductExportGenerator::generate()` returns the header and footer instead of throwing.
+It still throws when the feed without products fails validation, for example a feed with the provider `google`, which needs at least one `<item>`.
 The command and the Store API route below set it.
 The preview in the Administration does not set it and still reports an export without products as an error.
 Decorators of `ProductExportGeneratorInterface` should handle the option in the same way.
@@ -842,6 +843,7 @@ Read the rendered export from `content` and the validation messages from `errors
 
 `GET /store-api/product-export/{accessKey}/{fileName}` now returns HTTP 200 with a feed that contains only the header and footer when the export's dynamic product group matches no products.
 Before, exports with the interval "Live" and exports generated on request returned HTTP 404 with `CONTENT__PRODUCT_EXPORT_EMPTY`.
+Exports whose feed without products fails validation, such as exports with the provider `google`, still return HTTP 404.
 
 ### Sales channel short name validation
 

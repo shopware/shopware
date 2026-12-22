@@ -175,8 +175,9 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
         );
 
         $result = $iterator->fetch();
+        $noProducts = $result === null && $offset === 0;
 
-        if ($result === null && $offset === 0) {
+        if ($noProducts) {
             $exception = ProductExportException::productExportNotFound($productExport->getId());
 
             $loggingEvent = new ProductExportLoggingEvent(
@@ -280,6 +281,10 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
         $errors = $exportBehavior->batchMode() && !$exportBehavior->generateHeader() && !$exportBehavior->generateFooter()
             ? []
             : $this->productExportValidator->validate($productExport, $encodingEvent->getEncodedContent());
+
+        if ($noProducts && $errors !== []) {
+            throw ProductExportException::productExportNotFound($productExport->getId());
+        }
 
         return new ProductExportResult(
             $encodingEvent->getEncodedContent(),

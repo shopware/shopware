@@ -17,6 +17,7 @@ use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\ProductExport\Error\ProviderValidationError;
 use Shopware\Core\Content\ProductExport\Event\ProductExportLoggingEvent;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ProductExportException;
@@ -222,6 +223,37 @@ class ProductExportGeneratorTest extends TestCase
     {
         yield 'feed keeps its header and footer' => ['header', 'footer'];
         yield 'feed without header and footer templates is empty' => ['', ''];
+    }
+
+    public function testGenerateWithoutProductsThrowsWhenTheEmptyFeedFailsValidation(): void
+    {
+        $productExport = $this->getProductExportEntity();
+        $productExport->setEncoding(ProductExportEntity::ENCODING_UTF8);
+        $productExport->setFileFormat(ProductExportEntity::FILE_FORMAT_XML);
+        $productExport->setBodyTemplate('{{ product.id }}');
+
+        $context = $this->createSalesChannelContext();
+
+        $this->prepareGeneratorDependencies($context, '{{ product.id }}');
+        $this->productRepository->expects($this->once())
+            ->method('search')
+            ->willReturn($this->createEmptyProductSearchResult($context));
+
+        $this->productExportRender->expects($this->once())->method('renderHeader')->willReturn('<rss><channel>');
+        $this->productExportRender->expects($this->once())->method('renderFooter')->willReturn('</channel></rss>');
+        $this->seoUrlPlaceholderHandler->expects($this->once())->method('replace')->willReturnArgument(0);
+        $this->productExportValidator->expects($this->once())
+            ->method('validate')
+            ->with($productExport, '<rss><channel></channel></rss>')
+            ->willReturn([
+                new ProviderValidationError($productExport->getId(), 'google', 'item', 'The Google feed must contain at least one <item> element.'),
+            ]);
+        $this->connection->expects($this->once())->method('delete');
+        $this->breadcrumbBuilder->expects($this->never())->method('getProductSeoCategory');
+
+        $this->expectExceptionObject(ProductExportException::productExportNotFound($productExport->getId()));
+
+        $this->createGenerator()->generate($productExport, new ExportBehavior(allowEmpty: true));
     }
 
     public function testGenerateWithInvalidTemplate(): void

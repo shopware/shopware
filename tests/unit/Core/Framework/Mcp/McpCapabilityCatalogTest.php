@@ -41,6 +41,19 @@ class McpCapabilityCatalogTest extends TestCase
         static::assertSame(['alpha-tool', 'middle-tool', 'zeta-tool'], $names);
     }
 
+    public function testEnrichedToolsSortsNumericLookingNamesByteWise(): void
+    {
+        // `<=>` would compare these as numbers: '9' before '10', and '10' equal to '1e1'
+        $registry = new Registry();
+        $this->registerTool($registry, '9', 'Nine');
+        $this->registerTool($registry, '1e1', 'Exponent');
+        $this->registerTool($registry, '10', 'Ten');
+
+        $catalog = new McpCapabilityCatalog($registry, $this->stubPrivilegeProvider());
+
+        static::assertSame(['10', '1e1', '9'], array_column($catalog->enrichedTools(), 'name'));
+    }
+
     public function testEnrichedToolsAttachesDependenciesAndCorePrivileges(): void
     {
         $registry = new Registry();

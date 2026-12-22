@@ -25,6 +25,7 @@ async function createWrapper(
     return mount(await wrapTestComponent('sw-order-detail', { sync: true }), {
         global: {
             mocks: {
+                $te: (key) => key === 'global.error-codes.KNOWN_CODE',
                 $route: {
                     name: routeName,
                     params: {
@@ -463,6 +464,23 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         await wrapper.vm.onCancelEditing();
 
         expect(wrapper.vm.orderRepository.deleteVersion).toHaveBeenCalled();
+    });
+
+    /** @characterization */
+    it('should clear the errors of a refused save when cancelling', async () => {
+        global.activeAclRoles = ['order.editor'];
+        wrapper = await createWrapper();
+        await flushPromises();
+
+        Shopware.Store.get('error').addApiError({
+            expression: 'order_line_item.line-item-id',
+            error: { code: 'REFUSED' },
+        });
+
+        await wrapper.find('.sw-order-detail__smart-bar-cancel-button').trigger('click');
+        await flushPromises();
+
+        expect(Shopware.Store.get('error').api).toEqual({});
     });
 
     it('should reload entity data with orderCriteria', async () => {
@@ -950,41 +968,22 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(promiseResolved).toBe(true);
     });
 
-    it('should show the API error detail when onError receives an API error', async () => {
-        wrapper = await createWrapper();
+    it.each([
+        [false, 'sw-order.detail.messageSaveError'],
+        [true, 'sw-order.detail.messageRecalculationError'],
+    ])(
+        'should show the plain snippet for an error without a response when isRecalculation is %s',
+        async (isRecalculation, message) => {
+            wrapper = await createWrapper();
 
-        const createNotificationErrorMock = jest.fn();
-        wrapper.vm.createNotificationError = createNotificationErrorMock;
+            const createNotificationErrorMock = jest.fn();
+            wrapper.vm.createNotificationError = createNotificationErrorMock;
 
-        wrapper.vm.onError({
-            response: {
-                data: {
-                    errors: [
-                        {
-                            detail: 'The order total does not match the calculated total.',
-                        },
-                    ],
-                },
-            },
-        });
+            wrapper.vm.onError(new Error('network down'), isRecalculation);
 
-        expect(createNotificationErrorMock).toHaveBeenCalledWith({
-            message: 'sw-order.detail.messageRecalculationError' + 'The order total does not match the calculated total.',
-        });
-    });
-
-    it('should show the plain snippet when onError receives an error without a response', async () => {
-        wrapper = await createWrapper();
-
-        const createNotificationErrorMock = jest.fn();
-        wrapper.vm.createNotificationError = createNotificationErrorMock;
-
-        wrapper.vm.onError(new Error('network down'));
-
-        expect(createNotificationErrorMock).toHaveBeenCalledWith({
-            message: 'sw-order.detail.messageRecalculationError',
-        });
-    });
+            expect(createNotificationErrorMock).toHaveBeenCalledWith({ message });
+        },
+    );
 
     /**
      * Order save, cancel and recalculate errors showed a generic message without the API detail.
@@ -992,9 +991,14 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
      * @see https://github.com/shopware/shopware/issues/20350
      */
     it.each([
-        ['onSaveEdits', (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed'))))],
+        [
+            'onSaveEdits',
+            'sw-order.detail.messageSaveError: save failed',
+            (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed')))),
+        ],
         [
             'onCancelEditing',
+            'sw-order.detail.messageSaveError: delete failed',
             (vm) =>
                 (vm.orderRepository.deleteVersion = jest
                     .fn()
@@ -1003,23 +1007,55 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         ],
         [
             'onRecalculateAndReload',
+            'sw-order.detail.messageRecalculationErrorrecalculate failed',
             (vm) => (vm.orderService.recalculateOrder = jest.fn(() => Promise.reject(apiError('recalculate failed')))),
         ],
-        ['saveAndReload', (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed'))))],
-    ])('should forward the real API error detail from %s to the notification', async (methodName, rejectWith) => {
-        wrapper = await createWrapper({
-            lineItems: [{ id: 'lineItem1' }],
-        });
-        await flushPromises();
+        [
+            'saveAndReload',
+            'sw-order.detail.messageSaveError: save failed',
+            (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed')))),
+        ],
+        [
+            'onSaveAndRecalculate',
+            'sw-order.detail.messageSaveError: save failed',
+            (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed')))),
+        ],
+        [
+            'onSaveAndRecalculate',
+            'sw-order.detail.messageRecalculationErrorrecalculate failed',
+            (vm) => (vm.orderService.recalculateOrder = jest.fn(() => Promise.reject(apiError('recalculate failed')))),
+        ],
+    ])(
+        'should forward the real API error detail from %s to the notification "%s"',
+        async (methodName, message, rejectWith) => {
+            wrapper = await createWrapper({
+                lineItems: [{ id: 'lineItem1' }],
+            });
+            await flushPromises();
+
+            const createNotificationErrorMock = jest.fn();
+            wrapper.vm.createNotificationError = createNotificationErrorMock;
+            rejectWith(wrapper.vm);
+
+            await wrapper.vm[methodName]();
+
+            expect(createNotificationErrorMock).toHaveBeenCalledWith({ message });
+        },
+    );
+
+    /** @characterization */
+    it('should show the translated message of an API error code instead of its detail', async () => {
+        wrapper = await createWrapper();
 
         const createNotificationErrorMock = jest.fn();
         wrapper.vm.createNotificationError = createNotificationErrorMock;
-        rejectWith(wrapper.vm);
 
-        await wrapper.vm[methodName]();
+        wrapper.vm.onError({
+            response: { data: { errors: [{ code: 'KNOWN_CODE', detail: 'English detail' }] } },
+        });
 
         expect(createNotificationErrorMock).toHaveBeenCalledWith({
-            message: expect.stringContaining('failed'),
+            message: 'sw-order.detail.messageSaveError: global.error-codes.KNOWN_CODE',
         });
     });
 });

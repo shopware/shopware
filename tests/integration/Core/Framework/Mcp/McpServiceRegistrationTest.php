@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Command\DebugMcpCommand;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
@@ -30,6 +31,7 @@ use Shopware\Core\Framework\Mcp\Tool\EntitySyncTool;
 use Shopware\Core\Framework\Mcp\Tool\EntityUpsertTool;
 use Shopware\Core\Framework\Mcp\Tool\MediaUploadTool;
 use Shopware\Core\Framework\Mcp\Tool\OrderStateTool;
+use Shopware\Core\Framework\Mcp\Tool\StateTransitionTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigReadTool;
 use Shopware\Core\Framework\Mcp\Tool\SystemConfigWriteTool;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -61,6 +63,7 @@ class McpServiceRegistrationTest extends TestCase
         yield SystemConfigReadTool::class => [SystemConfigReadTool::class];
         yield SystemConfigWriteTool::class => [SystemConfigWriteTool::class];
         yield OrderStateTool::class => [OrderStateTool::class];
+        yield StateTransitionTool::class => [StateTransitionTool::class];
         yield MediaUploadTool::class => [MediaUploadTool::class];
         yield ShopwareContextPrompt::class => [ShopwareContextPrompt::class];
         yield EntityListResource::class => [EntityListResource::class];
@@ -81,6 +84,11 @@ class McpServiceRegistrationTest extends TestCase
     #[DataProvider('mcpServiceProvider')]
     public function testMcpServiceIsRegistered(string $serviceClass): void
     {
+        if ($serviceClass === OrderStateTool::class) {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         static::assertTrue(
             static::getContainer()->has($serviceClass),
             \sprintf('Service "%s" should be registered.', $serviceClass),

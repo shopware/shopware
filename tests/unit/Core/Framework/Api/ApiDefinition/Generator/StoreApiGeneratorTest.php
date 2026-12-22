@@ -252,6 +252,22 @@ class StoreApiGeneratorTest extends TestCase
         static::assertArrayHasKey('TestEntityWithAssociations', $schema['components']['schemas']);
         static::assertArrayHasKey('Simple', $schema['components']['schemas']);
         static::assertArrayNotHasKey('SEOUrl', $schema['components']['schemas']);
+
+        static::assertEqualsCanonicalizing(
+            ['TestEntityWithAssociations', 'Simple'],
+            $generator->getDocumentedEntitySchemaNames($definitionRegistry->getDefinitions()),
+        );
+    }
+
+    public function testDocumentedEntitySchemaNamesLeaveOutAnUnreferencedSchema(): void
+    {
+        $definitionRegistry = new StaticDefinitionInstanceRegistry(
+            [SalesChannelSimpleDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+
+        static::assertSame([], $this->generator->getDocumentedEntitySchemaNames($definitionRegistry->getDefinitions()));
     }
 
     public function testJsonOwnedSchemaDoesNotContainJsonApiComponent(): void

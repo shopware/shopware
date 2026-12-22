@@ -55,7 +55,7 @@ export default Shopware.Component.wrapComponentConfig({
             return Store.get('swOrder').invalidPromotionCodes;
         },
 
-        // Shown before saving, because the order's test flag cannot change afterwards
+        // Shown before saving, because the flag cannot change afterwards
         testOrder(): boolean {
             return Store.get('swOrder').testOrder;
         },

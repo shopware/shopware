@@ -145,4 +145,11 @@ describe('src/module/sw-order/component/sw-order-document-settings-modal test or
             custom: { deliveryNoteNumber: '1000' },
         });
     });
+
+    /** @characterization */
+    it('should still preview a number in the cancellation invoice modal of a live order', async () => {
+        await createWrapper('sw-order-document-settings-storno-modal', 'storno', false);
+
+        expect(reserve).toHaveBeenCalledWith('document_storno', 'sales-channel-id', true);
+    });
 });

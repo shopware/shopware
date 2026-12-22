@@ -192,7 +192,7 @@ class SalesChannelProxyControllerTest extends TestCase
     public function testAnythingButTheTestOrderToggleTakesTheTestModeAway(array $payload): void
     {
         $this->setUpProxyCreateOrder();
-        // a test session the admin's request carries must not turn the order into a test order
+        // as if the request carried a test session
         $this->salesChannelContext->addState(CheckoutTestMode::STATE);
         $this->contextService->expects($this->once())->method('get')->willReturn($this->salesChannelContext);
 
@@ -211,7 +211,7 @@ class SalesChannelProxyControllerTest extends TestCase
         yield 'toggle switched off as a form value' => [['testOrder' => '0']];
     }
 
-    // Each fixture creates only the mocks its tests set expectations on, since PHPUnit reports a mock without any as a notice.
+    // Separate fixtures, because PHPUnit reports a mock without expectations as a notice.
     private function setUpAssignCustomer(): void
     {
         $salesChannelContext = static::createStub(SalesChannelContext::class);

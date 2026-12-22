@@ -89,7 +89,6 @@ describe('src/module/sw-order/component/sw-order-create-initial-modal test order
     });
 
     /**
-     * The create order screen's "test order" toggle reaches the order that the merchant saves after the preview.
      * @deprecated tag:v6.8.0 - Test will be removed together with the `sw-tabs` layout of the modal.
      * @behavior
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
@@ -100,7 +99,6 @@ describe('src/module/sw-order/component/sw-order-create-initial-modal test order
     );
 
     /**
-     * The create order screen's "test order" toggle reaches the order that the merchant saves after the preview.
      * @behavior
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
      */

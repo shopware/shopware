@@ -43,8 +43,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
     }
 
     /**
-     * The storefront logout migrates the session with all its attributes, so the mark has to go explicitly.
-     * The bar just disappears, so the visitor is told that a guest order placed next is a real order.
+     * The next order, even a guest's, is a real order again, so the visitor is told.
      */
     public function testALogoutEndsTheTestSessionAndTellsTheVisitor(): void
     {
@@ -68,8 +67,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
     }
 
     /**
-     * A Store API logout of a client that borrows the storefront session ends the test session too,
-     * but its message would only turn up later on an unrelated storefront page.
+     * Its message would only turn up later on an unrelated storefront page.
      */
     public function testAStoreApiLogoutEndsTheTestSessionWithoutAMessage(): void
     {
@@ -82,7 +80,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
     }
 
     /**
-     * The bar of a storefront shows only a test session of its own sales channel, so only that one is worth a message.
+     * The bar shows only a test session of its own sales channel.
      */
     #[DataProvider('noTestSessionOfThisSalesChannelProvider')]
     public function testALogoutWithoutATestSessionOfThisSalesChannelSaysNothing(?string $mark): void
@@ -112,7 +110,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
     }
 
     /**
-     * A Store API logout with a context token has no session, and the logout must not start one.
+     * A Store API logout with a context token has no session and must not start one.
      */
     public function testALogoutWithoutAnInitializedSessionStartsNone(): void
     {
@@ -136,7 +134,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
     }
 
     /**
-     * With core.cart.logoutGuestAfterCheckout the finish page logs every guest out; the test session has to survive that.
+     * With core.cart.logoutGuestAfterCheckout the finish page logs every guest out.
      */
     public function testAGuestLogoutKeepsTheTestSession(): void
     {
@@ -176,7 +174,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
     }
 
     /**
-     * The logout of a customer of the {@see TestDefaults::SALES_CHANNEL}.
+     * A logout in the {@see TestDefaults::SALES_CHANNEL}.
      */
     private function logoutOf(bool $guest): CustomerLogoutEvent
     {

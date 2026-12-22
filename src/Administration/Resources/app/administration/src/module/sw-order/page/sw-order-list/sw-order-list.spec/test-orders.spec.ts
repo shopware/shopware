@@ -2,7 +2,6 @@
  * @sw-package checkout
  */
 import { mount, type VueWrapper } from '@vue/test-utils';
-import { allowDeprecation } from 'test/_helper_/deprecations';
 
 type ListFilter = {
     name: string;
@@ -93,7 +92,16 @@ async function createWrapper() {
                 'sw-color-badge': true,
                 'sw-search-bar': true,
                 'sw-language-switch': true,
-                'sw-bulk-edit-modal': true,
+                'sw-bulk-edit-modal': {
+                    props: ['selection'],
+                    template: `
+                        <ul>
+                            <li v-for="item in selection" :key="item.id">
+                                <slot name="column-orderNumber" v-bind="{ item }"></slot>
+                            </li>
+                        </ul>
+                    `,
+                },
                 'sw-data-grid-column-boolean': true,
                 'sw-data-grid-inline-edit': true,
                 'sw-provide': { template: '<slot/>', inheritAttrs: false },
@@ -140,10 +148,7 @@ async function createWrapper() {
  */
 describe('src/module/sw-order/page/sw-order-list test orders', () => {
     beforeEach(() => {
-        allowDeprecation('sw-order-list.getDelivery() is deprecated');
-        allowDeprecation('sw-order-list.transaction() is deprecated');
-        allowDeprecation('sw-order-list.getTransactionState() is deprecated');
-        allowDeprecation('sw-order-list.getDeliveryState() is deprecated');
+        Object.assign(global, { activeAclRoles: ['order.editor'] });
     });
 
     afterEach(() => {
@@ -167,6 +172,26 @@ describe('src/module/sw-order/page/sw-order-list test orders', () => {
         expect(testOrderLabel.exists()).toBe(true);
         expect(testOrderLabel.text()).toBe('sw-order.list.labelTestOrder');
         expect(wrapper.find('.sw-data-grid__row--1 .sw-order-list__test-order-label').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('should mark test orders in the bulk edit modal', async () => {
+        const wrapper = await createWrapper();
+        await wrapper.setData({
+            orders: [
+                createOrder('10000', true),
+                createOrder('10001', false),
+            ],
+            total: 2,
+        });
+
+        await wrapper.find('.sw-data-grid__select-all input').setValue(true);
+        await wrapper.find('.sw-data-grid__bulk .link-primary').trigger('click');
+
+        const [testOrder, liveOrder] = wrapper.findAll('.sw-order-bulk-edit-modal li');
+
+        expect(testOrder.find('.sw-order-bulk_edit__test-order-label').text()).toBe('sw-order.list.labelTestOrder');
+        expect(liveOrder.find('.sw-order-bulk_edit__test-order-label').exists()).toBe(false);
     });
 
     /** @behavior */

@@ -14,9 +14,6 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Starts and ends test sessions: while the storefront session is marked for a sales channel,
- * every order placed in that sales channel becomes a test order, see {@see CheckoutTestMode}.
- *
  * @internal
  * Do not use direct or indirect repository calls in a controller. Always use a store-api route to get or put data
  */
@@ -32,11 +29,11 @@ class TestSessionController extends StorefrontController
     }
 
     /**
-     * When the Administration runs on another site, the browser does not send the session cookie with the post,
-     * and the test session starts in a new storefront session, like the customer imitation does.
+     * When the Administration runs on another site, the browser sends no session cookie with the post,
+     * so the test session starts in a new storefront session.
      *
-     * Both routes stay reachable in maintenance mode: a POST cannot follow the redirect to the maintenance page,
-     * which only answers GET, and would loop. The test session itself does not pass maintenance mode.
+     * Both routes stay reachable in maintenance mode: the maintenance page only answers GET, so a redirected POST would loop.
+     * The test session itself does not pass maintenance mode.
      */
     #[Route(
         path: '/test-session/start',

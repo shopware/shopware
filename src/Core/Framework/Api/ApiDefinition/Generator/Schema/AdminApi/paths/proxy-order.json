@@ -72,7 +72,7 @@
                         "$ref": "#/components/responses/401"
                     },
                     "403": {
-                        "description": "Missing privilege `order:create:test` for a test order.",
+                        "description": "Missing privileges. The route requires `order:create`, plus `order:create:test` for a test order.",
                         "$ref": "#/components/responses/403"
                     }
                 }

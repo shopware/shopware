@@ -36,7 +36,6 @@ async function createWrapper(testOrder = false) {
 }
 
 /**
- * The create order screen gets a "test order" toggle that needs its own permission.
  * @behavior
  * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
  */

@@ -33,8 +33,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     private const OTHER_SALES_CHANNEL_ID = '0b1f8a6c2c9b4a5f9d3e7f1a2b3c4d5e';
 
     /**
-     * The mark is read before Symfony's session listener saves the session (-1000),
-     * the cookie is set after {@see CacheResponseSubscriber::setResponseCache()} (-1500) made the response cacheable or not.
+     * The session is saved at -1000, {@see CacheResponseSubscriber::setResponseCache()} sets the cache headers at -1500.
      */
     public function testReadsTheMarkBeforeTheSessionIsSavedAndSetsTheCookieAfterTheCacheDecision(): void
     {
@@ -81,7 +80,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     }
 
     /**
-     * A cached page would hand the cookie, or its removal, to every visitor of the page.
+     * A cached page would hand the cookie or its removal to every visitor.
      */
     #[DataProvider('cacheableResponseProvider')]
     public function testCacheableResponsesNeverCarryTheCookie(Response $response): void
@@ -102,7 +101,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     }
 
     /**
-     * Storefront JavaScript reads the cookie on every page until the browser closes.
+     * Storefront JavaScript reads it on every page until the browser closes.
      */
     #[DataProvider('schemeProvider')]
     public function testTheMarkerIsAPlainSessionCookieForTheWholeShop(bool $secure): void
@@ -151,7 +150,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     }
 
     /**
-     * Reading a closed session would start it again, so its mark stays unknown and the cookie as it is.
+     * Reading a closed session would start it again, so the cookie stays as it is.
      */
     public function testASessionThatIsNoLongerOpenKeepsTheCookie(): void
     {
@@ -210,7 +209,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     }
 
     /**
-     * Runs both listeners like the kernel does, with Symfony's session listener saving the session in between.
+     * Runs both listeners like the kernel, with the session saved in between.
      */
     private function respond(Request $request, Response $response, int $type = HttpKernelInterface::MAIN_REQUEST): Response
     {

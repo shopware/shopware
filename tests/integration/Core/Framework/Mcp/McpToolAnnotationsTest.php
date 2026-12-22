@@ -28,6 +28,7 @@ class McpToolAnnotationsTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
     use SalesChannelApiTestBehaviour;
+    use StoreApiMcpTestBehaviour;
 
     private const READ_ONLY = ['readOnlyHint' => true, 'openWorldHint' => false];
 
@@ -92,7 +93,7 @@ class McpToolAnnotationsTest extends TestCase
     #[DataProvider('storeApiTools')]
     public function testStoreApiToolsListReturnsTheAnnotations(string $protocolVersion, string $toolName, array $expected): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $sessionId = $this->initialize($browser, '/store-api/_mcp', $protocolVersion);
         $this->rpc($browser, '/store-api/_mcp', $sessionId, 'tools/call', [
             'name' => McpToolsetRegistry::ENABLE_TOOLSET_TOOL,

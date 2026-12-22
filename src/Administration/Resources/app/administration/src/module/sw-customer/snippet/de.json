@@ -110,7 +110,7 @@
       "labelBirthday": "Geburtsdatum",
       "labelPassword": "Passwort",
       "placeholderPassword": "Passwort eingeben ...",
-      "helpTextPassword": "Das Passwort kann nach dem Speichern des Kunden nur direkt vom Kunden geändert werden.",
+      "helpTextPassword": "Optional. Ohne Passwort legt der Kunde vor der ersten Anmeldung über die Passwort-Wiederherstellung selbst eines fest.",
       "placeholderSalutation": "Anrede auswählen ...",
       "placeholderTitle": "Titel eingeben ...",
       "placeholderFirstName": "Vornamen eingeben ...",

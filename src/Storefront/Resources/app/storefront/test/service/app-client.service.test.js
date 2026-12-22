@@ -224,7 +224,7 @@ describe('App Client Service', () => {
             document.cookie = 'sw-test-session=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
             await appClientService.get('https://my-app-backend.com');
 
-            // a token request for the live session and one for the test session, the live token is cached when it ends
+            // one token request per session; after the test session, the cached live token is used again
             expect(global.fetch).toHaveBeenCalledTimes(5);
             expect(global.fetch.mock.calls[1][1].headers['shopware-app-token']).toBe('live-token');
             expect(global.fetch.mock.calls[3][1].headers['shopware-app-token']).toBe('test-session-token');
@@ -236,7 +236,7 @@ describe('App Client Service', () => {
 
             global.fetch = jest.fn()
                 .mockImplementationOnce(() => {
-                    // a marked session whose browser lost the cookie gets it back with the token
+                    // a marked session without the cookie gets it back with the token
                     document.cookie = 'sw-test-session=1; path=/';
 
                     return tokenResponse('test-session-token', expires);

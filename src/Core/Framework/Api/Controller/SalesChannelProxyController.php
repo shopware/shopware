@@ -119,7 +119,7 @@ class SalesChannelProxyController extends AbstractController
     )]
     public function proxyCreateOrder(string $salesChannelId, Request $request, Context $context, RequestDataBag $data): Response
     {
-        // fails with 400 for a value that is no boolean, so a malformed toggle cannot place a live order
+        // a malformed value fails with 400 instead of placing a live order
         $testOrder = $request->request->getBoolean('testOrder');
 
         if ($testOrder && !$context->isAllowed(self::CREATE_TEST_ORDER_PRIVILEGE)) {
@@ -130,7 +130,7 @@ class SalesChannelProxyController extends AbstractController
 
         $salesChannelContext = $this->fetchSalesChannelContext($salesChannelId, $request, $context);
 
-        // the toggle alone decides, not a test session the admin's request might carry
+        // the toggle alone decides, even during a test session
         if ($testOrder) {
             $salesChannelContext->addState(CheckoutTestMode::STATE);
         } else {

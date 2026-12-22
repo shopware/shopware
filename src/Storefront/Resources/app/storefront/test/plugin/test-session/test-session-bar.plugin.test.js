@@ -19,7 +19,7 @@ describe('TestSessionBarPlugin', () => {
 
         bar = document.querySelector('[data-test-session-bar]');
 
-        // jsdom has no ResizeObserver; the tests call the observer's callback themselves
+        // jsdom has no ResizeObserver, so the tests call its callback
         resize = null;
         global.ResizeObserver = jest.fn((callback) => {
             resize = callback;
@@ -57,7 +57,7 @@ describe('TestSessionBarPlugin', () => {
 
         expect(document.documentElement.style.getPropertyValue('--test-session-bar-height')).toBe('66px');
 
-        // the bar wraps to more lines on a narrow window
+        // the bar wraps on a narrow window
         Object.defineProperty(bar, 'offsetHeight', { configurable: true, value: 122 });
         resize();
 

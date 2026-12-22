@@ -64,7 +64,7 @@ final class TestSessionController extends AbstractController
 
         $token = $this->tokenGenerator->create($salesChannelId);
 
-        // only a storefront serves the start route; a headless frontend sends the token in the Store API header instead
+        // only a storefront serves the start route; headless frontends send the token as a header
         $domains = [];
         if ($salesChannel->getTypeId() === Defaults::SALES_CHANNEL_TYPE_STOREFRONT) {
             foreach ($salesChannel->getDomains() ?? [] as $domain) {

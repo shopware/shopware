@@ -207,6 +207,7 @@ module.exports = {
     isFunction,
     deprecatedVersions,
     commentMarkerVersions,
+    leadingMarkerVersions,
     computedOf,
     functionMarkerVersions,
     memberMarkerVersions,

@@ -97,7 +97,7 @@ describe('core/helper/sanitizer.helper.js', () => {
 - **`wrapTestComponent()`** - Resolves Shopware components with template inheritance
 - **`flushPromises()`** - Ensures all async operations complete
 - **`global.activeAclRoles`** - Set ACL permissions for tests
-- **`global.activeFeatureFlags`** - Enable feature flags for tests
+- **`it.activeFeatureFlags([…])`** and **`it.deprecated(…)`** - Run a test with or without a major flag, see [Feature flags](#feature-flags)
 
 ## Common Mocking Patterns
 
@@ -133,6 +133,35 @@ beforeAll(() => {
         // Add other stubs as needed
     }
 ```
+
+## Feature flags
+
+A test declares the major flags it runs with, see the [Jest helper ADR](../../../../../../../adr/2026-08-06-administration-jest-feature-flag-helpers.md):
+
+```js
+it.activeFeatureFlags(['v6.8.0.0'])('renders the new markup', async () => {
+    // …
+});
+
+// @deprecated tag:v6.8.0 - The test will be removed with the old markup.
+it.deprecated('v6.8.0.0')('renders the old markup', async () => {
+    // …
+});
+```
+
+The major deletes every `it.deprecated(<major>)` test by the marker directly above it, or above a `describe()` around it.
+A marker in the file header, next to `@sw-package`, counts as the marker of every `it.deprecated()` test of its major in the spec.
+
+`sw-deprecation-rules/deprecated-test-shape` checks that
+
+- an `it.deprecated(<major>)` test has a marker of that major;
+- a test that still runs after a major neither uses a deprecated member that this major removes from the code its spec tests, nor mounts that code when it is a deprecated component, also not in a `beforeEach()` or `beforeAll()` around it;
+- an `it.deprecated(<major>)` test that reads a deprecated member asserts its deprecation with `toHaveTriggered()`, unless the spec allows it with `allowDeprecation()`;
+- no test decides a major flag by hand, with a local `feature` or `$feature` fake, `global.activeFeatureFlags = […]`, a replaced or mocked `Feature.isActive`, `Feature.init()`, or an `if (Feature.isActive('v6.8.0.0'))` in the test.
+
+Named flags like `DOCUMENT_GENERATION_REWORK` are no major flags, so a test may still set them by hand.
+A fake that answers every flag but a named one, like `(flag) => flag !== 'DOCUMENT_GENERATION_REWORK'`, still turns on the major flags.
+The code a spec tests is the code in its directory that it is named after, like `document.api.service.js` for `document.api.service.spec.js`, or else the component whose `index` file sits in that directory.
 
 ## Deprecations
 

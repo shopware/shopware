@@ -296,6 +296,11 @@
       "count": 1
     }
   },
+  "src/app/component/base/sw-empty-state/sw-empty-state.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 8
+    }
+  },
   "src/app/component/base/sw-help-text/index.js": {
     "filename-rules/not-match": {
       "count": 1
@@ -364,6 +369,11 @@
   "src/app/component/base/sw-radio-panel/index.js": {
     "filename-rules/not-match": {
       "count": 1
+    }
+  },
+  "src/app/component/base/sw-radio-panel/sw-radio-panel.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 5
     }
   },
   "src/app/component/base/sw-rating-stars/index.js": {
@@ -833,6 +843,9 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
+    },
     "sw-test-rules/no-vm-access": {
       "count": 7
     }
@@ -896,6 +909,11 @@
   "src/app/component/form/sw-boolean-radio-group/index.js": {
     "filename-rules/not-match": {
       "count": 1
+    }
+  },
+  "src/app/component/form/sw-boolean-radio-group/sw-boolean-radio-group.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 4
     }
   },
   "src/app/component/form/sw-checkbox-field-deprecated/index.js": {
@@ -1081,6 +1099,11 @@
   "src/app/component/form/sw-radio-field/index.js": {
     "filename-rules/not-match": {
       "count": 1
+    }
+  },
+  "src/app/component/form/sw-radio-field/sw-radio-field.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 9
     }
   },
   "src/app/component/form/sw-select-field-deprecated/index.js": {
@@ -1358,6 +1381,9 @@
   "src/app/component/media/sw-media-folder-item/sw-media-folder-item.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
     },
     "sw-test-rules/no-vm-access": {
       "count": 24
@@ -1802,6 +1828,11 @@
       "count": 1
     }
   },
+  "src/app/component/rule/condition-type/sw-condition-time-range/sw-condition-time-range.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
+    }
+  },
   "src/app/component/rule/sw-arrow-field/index.js": {
     "filename-rules/not-match": {
       "count": 1
@@ -2229,6 +2260,11 @@
       "count": 1
     }
   },
+  "src/app/component/utils/sw-dismissible-notices/sw-dismissible-notices.spec.ts": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/app/component/utils/sw-duplicated-media-v2/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -2525,6 +2561,11 @@
   "src/app/composables/use-video-cover.ts": {
     "max-lines-per-function": {
       "count": 1
+    }
+  },
+  "src/app/decorator/condition-type-data-provider.decorator.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 3
     }
   },
   "src/app/decorator/condition-type-data-provider.decorator.ts": {
@@ -3087,6 +3128,11 @@
       "count": 1
     },
     "sw-core-rules/no-new-mixins": {
+      "count": 1
+    }
+  },
+  "src/app/plugin/deprecation.plugin.spec.ts": {
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     }
   },
@@ -3673,6 +3719,16 @@
       "count": 65
     }
   },
+  "src/core/factory/async-component.factory.spec/deprecated-member-extensions.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
+  "src/core/factory/async-component.factory.spec/deprecated-member-overrides.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/core/factory/async-component.factory.spec/native-block-condition-chains.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 1
@@ -3900,6 +3956,11 @@
       "count": 1
     }
   },
+  "src/core/helper/i18n-legacy-syntax.helper.spec.ts": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 3
+    }
+  },
   "src/core/helper/i18n-legacy-syntax.helper.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -4053,6 +4114,11 @@
       "count": 3
     }
   },
+  "src/core/service/api/document.api.service.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 10
+    }
+  },
   "src/core/service/api/documentV2.api.service.ts": {
     "max-params": {
       "count": 3
@@ -4116,6 +4182,11 @@
       "count": 1
     }
   },
+  "src/core/service/api/integration.api.service.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/core/service/api/known-ips.api.service.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -4147,6 +4218,11 @@
     },
     "sw-deprecation-rules/deprecation-branch-shape": {
       "count": 1
+    }
+  },
+  "src/core/service/api/mail.api.service.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
     }
   },
   "src/core/service/api/mcp-tool.api.service.js": {
@@ -4292,6 +4368,11 @@
       "count": 1
     }
   },
+  "src/core/service/api/search.api.service.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
+    }
+  },
   "src/core/service/api/seo-url-template.api.service.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -4366,6 +4447,11 @@
       "count": 1
     },
     "filename-rules/not-match": {
+      "count": 1
+    }
+  },
+  "src/core/service/api/system-config.api.service.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     }
   },
@@ -4751,6 +4837,9 @@
     }
   },
   "src/module/sw-bulk-edit/component/sw-bulk-edit-document-generation-failed-list/sw-bulk-edit-document-generation-failed-list.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 8
     }
@@ -4891,6 +4980,9 @@
     }
   },
   "src/module/sw-bulk-edit/component/sw-bulk-edit-save-modal-process/sw-bulk-edit-save-modal-process.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 17
+    },
     "sw-test-rules/no-vm-access": {
       "count": 57
     }
@@ -4917,6 +5009,9 @@
     }
   },
   "src/module/sw-bulk-edit/component/sw-bulk-edit-save-modal/sw-bulk-edit-save-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 16
     }
@@ -5173,6 +5268,11 @@
       "count": 1
     }
   },
+  "src/module/sw-category/component/sw-category-view/sw-category-view.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-category/component/sw-landing-page-tree/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -5209,6 +5309,11 @@
   },
   "src/module/sw-category/component/sw-landing-page-view/sw-landing-page-view.html.twig": {
     "sw-deprecation-rules/deprecation-branch-shape": {
+      "count": 1
+    }
+  },
+  "src/module/sw-category/component/sw-landing-page-view/sw-landing-page-view.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     }
   },
@@ -5253,6 +5358,9 @@
     }
   },
   "src/module/sw-category/page/sw-category-detail/sw-category-detail.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 3
     }
@@ -5926,6 +6034,9 @@
     }
   },
   "src/module/sw-cms/elements/buy-box/config/config.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 9
     }
@@ -5979,6 +6090,9 @@
     }
   },
   "src/module/sw-cms/elements/cross-selling/config/config.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 7
     }
@@ -6033,6 +6147,9 @@
     }
   },
   "src/module/sw-cms/elements/form/config/config.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 4
     }
@@ -6083,6 +6200,9 @@
     }
   },
   "src/module/sw-cms/elements/image-gallery/config/config.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 14
     }
@@ -6232,6 +6352,9 @@
     }
   },
   "src/module/sw-cms/elements/product-description-reviews/config/config.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 1
     }
@@ -6279,6 +6402,9 @@
   },
   "src/module/sw-cms/elements/product-listing/config/config.spec/fixtures.js": {
     "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     }
   },
@@ -6349,6 +6475,9 @@
     }
   },
   "src/module/sw-cms/elements/product-slider/config/config.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 18
     }
@@ -6571,6 +6700,9 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 65
     }
@@ -6656,6 +6788,9 @@
     }
   },
   "src/module/sw-custom-entity/page/sw-generic-custom-entity-detail/sw-generic-custom-entity-detail.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 15
     }
@@ -6828,8 +6963,16 @@
     }
   },
   "src/module/sw-customer/page/sw-customer-detail/sw-customer-detail.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 24
+    }
+  },
+  "src/module/sw-customer/page/sw-customer-detail/sw-customer-detail.spec/vat-id-validation.spec.ts": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
     }
   },
   "src/module/sw-customer/page/sw-customer-list/index.js": {
@@ -6870,6 +7013,9 @@
     }
   },
   "src/module/sw-customer/view/sw-customer-detail-base/sw-customer-detail-base.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 1
     }
@@ -6908,6 +7054,9 @@
     }
   },
   "src/module/sw-export-channel-tracking/extension/sw-customer-list/sw-customer-list.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 8
     }
@@ -6918,6 +7067,9 @@
     }
   },
   "src/module/sw-export-channel-tracking/extension/sw-order-list/sw-order-list.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 8
     }
@@ -7519,6 +7671,9 @@
     }
   },
   "src/module/sw-flow/component/modals/sw-flow-generate-document-modal/sw-flow-generate-document-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 16
     }
@@ -7552,6 +7707,9 @@
   "src/module/sw-flow/component/modals/sw-flow-mail-send-modal/sw-flow-mail-send-modal.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
     },
     "sw-test-rules/no-vm-access": {
       "count": 39
@@ -7898,6 +8056,9 @@
     }
   },
   "src/module/sw-import-export/component/sw-import-export-edit-profile-modal/sw-import-export-edit-profile-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 18
     }
@@ -7964,6 +8125,11 @@
       "count": 1
     }
   },
+  "src/module/sw-import-export/page/sw-import-export/sw-import-export.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-import-export/service/importExport.service.ts": {
     "max-params": {
       "count": 1
@@ -7981,6 +8147,11 @@
     },
     "max-params": {
       "count": 2
+    }
+  },
+  "src/module/sw-import-export/service/importExportProfileMapping.service.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 3
     }
   },
   "src/module/sw-import-export/service/importExportUpdateByMapping.service.js": {
@@ -8169,6 +8340,9 @@
     }
   },
   "src/module/sw-mail-template/component/sw-mail-header-footer-list/sw-mail-header-footer-list.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 17
     }
@@ -8190,6 +8364,9 @@
     }
   },
   "src/module/sw-mail-template/component/sw-mail-template-list/sw-mail-template-list.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 11
     }
@@ -8506,6 +8683,11 @@
       "count": 1
     }
   },
+  "src/module/sw-media/component/sw-media-modal-v2/sw-media-modal-v2.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-media/component/sw-media-save-modal/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -8623,6 +8805,9 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
+    },
     "sw-test-rules/no-vm-access": {
       "count": 29
     }
@@ -8651,6 +8836,9 @@
     }
   },
   "src/module/sw-order/component/sw-order-address-modal/sw-order-address-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 10
     }
@@ -8673,6 +8861,11 @@
       "count": 1
     }
   },
+  "src/module/sw-order/component/sw-order-create-address-modal/sw-order-create-address-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-order/component/sw-order-create-details-body/index.js": {
     "filename-rules/not-match": {
       "count": 1
@@ -8684,6 +8877,9 @@
     }
   },
   "src/module/sw-order/component/sw-order-create-details-footer/sw-order-create-details-footer.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 1
     }
@@ -8712,6 +8908,9 @@
     }
   },
   "src/module/sw-order/component/sw-order-create-initial-modal/sw-order-create-initial-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 15
     }
@@ -8833,6 +9032,9 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 39
     }
@@ -8843,6 +9045,9 @@
     }
   },
   "src/module/sw-order/component/sw-order-document-settings-credit-note-modal/sw-order-document-settings-credit-note-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 11
+    },
     "sw-test-rules/no-vm-access": {
       "count": 15
     }
@@ -8852,8 +9057,18 @@
       "count": 1
     }
   },
+  "src/module/sw-order/component/sw-order-document-settings-delivery-note-modal/sw-order-document-settings-delivery-note-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 5
+    }
+  },
   "src/module/sw-order/component/sw-order-document-settings-invoice-modal/index.js": {
     "filename-rules/not-match": {
+      "count": 1
+    }
+  },
+  "src/module/sw-order/component/sw-order-document-settings-invoice-modal/sw-order-document-settings-invoice-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     }
   },
@@ -8863,6 +9078,9 @@
     }
   },
   "src/module/sw-order/component/sw-order-document-settings-modal/sw-order-document-settings-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 13
+    },
     "sw-test-rules/no-vm-access": {
       "count": 4
     }
@@ -8870,6 +9088,11 @@
   "src/module/sw-order/component/sw-order-document-settings-storno-modal/index.js": {
     "filename-rules/not-match": {
       "count": 1
+    }
+  },
+  "src/module/sw-order/component/sw-order-document-settings-storno-modal/sw-order-document-settings-storno-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 3
     }
   },
   "src/module/sw-order/component/sw-order-general-info/index.js": {
@@ -8932,13 +9155,24 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 16
     }
   },
   "src/module/sw-order/component/sw-order-line-items-grid/sw-order-line-items-grid.spec/add-line-item.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 3
+    }
+  },
+  "src/module/sw-order/component/sw-order-line-items-grid/sw-order-line-items-grid.spec/variant-display.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
     }
   },
   "src/module/sw-order/component/sw-order-nested-line-items-modal/index.js": {
@@ -8970,6 +9204,11 @@
   "src/module/sw-order/component/sw-order-new-customer-modal/sw-order-new-customer-modal.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 32
+    }
+  },
+  "src/module/sw-order/component/sw-order-new-customer-modal/sw-order-new-customer-modal.spec/vat-id-validation.spec.ts": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
     }
   },
   "src/module/sw-order/component/sw-order-product-select/index.js": {
@@ -9041,6 +9280,9 @@
     }
   },
   "src/module/sw-order/component/sw-order-select-document-type-modal/sw-order-select-document-type-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 6
+    },
     "sw-test-rules/no-vm-access": {
       "count": 2
     }
@@ -9106,6 +9348,11 @@
       "count": 3
     }
   },
+  "src/module/sw-order/component/sw-order-state-history-card/sw-order-state-history-card.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
+    }
+  },
   "src/module/sw-order/component/sw-order-state-history-modal/index.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 3
@@ -9128,6 +9375,11 @@
   "src/module/sw-order/component/sw-order-state-history-modal/sw-order-state-history-modal.spec/rendering.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 3
+    }
+  },
+  "src/module/sw-order/component/sw-order-state-history-modal/sw-order-state-history-modal.spec/shipment-rows.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
     }
   },
   "src/module/sw-order/component/sw-order-state-history-modal/sw-order-state-history-modal.spec/transaction-rows.spec.js": {
@@ -9159,6 +9411,11 @@
   "src/module/sw-order/component/sw-order-user-card/sw-order-user-card.html.twig": {
     "vue/max-template-depth": {
       "count": 2
+    }
+  },
+  "src/module/sw-order/component/sw-order-user-card/sw-order-user-card.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 7
     }
   },
   "src/module/sw-order/default-search-configuration.js": {
@@ -9259,6 +9516,9 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 3
+    },
     "sw-test-rules/no-vm-access": {
       "count": 41
     }
@@ -9295,6 +9555,9 @@
     }
   },
   "src/module/sw-order/view/sw-order-create-base/sw-order-create-base.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 7
+    },
     "sw-test-rules/no-vm-access": {
       "count": 18
     }
@@ -9670,6 +9933,9 @@
     }
   },
   "src/module/sw-product/component/sw-product-price-form/sw-product-price-form.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 6
+    },
     "sw-test-rules/no-vm-access": {
       "count": 8
     }
@@ -9724,6 +9990,11 @@
       "count": 1
     }
   },
+  "src/module/sw-product/component/sw-product-settings-mode/sw-product-settings-mode.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 4
+    }
+  },
   "src/module/sw-product/component/sw-product-variant-modal/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -9737,6 +10008,9 @@
   },
   "src/module/sw-product/component/sw-product-variant-modal/sw-product-variant-modal.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     }
   },
@@ -9754,6 +10028,9 @@
     }
   },
   "src/module/sw-product/component/sw-product-variants/sw-product-modal-delivery/sw-product-modal-delivery.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 1
     }
@@ -9778,8 +10055,16 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 64
+    }
+  },
+  "src/module/sw-product/component/sw-product-variants/sw-product-modal-variant-generation/sw-product-modal-variant-generation.spec/generate-variants.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
     }
   },
   "src/module/sw-product/component/sw-product-variants/sw-product-variants-configurator/sw-product-restriction-selection/index.js": {
@@ -10010,6 +10295,9 @@
     }
   },
   "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 15
     }
@@ -10020,6 +10308,9 @@
     }
   },
   "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 4
+    },
     "sw-test-rules/no-vm-access": {
       "count": 14
     }
@@ -10040,6 +10331,9 @@
   },
   "src/module/sw-product/page/sw-product-list/sw-product-list.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
+      "count": 2
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 2
     },
     "sw-test-rules/no-vm-access": {
@@ -10076,6 +10370,9 @@
     }
   },
   "src/module/sw-product/view/sw-product-detail-context-prices/sw-product-detail-context-prices.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 11
     }
@@ -10089,6 +10386,9 @@
     }
   },
   "src/module/sw-product/view/sw-product-detail-cross-selling/sw-product-detail-cross-selling.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 7
     }
@@ -10117,6 +10417,9 @@
   "src/module/sw-product/view/sw-product-detail-reviews/sw-product-detail-reviews.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
     },
     "sw-test-rules/no-vm-access": {
       "count": 26
@@ -10164,7 +10467,15 @@
       "count": 1
     }
   },
+  "src/module/sw-product/view/sw-product-detail-variants/sw-product-detail-variants.open-modal.spec.ts": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-product/view/sw-product-detail-variants/sw-product-detail-variants.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 3
+    },
     "sw-test-rules/no-vm-access": {
       "count": 26
     }
@@ -10202,6 +10513,9 @@
   },
   "src/module/sw-profile/page/sw-profile-index/sw-profile-index.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
@@ -10387,6 +10701,9 @@
     }
   },
   "src/module/sw-promotion-v2/page/sw-promotion-v2-detail/sw-promotion-v2-detail.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 3
     }
@@ -10547,6 +10864,9 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
+    },
     "sw-test-rules/no-vm-access": {
       "count": 1
     }
@@ -10605,6 +10925,11 @@
   "src/module/sw-sales-channel/component/sw-agentic-commerce-tracking-config/index.js": {
     "filename-rules/not-match": {
       "count": 1
+    }
+  },
+  "src/module/sw-sales-channel/component/sw-agentic-commerce-tracking-config/sw-agentic-commerce-tracking-config.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 4
     }
   },
   "src/module/sw-sales-channel/component/sw-sales-channel-defaults-select/index.js": {
@@ -10729,6 +11054,9 @@
     }
   },
   "src/module/sw-sales-channel/component/sw-sales-channel-products-assignment-modal/sw-sales-channel-products-assignment-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 16
     }
@@ -10787,6 +11115,9 @@
     }
   },
   "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail-tabs.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 1
     }
@@ -10941,6 +11272,9 @@
     "@eslint-community/eslint-comments/require-description": {
       "count": 4
     },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
+    },
     "sw-test-rules/no-vm-access": {
       "count": 71
     }
@@ -10988,6 +11322,9 @@
   "src/module/sw-sales-channel/view/sw-sales-channel-detail-products/sw-sales-channel-detail-products.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 3
     },
     "sw-test-rules/no-vm-access": {
       "count": 88
@@ -11139,6 +11476,11 @@
       "count": 1
     }
   },
+  "src/module/sw-settings-country/component/sw-settings-country-currency-dependent-modal/sw-settings-country-currency-dependent-modal.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-settings-country/component/sw-settings-country-currency-hamburger-menu/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -11147,11 +11489,21 @@
       "count": 1
     }
   },
+  "src/module/sw-settings-country/component/sw-settings-country-currency-hamburger-menu/sw-settings-country-currency-hamburger-menu.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-settings-country/component/sw-settings-country-general/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
     },
     "filename-rules/not-match": {
+      "count": 1
+    }
+  },
+  "src/module/sw-settings-country/component/sw-settings-country-general/sw-settings-country-general.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     }
   },
@@ -11206,6 +11558,9 @@
     }
   },
   "src/module/sw-settings-country/page/sw-settings-country-detail/sw-settings-country-detail.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 7
     }
@@ -11215,6 +11570,11 @@
       "count": 1
     },
     "filename-rules/not-match": {
+      "count": 1
+    }
+  },
+  "src/module/sw-settings-country/page/sw-settings-country-list/sw-settings-country-list.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     }
   },
@@ -11789,6 +12149,11 @@
       "count": 1
     }
   },
+  "src/module/sw-settings-logging/component/sw-settings-logging-entry-info/sw-settings-logging-entry-info.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    }
+  },
   "src/module/sw-settings-logging/component/sw-settings-logging-mail-sent-info/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -12061,6 +12426,9 @@
     }
   },
   "src/module/sw-settings-payment/page/sw-settings-payment-detail/sw-settings-payment-detail.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 1
     }
@@ -12245,6 +12613,9 @@
   "src/module/sw-settings-rule/page/sw-settings-rule-list/sw-settings-rule-list.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 2
     },
     "sw-test-rules/no-vm-access": {
       "count": 28
@@ -12444,6 +12815,9 @@
     }
   },
   "src/module/sw-settings-search/component/sw-settings-search-searchable-content/sw-settings-search-searchable-content.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 6
     }
@@ -12478,6 +12852,9 @@
     }
   },
   "src/module/sw-settings-search/page/sw-settings-search/sw-settings-search.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 20
     }
@@ -12694,6 +13071,9 @@
     }
   },
   "src/module/sw-settings-shipping/page/sw-settings-shipping-detail/sw-settings-shipping-detail.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 22
     }
@@ -13412,6 +13792,9 @@
   },
   "src/module/sw-users-permissions/page/sw-users-permissions-role-detail/sw-users-permissions-role-detail.spec.js": {
     "@eslint-community/eslint-comments/require-description": {
+      "count": 1
+    },
+    "sw-deprecation-rules/deprecated-test-shape": {
       "count": 1
     },
     "sw-test-rules/no-vm-access": {

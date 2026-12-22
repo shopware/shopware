@@ -129,6 +129,9 @@
     }
   },
   "src/modules/sw-theme-manager/page/sw-theme-manager-detail/sw-theme-manager-detail.spec.js": {
+    "sw-deprecation-rules/deprecated-test-shape": {
+      "count": 1
+    },
     "sw-test-rules/no-vm-access": {
       "count": 78
     }

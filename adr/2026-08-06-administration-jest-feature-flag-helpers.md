@@ -48,7 +48,7 @@ Feature flags in Administration tests are declared on the test, not assigned ins
 it.activeFeatureFlags(['v6.8.0.0'])('renders the meteor tabs', async () => { /* ... */ });
 
 // Skipped once the flag is active, because the behaviour it covers is gone by then.
-// @deprecated tag:v6.8.0.0 - The test will be removed with the legacy sw-tabs branch.
+// @deprecated tag:v6.8.0 - The test will be removed with the legacy sw-tabs branch.
 it.deprecated('v6.8.0.0')('renders the deprecated tabs', async () => { /* ... */ });
 
 // Both support table-driven tests.

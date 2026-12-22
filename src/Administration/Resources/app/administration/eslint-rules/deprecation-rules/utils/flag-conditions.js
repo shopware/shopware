@@ -352,6 +352,7 @@ function removingMajors(node) {
 }
 
 module.exports = {
+    unwrap,
     featureCheckOf,
     majorVersionOf,
     scriptFlag,

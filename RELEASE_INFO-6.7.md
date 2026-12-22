@@ -1701,6 +1701,15 @@ The merged theme config contains the fields of every ancestor of a theme, also o
 These fields now show up in the compiled SCSS variables and in the theme config of the Administration, so a three-level theme chain compiles without `Undefined variable` errors.
 An ancestor is now always merged before its descendant, even if the `configInheritance` of the main theme names them the other way round, so a theme always overrides its own ancestors.
 
+### New Twig blocks around the product listing pagination conditions
+
+The conditions that decide whether the top action bar and the bottom pagination of the product listing are rendered are now wrapped in their own blocks in `storefront/component/product/listing.html.twig`:
+
+- `element_product_listing_pagination_nav_actions_wrapper` wraps the `searchResult.total > 0` condition around `element_product_listing_pagination_nav_actions`.
+- `element_product_listing_pagination_nav_bottom_wrapper` wraps the `searchResult.total > searchResult.limit` condition around `element_product_listing_pagination_nav_bottom`.
+
+Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
+
 ## Hosting & Configuration
 
 ### `translation:download` can load a specific translation package

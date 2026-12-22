@@ -9749,6 +9749,7 @@
                 "sw_order_list_bulk_edit_grid_columns_state",
                 "sw_order_list_bulk_edit_grid_columns_transaction_state",
                 "sw_order_list_bulk_edit_grid_label_manual_order",
+                "sw_order_list_bulk_edit_grid_label_test_order",
                 "sw_order_list_bulk_edit_grid_order_number_link",
                 "sw_order_list_bulk_edit_modal",
                 "sw_order_list_bulk_edit_modal_inner",

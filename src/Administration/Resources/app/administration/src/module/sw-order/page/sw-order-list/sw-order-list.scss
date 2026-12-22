@@ -45,7 +45,8 @@
 }
 
 .sw-order-bulk-edit-modal {
-    .sw-order-bulk_edit__manual-order-label {
+    .sw-order-bulk_edit__manual-order-label,
+    .sw-order-bulk_edit__test-order-label {
         margin-left: 12px;
         text-align: center;
     }

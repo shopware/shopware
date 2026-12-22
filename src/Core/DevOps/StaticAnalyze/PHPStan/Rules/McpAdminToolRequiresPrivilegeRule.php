@@ -123,12 +123,13 @@ class McpAdminToolRequiresPrivilegeRule implements Rule
     {
         foreach ($class->getParents() as $parent) {
             $native = $parent->getNativeReflection();
-            if ($native->getAttributes(self::MCP_TOOL_REQUIRES_NO_PRIVILEGE_ATTRIBUTE) !== []) {
-                return self::MCP_TOOL_REQUIRES_NO_PRIVILEGE_ATTRIBUTE;
-            }
-
+            // #[McpToolRequires] first, like the compiler pass, for an ancestor that declares both.
             if ($native->getAttributes(self::MCP_TOOL_REQUIRES_ATTRIBUTE) !== []) {
                 return self::MCP_TOOL_REQUIRES_ATTRIBUTE;
+            }
+
+            if ($native->getAttributes(self::MCP_TOOL_REQUIRES_NO_PRIVILEGE_ATTRIBUTE) !== []) {
+                return self::MCP_TOOL_REQUIRES_NO_PRIVILEGE_ATTRIBUTE;
             }
         }
 

@@ -221,8 +221,12 @@ An opt-out tool that works on one entity names its parameter with `entityParam`,
 PHP attributes are not inherited, but a subclass registered in place of a tool keeps the tool's name.
 So a subclass that declares neither attribute gets the ones of its nearest ancestor that declares one, and its own `#[McpToolRequires]` replace them.
 `#[McpToolRequiresNoPrivilege]` on the subclass drops them, and `#[McpToolDependsOn]` is inherited the same way.
+The entity parameter the tool search reads follows the same declaration.
+A subclass that overrides `__invoke()` must keep the parameters an inherited rule reads, or the container build fails and names the ancestor.
+`#[McpToolGroup]` is not inherited yet.
 
 Store API tools declare neither ACL attribute nor call `requirePrivilege()` or `requirePrivilegeResult()`, because Admin ACL privileges do not exist in a sales channel context.
+For the same reason, they do not inherit `#[McpToolRequires]` from an ancestor.
 
 PHPStan enforces this with two rules:
 

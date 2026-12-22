@@ -90,6 +90,12 @@ class McpAdminToolRequiresPrivilegeRuleTest extends RuleTestCase
         ]]);
     }
 
+    public function testSubclassOfAnAncestorWithBothAttributesInheritsTheRequires(): void
+    {
+        // The compiler pass applies the #[McpToolRequires] of such an ancestor, so the call checks a declared privilege.
+        $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/AdminToolInheritingRequiresAndNoPrivilegeCallingRequirePrivilege.php'], []);
+    }
+
     public function testStoreApiToolIsNotChecked(): void
     {
         $this->analyse([__DIR__ . '/data/McpAdminToolRequiresPrivilegeRule/StoreApiToolWithoutRequires.php'], []);

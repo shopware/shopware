@@ -59,5 +59,8 @@
         <service id="Shopware\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\McpAdminToolRequiresPrivilegeRule\AdminToolInheritingNoPrivilegeCallingRequirePrivilege" class="Shopware\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\McpAdminToolRequiresPrivilegeRule\AdminToolInheritingNoPrivilegeCallingRequirePrivilege">
             <tag name="mcp.tool"/>
         </service>
+        <service id="Shopware\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\McpAdminToolRequiresPrivilegeRule\AdminToolInheritingRequiresAndNoPrivilegeCallingRequirePrivilege" class="Shopware\Tests\DevOps\Core\DevOps\StaticAnalyse\PHPStan\Rules\data\McpAdminToolRequiresPrivilegeRule\AdminToolInheritingRequiresAndNoPrivilegeCallingRequirePrivilege">
+            <tag name="mcp.tool"/>
+        </service>
     </services>
 </container>

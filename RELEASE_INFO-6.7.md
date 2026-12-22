@@ -67,6 +67,9 @@ MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` inst
 An MCP tool class that extends another tool class now gets the `#[McpToolRequires]` and `#[McpToolDependsOn]` of its nearest ancestor that declares them.
 Before, PHP did not pass the attributes on, so a plugin that registered a subclass of a core tool such as `SystemConfigWriteTool` ran it without any privilege check.
 A subclass that declares its own `#[McpToolRequires]` or `#[McpToolDependsOn]` replaces the inherited ones, and `#[McpToolRequiresNoPrivilege]` on the subclass drops the inherited privileges.
+A subclass that overrides `__invoke()` must keep the parameters an inherited `#[McpToolRequires]` reads, such as its `entityParam` or `whenArgument`, or the container build fails with an error that names the ancestor.
+Rename the parameter back, or declare the subclass's own `#[McpToolRequires]`.
+Store API tools do not inherit `#[McpToolRequires]`, because the Store API does not check Admin ACL privileges.
 
 ### `WriteTypeIntendException` names the record that does not match
 

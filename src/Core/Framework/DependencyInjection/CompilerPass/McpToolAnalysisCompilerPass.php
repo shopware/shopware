@@ -100,12 +100,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                 continue;
             }
 
-            // A subclass that inherits `__invoke()` is the tool of the class declaring it, like in toolsOf().
-            $toolInfo = McpToolAttributeReader::resolveInfo($class, McpTool::class, ['name', 'description'])
-                ?? (method_exists($class, '__invoke') ? McpToolAttributeReader::resolveInfo((new \ReflectionMethod($class, '__invoke'))->getDeclaringClass()->getName(), McpTool::class, ['name', 'description']) : null);
-
-            if ($toolInfo !== null && $toolInfo['name'] !== null) {
-                $toolNames[$toolInfo['name']] = $class;
+            foreach (array_keys($this->toolsOf($definition, $class)) as $toolName) {
+                $toolNames[$toolName] = $class;
             }
         }
 
@@ -115,7 +111,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         foreach ($toolNames as $toolName => $class) {
             $dependencies = [];
 
-            foreach (self::nearestDeclared($class, McpToolDependsOn::class) as $instance) {
+            foreach (self::nearestDeclared($class, McpToolDependsOn::class)['attributes'] as $instance) {
                 if (!isset($toolNames[$instance->toolName])) {
                     throw DependencyInjectionException::unknownMcpToolDependency($toolName, $instance->toolName);
                 }
@@ -156,6 +152,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         /** @var array<string, array<string, mixed>> $defaultMap tool-name => argument => default */
         $defaultMap = [];
 
+        $inherit = self::inheritsPrivileges($tag);
+
         foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
             $definition = $container->getDefinition($serviceId);
             $class = $definition->getClass() ?? $serviceId;
@@ -163,7 +161,8 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                 continue;
             }
 
-            $instances = self::nearestDeclared($class, McpToolRequires::class, McpToolRequiresNoPrivilege::class);
+            $declaration = self::nearestDeclared($class, McpToolRequires::class, McpToolRequiresNoPrivilege::class, $inherit);
+            $instances = $declaration['attributes'];
 
             foreach ($this->toolsOf($definition, $class) as $toolName => $method) {
                 $toolNames[] = $toolName;
@@ -172,7 +171,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
                     continue;
                 }
 
-                $this->assertArgumentsExist($toolName, $method, $instances);
+                $this->assertArgumentsExist($toolName, $method, $instances, $declaration['class'] !== $class ? $declaration['class'] : null);
 
                 $static = [];
                 $entityParam = null;
@@ -274,6 +273,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      * PHP attributes are not inherited, but a subclass that a plugin registers in place of a tool keeps its name, see
      * toolsOf(). So a class that declares no $attribute takes the ones of its nearest ancestor that declares some,
      * and its own replace them. With $optOut, the class or ancestor that declares $optOut ends the walk without any.
+     * Without $inherit, only the class itself counts.
      *
      * @template TAttribute of object
      *
@@ -281,22 +281,34 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      * @param class-string<TAttribute> $attribute
      * @param class-string|null $optOut
      *
-     * @return list<TAttribute>
+     * @return array{class: class-string|null, attributes: list<TAttribute>} the class that declares the attributes, and the attributes
      */
-    private static function nearestDeclared(string $class, string $attribute, ?string $optOut = null): array
+    private static function nearestDeclared(string $class, string $attribute, ?string $optOut = null, bool $inherit = true): array
     {
-        for ($reflection = new \ReflectionClass($class); $reflection !== false; $reflection = $reflection->getParentClass()) {
+        for ($reflection = new \ReflectionClass($class); $reflection !== false; $reflection = $inherit ? $reflection->getParentClass() : false) {
             $attributes = $reflection->getAttributes($attribute);
             if ($attributes !== []) {
-                return array_map(static fn (\ReflectionAttribute $attr): object => $attr->newInstance(), $attributes);
+                return [
+                    'class' => $reflection->getName(),
+                    'attributes' => array_map(static fn (\ReflectionAttribute $attr): object => $attr->newInstance(), $attributes),
+                ];
             }
 
             if ($optOut !== null && $reflection->getAttributes($optOut) !== []) {
-                return [];
+                break;
             }
         }
 
-        return [];
+        return ['class' => null, 'attributes' => []];
+    }
+
+    /**
+     * Store API tools run without Admin ACL, so nothing would enforce a #[McpToolRequires] they inherit from an Admin
+     * tool, and listing it would mislead operators. McpStoreApiToolAdminAclRule reports one declared on the class.
+     */
+    private static function inheritsPrivileges(string $tag): bool
+    {
+        return $tag === 'mcp.tool';
     }
 
     /**
@@ -310,8 +322,9 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      * not checked there.
      *
      * @param list<McpToolRequires> $instances
+     * @param class-string|null $inheritedFrom the ancestor that declares $instances, when the tool class inherits them
      */
-    private function assertArgumentsExist(string $toolName, \ReflectionMethod $method, array $instances): void
+    private function assertArgumentsExist(string $toolName, \ReflectionMethod $method, array $instances, ?string $inheritedFrom): void
     {
         $parameters = [];
         foreach ($method->getParameters() as $parameter) {
@@ -330,7 +343,7 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
 
             foreach ($arguments as $argument) {
                 if ($argument !== null && !isset($parameters[$argument])) {
-                    throw DependencyInjectionException::unknownMcpToolPrivilegeArgument($toolName, $method->getName(), $argument);
+                    throw DependencyInjectionException::unknownMcpToolPrivilegeArgument($toolName, $method->getName(), $argument, $inheritedFrom);
                 }
             }
         }
@@ -414,26 +427,27 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
         /** @var array<string, string> $entityParams */
         $entityParams = [];
 
+        $inherit = self::inheritsPrivileges($tag);
+
         foreach ($this->toolServiceIds($container, $tag) as $serviceId) {
             $definition = $container->getDefinition($serviceId);
             $class = $definition->getClass() ?? $serviceId;
-            $toolInfo = McpToolAttributeReader::resolveInfo($class, McpTool::class, ['name', 'description']);
-
-            if ($toolInfo === null || $toolInfo['name'] === null || !class_exists($class)) {
+            if (!class_exists($class)) {
                 continue;
             }
 
-            foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequiresNoPrivilege::class) as $attr) {
-                $entityParam = $attr->newInstance()->entityParam;
+            // The same declaration buildToolPrivilegeMap() reads: the nearest #[McpToolRequires], unless an opt-out comes first.
+            $requires = self::nearestDeclared($class, McpToolRequires::class, McpToolRequiresNoPrivilege::class, $inherit)['attributes'];
+            $entityParam = $requires !== []
+                ? $this->conditionalEntityParam($requires)
+                : $this->noPrivilegeEntityParam(self::nearestDeclared($class, McpToolRequiresNoPrivilege::class, null, $inherit)['attributes']);
 
-                if ($entityParam !== null) {
-                    $entityParams[$toolInfo['name']] = $entityParam;
-                }
+            if ($entityParam === null) {
+                continue;
             }
 
-            $conditionalEntityParam = $this->conditionalEntityParam($class);
-            if ($conditionalEntityParam !== null) {
-                $entityParams[$toolInfo['name']] = $conditionalEntityParam;
+            foreach (array_keys($this->toolsOf($definition, $class)) as $toolName) {
+                $entityParams[$toolName] = $entityParam;
             }
         }
 
@@ -444,15 +458,13 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
      * The entity parameter of a tool whose #[McpToolRequires] entity rules all carry `whenArgument`, or null
      * when it has none or one of them applies on every call.
      *
-     * @param class-string $class
+     * @param list<McpToolRequires> $instances
      */
-    private function conditionalEntityParam(string $class): ?string
+    private function conditionalEntityParam(array $instances): ?string
     {
         $entityParam = null;
 
-        foreach ((new \ReflectionClass($class))->getAttributes(McpToolRequires::class) as $attr) {
-            $instance = $attr->newInstance();
-
+        foreach ($instances as $instance) {
             if ($instance->entityParam === null) {
                 continue;
             }
@@ -462,6 +474,20 @@ class McpToolAnalysisCompilerPass implements CompilerPassInterface
             }
 
             $entityParam = $instance->entityParam;
+        }
+
+        return $entityParam;
+    }
+
+    /**
+     * @param list<McpToolRequiresNoPrivilege> $instances
+     */
+    private function noPrivilegeEntityParam(array $instances): ?string
+    {
+        $entityParam = null;
+
+        foreach ($instances as $instance) {
+            $entityParam = $instance->entityParam ?? $entityParam;
         }
 
         return $entityParam;

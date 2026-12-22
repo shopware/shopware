@@ -2557,6 +2557,69 @@ class EntityReaderTest extends TestCase
         static::assertSame(['E', 'F', 'G'], array_values($green->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
     }
 
+    public function testLoadInheritedManyToManyDoesNotFallBackToParentWhenOffsetExceedsOwnItems(): void
+    {
+        $parentId = Uuid::randomHex();
+        $ownId = Uuid::randomHex();
+        $inheritedId = Uuid::randomHex();
+
+        $context = Context::createDefaultContext();
+
+        $this->productRepository->create([
+            [
+                'id' => $parentId,
+                'productNumber' => Uuid::randomHex(),
+                'stock' => 1,
+                'price' => [['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 9, 'linked' => false]],
+                'name' => 'parent',
+                'tax' => ['taxRate' => 13, 'name' => 'green'],
+                'categories' => [
+                    ['name' => 'A'],
+                    ['name' => 'B'],
+                    ['name' => 'C'],
+                ],
+            ],
+            [
+                'id' => $ownId,
+                'productNumber' => Uuid::randomHex(),
+                'stock' => 1,
+                'parentId' => $parentId,
+                'categories' => [
+                    ['name' => 'X'],
+                    ['name' => 'Y'],
+                ],
+            ],
+            [
+                'id' => $inheritedId,
+                'productNumber' => Uuid::randomHex(),
+                'stock' => 1,
+                'parentId' => $parentId,
+            ],
+        ], $context);
+
+        $criteria = new Criteria([$ownId, $inheritedId]);
+        $criteria->getAssociation('categories')
+            ->addSorting(new FieldSorting('name'))
+            ->setLimit(2)
+            ->setOffset(2);
+
+        $context->setConsiderInheritance(true);
+        $products = $this->productRepository
+            ->search($criteria, $context)
+            ->getEntities();
+
+        $own = $products->get($ownId);
+        $inherited = $products->get($inheritedId);
+
+        static::assertInstanceOf(ProductEntity::class, $own);
+        static::assertInstanceOf(ProductEntity::class, $inherited);
+        static::assertNotNull($own->getCategories());
+        static::assertNotNull($inherited->getCategories());
+
+        static::assertSame([], array_values($own->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+        static::assertSame(['C'], array_values($inherited->getCategories()->map(static fn (CategoryEntity $e): ?string => $e->getName())));
+    }
+
     public function testLoadManyToManyPaginationCountsOnlyFilteredItems(): void
     {
         $id = Uuid::randomHex();

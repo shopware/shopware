@@ -1640,6 +1640,18 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
+### Extension Jest runs on the shared config fail on unasserted deprecations (experimental)
+
+An extension that uses the shared Jest config, `extension-tooling/jest.mjs`, also uses its deprecation baseline `.shopware-admin-deprecation-baseline.json` in the config's `rootDir`: a test fails on a deprecation it neither asserts nor finds in the baseline.
+Create or update the baseline with:
+
+```bash
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin                              # platform checkout
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin                  # Composer install
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
 ### Detail pages load the new entity when the id in the URL changes
 
 When a user switches from one entity to another without leaving the page, for example through the global search or browser back, these components now call `createdComponent()` again.

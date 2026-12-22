@@ -19,6 +19,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidFilterQueryExc
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidPriceFieldTypeException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidRangeFilterParamException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidSortQueryException;
+use Shopware\Core\Framework\DataAbstractionLayer\Exception\MappingEntityClassesException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\MissingSystemTranslationException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\MissingTranslationLanguageException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\PropertyNotFoundException;
@@ -1436,6 +1437,11 @@ class DataAbstractionLayerException extends HttpException
             self::TRANSLATION_DEFINITION_PARENT_CLASS_NOT_IMPLEMENTED,
             '`getParentDefinitionClass` not implemented',
         );
+    }
+
+    public static function mappingEntityHasNoClasses(string $entityName): MappingEntityClassesException
+    {
+        return MappingEntityClassesException::forEntity($entityName);
     }
 
     /**

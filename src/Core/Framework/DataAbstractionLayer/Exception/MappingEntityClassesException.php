@@ -2,22 +2,32 @@
 
 namespace Shopware\Core\Framework\DataAbstractionLayer\Exception;
 
+use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\ShopwareHttpException;
+use Symfony\Component\HttpFoundation\Response;
 
-/**
- * @codeCoverageIgnore
- */
 #[Package('framework')]
-class MappingEntityClassesException extends ShopwareHttpException
+class MappingEntityClassesException extends HttpException
 {
+    public const ERROR_CODE = 'FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES';
+
     public function __construct()
     {
-        parent::__construct('Mapping definition neither have entities nor collection.');
+        parent::__construct(
+            Response::HTTP_BAD_REQUEST,
+            self::ERROR_CODE,
+            'Mapping definition neither have entities nor collection.'
+        );
     }
 
-    public function getErrorCode(): string
+    public static function forEntity(string $entityName): self
     {
-        return 'FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES';
+        $exception = new self();
+        $exception->message = \sprintf(
+            'Entity "%s" is a mapping entity and has no entities of its own. Read it through the many-to-many association of the entity it links, or write to it with a sync operation.',
+            $entityName
+        );
+
+        return $exception;
     }
 }

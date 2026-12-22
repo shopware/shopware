@@ -43,6 +43,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Searching a mapping entity answers 400
+
+Searching or listing a mapping entity, such as `product_category`, through the API now answers HTTP 400 with the error code `FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES` instead of 500.
+The message names the entity and points to the association of the entity it links.
+The exception class `MappingEntityClassesException` is unchanged, so PHP callers keep catching it.
+
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.

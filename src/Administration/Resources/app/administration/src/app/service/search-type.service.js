@@ -8,7 +8,6 @@ import Criteria from 'src/core/data/criteria.data';
 /**
  *
  * @memberOf module:core/service/search-type
- * @constructor
  * @method createSearchTypeService
  * @returns {Object}
  */

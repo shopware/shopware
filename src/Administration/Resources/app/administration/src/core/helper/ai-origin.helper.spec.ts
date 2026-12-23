@@ -85,7 +85,11 @@ describe('src/core/helper/ai-origin.helper', () => {
             ['ai_origin_shopware-logo.png', 'image/png', null],
             ['ai_origin_shopware-logo.vp8x.webp', 'image/webp', null],
         ])('detects %s, a %s, as %s', async (fileName, type, aiOrigin) => {
-            const file = new File([readFileSync(join(__dirname, '_fixtures/ai-origin', fileName))], fileName, { type });
+            const file = new File(
+                [new Uint8Array(readFileSync(join(__dirname, '_fixtures/ai-origin', fileName)))],
+                fileName,
+                { type },
+            );
 
             expect(await detectAiOrigin(file)).toBe(aiOrigin);
         });
@@ -95,7 +99,7 @@ describe('src/core/helper/ai-origin.helper', () => {
     it('reads the C2PA manifest store without fetching a remote manifest or resolving an identity', async () => {
         const { Reader } = await import('@contentauth/c2pa-web');
         const fileName = 'ai_origin_c2pa_generated.jpg';
-        const file = new File([readFileSync(join(__dirname, '_fixtures/ai-origin', fileName))], fileName, {
+        const file = new File([new Uint8Array(readFileSync(join(__dirname, '_fixtures/ai-origin', fileName)))], fileName, {
             type: 'image/jpeg',
         });
 
@@ -126,9 +130,13 @@ describe('src/core/helper/ai-origin.helper', () => {
             const { createC2pa } = await import('@contentauth/c2pa-web');
             jest.mocked(createC2pa).mockRejectedValueOnce(new Error('WebAssembly is not supported'));
             const fileName = 'ai_origin_midjourney.png';
-            const file = new File([readFileSync(join(__dirname, '_fixtures/ai-origin', fileName))], fileName, {
-                type: 'image/png',
-            });
+            const file = new File(
+                [new Uint8Array(readFileSync(join(__dirname, '_fixtures/ai-origin', fileName)))],
+                fileName,
+                {
+                    type: 'image/png',
+                },
+            );
 
             expect(await detect(file)).toBe('ai_generated');
         });
@@ -164,9 +172,13 @@ describe('src/core/helper/ai-origin.helper', () => {
                         }),
                     );
                 const fileName = 'ai_origin_c2pa_generated.jpg';
-                const file = new File([readFileSync(join(__dirname, '_fixtures/ai-origin', fileName))], fileName, {
-                    type: 'image/jpeg',
-                });
+                const file = new File(
+                    [new Uint8Array(readFileSync(join(__dirname, '_fixtures/ai-origin', fileName)))],
+                    fileName,
+                    {
+                        type: 'image/jpeg',
+                    },
+                );
 
                 const waiting = detect(file);
                 await jest.advanceTimersByTimeAsync(10_000);

@@ -2492,9 +2492,6 @@
     }
   },
   "src/app/directive/index.ts": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    },
     "@typescript-eslint/no-restricted-types": {
       "count": 1
     }
@@ -2516,9 +2513,6 @@
     }
   },
   "src/app/filter/index.ts": {
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
-    },
     "@typescript-eslint/no-restricted-types": {
       "count": 1
     }
@@ -3038,9 +3032,6 @@
   "src/app/plugin/index.ts": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
-    },
-    "@typescript-eslint/ban-ts-comment": {
-      "count": 1
     }
   },
   "src/app/plugin/meta-info.plugin.js": {
@@ -4021,9 +4012,6 @@
   },
   "src/core/service/api/index.ts": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
-    "@typescript-eslint/ban-ts-comment": {
       "count": 1
     }
   },

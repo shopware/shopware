@@ -163,5 +163,9 @@ DeviceHelper.prototype = Object.assign(DeviceHelper.prototype, {
     },
 });
 
+/**
+ * TypeScript 7 no longer reads a function as a class, so this cast allows `new DeviceHelper()`. It stays a function at
+ * runtime, because extensions may call or patch it as one.
+ */
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
-export default DeviceHelper;
+export default /** @type {new () => typeof DeviceHelper.prototype} */ (DeviceHelper);

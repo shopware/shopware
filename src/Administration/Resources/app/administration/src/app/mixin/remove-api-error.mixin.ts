@@ -3,6 +3,7 @@
  */
 
 import { defineComponent } from 'vue';
+import type { ComponentPublicInstance } from 'vue';
 
 /* @private */
 export {};
@@ -20,7 +21,7 @@ export default Shopware.Mixin.register(
             }
         },
 
-        $apiErrorHandler($vm: typeof this) {
+        $apiErrorHandler($vm: ComponentPublicInstance) {
             let property = 'value';
             // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
             if ($vm.$options.model?.prop) {

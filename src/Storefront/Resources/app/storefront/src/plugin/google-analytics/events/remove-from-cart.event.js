@@ -44,26 +44,12 @@ export default class RemoveFromCart extends AnalyticsEvent
             return;
         }
 
-        const productId = hiddenLineItem.getAttribute('data-id');
-        const additionalProperties = LineItemHelper.getAdditionalProperties();
-        const categories = LineItemHelper.getCategoriesFromElement(hiddenLineItem);
-        const price = hiddenLineItem.getAttribute('data-price');
-        const quantity = hiddenLineItem.getAttribute('data-quantity');
-        const sku = hiddenLineItem.getAttribute('data-sku');
-        const value = (parseFloat(price) || 0) * (parseInt(quantity, 10) || 1);
+        const item = LineItemHelper.getLineItem(hiddenLineItem);
 
         this.pushEvent('remove_from_cart', {
-            'currency': additionalProperties.currency,
-            'value': value,
-            'items': [{
-                'item_id': sku ?? productId,
-                'item_name': hiddenLineItem.getAttribute('data-name'),
-                'quantity': quantity,
-                'price': price,
-                'item_brand': hiddenLineItem.getAttribute('data-brand'),
-                'item_variant': hiddenLineItem.getAttribute('data-variant'),
-                ...categories,
-            }],
+            'currency': LineItemHelper.getAdditionalProperties().currency,
+            'value': (parseFloat(item.price) || 0) * (parseInt(item.quantity, 10) || 1),
+            'items': [item],
         });
     }
 }

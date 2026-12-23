@@ -162,6 +162,13 @@ describe('plugin/google-analytics/events/change-cart-quantity.event', () => {
             expect(window.gtag).not.toHaveBeenCalled();
         });
 
+        test('ignores a stored value it cannot read', () => {
+            SessionStorage.setItem('swGaPendingQuantityChanges', '{');
+
+            expect(() => loadPage(cart({ quantity: 1 }))).not.toThrow();
+            expect(window.gtag).not.toHaveBeenCalled();
+        });
+
         test('reports nothing without consent', () => {
             loadPage(cart({ quantity: 1 })).disable();
             submit('[data-line-item-id="line-1"]');

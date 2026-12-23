@@ -103,6 +103,10 @@ export default class ChangeCartQuantityEvent extends EventAwareAnalyticsEvent
      * @private
      */
     _getPendingChanges() {
-        return JSON.parse(SessionStorage.getItem(PENDING_CHANGES_KEY)) ?? {};
+        try {
+            return JSON.parse(SessionStorage.getItem(PENDING_CHANGES_KEY)) ?? {};
+        } catch {
+            return {};
+        }
     }
 }

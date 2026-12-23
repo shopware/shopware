@@ -61,6 +61,7 @@ use Shopware\Core\Maintenance\SalesChannel\Service\SalesChannelCreator;
 use Shopware\Core\System\Country\SalesChannel\CountryRoute;
 use Shopware\Core\System\Country\SalesChannel\CountryStateRoute;
 use Shopware\Core\System\Currency\SalesChannel\CurrencyRoute;
+use Shopware\Core\System\CustomField\CustomFieldService;
 use Shopware\Core\System\Language\SalesChannel\LanguageRoute;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextRequestRestorer;
@@ -88,6 +89,7 @@ use Shopware\Storefront\Framework\Media\StorefrontMediaUploader;
 use Shopware\Storefront\Framework\Media\StorefrontMediaValidatorRegistry;
 use Shopware\Storefront\Framework\Media\Validator\StorefrontMediaDocumentValidator;
 use Shopware\Storefront\Framework\Media\Validator\StorefrontMediaImageValidator;
+use Shopware\Storefront\Framework\OrderAttribution\OrderAttributionSubscriber;
 use Shopware\Storefront\Framework\Routing\CachedDomainLoader;
 use Shopware\Storefront\Framework\Routing\CachedDomainLoaderInvalidator;
 use Shopware\Storefront\Framework\Routing\CanonicalLinkListener;
@@ -449,6 +451,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(AffiliateTrackingListener::class)
+        ->tag('kernel.event_subscriber');
+
+    $services->set(OrderAttributionSubscriber::class)
+        ->args([
+            service('request_stack'),
+            service(SystemConfigService::class),
+            service(CustomFieldService::class),
+        ])
         ->tag('kernel.event_subscriber');
 
     $services->set(NavigationPageLoader::class)

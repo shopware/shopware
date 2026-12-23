@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Cart\Error\Error;
 use Shopware\Core\Checkout\Cart\Error\ErrorCollection;
 use Shopware\Core\Checkout\Cart\Event\CartLoadedEvent;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
+use Shopware\Core\Checkout\Cart\Order\RecalculationService;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -45,9 +46,13 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
+use Shopware\Core\System\CustomField\CustomFieldService;
+use Shopware\Core\System\SalesChannel\Api\ResponseFields;
+use Shopware\Core\System\SalesChannel\Api\StructEncoder;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Integration\PaymentHandler\TestPaymentHandler;
 use Shopware\Core\Test\TestDefaults;
@@ -61,6 +66,7 @@ use Shopware\Storefront\Page\Checkout\Finish\CheckoutFinishPageLoadedHook;
 use Shopware\Storefront\Page\Checkout\Offcanvas\CheckoutInfoWidgetLoadedHook;
 use Shopware\Storefront\Page\Checkout\Offcanvas\CheckoutOffcanvasWidgetLoadedHook;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -186,6 +192,81 @@ class CheckoutControllerTest extends TestCase
 
         static::assertSame(self::TEST_AFFILIATE_CODE, $order->getAffiliateCode());
         static::assertNull($order->getCampaignCode());
+    }
+
+    public function testAttributionIsStoredWhenTheOrderIsPlacedAndKeptWhenItIsEdited(): void
+    {
+        $order = $this->placeAttributedOrder();
+
+        $expected = [
+            'sw_referral_source' => 'chatgpt',
+            'sw_utm_source' => 'chatgpt.com',
+            'sw_utm_campaign' => 'summer',
+            'sw_referrer' => 'chatgpt.com',
+        ];
+        static::assertEquals($expected, $order->getCustomFields());
+        static::assertNull($order->getAffiliateCode());
+        static::assertNull($order->getCampaignCode());
+
+        $storeApiOrder = static::getContainer()->get(StructEncoder::class)->encode($order, new ResponseFields(null));
+        static::assertSame([], $storeApiOrder['customFields']);
+
+        $orderRepository = static::getContainer()->get('order.repository');
+        $versionId = $orderRepository->createVersion($order->getId(), Context::createDefaultContext());
+        $versionContext = Context::createDefaultContext()->createWithVersionId($versionId);
+
+        $requestStack = static::getContainer()->get('request_stack');
+        $previousRequests = [];
+        while ($previousRequest = $requestStack->pop()) {
+            $previousRequests[] = $previousRequest;
+        }
+        $requestStack->push(new Request(
+            attributes: ['_route' => 'frontend.checkout.finish.order'],
+            cookies: ['order-attribution-enabled' => '1', 'order-attribution' => '{"utm_source":"google"}'],
+        ));
+
+        try {
+            static::getContainer()->get(RecalculationService::class)->recalculate($order->getId(), $versionContext);
+        } finally {
+            $requestStack->pop();
+            array_map($requestStack->push(...), array_reverse($previousRequests));
+        }
+        $orderRepository->merge($versionId, Context::createDefaultContext());
+
+        $order = $orderRepository->search(new Criteria([$order->getId()]), Context::createDefaultContext())->getEntities()->first();
+        static::assertInstanceOf(OrderEntity::class, $order);
+        static::assertEquals($expected, $order->getCustomFields());
+    }
+
+    #[DataProvider('unusableAttributionFieldProvider')]
+    public function testAttributionSkipsACustomFieldThatCannotStoreText(string $sql): void
+    {
+        $customFieldService = static::getContainer()->get(CustomFieldService::class);
+
+        static::getContainer()->get(Connection::class)->executeStatement($sql . ' WHERE `name` = "sw_utm_campaign"');
+        $customFieldService->reset();
+
+        try {
+            $order = $this->placeAttributedOrder();
+        } finally {
+            $customFieldService->reset();
+        }
+
+        static::assertEquals([
+            'sw_referral_source' => 'chatgpt',
+            'sw_utm_source' => 'chatgpt.com',
+            'sw_referrer' => 'chatgpt.com',
+        ], $order->getCustomFields());
+    }
+
+    public static function unusableAttributionFieldProvider(): \Generator
+    {
+        foreach (['int', 'float', 'bool', 'datetime', 'price', 'json', 'select'] as $type) {
+            yield $type => [\sprintf('UPDATE `custom_field` SET `type` = "%s"', $type)];
+        }
+
+        yield 'inactive' => ['UPDATE `custom_field` SET `active` = 0'];
+        yield 'deleted' => ['DELETE FROM `custom_field`'];
     }
 
     public function testOrderWithEmptyCartDoesNotResultIn400StatusCode(): void
@@ -996,6 +1077,35 @@ class CheckoutControllerTest extends TestCase
             TestDefaults::SALES_CHANNEL,
             $salesChannelData
         );
+    }
+
+    private function placeAttributedOrder(): OrderEntity
+    {
+        static::getContainer()->get(SystemConfigService::class)->set('core.cart.orderAttributionEnabled', true);
+
+        $browser = $this->getBrowserWithLoggedInCustomer();
+        $this->createProductOnDatabase(Uuid::randomHex(), 'test.123', $browser->getServerParameter('test-sales-channel-id'));
+
+        $browser->getCookieJar()->set(new Cookie('order-attribution-enabled', '1'));
+        $browser->getCookieJar()->set(new Cookie('order-attribution', json_encode([
+            'utm_source' => 'chatgpt.com',
+            'utm_campaign' => '<b>summer</b>',
+            'referrer' => 'chatgpt.com',
+        ], \JSON_THROW_ON_ERROR)));
+
+        $browser->request('POST', '/checkout/product/add-by-number', ['number' => 'test.123']);
+        $browser->request('POST', $_SERVER['APP_URL'] . '/checkout/order', ['tos' => 'on']);
+
+        $location = (string) $browser->getResponse()->headers->get('Location');
+        static::assertStringContainsString('/checkout/finish?orderId=', $location, (string) $browser->getResponse()->getContent());
+
+        $order = static::getContainer()->get('order.repository')
+            ->search(new Criteria([mb_substr($location, -self::UUID_LENGTH)]), Context::createDefaultContext())
+            ->getEntities()
+            ->first();
+        static::assertInstanceOf(OrderEntity::class, $order);
+
+        return $order;
     }
 
     private function createRequest(?SalesChannelContext $context = null): Request

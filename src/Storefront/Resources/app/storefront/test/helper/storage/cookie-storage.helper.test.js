@@ -15,6 +15,19 @@ describe('cookie-storage.helper.js', () => {
         expect(document.cookie).toBe('jest-test-cookie=reset; another-cookie=test value');
     });
 
+    test('creates a session cookie without expiration days', () => {
+        const setCookie = jest.spyOn(document, 'cookie', 'set');
+
+        CookieStorageHelper.setItem('session-cookie', 'value');
+        CookieStorageHelper.setItem('persistent-cookie', 'value', 1);
+
+        expect(setCookie.mock.calls[0][0]).not.toContain('expires');
+        expect(setCookie.mock.calls[1][0]).toContain('expires');
+        setCookie.mockRestore();
+        CookieStorageHelper.removeItem('session-cookie');
+        CookieStorageHelper.removeItem('persistent-cookie');
+    });
+
     test('it throws if you omit the name', () => {
         expect(() => { CookieStorageHelper.setItem() }).toThrow();
     });

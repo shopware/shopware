@@ -803,6 +803,8 @@
     "groupStatistical": "Statistics",
     "groupStatisticalDescription": "Cookies used for statistics and shop performance metrics.",
     "groupStatisticalGoogleAnalytics": "Google Analytics",
+    "groupStatisticalOrderAttribution": "Origin of orders",
+    "groupStatisticalOrderAttributionDescription": "Saves on your order through which campaign or website, for example a search engine or an AI assistant, you came to this shop.",
     "groupComfortFeatures": "Comfort features",
     "groupComfortFeaturesWishlist": "Wishlist",
     "groupComfortFeaturesYoutubeVideo": "YouTube video",

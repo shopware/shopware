@@ -18,22 +18,26 @@ export default class CookieStorageHelper {
      * @param {string} key
      * @param {string} value
      *
-     * @param {number} expirationDays
+     * @param {number} [expirationDays] - Without it, the cookie expires with the browser session
      */
     static setItem(key, value, expirationDays) {
         if (typeof key === 'undefined' || key === null) {
             throw new Error('You must specify a key to set a cookie');
         }
 
-        const date = new Date();
-        date.setTime(date.getTime() + (expirationDays * 24 * 60 * 60 * 1000));
+        let expires = '';
+        if (expirationDays !== undefined) {
+            const date = new Date();
+            date.setTime(date.getTime() + (expirationDays * 24 * 60 * 60 * 1000));
+            expires = `expires=${date.toUTCString()};`;
+        }
 
         let secure = '';
         if (location.protocol === 'https:') {
             secure = 'secure';
         }
 
-        document.cookie = `${key}=${value};expires=${date.toUTCString()};path=/;sameSite=lax;${secure}`;
+        document.cookie = `${key}=${value};${expires}path=/;sameSite=lax;${secure}`;
     }
 
     /**

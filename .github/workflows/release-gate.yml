@@ -52,6 +52,7 @@ jobs:
     if: github.repository == 'shopware/shopware' || github.event_name == 'workflow_dispatch'
   php:
     permissions:
+      actions: read # php.yml downloads the code style result cache of trunk
       contents: read
       id-token: write
       pull-requests: read

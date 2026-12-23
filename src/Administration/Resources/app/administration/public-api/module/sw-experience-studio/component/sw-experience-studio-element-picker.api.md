@@ -32,7 +32,7 @@ data
 computed
   assetFilter: any  [private]
   emptyStateSnippetKey: string  [private]
-  floatingUiOptions: { placement: 'right-start' }  [private]
+  floatingUiOptions: PickerFloatingUiOptions  [private]
   groupedElements: Array<{ key: string; headlineSnippetKey: string; elements: PickerItem[]; }>  [private]
   normalizedSearchTerm: string  [private]
   searchPlaceholderSnippetKey: string  [private]
@@ -49,6 +49,7 @@ methods
   onSelect(item: PickerItem): void  [private]
   onTabChange(tabName: string): void  [private]
   onTabKeydown(event: KeyboardEvent): void  [private]
+  panelSizeLimit(anchorWidth: number, anchorHeight: number): Record<string, string>  [private]
 
 blocks
   sw_experience_studio_element_picker  [private]

@@ -14,6 +14,16 @@ type PickerItem = {
     description?: string | null;
 };
 
+type AnchorPosition = { x: number; y: number };
+
+type PickerFloatingUiOptions = {
+    placement: 'right-start';
+    middleware: Array<{
+        name: string;
+        fn: (state: { rects: { reference: AnchorPosition } }) => AnchorPosition;
+    }>;
+};
+
 /**
  * @private
  * @sw-package discovery
@@ -53,6 +63,7 @@ export default Shopware.Component.wrapComponentConfig({
             required: false,
             default: () => [],
         },
+        /** The space the picker may cover: it opens in the top left corner and does not grow beyond it. */
         anchorElement: {
             type: Object as PropType<HTMLElement | null>,
             required: false,
@@ -119,9 +130,19 @@ export default Shopware.Component.wrapComponentConfig({
                 : 'sw-experience-studio.detail.elementPicker.noElements';
         },
 
-        floatingUiOptions(): { placement: 'right-start' } {
+        /**
+         * Meteor places its content on a side of the anchor, and moves it to another side when it does not fit.
+         * The picker opens inside its anchor, so the position is replaced after Meteor has computed its own.
+         */
+        floatingUiOptions(): PickerFloatingUiOptions {
             return {
                 placement: 'right-start',
+                middleware: [
+                    {
+                        name: 'swExperienceStudioInsideAnchor',
+                        fn: ({ rects }) => ({ x: rects.reference.x, y: rects.reference.y }),
+                    },
+                ],
             };
         },
 
@@ -193,6 +214,18 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     methods: {
+        /** Meteor reports no size before it has measured the anchor; the stylesheet limits the panel until then. */
+        panelSizeLimit(anchorWidth: number, anchorHeight: number): Record<string, string> {
+            if (!(anchorWidth > 0 && anchorHeight > 0)) {
+                return {};
+            }
+
+            return {
+                '--sw-experience-studio-element-picker-max-width': `${anchorWidth}px`,
+                '--sw-experience-studio-element-picker-max-height': `${anchorHeight}px`,
+            };
+        },
+
         illustrationSource(illustration?: string | null): string | null {
             if (!illustration || this.failedIllustrations.includes(illustration)) {
                 return null;

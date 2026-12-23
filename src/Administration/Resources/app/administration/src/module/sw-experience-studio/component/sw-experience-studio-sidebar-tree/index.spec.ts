@@ -58,19 +58,18 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ).toBe(true);
     });
 
-    it('emits the add-element trigger as the picker anchor', () => {
+    /** @characterization */
+    it('asks for an element at the top level of the layout', () => {
         const $emit = jest.fn();
-        const trigger = document.createElement('button');
         const vm = {
             $emit,
         };
 
-        methods.onAddRootElement.call(vm, { currentTarget: trigger } as unknown as MouseEvent);
+        methods.onAddRootElement.call(vm);
 
         expect($emit).toHaveBeenCalledWith('add-element', {
             parentElementId: null,
             slotName: null,
-            anchorElement: trigger,
         });
     });
 });

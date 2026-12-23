@@ -297,7 +297,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         methods.onAddElement.call(
             { $emit, contentElement: { id: 'parent' } },
             { name: 'content', addBlockedReason: 'Full' },
-            { currentTarget: document.createElement('button') } as unknown as MouseEvent,
         );
 
         expect($emit).not.toHaveBeenCalled();

@@ -56,8 +56,8 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
     it('allows any preset at the root but gates slot presets by their root component @spec:ES-PRESETS-006', () => {
         const allowed = new Set(['Sw:Content:Text']);
         const unrestrictedContext = { isOfferedOnRootSource: methods.isOfferedOnRootSource };
-        const rootPayload = { parentElementId: null, slotName: null, anchorElement: null };
-        const slotPayload = { parentElementId: 'parent-1', slotName: 'content', anchorElement: null };
+        const rootPayload = { parentElementId: null, slotName: null };
+        const slotPayload = { parentElementId: 'parent-1', slotName: 'content' };
 
         const containerPreset = {
             id: 'p',
@@ -79,8 +79,8 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
     });
 
     describe('root source applicability of the default bindings', () => {
-        const rootPayload = { parentElementId: null, slotName: null, anchorElement: null };
-        const slotPayload = { parentElementId: 'parent-1', slotName: 'content', anchorElement: null };
+        const rootPayload = { parentElementId: null, slotName: null };
+        const slotPayload = { parentElementId: 'parent-1', slotName: 'content' };
         const allowed = new Set(['Sw:Grid:Container']);
         const restrictedPreset = {
             id: 'Sw:ProductDetailPage',
@@ -160,7 +160,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
 
     it('appends allowed presets to the picker elements and filters disallowed ones in slots @spec:ES-PRESETS-006', () => {
         const vm = {
-            pendingAddElementPayload: { parentElementId: 'parent-1', slotName: 'content', anchorElement: null },
+            pendingAddElementPayload: { parentElementId: 'parent-1', slotName: 'content' },
             getStructurallyAvailableTypesForPayload: () => textTypes,
             layoutPresetStore: {
                 allPresets: [
@@ -219,7 +219,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
     it('inserts a preset at the root through a single insert-preset mutation @spec:ES-PRESETS-003', async () => {
         const executeStructuralDraftMutation = jest.fn();
         const vm = {
-            pendingAddElementPayload: { parentElementId: null, slotName: null, anchorElement: null },
+            pendingAddElementPayload: { parentElementId: null, slotName: null },
             layout: { layout: [] },
             selectedElementId: 'existing',
             executeStructuralDraftMutation,
@@ -239,7 +239,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-detail presets',
     it('passes the parent and slot when inserting a preset into a slot @spec:ES-PRESETS-004', async () => {
         const executeStructuralDraftMutation = jest.fn();
         const vm = {
-            pendingAddElementPayload: { parentElementId: 'parent-1', slotName: 'content', anchorElement: null },
+            pendingAddElementPayload: { parentElementId: 'parent-1', slotName: 'content' },
             layout: { layout: [] },
             selectedElementId: null,
             executeStructuralDraftMutation,

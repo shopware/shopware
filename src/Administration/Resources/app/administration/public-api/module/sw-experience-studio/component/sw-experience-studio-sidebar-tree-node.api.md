@@ -82,7 +82,7 @@ methods
   expandElement(): void  [private]
   isTextTruncated(event: PointerEvent): boolean  [private]
   movesWithoutEffect(dragData: { elementId: string }, dropData: Omit<MoveElementPayload, 'elementId'>): boolean  [private]
-  onAddElement(slot: SlotEntry, event: MouseEvent): void  [private]
+  onAddElement(slot: SlotEntry): void  [private]
   onDeleteElement(): void  [private]
   onDragEnterTarget(dragData: unknown, dropData: DropTargetData | null): void  [private]
   onDragLeaveTarget(): void  [private]

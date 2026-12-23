@@ -43,7 +43,7 @@ computed
 methods
   hasDividerBefore(index: number): boolean  [private]
   onAddElement(payload: AddElementPayload): void  [private]
-  onAddRootElement(event: MouseEvent): void  [private]
+  onAddRootElement(): void  [private]
   onDeleteElement(elementId: string): void  [private]
   onDuplicateElement(elementId: string): void  [private]
   onMoveElement(payload: MoveElementPayload): void  [private]

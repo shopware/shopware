@@ -12,7 +12,6 @@ import './sw-experience-studio-sidebar-tree.scss';
 interface AddElementPayload {
     parentElementId: string | null;
     slotName: string | null;
-    anchorElement: HTMLElement | null;
 }
 
 interface MoveElementPayload {
@@ -145,11 +144,10 @@ export default Shopware.Component.wrapComponentConfig({
             this.$emit('add-element', payload);
         },
 
-        onAddRootElement(event: MouseEvent): void {
+        onAddRootElement(): void {
             this.$emit('add-element', {
                 parentElementId: null,
                 slotName: null,
-                anchorElement: event.currentTarget as HTMLElement | null,
             });
         },
 

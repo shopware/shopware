@@ -484,7 +484,7 @@ export default Shopware.Component.wrapComponentConfig({
             return this.$t('sw-experience-studio.detail.sidebarTree.addElementToSlot', { slot: target });
         },
 
-        onAddElement(slot: SlotEntry, event: MouseEvent): void {
+        onAddElement(slot: SlotEntry): void {
             if (slot.addBlockedReason !== null) {
                 return;
             }
@@ -492,7 +492,6 @@ export default Shopware.Component.wrapComponentConfig({
             this.$emit('add-element', {
                 parentElementId: this.contentElement.id,
                 slotName: slot.name,
-                anchorElement: event.currentTarget as HTMLElement | null,
             });
         },
 

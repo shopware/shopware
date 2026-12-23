@@ -208,7 +208,7 @@ describe('module/sw-experience-studio/component/sw-experience-studio-element-pic
     });
 
     it('anchors the picker with mt-floating-ui and forwards close', async () => {
-        const anchorElement = document.createElement('button');
+        const anchorElement = document.createElement('div');
         const wrapper = mount(pickerComponent, {
             props: {
                 open: true,
@@ -224,7 +224,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-element-pic
                             isOpened: Boolean,
                             anchorElement: Object,
                             floatingUiOptions: Object,
-                            offset: Number,
                             detached: Boolean,
                         },
                         emits: ['close'],
@@ -247,10 +246,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-element-pic
             expect(floatingUi.props('isOpened')).toBe(true);
             expect(floatingUi.props('anchorElement')).toBe(anchorElement);
             expect(floatingUi.props('detached')).toBe(true);
-            expect(floatingUi.props('offset')).toBe(8);
-            expect(floatingUi.props('floatingUiOptions')).toEqual({
-                placement: 'right-start',
-            });
 
             await wrapper.get('.floating-close').trigger('click');
 
@@ -305,7 +300,6 @@ describe('module/sw-experience-studio/component/sw-experience-studio-element-pic
                             isOpened: Boolean,
                             anchorElement: Object,
                             floatingUiOptions: Object,
-                            offset: Number,
                             detached: Boolean,
                         },
                         template: '<div class="mt-floating-ui-stub"><slot /></div>',

@@ -127,7 +127,6 @@ type LayoutMutationResult =
 type AddElementPayload = {
     parentElementId: string | null;
     slotName: string | null;
-    anchorElement: HTMLElement | null;
 };
 
 type ElementPickerItem = {
@@ -2179,7 +2178,7 @@ export default Shopware.Component.wrapComponentConfig({
 
         onAddElement(payload: AddElementPayload): void {
             this.pendingAddElementPayload = payload;
-            this.pickerAnchorElement = payload.anchorElement;
+            this.pickerAnchorElement = (this.$refs.elementPickerArea as HTMLElement | undefined) ?? null;
             this.isElementPickerOpen = true;
         },
 

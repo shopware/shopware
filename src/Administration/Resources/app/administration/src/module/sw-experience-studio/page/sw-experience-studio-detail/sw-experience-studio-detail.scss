@@ -24,6 +24,17 @@
         }
     }
 
+    // The space next to the sidebar that the element picker opens in.
+    // The margin keeps the picker off the sidebar, the toolbar and the edges of the window.
+    &__element-picker-area {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        margin: var(--scale-size-8);
+        pointer-events: none;
+    }
+
     &__layout-actions {
         display: flex;
         flex: 0 0 auto;

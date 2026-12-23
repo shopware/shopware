@@ -197,7 +197,7 @@
                         :aria-label="addButtonLabel(label)"
                         @mousedown="preventDrag"
                         @touchstart="preventDrag"
-                        @click.stop="onAddElement(elementRowAddSlot, $event)"
+                        @click.stop="onAddElement(elementRowAddSlot)"
                     >
                         <mt-icon
                             name="regular-plus-xs"
@@ -214,7 +214,7 @@
                 :aria-label="addButtonLabel(label)"
                 @mousedown="preventDrag"
                 @touchstart="preventDrag"
-                @click.stop="onAddElement(elementRowAddSlot, $event)"
+                @click.stop="onAddElement(elementRowAddSlot)"
             >
                 <mt-icon
                     name="regular-plus-xs"
@@ -288,7 +288,7 @@
                                 type="button"
                                 :aria-disabled="slot.addBlockedReason !== null || undefined"
                                 :aria-label="addButtonLabel(slot.title)"
-                                @click.stop="onAddElement(slot, $event)"
+                                @click.stop="onAddElement(slot)"
                             >
                                 <mt-icon
                                     name="regular-plus-xs"

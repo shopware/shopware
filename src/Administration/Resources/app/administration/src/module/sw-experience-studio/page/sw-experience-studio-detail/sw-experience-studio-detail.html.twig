@@ -370,6 +370,13 @@
                         </template>
                         {% endblock %}
                     </component>
+
+                    <div
+                        v-if="showEditorLayout"
+                        ref="elementPickerArea"
+                        class="sw-experience-studio-detail__element-picker-area"
+                        :style="{ left: sidebarWidth + 'px' }"
+                    ></div>
                 </div>
             {% endblock %}
 

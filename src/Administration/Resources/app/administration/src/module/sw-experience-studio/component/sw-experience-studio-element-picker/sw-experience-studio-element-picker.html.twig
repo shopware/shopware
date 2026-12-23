@@ -1,14 +1,17 @@
 {% block sw_experience_studio_element_picker %}
 <mt-floating-ui
+    v-slot="{ referenceElementWidth, referenceElementHeight }"
     class="sw-experience-studio-element-picker"
     :is-opened="open"
     :anchor-element="anchorElement"
     :floating-ui-options="floatingUiOptions"
-    :offset="8"
     detached
     @close="$emit('close')"
 >
-    <div class="sw-experience-studio-element-picker__panel">
+    <div
+        class="sw-experience-studio-element-picker__panel"
+        :style="panelSizeLimit(referenceElementWidth, referenceElementHeight)"
+    >
         <div class="sw-experience-studio-element-picker__header">
             <span>{{ title }}</span>
 

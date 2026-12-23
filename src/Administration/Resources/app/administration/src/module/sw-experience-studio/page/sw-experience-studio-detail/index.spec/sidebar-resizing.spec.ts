@@ -52,7 +52,7 @@ describe('Experience Studio sidebar resizing', () => {
         jest.restoreAllMocks();
     });
 
-    async function mountDetail(): Promise<ReturnType<typeof shallowMount>> {
+    async function mountDetail(stubs: Record<string, Component> = {}): Promise<ReturnType<typeof shallowMount>> {
         wrapper = shallowMount(
             {
                 ...detailComponent,
@@ -88,6 +88,7 @@ describe('Experience Studio sidebar resizing', () => {
                         'sw-experience-studio-preview': true,
                         'sw-experience-studio-element-settings': true,
                         'sw-experience-studio-element-picker': true,
+                        ...stubs,
                     },
                 },
             },
@@ -196,6 +197,35 @@ describe('Experience Studio sidebar resizing', () => {
         expect(settingsSeparator.attributes('aria-valuenow')).toBe('340');
 
         dispatchPointer('pointerup');
+    });
+
+    /** @characterization */
+    it('opens the element picker in the space that starts where the resized sidebar ends', async () => {
+        const pickerStub = {
+            name: 'test-picker',
+            props: ['open', 'anchorElement'],
+            template: '<div class="test-picker"></div>',
+        };
+        const view = await mountDetail({
+            'sw-experience-studio-sidebar-tree': {
+                emits: ['add-element'],
+                template: `<button class="test-add" @click="$emit('add-element', { parentElementId: null, slotName: null })"></button>`,
+            },
+            'sw-experience-studio-element-picker': pickerStub,
+        });
+        const pickerArea = view.get('.sw-experience-studio-detail__element-picker-area').element as HTMLElement;
+
+        expect(pickerArea.style.left).toBe('320px');
+
+        await view.get(SIDEBAR_RESIZER).trigger('keydown', { key: 'ArrowRight' });
+        expect(pickerArea.style.left).toBe('340px');
+
+        await view.getComponent(canvasComponent as Component).setData({ activePanel: 'structure' });
+        await view.get('.test-add').trigger('click');
+
+        const picker = view.getComponent(pickerStub);
+        expect(picker.props('open')).toBe(true);
+        expect(picker.props('anchorElement')).toBe(pickerArea);
     });
 
     /** @characterization */

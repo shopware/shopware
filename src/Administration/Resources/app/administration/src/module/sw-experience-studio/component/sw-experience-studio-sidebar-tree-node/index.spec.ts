@@ -348,9 +348,9 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
         ).toBe(false);
     });
 
-    it('emits the add-element trigger as the picker anchor', () => {
+    /** @characterization */
+    it('asks for an element in the slot of its add button', () => {
         const $emit = jest.fn();
-        const trigger = document.createElement('button');
         const vm = {
             $emit,
             contentElement: {
@@ -358,14 +358,11 @@ describe('module/sw-experience-studio/component/sw-experience-studio-sidebar-tre
             },
         };
 
-        methods.onAddElement.call(vm, { name: 'content', addBlockedReason: null }, {
-            currentTarget: trigger,
-        } as unknown as MouseEvent);
+        methods.onAddElement.call(vm, { name: 'content', addBlockedReason: null });
 
         expect($emit).toHaveBeenCalledWith('add-element', {
             parentElementId: 'element-id',
             slotName: 'content',
-            anchorElement: trigger,
         });
     });
 });

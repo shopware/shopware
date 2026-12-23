@@ -64,6 +64,7 @@ blocks
         sw_experience_studio_detail_workspace_list  [inherited] [private]
 
 refs
+  elementPickerArea  -> div  block=sw_experience_studio_detail_workspace  [private]
   experienceStudioCanvas  -> component  block=sw_experience_studio_detail_workspace  [private]
   workspace  -> div  block=sw_experience_studio_detail_workspace  [private]
 

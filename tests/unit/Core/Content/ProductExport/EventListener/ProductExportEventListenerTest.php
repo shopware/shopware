@@ -26,7 +26,11 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[CoversClass(ProductExportEventListener::class)]
 class ProductExportEventListenerTest extends TestCase
 {
-    public function testAfterWriteResetsFlagsAndDeletesFileOnEdit(): void
+    /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('editedExportProvider')]
+    public function testAfterWriteResetsFlagsAndKeepsTheFileOnlyWhileTheSchedulerFeedUrlStaysTheSame(bool $generateByCronjob, int $interval, string $operation, array $payload, bool $deletesFile): void
     {
         $id = Uuid::randomHex();
         $context = Context::createDefaultContext();
@@ -35,6 +39,8 @@ class ProductExportEventListenerTest extends TestCase
         $entity->setId($id);
         $entity->setUniqueIdentifier($id);
         $entity->setFileName('UnitTest.csv');
+        $entity->setGenerateByCronjob($generateByCronjob);
+        $entity->setInterval($interval);
 
         $productExportRepository = $this->createMock(EntityRepository::class);
         $productExportRepository
@@ -65,18 +71,18 @@ class ProductExportEventListenerTest extends TestCase
 
         $fileHandler = $this->createMock(ProductExportFileHandlerInterface::class);
         $fileHandler
-            ->expects($this->once())
+            ->expects($deletesFile ? $this->once() : $this->never())
             ->method('getFilePath')
             ->with(static::isInstanceOf(ProductExportEntity::class))
             ->willReturn('/export/UnitTest.csv');
 
         $fs = $this->createMock(FilesystemOperator::class);
-        $fs->expects($this->once())->method('fileExists')->with('/export/UnitTest.csv')->willReturn(true);
-        $fs->expects($this->once())->method('delete')->with('/export/UnitTest.csv');
+        $fs->expects($deletesFile ? $this->once() : $this->never())->method('fileExists')->with('/export/UnitTest.csv')->willReturn(true);
+        $fs->expects($deletesFile ? $this->once() : $this->never())->method('delete')->with('/export/UnitTest.csv');
 
         $listener = new ProductExportEventListener($productExportRepository, $fileHandler, $fs);
 
-        $writeResult = new EntityWriteResult(['id' => $id], ['interval' => 300], 'product_export', EntityWriteResult::OPERATION_UPDATE);
+        $writeResult = new EntityWriteResult(['id' => $id], $payload, 'product_export', $operation);
         $event = new EntityWrittenEvent('product_export', [$writeResult], $context);
 
         $listener->afterWrite($event);
@@ -142,6 +148,18 @@ class ProductExportEventListenerTest extends TestCase
     public function testSubscribesToTheProductExportWrittenEvent(): void
     {
         static::assertSame(['product_export.written' => 'afterWrite'], ProductExportEventListener::getSubscribedEvents());
+    }
+
+    public static function editedExportProvider(): \Generator
+    {
+        $update = EntityWriteResult::OPERATION_UPDATE;
+
+        yield 'edited export without scheduler' => [false, 300, $update, ['interval' => 300], true];
+        yield 'edited scheduler export with the interval Live' => [true, 0, $update, ['interval' => 0], true];
+        yield 'edited scheduler export' => [true, 300, $update, ['interval' => 300], false];
+        yield 'renamed scheduler export' => [true, 300, $update, ['fileName' => 'UnitTest.csv'], true];
+        yield 'scheduler export with a new access key' => [true, 300, $update, ['accessKey' => 'new-access-key'], true];
+        yield 'new scheduler export' => [true, 300, EntityWriteResult::OPERATION_INSERT, ['fileName' => 'UnitTest.csv', 'interval' => 300], true];
     }
 
     public static function skipPayloadProvider(): \Generator

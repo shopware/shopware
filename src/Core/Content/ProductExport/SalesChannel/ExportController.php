@@ -79,14 +79,21 @@ class ExportController
 
         $filePath = $this->productExportFileHandler->getFilePath($productExport);
 
-        // if file not present or interval = live
-        if (!$this->fileSystem->fileExists($filePath) || $productExport->getInterval() === 0) {
+        if ($productExport->getInterval() === 0 || (!$productExport->isGenerateByCronjob() && !$this->fileSystem->fileExists($filePath))) {
             $this->productExportService->export($context, new ExportBehavior(allowEmpty: true), $productExport->getId());
         }
 
         if (!$this->fileSystem->fileExists($filePath)) {
+            if ($productExport->isGenerateByCronjob() && $productExport->getGeneratedAt() !== null) {
+                $this->productExportRepository->update([[
+                    'id' => $productExport->getId(),
+                    'generatedAt' => null,
+                    'nextGenerationAt' => null,
+                ]], Context::createCLIContext());
+            }
+
             $exportNotGeneratedException = new ExportNotGeneratedException();
-            $this->logException($context->getContext(), $exportNotGeneratedException);
+            $this->logException($context->getContext(), $exportNotGeneratedException, Level::Warning);
 
             throw $exportNotGeneratedException;
         }

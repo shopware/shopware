@@ -65,6 +65,7 @@ export default class RemoveFromCart extends AnalyticsEvent
                 'item_name': hiddenLineItem.getAttribute('data-name'),
                 'quantity': quantity,
                 'price': price,
+                'discount': hiddenLineItem.getAttribute('data-discount'),
                 'item_brand': hiddenLineItem.getAttribute('data-brand'),
                 'item_variant': hiddenLineItem.getAttribute('data-variant'),
                 ...categories,

@@ -64,6 +64,7 @@ describe('plugin/google-analytics/events/add-to-wishlist.event', () => {
                     data-name="Line Item Product"
                     data-quantity="1"
                     data-price="49.99"
+                    data-discount="10"
                     data-brand="Line Item Brand"
                     data-category-1="Category 1"
                     data-category-2="Category 2">
@@ -83,6 +84,7 @@ describe('plugin/google-analytics/events/add-to-wishlist.event', () => {
                 'item_name': 'Line Item Product',
                 'item_brand': 'Line Item Brand',
                 'price': 49.99,
+                'discount': 10,
                 'item_category': 'Category 1',
                 'item_category2': 'Category 2',
             }],

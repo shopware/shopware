@@ -255,6 +255,7 @@
         "admin:code-mods": "[DEPRECATED] Run admin code mods, use admin:upgrade-extensions instead",
         "admin:codemod:sfc-migration": "Convert Options API Administration components into native setup SFCs (-- <path> [--write] [--replace-originals])",
         "admin:create:test": "Create a admin test blueprint",
+        "admin:generate-commonjs-dependencies": "Generate the list of Administration dependencies that ship only CommonJS, which the vite-8 upgrade codemod reads.",
         "admin:generate-entity-schema-types": "Generate the Typescript definition for the entity schema",
         "admin:generate-public-api": "Generate the snapshot of the Administration public API in public-api/. Used to show public API changes in pull requests.",
         "admin:generate-shopware-modules": "Generate the shopware:* module registry and its ambient declarations.",
@@ -360,6 +361,7 @@
         "admin:code-mods": "@npm:admin run code-mods --",
         "admin:codemod:sfc-migration": "@npm:admin run codemod:sfc-migration --",
         "admin:create:test": "@npm:admin run create-test",
+        "admin:generate-commonjs-dependencies": "@npm:admin run generate-commonjs-dependencies",
         "admin:generate-entity-schema-types": [
             "@framework:schema:dump",
             "@npm:admin run convert-entity-schema"

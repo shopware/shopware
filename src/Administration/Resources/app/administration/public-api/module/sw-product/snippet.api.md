@@ -270,6 +270,7 @@ keys
   sw-product.list.columnTags
   sw-product.list.columnUpdatedAt
   sw-product.list.columnVisibilities
+  sw-product.list.contextMenuOpenInStorefront
   sw-product.list.contextMenuShowVariants
   sw-product.list.messageEmpty
   sw-product.list.messageSaveSuccess  {name}

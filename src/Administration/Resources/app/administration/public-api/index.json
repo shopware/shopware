@@ -37329,6 +37329,9 @@
         "sw-product.list.columnVisibilities": [
             "sw-product"
         ],
+        "sw-product.list.contextMenuOpenInStorefront": [
+            "sw-product"
+        ],
         "sw-product.list.contextMenuShowVariants": [
             "sw-product"
         ],

@@ -24,7 +24,7 @@
                 </mt-banner>
 
                 <mt-banner
-                    v-if="salesChannels.length === 0"
+                    v-if="!salesChannels.length"
                     class="sw-product-open-in-storefront-modal__no-sales-channels"
                     variant="info"
                 >
@@ -34,7 +34,7 @@
 
                 {% block sw_product_open_in_storefront_modal_description %}
                 <p
-                    v-if="salesChannels.length > 0"
+                    v-if="salesChannels.length"
                     class="sw-product-open-in-storefront-modal__description"
                 >
                     {{ $t('sw-product.openInStorefrontModal.description') }}
@@ -43,7 +43,7 @@
 
                 {% block sw_product_open_in_storefront_modal_sales_channel_select %}
                 <mt-select
-                    v-if="salesChannels.length > 0"
+                    v-if="salesChannels.length"
                     v-model="selectedSalesChannelId"
                     class="sw-product-open-in-storefront-modal__sales-channel-select"
                     :options="salesChannelOptions"
@@ -77,7 +77,7 @@
 
                     {% block sw_product_open_in_storefront_modal_domains %}
                     <h3
-                        v-if="result.domains.length > 0"
+                        v-if="result.domains.length"
                         class="sw-product-open-in-storefront-modal__domains-headline"
                     >
                         {{ $t('sw-product.openInStorefrontModal.labelDomains') }}
@@ -109,7 +109,7 @@
                         <mt-icon
                             v-if="domain.productUrl"
                             name="regular-external-link-s"
-                            size="14px"
+                            size="var(--scale-size-14)"
                             aria-hidden="true"
                         />
                     </component>
@@ -117,7 +117,7 @@
 
                     {% block sw_product_open_in_storefront_modal_invalid_domains %}
                     <mt-banner
-                        v-if="invalidDomainUrls.length > 0"
+                        v-if="invalidDomainUrls.length"
                         class="sw-product-open-in-storefront-modal__invalid-domains"
                         variant="attention"
                     >

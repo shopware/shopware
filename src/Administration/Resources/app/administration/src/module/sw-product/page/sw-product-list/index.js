@@ -71,7 +71,9 @@ export default {
     },
 
     metaInfo() {
-        return { title: this.$createTitle() };
+        return {
+            title: this.$createTitle(),
+        };
     },
 
     computed: {

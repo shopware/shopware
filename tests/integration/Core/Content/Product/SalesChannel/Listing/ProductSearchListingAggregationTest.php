@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchPattern;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchTerm;
 use Shopware\Core\Framework\Log\Package;
@@ -161,6 +162,32 @@ class ProductSearchListingAggregationTest extends TestCase
         );
     }
 
+    public function testKeywordSearchCombinedWithATermKeepsTheFacetsOfTheResult(): void
+    {
+        $optimized = $this->search(trunkKeywordFilter: false, term: 'zzzznotincatalog');
+        $scored = $this->search(trunkKeywordFilter: false, term: 'zzzznotincatalog', unmarked: true);
+
+        static::assertTrue($this->hasMarkedKeywordFilter($optimized));
+        static::assertSame(array_values($this->ids->getList(['ranked', 'mixed'])), array_values($optimized->getEntities()->getIds()));
+        $this->assertSameResultsAndFacets($scored, $optimized);
+    }
+
+    public function testKeywordSearchWithAScoreFieldQueryKeepsTheFacetsOfTheResult(): void
+    {
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE product SET stock = -5000 WHERE id = :id',
+            ['id' => Uuid::fromHexToBytes($this->ids->get('ranked'))],
+        );
+        $stockQuery = new ScoreQuery(new EqualsFilter('product.active', true), 1.0, 'product.stock');
+
+        $optimized = $this->search(trunkKeywordFilter: false, extraQueries: [$stockQuery]);
+        $scored = $this->search(trunkKeywordFilter: false, extraQueries: [clone $stockQuery], unmarked: true);
+
+        static::assertTrue($this->hasMarkedKeywordFilter($optimized));
+        static::assertSame(array_values($this->ids->getList(['mixed'])), array_values($optimized->getEntities()->getIds()));
+        $this->assertSameResultsAndFacets($scored, $optimized);
+    }
+
     public function testKeywordSearchEvaluatesTheScoreOnlyForTheIds(): void
     {
         $counter = new class {
@@ -196,9 +223,11 @@ class ProductSearchListingAggregationTest extends TestCase
     }
 
     /**
+     * @param list<ScoreQuery> $extraQueries
+     *
      * @return EntitySearchResult<ProductCollection>
      */
-    private function search(bool $trunkKeywordFilter, string $searchTerm = 'zorbex'): EntitySearchResult
+    private function search(bool $trunkKeywordFilter, string $searchTerm = 'zorbex', ?string $term = null, array $extraQueries = [], bool $unmarked = false): EntitySearchResult
     {
         $pattern = new SearchPattern(new SearchTerm($searchTerm));
         $pattern->addTerm(new SearchTerm('zorbex', 1.2));
@@ -217,6 +246,17 @@ class ProductSearchListingAggregationTest extends TestCase
         (new ProductSearchBuilder($interpreter, new NullLogger(), 100))
             ->build(new Request(['search' => $searchTerm]), $criteria, $context);
 
+        $criteria->setTerm($term);
+        if ($extraQueries !== []) {
+            $criteria->addQuery(...$extraQueries);
+        }
+
+        if ($unmarked) {
+            foreach ($criteria->getFilters() as $filter) {
+                $filter->removeExtension(ScoredMatchesMarker::EXTENSION_NAME);
+            }
+        }
+
         if ($trunkKeywordFilter) {
             $criteria->resetFilters();
             $criteria->addFilter(new AndFilter([
@@ -226,6 +266,18 @@ class ProductSearchListingAggregationTest extends TestCase
         }
 
         return static::getContainer()->get(ProductListingLoader::class)->load($criteria, $context);
+    }
+
+    /**
+     * @param EntitySearchResult<ProductCollection> $expected
+     * @param EntitySearchResult<ProductCollection> $actual
+     */
+    private function assertSameResultsAndFacets(EntitySearchResult $expected, EntitySearchResult $actual): void
+    {
+        static::assertSame(array_values($expected->getEntities()->getIds()), array_values($actual->getEntities()->getIds()));
+        static::assertSame($expected->getTotal(), $actual->getTotal());
+        static::assertSame($this->bucketKeys($expected, 'manufacturer'), $this->bucketKeys($actual, 'manufacturer'));
+        static::assertSame($this->bucketKeys($expected, 'properties'), $this->bucketKeys($actual, 'properties'));
     }
 
     private function insertKeyword(string $productKey, string $keyword, float $ranking): void

@@ -27,7 +27,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
@@ -478,75 +477,20 @@ class ProductListingLoaderTest extends TestCase
         static::assertSame([$ids->get('main-a')], $resultIds);
     }
 
-    public function testAggregatesWithoutScoreQueriesWhileTheMarkedKeywordFilterAndQueriesAreUsed(): void
-    {
-        $criteria = self::createKeywordSearchCriteria();
-        $criteria->addQuery(new ScoreQuery(new EqualsFilter('product.manufacturer.name', 'saphir'), 100));
-
-        $queries = $criteria->getQueries();
-
-        [$searchCriteria, $aggregationCriteria] = $this->loadWithoutProducts($criteria);
-
-        static::assertEquals($queries, $searchCriteria->getQueries());
-        static::assertSame([], $aggregationCriteria->getQueries());
-        static::assertEquals($searchCriteria->getFilters(), $aggregationCriteria->getFilters());
-    }
-
-    #[DataProvider('scoreQueriesKeptForAggregationsProvider')]
-    public function testAggregatesWithScoreQueries(Criteria $criteria): void
-    {
-        [, $aggregationCriteria] = $this->loadWithoutProducts($criteria);
-
-        static::assertNotSame([], $aggregationCriteria->getQueries());
-        static::assertEquals($criteria->getQueries(), $aggregationCriteria->getQueries());
-    }
-
-    public static function scoreQueriesKeptForAggregationsProvider(): \Generator
+    public function testFlagsOnlyTheAggregationForTheScoredMatchesCheck(): void
     {
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir']));
         $criteria->addQuery(new ScoreQuery(new EqualsFilter('product.searchKeywords.keyword', 'saphir'), 0.4, 'product.searchKeywords.ranking'));
-
-        yield 'the search builder did not mark the keyword filter' => [$criteria];
-
-        $criteria = self::createKeywordSearchCriteria();
-        $criteria->resetFilters();
-        $criteria->addFilter(new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir', 'ruby']));
-
-        yield 'an extension replaced the marked keyword filter' => [$criteria];
-
-        $criteria = self::createKeywordSearchCriteria();
         $queries = $criteria->getQueries();
-        $criteria->resetQueries();
-        $criteria->addQuery($queries[0]);
 
-        yield 'an extension removed one of the marked score queries' => [$criteria];
+        [$searchCriteria, $aggregationCriteria] = $this->loadWithoutProducts($criteria);
 
-        $criteria = self::createKeywordSearchCriteria();
-        $criteria->addQuery(new ScoreQuery(new EqualsFilter('product.manufacturer.name', 'saphir'), -10));
-
-        yield 'a non-positive score query can still drop a filtered product' => [$criteria];
-    }
-
-    private static function createKeywordSearchCriteria(): Criteria
-    {
-        $marker = new ScoredMatchesMarker(2);
-
-        $keywordFilter = new AndFilter([
-            new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir', 'saphir ring']),
-            new RangeFilter('product.searchKeywords.ranking', [RangeFilter::GTE => 1]),
-        ]);
-        $keywordFilter->addExtension(ScoredMatchesMarker::EXTENSION_NAME, $marker);
-
-        $criteria = new Criteria();
-        $criteria->addFilter($keywordFilter);
-        foreach (['saphir', 'saphir ring'] as $keyword) {
-            $query = new ScoreQuery(new EqualsFilter('product.searchKeywords.keyword', $keyword), 0.4, 'product.searchKeywords.ranking');
-            $query->addExtension(ScoredMatchesMarker::EXTENSION_NAME, $marker);
-            $criteria->addQuery($query);
-        }
-
-        return $criteria;
+        static::assertTrue($aggregationCriteria->hasState(ScoredMatchesMarker::AGGREGATION_STATE));
+        static::assertEquals($queries, $aggregationCriteria->getQueries());
+        static::assertFalse($searchCriteria->hasState(ScoredMatchesMarker::AGGREGATION_STATE));
+        static::assertEquals($queries, $searchCriteria->getQueries());
+        static::assertFalse($criteria->hasState(ScoredMatchesMarker::AGGREGATION_STATE));
     }
 
     /**

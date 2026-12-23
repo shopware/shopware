@@ -142,6 +142,7 @@ use Shopware\Core\Content\Product\SearchKeyword\ProductSearchBuilder;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchBuilderInterface;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchKeywordAnalyzer;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchTermInterpreter;
+use Shopware\Core\Content\Product\SearchKeyword\ScoredMatchesAggregationSubscriber;
 use Shopware\Core\Content\Product\Stock\AvailableStockMirrorSubscriber;
 use Shopware\Core\Content\Product\Stock\LoadProductStockSubscriber;
 use Shopware\Core\Content\Product\Stock\OrderStockSubscriber;
@@ -607,6 +608,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopware.search.term_max_length'),
             param('shopware.product.search_keyword.indexing'),
         ]);
+
+    $services->set(ScoredMatchesAggregationSubscriber::class)
+        ->tag('kernel.event_subscriber');
 
     $services->set(ProductLineItemCommandValidator::class)
         ->args([

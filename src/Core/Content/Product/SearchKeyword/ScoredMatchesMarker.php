@@ -15,6 +15,8 @@ final class ScoredMatchesMarker extends Struct
 {
     public const EXTENSION_NAME = 'scoredMatchesMarker';
 
+    public const AGGREGATION_STATE = 'scoredMatchesAggregation';
+
     public function __construct(public readonly int $queryCount)
     {
     }

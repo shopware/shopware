@@ -498,41 +498,11 @@ class ProductListingLoader
 
     private function aggregate(Criteria $criteria, SalesChannelContext $context): AggregationResultCollection
     {
-        if (!$this->filtersSelectScoredMatches($criteria)) {
-            return $this->productRepository->aggregate($criteria, $context);
-        }
-
-        $queries = $criteria->getQueries();
-        $criteria->resetQueries();
+        $criteria->addState(ScoredMatchesMarker::AGGREGATION_STATE);
         $aggregations = $this->productRepository->aggregate($criteria, $context);
-        $criteria->addQuery(...$queries);
+        $criteria->removeState(ScoredMatchesMarker::AGGREGATION_STATE);
 
         return $aggregations;
-    }
-
-    private function filtersSelectScoredMatches(Criteria $criteria): bool
-    {
-        $marker = null;
-        foreach ($criteria->getFilters() as $filter) {
-            $marker ??= $filter->getExtensionOfType(ScoredMatchesMarker::EXTENSION_NAME, ScoredMatchesMarker::class);
-        }
-
-        if ($marker === null) {
-            return false;
-        }
-
-        $markedQueries = 0;
-        foreach ($criteria->getQueries() as $query) {
-            if ($query->getScore() <= 0) {
-                return false;
-            }
-
-            if ($query->hasExtension(ScoredMatchesMarker::EXTENSION_NAME)) {
-                ++$markedQueries;
-            }
-        }
-
-        return $markedQueries === $marker->queryCount;
     }
 
     private function shouldSkipGrouping(Criteria $criteria): bool

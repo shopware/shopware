@@ -987,12 +987,10 @@ A write through the Admin API or the Sync API that contains it fails with `400` 
 
 ### Test sessions in the Admin API and the Store API
 
-`POST /api/_action/test-session/{salesChannelId}` issues a test session token for a sales channel with a checkout, and for a Storefront also a start URL for each of its domains.
+`POST /api/_action/test-session/{salesChannelId}` issues a test session token and, for a Storefront, a start URL per domain.
 It needs the `order:create:test` privilege.
-Headless frontends send the token in the `sw-test-session` header on Store API requests, so the orders they place are test orders.
-An invalid or expired token fails the request with `401` and the error code `CHECKOUT__TEST_SESSION_TOKEN_INVALID`; fetch a new token when it expires.
-The cart `hash` covers the test session, so an order posted with the hash of a cart loaded in the other mode fails with `409` and `CHECKOUT__CART_HASH_MISMATCH`.
-The Store API schema declares the `sw-test-session` header on every operation outside `/_info`.
+Headless frontends send the token in the `sw-test-session` header on every Store API request, so the orders they place are test orders.
+An invalid or expired token fails the request with `401` and `CHECKOUT__TEST_SESSION_TOKEN_INVALID`, so fetch a new one when it expires.
 
 ### Admin API and Store API schemas mark computed and runtime fields as `readOnly`
 

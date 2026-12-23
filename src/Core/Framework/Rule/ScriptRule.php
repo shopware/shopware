@@ -61,13 +61,6 @@ class ScriptRule extends Rule
         $lastModified = $this->lastModified ?? $scope->getCurrentTime();
         $name = $this->identifier ?? $this->getName();
 
-        $options = ['auto_reload' => true];
-        if (!$this->debug) {
-            $options['cache'] = new FilesystemCache($this->cacheDir . '/' . $name);
-        } else {
-            $options['debug'] = true;
-        }
-
         $script = new Script(
             $name,
             \sprintf('
@@ -78,10 +71,16 @@ class ScriptRule extends Rule
                 {%%- set var = _self.evaluate(%1$s) -%%}
                 {{- var -}}
             ', implode(', ', array_keys($context)), $this->script),
-            $lastModified,
-            null,
-            $options
+            $lastModified
         );
+
+        $twigOptions = ['auto_reload' => true];
+        if (!$this->debug) {
+            $twigOptions['cache'] = new FilesystemCache($this->cacheDir . '/' . $name);
+        } else {
+            $twigOptions['debug'] = true;
+        }
+        $script->setTwigOptions($twigOptions);
 
         $twig = new TwigEnvironment(
             new ScriptTwigLoader($script),

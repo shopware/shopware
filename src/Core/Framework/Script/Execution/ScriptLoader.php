@@ -16,8 +16,8 @@ use Twig\Cache\FilesystemCache;
 /**
  * @internal only for use by the app-system
  *
- * @phpstan-type ScriptInfo = array{app_id: ?string, scriptName: string, script: string, hook: string, appName: ?string, integrationId: ?string, lastModified: string, appVersion: string, active: bool}
- * @phpstan-type IncludesInfo = array{app_id: ?string, name: string, script: string, appName: ?string, integrationId: ?string, lastModified: string}
+ * @phpstan-type ScriptInfo = array{app_id: ?string, scriptName: string, script: string, hook: string, appName: ?string, appVersion: ?string, integrationId: ?string, lastModified: string, active: bool}
+ * @phpstan-type IncludesInfo = array{app_id: ?string, name: string, script: string, appName: ?string, appVersion: ?string, integrationId: ?string, lastModified: string}
  */
 #[Package('framework')]
 class ScriptLoader implements EventSubscriberInterface
@@ -48,15 +48,32 @@ class ScriptLoader implements EventSubscriberInterface
     {
         $cacheItem = $this->cache->getItem(self::CACHE_KEY);
         if ($cacheItem->isHit() && $cacheItem->get()) {
-            return CacheCompressor::uncompress($cacheItem)[$hook] ?? [];
+            /** @var list<Script> $hookScripts */
+            $hookScripts = CacheCompressor::uncompress($cacheItem)[$hook] ?? [];
+        } else {
+            $scripts = $this->load();
+
+            $cacheItem = CacheCompressor::compress($cacheItem, $scripts);
+            $this->cache->save($cacheItem);
+
+            $hookScripts = $scripts[$hook] ?? [];
         }
 
-        $scripts = $this->load();
+        foreach ($hookScripts as $script) {
+            $info = $script->getScriptAppInformation();
+            $cachePrefix = $info ? Hasher::hash($info->getAppName() . $info->getAppVersion()) : EnvironmentHelper::getVariable('INSTANCE_ID', '');
 
-        $cacheItem = CacheCompressor::compress($cacheItem, $scripts);
-        $this->cache->save($cacheItem);
+            $twigOptions = [];
+            if (!$this->debug) {
+                $twigOptions['cache'] = new FilesystemCache($this->cacheDir . '/' . $cachePrefix);
+            } else {
+                $twigOptions['debug'] = true;
+            }
 
-        return $scripts[$hook] ?? [];
+            $script->setTwigOptions($twigOptions);
+        }
+
+        return $hookScripts;
     }
 
     public function invalidateCache(): void
@@ -95,6 +112,7 @@ class ScriptLoader implements EventSubscriberInterface
                    `script`.`name` AS name,
                    `script`.`script` AS script,
                    `app`.`name` AS appName,
+                   `app`.`version` AS appVersion,
                    LOWER(HEX(`app`.`integration_id`)) AS integrationId,
                    IFNULL(`script`.`updated_at`, `script`.`created_at`) AS lastModified
             FROM `script`
@@ -116,8 +134,6 @@ class ScriptLoader implements EventSubscriberInterface
 
             $lastModified = new \DateTimeImmutable(max($dates));
 
-            $cachePrefix = $script['appName'] ? Hasher::hash($script['appName'] . $script['appVersion']) : EnvironmentHelper::getVariable('INSTANCE_ID', '');
-
             $includes = array_map(function (array $script) use ($appId) {
                 $script['app_id'] = $appId;
 
@@ -129,19 +145,11 @@ class ScriptLoader implements EventSubscriberInterface
                 );
             }, $includes);
 
-            $options = [];
-            if (!$this->debug) {
-                $options['cache'] = new FilesystemCache($this->cacheDir . '/' . $cachePrefix);
-            } else {
-                $options['debug'] = true;
-            }
-
             $executableScripts[$script['hook']][] = new Script(
                 $script['scriptName'],
                 $script['script'],
                 $lastModified,
                 $this->getAppInfo($script),
-                $options,
                 $includes,
                 (bool) $script['active']
             );
@@ -155,13 +163,14 @@ class ScriptLoader implements EventSubscriberInterface
      */
     private function getAppInfo(array $script): ?ScriptAppInformation
     {
-        if (!$script['app_id'] || !$script['appName'] || !$script['integrationId']) {
+        if (!$script['app_id'] || !$script['appName'] || !$script['appVersion'] || !$script['integrationId']) {
             return null;
         }
 
         return new ScriptAppInformation(
             $script['app_id'],
             $script['appName'],
+            $script['appVersion'],
             $script['integrationId']
         );
     }

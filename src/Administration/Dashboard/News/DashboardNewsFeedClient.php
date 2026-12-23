@@ -20,8 +20,6 @@ readonly class DashboardNewsFeedClient
     private const ERROR_TTL = 600;
     private const TIMEOUT = 2.0;
     private const MAX_BYTES = 262144;
-    // Plain http is only for loopback hosts, so a developer can serve a fixture feed locally
-    private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
     public function __construct(
         private HttpClientInterface $httpClient,
@@ -36,7 +34,7 @@ readonly class DashboardNewsFeedClient
      */
     public function getItems(): array
     {
-        if (!$this->isAllowedFeedUrl($this->feedUrl)) {
+        if ($this->feedUrl === '') {
             return [];
         }
 
@@ -85,17 +83,5 @@ readonly class DashboardNewsFeedClient
         }
 
         return $feed['items'];
-    }
-
-    private function isAllowedFeedUrl(string $url): bool
-    {
-        $parts = parse_url($url);
-        if ($parts === false || !isset($parts['scheme'], $parts['host'])) {
-            return false;
-        }
-
-        $scheme = strtolower($parts['scheme']);
-
-        return $scheme === 'https' || ($scheme === 'http' && \in_array(strtolower($parts['host']), self::LOOPBACK_HOSTS, true));
     }
 }

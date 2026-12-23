@@ -122,22 +122,31 @@ class DashboardNewsFeedClientTest extends TestCase
         static::assertSame(2, $this->requests);
     }
 
-    #[DataProvider('forbiddenUrlProvider')]
-    public function testForbiddenUrlSendsNoRequest(string $url): void
+    public function testEmptyUrlSendsNoRequest(): void
     {
-        $client = $this->createClient($this->respondWith($this->createFeedResponse([])), url: $url);
+        $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), url: '');
 
         static::assertSame([], $client->getItems());
         static::assertSame(0, $this->requests);
     }
 
-    #[DataProvider('loopbackUrlProvider')]
-    public function testPlainHttpIsAllowedForLoopbackHosts(string $url): void
+    public function testPlainHttpUrlIsRequested(): void
     {
-        $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), url: $url);
+        $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), url: 'http://staging.example.com/news.json');
 
         static::assertSame([['id' => 'a']], $client->getItems());
         static::assertSame(1, $this->requests);
+    }
+
+    public function testUnsupportedUrlReturnsNothingAndLogsAWarning(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('warning');
+
+        $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), logger: $logger, url: 'ftp://feed.example.com/news.json');
+
+        static::assertSame([], $client->getItems());
+        static::assertSame(0, $this->requests);
     }
 
     /**
@@ -154,30 +163,6 @@ class DashboardNewsFeedClientTest extends TestCase
         yield 'items missing' => [new MockResponse((string) json_encode(['version' => 1]))];
         yield 'items are an object' => [new MockResponse((string) json_encode(['version' => 1, 'items' => ['first' => ['id' => 'b']]]))];
         yield 'valid feed over the size limit' => [new MockResponse(str_pad('{"version":1,"items":[]}', 262145))];
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function forbiddenUrlProvider(): iterable
-    {
-        yield 'empty' => [''];
-        yield 'http' => ['http://feed.example.com/news.json'];
-        yield 'http with loopback in the path' => ['http://feed.example.com/localhost'];
-        yield 'http with loopback as prefix of the host' => ['http://localhost.example.com/news.json'];
-        yield 'ftp' => ['ftp://localhost/news.json'];
-        yield 'no scheme' => ['feed.example.com/news.json'];
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function loopbackUrlProvider(): iterable
-    {
-        yield 'localhost' => ['http://localhost:8099/news.json'];
-        yield 'ipv4' => ['http://127.0.0.1:8099/news.json'];
-        yield 'ipv6' => ['http://[::1]:8099/news.json'];
-        yield 'upper case' => ['HTTP://LOCALHOST:8099/news.json'];
     }
 
     /**

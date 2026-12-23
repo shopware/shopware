@@ -19,11 +19,6 @@ final class CheckoutTestMode
     final public const STATE = 'test-mode';
 
     /**
-     * Store API header that carries a test session token for headless frontends.
-     */
-    final public const HEADER = 'sw-test-session';
-
-    /**
      * Storefront session attribute that marks a test session.
      *
      * @internal

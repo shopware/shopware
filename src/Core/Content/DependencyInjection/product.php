@@ -78,6 +78,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\ProductDescriptionTeaserB
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductDescriptionTeaserIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductExceptionHandler;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\RatingAverageUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
@@ -452,6 +453,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(VariantCombinationLoader::class),
             service(ProductTypeRegistry::class),
+            service(ProductDocumentConfig::class),
         ])
         ->call('setContainer', [
             service('service_container'),
@@ -701,6 +703,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(StatesUpdater::class)->nullOnInvalid(),
             service(ClockInterface::class),
             service(EntityIndexerRegistry::class),
+            param('shopware.dal.indexing_batch_size'),
         ])
         ->tag('shopware.entity_indexer', ['priority' => 100]);
 
@@ -711,9 +714,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('product.repository'),
             service('messenger.default_bus'),
             service(ManyToManyIdFieldUpdater::class),
-            service('language.repository'),
+            service(ProductIndexingLanguageLoader::class),
             param('shopware.product_stream.indexing'),
             service('parameter_bag'),
+            param('shopware.dal.indexing_batch_size'),
         ])
         ->tag('shopware.entity_indexer');
 
@@ -734,11 +738,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(VariantListingUpdater::class)
         ->args([
             service(Connection::class),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     $services->set(ProductCategoryDenormalizer::class)
         ->args([
             service(Connection::class),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     // @deprecated tag:v6.9.0 - Remove with the legacy cheapest-price read fallback.
@@ -751,6 +757,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(CheapestPriceQuantitySelector::class),
             service('event_dispatcher'),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     $services->set(CheapestPriceQuantitySelector::class);
@@ -758,16 +765,25 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(RatingAverageUpdater::class)
         ->args([
             service(Connection::class),
+            param('shopware.dal.indexing_batch_size'),
         ]);
+
+    $services->set(ProductIndexingLanguageLoader::class)
+        ->args([
+            service('language.repository'),
+        ])
+        ->tag('kernel.event_subscriber')
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(SearchKeywordUpdater::class)
         ->args([
             service(Connection::class),
-            service('language.repository'),
+            service(ProductIndexingLanguageLoader::class),
             service('product.repository'),
             service(ProductSearchKeywordAnalyzer::class),
             service(ClockInterface::class),
             param('shopware.product.search_keyword.indexing'),
+            param('shopware.dal.indexing_batch_size'),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 

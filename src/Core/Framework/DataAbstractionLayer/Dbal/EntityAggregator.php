@@ -913,31 +913,35 @@ class EntityAggregator implements EntityAggregatorInterface
         array $rows,
         Context $context
     ): DateHistogramResult {
-        if ($rows === []) {
-            return new DateHistogramResult($aggregation->getName(), []);
+        $grouped = [];
+        foreach ($rows as $row) {
+            $value = $row[$aggregation->getName() . '.key'];
+            if (!\is_string($value)) {
+                continue;
+            }
+
+            $bucketKey = self::formatDate($aggregation->getInterval(), new \DateTime($value));
+
+            $grouped[$bucketKey] ??= ['date' => $value, 'count' => 0, 'buckets' => []];
+            $grouped[$bucketKey]['date'] = min($grouped[$bucketKey]['date'], $value);
+            $grouped[$bucketKey]['count'] += (int) $row[$aggregation->getName() . '.count'];
+
+            if ($aggregation->getAggregation()) {
+                $grouped[$bucketKey]['buckets'][] = $row;
+            }
         }
 
         $buckets = [];
-
-        $grouped = $this->groupBuckets($aggregation, $rows);
-
-        foreach ($grouped as $value => $group) {
-            $count = $group['count'];
+        foreach ($grouped as $bucketKey => $group) {
             $nested = null;
 
             if ($aggregation->getAggregation()) {
                 $nested = $this->hydrateResult($aggregation->getAggregation(), $definition, $group['buckets'], $context);
             }
 
-            $date = new \DateTime($value);
+            $key = $aggregation->getFormat() ? (new \DateTime($group['date']))->format($aggregation->getFormat()) : $bucketKey;
 
-            if ($aggregation->getFormat()) {
-                $value = $date->format($aggregation->getFormat());
-            } else {
-                $value = self::formatDate($aggregation->getInterval(), $date);
-            }
-
-            $buckets[] = new Bucket($value, $count, $nested);
+            $buckets[] = new Bucket($key, $group['count'], $nested);
         }
 
         return new DateHistogramResult($aggregation->getName(), $buckets);

@@ -138,9 +138,7 @@ class ExtensionThemeDetectionSubscriberTest extends TestCase
      */
     private function buildThemeRepositoryReturning(array $themeNames): EntityRepository
     {
-        $repository = StaticEntityRepository::of(ThemeCollection::class, [$this->buildAggregationResult($themeNames)]);
-
-        return $repository;
+        return StaticEntityRepository::of(ThemeCollection::class, [$this->buildAggregationResult($themeNames)]);
     }
 
     /**

@@ -36,6 +36,41 @@ function buildConfig(options: Record<string, unknown>, factoryFile = factoryPath
     ) as Config;
 }
 
+/**
+ * Builds a config like `buildConfig`, with `environment` added to the node process, and returns it with the
+ * extension baseline and its update command the factory hands to the Jest workers.
+ */
+function buildBaselineRun(
+    options: Record<string, unknown>,
+    environment: Record<string, string> = {},
+): { config: Config; workerBaseline: string | undefined; workerUpdateCommand: string | undefined } {
+    const probeScript = [
+        `const { shopwareAdminJest } = await import(${JSON.stringify(pathToFileURL(factoryPath).href)});`,
+        `const config = shopwareAdminJest(${JSON.stringify(options)});`,
+        'const workerBaseline = process.env.SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE;',
+        'const workerUpdateCommand = process.env.SHOPWARE_ADMIN_EXTENSION_DEPRECATION_UPDATE_COMMAND;',
+        'process.stdout.write(JSON.stringify({ config, workerBaseline, workerUpdateCommand }));',
+    ].join('\n');
+
+    return JSON.parse(
+        execFileSync(process.execPath, ['--input-type=module', '-e', probeScript], {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+            // Unset rather than empty: an empty `V6_8_0_0` switches the flag off, even under `FEATURE_ALL`.
+            env: {
+                ...process.env,
+                DEPRECATION_BASELINE: undefined,
+                DEPRECATION_BASELINE_SHARD_DIRECTORY: undefined,
+                V6_8_0_0: undefined,
+                FEATURE_ALL: undefined,
+                SHOPWARE_ADMIN_EXTENSION_NAME: undefined,
+                SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND: undefined,
+                ...environment,
+            },
+        }),
+    ) as { config: Config; workerBaseline: string | undefined; workerUpdateCommand: string | undefined };
+}
+
 /** Runs `buildConfig` and returns the error message it fails with. */
 function buildError(options: Record<string, unknown>, factoryFile = factoryPath): string {
     try {
@@ -248,6 +283,176 @@ describe('extension-tooling jest factory', () => {
 
         expect(message).toContain(`shopwareAdminJest does not accept the option "${option}".`);
         expect(message).toContain('Accepted options: rootDir, setupFiles,');
+    });
+
+    describe('extension deprecation baseline', () => {
+        const reporterPath = path.join(realAdministrationRoot, 'test', '_helper_', 'deprecationBaselineReporter.js');
+        let extensionRoot: string;
+        let baselinePath: string;
+
+        beforeEach(() => {
+            extensionRoot = createTempProject('sw-tooling-jest-deprecation-baseline-');
+            baselinePath = path.join(extensionRoot, '.shopware-admin-deprecation-baseline.json');
+        });
+
+        afterEach(() => {
+            cleanupTempProject(extensionRoot);
+        });
+
+        /** @characterization */
+        it('checks the baseline beside the config and hands it to the workers', () => {
+            writeFile(baselinePath, '{}');
+
+            const { config, workerBaseline, workerUpdateCommand } = buildBaselineRun(
+                { rootDir: extensionRoot },
+                { V6_8_0_0: '1' },
+            );
+
+            expect(workerBaseline).toBe(baselinePath);
+            expect(workerUpdateCommand).toBe('composer admin:test-extensions -- --only=<extension> --target=6.8');
+            expect(config.reporters).toEqual([
+                'default',
+                [
+                    reporterPath,
+                    {
+                        baselinePath,
+                        run: 'major',
+                        updateCommand: 'composer admin:test-extensions -- --only=<extension> --target=6.8',
+                    },
+                ],
+            ]);
+        });
+
+        /**
+         * The printed update command rewrites the markings of the run that found the stale usage.
+         * @characterization
+         */
+        it.each([
+            [
+                'the default run',
+                {},
+                'default',
+                'composer admin:test-extensions -- --only=<extension>',
+            ],
+            [
+                'a major run through FEATURE_ALL',
+                { FEATURE_ALL: '1' },
+                'major',
+                'composer admin:test-extensions -- --only=<extension> --target=6.8',
+            ],
+        ])('names the update command of %s', (_run, environment, run, updateCommand) => {
+            const { config } = buildBaselineRun({ rootDir: extensionRoot }, environment);
+
+            expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ run, updateCommand })]);
+        });
+
+        /**
+         * `test-extensions` names the extension it runs and the command of the install layout, since a Composer
+         * install has no `composer admin:test-extensions`. Jest run on its own keeps the placeholder.
+         * @characterization
+         */
+        it.each([
+            ['a platform checkout', 'composer admin:test-extensions'],
+            ['a Composer install', 'bin/console administration:test-extensions'],
+        ])('names the extension and the command of %s when test-extensions runs it', (_layout, testCommand) => {
+            const updateCommand = `${testCommand} -- --only=MyPlugin --target=6.8`;
+            const { config, workerUpdateCommand } = buildBaselineRun(
+                { rootDir: extensionRoot },
+                {
+                    SHOPWARE_ADMIN_EXTENSION_NAME: 'MyPlugin',
+                    SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND: testCommand,
+                    V6_8_0_0: '1',
+                },
+            );
+
+            expect(workerUpdateCommand).toBe(updateCommand);
+            expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ updateCommand })]);
+        });
+
+        /** @characterization */
+        it.each([
+            ['relative to the baseline', 'build/shards', () => path.join(extensionRoot, 'build/shards')],
+            ['as an absolute path', '/tmp/shards', () => '/tmp/shards'],
+        ])(
+            'lets a shard write its used entries to DEPRECATION_BASELINE_SHARD_DIRECTORY %s',
+            (_case, directory, expected) => {
+                const { config } = buildBaselineRun(
+                    { rootDir: extensionRoot },
+                    { DEPRECATION_BASELINE_SHARD_DIRECTORY: directory },
+                );
+
+                expect(config.reporters?.[1]).toEqual([
+                    reporterPath,
+                    expect.objectContaining({ shardUsedEntriesDirectory: expected() }),
+                ]);
+            },
+        );
+
+        /** @characterization */
+        it('adds its reporter after the reporters of the extension', () => {
+            writeFile(baselinePath, '{}');
+
+            const { config } = buildBaselineRun({ rootDir: extensionRoot, reporters: ['summary'] });
+
+            expect(config.reporters?.[0]).toBe('summary');
+            expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ run: 'default' })]);
+        });
+
+        /** @characterization */
+        it('checks an extension without a baseline file against the file its update run creates', () => {
+            const { config, workerBaseline } = buildBaselineRun({ rootDir: extensionRoot });
+
+            expect(workerBaseline).toBe(baselinePath);
+            expect(config.reporters?.[1]).toEqual([reporterPath, expect.objectContaining({ baselinePath })]);
+        });
+
+        /**
+         * A config that imports the bridge, whose default export builds the config of the bridge's folder, and passes
+         * its own `rootDir` checks against its own baseline.
+         * @characterization
+         */
+        it('hands the workers the baseline of the config built last in the process', () => {
+            const otherRoot = path.join(extensionRoot, 'other');
+            const probeScript = [
+                `const { shopwareAdminJest } = await import(${JSON.stringify(pathToFileURL(factoryPath).href)});`,
+                'shopwareAdminJest({ rootDir: process.argv[1] });',
+                'shopwareAdminJest({ rootDir: process.argv[2] });',
+                'process.stdout.write(process.env.SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE);',
+            ].join('\n');
+
+            const workerBaseline = execFileSync(
+                process.execPath,
+                [
+                    '--input-type=module',
+                    '-e',
+                    probeScript,
+                    extensionRoot,
+                    otherRoot,
+                ],
+                {
+                    encoding: 'utf8',
+                    stdio: ['ignore', 'pipe', 'pipe'],
+                },
+            );
+
+            expect(workerBaseline).toBe(path.join(otherRoot, '.shopware-admin-deprecation-baseline.json'));
+        });
+
+        /** @characterization */
+        it("keeps the Administration's own run on core's baseline", () => {
+            const { config, workerBaseline, workerUpdateCommand } = buildBaselineRun(
+                { rootDir: realAdministrationRoot },
+                {
+                    DEPRECATION_BASELINE: 'update',
+                    SHOPWARE_ADMIN_EXTENSION_DEPRECATION_BASELINE: baselinePath,
+                    SHOPWARE_ADMIN_EXTENSION_DEPRECATION_UPDATE_COMMAND: 'composer admin:test-extensions',
+                },
+            );
+
+            expect(workerBaseline).toBeUndefined();
+            expect(workerUpdateCommand).toBeUndefined();
+            expect(config.reporters).toBeUndefined();
+        });
     });
 
     describe('without the generated files', () => {

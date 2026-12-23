@@ -14,6 +14,7 @@ use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Content\Media\File\FileUrlValidatorInterface;
 use Shopware\Core\Content\Media\File\MediaFile;
 use Shopware\Core\Content\Media\File\TrustedUrlResolver;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Content\Media\Thumbnail\ExternalThumbnailCollection;
@@ -495,6 +496,26 @@ class MediaUploadServiceTest extends TestCase
         static::assertSame($mediaFolderId, $createdMedia['mediaFolderId']);
         static::assertSame('Shopware logo', $createdMedia['title']);
         static::assertSame('Blue Shopware logo', $createdMedia['alt']);
+    }
+
+    public function testUploadPersistsTheAiOriginOfTheParameters(): void
+    {
+        $fileSaver = $this->createMock(FileSaver::class);
+        $fileSaver
+            ->expects($this->once())
+            ->method('persistFileToMedia')
+            ->with(
+                static::callback(static fn (MediaFile $mediaFile): bool => $mediaFile->getAiOrigin() === MediaAiOrigin::Modified),
+                static::isString(),
+                static::isString(),
+                $this->context
+            );
+
+        $this->buildService(fileSaver: $fileSaver)->uploadFromLocalPath(
+            __DIR__ . '/../fixtures/shopware.jpg',
+            $this->context,
+            new MediaUploadParameters(aiOrigin: MediaAiOrigin::Modified),
+        );
     }
 
     public function testAddExternalThumbnailsToMedia(): void

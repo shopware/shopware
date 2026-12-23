@@ -27,6 +27,7 @@ function verdict(findings: Finding[]): string {
 export function findingDetails(finding: Finding): string[] {
     return [
         finding.explanation,
+        finding.accepted === undefined ? undefined : `Accepted: ${finding.accepted}`,
         finding.fix === undefined ? undefined : `Fix: ${finding.fix}`,
         finding.possibleRename === undefined ? undefined : `Possible rename: ${finding.possibleRename}.`,
         finding.alsoAffects === undefined ? undefined : `Also affects: ${finding.alsoAffects.join(', ')}.`,

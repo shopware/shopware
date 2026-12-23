@@ -26,12 +26,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\QueryStringParser;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -49,7 +47,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      * @internal
      *
      * @param EntityRepository<ProductCollection> $repository
-     * @param EntityRepository<LanguageCollection> $languageRepository
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
@@ -57,9 +55,10 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         private readonly EntityRepository $repository,
         private readonly MessageBusInterface $messageBus,
         private readonly ManyToManyIdFieldUpdater $manyToManyIdFieldUpdater,
-        private readonly EntityRepository $languageRepository,
+        private readonly ProductIndexingLanguageLoader $languageLoader,
         private readonly bool $indexingEnabled,
         ?ParameterBagInterface $parameterBag = null,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
         $maxResultWindow = self::SEARCH_PAGE_SIZE;
         if ($parameterBag?->has('elasticsearch.enabled') && $parameterBag->get('elasticsearch.enabled')) {
@@ -162,7 +161,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
 
         $ids = array_unique([...$toBeAdded, ...$toBeDeleted]);
 
-        foreach (array_chunk($ids, 250) as $chunkedIds) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunkedIds) {
             $this->manyToManyIdFieldUpdater->update(
                 ProductDefinition::ENTITY_NAME,
                 $chunkedIds,
@@ -334,7 +333,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         $ids = Uuid::fromHexToBytesList($productIds);
         sort($ids);
 
-        foreach (array_chunk($ids, 250) as $chunk) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunk) {
             $this->connection->executeStatement(
                 'SELECT id FROM product WHERE id IN (:ids) AND version_id = :version ORDER BY id FOR UPDATE',
                 [
@@ -354,7 +353,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      */
     private function insertMappings(array $productIds, string $binaryStreamId): void
     {
-        foreach (array_chunk($productIds, 250) as $chunk) {
+        foreach (array_chunk($productIds, $this->indexingBatchSize) as $chunk) {
             $this->connection->executeStatement(
                 'INSERT IGNORE INTO product_stream_mapping (product_id, product_version_id, product_stream_id)
                  SELECT product.id, product.version_id, :streamId
@@ -375,11 +374,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      */
     private function getLanguageContexts(Context $context): array
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(new NotEqualsFilter('salesChannels.id', null));
-        $languages = $this->languageRepository->search($criteria, Context::createDefaultContext())->getEntities();
-
-        return array_values($languages->map(
+        return array_values($this->languageLoader->load()->map(
             fn (LanguageEntity $language): Context => $this->createLanguageContext($context, $language)
         ));
     }

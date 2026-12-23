@@ -9,7 +9,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Storage\AbstractKeyValueStorage;
+use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
@@ -25,6 +27,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Test\TestCaseBase\BasicTestDataBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
@@ -39,6 +42,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Package('framework')]
 class ElasticsearchTermsAggregationMissingValueTest extends TestCase
 {
+    use BasicTestDataBehaviour;
     use ElasticsearchTestTestBehaviour;
     use KernelTestBehaviour;
     use QueueTestBehaviour;
@@ -125,6 +129,11 @@ class ElasticsearchTermsAggregationMissingValueTest extends TestCase
             self::COMPARE_ALL,
         ];
 
+        yield 'root keyword field inside a filter aggregation with the same name' => [
+            new FilterAggregation('agg', new TermsAggregation('agg', 'manufacturerId'), [new RangeFilter('stock', [RangeFilter::GTE => 3])]),
+            self::COMPARE_ALL,
+        ];
+
         yield 'root keyword field inside a filter aggregation on a nested field' => [
             new FilterAggregation('filter', new TermsAggregation('agg', 'manufacturerId'), [new RangeFilter('stock', [RangeFilter::GTE => 2]), new EqualsFilter('properties.name', 'l')]),
             self::COMPARE_ALL,
@@ -158,6 +167,29 @@ class ElasticsearchTermsAggregationMissingValueTest extends TestCase
         static::assertSame(self::compare($dal, self::COMPARE_ALL), self::compare($es, self::COMPARE_ALL));
     }
 
+    public function testTranslatedFieldCountsProductsWithoutAValueInTheWholeLanguageChain(): void
+    {
+        $ids = $this->getIndexedIds();
+        $definition = static::getContainer()->get(ProductDefinition::class);
+        $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [$this->getDeDeLanguageId(), Defaults::LANGUAGE_SYSTEM]);
+
+        $aggregation = new TermsAggregation('agg', 'metaTitle');
+
+        $criteria = new Criteria($ids->prefixed('p'));
+        $criteria->addAggregation($aggregation);
+        $dal = static::getContainer()->get(EntityAggregatorInterface::class)->aggregate($definition, $criteria, $context)->get('agg');
+
+        $criteria = new Criteria($ids->prefixed('p'));
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->addAggregation($aggregation);
+        $es = $this->createEntityAggregator()->aggregate($definition, $criteria, $context)->get('agg');
+
+        static::assertInstanceOf(TermsResult::class, $dal);
+        static::assertInstanceOf(TermsResult::class, $es);
+        static::assertSame(5, $dal->get('')?->getCount());
+        static::assertSame(self::compare($dal, self::COMPARE_EMPTY_KEY), self::compare($es, self::COMPARE_EMPTY_KEY));
+    }
+
     protected function getDiContainer(): ContainerInterface
     {
         return static::getContainer();
@@ -176,9 +208,9 @@ class ElasticsearchTermsAggregationMissingValueTest extends TestCase
         static::getContainer()->get(AbstractKeyValueStorage::class)->set(ElasticsearchOptimizeSwitch::FLAG, true);
 
         $products = [
-            (new ProductBuilder($ids, 'p1', 1))->manufacturer('m1')->property('red', 'color')->property('xl', 'size')->releaseDate('2024-01-01')->price(10)->visibility()->build(),
-            (new ProductBuilder($ids, 'p2', 2))->manufacturer('m2')->property('green', 'color')->property('l', 'size')->releaseDate('2024-01-01')->price(10)->visibility()->build(),
-            (new ProductBuilder($ids, 'p3', 3))->manufacturer('m2')->property('red', 'color')->releaseDate('2024-02-01')->price(10)->visibility()->build(),
+            (new ProductBuilder($ids, 'p1', 1))->manufacturer('m1')->property('red', 'color')->property('xl', 'size')->releaseDate('2024-01-01')->translation(Defaults::LANGUAGE_SYSTEM, 'metaTitle', 'english')->price(10)->visibility()->build(),
+            (new ProductBuilder($ids, 'p2', 2))->manufacturer('m2')->property('green', 'color')->property('l', 'size')->releaseDate('2024-01-01')->translation($this->getDeDeLanguageId(), 'metaTitle', 'deutsch')->price(10)->visibility()->build(),
+            (new ProductBuilder($ids, 'p3', 3))->manufacturer('m2')->property('red', 'color')->releaseDate('2024-02-01')->translation(Defaults::LANGUAGE_SYSTEM, 'metaTitle', 'both')->translation($this->getDeDeLanguageId(), 'metaTitle', 'beide')->price(10)->visibility()->build(),
             (new ProductBuilder($ids, 'p4', 4))->manufacturer('m2')->property('green', 'color')->price(10)->visibility()->build(),
             (new ProductBuilder($ids, 'p5', 6))->manufacturer('m3')->property('red', 'color')->property('l', 'size')->price(10)->visibility()->build(),
             (new ProductBuilder($ids, 'p6', 5))->price(10)->visibility()->build(),

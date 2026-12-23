@@ -74,8 +74,6 @@ class CriteriaParserTest extends TestCase
             new ArrayKeyValueStorage([]),
         ))->parseAggregation($aggs, $definition, Context::createDefaultContext());
 
-        static::assertInstanceOf(\OpenSearchDSL\Aggregation\Bucketing\FilterAggregation::class, $esAgg);
-        $esAgg = $esAgg->getAggregation('foo');
         static::assertInstanceOf(CompositeAggregation::class, $esAgg);
         static::assertSame([
             'composite' => [
@@ -109,7 +107,12 @@ class CriteriaParserTest extends TestCase
         ], $esAgg->toArray());
     }
 
-    public function testParseAggregationWithTranslatedField(): void
+    /**
+     * @param non-empty-list<string> $languageIdChain
+     * @param list<array<string, mixed>> $expectedMustNot
+     */
+    #[DataProvider('translatedFieldProvider')]
+    public function testParseAggregationWithTranslatedField(array $languageIdChain, string $expectedField, array $expectedMustNot): void
     {
         $aggs = new TermsAggregation('byName', 'name');
 
@@ -121,21 +124,48 @@ class CriteriaParserTest extends TestCase
             new ArrayKeyValueStorage([]),
         );
 
-        $esAgg = $parser->parseAggregation($aggs, $definition, Context::createDefaultContext());
+        $context = new Context(new SystemSource(), [], Defaults::CURRENCY, $languageIdChain);
+
+        $esAgg = $parser->parseAggregation($aggs, $definition, $context);
 
         static::assertInstanceOf(\OpenSearchDSL\Aggregation\Bucketing\FilterAggregation::class, $esAgg);
         static::assertEquals([
-            'missing' => ['field' => 'name.' . Defaults::LANGUAGE_SYSTEM],
+            'filter' => ['bool' => ['must_not' => $expectedMustNot]],
         ], $esAgg->getAggregation('byName.missing')?->toArray());
 
         $esAgg = $esAgg->getAggregation('byName');
         static::assertInstanceOf(\OpenSearchDSL\Aggregation\Bucketing\TermsAggregation::class, $esAgg);
         static::assertSame([
             'terms' => [
-                'field' => 'name.' . Defaults::LANGUAGE_SYSTEM,
+                'field' => $expectedField,
                 'size' => 10000,
             ],
         ], $esAgg->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{non-empty-list<string>, string, list<array<string, mixed>>}>
+     */
+    public static function translatedFieldProvider(): iterable
+    {
+        yield 'system language' => [
+            [Defaults::LANGUAGE_SYSTEM],
+            'name.' . Defaults::LANGUAGE_SYSTEM,
+            [
+                ['exists' => ['field' => 'name.' . Defaults::LANGUAGE_SYSTEM]],
+                ['exists' => ['field' => 'name.' . Defaults::LANGUAGE_SYSTEM]],
+            ],
+        ];
+
+        yield 'language chain' => [
+            [self::SECOND_LANGUAGE, Defaults::LANGUAGE_SYSTEM],
+            'name.' . self::SECOND_LANGUAGE,
+            [
+                ['exists' => ['field' => 'name.' . self::SECOND_LANGUAGE]],
+                ['exists' => ['field' => 'name.' . self::SECOND_LANGUAGE]],
+                ['exists' => ['field' => 'name.' . Defaults::LANGUAGE_SYSTEM]],
+            ],
+        ];
     }
 
     public function testParseCountAggregationCountsDistinctValues(): void
@@ -258,6 +288,45 @@ class CriteriaParserTest extends TestCase
                     'agg.missing' => [
                         'missing' => ['field' => 'manufacturerId'],
                     ],
+                ],
+            ],
+        ];
+
+        yield 'sorted by its own field' => [
+            new TermsAggregation('agg', 'manufacturerId', null, new FieldSorting('manufacturerId', FieldSorting::DESCENDING)),
+            [
+                'composite' => [
+                    'sources' => [
+                        ['agg.sorting' => ['terms' => ['field' => 'manufacturerId', 'order' => 'DESC', 'missing_bucket' => true]]],
+                        ['agg.key' => ['terms' => ['field' => 'manufacturerId', 'missing_bucket' => true]]],
+                    ],
+                    'size' => 10000,
+                ],
+            ],
+        ];
+
+        yield 'no missing bucket when sorted by another field' => [
+            new TermsAggregation('agg', 'manufacturerId', null, new FieldSorting('stock', FieldSorting::ASCENDING)),
+            [
+                'composite' => [
+                    'sources' => [
+                        ['agg.sorting' => ['terms' => ['field' => 'stock', 'order' => 'ASC']]],
+                        ['agg.key' => ['terms' => ['field' => 'manufacturerId']]],
+                    ],
+                    'size' => 10000,
+                ],
+            ],
+        ];
+
+        yield 'no missing bucket when sorted by count' => [
+            new TermsAggregation('agg', 'manufacturerId', null, new FieldSorting('_count', FieldSorting::DESCENDING)),
+            [
+                'composite' => [
+                    'sources' => [
+                        ['agg.sorting' => ['terms' => ['field' => '_count', 'order' => 'DESC']]],
+                        ['agg.key' => ['terms' => ['field' => 'manufacturerId']]],
+                    ],
+                    'size' => 10000,
                 ],
             ],
         ];

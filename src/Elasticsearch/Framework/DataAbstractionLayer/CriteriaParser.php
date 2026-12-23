@@ -171,9 +171,8 @@ class CriteriaParser
         $esAggregation = $this->createAggregation($aggregation, $fieldName, $definition, $context);
 
         if ($aggregation instanceof TermsAggregation
-            && !$path
-            && $this->getNestedPath($definition, $aggregation->getField()) === null
-            && !$this->getField($definition, $fieldName) instanceof ManyToManyIdField
+            && $aggregation->getSorting() === null
+            && $this->supportsMissingValueBucket($aggregation, $fieldName, $definition)
         ) {
             return $this->addMissingValueBucket($aggregation, $esAggregation, $definition, $context);
         }
@@ -338,9 +337,15 @@ class CriteriaParser
 
         $sorting = new Bucketing\TermsAggregation($aggregation->getName() . '.sorting', $accessor);
         $sorting->addParameter('order', $aggregation->getSorting()->getDirection());
-        $composite->addSource($sorting);
 
         $terms = new Bucketing\TermsAggregation($aggregation->getName() . '.key', $fieldName);
+
+        if ($accessor === $fieldName && $this->supportsMissingValueBucket($aggregation, $fieldName, $definition)) {
+            $sorting->addParameter('missing_bucket', true);
+            $terms->addParameter('missing_bucket', true);
+        }
+
+        $composite->addSource($sorting);
         $composite->addSource($terms);
 
         if ($nested = $aggregation->getAggregation()) {
@@ -515,14 +520,24 @@ class CriteriaParser
         return $accessors;
     }
 
+    private function supportsMissingValueBucket(TermsAggregation $aggregation, string $accessor, EntityDefinition $definition): bool
+    {
+        $fields = $aggregation->getFields();
+
+        return $this->getNestedPath($definition, $fields[0]) === null
+            && $this->getNestedPath($definition, $aggregation->getField()) === null
+            && !$this->getField($definition, $accessor) instanceof ManyToManyIdField;
+    }
+
     private function addMissingValueBucket(TermsAggregation $aggregation, AbstractAggregation $esAggregation, EntityDefinition $definition, Context $context): AbstractAggregation
     {
+        $name = $aggregation->getName() . '.missing';
         $fieldName = $this->buildAccessor($definition, $aggregation->getField(), $context);
-        if ($this->getField($definition, $fieldName) instanceof TranslatedField) {
-            $fieldName = $this->getTranslatedFieldName($fieldName, $context->getLanguageId());
-        }
 
-        $missing = new Bucketing\MissingAggregation($aggregation->getName() . '.missing', $fieldName);
+        $missing = $this->getField($definition, $fieldName) instanceof TranslatedField
+            ? new Bucketing\FilterAggregation($name, $this->parseFilter(new EqualsFilter($aggregation->getField(), null), $definition, $definition->getEntityName(), $context))
+            : new Bucketing\MissingAggregation($name, $fieldName);
+
         if ($nested = $aggregation->getAggregation()) {
             $missing->addAggregation($this->parseNestedAggregation($nested, $definition, $context));
         }

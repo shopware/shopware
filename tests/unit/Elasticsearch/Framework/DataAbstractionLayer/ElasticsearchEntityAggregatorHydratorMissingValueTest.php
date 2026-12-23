@@ -95,31 +95,30 @@ class ElasticsearchEntityAggregatorHydratorMissingValueTest extends TestCase
             ]),
         ];
 
-        $composite = ['buckets' => [
-            ['key' => ['agg.sorting' => 'a', 'agg.key' => 'a'], 'doc_count' => 3],
-            ['key' => ['agg.sorting' => 'b', 'agg.key' => 'b'], 'doc_count' => 1],
-        ]];
+        $null = ['key' => ['agg.sorting' => null, 'agg.key' => null], 'doc_count' => 2];
+        $a = ['key' => ['agg.sorting' => 'a', 'agg.key' => 'a'], 'doc_count' => 3];
+        $b = ['key' => ['agg.sorting' => 'b', 'agg.key' => 'b'], 'doc_count' => 1];
 
-        yield 'first when sorted ascending' => [
+        yield 'null key first when sorted ascending' => [
             new TermsAggregation('agg', 'field', null, new FieldSorting('field', FieldSorting::ASCENDING)),
-            ['doc_count' => 6, 'agg' => $composite, 'agg.missing' => ['doc_count' => 2]],
+            ['buckets' => [$null, $a, $b]],
             new TermsResult('agg', [new Bucket('', 2, null), new Bucket('a', 3, null), new Bucket('b', 1, null)]),
         ];
 
-        yield 'last when sorted descending' => [
+        yield 'null key last when sorted descending' => [
             new TermsAggregation('agg', 'field', null, new FieldSorting('field', FieldSorting::DESCENDING)),
-            ['doc_count' => 6, 'agg' => $composite, 'agg.missing' => ['doc_count' => 2]],
+            ['buckets' => [$a, $b, $null]],
             new TermsResult('agg', [new Bucket('a', 3, null), new Bucket('b', 1, null), new Bucket('', 2, null)]),
-        ];
-
-        yield 'dropped when sorted descending and the limit is reached' => [
-            new TermsAggregation('agg', 'field', 2, new FieldSorting('field', FieldSorting::DESCENDING)),
-            ['doc_count' => 6, 'agg' => $composite, 'agg.missing' => ['doc_count' => 2]],
-            new TermsResult('agg', [new Bucket('a', 3, null), new Bucket('b', 1, null)]),
         ];
 
         yield 'inside a filter aggregation' => [
             new FilterAggregation('filter', new TermsAggregation('agg', 'field'), [new EqualsFilter('stock', 1)]),
+            ['doc_count' => 6, 'agg' => ['doc_count' => 6, 'agg' => $terms, 'agg.missing' => ['doc_count' => 2]]],
+            new TermsResult('agg', [new Bucket('a', 3, null), new Bucket('', 2, null), new Bucket('b', 1, null)]),
+        ];
+
+        yield 'inside a filter aggregation with the same name' => [
+            new FilterAggregation('agg', new TermsAggregation('agg', 'field'), [new EqualsFilter('stock', 1)]),
             ['doc_count' => 6, 'agg' => ['doc_count' => 6, 'agg' => $terms, 'agg.missing' => ['doc_count' => 2]]],
             new TermsResult('agg', [new Bucket('a', 3, null), new Bucket('', 2, null), new Bucket('b', 1, null)]),
         ];

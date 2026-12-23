@@ -34,7 +34,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\StatsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\SumResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Elasticsearch\ElasticsearchException;
@@ -105,11 +104,11 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
                 }
                 $nestedResult = $result;
 
-                while (isset($nestedResult[$aggregation->getName()])) {
+                while (isset($nestedResult[$aggregation->getName()]) && !isset($nestedResult[$nested->getName() . '.missing'])) {
                     $nestedResult = $nestedResult[$aggregation->getName()];
                 }
 
-                if (isset($nestedResult[$nested->getName()])) {
+                if (isset($nestedResult[$nested->getName()]) && !isset($nestedResult[$nested->getName() . '.missing'])) {
                     $nestedResult = $nestedResult[$nested->getName()];
                 }
 
@@ -347,17 +346,12 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
         $bucket = new Bucket('', $count, $nested);
         $buckets = $terms->getBuckets();
 
-        $sorting = $aggregation->getSorting();
-        if ($sorting !== null) {
-            $position = $sorting->getDirection() === FieldSorting::DESCENDING ? \count($buckets) : 0;
-        } else {
-            $position = \count($buckets);
-            foreach ($buckets as $index => $existing) {
-                if ($existing->getCount() <= $count) {
-                    $position = $index;
+        $position = \count($buckets);
+        foreach ($buckets as $index => $existing) {
+            if ($existing->getCount() <= $count) {
+                $position = $index;
 
-                    break;
-                }
+                break;
             }
         }
 

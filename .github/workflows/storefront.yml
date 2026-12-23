@@ -42,14 +42,6 @@ jobs:
           install-storefront: true
           php-version: "8.5"
 
-      - name: Cache ESLint and Stylelint
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            src/Storefront/Resources/app/storefront/node_modules/.eslintcache
-            src/Storefront/Resources/app/storefront/node_modules/.stylelintcache
-          key: storefront-lint-${{ runner.os }}-6.6
-
       - name: Check Code
         working-directory: src/Storefront/Resources/app/storefront
         run: |
@@ -78,13 +70,6 @@ jobs:
           shopware-repository: ${{ github.repository }}
           install-admin: true
           php-version: "8.5"
-
-      - name: Cache ESLint
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            src/Storefront/Resources/app/administration/.eslintcache
-          key: storefront-admin-modules-lint-${{ runner.os }}-${{ hashFiles('src/Administration/Resources/app/administration/package-lock.json', 'src/Administration/Resources/app/administration/eslint.config.ts') }}
 
       - name: Lint
         run: composer eslint:storefront:admin-modules

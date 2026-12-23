@@ -41,6 +41,10 @@ function findVatIdField(wrapper) {
     return wrapper.findAllComponents({ name: 'MtTextField' }).find((field) => field.props('name') === 'vatId');
 }
 
+function findPasswordField(wrapper) {
+    return wrapper.findComponent({ name: 'MtPasswordField' });
+}
+
 describe('module/sw-customer/page/sw-customer-base-form', () => {
     it('should exclude the default salutation from selectable salutations', async () => {
         const wrapper = await createWrapper();
@@ -148,5 +152,25 @@ describe('module/sw-customer/page/sw-customer-base-form', () => {
         await flushPromises();
 
         expect(findVatIdField(wrapper).props('error')).toBeNull();
+    });
+
+    /**
+     * The password was marked as required, but a regular customer was saved without one.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/24388
+     */
+    it('should mark the password as optional and explain how the customer sets one', async () => {
+        const wrapper = await createWrapper({ customer: { ...customer, guest: false } });
+
+        expect(findPasswordField(wrapper).props('required')).toBe(false);
+        expect(findPasswordField(wrapper).props('helpText')).toBe('sw-customer.baseForm.helpTextPassword');
+    });
+
+    /** @characterization */
+    it('should not explain the password for a guest', async () => {
+        const wrapper = await createWrapper({ customer: { ...customer, guest: true } });
+
+        expect(findPasswordField(wrapper).props('disabled')).toBe(true);
+        expect(findPasswordField(wrapper).props('helpText')).toBe('');
     });
 });

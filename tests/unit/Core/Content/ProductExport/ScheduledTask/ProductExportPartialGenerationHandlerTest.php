@@ -8,6 +8,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
+use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGeneration;
 use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGenerationHandler;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
@@ -221,6 +222,100 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         static::assertTrue($next->isSparse());
         static::assertSame($this->productExport->getId(), $next->getProductExportId());
         static::assertSame($this->productExport->getSalesChannelId(), $next->getSalesChannelId());
+    }
+
+    public function testFirstBatchWithoutProductsReplacesTheFeedWithAnEmptyOne(): void
+    {
+        $updates = [];
+        $this->productExportRepository
+            ->expects($this->exactly(2))
+            ->method('update')
+            ->willReturnCallback(function (array $payload) use (&$updates): EntityWrittenContainerEvent {
+                $updates[] = $payload[0];
+
+                return static::createStub(EntityWrittenContainerEvent::class);
+            });
+
+        $generator = $this->createMock(ProductExportGeneratorInterface::class);
+        $generator
+            ->expects($this->once())
+            ->method('generate')
+            ->willThrowException(ProductExportException::productExportNotFound($this->productExport->getId()));
+
+        $fileHandler = $this->createMock(ProductExportFileHandlerInterface::class);
+        $fileHandler
+            ->method('getFilePath')
+            ->willReturnOnConsecutiveCalls('/tmp/export.partial', '/tmp/export.csv');
+        $fileHandler
+            ->expects($this->once())
+            ->method('writeProductExportContent')
+            ->with('', '/tmp/export.partial');
+        $fileHandler
+            ->expects($this->once())
+            ->method('finalizePartialProductExport')
+            ->with('/tmp/export.partial', '/tmp/export.csv', 'header', 'footer')
+            ->willReturn(true);
+
+        $renderer = static::createStub(ProductExportRendererInterface::class);
+        $renderer->method('renderHeader')->willReturn('header');
+        $renderer->method('renderFooter')->willReturn('footer');
+
+        $salesChannelContextService = static::createStub(SalesChannelContextServiceInterface::class);
+        $salesChannelContextService
+            ->method('get')
+            ->willReturn(static::createConfiguredStub(SalesChannelContext::class, [
+                'getContext' => $this->context,
+            ]));
+
+        $messageBus = new CollectingMessageBus();
+
+        $this->createHandler(
+            $generator,
+            $fileHandler,
+            $messageBus,
+            $renderer,
+            static::createStub(AbstractTranslator::class),
+            $salesChannelContextService,
+            static::createStub(SalesChannelContextPersister::class),
+            static::createStub(Connection::class),
+        )->__invoke(new ProductExportPartialGeneration($this->productExport->getId(), $this->productExport->getSalesChannelId()));
+
+        static::assertCount(0, $messageBus->getMessages());
+        static::assertTrue($updates[0]['isRunning']);
+        static::assertFalse($updates[1]['isRunning']);
+        static::assertInstanceOf(\DateTimeInterface::class, $updates[1]['generatedAt']);
+    }
+
+    public function testOtherGenerationErrorsAreNotCaught(): void
+    {
+        $this->productExportRepository
+            ->expects($this->once())
+            ->method('update')
+            ->willReturn(static::createStub(EntityWrittenContainerEvent::class));
+
+        $generator = static::createStub(ProductExportGeneratorInterface::class);
+        $generator
+            ->method('generate')
+            ->willThrowException(ProductExportException::salesChannelDomainNotFound($this->productExport->getId()));
+
+        $fileHandler = $this->createMock(ProductExportFileHandlerInterface::class);
+        $fileHandler->expects($this->never())->method('writeProductExportContent');
+        $fileHandler->expects($this->never())->method('finalizePartialProductExport');
+
+        $handler = $this->createHandler(
+            $generator,
+            $fileHandler,
+            new CollectingMessageBus(),
+            static::createStub(ProductExportRendererInterface::class),
+            static::createStub(AbstractTranslator::class),
+            static::createStub(SalesChannelContextServiceInterface::class),
+            static::createStub(SalesChannelContextPersister::class),
+            static::createStub(Connection::class),
+        );
+
+        $this->expectExceptionObject(ProductExportException::salesChannelDomainNotFound($this->productExport->getId()));
+
+        $handler->__invoke(new ProductExportPartialGeneration($this->productExport->getId(), $this->productExport->getSalesChannelId()));
     }
 
     private function createHandler(

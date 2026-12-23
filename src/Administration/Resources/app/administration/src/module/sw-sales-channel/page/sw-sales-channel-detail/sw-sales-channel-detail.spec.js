@@ -166,9 +166,13 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
         async () => {
             mockGetSystemConfig.mockResolvedValueOnce([
                 {
-                    elements: [
+                    cards: [
                         {
-                            name: 'core.openAiProductExport.returnPolicyUrl',
+                            elements: [
+                                {
+                                    name: 'core.openAiProductExport.returnPolicyUrl',
+                                },
+                            ],
                         },
                     ],
                 },
@@ -188,7 +192,9 @@ describe('src/module/sw-sales-channel/page/sw-sales-channel-detail', () => {
 
             expect(mockGetSystemConfig).toHaveBeenCalledWith('core.openAiProductExport');
             expect(mockGetSystemConfigValues).toHaveBeenCalledWith('core.openAiProductExport', 'new-sales-channel-id');
-            expect(wrapper.vm.agenticCommerceExportConfig[0].elements).toHaveLength(1);
+            expect(wrapper.vm.agenticCommerceExportConfig[0].elements).toEqual([
+                { name: 'core.openAiProductExport.returnPolicyUrl' },
+            ]);
         },
     );
 

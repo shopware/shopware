@@ -48,11 +48,17 @@ class ElasticsearchOptimizeSwitchTest extends TestCase
         $this->clearElasticsearch();
     }
 
-    public function testFlagIsSetWhenTheFirstIndexingFinishes(): void
+    public function testFlagIsSetOnceTheFirstIndexingSwitchedTheProductAlias(): void
     {
+        $storage = static::getContainer()->get(AbstractKeyValueStorage::class);
+
         $this->handleAllIndexingMessages();
 
-        static::assertTrue(static::getContainer()->get(AbstractKeyValueStorage::class)->has(ElasticsearchOptimizeSwitch::FLAG));
+        static::assertFalse($storage->has(ElasticsearchOptimizeSwitch::FLAG));
+
+        static::getContainer()->get(CreateAliasTaskHandler::class)->run();
+
+        static::assertTrue($storage->has(ElasticsearchOptimizeSwitch::FLAG));
     }
 
     public function testFlagIsSetOnlyOnceTheProductAliasSwitchedToTheNewIndex(): void

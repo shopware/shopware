@@ -452,6 +452,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(VariantCombinationLoader::class),
             service(ProductTypeRegistry::class),
+            service(ProductDocumentConfig::class),
         ])
         ->call('setContainer', [
             service('service_container'),

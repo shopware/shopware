@@ -87,6 +87,11 @@
       "helperText": "Die Umsatzgrafik zeigt nur Bestellungen an, deren Zahlungsstatus auf \"bezahlt\" steht.",
       "linkOrders": "Bestellungen anzeigen",
       "linkPaidOrders": "Bezahlte Bestellungen anzeigen"
+    },
+    "news": {
+      "headline": "Neuigkeiten",
+      "defaultCtaLabel": "Mehr erfahren",
+      "dismissLabel": "{title} ausblenden"
     }
   }
 }

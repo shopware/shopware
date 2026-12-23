@@ -1,0 +1,61 @@
+{% block sw_dashboard_news_highlight %}
+<article class="sw-dashboard-news-highlight">
+    {% block sw_dashboard_news_highlight_image %}
+    <img
+        v-if="item.imageUrl"
+        class="sw-dashboard-news-highlight__image"
+        :src="item.imageUrl"
+        :alt="item.imageAlt ?? ''"
+    >
+    {% endblock %}
+
+    {% block sw_dashboard_news_highlight_body %}
+    <div class="sw-dashboard-news-highlight__body">
+        <h3 class="sw-dashboard-news-highlight__title">
+            {{ item.title }}
+        </h3>
+        <p class="sw-dashboard-news-highlight__text">
+            {{ item.text }}
+        </p>
+
+        {% block sw_dashboard_news_highlight_action %}
+        <mt-link
+            v-if="externalUrl"
+            as="a"
+            :to="externalUrl"
+            type="external"
+            target="_blank"
+        >
+            {{ item.ctaLabel ?? $t('sw-dashboard.news.defaultCtaLabel') }}
+        </mt-link>
+        <mt-button
+            v-else-if="adminRoute"
+            variant="secondary"
+            size="small"
+            @click="openRoute"
+        >
+            {{ item.ctaLabel ?? $t('sw-dashboard.news.defaultCtaLabel') }}
+        </mt-button>
+        {% endblock %}
+    </div>
+    {% endblock %}
+
+    {% block sw_dashboard_news_highlight_dismiss %}
+    <mt-button
+        class="sw-dashboard-news-highlight__dismiss"
+        variant="secondary"
+        ghost
+        square
+        size="small"
+        :aria-label="$t('sw-dashboard.news.dismissLabel', { title: item.title })"
+        @click="$emit('dismiss', item.id)"
+    >
+        <mt-icon
+            name="regular-times-s"
+            size="16px"
+            decorative
+        />
+    </mt-button>
+    {% endblock %}
+</article>
+{% endblock %}

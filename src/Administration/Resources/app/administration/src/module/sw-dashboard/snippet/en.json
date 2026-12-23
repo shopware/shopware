@@ -87,6 +87,11 @@
       "helperText": "The turnover graph only displays orders in payment status \"paid\".",
       "linkOrders": "View orders",
       "linkPaidOrders": "View paid orders"
+    },
+    "news": {
+      "headline": "News",
+      "defaultCtaLabel": "Learn more",
+      "dismissLabel": "Dismiss {title}"
     }
   }
 }

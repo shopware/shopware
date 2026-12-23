@@ -4718,7 +4718,43 @@
                 "sw_dashboard_index_content_intro_card",
                 "sw_dashboard_index_content_intro_content",
                 "sw_dashboard_index_content_intro_content_headline",
-                "sw_dashboard_index_content_intro_welcome_message"
+                "sw_dashboard_index_content_intro_welcome_message",
+                "sw_dashboard_index_content_news"
+            ]
+        },
+        "sw-dashboard-news": {
+            "file": "module/sw-dashboard/component/sw-dashboard-news",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_dashboard_news",
+                "sw_dashboard_news_content",
+                "sw_dashboard_news_headline",
+                "sw_dashboard_news_highlights",
+                "sw_dashboard_news_rows"
+            ]
+        },
+        "sw-dashboard-news-highlight": {
+            "file": "module/sw-dashboard/component/sw-dashboard-news-highlight",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_dashboard_news_highlight",
+                "sw_dashboard_news_highlight_action",
+                "sw_dashboard_news_highlight_body",
+                "sw_dashboard_news_highlight_dismiss",
+                "sw_dashboard_news_highlight_image"
+            ]
+        },
+        "sw-dashboard-news-row": {
+            "file": "module/sw-dashboard/component/sw-dashboard-news-row",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_dashboard_news_row",
+                "sw_dashboard_news_row_action",
+                "sw_dashboard_news_row_body",
+                "sw_dashboard_news_row_dismiss"
             ]
         },
         "sw-dashboard-statistics": {
@@ -16997,6 +17033,10 @@
         },
         "customerVatIdService": {
             "file": "app/service/customer-vat-id.service",
+            "visibility": "private"
+        },
+        "dashboardNewsService": {
+            "file": "core/service/api/dashboard-news.api.service",
             "visibility": "private"
         },
         "documentService": {
@@ -29978,6 +30018,15 @@
             "sw-dashboard"
         ],
         "sw-dashboard.monthStats.turnover": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.defaultCtaLabel": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.dismissLabel": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.headline": [
             "sw-dashboard"
         ],
         "sw-dashboard.todayStats.headline": [

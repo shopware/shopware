@@ -11,6 +11,7 @@ async function createWrapper(privileges = []) {
                 'sw-card-view': await wrapTestComponent('sw-card-view'),
                 'sw-external-link': true,
                 'sw-dashboard-statistics': true,
+                'sw-dashboard-news': true,
                 'sw-help-text': true,
                 'sw-extension-component-section': true,
                 'sw-search-bar': true,
@@ -68,6 +69,13 @@ describe('module/sw-dashboard/page/sw-dashboard-index', () => {
 
     afterAll(() => {
         jest.useRealTimers();
+    });
+
+    /** @characterization */
+    it('renders the news section', async () => {
+        wrapper = await createWrapper();
+
+        expect(wrapper.find('sw-dashboard-news-stub').exists()).toBe(true);
     });
 
     it('shall not print a personal message if firstName is not set', async () => {

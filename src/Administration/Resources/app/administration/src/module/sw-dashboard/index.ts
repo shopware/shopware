@@ -1,6 +1,9 @@
 /* eslint-disable sw-deprecation-rules/private-feature-declarations */
 
 Shopware.Component.register('sw-dashboard-statistics', () => import('./component/sw-dashboard-statistics'));
+Shopware.Component.register('sw-dashboard-news', () => import('./component/sw-dashboard-news'));
+Shopware.Component.register('sw-dashboard-news-highlight', () => import('./component/sw-dashboard-news-highlight'));
+Shopware.Component.register('sw-dashboard-news-row', () => import('./component/sw-dashboard-news-row'));
 Shopware.Component.register('sw-dashboard-index', () => import('./page/sw-dashboard-index'));
 /* eslint-enable sw-deprecation-rules/private-feature-declarations */
 

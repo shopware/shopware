@@ -256,6 +256,7 @@
         "admin:codemod:sfc-migration": "Convert Options API Administration components into native setup SFCs (-- <path> [--write] [--replace-originals])",
         "admin:create:test": "Create a admin test blueprint",
         "admin:generate-entity-schema-types": "Generate the Typescript definition for the entity schema",
+        "admin:generate-global-components": "Generate the types of the global components and directives for templates of single-file components.",
         "admin:generate-public-api": "Generate the snapshot of the Administration public API in public-api/. Used to show public API changes in pull requests.",
         "admin:generate-shopware-modules": "Generate the shopware:* module registry and its ambient declarations.",
         "admin:lint:snippets": "Checks that no admin snippet duplicates a global.default translation in every locale.",
@@ -364,6 +365,7 @@
             "@framework:schema:dump",
             "@npm:admin run convert-entity-schema"
         ],
+        "admin:generate-global-components": "@npm:admin run generate-global-components",
         "admin:generate-public-api": "@npm:admin run generate-public-api",
         "admin:generate-shopware-modules": "@npm:admin run generate-shopware-modules",
         "admin:lint:snippets": "@npm:admin run lint:snippets",

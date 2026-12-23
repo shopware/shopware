@@ -292,6 +292,8 @@ export default [
             'scripts/**/*',
             '!scripts/extensionTooling/',
             '!scripts/extensionTooling/**/*',
+            '!scripts/generate-global-components/',
+            '!scripts/generate-global-components/**/*',
             '!scripts/generate-shopware-modules/',
             '!scripts/generate-shopware-modules/**/*',
             '!scripts/generate-public-api/',
@@ -320,6 +322,8 @@ export default [
             'build/**/*.d.ts',
             // Generated and gitignored
             'src/entity-schema-definition.d.ts',
+            // Generated with one line per component by scripts/generate-global-components
+            'src/global-components.d.ts',
             'test/_helper_/componentWrapper/component-imports.js',
         ],
     },

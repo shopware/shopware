@@ -303,6 +303,60 @@ jobs:
       - name: Run extension tooling e2e suite
         run: npm --prefix src/Administration/Resources/app/administration run unit:extension-tooling-e2e
 
+  # Runs the npm package @shopware-ag/admin-tooling on a sample extension with the upgrade tooling of this commit, so
+  # that a change to the tooling that breaks the package fails in the same pull request. The package fetches the
+  # commit from github.com/shopware/shopware, which does not have the commits of shopware-private.
+  admin-tooling-package:
+    needs:
+      - markdown-only-changes
+    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' && github.repository == 'shopware/shopware' }}
+    runs-on: ubuntu-24.04
+    name: "Admin tooling package"
+    timeout-minutes: 15
+    env:
+      NODE_VERSION: '26'
+      PACKAGE: src/Administration/Resources/app/administration/admin-tooling
+      EXTENSION: src/Administration/Resources/app/administration/admin-tooling/__fixtures__/SwagSampleExtension
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Pack the package
+        id: pack
+        run: |
+          set -euo pipefail
+          tarball="$(npm pack "./$PACKAGE" --json --pack-destination "$RUNNER_TEMP" | jq -er '.[0].filename')"
+          echo "tarball=$RUNNER_TEMP/$tarball" >> "$GITHUB_OUTPUT"
+
+      # Started the way a user starts it, from the packed files. The sample extension is committed, so --write is allowed.
+      # tee keeps the result in the log, where it says why a run failed.
+      - name: Upgrade the sample extension with the tooling of this commit
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+          TOOLING_REF: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          npx --yes --package="$TARBALL" admin-tooling upgrade "$EXTENSION" --tooling-ref "$TOOLING_REF" \
+            --min-version 6.7.12.0 --max-version 6.8 --write --json | tee "$RUNNER_TEMP/upgrade.json"
+
+      # The package exits with 0 when it finds nothing to do. The Twig change proves that the patches were applied.
+      - name: Assert that the codemods rewrote the sample extension
+        run: |
+          set -euo pipefail
+          node .github/bin/js/admin-tooling-result.ts "$RUNNER_TEMP/upgrade.json" \
+            --target 6.8 --changed tc-translation --changed mt-loader
+          page="$EXTENSION/src/Resources/app/administration/src/page/swag-sample-list"
+          grep -F "this.\$t('swag-sample.list.title')" "$page/index.js"
+          grep -F '<mt-loader' "$page/swag-sample-list.html.twig"
+
   # The job fails on unannounced breaks of the public API, annotates them and links the compare page. It runs on pull
   # requests only, because the annotations belong to the diff of one.
   public-api-break-check:
@@ -386,6 +440,7 @@ jobs:
       - admin
       - admin-deprecation-baseline
       - build-vite-8
+      - admin-tooling-package
       - license-check
       - public-api-break-check
 
@@ -395,6 +450,7 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           # allowed-failures: docs, linters
-          # baseline-growth only runs for pull requests and merge queue entries, public-api-break-check only for pull requests
-          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, admin, admin-deprecation-baseline, build-vite-8, license-check, baseline-growth, public-api-break-check' || 'baseline-growth, public-api-break-check' }}
+          # baseline-growth only runs for pull requests and merge queue entries, public-api-break-check only for pull requests,
+          # admin-tooling-package only in shopware/shopware
+          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, admin, admin-deprecation-baseline, build-vite-8, admin-tooling-package, license-check, baseline-growth, public-api-break-check' || format('baseline-growth, public-api-break-check{0}', github.repository != 'shopware/shopware' && ', admin-tooling-package' || '') }}
           jobs: ${{ toJSON(needs) }}

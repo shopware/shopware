@@ -1094,7 +1094,8 @@ Apps that need such a section should require that version in `<compatibility>`.
 While a checkout runs in test mode, the sales channel context in the payment validation, checkout gateway, context gateway and tax provider payloads contains `"testMode": true`, and so does the token for app requests from the Storefront.
 Both are absent in live checkouts.
 They describe the visitor's session, which can differ from the order.
-Once the order exists, read `order.isTest` instead, for example from the payment payloads, also on pages after the order, such as when a placed order is paid again.
+Once the order exists, read `order.isTest` instead, for example from the payment payloads or on pages after the order.
+The checkout gateway is the exception: when a placed order is paid again, it gets no order, but its `testMode` follows the order.
 
 ### Signed ACL token for app backends
 

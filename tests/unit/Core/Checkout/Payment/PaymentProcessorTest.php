@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Payment;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -243,21 +244,25 @@ class PaymentProcessorTest extends TestCase
         static::assertNull($response);
     }
 
-    public function testPayRunsTheHandlerOfATestOrderInTestModeAndRestoresTheRequestContext(): void
+    #[DataProvider('orderAndSessionModeProvider')]
+    public function testPayRunsTheHandlerInTheModeOfTheOrderAndRestoresTheRequestContext(bool $isTestOrder, bool $isTestSession): void
     {
-        $this->orderTransactionRepository->addSearch(function (Criteria $criteria): OrderTransactionCollection {
+        $this->orderTransactionRepository->addSearch(function (Criteria $criteria) use ($isTestOrder): OrderTransactionCollection {
             static::assertTrue($criteria->hasAssociation('order'), 'the order decides about test mode, so it has to be loaded');
 
-            return new OrderTransactionCollection([$this->createTransactionOfOrder(isTest: true)]);
+            return new OrderTransactionCollection([$this->createTransactionOfOrder($isTestOrder)]);
         });
 
         $salesChannelContext = Generator::generateSalesChannelContext();
-        $statesSeenByTheHandler = [];
+        if ($isTestSession) {
+            $salesChannelContext->addState(CheckoutTestMode::STATE);
+        }
+        $handlerRanInTestMode = null;
 
         $processor = $this->createProcessor(
             tokenGenerator: $this->createTokenGenerator(),
-            paymentHandlerRegistry: $this->createRegistryWithHandler(static function (Request $request, PaymentTransactionStruct $struct, Context $context) use (&$statesSeenByTheHandler): null {
-                $statesSeenByTheHandler = $context->getStates();
+            paymentHandlerRegistry: $this->createRegistryWithHandler(static function (Request $request, PaymentTransactionStruct $struct, Context $context) use (&$handlerRanInTestMode): null {
+                $handlerRanInTestMode = $context->hasState(CheckoutTestMode::STATE);
 
                 return null;
             }),
@@ -265,31 +270,18 @@ class PaymentProcessorTest extends TestCase
 
         $processor->pay('order-id', new Request(), $salesChannelContext);
 
-        static::assertContains(CheckoutTestMode::STATE, $statesSeenByTheHandler);
-        static::assertFalse($salesChannelContext->hasState(CheckoutTestMode::STATE), 'the request context leaves test mode again');
+        static::assertSame($isTestOrder, $handlerRanInTestMode);
+        static::assertSame($isTestSession, $salesChannelContext->hasState(CheckoutTestMode::STATE), 'the request context gets its own mode back');
     }
 
-    public function testPayRunsTheHandlerOfALiveOrderOutsideTestModeEvenInATestSession(): void
+    /**
+     * @return \Generator<string, array{isTestOrder: bool, isTestSession: bool}>
+     */
+    public static function orderAndSessionModeProvider(): \Generator
     {
-        $this->orderTransactionRepository->addSearch(new OrderTransactionCollection([$this->createTransactionOfOrder(isTest: false)]));
-
-        $salesChannelContext = Generator::generateSalesChannelContext();
-        $salesChannelContext->addState(CheckoutTestMode::STATE);
-        $statesSeenByTheHandler = [];
-
-        $processor = $this->createProcessor(
-            tokenGenerator: $this->createTokenGenerator(),
-            paymentHandlerRegistry: $this->createRegistryWithHandler(static function (Request $request, PaymentTransactionStruct $struct, Context $context) use (&$statesSeenByTheHandler): null {
-                $statesSeenByTheHandler = $context->getStates();
-
-                return null;
-            }),
-        );
-
-        $processor->pay('order-id', new Request(), $salesChannelContext);
-
-        static::assertNotContains(CheckoutTestMode::STATE, $statesSeenByTheHandler);
-        static::assertTrue($salesChannelContext->hasState(CheckoutTestMode::STATE), 'the test session keeps its state');
+        yield 'a test order in a test session' => ['isTestOrder' => true, 'isTestSession' => true];
+        yield 'a test order paid again outside a test session' => ['isTestOrder' => true, 'isTestSession' => false];
+        yield 'a live order paid again in a test session' => ['isTestOrder' => false, 'isTestSession' => true];
     }
 
     public function testPayFailsTheTransactionOfATestOrderInTestMode(): void

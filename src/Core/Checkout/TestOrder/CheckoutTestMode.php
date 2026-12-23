@@ -25,6 +25,8 @@ final class CheckoutTestMode
 
     /**
      * Storefront session attribute that marks a test session.
+     *
+     * @internal
      */
     final public const SESSION_KEY = 'sw-test-session';
 
@@ -36,6 +38,8 @@ final class CheckoutTestMode
 
     /**
      * Payload key and token claim that tell apps the context has {@see self::STATE}.
+     *
+     * @internal
      */
     final public const APP_SIGNAL = 'testMode';
 }

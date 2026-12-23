@@ -91,7 +91,7 @@ class EntitySyncToolIntegrationTest extends TestCase
 
         static::assertSame(McpToolError::VALIDATION_FAILED, $result->error?->code);
         static::assertSame('/stock', $result->error->pointer);
-        static::assertSame(1, $result->error->recordIndex, 'the record is counted across the batch');
+        static::assertSame(0, $result->error->recordIndex, 'the record is counted within its operation');
         static::assertSame('broken', $result->error->details['operation']);
         static::assertNull($this->loadTax($this->ids->get('new-tax')), 'The sync is one transaction');
     }

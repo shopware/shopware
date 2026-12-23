@@ -2,10 +2,10 @@
  * @sw-package framework
  */
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import DeprecationBaselineReporter from './deprecationBaselineReporter';
+import DeprecationBaselineReporter, { shardUsedEntriesFileName } from './deprecationBaselineReporter';
 import type { DeprecationRun } from './deprecationBaseline';
 import { ignoreBaselineUpdateRun, useBaselineUpdateRun } from './deprecations.spec/deprecations-test-setup';
 import { recordUsedBaselineEntry } from './usedBaselineEntries';
@@ -66,13 +66,16 @@ function run(
         results = greenRun as object,
         argv = [] as string[],
         shardUsedEntriesDirectory = undefined as string | undefined,
+        updateCommand = undefined as string | undefined,
+        baselinePath: reporterBaselinePath = baselinePath,
     } = {},
 ): Error | undefined {
     jest.replaceProperty(process, 'argv', ['node', 'jest', ...argv]);
     const reporter = new DeprecationBaselineReporter(globalConfig, {
-        baselinePath,
+        baselinePath: reporterBaselinePath,
         run: jestRun,
         shardUsedEntriesDirectory,
+        updateCommand,
     });
 
     reporter.onRunStart();
@@ -130,6 +133,18 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
             expect(run([], { run: jestRun })?.message).toContain(`DEPRECATION_BASELINE=update ${command}\n`);
         });
 
+        /**
+         * An extension updates its own baseline through its own Jest run.
+         * @characterization
+         */
+        it('names the update command it is given on a stale usage', () => {
+            const updateCommand = 'composer admin:test-extensions -- --only=<extension>';
+
+            expect(run([], { run: 'major', updateCommand })?.message).toContain(
+                `DEPRECATION_BASELINE=update ${updateCommand}\n`,
+            );
+        });
+
         it.each([
             ['a path argument', { nonFlagArgs: ['src/app'] }],
             ['--testPathPatterns', { testPathPatterns: { isSet: () => true } }],
@@ -164,7 +179,8 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
 
         describe('in a shard of a full run', () => {
             const shardOfFullRun = { ...fullRun, shard: { shardIndex: 2, shardCount: 4 } };
-            const shardFile = join(baselineDirectory, 'shards', 'deprecation-baseline-used-entries-2-of-4.json');
+            const shardFile = (jestRun: DeprecationRun) =>
+                join(baselineDirectory, 'shards', shardUsedEntriesFileName('../baseline.json', jestRun, 2, 4));
 
             afterEach(() => {
                 rmSync(join(baselineDirectory, 'shards'), { recursive: true, force: true });
@@ -178,18 +194,69 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
                 });
 
                 expect(error).toBeUndefined();
-                expect(JSON.parse(readFileSync(shardFile, 'utf8'))).toEqual({
+                expect(JSON.parse(readFileSync(shardFile('major'), 'utf8'))).toEqual({
+                    baseline: '../baseline.json',
                     run: 'major',
                     shardIndex: 2,
                     shardCount: 4,
+                    updateCommand: 'composer admin:unit:major',
                     usedEntries: [[message, 'sw-page']],
+                });
+            });
+
+            /**
+             * Two Jest configs of one extension have a baseline each and may write their shards to the same folder.
+             * @characterization
+             */
+            it('keeps the used entries of two baselines in one folder apart', () => {
+                const shardDirectory = join(baselineDirectory, 'shards');
+                const otherBaselinePath = join(baselineDirectory, 'other', 'baseline.json');
+                mkdirSync(join(baselineDirectory, 'other'), { recursive: true });
+
+                run([[message, 'sw-page']], { globalConfig: shardOfFullRun, shardUsedEntriesDirectory: shardDirectory });
+                run([[message, 'sw-author']], {
+                    globalConfig: shardOfFullRun,
+                    shardUsedEntriesDirectory: shardDirectory,
+                    baselinePath: otherBaselinePath,
+                });
+
+                const shards = readdirSync(shardDirectory).map(
+                    (file) => JSON.parse(readFileSync(join(shardDirectory, file), 'utf8')) as unknown,
+                );
+
+                expect(shards).toHaveLength(2);
+                expect(shards).toEqual(
+                    expect.arrayContaining([
+                        expect.objectContaining({ baseline: '../baseline.json', usedEntries: [[message, 'sw-page']] }),
+                        expect.objectContaining({
+                            baseline: '../other/baseline.json',
+                            usedEntries: [[message, 'sw-author']],
+                        }),
+                    ]),
+                );
+            });
+
+            /** @characterization */
+            it('keeps the used entries of two runs in one folder apart', () => {
+                const shardUsedEntriesDirectory = join(baselineDirectory, 'shards');
+
+                run([[message, 'sw-page']], { globalConfig: shardOfFullRun, shardUsedEntriesDirectory });
+                run([[message, 'sw-author']], { run: 'major', globalConfig: shardOfFullRun, shardUsedEntriesDirectory });
+
+                expect(JSON.parse(readFileSync(shardFile('default'), 'utf8'))).toMatchObject({
+                    run: 'default',
+                    usedEntries: [[message, 'sw-page']],
+                });
+                expect(JSON.parse(readFileSync(shardFile('major'), 'utf8'))).toMatchObject({
+                    run: 'major',
+                    usedEntries: [[message, 'sw-author']],
                 });
             });
 
             it('writes nothing without a directory for the used entries', () => {
                 run([[message, 'sw-page']], { globalConfig: shardOfFullRun });
 
-                expect(existsSync(shardFile)).toBe(false);
+                expect(existsSync(shardFile('default'))).toBe(false);
             });
 
             it('writes nothing when the shard is filtered further', () => {
@@ -198,7 +265,7 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
                     shardUsedEntriesDirectory: join(baselineDirectory, 'shards'),
                 });
 
-                expect(existsSync(shardFile)).toBe(false);
+                expect(existsSync(shardFile('default'))).toBe(false);
             });
 
             it('writes nothing when a spec of the shard failed', () => {
@@ -208,7 +275,7 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
                     shardUsedEntriesDirectory: join(baselineDirectory, 'shards'),
                 });
 
-                expect(existsSync(shardFile)).toBe(false);
+                expect(existsSync(shardFile('default'))).toBe(false);
             });
         });
 
@@ -226,6 +293,18 @@ describe('test/_helper_/deprecationBaselineReporter', () => {
             expect(run([[message, 'sw-page']], { run: 'default' })).toBeUndefined();
 
             expect(readBaseline()).toEqual({ [message]: { 'sw-author': ['major'], 'sw-page': ['default', 'major'] } });
+        });
+
+        /**
+         * The first update run of an extension creates its baseline.
+         * @characterization
+         */
+        it('creates a missing baseline', () => {
+            rmSync(baselinePath);
+
+            expect(run([[message, 'src/main.ts']], { run: 'major' })).toBeUndefined();
+
+            expect(readBaseline()).toEqual({ [message]: { 'src/main.ts': ['major'] } });
         });
 
         it('drops a usage and a message no run marks anymore', () => {

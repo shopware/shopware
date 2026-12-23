@@ -492,7 +492,7 @@ The `--include-inactive` option of `product-export:generate` is unchanged: it st
 The feed replaces the previous file, and the command goes on with the remaining exports.
 The export still logs a warning that it found no products.
 `ExportBehavior` has a new `allowEmpty` option for this: when it is set, `ProductExportGenerator::generate()` returns the header and footer instead of throwing.
-The command and the Store API route below set it.
+The command, the scheduled task and the Store API route below set it.
 The feed without products is not validated, so checks that need at least one product, such as the one for the provider `google`, do not reject it.
 The preview in the Administration does not set `allowEmpty` and still reports an export without products as an error.
 Decorators of `ProductExportGeneratorInterface` should handle the option in the same way.

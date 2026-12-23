@@ -42,7 +42,7 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/404",
-                        "description": "No product export exists for the given `accessKey` and `fileName`, the export contains no products, or the export has `generateByCronjob` enabled and an interval other than Live, and its file has not been generated yet."
+                        "description": "No product export exists for the given `accessKey` and `fileName`, or the export has `generateByCronjob` enabled and an interval other than Live, and its file has not been generated yet."
                     }
                 },
                 "security": []

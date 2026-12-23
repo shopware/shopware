@@ -1126,8 +1126,6 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
     {
         $connection = static::getContainer()->get(Connection::class);
 
-        $connection->rollBack();
-
         EventHookDispatcher::fromContainer(static::getContainer())->on(
             ImportExportBeforeImportRowEvent::class,
             static function (): void {
@@ -1136,10 +1134,11 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         );
 
         $clonedProductProfile = $this->cloneDefaultProfile(ProductDefinition::ENTITY_NAME);
+        $nestingLevelBeforeImport = $connection->getTransactionNestingLevel();
+
+        $this->expectExceptionObject(new \RuntimeException('import listener failed'));
 
         try {
-            $this->expectExceptionObject(new \RuntimeException('import listener failed'));
-
             $this->import(
                 Context::createDefaultContext(),
                 ProductDefinition::ENTITY_NAME,
@@ -1149,23 +1148,16 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
                 true
             );
         } finally {
-            $nestingLevel = $connection->getTransactionNestingLevel();
+            $nestingLevelAfterImport = $connection->getTransactionNestingLevel();
 
-            while ($connection->isTransactionActive()) {
+            // Close a leaked transaction so that a regression fails only this test and not the following ones
+            while ($connection->getTransactionNestingLevel() > $nestingLevelBeforeImport) {
                 $connection->rollBack();
             }
 
-            $connection->executeStatement('DELETE FROM `import_export_log`');
-            $connection->executeStatement('DELETE FROM `import_export_file`');
-            $connection->executeStatement(
-                'DELETE FROM `import_export_profile` WHERE `id` = :id',
-                ['id' => Uuid::fromHexToBytes($clonedProductProfile->getId())]
-            );
-            $connection->beginTransaction();
-
             static::assertSame(
-                0,
-                $nestingLevel,
+                $nestingLevelBeforeImport,
+                $nestingLevelAfterImport,
                 'The dry run transaction must be rolled back when the import throws'
             );
         }

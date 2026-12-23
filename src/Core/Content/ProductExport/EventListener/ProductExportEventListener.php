@@ -5,6 +5,7 @@ namespace Shopware\Core\Content\ProductExport\EventListener;
 use League\Flysystem\FilesystemOperator;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportDefinition;
+use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
@@ -62,7 +63,7 @@ class ProductExportEventListener implements EventSubscriberInterface
             );
 
             $productExport = $this->productExportRepository->search(new Criteria([$primaryKey]), $event->getContext())->getEntities()->first();
-            if (!$productExport) {
+            if (!$productExport || $this->keepsFile($writeResult, $productExport)) {
                 continue;
             }
 
@@ -71,6 +72,17 @@ class ProductExportEventListener implements EventSubscriberInterface
                 $this->fileSystem->delete($filePath);
             }
         }
+    }
+
+    private function keepsFile(EntityWriteResult $writeResult, ProductExportEntity $productExport): bool
+    {
+        $payload = $writeResult->getPayload();
+
+        return $writeResult->getOperation() === EntityWriteResult::OPERATION_UPDATE
+            && !\array_key_exists('fileName', $payload)
+            && !\array_key_exists('accessKey', $payload)
+            && $productExport->isGenerateByCronjob()
+            && $productExport->getInterval() !== 0;
     }
 
     private function productExportWritten(EntityWriteResult $writeResult): bool

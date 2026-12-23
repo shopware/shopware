@@ -15,7 +15,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchPattern;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchTerm;
 use Shopware\Core\Framework\Log\Package;
@@ -91,14 +90,13 @@ class ProductSearchBuilderTest extends TestCase
         $searchBuilder->build($request, $criteria, $mockSalesChannelContext);
     }
 
-    public function testOrLogicRestrictsKeywordFilterToRankingsOfAtLeastOne(): void
+    public function testOrLogicMarksTheKeywordFilterAndItsScoreQueries(): void
     {
         $criteria = $this->build(new SearchPattern(new SearchTerm('saphir')));
 
         $expectedFilter = new AndFilter([
             new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir', 'saphir ring']),
             new EqualsFilter('product.searchKeywords.languageId', self::LANGUAGE_ID),
-            new RangeFilter('product.searchKeywords.ranking', [RangeFilter::GTE => 1]),
         ]);
         $expectedFilter->addExtension(ScoredMatchesMarker::EXTENSION_NAME, new ScoredMatchesMarker(2));
         static::assertEquals([$expectedFilter], $criteria->getFilters());

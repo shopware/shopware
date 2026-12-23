@@ -11,6 +11,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\Log\Package;
@@ -28,19 +29,43 @@ class ScoredMatchesAggregationSubscriberTest extends TestCase
     public function testRunsAfterEveryOtherProductCriteriaListener(): void
     {
         static::assertSame(
-            ['sales_channel.product.process.criteria' => ['removeScoreQueries', \PHP_INT_MIN]],
+            ['sales_channel.product.process.criteria' => ['restrictToScoredMatches', \PHP_INT_MIN]],
             ScoredMatchesAggregationSubscriber::getSubscribedEvents(),
         );
     }
 
-    public function testRemovesTheScoreQueriesOfAnAggregationWhoseFilterSelectsTheScoredMatches(): void
+    public function testRequiresARankingInsteadOfTheScoreInAnAggregation(): void
     {
         $criteria = self::createKeywordSearchCriteria();
-        $criteria->addQuery(new ScoreQuery(new EqualsFilter('product.manufacturer.name', 'saphir'), 100));
 
         $this->process($criteria);
 
         static::assertSame([], $criteria->getQueries());
+        static::assertEquals([self::createRankedKeywordFilter()], $criteria->getFilters());
+    }
+
+    public function testRequiresARankingAndKeepsTheScoreInASearch(): void
+    {
+        $criteria = self::createKeywordSearchCriteria();
+        $criteria->removeState(ScoredMatchesMarker::AGGREGATION_STATE);
+        $queries = $criteria->getQueries();
+
+        $this->process($criteria);
+
+        static::assertCount(2, $criteria->getQueries());
+        static::assertSame($queries, $criteria->getQueries());
+        static::assertEquals([self::createRankedKeywordFilter()], $criteria->getFilters());
+    }
+
+    public function testRestrictsTheKeywordFilterOnlyOnce(): void
+    {
+        $criteria = self::createKeywordSearchCriteria();
+        $criteria->removeState(ScoredMatchesMarker::AGGREGATION_STATE);
+
+        $this->process($criteria);
+        $this->process($criteria);
+
+        static::assertEquals([self::createRankedKeywordFilter()], $criteria->getFilters());
     }
 
     public function testChecksTheScoreQueriesThatEarlierListenersAdd(): void
@@ -50,40 +75,28 @@ class ScoredMatchesAggregationSubscriberTest extends TestCase
         $dispatcher->addListener('sales_channel.product.process.criteria', static function (SalesChannelProcessCriteriaEvent $event): void {
             $event->getCriteria()->addQuery(new ScoreQuery(new EqualsFilter('product.manufacturer.name', 'saphir'), 100));
         });
-        $boosted = self::createKeywordSearchCriteria();
+        $criteria = self::createKeywordSearchCriteria();
+        $filters = array_map(static fn (Filter $filter): Filter => clone $filter, $criteria->getFilters());
 
-        $dispatcher->dispatch(new SalesChannelProcessCriteriaEvent($boosted, Generator::generateSalesChannelContext()), 'sales_channel.product.process.criteria');
+        $dispatcher->dispatch(new SalesChannelProcessCriteriaEvent($criteria, Generator::generateSalesChannelContext()), 'sales_channel.product.process.criteria');
 
-        static::assertSame([], $boosted->getQueries());
-
-        $dispatcher->addListener('sales_channel.product.process.criteria', static function (SalesChannelProcessCriteriaEvent $event): void {
-            $event->getCriteria()->addQuery(new ScoreQuery(new EqualsFilter('product.active', true), 1, 'product.stock'));
-        });
-        $weighted = self::createKeywordSearchCriteria();
-
-        $dispatcher->dispatch(new SalesChannelProcessCriteriaEvent($weighted, Generator::generateSalesChannelContext()), 'sales_channel.product.process.criteria');
-
-        static::assertCount(4, $weighted->getQueries());
+        static::assertCount(3, $criteria->getQueries());
+        static::assertEquals($filters, $criteria->getFilters());
     }
 
-    #[DataProvider('scoreQueriesKeptProvider')]
-    public function testKeepsTheScoreQueries(Criteria $criteria): void
+    #[DataProvider('unchangedCriteriaProvider')]
+    public function testKeepsTheCriteriaUnchanged(Criteria $criteria): void
     {
-        $queries = $criteria->getQueries();
+        $expected = clone $criteria;
 
         $this->process($criteria);
 
         static::assertNotSame([], $criteria->getQueries());
-        static::assertEquals($queries, $criteria->getQueries());
+        static::assertEquals($expected, $criteria);
     }
 
-    public static function scoreQueriesKeptProvider(): \Generator
+    public static function unchangedCriteriaProvider(): \Generator
     {
-        $criteria = self::createKeywordSearchCriteria();
-        $criteria->removeState(ScoredMatchesMarker::AGGREGATION_STATE);
-
-        yield 'the criteria does not belong to the listing aggregation' => [$criteria];
-
         $criteria = new Criteria();
         $criteria->addState(ScoredMatchesMarker::AGGREGATION_STATE);
         $criteria->addFilter(new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir']));
@@ -104,10 +117,14 @@ class ScoredMatchesAggregationSubscriberTest extends TestCase
 
         yield 'an extension removed one of the marked score queries' => [$criteria];
 
-        $criteria = self::createKeywordSearchCriteria();
-        $criteria->addQuery(new ScoreQuery(new EqualsFilter('product.manufacturer.name', 'saphir'), -10));
+        $criteria = self::createKeywordSearchCriteria(score: 0.0);
 
-        yield 'a non-positive score query can still drop a filtered product' => [$criteria];
+        yield 'a score query of the search builder cannot reach the cutoff' => [$criteria];
+
+        $criteria = self::createKeywordSearchCriteria();
+        $criteria->addQuery(new ScoreQuery(new EqualsFilter('product.manufacturer.name', 'saphir'), 100));
+
+        yield 'a boost can keep a product whose keywords all have a ranking of 0' => [$criteria];
 
         $criteria = self::createKeywordSearchCriteria();
         $criteria->addQuery(new ScoreQuery(new EqualsFilter('product.active', true), 1, 'product.stock'));
@@ -122,26 +139,31 @@ class ScoredMatchesAggregationSubscriberTest extends TestCase
 
     private function process(Criteria $criteria): void
     {
-        (new ScoredMatchesAggregationSubscriber())->removeScoreQueries(
+        (new ScoredMatchesAggregationSubscriber())->restrictToScoredMatches(
             new SalesChannelProcessCriteriaEvent($criteria, Generator::generateSalesChannelContext())
         );
     }
 
-    private static function createKeywordSearchCriteria(): Criteria
+    private static function createRankedKeywordFilter(): AndFilter
     {
-        $marker = new ScoredMatchesMarker(2);
-
-        $keywordFilter = new AndFilter([
+        return new AndFilter([
             new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir', 'saphir ring']),
             new RangeFilter('product.searchKeywords.ranking', [RangeFilter::GTE => 1]),
         ]);
+    }
+
+    private static function createKeywordSearchCriteria(float $score = 0.4): Criteria
+    {
+        $marker = new ScoredMatchesMarker(2);
+
+        $keywordFilter = new AndFilter([new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir', 'saphir ring'])]);
         $keywordFilter->addExtension(ScoredMatchesMarker::EXTENSION_NAME, $marker);
 
         $criteria = new Criteria();
         $criteria->addState(ScoredMatchesMarker::AGGREGATION_STATE);
         $criteria->addFilter($keywordFilter);
         foreach (['saphir', 'saphir ring'] as $keyword) {
-            $query = new ScoreQuery(new EqualsFilter('product.searchKeywords.keyword', $keyword), 0.4, 'product.searchKeywords.ranking');
+            $query = new ScoreQuery(new EqualsFilter('product.searchKeywords.keyword', $keyword), $score, 'product.searchKeywords.ranking');
             $query->addExtension(ScoredMatchesMarker::EXTENSION_NAME, $marker);
             $criteria->addQuery($query);
         }

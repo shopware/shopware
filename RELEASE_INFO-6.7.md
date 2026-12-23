@@ -603,6 +603,7 @@ The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL 
 
 When the product search runs on MySQL with OR logic, the listing aggregations of the search result no longer repeat the score calculation.
 For this, the search now only matches search keywords with a ranking of at least 1.
+This does not apply when the criteria has a `term` or score queries that the product search did not add, for example a boost of an extension: then the search and its aggregations work as before.
 Rankings in the search configuration are whole numbers, so keywords with a positive ranking from the configuration still match.
 Keywords with a ranking of 0 never added to the score, so for them the search results stay the same.
 Keywords with a negative ranking no longer lower the score, so a negative ranking in the search configuration no longer moves products down or out of the search result.

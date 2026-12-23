@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchPattern;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchTerm;
@@ -61,6 +62,14 @@ class ProductSearchListingAggregationTest extends TestCase
                 ->property($key . '-color', 'color')
                 ->build();
         }
+        $products[] = (new ProductBuilder($this->ids, 'lowest-ranked'))
+            ->price(10)
+            ->visibility()
+            ->manufacturer('lowest-ranked-manufacturer')
+            ->property('small', 'size')
+            ->property('medium', 'size')
+            ->property('large', 'size')
+            ->build();
         static::getContainer()->get('product.repository')->create($products, Context::createDefaultContext());
 
         $this->insertKeyword('ranked', 'zorbex', 500);
@@ -181,11 +190,40 @@ class ProductSearchListingAggregationTest extends TestCase
         $stockQuery = new ScoreQuery(new EqualsFilter('product.active', true), 1.0, 'product.stock');
 
         $optimized = $this->search(trunkKeywordFilter: false, extraQueries: [$stockQuery]);
-        $scored = $this->search(trunkKeywordFilter: false, extraQueries: [clone $stockQuery], unmarked: true);
+        $unoptimized = $this->search(trunkKeywordFilter: true, extraQueries: [clone $stockQuery]);
 
         static::assertTrue($this->hasMarkedKeywordFilter($optimized));
-        static::assertSame(array_values($this->ids->getList(['mixed'])), array_values($optimized->getEntities()->getIds()));
-        $this->assertSameResultsAndFacets($scored, $optimized);
+        static::assertSame(array_values($this->ids->getList(['mixed', 'zero-ranked'])), array_values($optimized->getEntities()->getIds()));
+        $this->assertSameResultsAndFacets($unoptimized, $optimized);
+    }
+
+    public function testKeywordSearchWithABoostFindsZeroRankedKeywordsOfBoostedProducts(): void
+    {
+        $boost = new ScoreQuery(new EqualsFilter('product.manufacturerId', $this->ids->get('zero-ranked-manufacturer')), 100);
+
+        $optimized = $this->search(trunkKeywordFilter: false, extraQueries: [$boost]);
+        $unoptimized = $this->search(trunkKeywordFilter: true, extraQueries: [clone $boost]);
+
+        static::assertTrue($this->hasMarkedKeywordFilter($optimized));
+        static::assertSame(array_values($this->ids->getList(['ranked', 'mixed', 'zero-ranked'])), array_values($optimized->getEntities()->getIds()));
+        static::assertEquals($this->scores($unoptimized), $this->scores($optimized));
+        $this->assertSameResultsAndFacets($unoptimized, $optimized);
+    }
+
+    public function testKeywordSearchFindsAProductWhoseScoreRoundsBelowTheCutoff(): void
+    {
+        $this->insertKeyword('lowest-ranked', 'torbex', 1);
+
+        $result = $this->search(
+            trunkKeywordFilter: false,
+            extraTerms: [new SearchTerm('torbex', 0.7)],
+            extraFilters: [new EqualsAnyFilter('product.properties.id', array_values($this->ids->getList(['small', 'medium', 'large'])))],
+        );
+
+        static::assertTrue($this->hasMarkedKeywordFilter($result));
+        static::assertSame([$this->ids->get('lowest-ranked')], array_values($result->getEntities()->getIds()));
+        static::assertLessThan(0.7, $this->scores($result)[$this->ids->get('lowest-ranked')]);
+        static::assertSame([$this->ids->get('lowest-ranked-manufacturer')], $this->bucketKeys($result, 'manufacturer'));
     }
 
     public function testKeywordSearchEvaluatesTheScoreOnlyForTheIds(): void
@@ -224,14 +262,19 @@ class ProductSearchListingAggregationTest extends TestCase
 
     /**
      * @param list<ScoreQuery> $extraQueries
+     * @param list<SearchTerm> $extraTerms
+     * @param list<Filter> $extraFilters
      *
      * @return EntitySearchResult<ProductCollection>
      */
-    private function search(bool $trunkKeywordFilter, string $searchTerm = 'zorbex', ?string $term = null, array $extraQueries = [], bool $unmarked = false): EntitySearchResult
+    private function search(bool $trunkKeywordFilter, string $searchTerm = 'zorbex', ?string $term = null, array $extraQueries = [], bool $unmarked = false, array $extraTerms = [], array $extraFilters = []): EntitySearchResult
     {
         $pattern = new SearchPattern(new SearchTerm($searchTerm));
         $pattern->addTerm(new SearchTerm('zorbex', 1.2));
         $pattern->addTerm(new SearchTerm('zorbexes', 0.8));
+        foreach ($extraTerms as $extraTerm) {
+            $pattern->addTerm($extraTerm);
+        }
 
         $interpreter = static::createStub(ProductSearchTermInterpreterInterface::class);
         $interpreter->method('interpret')->willReturn($pattern);
@@ -264,6 +307,8 @@ class ProductSearchListingAggregationTest extends TestCase
                 new EqualsFilter('product.searchKeywords.languageId', $context->getLanguageId()),
             ]));
         }
+
+        $criteria->addFilter(...$extraFilters);
 
         return static::getContainer()->get(ProductListingLoader::class)->load($criteria, $context);
     }

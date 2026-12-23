@@ -15,7 +15,6 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('checkout')]
 #[CoversClass(DefaultTaxRatesRewriter::class)]
-#[CoversClass(DefaultTaxRatesRewrite::class)]
 class DefaultTaxRatesRewriterTest extends TestCase
 {
     private const DATE = '2026-12-22';

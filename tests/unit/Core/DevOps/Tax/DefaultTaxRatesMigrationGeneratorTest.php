@@ -15,8 +15,6 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('checkout')]
 #[CoversClass(DefaultTaxRatesMigrationGenerator::class)]
-#[CoversClass(TaxException::class)]
-#[CoversClass(GeneratedDefaultTaxRatesMigration::class)]
 class DefaultTaxRatesMigrationGeneratorTest extends TestCase
 {
     private const BASE = [

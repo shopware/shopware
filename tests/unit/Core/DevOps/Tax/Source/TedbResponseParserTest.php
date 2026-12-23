@@ -14,7 +14,6 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('checkout')]
 #[CoversClass(TedbResponseParser::class)]
-#[CoversClass(PublishedCountryRates::class)]
 class TedbResponseParserTest extends TestCase
 {
     private const DATE = '2026-12-22';

@@ -20,10 +20,6 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 #[Package('checkout')]
 #[CoversClass(MakeTaxMigrationCommand::class)]
-#[CoversClass(BaseDatasetReader::class)]
-#[CoversClass(GeneratedMigrationFiles::class)]
-#[CoversClass(MonorepoCheck::class)]
-#[CoversClass(DefaultTaxRatesDatasetFile::class)]
 class MakeTaxMigrationCommandTest extends TestCase
 {
     private const PROJECT_DIR = '/project';

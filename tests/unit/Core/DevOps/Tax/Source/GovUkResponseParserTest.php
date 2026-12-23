@@ -5,7 +5,6 @@ namespace Shopware\Tests\Unit\Core\DevOps\Tax\Source;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\DevOps\Tax\Source\GovUkResponseParser;
-use Shopware\Core\DevOps\Tax\Source\PublishedRate;
 use Shopware\Core\DevOps\Tax\TaxException;
 use Shopware\Core\Framework\Log\Package;
 
@@ -14,7 +13,6 @@ use Shopware\Core\Framework\Log\Package;
  */
 #[Package('checkout')]
 #[CoversClass(GovUkResponseParser::class)]
-#[CoversClass(PublishedRate::class)]
 class GovUkResponseParserTest extends TestCase
 {
     public function testReadsTheStandardAndReducedRateFromARecordedPage(): void

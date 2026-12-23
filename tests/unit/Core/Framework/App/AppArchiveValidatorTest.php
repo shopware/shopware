@@ -109,6 +109,7 @@ class AppArchiveValidatorTest extends TestCase
         yield 'sibling directory with shared prefix' => ['invalidEntry' => 'TestAppSibling/evil.php'];
         yield 'backslash entry' => ['invalidEntry' => 'TestApp\\marker.txt'];
         yield 'backslash traversal' => ['invalidEntry' => 'TestApp\\..\\evil.php'];
+        yield 'backslash traversal inside app folder' => ['invalidEntry' => 'TestApp/..\\..\\evil.php'];
         yield 'absolute path entry' => ['invalidEntry' => '/etc/passwd'];
     }
 
@@ -173,6 +174,7 @@ class AppArchiveValidatorTest extends TestCase
     public static function directoryTraversalEntryProvider(): iterable
     {
         yield 'parent traversal segment' => ['maliciousEntry' => 'TestApp/../evil.php'];
+        yield 'directory name ending with double dots' => ['maliciousEntry' => 'TestApp/foo../OtherApp/evil.php'];
         yield 'trailing dot-dot segment' => ['maliciousEntry' => 'TestApp/..'];
         yield 'bare dot-dot entry' => ['maliciousEntry' => '..'];
     }
@@ -220,8 +222,8 @@ class AppArchiveValidatorTest extends TestCase
         yield 'nested files' => [
             'entries' => ['TestApp/manifest.xml', 'TestApp/Resources/app/x.js'],
         ];
-        yield 'double dots inside segment name' => [
-            'entries' => ['TestApp/manifest.xml', 'TestApp/foo../bar'],
+        yield 'double dots inside file name' => [
+            'entries' => ['TestApp/manifest.xml', 'TestApp/foo..bar'],
         ];
     }
 

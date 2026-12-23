@@ -39,14 +39,12 @@ class Migration1796290428AddUpdatedAtIndexToSalesChannelApiContextTest extends N
         $migration->update($this->connection);
         $migration->update($this->connection);
 
-        $columns = $this->connection->fetchFirstColumn(
-            'SELECT COLUMN_NAME FROM information_schema.STATISTICS
-             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND INDEX_NAME = :index
-             ORDER BY SEQ_IN_INDEX',
-            ['table' => 'sales_channel_api_context', 'index' => self::INDEX_NAME]
-        );
-
-        static::assertSame(['updated_at'], $columns);
+        static::assertTrue(TableHelper::indexSpansColumns(
+            $this->connection,
+            'sales_channel_api_context',
+            self::INDEX_NAME,
+            ['updated_at'],
+        ));
     }
 
     public function testIndexCreationSurvivesNonStandardForeignKeyGuard(): void

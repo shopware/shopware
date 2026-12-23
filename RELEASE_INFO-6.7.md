@@ -192,10 +192,7 @@ When your extension raises this error for specific deliveries, build it with `Sh
 
 ### Expired sales channel contexts are deleted through an index
 
-`sales_channel_api_context` gains an index on `updated_at`, used by the `sales_channel_context.cleanup` scheduled task.
-Without it, the task scanned and locked the whole table, and storefront requests that write their context waited until it finished.
-On large tables, the migration that adds the index can take several minutes.
-MySQL and MariaDB build it online, without blocking writes.
+`sales_channel_api_context` gains an index on `updated_at`; on large tables the migration that adds it can take several minutes.
 If your project already added an index on `updated_at` under a different name, drop one of the two after the update.
 
 ### Subscription IDs on `RecurringDataStruct`

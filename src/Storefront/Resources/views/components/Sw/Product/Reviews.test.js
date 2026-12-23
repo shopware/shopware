@@ -49,6 +49,20 @@ function createReviewFilters() {
     return { component: mount(ProductReviewFilters, el, { productId: 'p1' }), el };
 }
 
+function createReviewForm() {
+    const el = document.createElement('section');
+    el.innerHTML = `
+        <div class="sw-product-review-form__modal">
+            <button class="sw-modal__close" data-bs-dismiss="modal"></button>
+            <form class="sw-product-review-form__form"><input name="id"></form>
+            <button class="sw-product-review-form__cancel" data-bs-dismiss="modal">Cancel</button>
+        </div>
+    `;
+    document.body.append(el);
+
+    return { component: mount(ProductReviewForm, el, { productId: 'p1' }), el, form: el.querySelector('form') };
+}
+
 describe('Sw:Product:Reviews', () => {
     let fetchReviews;
 
@@ -345,6 +359,49 @@ describe('Sw:Product:Reviews', () => {
 
         // The product has its first review now, so the invitation to write one goes away.
         expect(el.querySelector('.sw-product-review-form__empty').hidden).toBe(true);
+
+        component.destroy();
+    });
+
+    it('keeps the modal open while the review is saved', () => {
+        const { component, el, form } = createReviewForm();
+        const modal = el.querySelector('.sw-product-review-form__modal');
+        const isHidePrevented = () => {
+            const event = new Event('hide.bs.modal', { cancelable: true });
+            modal.dispatchEvent(event);
+
+            return event.defaultPrevented;
+        };
+
+        expect(isHidePrevented()).toBe(false);
+
+        // Sw:Form marks the form as busy until the request is done.
+        form.setAttribute('aria-busy', 'true');
+        expect(isHidePrevented()).toBe(true);
+
+        form.removeAttribute('aria-busy');
+        expect(isHidePrevented()).toBe(false);
+
+        component.destroy();
+    });
+
+    it.each([
+        ['Form:Response', { payload: { id: 'review-1' } }],
+        ['Form:Error', {}],
+        ['Form:ValidationFailed', { invalidFields: [] }],
+    ])('disables the buttons that close the modal while the review is saved, until %s', (eventName, payload) => {
+        const { component, el, form } = createReviewForm();
+        const buttons = [...el.querySelectorAll('[data-bs-dismiss="modal"]')];
+        const disabled = () => buttons.map((button) => button.disabled);
+
+        listener('Form:Submit')({ form: document.createElement('form') });
+        expect(disabled()).toEqual([false, false]);
+
+        listener('Form:Submit')({ form });
+        expect(disabled()).toEqual([true, true]);
+
+        listener(eventName)({ form, ...payload });
+        expect(disabled()).toEqual([false, false]);
 
         component.destroy();
     });

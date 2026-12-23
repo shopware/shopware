@@ -697,29 +697,19 @@ class SearchCasesTest extends TestCase
             'expectedFirst' => 'j3-target',
         ];
 
-        // catenate_numbers contribution: a plain-digit query like "33"
-        // matches a comma-decimal indexed product (`3,3 mm`) because
-        // word_delimiter_graph with catenate_numbers=true joins the two `3`
-        // sub-parts of `3.3mm` into a standalone `33` token, alongside the
-        // glued `33mm` from catenate_all. Without catenate_numbers, the only
-        // path to the doc is prefix-of-`33mm`; the standalone-token route is
-        // measurably stronger for multi-token queries.
-        //
-        // The decoy `"Hammer 33 mm"` indexes `33` directly via wd_graph
-        // split_on_numerics, so it also matches `33`. The target wins by
-        // matching both `33` AND `drill`, while the decoy only matches `33`.
         $ids = new IdsCollection();
-        yield 'query "33 drill" finds "3,3 mm Drill" via catenate_numbers' => [
+        yield 'decimal query finds the same decimal written with a comma, not the joined digits' => [
             'ids' => $ids,
             'products' => [
                 self::product($ids, 'j4-target', 'DE-J4-1', 'Bohrer 3,3 mm Drill HSS'),
-                self::product($ids, 'j4-other', 'DE-J4-2', 'Hammer 33 mm Set'),
+                self::product($ids, 'j4-other', 'DE-J4-2', 'Bohrer 33 mm Drill HSS'),
             ],
             'searchFields' => ['name'],
             'searchScores' => ['name' => 1000],
             'minScore' => null,
-            'term' => '33 drill',
+            'term' => 'drill 3.3',
             'expectedFirst' => 'j4-target',
+            'mustNotContainKeys' => ['j4-other'],
         ];
 
         $ids = new IdsCollection();
@@ -929,6 +919,7 @@ class SearchCasesTest extends TestCase
         yield 'word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6'];
         yield 'word with a one-character part and a plus sign' => ['Galaxy S9+ Huelle', 'Galaxy S9+ Huelle Leder', 'Huelle Leder Galaxy Case S9+'];
         yield 'fraction with an inch mark' => ['PrimoFlex 3/4" 25 m', 'Schlauch PrimoFlex 3/4" 25 m', '25 m Schlauch 3/4" PrimoFlex'];
+        yield 'fraction' => ['PrimoFlex 3/4 25 m', 'Schlauch PrimoFlex 3/4 25 m', '25 m Schlauch 3/4 PrimoFlex'];
         yield 'German: word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6', true];
     }
 

@@ -84,6 +84,14 @@ elasticsearch:
                     type: pattern_replace
                     pattern: '(^|\s)(\d+(?:[./,''\-]\d+)*)\s+([^\d\s])'
                     replacement: '$1$2$3'
+                sw_fraction_protect:
+                    type: pattern_replace
+                    pattern: '(?<![0-9/]|[0-9]-)([0-9])/([0-9])(?![0-9/])'
+                    replacement: "$1\u2044$2"
+                sw_decimal_protect:
+                    type: pattern_replace
+                    pattern: '(?<![0-9.,])([0-9])[.,]([0-9]0?)(?![0-9]|[.,][0-9])'
+                    replacement: "$1\u2396$2"
             analyzer:
                 sw_whitespace_analyzer:
                     type: custom
@@ -96,13 +104,13 @@ elasticsearch:
                 sw_admin_completion_index_analyzer:
                     type: custom
                     tokenizer: whitespace
-                    char_filter: [ 'sw_decimal_normalize', 'sw_unit_glue' ]
-                    filter: [ 'sw_word_delimiter_filter', 'flatten_graph', 'lowercase', 'sw_length_min', 'sw_fraction_token', 'remove_duplicates' ]
+                    char_filter: [ 'sw_decimal_normalize', 'sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect' ]
+                    filter: [ 'sw_word_delimiter_filter', 'flatten_graph', 'lowercase', 'sw_length_min', 'remove_duplicates' ]
                 sw_admin_completion_search_analyzer:
                     type: custom
                     tokenizer: whitespace
-                    char_filter: [ 'sw_decimal_normalize', 'sw_unit_glue' ]
-                    filter: [ 'sw_short_part_keyword_marker', 'sw_plus_suffix_multiplexer', 'sw_inch_fraction_strip', 'sw_inch_decimal_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter' ]
+                    char_filter: [ 'sw_decimal_normalize', 'sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect' ]
+                    filter: [ 'sw_short_part_keyword_marker', 'sw_plus_suffix_token', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter' ]
             filter:
                 sw_ngram_filter:
                     type: ngram
@@ -118,30 +126,15 @@ elasticsearch:
                     generate_word_parts: true
                     split_on_numerics: true
                     ignore_keywords: true
+                    type_table: [ '\u2044 => DIGIT', '\u2396 => DIGIT' ]
                 sw_short_part_keyword_marker:
                     type: keyword_marker
-                    keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*|[0-9]/[0-9]["''“”‘’″]+'
-                sw_plus_suffix_strip:
-                    type: pattern_replace
-                    pattern: '(?i)^([a-z0-9]*(?:[a-z][0-9]|[0-9][a-z]))\++$'
-                    replacement: '$1'
-                sw_plus_suffix_multiplexer:
-                    type: multiplexer
-                    filters: [ 'sw_plus_suffix_strip' ]
-                    preserve_original: true
-                sw_inch_fraction_strip:
-                    type: pattern_replace
-                    pattern: '^([0-9]/[0-9])["''“”‘’″]+$'
-                    replacement: '$1'
-                sw_inch_decimal_catenate:
-                    type: pattern_replace
-                    pattern: '^([0-9])[.,]([0-9])["''“”‘’″]+$'
-                    replacement: '$1$2'
-                sw_fraction_token:
+                    keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*'
+                sw_plus_suffix_token:
                     type: pattern_capture
                     preserve_original: true
                     patterns:
-                        - '(?<![0-9/]|[0-9]-)([0-9]/[0-9])(?![0-9/])'
+                        - '(?i)^([a-z0-9]*(?:[a-z][0-9]|[0-9][a-z]))\++$'
                 sw_length_min:
                     type: length
                     min: 2
@@ -213,6 +206,14 @@ elasticsearch:
                 type: pattern_replace
                 pattern: '(^|\s)(\d+(?:[./,''\-]\d+)*)\s+([^\d\s])'
                 replacement: '$1$2$3'
+            sw_fraction_protect:
+                type: pattern_replace
+                pattern: '(?<![0-9/]|[0-9]-)([0-9])/([0-9])(?![0-9/])'
+                replacement: "$1\u2044$2"
+            sw_decimal_protect:
+                type: pattern_replace
+                pattern: '(?<![0-9.,])([0-9])[.,]([0-9]0?)(?![0-9]|[.,][0-9])'
+                replacement: "$1\u2396$2"
         analyzer:
             sw_whitespace_analyzer:
                 type: custom
@@ -221,13 +222,13 @@ elasticsearch:
             sw_whitespace_technical_term_index_analyzer:
                 type: custom
                 tokenizer: whitespace
-                char_filter: ['sw_unit_glue']
-                filter: ['sw_word_delimiter_filter', 'flatten_graph', 'lowercase', 'sw_length_min', 'sw_fraction_token', 'sw_decimal_normalize_token', 'remove_duplicates']
+                char_filter: ['sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect']
+                filter: ['sw_word_delimiter_filter', 'flatten_graph', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates']
             sw_whitespace_technical_term_search_analyzer:
                 type: custom
                 tokenizer: whitespace
-                char_filter: ['sw_unit_glue']
-                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_multiplexer', 'sw_inch_fraction_strip', 'sw_inch_decimal_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
+                char_filter: ['sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect']
+                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_token', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_unique_filter']
             sw_ngram_analyzer:
                 type: custom
                 tokenizer: whitespace
@@ -239,13 +240,13 @@ elasticsearch:
             sw_english_technical_term_index_analyzer:
                 type: custom
                 tokenizer: whitespace
-                char_filter: ['sw_unit_glue']
-                filter: ['sw_word_delimiter_filter', 'flatten_graph', 'lowercase', 'sw_length_min', 'sw_fraction_token', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_english_stop_filter']
+                char_filter: ['sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect']
+                filter: ['sw_word_delimiter_filter', 'flatten_graph', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_english_stop_filter']
             sw_english_technical_term_search_analyzer:
                 type: custom
                 tokenizer: whitespace
-                char_filter: ['sw_unit_glue']
-                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_multiplexer', 'sw_inch_fraction_strip', 'sw_inch_decimal_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_english_stop_filter', 'sw_unique_filter']
+                char_filter: ['sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect']
+                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_token', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_english_stop_filter', 'sw_unique_filter']
             sw_german_analyzer:
                 type: custom
                 tokenizer: whitespace
@@ -253,13 +254,13 @@ elasticsearch:
             sw_german_technical_term_index_analyzer:
                 type: custom
                 tokenizer: whitespace
-                char_filter: ['sw_decimal_normalize', 'sw_unit_glue']
-                filter: ['sw_word_delimiter_filter', 'flatten_graph', 'lowercase', 'sw_length_min', 'sw_fraction_token', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_german_stop_filter']
+                char_filter: ['sw_decimal_normalize', 'sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect']
+                filter: ['sw_word_delimiter_filter', 'flatten_graph', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_german_stop_filter']
             sw_german_technical_term_search_analyzer:
                 type: custom
                 tokenizer: whitespace
-                char_filter: ['sw_decimal_normalize', 'sw_unit_glue']
-                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_multiplexer', 'sw_inch_fraction_strip', 'sw_inch_decimal_catenate', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_german_stop_filter', 'sw_unique_filter']
+                char_filter: ['sw_decimal_normalize', 'sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect']
+                filter: ['sw_short_part_keyword_marker', 'sw_plus_suffix_token', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'sw_decimal_normalize_token', 'remove_duplicates', 'sw_german_stop_filter', 'sw_unique_filter']
         filter:
             sw_ngram_filter:
                 type: ngram
@@ -275,30 +276,15 @@ elasticsearch:
                 generate_word_parts: true
                 split_on_numerics: true
                 ignore_keywords: true
+                type_table: ['\u2044 => DIGIT', '\u2396 => DIGIT']
             sw_short_part_keyword_marker:
                 type: keyword_marker
-                keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*|[0-9]/[0-9]["''“”‘’″]+'
-            sw_plus_suffix_strip:
-                type: pattern_replace
-                pattern: '(?i)^([a-z0-9]*(?:[a-z][0-9]|[0-9][a-z]))\++$'
-                replacement: '$1'
-            sw_plus_suffix_multiplexer:
-                type: multiplexer
-                filters: ['sw_plus_suffix_strip']
-                preserve_original: true
-            sw_inch_fraction_strip:
-                type: pattern_replace
-                pattern: '^([0-9]/[0-9])["''“”‘’″]+$'
-                replacement: '$1'
-            sw_inch_decimal_catenate:
-                type: pattern_replace
-                pattern: '^([0-9])[.,]([0-9])["''“”‘’″]+$'
-                replacement: '$1$2'
-            sw_fraction_token:
+                keywords_pattern: '(?i)[a-z0-9]*(?:[a-z][0-9]|[0-9][a-z])\+*'
+            sw_plus_suffix_token:
                 type: pattern_capture
                 preserve_original: true
                 patterns:
-                    - '(?<![0-9/]|[0-9]-)([0-9]/[0-9])(?![0-9/])'
+                    - '(?i)^([a-z0-9]*(?:[a-z][0-9]|[0-9][a-z]))\++$'
             sw_length_min:
                 type: length
                 min: 2
@@ -313,10 +299,10 @@ elasticsearch:
                 preserve_original: true
                 patterns:
                     # Pure-zero fraction → integer: "5.0"/"5.00" → "5"
-                    - '(\d+)\.0+(?=\D|$)'
+                    - '(\d+)[.\u2396]0+(?=\D|$)'
                     # Trailing zeros after non-zero digit → trimmed:
                     # "3.30" → "3.3", "5.150" → "5.15"
-                    - '(\d+\.\d*[1-9])0+(?=\D|$)'
+                    - '(\d+[.\u2396]\d*[1-9])0+(?=\D|$)'
             sw_unique_filter:
                 type: unique
                 only_on_same_position: false

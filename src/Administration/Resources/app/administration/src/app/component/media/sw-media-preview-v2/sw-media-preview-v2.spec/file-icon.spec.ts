@@ -123,6 +123,48 @@ describe('src/app/component/media/sw-media-preview-v2 file icon', () => {
     });
 
     /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('follows the size of the box the preview is positioned in', async () => {
+        const observers: { callback: () => void; observe: jest.Mock; disconnect: jest.Mock }[] = [];
+        window.ResizeObserver = jest.fn((callback: () => void) => {
+            const observer = { callback, observe: jest.fn(), disconnect: jest.fn(), unobserve: jest.fn() };
+            observers.push(observer);
+
+            return observer;
+        }) as unknown as typeof ResizeObserver;
+
+        try {
+            const box = document.createElement('div');
+            const offsetParent = jest.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(box);
+            jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(40);
+            jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(0);
+            const boxHeight = jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40);
+
+            const wrapper = await createWrapper(createMedia());
+
+            expect(observers[0].observe).toHaveBeenCalledWith(box);
+            expect(wrapper.find('.mt-file-icon').attributes('style')).toContain('var(--scale-size-40)');
+
+            boxHeight.mockReturnValue(24);
+            observers[0].callback();
+            await flushPromises();
+
+            expect(wrapper.find('.mt-file-icon').attributes('style')).toContain('var(--scale-size-24)');
+
+            wrappers.splice(0).forEach((mounted) => mounted.unmount());
+
+            expect(observers[0].disconnect).toHaveBeenCalledTimes(1);
+
+            // Without a positioned parent only the preview itself is observed
+            offsetParent.mockReturnValue(null);
+            const unpositioned = await createWrapper(createMedia());
+
+            expect(observers[1].observe).toHaveBeenCalledWith(unpositioned.element);
+        } finally {
+            delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+        }
+    });
+
+    /** @characterization */
     it.activeFeatureFlags(['v6.8.0.0'])(
         'takes the format of stored media from its mime type, and from its extension for a generic one',
         async () => {

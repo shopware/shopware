@@ -34,6 +34,7 @@ class CollectionBusinessEvent implements FlowEventAware, BusinessEventEncoderTes
                 '_uniqueIdentifier' => $tax->getId(),
                 'versionId' => null,
                 'name' => $tax->getName(),
+                'technicalName' => null,
                 'taxRate' => $tax->getTaxRate(),
                 'position' => $tax->getPosition(),
                 'customFields' => null,

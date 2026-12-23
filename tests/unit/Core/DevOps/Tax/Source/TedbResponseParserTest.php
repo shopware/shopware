@@ -389,7 +389,7 @@ class TedbResponseParserTest extends TestCase
      */
     private function sorted(array $values): array
     {
-        $values = array_map('strval', $values);
+        $values = array_map(strval(...), $values);
         sort($values);
 
         return $values;

@@ -77,7 +77,7 @@ class DefaultTaxRatesMigrationGenerator
 
             $unknown = array_diff(array_keys($entry), [...self::GROUPS, 'publishedReducedRates', 'publishedParkingRates', 'upcoming']);
             if ($unknown !== []) {
-                throw TaxException::datasetInvalid(\sprintf('The entry "%s" has the unknown keys "%s".', $iso, implode('", "', array_map('strval', $unknown))));
+                throw TaxException::datasetInvalid(\sprintf('The entry "%s" has the unknown keys "%s".', $iso, implode('", "', array_map(strval(...), $unknown))));
             }
 
             foreach (self::GROUPS as $group) {

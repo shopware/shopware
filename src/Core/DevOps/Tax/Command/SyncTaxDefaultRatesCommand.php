@@ -63,7 +63,7 @@ class SyncTaxDefaultRatesCommand extends Command
 
         $raw = $this->datasetFile->read();
         $dataset = $this->datasetFile->decode($raw);
-        $countries = array_values(array_filter(array_map('strval', array_keys($dataset)), static fn (string $iso): bool => $iso !== 'unresolved'));
+        $countries = array_values(array_filter(array_map(strval(...), array_keys($dataset)), static fn (string $iso): bool => $iso !== 'unresolved'));
 
         try {
             $published = $this->fetchPublishedRates($countries, $date);

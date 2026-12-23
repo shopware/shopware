@@ -3,12 +3,11 @@
 namespace Shopware\Tests\Migration\Core\Traits;
 
 use Doctrine\DBAL\Connection;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Migration\Traits\AbstractDefaultTaxRatesMigration;
 use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleCollection;
 use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleEntity;
 use Shopware\Tests\Migration\MigrationTestTrait;
@@ -17,7 +16,7 @@ use Shopware\Tests\Migration\MigrationTestTrait;
  * @internal
  */
 #[Package('checkout')]
-#[CoversClass(AbstractDefaultTaxRatesMigration::class)]
+#[CoversNothing]
 class AbstractDefaultTaxRatesMigrationTest extends TestCase
 {
     use MigrationTestTrait;

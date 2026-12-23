@@ -42,17 +42,17 @@ class BaseDatasetReaderTest extends TestCase
 
     public function testFailsForAnUnknownBase(): void
     {
-        $this->assertBaseUnreadable(fn () => (new BaseDatasetReader())->read($this->projectDir, 'nowhere'), 'nowhere');
+        $this->assertBaseUnreadable(fn (): ?string => (new BaseDatasetReader())->read($this->projectDir, 'nowhere'), 'nowhere');
     }
 
     public function testRejectsAnEmptyBase(): void
     {
-        $this->assertBaseUnreadable(fn () => (new BaseDatasetReader())->read($this->projectDir, ''), '');
+        $this->assertBaseUnreadable(fn (): ?string => (new BaseDatasetReader())->read($this->projectDir, ''), '');
     }
 
     public function testRejectsABaseThatLooksLikeAnOption(): void
     {
-        $this->assertBaseUnreadable(fn () => (new BaseDatasetReader())->listGeneratedFiles($this->projectDir, '--output=x'), '--output=x');
+        $this->assertBaseUnreadable(fn (): array => (new BaseDatasetReader())->listGeneratedFiles($this->projectDir, '--output=x'), '--output=x');
     }
 
     public function testListsNothingWhenTheBaseHasNoGeneratedFiles(): void
@@ -62,7 +62,7 @@ class BaseDatasetReaderTest extends TestCase
 
     public function testListingFailsForAnUnknownBase(): void
     {
-        $this->assertBaseUnreadable(fn () => (new BaseDatasetReader())->listGeneratedFiles($this->projectDir, 'nowhere'), 'nowhere');
+        $this->assertBaseUnreadable(fn (): array => (new BaseDatasetReader())->listGeneratedFiles($this->projectDir, 'nowhere'), 'nowhere');
     }
 
     private function assertBaseUnreadable(\Closure $call, string $base): void

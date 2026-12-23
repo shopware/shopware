@@ -67,7 +67,8 @@ class ScriptTwigLoader implements LoaderInterface
         }
 
         foreach ($this->script->getIncludes() as $include) {
-            if ($include->getName() === $name && $include->isActive()) {
+            // lifecycle scripts also run while the app is inactive, then its includes are inactive too
+            if ($include->getName() === $name && ($include->isActive() || !$this->script->isActive())) {
                 return $include;
             }
         }

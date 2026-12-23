@@ -209,6 +209,23 @@ class AppManagerTest extends TestCase
         static::assertCount(1, $traces[AppInstalledHook::HOOK_NAME]);
     }
 
+    public function testLifecycleScriptsOfInactiveAppCanUseIncludes(): void
+    {
+        $manifest = Manifest::createFromXmlFile(__DIR__ . '/_fixtures/withLifecycleScriptIncludes/manifest.xml');
+        $this->appManager->install($manifest, new AppInstallParameters(activate: false), $this->context);
+
+        $app = $this->appRepository->search(new Criteria(), $this->context)->getEntities()->first();
+        static::assertNotNull($app);
+        static::assertFalse($app->isActive());
+
+        $this->appManager->uninstall($app, $this->context);
+
+        $traces = static::getContainer()->get(ScriptTraces::class)->getTraces();
+        static::assertSame('app installed', (string) $traces[AppInstalledHook::HOOK_NAME][0]['output'][0]);
+        static::assertSame('app deleted', (string) $traces[AppDeletedHook::HOOK_NAME][0]['output'][0]);
+        static::assertSame([], $this->appRepository->searchIds(new Criteria(), $this->context)->getIds());
+    }
+
     public function testInstallWithoutDescription(): void
     {
         $manifest = Manifest::createFromXmlFile(__DIR__ . '/_fixtures/withoutDescription/manifest.xml');

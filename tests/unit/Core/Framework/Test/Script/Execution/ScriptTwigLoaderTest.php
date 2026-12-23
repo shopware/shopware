@@ -73,6 +73,36 @@ class ScriptTwigLoaderTest extends TestCase
         static::assertFalse($this->scriptLoader->exists('doesNotExist'));
     }
 
+    #[DataProvider('includeProvider')]
+    public function testFindsIncludeDependingOnTheStateOfScriptAndInclude(bool $scriptActive, bool $includeActive, bool $expected): void
+    {
+        $include = new Script('include/lib.twig', 'include', new \DateTimeImmutable(), active: $includeActive);
+        $script = new Script('app-installed/install.twig', 'script', new \DateTimeImmutable(), includes: [$include], active: $scriptActive);
+
+        static::assertSame($expected, (new ScriptTwigLoader($script))->exists('include/lib.twig'));
+    }
+
+    public static function includeProvider(): \Generator
+    {
+        yield 'active script loads an active include' => [
+            'scriptActive' => true,
+            'includeActive' => true,
+            'expected' => true,
+        ];
+
+        yield 'active script does not load an inactive include' => [
+            'scriptActive' => true,
+            'includeActive' => false,
+            'expected' => false,
+        ];
+
+        yield 'lifecycle script of an inactive app loads the include of the same app' => [
+            'scriptActive' => false,
+            'includeActive' => false,
+            'expected' => true,
+        ];
+    }
+
     #[DataProvider('cachingProvider')]
     public function testDifferentCacheKey(Script $first, Script $second, bool $expected): void
     {

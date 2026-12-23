@@ -20,6 +20,7 @@ use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Promotion\Aggregate\PromotionDiscount\PromotionDiscountEntity;
 use Shopware\Core\Checkout\Promotion\Cart\Discount\Composition\DiscountCompositionBuilder;
@@ -34,10 +35,14 @@ use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionExcludedError;
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotEligibleError;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionCalculator;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
+use Shopware\Core\Checkout\Promotion\PromotionEntity;
 use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Checkout\Promotion\Rule\PromotionLineItemRule;
+use Shopware\Core\Content\Rule\RuleCollection;
+use Shopware\Core\Content\Rule\RuleEntity;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\Stub\Rule\FalseRule;
@@ -527,6 +532,87 @@ class PromotionCalculatorTest extends TestCase
         static::assertSame('promotion-not-eligible-not-logged-in', $error->getMessageKey());
     }
 
+    public function testGuestGetsGenericErrorWhenOnlyCartRuleFails(): void
+    {
+        $discountItem = $this->getDiscountItem('promotion')
+            ->setPayloadValue('code', 'PROMO10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRule(new TrueRule(), new FalseRule()));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $cart = new Cart('promotion-test');
+
+        $this->promotionCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context,
+            new CartBehavior()
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible', $error->getMessageKey());
+    }
+
+    public function testGuestGetsNotLoggedInErrorWhenPersonaRuleFails(): void
+    {
+        $discountItem = $this->getDiscountItem('promotion')
+            ->setPayloadValue('code', 'PROMO10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRule(new FalseRule(), new TrueRule()));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $cart = new Cart('promotion-test');
+
+        $this->promotionCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context,
+            new CartBehavior()
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible-not-logged-in', $error->getMessageKey());
+    }
+
+    public function testGuestGetsGenericErrorWhenPersonaCustomersAssignedWithoutRestriction(): void
+    {
+        $discountItem = $this->getDiscountItem('promotion')
+            ->setPayloadValue('code', 'PROMO10')
+            ->setPayloadValue('hasPersonaRestriction', true)
+            ->setPayloadValue('conditionRuleIds', ['rule-id-1'])
+            ->setRequirement($this->getPreconditionRuleWithPersonaCustomers(new FalseRule()));
+
+        $context = static::createStub(SalesChannelContext::class);
+        $context->method('getCustomer')->willReturn(null);
+
+        $cart = new Cart('promotion-test');
+
+        $this->promotionCalculator->calculate(
+            new LineItemCollection([$discountItem]),
+            $cart,
+            $cart,
+            $context,
+            new CartBehavior()
+        );
+
+        static::assertCount(1, $cart->getErrors());
+        $error = $cart->getErrors()->first();
+        static::assertInstanceOf(PromotionNotEligibleError::class, $error);
+        static::assertSame('promotion-not-eligible', $error->getMessageKey());
+    }
+
     public function testRuleIdsPassedToNotEligibleError(): void
     {
         $discountItem = $this->getDiscountItem('promotion')
@@ -703,6 +789,38 @@ class PromotionCalculatorTest extends TestCase
         $cart->setPrice(new CartPrice(100, 100, 100, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS));
 
         return $cart;
+    }
+
+    private function getPreconditionRule(Rule $personaRule, Rule $cartRule): Rule
+    {
+        $promotion = new PromotionEntity();
+        $promotion->setPersonaRules(new RuleCollection([$this->getRuleEntity($personaRule)]));
+        $promotion->setCartRules(new RuleCollection([$this->getRuleEntity($cartRule)]));
+
+        return $promotion->getPreconditionRule();
+    }
+
+    private function getPreconditionRuleWithPersonaCustomers(Rule $cartRule): Rule
+    {
+        $customer = new CustomerEntity();
+        $customer->setUniqueIdentifier(Uuid::randomHex());
+        $customer->setCustomerNumber('1000');
+
+        $promotion = new PromotionEntity();
+        $promotion->setCustomerRestriction(false);
+        $promotion->setPersonaCustomers(new CustomerCollection([$customer]));
+        $promotion->setCartRules(new RuleCollection([$this->getRuleEntity($cartRule)]));
+
+        return $promotion->getPreconditionRule();
+    }
+
+    private function getRuleEntity(Rule $rule): RuleEntity
+    {
+        $ruleEntity = new RuleEntity();
+        $ruleEntity->setUniqueIdentifier(Uuid::randomHex());
+        $ruleEntity->setPayload($rule);
+
+        return $ruleEntity;
     }
 
     private function getDiscountItem(string $promotionId): LineItem

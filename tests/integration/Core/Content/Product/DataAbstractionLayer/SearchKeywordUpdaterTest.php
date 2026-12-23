@@ -6,6 +6,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductEntity;
@@ -174,7 +175,7 @@ class SearchKeywordUpdaterTest extends TestCase
 
         $updater = new SearchKeywordUpdater(
             $this->connection,
-            static::getContainer()->get('language.repository'),
+            new ProductIndexingLanguageLoader(static::getContainer()->get('language.repository')),
             $this->productRepository,
             $analyzer,
             new MockClock()
@@ -220,7 +221,7 @@ class SearchKeywordUpdaterTest extends TestCase
         $analyzer->method('analyze')->willReturn(new AnalyzedKeywordCollection([new AnalyzedKeyword('after', 750)]));
         $updater = new SearchKeywordUpdater(
             $connection,
-            static::getContainer()->get('language.repository'),
+            new ProductIndexingLanguageLoader(static::getContainer()->get('language.repository')),
             $this->productRepository,
             $analyzer,
             new MockClock()
@@ -430,7 +431,7 @@ class SearchKeywordUpdaterTest extends TestCase
 
         $searchKeywordUpdater = new SearchKeywordUpdater(
             $this->connection,
-            $languageRepository,
+            new ProductIndexingLanguageLoader($languageRepository),
             $this->productRepository,
             $analyzer,
             new MockClock()
@@ -659,7 +660,7 @@ class SearchKeywordUpdaterTest extends TestCase
 
         $searchKeywordUpdater = new SearchKeywordUpdater(
             $this->connection,
-            $languageRepository,
+            new ProductIndexingLanguageLoader($languageRepository),
             $this->productRepository,
             $analyzer,
             new MockClock()
@@ -829,7 +830,7 @@ class SearchKeywordUpdaterTest extends TestCase
 
         return new SearchKeywordUpdater(
             $this->connection,
-            static::getContainer()->get('language.repository'),
+            new ProductIndexingLanguageLoader(static::getContainer()->get('language.repository')),
             $this->productRepository,
             $analyzer,
             new MockClock()
@@ -1001,7 +1002,7 @@ class SearchKeywordUpdaterTest extends TestCase
     private function restoreParentNameSearch(array $originalState): void
     {
         $parentNameConfigIds = array_map(
-            'strval',
+            strval(...),
             $this->connection->fetchFirstColumn(
                 'SELECT LOWER(HEX(id)) FROM product_search_config_field WHERE field = :field',
                 ['field' => 'parent.name']

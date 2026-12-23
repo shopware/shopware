@@ -117,12 +117,16 @@ class CreateAliasTaskHandler extends ScheduledTaskHandler
 
             $this->createAlias($index, $alias);
 
+            $settings = ['refresh_interval' => null];
+
+            $replicas = $this->config['settings']['index']['number_of_replicas'] ?? null;
+            if ($replicas !== null) {
+                $settings['number_of_replicas'] = $replicas;
+            }
+
             $this->client->indices()->putSettings([
                 'index' => $index,
-                'body' => [
-                    'number_of_replicas' => $this->config['settings']['index']['number_of_replicas'],
-                    'refresh_interval' => null,
-                ],
+                'body' => $settings,
             ]);
 
             $this->connection->executeStatement(

@@ -132,9 +132,7 @@ class ShopConfigurationControllerTest extends TestCase
             ]);
 
         $this->translator->method('trans')->willReturnCallback(
-            function (string $key): string {
-                return $this->getLanguageTranslations()[$key] ?? $key;
-            }
+            fn (string $key): string => $this->getLanguageTranslations()[$key] ?? $key
         );
 
         $this->twig->expects($this->once())->method('render')
@@ -326,9 +324,7 @@ class ShopConfigurationControllerTest extends TestCase
         $this->envConfigWriter->expects($this->once())->method('writeConfig')->willThrowException(new \Exception('Test Exception'));
 
         $this->translator->method('trans')->willReturnCallback(
-            function (string $key): string {
-                return $this->getLanguageTranslations()[$key] ?? $key;
-            }
+            fn (string $key): string => $this->getLanguageTranslations()[$key] ?? $key
         );
         $this->twig->expects($this->once())->method('render')
             ->with(

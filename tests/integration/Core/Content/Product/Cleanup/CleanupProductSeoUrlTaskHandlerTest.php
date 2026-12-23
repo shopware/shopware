@@ -47,6 +47,7 @@ class CleanupProductSeoUrlTaskHandlerTest extends TestCase
         $this->createSeoUrl('deleted-redirect', $ids->get('deleted'), 'frontend.detail.page', isCanonical: false, isDeleted: true);
         $this->createSeoUrl('deleted-headless', $ids->get('deleted'), 'store-api.product.detail');
         $this->createSeoUrl('category', $ids->get('category'), 'frontend.navigation.page');
+        $this->setOrphanedAt('-31 days');
 
         $this->handler->run();
 
@@ -58,10 +59,56 @@ class CleanupProductSeoUrlTaskHandlerTest extends TestCase
         for ($i = 0; $i < 1001; ++$i) {
             $this->createSeoUrl('deleted-' . $i, Uuid::randomHex(), 'frontend.detail.page');
         }
+        $this->setOrphanedAt('-31 days');
 
         $this->handler->run();
 
         static::assertSame([], $this->fetchSeoPaths());
+    }
+
+    public function testKeepsSeoUrlsDuringGracePeriod(): void
+    {
+        $this->createSeoUrl('deleted', Uuid::randomHex(), 'frontend.detail.page', isDeleted: true);
+
+        $this->handler->run();
+
+        static::assertSame(['deleted'], $this->fetchSeoPaths());
+        static::assertNotNull($this->fetchOrphanedAt('deleted'));
+
+        $this->setOrphanedAt('-29 days');
+        $orphanedAt = $this->fetchOrphanedAt('deleted');
+
+        $this->handler->run();
+
+        static::assertSame(['deleted'], $this->fetchSeoPaths());
+        static::assertSame($orphanedAt, $this->fetchOrphanedAt('deleted'));
+    }
+
+    public function testGracePeriodStartsAgainWhenProductIsRecreated(): void
+    {
+        $ids = new IdsCollection();
+        $this->createSeoUrl('recreated', $ids->get('recreated'), 'frontend.detail.page', isDeleted: true);
+        $this->setOrphanedAt('-31 days');
+
+        $product = (new ProductBuilder($ids, 'recreated'))->price(100)->build();
+        static::getContainer()->get('product.repository')->create([$product], Context::createDefaultContext());
+
+        $this->handler->run();
+
+        static::assertSame(['recreated'], $this->fetchSeoPaths());
+        static::assertNull($this->fetchOrphanedAt('recreated'));
+    }
+
+    private function setOrphanedAt(string $modifier): void
+    {
+        $this->connection->executeStatement('UPDATE seo_url SET orphaned_at = :orphanedAt', [
+            'orphanedAt' => (new \DateTimeImmutable($modifier))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+    }
+
+    private function fetchOrphanedAt(string $path): mixed
+    {
+        return $this->connection->fetchOne('SELECT orphaned_at FROM seo_url WHERE seo_path_info = :path', ['path' => $path]);
     }
 
     private function createSeoUrl(string $path, string $foreignKey, string $routeName, bool $isCanonical = true, bool $isDeleted = false): void

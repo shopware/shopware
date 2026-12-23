@@ -860,8 +860,9 @@ This already works in 6.7.
 ### SEO URLs of deleted products are cleaned up
 
 The new scheduled task `product_seo_url.cleanup` runs weekly and removes the SEO URLs of products that no longer exist.
+It deletes a SEO URL no earlier than 30 days after it first found the product missing, so nothing is deleted in the first 30 days after the update.
 SEO URLs of inactive or hidden products are kept.
-If an integration deletes products and later creates them again with the same IDs, manually edited SEO URLs and redirects of these products can be lost in between.
+If an integration deletes products and creates them again with the same IDs only after this period, manually edited SEO URLs and redirects of these products are lost.
 Update the products instead, or turn the task off with `bin/console scheduled-task:deactivate product_seo_url.cleanup`.
 
 ## API

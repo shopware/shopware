@@ -954,6 +954,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('logger'),
             service(Connection::class),
             service(SeoUrlRouteRegistry::class),
+            service('clock'),
         ])
         ->tag('messenger.message_handler');
 

@@ -155,6 +155,7 @@ export default {
             criteria.getAssociation('media').addSorting(Criteria.sort('position', 'ASC'));
 
             criteria.getAssociation('documents').addSorting(Criteria.sort('position', 'ASC'));
+            criteria.addAssociation('documents.translations.media');
 
             criteria.getAssociation('properties').addSorting(Criteria.sort('name', 'ASC', true));
 
@@ -1564,7 +1565,16 @@ export default {
             // Restoring the inheritance removes the variants' own documents in every language.
             change.onlyCurrentLanguage = !this.isSystemDefaultLanguage && !this.bulkEditProduct.documents.isInherited;
             change.selectedIds = this.selectedIds;
-            change.value = change.value?.map(({ mediaId, title, position }) => ({ mediaId, title, position })) ?? null;
+            change.value =
+                change.value?.map(({ mediaId, title, position, translations }) => ({
+                    mediaId,
+                    title,
+                    position,
+                    // Variants get copies of the parent's documents, so the other languages are copied too.
+                    translations: translations
+                        ?.filter(({ languageId }) => languageId !== Shopware.Context.api.languageId)
+                        .map((item) => ({ languageId: item.languageId, mediaId: item.mediaId, title: item.title })),
+                })) ?? null;
         },
 
         transformVariantVisibilityChange(change) {

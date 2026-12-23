@@ -211,6 +211,30 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler document
         expect(payload['delete-product_document']).toBeUndefined();
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275#issuecomment-7977818580
+     */
+    it('writes the other languages of new documents and leaves those of existing documents alone', async () => {
+        const translations = [{ languageId: germanId, mediaId: 'anleitung', title: 'Anleitung' }];
+        const payload = await createHandler(['product_2']).buildBulkSyncPayload([
+            {
+                type: 'overwrite',
+                field: 'documents',
+                mappingReferenceField: 'mediaId',
+                value: [
+                    { mediaId: 'manual', title: 'User manual', position: 0, translations },
+                    { mediaId: 'sheet', title: 'Sheet', position: 1, translations },
+                ],
+            },
+        ]);
+
+        expect(payload['upsert-product_document'].payload).toEqual([
+            { id: 'manual_2', title: 'User manual' },
+            { productId: 'product_2', mediaId: 'sheet', title: 'Sheet', position: 1, translations },
+        ]);
+    });
+
     /** @characterization */
     it('replaces the copies of parent documents on variants when overwriting', async () => {
         const payload = await createHandler().buildBulkSyncPayload([

@@ -366,6 +366,30 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
     /**
      * @private
      *
+     * Documents are written with their translations, so copies of the parent's documents keep the other languages.
+     */
+    _getEditableProperties(entity) {
+        const properties = super._getEditableProperties(entity);
+
+        return entity === 'product_document' ? [...properties, 'translations'] : properties;
+    }
+
+    /**
+     * @private
+     *
+     * A document the product already has keeps its own translations.
+     */
+    _getOneToManyChange(updatePayload, localKey, mappingReferenceField, existedRecord = null) {
+        if (existedRecord) {
+            delete updatePayload.translations;
+        }
+
+        return super._getOneToManyChange(updatePayload, localKey, mappingReferenceField, existedRecord);
+    }
+
+    /**
+     * @private
+     *
      * Highest media or document position currently stored for a product, derived from the prefetched associations.
      * Returns -1 when the product has no media or documents yet, so the first appended one starts at position 0.
      */

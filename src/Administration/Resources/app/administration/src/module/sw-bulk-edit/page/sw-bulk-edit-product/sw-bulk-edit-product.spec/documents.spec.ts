@@ -171,12 +171,17 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
      * @regression
      * @see https://github.com/shopware/shopware/pull/24275#issuecomment-7942586168
      */
-    it('keeps the documents of the parent in the list when the inheritance of variants is removed', async () => {
+    it('keeps the documents of the parent in every language when the inheritance of variants is removed', async () => {
         Shopware.Store.get('swBulkEdit').selectedIds = ['variant-1'];
+        const german = { languageId: germanId, mediaId: 'garantie', title: 'Garantie' };
+        const translations = [
+            { languageId: Shopware.Context.api.languageId, mediaId: 'warranty', title: 'Warranty' },
+            { id: 'translation-1', ...german },
+        ];
         const wrapper = await createWrapper({
             product: {
                 documents: new EntityCollection('/product-document', 'product_document', Shopware.Context.api, null, [
-                    warranty as unknown as Entity<'product_document'>,
+                    { ...warranty, translations } as unknown as Entity<'product_document'>,
                 ]),
             },
             params: { parentId: 'parent_id', includesDigital: '0' },
@@ -198,7 +203,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product documents', () => {
 
         expect(sent.changes).toEqual([expect.objectContaining({ field: 'documents', type: 'add' })]);
         expect([...(sent.changes[0] as { value: object[] }).value]).toEqual([
-            { mediaId: 'warranty', title: 'Warranty', position: 0 },
+            { mediaId: 'warranty', title: 'Warranty', position: 0, translations: [german] },
         ]);
     });
 

@@ -99,6 +99,26 @@ describe('sw-bulk-edit-product-documents', () => {
         expect(wrapper.get('.mt-banner').text()).toBe('sw-bulk-edit.product.documents.bannerClearVariants');
     });
 
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24275#issuecomment-7977818580
+     */
+    it('shows the file details of documents taken from the parent', async () => {
+        const document = repositoryFactory.create('product_document').create();
+        Object.assign(document, {
+            title: 'Manual',
+            mediaId: 'manual',
+            translations: [
+                { mediaId: 'anleitung', media: createMedia('anleitung') },
+                { mediaId: 'manual', media: createMedia('manual') },
+            ],
+        });
+        Shopware.Store.get('swProductDetail').product.documents!.add(document);
+        const wrapper = await createWrapper();
+
+        expect(wrapper.get('.sw-bulk-edit-product-documents__file-info').text()).toBe('manual.pdf · PDF · 1.00KB');
+    });
+
     /** @characterization */
     it('lists selected files with an editable name and file details, and removes one', async () => {
         const wrapper = await createWrapper();

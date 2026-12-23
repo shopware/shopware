@@ -211,7 +211,9 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         getFileInfo(document: Entity<'product_document'>): string {
-            const media = this.mediaByDocumentId[document.id];
+            const media =
+                this.mediaByDocumentId[document.id] ??
+                document.translations?.find(({ mediaId }) => mediaId === document.mediaId)?.media;
             if (!media) {
                 return '';
             }

@@ -26,6 +26,6 @@ describe('src/module/sw-cms/blocks/html/html/preview', () => {
 
     it('renders the demo value in the HTML editor', async () => {
         const wrapper = await createWrapper();
-        expect(wrapper.html()).toContain('<h2>Lorem ipsum dolor</h2>');
+        expect(wrapper.find('sw-code-editor-stub').attributes('value')).toContain('<h2>Lorem ipsum dolor</h2>');
     });
 });

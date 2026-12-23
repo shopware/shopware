@@ -1,0 +1,59 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": {
+        "\/_action\/product\/document-upload-settings": {
+            "get": {
+                "tags": [
+                    "Product Document"
+                ],
+                "summary": "Get the upload settings of product documents",
+                "description": "Returns the `shopware.product_documents` settings: allowed file types and file size. `ProductDocumentAllowedExtensionsEvent` can change the file types, and only types allowed for public media are returned.",
+                "operationId": "getProductDocumentUploadSettings",
+                "responses": {
+                    "200": {
+                        "description": "The upload settings of product documents.",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "required": [
+                                        "allowedExtensions",
+                                        "allowedMimeTypesByExtension",
+                                        "maxFileSize"
+                                    ],
+                                    "properties": {
+                                        "allowedExtensions": {
+                                            "description": "File types a document can have, lower case.",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "allowedMimeTypesByExtension": {
+                                            "description": "Known MIME types for each file type. The keys are exactly the values of `allowedExtensions`. An empty list means that no MIME type is known; the file type is still allowed.",
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        "maxFileSize": {
+                                            "description": "Largest file a document can have, in bytes.",
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    }
+                }
+            }
+        }
+    }
+}

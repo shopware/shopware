@@ -26,6 +26,8 @@ Keep PR metadata predictable.
 - After review feedback or CI failures, create a follow-up commit explaining that specific fix. Do not amend or force-push existing commits unless the user explicitly asks.
 - Use a commit message body when it adds useful context; keep one-line commits when the subject is enough.
 - Never add AI-agent attribution trailers such as `Co-authored-by`, `Co-committed-by`, or `Signed-off-by`.
+- `.github/workflows/01-pr-domain-labeler.yml` derives `domain/*` and `component/*` labels from the changed files, using `.github/domains.json`.
+  When asked which team owns a change, answer with the same rules, explained in [DOMAINS.md](../sw-triage/references/DOMAINS.md).
 - Never open a public PR for a security fix. Report it privately as described in [SECURITY.md](../../../SECURITY.md).
 
 ## Issue and PR references

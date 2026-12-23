@@ -4,6 +4,7 @@ import detailComponent from './index';
 const component = detailComponent as unknown as {
     created: () => void;
     beforeRouteUpdate: (to: RouteLocationNormalized) => boolean;
+    computed: Record<string, () => unknown>;
     methods: Record<string, (...args: unknown[]) => unknown>;
 };
 
@@ -25,7 +26,6 @@ function createEditor(params: Record<string, string> = {}) {
         loadMappingCandidates: jest.fn(),
         onHistoryKeydown: jest.fn(),
         createdComponent: component.methods.createdComponent,
-        isWorkspacePickerOpen: false,
     };
 }
 
@@ -40,14 +40,55 @@ describe('Experience Studio workspace entry', () => {
         jest.restoreAllMocks();
     });
 
-    it('requires workspace selection when opening the studio', () => {
+    it('opens no workspace when the studio is entered without one', () => {
         const editor = createEditor();
         component.created.call(editor);
 
         expect(editor.workspaceStore.activate).toHaveBeenCalledWith(null);
-        expect(editor.isWorkspacePickerOpen).toBe(true);
         expect(editor.openWorkspace).not.toHaveBeenCalled();
     });
+
+    /**
+     * The workspace of a link loads without the list in between. While it loads, the canvas has no workspace to edit
+     * in, so nothing reacts.
+     * @characterization
+     */
+    it.each([
+        { activeWorkspace: null, isLoading: false, listed: true, inert: false },
+        { activeWorkspace: null, isLoading: true, listed: false, inert: true },
+        { activeWorkspace: { id: 'workspace' }, isLoading: false, listed: false, inert: false },
+        { activeWorkspace: { id: 'workspace' }, isLoading: true, listed: false, inert: false },
+    ])(
+        'lists the workspaces only while no workspace is open and none loads: $activeWorkspace, loading $isLoading',
+        ({ activeWorkspace, isLoading, listed, inert }) => {
+            const editor = {
+                workspaceStore: { activeWorkspace },
+                isLoading,
+                isWorkspaceTransitioning: false,
+                pendingWorkspaceAction: null,
+            };
+
+            expect(component.computed.showWorkspaceList.call(editor)).toBe(listed);
+            expect(component.computed.isEditorInert.call(editor)).toBe(inert);
+        },
+    );
+
+    /**
+     * A workspace has no open layouts until its layouts have loaded, and neither has an empty one until its first
+     * layout has. Only after that it is known that there is none.
+     * @characterization
+     */
+    it.each([
+        { openLayouts: [], isLoading: false, shown: true },
+        { openLayouts: [], isLoading: true, shown: false },
+        { openLayouts: [{ id: 'layout' }], isLoading: false, shown: false },
+        { openLayouts: [{ id: 'layout' }], isLoading: true, shown: false },
+    ])(
+        'says that no layouts are open only when nothing loads: $openLayouts.length open, loading $isLoading',
+        ({ openLayouts, isLoading, shown }) => {
+            expect(component.computed.showLayoutsEmptyState.call({ openLayouts, isLoading })).toBe(shown);
+        },
+    );
 
     it('collapses the Administration menu when the studio is entered', () => {
         component.created.call(createEditor());
@@ -68,7 +109,6 @@ describe('Experience Studio workspace entry', () => {
         component.created.call(editor);
 
         expect(editor.openWorkspace).toHaveBeenCalledWith('workspace-1');
-        expect(editor.isWorkspacePickerOpen).toBe(false);
     });
 
     /**

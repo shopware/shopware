@@ -1,0 +1,156 @@
+// The rows of the workspaces are a design of the Experience Studio that Meteor has no component for yet.
+.sw-experience-studio-workspace-list {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+
+    // The same room as the headline of the layouts, so the headline stays in its place when a workspace opens.
+    &__header {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--scale-size-8);
+        padding: var(--scale-size-8) var(--scale-size-12) var(--scale-size-8) var(--scale-size-20);
+        border-bottom: var(--scale-size-1) solid var(--color-border-primary-default);
+    }
+
+    &__title {
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        color: var(--color-text-primary-default);
+        font-size: var(--font-size-s);
+        font-weight: var(--font-weight-semibold);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__create {
+        flex: 0 0 auto;
+    }
+
+    // The loader fills the room below the headline.
+    &__body {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    &__error {
+        margin: var(--scale-size-12);
+    }
+
+    &__items {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-2);
+        margin: 0;
+        padding: var(--scale-size-8) var(--scale-size-12);
+        list-style: none;
+    }
+
+    &__item {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        border-radius: var(--border-radius-xs);
+
+        &:hover,
+        &:focus-within {
+            background: var(--color-interaction-secondary-hover);
+        }
+    }
+
+    &__row {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: var(--scale-size-12);
+        min-width: 0;
+        padding: var(--scale-size-8);
+        border: 0;
+        border-radius: var(--border-radius-xs);
+        background: transparent;
+        color: var(--color-text-primary-default);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: var(--scale-size-2) solid var(--color-border-brand-default);
+            outline-offset: calc(-1 * var(--scale-size-2));
+        }
+    }
+
+    &__icon {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        width: var(--scale-size-32);
+        height: var(--scale-size-32);
+        border-radius: var(--border-radius-xs);
+        background: var(--color-background-tertiary-default);
+        color: var(--color-icon-secondary-default);
+    }
+
+    // The row under the pointer has the colour of the icon tile, so the tile gets a darker one.
+    &__item:hover &__icon,
+    &__item:focus-within &__icon {
+        background: var(--color-elevation-surface-hover);
+    }
+
+    &__text {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    &__name,
+    &__count {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__name {
+        font-size: var(--font-size-xs);
+        font-weight: var(--font-weight-medium);
+        line-height: var(--font-line-height-2xs);
+    }
+
+    &__count {
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-2xs);
+        line-height: var(--font-line-height-2xs);
+    }
+
+    // The menu of a row shows for the row under the pointer, for the row with the keyboard focus and while it is open.
+    &__menu {
+        flex: 0 0 auto;
+        margin-right: var(--scale-size-8);
+        opacity: 0;
+    }
+
+    &__item:hover &__menu,
+    &__item:focus-within &__menu,
+    &__menu[aria-expanded="true"] {
+        opacity: 1;
+    }
+
+    &__empty-state {
+        padding: var(--scale-size-24) var(--scale-size-20);
+    }
+
+    // The sidebar can be too narrow for the controls and the text of the pagination in one line.
+    &__pagination {
+        flex: 0 0 auto;
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: var(--scale-size-12);
+        border-top: var(--scale-size-1) solid var(--color-border-primary-default);
+    }
+}

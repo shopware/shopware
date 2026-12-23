@@ -1,0 +1,138 @@
+{% block sw_experience_studio_workspace_list %}
+<section
+    class="sw-experience-studio-workspace-list"
+    :aria-labelledby="titleId"
+>
+    <div class="sw-experience-studio-workspace-list__header">
+        <h2
+            :id="titleId"
+            class="sw-experience-studio-workspace-list__title"
+        >{{ $t('sw-experience-studio.workspace.manager.listTitle') }}</h2>
+        <sw-experience-studio-icon-button
+            class="sw-experience-studio-workspace-list__create"
+            icon="regular-plus"
+            icon-size="var(--scale-size-16)"
+            :label="$t('sw-experience-studio.workspace.manager.create')"
+            :disabled="!allowEdit"
+            @click="$emit('create')"
+        />
+    </div>
+
+    <div class="sw-experience-studio-workspace-list__body">
+        <mt-banner
+            v-if="workspaceStore.loadError"
+            class="sw-experience-studio-workspace-list__error"
+            variant="critical"
+        >
+            {{ $t('sw-experience-studio.workspace.manager.loadError') }}
+            <mt-button
+                variant="secondary"
+                size="small"
+                @click="loadPage(workspaceStore.page)"
+            >
+                {{ $t('sw-experience-studio.workspace.manager.retry') }}
+            </mt-button>
+        </mt-banner>
+        <mt-loader v-else-if="isLoading" />
+        <ul
+            v-else-if="workspaceStore.workspaces.length > 0"
+            class="sw-experience-studio-workspace-list__items"
+        >
+            <li
+                v-for="workspace in workspaceStore.workspaces"
+                :key="workspace.id"
+                class="sw-experience-studio-workspace-list__item"
+            >
+                <button
+                    type="button"
+                    class="sw-experience-studio-workspace-list__row"
+                    :title="workspace.name"
+                    @click="$emit('select', workspace.id)"
+                >
+                    <span class="sw-experience-studio-workspace-list__icon">
+                        <mt-icon
+                            name="regular-folder"
+                            size="16px"
+                            decorative
+                        />
+                    </span>
+                    <span class="sw-experience-studio-workspace-list__text">
+                        <span class="sw-experience-studio-workspace-list__name">{{ workspace.name }}</span>
+                        <span class="sw-experience-studio-workspace-list__count">
+                            {{ $t('sw-experience-studio.workspace.manager.itemCount', { count: getItemCount(workspace) }, getItemCount(workspace)) }}
+                        </span>
+                    </span>
+                </button>
+
+                <mt-dropdown-menu-root v-if="allowEdit || allowDelete">
+                    <mt-dropdown-menu-trigger as-child>
+                        <mt-button
+                            class="sw-experience-studio-workspace-list__menu"
+                            variant="tertiary"
+                            size="x-small"
+                            square
+                            :aria-label="$t('sw-experience-studio.workspace.manager.actions', { name: workspace.name })"
+                        >
+                            <mt-icon
+                                name="solid-ellipsis-h-s"
+                                size="12px"
+                                decorative
+                            />
+                        </mt-button>
+                    </mt-dropdown-menu-trigger>
+
+                    <mt-dropdown-menu-portal>
+                        <mt-action-menu>
+                            <mt-action-menu-item
+                                v-if="allowEdit"
+                                icon="regular-pencil-s"
+                                @select="$emit('rename', workspace)"
+                            >
+                                {{ $t('sw-experience-studio.workspace.manager.rename') }}
+                            </mt-action-menu-item>
+                            <mt-action-menu-item
+                                v-if="allowDelete"
+                                icon="regular-trash"
+                                variant="critical"
+                                @select="$emit('delete', workspace)"
+                            >
+                                {{ $t('global.default.delete') }}
+                            </mt-action-menu-item>
+                        </mt-action-menu>
+                    </mt-dropdown-menu-portal>
+                </mt-dropdown-menu-root>
+            </li>
+        </ul>
+        <mt-empty-state
+            v-else
+            class="sw-experience-studio-workspace-list__empty-state"
+            icon="regular-folder"
+            :headline="$t('sw-experience-studio.workspace.manager.emptyTitle')"
+            :description="$t('sw-experience-studio.workspace.manager.emptyDescription')"
+            centered
+        >
+            <template
+                v-if="allowEdit"
+                #button
+            >
+                <mt-button
+                    size="small"
+                    variant="secondary"
+                    @click="$emit('create')"
+                >
+                    {{ $t('sw-experience-studio.workspace.manager.create') }}
+                </mt-button>
+            </template>
+        </mt-empty-state>
+    </div>
+
+    <mt-pagination
+        v-if="workspaceStore.total > pageSize"
+        class="sw-experience-studio-workspace-list__pagination"
+        :current-page="workspaceStore.page"
+        :limit="pageSize"
+        :total-items="workspaceStore.total"
+        @change-current-page="loadPage"
+    />
+</section>
+{% endblock %}

@@ -39,6 +39,15 @@ describe('Experience Studio workspaces', () => {
         jest.useRealTimers();
     });
 
+    /** @characterization */
+    it('remembers the page that was requested last', async () => {
+        await store.load(3);
+        expect(store.page).toBe(3);
+
+        await store.load();
+        expect(store.page).toBe(1);
+    });
+
     it('loads creator information when the user already has permission to read users', async () => {
         const item = {
             ...workspace(),

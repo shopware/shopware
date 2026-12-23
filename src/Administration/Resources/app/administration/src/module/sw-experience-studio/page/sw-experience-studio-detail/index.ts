@@ -99,7 +99,12 @@ const MUTATION_ERROR_SNIPPETS: Record<string, string> = {
     CONTENT_SYSTEM__BINDING_ROOT_SOURCE_NOT_SCOPED: 'sw-experience-studio.detail.mutationErrors.bindingRootSourceNotScoped',
 };
 
-type WorkspaceAction = { type: 'open'; id: string } | { type: 'create'; name: string } | { type: 'delete'; id: string };
+// `close` leaves the open workspace, so the canvas lists the workspaces again.
+type WorkspaceAction =
+    | { type: 'open'; id: string }
+    | { type: 'close' }
+    | { type: 'create'; name: string }
+    | { type: 'delete'; id: string };
 
 // An action that waits for the merchant to save or discard the open layouts with unsaved changes.
 type PendingAction = WorkspaceAction | { type: 'leave'; to: string };
@@ -240,7 +245,6 @@ function getArrowKeyWidthDelta(event: KeyboardEvent, growKey: 'ArrowLeft' | 'Arr
 }
 
 type ExperienceStudioDetailState = {
-    isWorkspacePickerOpen: boolean;
     workspaceNameAction: 'create' | 'rename' | null;
     workspaceName: string;
     managedWorkspace: ContentWorkspace | null;
@@ -325,7 +329,6 @@ export default Shopware.Component.wrapComponentConfig({
 
     data(): ExperienceStudioDetailState {
         return {
-            isWorkspacePickerOpen: false,
             workspaceNameAction: null,
             workspaceName: '',
             managedWorkspace: null,
@@ -582,10 +585,28 @@ export default Shopware.Component.wrapComponentConfig({
             return true;
         },
 
-        /** Without a workspace, the canvas has nothing to edit, and nothing to save the arrangement to. */
+        /**
+         * No workspace is open and none loads: the canvas has nothing to edit and nothing to save the arrangement to, so
+         * its sidebar lists the workspaces to open one.
+         */
+        showWorkspaceList(): boolean {
+            return !this.workspaceStore.activeWorkspace && !this.isLoading;
+        },
+
+        /**
+         * A workspace without open layouts says so and offers to open or create one. While a workspace or a layout
+         * loads, it is not known yet that there is none, so the sidebar waits before it says so.
+         */
+        showLayoutsEmptyState(): boolean {
+            return this.openLayouts.length === 0 && !this.isLoading;
+        },
+
+        /** While a workspace loads or changes, or the merchant is asked about unsaved changes, nothing may change. */
         isEditorInert(): boolean {
             return (
-                !this.workspaceStore.activeWorkspace || this.isWorkspaceTransitioning || this.pendingWorkspaceAction !== null
+                (!this.workspaceStore.activeWorkspace && this.isLoading) ||
+                this.isWorkspaceTransitioning ||
+                this.pendingWorkspaceAction !== null
             );
         },
 
@@ -778,11 +799,6 @@ export default Shopware.Component.wrapComponentConfig({
                 this.notifyWorkspaceSaveError();
             }
         },
-        'workspaceStore.workspaceMissing'(missing: boolean): void {
-            if (missing) {
-                this.isWorkspacePickerOpen = true;
-            }
-        },
         previewFrameIds(): void {
             void this.scheduleWorkspaceSetup();
         },
@@ -881,13 +897,11 @@ export default Shopware.Component.wrapComponentConfig({
             this.frameToolbarTarget = element instanceof HTMLElement ? element : null;
         },
 
-        /** Opens the workspace of the route, or asks for one. */
+        /** Opens the workspace of the route. Without one, the canvas lists the workspaces, see `showWorkspaceList`. */
         createdComponent(): void {
             const workspaceId = this.$route.params.workspaceId as string | undefined;
             if (workspaceId) {
                 void this.openWorkspace(workspaceId);
-            } else {
-                this.isWorkspacePickerOpen = true;
             }
         },
 
@@ -978,7 +992,6 @@ export default Shopware.Component.wrapComponentConfig({
                 if (frames[0]) {
                     this.activateFrame(frames[0].id);
                 }
-                this.isWorkspacePickerOpen = false;
                 await this.$nextTick();
                 this.isRestoringWorkspace = false;
                 await this.$router.replace({ name: 'sw.experience.studio.workspace', params: { workspaceId: id } });
@@ -989,9 +1002,6 @@ export default Shopware.Component.wrapComponentConfig({
                 }
             } catch {
                 this.workspaceError = true;
-                if (!this.workspaceStore.activeWorkspace) {
-                    this.isWorkspacePickerOpen = true;
-                }
                 this.createNotificationError({ message: this.$t('sw-experience-studio.workspace.manager.loadError') });
             } finally {
                 this.isLoading = false;
@@ -1164,7 +1174,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         async requestWorkspaceAction(action: WorkspaceAction): Promise<void> {
-            const allowedActions = { open: true, create: this.allowSave, delete: this.allowDelete };
+            const allowedActions = { open: true, close: true, create: this.allowSave, delete: this.allowDelete };
             if (!allowedActions[action.type]) {
                 return;
             }
@@ -1268,7 +1278,6 @@ export default Shopware.Component.wrapComponentConfig({
         cancelWorkspaceAction(): void {
             if (this.pendingWorkspaceAction?.type === 'delete') {
                 this.managedWorkspace = null;
-                this.isWorkspacePickerOpen = true;
             }
             this.pendingWorkspaceAction = null;
         },
@@ -1284,14 +1293,18 @@ export default Shopware.Component.wrapComponentConfig({
                         return;
                     }
                 }
-                if (action.type === 'delete') {
-                    await this.workspaceStore.remove(action.id);
+                if (action.type === 'delete' || action.type === 'close') {
+                    // The canvas has no workspace before it is emptied, so the empty canvas is not saved to one.
+                    if (action.type === 'delete') {
+                        await this.workspaceStore.remove(action.id);
+                    } else {
+                        this.workspaceStore.activate(null);
+                    }
                     if (!deletingInactiveWorkspace) {
                         this.resetWorkspaceEditor();
                         this.workspaceCanvasConfiguration = createWorkspaceConfiguration();
                         await this.$router.replace({ name: 'sw.experience.studio.editor' });
                     }
-                    this.isWorkspacePickerOpen = true;
                 } else {
                     const id = action.type === 'create' ? (await this.workspaceStore.create(action.name)).id : action.id;
                     await this.openWorkspace(id);
@@ -1304,12 +1317,16 @@ export default Shopware.Component.wrapComponentConfig({
                 this.isDeleteWorkspaceModalOpen = false;
                 this.managedWorkspace = null;
             } catch {
-                if (action.type === 'delete') {
-                    this.isWorkspacePickerOpen = true;
-                }
                 this.createNotificationError({ message: this.$t('sw-experience-studio.workspace.manager.actionError') });
             } finally {
                 this.isWorkspaceTransitioning = false;
+            }
+        },
+
+        /** Leaves the open workspace to show all workspaces. Without one, the canvas lists them already. */
+        onWorkspaceBrowse(): void {
+            if (this.workspaceStore.activeWorkspace) {
+                void this.requestWorkspaceAction({ type: 'close' });
             }
         },
 
@@ -1317,7 +1334,6 @@ export default Shopware.Component.wrapComponentConfig({
             if (!this.allowSave) {
                 return;
             }
-            this.isWorkspacePickerOpen = false;
             this.workspaceName = '';
             this.workspaceNameAction = 'create';
         },
@@ -1326,7 +1342,6 @@ export default Shopware.Component.wrapComponentConfig({
             if (!this.allowSave) {
                 return;
             }
-            this.isWorkspacePickerOpen = false;
             this.managedWorkspace = workspace;
             this.workspaceName = workspace.name;
             this.workspaceNameAction = 'rename';
@@ -1336,13 +1351,11 @@ export default Shopware.Component.wrapComponentConfig({
             if (!this.allowDelete) {
                 return;
             }
-            this.isWorkspacePickerOpen = false;
             this.managedWorkspace = workspace;
             this.isDeleteWorkspaceModalOpen = true;
         },
 
         onCancelWorkspaceName(): void {
-            this.isWorkspacePickerOpen = this.workspaceNameAction === 'rename' || !this.workspaceStore.activeWorkspace;
             this.workspaceNameAction = null;
             this.managedWorkspace = null;
         },
@@ -1350,7 +1363,6 @@ export default Shopware.Component.wrapComponentConfig({
         onCancelWorkspaceDelete(): void {
             this.isDeleteWorkspaceModalOpen = false;
             this.managedWorkspace = null;
-            this.isWorkspacePickerOpen = true;
         },
 
         async onWorkspaceDeleteConfirm(): Promise<void> {

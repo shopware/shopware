@@ -2,6 +2,7 @@ import { shallowMount } from '@vue/test-utils';
 import type { Component, ComponentPublicInstance } from 'vue';
 import detailComponent from './index';
 import '../../store/experience-studio-workspace.store';
+import { closeTestWorkspace, openTestWorkspace } from './index.spec/active-workspace.fixtures';
 
 type PreviewEntitySelectProps = {
     entity: string | null;
@@ -15,6 +16,7 @@ type PreviewProps = {
 };
 
 async function createWrapper() {
+    openTestWorkspace();
     const [
         canvasComponent,
         frameMenuComponent,
@@ -102,6 +104,7 @@ describe('Experience Studio frame preview context', () => {
 
     afterEach(() => {
         wrapper?.unmount();
+        closeTestWorkspace();
         jest.restoreAllMocks();
     });
 

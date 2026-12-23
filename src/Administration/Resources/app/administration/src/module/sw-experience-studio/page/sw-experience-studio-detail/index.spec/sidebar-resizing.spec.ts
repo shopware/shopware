@@ -3,6 +3,7 @@ import type { Component } from 'vue';
 import canvasComponent from '../../../component/sw-experience-studio-canvas';
 import detailComponent from '../index';
 import '../../../store/experience-studio-workspace.store';
+import { closeTestWorkspace, openTestWorkspace } from './active-workspace.fixtures';
 
 const methods = (detailComponent as unknown as { methods: Record<string, (...args: unknown[]) => unknown> }).methods;
 
@@ -39,9 +40,14 @@ function dispatchPointer(type: string, clientX = 0): void {
 describe('Experience Studio sidebar resizing', () => {
     let wrapper: ReturnType<typeof shallowMount> | null = null;
 
+    beforeEach(() => {
+        openTestWorkspace();
+    });
+
     afterEach(() => {
         wrapper?.unmount();
         wrapper = null;
+        closeTestWorkspace();
         Shopware.Store.get('experienceStudioEditor').reset();
         jest.restoreAllMocks();
     });

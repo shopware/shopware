@@ -283,8 +283,17 @@ Shopware.Component.register(
  * @sw-package discovery
  */
 Shopware.Component.register(
-    'sw-experience-studio-workspace-picker',
-    () => import('./component/sw-experience-studio-workspace-picker'),
+    'sw-experience-studio-workspace-intro',
+    () => import('./component/sw-experience-studio-workspace-intro'),
+);
+
+/**
+ * @private
+ * @sw-package discovery
+ */
+Shopware.Component.register(
+    'sw-experience-studio-workspace-list',
+    () => import('./component/sw-experience-studio-workspace-list'),
 );
 
 /** @private @sw-package discovery */

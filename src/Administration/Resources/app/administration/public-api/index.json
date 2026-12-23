@@ -5400,6 +5400,8 @@
                 "sw_experience_studio_detail_toolbar",
                 "sw_experience_studio_detail_toolbar_center",
                 "sw_experience_studio_detail_workspace",
+                "sw_experience_studio_detail_workspace_intro",
+                "sw_experience_studio_detail_workspace_list",
                 "sw_experience_studio_detail_workspace_switcher"
             ]
         },
@@ -5867,6 +5869,8 @@
                 "sw_experience_studio_detail_toolbar",
                 "sw_experience_studio_detail_toolbar_center",
                 "sw_experience_studio_detail_workspace",
+                "sw_experience_studio_detail_workspace_intro",
+                "sw_experience_studio_detail_workspace_list",
                 "sw_experience_studio_detail_workspace_switcher"
             ]
         },
@@ -5911,12 +5915,20 @@
                 "sw_experience_studio_viewport_switch_options"
             ]
         },
-        "sw-experience-studio-workspace-picker": {
-            "file": "module/sw-experience-studio/component/sw-experience-studio-workspace-picker",
+        "sw-experience-studio-workspace-intro": {
+            "file": "module/sw-experience-studio/component/sw-experience-studio-workspace-intro",
             "visibility": "private",
             "extends": null,
             "blocks": [
-                "sw_experience_studio_workspace_picker"
+                "sw_experience_studio_workspace_intro"
+            ]
+        },
+        "sw-experience-studio-workspace-list": {
+            "file": "module/sw-experience-studio/component/sw-experience-studio-workspace-list",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_experience_studio_workspace_list"
             ]
         },
         "sw-experience-studio-workspace-switcher": {
@@ -33256,6 +33268,21 @@
         "sw-experience-studio.workspace.closeDirty.title": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.workspace.intro.description": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.workspace.intro.pointEdit": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.workspace.intro.pointPublish": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.workspace.intro.pointReview": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.workspace.intro.title": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.workspace.layoutPicker.deleteDescription": [
             "sw-experience-studio"
         ],
@@ -33316,6 +33343,9 @@
         "sw-experience-studio.workspace.manager.actionError": [
             "sw-experience-studio"
         ],
+        "sw-experience-studio.workspace.manager.actions": [
+            "sw-experience-studio"
+        ],
         "sw-experience-studio.workspace.manager.create": [
             "sw-experience-studio"
         ],
@@ -33328,7 +33358,16 @@
         "sw-experience-studio.workspace.manager.deleteTitle": [
             "sw-experience-studio"
         ],
-        "sw-experience-studio.workspace.manager.empty": [
+        "sw-experience-studio.workspace.manager.emptyDescription": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.workspace.manager.emptyTitle": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.workspace.manager.itemCount": [
+            "sw-experience-studio"
+        ],
+        "sw-experience-studio.workspace.manager.listTitle": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.workspace.manager.loadError": [
@@ -33350,9 +33389,6 @@
             "sw-experience-studio"
         ],
         "sw-experience-studio.workspace.manager.saveError": [
-            "sw-experience-studio"
-        ],
-        "sw-experience-studio.workspace.manager.search": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.workspace.manager.switchDirtyDescription": [

@@ -14,6 +14,7 @@ component sw-experience-studio-canvas  private  ts  [private]
 props
   allowCreate?: boolean  default=false  [private]
   frames?: CanvasFrame[]  default=factory  [private]
+  hasWorkspace?: boolean  default=true  [private]
   isResizingSettings?: boolean  default=false  [private]
   isResizingSidebar?: boolean  default=false  [private]
   layoutName?: string  default=''  [private]
@@ -42,6 +43,7 @@ emits
   sidebar-resize-start(...args: any[])  [private]
 
 slots
+  empty-state  {}  block=(root)  [private]
   frame-controls  { frame }  block=(root)  [private]
   frame-menu  { frame, popover-class }  block=(root)  [private]
   layouts  { open-structure }  block=(root)  [private]
@@ -49,6 +51,7 @@ slots
   settings  {}  block=(root)  [private]
   settings-toolbar  {}  block=(root)  [private]
   structure  { back-to-layouts }  block=(root)  [private]
+  workspaces  {}  block=(root)  [private]
 
 data
   activeFrameId: any  [private]
@@ -83,6 +86,7 @@ computed
   frameIds: string  [private]
   isDraggingCanvas: boolean  [private]
   selectedFrameId: string  [private]
+  sidebarLabel: string  [private]
   visibleFrames: CanvasFrame[]  [private]
   worldStyle: Record<string, string>  [private]
 

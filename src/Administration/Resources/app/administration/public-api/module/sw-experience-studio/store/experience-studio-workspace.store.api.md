@@ -14,6 +14,7 @@ state
   activeWorkspace: ContentWorkspace | null  [private]
   isLoading: any  [private]
   loadError: any  [private]
+  page: any  [private]
   pendingConfiguration: WorkspaceConfiguration | null  [private]
   saveError: any  [private]
   saveRequest: Promise<boolean> | null  [private]

@@ -8,6 +8,14 @@ import {
 } from '../util/workspace-configuration.util';
 
 const AUTOSAVE_DELAY = 500;
+
+/**
+ * The number of workspaces that `load` lists for one page.
+ *
+ * @private
+ * @sw-package discovery
+ */
+export const WORKSPACE_PAGE_SIZE = 25;
 const { Criteria } = Shopware.Data;
 
 function repository(): Repository<'content_workspace'> {
@@ -23,6 +31,8 @@ const workspaceStore = Shopware.Store.register({
     state: () => ({
         activeWorkspace: null as ContentWorkspace | null,
         workspaces: [] as ContentWorkspace[],
+        /** The page of `workspaces` that was requested last. */
+        page: 1,
         total: 0,
         isLoading: false,
         loadError: false,
@@ -37,8 +47,9 @@ const workspaceStore = Shopware.Store.register({
         async load(page = 1, term = ''): Promise<void> {
             this.isLoading = true;
             this.loadError = false;
+            this.page = page;
             try {
-                const criteria = new Criteria(page, 25);
+                const criteria = new Criteria(page, WORKSPACE_PAGE_SIZE);
                 if (Shopware.Service('acl').can('user:read')) {
                     criteria.addAssociation(
                         Shopware.Service('acl').can('media:read') ? 'createdBy.avatarMedia' : 'createdBy',

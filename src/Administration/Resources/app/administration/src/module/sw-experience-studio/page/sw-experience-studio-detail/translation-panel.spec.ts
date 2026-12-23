@@ -1,6 +1,7 @@
 import { DOMWrapper } from '@vue/test-utils';
 import type { ComponentPublicInstance } from 'vue';
 import type { ExperienceStudioElementTypeStore } from '../../store/experience-studio-element-type.store';
+import { closeTestWorkspace } from './index.spec/active-workspace.fixtures';
 import { createWrapper, english, german } from './translation-panel.spec/fixtures';
 
 describe('frame layout translation panel', () => {
@@ -10,6 +11,7 @@ describe('frame layout translation panel', () => {
         view?.wrapper.unmount();
         Shopware.Store.get('experienceStudioEditor').reset();
         (Shopware.Store.get('experienceStudioElementType' as never) as ExperienceStudioElementTypeStore).$reset();
+        closeTestWorkspace();
         jest.restoreAllMocks();
     });
 

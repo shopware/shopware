@@ -171,7 +171,7 @@ describe('Experience Studio workspace preview reference restoration', () => {
         expect(editor.isRestoringWorkspace).toBe(false);
     });
 
-    it('keeps the workspace picker open after an initial preview lookup failure', async () => {
+    it('opens no workspace after an initial preview lookup failure', async () => {
         const { editor, target, entityRepository } = createRestore();
         editor.workspaceStore.activeWorkspace = null;
         entityRepository.searchIds.mockRejectedValue({ response: { status: 503 } });
@@ -179,7 +179,7 @@ describe('Experience Studio workspace preview reference restoration', () => {
         await methods.openWorkspace.call(editor, target.id);
 
         expect(editor.workspaceError).toBe(true);
-        expect(editor.isWorkspacePickerOpen).toBe(true);
+        expect(editor.workspaceStore.activeWorkspace).toBeNull();
         expect(editor.workspaceStore.activate).not.toHaveBeenCalled();
         expect(target.configuration.frames[0].previewEntityId).toBe('saved-entity');
     });

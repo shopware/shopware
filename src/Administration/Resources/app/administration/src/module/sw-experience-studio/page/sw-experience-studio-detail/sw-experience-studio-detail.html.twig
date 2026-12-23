@@ -25,7 +25,7 @@
                         <sw-experience-studio-workspace-switcher
                             :disabled="isBusy || isWorkspaceTransitioning || isSavingAll || openLayouts.some(item => item.isSaving)"
                             @select="requestWorkspaceAction({ type: 'open', id: $event })"
-                            @browse="isWorkspacePickerOpen = true"
+                            @browse="onWorkspaceBrowse"
                             @create="onWorkspaceCreate"
                         />
                     </template>
@@ -61,6 +61,7 @@
                         ref="experienceStudioCanvas"
                         :key="workspaceStore.activeWorkspace?.id ?? 'no-workspace'"
                         :workspace-configuration="workspaceCanvasConfiguration"
+                        :has-workspace="!showWorkspaceList"
                         :frames="canvasFrames"
                         :allow-create="allowCreate"
                         :layout-name="layout?.name ?? ''"
@@ -204,6 +205,29 @@
                         </template>
                         {% endblock %}
 
+                        {% block sw_experience_studio_detail_workspace_list %}
+                        <template
+                            v-if="showWorkspaceList"
+                            #workspaces
+                        >
+                            <sw-experience-studio-workspace-list
+                                @select="requestWorkspaceAction({ type: 'open', id: $event })"
+                                @create="onWorkspaceCreate"
+                                @rename="onWorkspaceRename"
+                                @delete="onWorkspaceDelete"
+                            />
+                        </template>
+                        {% endblock %}
+
+                        {% block sw_experience_studio_detail_workspace_intro %}
+                        <template
+                            v-if="showWorkspaceList"
+                            #empty-state
+                        >
+                            <sw-experience-studio-workspace-intro @create="onWorkspaceCreate" />
+                        </template>
+                        {% endblock %}
+
                         <template #layouts="{ openStructure }">
                             <div
                                 class="sw-experience-studio-detail__layout-actions"
@@ -242,7 +266,7 @@
                                 </mt-button>
                             </div>
                             <mt-empty-state
-                                v-if="openLayouts.length === 0"
+                                v-if="showLayoutsEmptyState"
                                 class="sw-experience-studio-detail__layouts-empty-state"
                                 icon="regular-layout"
                                 :headline="$t('sw-experience-studio.workspace.layouts.emptyTitle')"
@@ -268,7 +292,7 @@
                                 </template>
                             </mt-empty-state>
                             <sw-experience-studio-layout-tree
-                                v-else
+                                v-else-if="openLayouts.length > 0"
                                 class="sw-experience-studio-detail__open-layouts"
                                 :items="layoutTreeItems"
                                 :frames="canvasFrames"
@@ -369,14 +393,6 @@
                 />
             {% endblock %}
 
-                <sw-experience-studio-workspace-picker
-                    v-if="isWorkspacePickerOpen"
-                    @select="isWorkspacePickerOpen = false; requestWorkspaceAction({ type: 'open', id: $event })"
-                    @create="onWorkspaceCreate"
-                    @rename="onWorkspaceRename"
-                    @delete="onWorkspaceDelete"
-                    @close="isWorkspacePickerOpen = false"
-                />
                 <sw-modal
                     v-if="workspaceNameAction"
                     :title="$t(workspaceNameAction === 'create' ? 'sw-experience-studio.workspace.manager.create' : 'sw-experience-studio.workspace.manager.rename')"

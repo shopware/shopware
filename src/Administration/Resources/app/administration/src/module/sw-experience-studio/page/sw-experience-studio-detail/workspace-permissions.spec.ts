@@ -21,14 +21,12 @@ describe('Experience Studio workspace permissions', () => {
         const vm = {
             allowSave: true,
             allowCreate: false,
-            isWorkspacePickerOpen: true,
             workspaceName: 'Previous name',
             workspaceNameAction: null,
         };
 
         methods.onWorkspaceCreate.call(vm);
 
-        expect(vm.isWorkspacePickerOpen).toBe(false);
         expect(vm.workspaceName).toBe('');
         expect(vm.workspaceNameAction).toBe('create');
     });
@@ -40,7 +38,6 @@ describe('Experience Studio workspace permissions', () => {
                 allowSave: false,
                 allowCreate: false,
                 allowDelete: false,
-                isWorkspacePickerOpen: true,
                 workspaceNameAction: null,
                 isDeleteWorkspaceModalOpen: false,
                 managedWorkspace: null,
@@ -48,7 +45,6 @@ describe('Experience Studio workspace permissions', () => {
 
             methods[method].call(vm, { id: 'shared', name: 'Shared workspace' });
 
-            expect(vm.isWorkspacePickerOpen).toBe(true);
             expect(vm.workspaceNameAction).toBeNull();
             expect(vm.isDeleteWorkspaceModalOpen).toBe(false);
             expect(vm.managedWorkspace).toBeNull();

@@ -74,6 +74,42 @@ describe('canvas workspace restoration', () => {
         ).toBe(false);
     });
 
+    /** @characterization */
+    it('lists the workspaces in the sidebar and shows the empty state in place of the canvas while it has no workspace', async () => {
+        wrapper = shallowMount(await wrapTestComponent('sw-experience-studio-canvas', { sync: true }), {
+            slots: {
+                workspaces: '<div class="workspace-list">Workspaces</div>',
+                'empty-state': '<button class="workspace-intro">New workspace</button>',
+                layouts: '<div class="opened-pages">Opened pages</div>',
+                structure: '<div class="page-tree">Tree</div>',
+            },
+            props: { hasWorkspace: false },
+        });
+        await flushPromises();
+
+        const sidebar = wrapper.get('.sw-experience-studio-canvas__sidebar');
+        const stage = wrapper.get('.sw-experience-studio-canvas__stage');
+        expect(sidebar.get('.workspace-list').text()).toBe('Workspaces');
+        expect(sidebar.attributes('aria-label')).toBe('sw-experience-studio.workspace.manager.listTitle');
+        expect(wrapper.find('.opened-pages').exists()).toBe(false);
+        expect(wrapper.find('.page-tree').exists()).toBe(false);
+        expect(stage.get('.workspace-intro').text()).toBe('New workspace');
+        expect(stage.attributes('inert')).toBeUndefined();
+        expect(stage.find('.sw-experience-studio-canvas__background').exists()).toBe(false);
+        expect(stage.find('.sw-experience-studio-canvas__world').exists()).toBe(false);
+        expect(stage.find('.sw-experience-studio-canvas__zoom-controls').exists()).toBe(false);
+
+        await wrapper.setProps({ hasWorkspace: true });
+
+        expect(sidebar.get('.opened-pages').text()).toBe('Opened pages');
+        expect(sidebar.attributes('aria-label')).toBe('sw-experience-studio.workspace.layouts.title');
+        expect(wrapper.find('.workspace-list').exists()).toBe(false);
+        expect(wrapper.find('.workspace-intro').exists()).toBe(false);
+        expect(stage.find('.sw-experience-studio-canvas__background').exists()).toBe(true);
+        expect(stage.find('.sw-experience-studio-canvas__world').exists()).toBe(true);
+        expect(stage.find('.sw-experience-studio-canvas__zoom-controls').exists()).toBe(true);
+    });
+
     it('shows opened pages by default when creating a standalone layout', async () => {
         wrapper = shallowMount(await wrapTestComponent('sw-experience-studio-canvas', { sync: true }), {
             slots: {

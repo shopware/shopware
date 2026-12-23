@@ -1,9 +1,10 @@
 import { DOMWrapper, mount, shallowMount } from '@vue/test-utils';
 import type { Component, ComponentPublicInstance } from 'vue';
 import detailComponent from './index';
-import '../../store/experience-studio-workspace.store';
+import { closeTestWorkspace, openTestWorkspace } from './index.spec/active-workspace.fixtures';
 
 async function createWrapper(renderMenus = false, role: 'viewer' | 'editor' | 'creator' = 'creator') {
+    openTestWorkspace();
     const [
         canvasComponent,
         treeComponent,
@@ -137,6 +138,7 @@ describe('Experience Studio sidebar navigation', () => {
 
     afterEach(() => {
         wrapper?.unmount();
+        closeTestWorkspace();
         jest.restoreAllMocks();
     });
 

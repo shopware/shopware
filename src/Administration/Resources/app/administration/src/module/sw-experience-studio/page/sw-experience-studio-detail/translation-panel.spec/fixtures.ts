@@ -9,7 +9,7 @@ import {
 } from '../../../component/sw-experience-studio-translation-settings/index.spec/fixtures';
 import translationSettings from '../../../component/sw-experience-studio-translation-settings';
 import detailComponent from '../index';
-import '../../../store/experience-studio-workspace.store';
+import { openTestWorkspace } from '../index.spec/active-workspace.fixtures';
 
 /** @private @sw-package discovery */
 export const english = Shopware.Defaults.systemLanguageId;
@@ -18,6 +18,7 @@ export const german = 'a'.repeat(32);
 
 /** @private @sw-package discovery */
 export async function createWrapper(role: 'editor' | 'viewer' = 'editor') {
+    openTestWorkspace();
     const textType = translationType({
         title: translationProperty(),
         shared: translationProperty({ title: 'Shared', translatable: false }),

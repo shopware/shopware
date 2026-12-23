@@ -288,7 +288,7 @@ export async function createSingleEditor(options: SingleEditorOptions = {}) {
                     }),
                     'sw-experience-studio-canvas': true,
                     'sw-experience-studio-workspace-switcher': true,
-                    'sw-experience-studio-workspace-picker': true,
+                    'sw-experience-studio-workspace-list': true,
                     'sw-experience-studio-sidebar-tree': structureStub,
                     'sw-experience-studio-preview': previewStub,
                     'sw-experience-studio-element-settings': elementSettingsStub,

@@ -12,11 +12,15 @@
         class="sw-experience-studio-canvas__sidebar"
         :class="{ 'is--resizing': isResizingSidebar }"
         :style="{ flexBasis: sidebarWidth + 'px' }"
-        :aria-label="activePanel === 'structure' ? layoutName : $t('sw-experience-studio.workspace.layouts.title')"
+        :aria-label="sidebarLabel"
     >
         <div class="sw-experience-studio-canvas__panel-content">
             <slot
-                v-if="activePanel === 'structure'"
+                v-if="!hasWorkspace"
+                name="workspaces"
+            ></slot>
+            <slot
+                v-else-if="activePanel === 'structure'"
                 name="structure"
                 :back-to-layouts="closeStructurePanel"
             ></slot>
@@ -47,12 +51,21 @@
         class="sw-experience-studio-canvas__stage"
     >
         <div
+            v-if="!hasWorkspace"
+            class="sw-experience-studio-canvas__empty-state"
+        >
+            <slot name="empty-state"></slot>
+        </div>
+
+        <div
+            v-if="hasWorkspace"
             ref="background"
             class="sw-experience-studio-canvas__background"
             :style="backgroundStyle"
         ></div>
 
         <div
+            v-if="hasWorkspace"
             class="sw-experience-studio-canvas__world"
             :class="{ 'is--viewport-transitioning': isViewportTransitioning }"
             :style="worldStyle"
@@ -174,7 +187,7 @@
         </div>
 
         <sw-experience-studio-settings-panel
-            v-if="isSettingsOpen"
+            v-if="hasWorkspace && isSettingsOpen"
             class="sw-experience-studio-canvas__panel sw-experience-studio-canvas__panel--settings"
             role="region"
             :style="{ width: settingsWidth + 'px' }"
@@ -197,6 +210,7 @@
         </sw-experience-studio-settings-panel>
 
         <div
+            v-if="hasWorkspace"
             class="sw-experience-studio-canvas__zoom-controls"
             role="toolbar"
             :aria-label="$t('sw-experience-studio.detail.canvas.zoomToolbar')"

@@ -42,6 +42,15 @@ export default Shopware.Component.wrapComponentConfig({
             type: Boolean,
             default: false,
         },
+        /**
+         * Without a workspace, the canvas has nothing to edit: its sidebar shows the `workspaces` slot to select one,
+         * and its stage shows the `empty-state` slot in place of the frames and the zoom.
+         */
+        hasWorkspace: {
+            type: Boolean,
+            required: false,
+            default: true,
+        },
         layoutName: {
             type: String,
             required: false,
@@ -203,6 +212,16 @@ export default Shopware.Component.wrapComponentConfig({
 
         isDraggingCanvas(): boolean {
             return this.canvasGesture !== null;
+        },
+
+        sidebarLabel(): string {
+            if (!this.hasWorkspace) {
+                return this.$t('sw-experience-studio.workspace.manager.listTitle');
+            }
+
+            return this.activePanel === 'structure'
+                ? this.layoutName
+                : this.$t('sw-experience-studio.workspace.layouts.title');
         },
     },
 

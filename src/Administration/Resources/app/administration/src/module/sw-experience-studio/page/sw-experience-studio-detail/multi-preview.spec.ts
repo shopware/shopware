@@ -3,9 +3,10 @@ import type { Component, ComponentPublicInstance } from 'vue';
 import Entity from 'src/core/data/entity.data';
 import detailComponent from './index';
 import { createContentLayoutRepository } from '../../util/content-layout-repository.util';
-import '../../store/experience-studio-workspace.store';
+import { closeTestWorkspace, openTestWorkspace } from './index.spec/active-workspace.fixtures';
 
 async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
+    openTestWorkspace();
     const repository = createContentLayoutRepository(
         Shopware.Service('repositoryFactory').create('content_layout'),
         Shopware.Service('contentSystemLayoutWriteService'),
@@ -129,7 +130,6 @@ async function createWrapper(role: 'viewer' | 'editor' = 'editor') {
                     'sw-experience-studio-element-settings': true,
                     'sw-experience-studio-element-picker': true,
                     'sw-experience-studio-layout-picker': true,
-                    'sw-experience-studio-workspace-picker': true,
                     'sw-modal': { template: '<div class="test-dialog"><slot /><slot name="modal-footer" /></div>' },
                 },
             },
@@ -147,6 +147,7 @@ describe('multiple previews of one layout', () => {
     afterEach(() => {
         view?.wrapper.unmount();
         Shopware.Store.get('experienceStudioEditor').reset();
+        closeTestWorkspace();
         jest.restoreAllMocks();
     });
 

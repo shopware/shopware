@@ -41,6 +41,22 @@
         overflow: hidden;
     }
 
+    // A canvas without a workspace is a plain surface for what the `empty-state` slot says. It is a shade darker than
+    // the dotted canvas, so the white parts of that content stand out.
+    &__empty-state {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        overflow: auto;
+        background:
+            color-mix(
+                in srgb,
+                var(--color-background-tertiary-default) 75%,
+                var(--color-elevation-surface-hover)
+            );
+    }
+
     &__background {
         position: absolute;
         inset: 0;

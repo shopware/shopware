@@ -1,0 +1,95 @@
+{% block sw_experience_studio_workspace_intro %}
+<section
+    class="sw-experience-studio-workspace-intro"
+    :aria-labelledby="titleId"
+>
+    <div
+        class="sw-experience-studio-workspace-intro__art"
+        aria-hidden="true"
+    >
+        <span
+            v-for="page in pages"
+            :key="page"
+            class="sw-experience-studio-workspace-intro__page"
+            :class="`is--${page}`"
+        >
+            <span class="sw-experience-studio-workspace-intro__page-bar">
+                <span class="sw-experience-studio-workspace-intro__page-dot"></span>
+                <span class="sw-experience-studio-workspace-intro__page-dot"></span>
+                <span class="sw-experience-studio-workspace-intro__page-dot"></span>
+            </span>
+            <span class="sw-experience-studio-workspace-intro__page-body">
+                <span class="sw-experience-studio-workspace-intro__page-header">
+                    <span class="sw-experience-studio-workspace-intro__page-logo"></span>
+                    <span class="sw-experience-studio-workspace-intro__page-links">
+                        <span class="sw-experience-studio-workspace-intro__page-link"></span>
+                        <span class="sw-experience-studio-workspace-intro__page-link"></span>
+                        <span class="sw-experience-studio-workspace-intro__page-link"></span>
+                    </span>
+                </span>
+                <span class="sw-experience-studio-workspace-intro__page-hero">
+                    <span class="sw-experience-studio-workspace-intro__page-headline"></span>
+                    <span class="sw-experience-studio-workspace-intro__page-headline is--short"></span>
+                    <span class="sw-experience-studio-workspace-intro__page-button"></span>
+                </span>
+                <span class="sw-experience-studio-workspace-intro__page-tiles">
+                    <span class="sw-experience-studio-workspace-intro__page-tile"></span>
+                    <span class="sw-experience-studio-workspace-intro__page-tile"></span>
+                    <span class="sw-experience-studio-workspace-intro__page-tile"></span>
+                </span>
+            </span>
+        </span>
+        <span class="sw-experience-studio-workspace-intro__badge">
+            <mt-icon
+                name="regular-folder"
+                size="16px"
+                decorative
+            />
+        </span>
+    </div>
+
+    <h2
+        :id="titleId"
+        class="sw-experience-studio-workspace-intro__title"
+    >
+        {{ $t('sw-experience-studio.workspace.intro.title') }}
+    </h2>
+    <p class="sw-experience-studio-workspace-intro__description">
+        {{ $t('sw-experience-studio.workspace.intro.description') }}
+    </p>
+
+    <ul class="sw-experience-studio-workspace-intro__points">
+        <li
+            v-for="point in points"
+            :key="point.icon"
+            class="sw-experience-studio-workspace-intro__point"
+        >
+            <span class="sw-experience-studio-workspace-intro__point-icon">
+                <mt-icon
+                    :name="point.icon"
+                    size="14px"
+                    decorative
+                />
+            </span>
+            {{ point.text }}
+        </li>
+    </ul>
+
+    <mt-button
+        v-if="allowCreate"
+        class="sw-experience-studio-workspace-intro__create"
+        variant="primary"
+        size="small"
+        @click="$emit('create')"
+    >
+        <template #iconFront>
+            <mt-icon
+                name="regular-plus-xs"
+                size="12px"
+                decorative
+            />
+        </template>
+        {{ $t('sw-experience-studio.workspace.manager.create') }}
+    </mt-button>
+</section>
+{% endblock %}

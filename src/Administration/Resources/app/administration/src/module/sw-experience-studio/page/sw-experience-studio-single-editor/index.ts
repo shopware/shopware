@@ -57,6 +57,10 @@ export default Shopware.Component.wrapComponentConfig({
             return editorPage(this).openLayouts.length > 0;
         },
 
+        showWorkspaceList(): boolean {
+            return false;
+        },
+
         /**
          * The single editor needs no workspace. While an item loads, the item that it replaces must not change any
          * more, because the question about unsaved changes was already answered.

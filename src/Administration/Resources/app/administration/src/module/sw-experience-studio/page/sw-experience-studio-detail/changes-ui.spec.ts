@@ -93,7 +93,6 @@ async function createWrapper(failedLayoutId: string | null = null, newLayoutId: 
                     },
                     'sw-experience-studio-create-wizard': true,
                     'sw-experience-studio-element-picker': true,
-                    'sw-experience-studio-workspace-picker': true,
                     'sw-experience-studio-layout-picker': true,
                     'sw-experience-studio-assignment-modal': true,
                     'sw-entity-single-select': true,

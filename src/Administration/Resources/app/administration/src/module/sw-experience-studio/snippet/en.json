@@ -40,14 +40,17 @@
       },
       "manager": {
         "title": "Open a workspace",
-        "search": "Search workspaces",
+        "listTitle": "Workspaces",
+        "itemCount": "{count} item | {count} items",
+        "actions": "Actions for {name}",
         "create": "New workspace",
         "manage": "Manage workspaces",
         "rename": "Rename workspace",
         "name": "Workspace name",
         "createdBy": "Created by {name}",
         "unknownCreator": "Unknown user",
-        "empty": "No workspaces yet. Create one to start arranging layouts.",
+        "emptyTitle": "No workspaces yet",
+        "emptyDescription": "Create a workspace to start arranging layouts.",
         "loadError": "Workspaces could not be loaded.",
         "saveError": "The canvas setup could not be saved. Retry before switching workspaces.",
         "actionError": "The workspace could not be changed. Please try again.",
@@ -57,6 +60,13 @@
         "deleteDescription": "Delete “{name}”? Its layouts will remain available.",
         "switchDirtyDescription": "Some open layouts have unsaved changes. Save or discard these layout changes before continuing. Canvas setup is saved automatically.",
         "workspaceMissing": "This workspace was deleted. Open or create another workspace. Unsaved layout changes remain available in this session."
+      },
+      "intro": {
+        "title": "Prepare and plan changes together",
+        "description": "A workspace holds the pages, templates and global parts for one piece of work, like a campaign or a new season.",
+        "pointEdit": "Edit without changing what customers see",
+        "pointReview": "Review every change in one place",
+        "pointPublish": "Publish together"
       }
     },
     "mapping": {

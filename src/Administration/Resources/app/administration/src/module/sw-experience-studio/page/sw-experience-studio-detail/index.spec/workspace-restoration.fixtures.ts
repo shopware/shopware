@@ -85,7 +85,6 @@ export function createRestore() {
         workspaceCanvasConfiguration: current.configuration,
         previewSalesChannelId: 'current-channel',
         workspaceError: false,
-        isWorkspacePickerOpen: false,
         isLoading: false,
         isRestoringWorkspace: false,
         allowSave: true,

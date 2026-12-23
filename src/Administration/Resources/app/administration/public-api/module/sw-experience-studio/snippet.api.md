@@ -836,6 +836,11 @@ keys
   sw-experience-studio.styles.justify-self.options.stretch.label
   sw-experience-studio.workspace.closeDirty.description  {name}
   sw-experience-studio.workspace.closeDirty.title
+  sw-experience-studio.workspace.intro.description
+  sw-experience-studio.workspace.intro.pointEdit
+  sw-experience-studio.workspace.intro.pointPublish
+  sw-experience-studio.workspace.intro.pointReview
+  sw-experience-studio.workspace.intro.title
   sw-experience-studio.workspace.layoutPicker.deleteDescription  {name}
   sw-experience-studio.workspace.layoutPicker.deleteError
   sw-experience-studio.workspace.layoutPicker.deleteTitle
@@ -856,11 +861,15 @@ keys
   sw-experience-studio.workspace.layouts.title
   sw-experience-studio.workspace.layouts.unsaved
   sw-experience-studio.workspace.manager.actionError
+  sw-experience-studio.workspace.manager.actions  {name}
   sw-experience-studio.workspace.manager.create
   sw-experience-studio.workspace.manager.createdBy  {name}
   sw-experience-studio.workspace.manager.deleteDescription  {name}
   sw-experience-studio.workspace.manager.deleteTitle
-  sw-experience-studio.workspace.manager.empty
+  sw-experience-studio.workspace.manager.emptyDescription
+  sw-experience-studio.workspace.manager.emptyTitle
+  sw-experience-studio.workspace.manager.itemCount  {count}  plural/2
+  sw-experience-studio.workspace.manager.listTitle
   sw-experience-studio.workspace.manager.loadError
   sw-experience-studio.workspace.manager.manage
   sw-experience-studio.workspace.manager.missingReferences
@@ -868,7 +877,6 @@ keys
   sw-experience-studio.workspace.manager.rename
   sw-experience-studio.workspace.manager.retry
   sw-experience-studio.workspace.manager.saveError
-  sw-experience-studio.workspace.manager.search
   sw-experience-studio.workspace.manager.switchDirtyDescription
   sw-experience-studio.workspace.manager.title
   sw-experience-studio.workspace.manager.unknownCreator

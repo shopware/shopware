@@ -67,7 +67,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-single-editor: o
         expect(view.wrapper.get('.sw-experience-studio-single-frame__settings').text()).toContain(
             'sw-experience-studio.detail.elementSettings.emptyState',
         );
-        expect(view.wrapper.find('sw-experience-studio-workspace-picker-stub').exists()).toBe(false);
+        expect(view.wrapper.find('sw-experience-studio-workspace-list-stub').exists()).toBe(false);
         expect(view.wrapper.find('sw-experience-studio-workspace-switcher-stub').exists()).toBe(false);
         expect(Shopware.Store.get('experienceStudioWorkspace' as never)).toMatchObject({ activeWorkspace: null });
     });
@@ -83,7 +83,7 @@ describe('module/sw-experience-studio/page/sw-experience-studio-single-editor: o
 
         expect(layoutName(view)).toBe('Summer sale');
         expect(view.router.replace).not.toHaveBeenCalled();
-        expect(view.wrapper.find('sw-experience-studio-workspace-picker-stub').exists()).toBe(false);
+        expect(view.wrapper.find('sw-experience-studio-workspace-list-stub').exists()).toBe(false);
     });
 
     /** @behavior */

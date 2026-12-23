@@ -40,14 +40,17 @@
       },
       "manager": {
         "title": "Arbeitsbereich öffnen",
-        "search": "Arbeitsbereiche durchsuchen",
+        "listTitle": "Arbeitsbereiche",
+        "itemCount": "{count} Eintrag | {count} Einträge",
+        "actions": "Aktionen für {name}",
         "create": "Neuer Arbeitsbereich",
         "manage": "Arbeitsbereiche verwalten",
         "rename": "Arbeitsbereich umbenennen",
         "name": "Name des Arbeitsbereichs",
         "createdBy": "Erstellt von {name}",
         "unknownCreator": "Unbekannter Benutzer",
-        "empty": "Noch keine Arbeitsbereiche vorhanden. Erstelle einen, um Layouts anzuordnen.",
+        "emptyTitle": "Noch keine Arbeitsbereiche",
+        "emptyDescription": "Erstelle einen Arbeitsbereich, um Layouts anzuordnen.",
         "loadError": "Die Arbeitsbereiche konnten nicht geladen werden.",
         "saveError": "Die Canvas-Konfiguration konnte nicht gespeichert werden. Versuche es erneut, bevor Du den Arbeitsbereich wechselst.",
         "actionError": "Der Arbeitsbereich konnte nicht geändert werden. Bitte versuche es erneut.",
@@ -57,6 +60,13 @@
         "deleteDescription": "„{name}“ löschen? Die Layouts bleiben verfügbar.",
         "switchDirtyDescription": "Einige geöffnete Layouts haben ungespeicherte Änderungen. Speichere oder verwerfe diese Layout-Änderungen, bevor Du fortfährst. Die Canvas-Konfiguration wird automatisch gespeichert.",
         "workspaceMissing": "Dieser Arbeitsbereich wurde gelöscht. Öffne oder erstelle einen anderen Arbeitsbereich. Ungespeicherte Layout-Änderungen bleiben in dieser Sitzung verfügbar."
+      },
+      "intro": {
+        "title": "Änderungen gemeinsam vorbereiten und planen",
+        "description": "Ein Arbeitsbereich enthält die Seiten, Templates und globalen Bereiche für ein Vorhaben, etwa eine Kampagne oder eine neue Saison.",
+        "pointEdit": "Bearbeiten, ohne zu ändern, was Kunden sehen",
+        "pointReview": "Alle Änderungen an einem Ort prüfen",
+        "pointPublish": "Gemeinsam veröffentlichen"
       }
     },
     "mapping": {

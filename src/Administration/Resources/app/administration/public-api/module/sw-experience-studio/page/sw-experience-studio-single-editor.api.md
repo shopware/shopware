@@ -31,6 +31,7 @@ computed
   showFrameToolbarInToolbar: boolean  [private]
   showSingleEditorEmptyState: boolean  [private]
   showStructureBackButton: boolean  [private]
+  showWorkspaceList: boolean  [private]
   singleEditorEmptyState: { icon: string; headline: string; description: string }  [private]
   toolbarSaveLabel: string  [private]
 
@@ -59,6 +60,8 @@ blocks
         sw_experience_studio_detail_empty_state  [replaced] [private]
         sw_experience_studio_detail_preview  [inherited] [private]
         sw_experience_studio_detail_sidebar_tree  [inherited] [private]
+        sw_experience_studio_detail_workspace_intro  [inherited] [private]
+        sw_experience_studio_detail_workspace_list  [inherited] [private]
 
 refs
   experienceStudioCanvas  -> component  block=sw_experience_studio_detail_workspace  [private]

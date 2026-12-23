@@ -2,10 +2,12 @@ import { shallowMount } from '@vue/test-utils';
 import type { Component, ComponentPublicInstance } from 'vue';
 import detailComponent from './index';
 import '../../store/experience-studio-workspace.store';
+import { closeTestWorkspace, openTestWorkspace } from './index.spec/active-workspace.fixtures';
 
 type SettingsPanel = 'element' | 'translations';
 
 async function createWrapper() {
+    openTestWorkspace();
     const layouts = ['a', 'b'].map((id) => ({
         id: `layout-${id}`,
         name: `Layout ${id}`,
@@ -105,6 +107,7 @@ describe('Experience Studio settings follow the active frame', () => {
 
     afterEach(() => {
         wrapper?.unmount();
+        closeTestWorkspace();
         Shopware.Store.get('experienceStudioEditor').reset();
         jest.restoreAllMocks();
     });

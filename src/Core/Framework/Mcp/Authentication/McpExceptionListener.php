@@ -2,9 +2,11 @@
 
 namespace Shopware\Core\Framework\Mcp\Authentication;
 
+use Doctrine\DBAL\Exception\ConnectionException;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use Mcp\Schema\JsonRpc\Error;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\ShopwareException;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -20,6 +22,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *
  * Converts exceptions thrown on the MCP endpoint into JSON-RPC error responses,
  * so MCP clients receive a parseable error instead of an HTML page.
+ * A Shopware exception also puts its error code into `error.data.errorCode`.
  *
  * Without this, a 401 from a wrong access key causes some clients to fall back
  * to non-standard endpoints (e.g. POST /register), making the real error invisible.
@@ -53,6 +56,7 @@ class McpExceptionListener implements EventSubscriberInterface
 
     public function __construct(
         private readonly McpOAuthMetadata $oauthMetadata,
+        private readonly bool $debug = false,
     ) {
     }
 
@@ -88,6 +92,10 @@ class McpExceptionListener implements EventSubscriberInterface
         $exception = $event->getThrowable();
         $message = $exception->getMessage();
 
+        if (!$this->debug && $exception instanceof ConnectionException) {
+            $message = Response::$statusTexts[Response::HTTP_INTERNAL_SERVER_ERROR];
+        }
+
         if ($exception instanceof OAuthServerException) {
             // OAuth errors (missing, invalid, or expired bearer token) do not implement getStatusCode()
             $httpCode = $exception->getHttpStatusCode();
@@ -104,6 +112,8 @@ class McpExceptionListener implements EventSubscriberInterface
             id: '',
             code: $this->toJsonRpcCode($httpCode),
             message: $message,
+            // the JSON-RPC code is coarse, so a client tells e.g. a switched off endpoint from a missing one by this code
+            data: $exception instanceof ShopwareException ? ['errorCode' => $exception->getErrorCode()] : null,
         );
 
         $response = new JsonResponse($error->jsonSerialize(), $httpCode);

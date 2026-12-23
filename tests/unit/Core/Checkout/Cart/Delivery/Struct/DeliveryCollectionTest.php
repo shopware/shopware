@@ -35,7 +35,7 @@ class DeliveryCollectionTest extends TestCase
 
         static::assertSame(
             ['standard', 'express', 'free', 'second-standard'],
-            array_values($deliveries->getShipments()->map(static fn (Delivery $delivery) => $delivery->getShippingMethod()->getId()))
+            array_values($deliveries->getShipments()->map(static fn (Delivery $delivery): string => $delivery->getShippingMethod()->getId()))
         );
     }
 
@@ -49,7 +49,8 @@ class DeliveryCollectionTest extends TestCase
             new DeliveryDate(new \DateTimeImmutable(), new \DateTimeImmutable()),
             $shippingMethod,
             new ShippingLocation(new CountryEntity(), null, null),
-            new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection())
+            new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
+            $shippingMethodId
         );
     }
 }

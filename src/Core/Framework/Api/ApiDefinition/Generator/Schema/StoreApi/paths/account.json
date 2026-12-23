@@ -87,10 +87,6 @@
                         "application/json": {
                             "schema": {
                                 "type": "object",
-                                "required": [
-                                    "firstName",
-                                    "lastName"
-                                ],
                                 "properties": {
                                     "salutationId": {
                                         "description": "Id of the salutation for the customer account. Fetch options using `salutation` endpoint.",
@@ -101,11 +97,11 @@
                                         "type": "string"
                                     },
                                     "firstName": {
-                                        "description": "Customer first name. Value will be reused for shipping and billing address if not provided explicitly.",
+                                        "description": "Customer first name. Value will be reused for shipping and billing address if not provided explicitly. Not required for a commercial account when the shop turned `nameFieldsRequiredForCompanyAccounts` off.",
                                         "type": "string"
                                     },
                                     "lastName": {
-                                        "description": "Customer last name. Value will be reused for shipping and billing address if not provided explicitly.",
+                                        "description": "Customer last name. Value will be reused for shipping and billing address if not provided explicitly. Not required for a commercial account when the shop turned `nameFieldsRequiredForCompanyAccounts` off.",
                                         "type": "string"
                                     },
                                     "birthdayDay": {
@@ -129,6 +125,10 @@
                                     {
                                         "anyOf": [
                                             {
+                                                "required": [
+                                                    "firstName",
+                                                    "lastName"
+                                                ],
                                                 "properties": {
                                                     "accountType": {
                                                         "description": "Type of the customer account. If it is omitted, the customer keeps the current account type.",
@@ -279,6 +279,10 @@
                     "403": {
                         "$ref": "#/components/responses/403",
                         "description": "No customer is logged in, or the logged in customer is a guest."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many current password checks for this customer."
                     }
                 },
                 "security": [
@@ -411,6 +415,10 @@
                     "403": {
                         "$ref": "#/components/responses/403",
                         "description": "No customer is logged in, or the logged in customer is a guest."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many current password checks for this customer."
                     }
                 },
                 "security": [
@@ -514,7 +522,7 @@
                                 ],
                                 "properties": {
                                     "hash": {
-                                        "description": "Parameter from the link in the confirmation mail sent in Step 1",
+                                        "description": "The exact, case-sensitive token from the password recovery link.",
                                         "type": "string"
                                     }
                                 },
@@ -557,6 +565,10 @@
                     "404": {
                         "$ref": "#/components/responses/404",
                         "description": "No customer recovery exists for the given `hash`."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many recovery token checks from this client network."
                     }
                 },
                 "security": [
@@ -735,7 +747,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/CustomerAddressBody"
+                                "$ref": "#/components/schemas/CustomerAddressUpdateBody"
                             }
                         }
                     }
@@ -873,7 +885,7 @@
                     "Login & Registration"
                 ],
                 "summary": "Log in a customer",
-                "description": "Logs in customers given their credentials.",
+                "description": "Logs in customers given their credentials. The selected email address is validated after internationalized domain conversion. Invalid addresses return the same 401 response as incorrect credentials.",
                 "operationId": "loginCustomer",
                 "requestBody": {
                     "required": true,
@@ -1147,11 +1159,11 @@
                                         "type": "string"
                                     },
                                     "firstName": {
-                                        "description": "Customer first name. Required unless a `billingAddress` is sent, whose first name is used instead. When both are sent, this value also replaces the first name of the billing address.",
+                                        "description": "Customer first name. Required unless a `billingAddress` is sent, whose first name is used instead. When both are sent, this value also replaces the first name of the billing address. Not required for a commercial account when the shop turned `nameFieldsRequiredForCompanyAccounts` off.",
                                         "type": "string"
                                     },
                                     "lastName": {
-                                        "description": "Customer last name. Required unless a `billingAddress` is sent, whose last name is used instead. When both are sent, this value also replaces the last name of the billing address.",
+                                        "description": "Customer last name. Required unless a `billingAddress` is sent, whose last name is used instead. When both are sent, this value also replaces the last name of the billing address. Not required for a commercial account when the shop turned `nameFieldsRequiredForCompanyAccounts` off.",
                                         "type": "string"
                                     },
                                     "acceptedDataProtection": {
@@ -1234,9 +1246,7 @@
                                             },
                                             {
                                                 "required": [
-                                                    "shippingAddress",
-                                                    "firstName",
-                                                    "lastName"
+                                                    "shippingAddress"
                                                 ],
                                                 "properties": {
                                                     "shippingAddress": {
@@ -1279,6 +1289,10 @@
                                     {
                                         "anyOf": [
                                             {
+                                                "required": [
+                                                    "firstName",
+                                                    "lastName"
+                                                ],
                                                 "properties": {
                                                     "accountType": {
                                                         "description": "Type of the customer account. Default value is 'private'.",
@@ -1303,7 +1317,8 @@
                                             },
                                             {
                                                 "required": [
-                                                    "accountType"
+                                                    "accountType",
+                                                    "billingAddress"
                                                 ],
                                                 "properties": {
                                                     "accountType": {
@@ -1314,7 +1329,61 @@
                                                         ]
                                                     },
                                                     "billingAddress": {
-                                                        "description": "For a business account the billing address has to carry the `company`, which becomes the company of the customer. Only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
+                                                        "description": "For a business account the billing address has to carry the `company`, which becomes the company of the customer. Before Shopware 6.8, this is only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
+                                                        "allOf": [
+                                                            {
+                                                                "$ref": "#/components/schemas/CustomerAddressBody"
+                                                            },
+                                                            {
+                                                                "required": [
+                                                                    "company"
+                                                                ],
+                                                                "properties": {
+                                                                    "company": {
+                                                                        "type": "string"
+                                                                    }
+                                                                }
+                                                            }
+                                                        ]
+                                                    },
+                                                    "company": {
+                                                        "description": "Not read during registration. The company of the customer is taken from `billingAddress`, falling back to `shippingAddress`.",
+                                                        "type": "string"
+                                                    },
+                                                    "vatIds": {
+                                                        "description": "VAT IDs of the customer's company. Only valid when `accountType` is `business`, and only required when the country of the sent address has `vatIdRequired` enabled.",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            {
+                                                "required": [
+                                                    "accountType",
+                                                    "shippingAddress"
+                                                ],
+                                                "not": {
+                                                    "required": [
+                                                        "billingAddress"
+                                                    ],
+                                                    "properties": {
+                                                        "billingAddress": {
+                                                            "$ref": "#/components/schemas/CustomerAddressBody"
+                                                        }
+                                                    }
+                                                },
+                                                "properties": {
+                                                    "accountType": {
+                                                        "description": "Type of the customer account. Can be `private` or `business`.",
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "business"
+                                                        ]
+                                                    },
+                                                    "shippingAddress": {
+                                                        "description": "Without a `billingAddress`, the shipping address of a business account is its billing address too and has to carry the `company`, which becomes the company of the customer. Before Shopware 6.8, this is only enforced while the `core.loginRegistration.showAccountTypeSelection` setting is enabled.",
                                                         "allOf": [
                                                             {
                                                                 "$ref": "#/components/schemas/CustomerAddressBody"
@@ -1412,7 +1481,7 @@
                                 ],
                                 "properties": {
                                     "hash": {
-                                        "description": "Parameter from the link in the confirmation mail sent in Step 1",
+                                        "description": "The exact, case-sensitive token from the password recovery link.",
                                         "type": "string"
                                     },
                                     "newPassword": {
@@ -1450,10 +1519,14 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/404",
-                        "description": "No customer recovery exists for the given `hash`."
+                        "description": "The customer associated with the recovery token no longer exists."
                     },
                     "410": {
-                        "description": "The password recovery hash has expired and can no longer be used."
+                        "description": "The recovery token is unknown, expired or already used."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many recovery token checks from this client network."
                     }
                 },
                 "security": [
@@ -1502,7 +1575,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "If email corresponds to an existing customer, a mail will be sent out to that customer containing a link assembled using the following schema:\n\nReturns a success indicating a successful initialisation of the reset flow.",
+                        "description": "The request was accepted. A recovery email is sent only if a matching customer account exists in this sales channel.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1517,7 +1590,11 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/401",
-                        "description": "The `sw-access-key` header is missing. The response also uses this status when no customer exists for the given email address in this sales channel."
+                        "description": "The `sw-access-key` header is missing."
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/429",
+                        "description": "Too many recovery email requests for this account or from this client network."
                     }
                 },
                 "security": [

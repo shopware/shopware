@@ -5,6 +5,7 @@
 import ChangesetGenerator from 'src/core/data/changeset-generator.data';
 import RepositoryData from 'src/core/data/repository.data';
 import IdCollection from 'test/_helper_/id.collection';
+import Entity from 'src/core/data/entity.data';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
 import CacheService from 'src/app/service/cache.service';
@@ -420,20 +421,52 @@ describe('repository.data.ts', () => {
             });
         });
 
-        it('should clear old api errors when a delete succeeds', async () => {
-            responses.addResponse({ method: 'DELETE', url: `/tax/${newId}`, status: 204, response: {} });
+        /**
+         * A failed delete's error banner stayed after a later successful delete.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/21781
+         */
+        describe('api errors after a successful delete', () => {
+            /** @regression */
+            it('should clear old api errors when a delete succeeds', async () => {
+                responses.addResponse({ method: 'DELETE', url: `/tax/${newId}`, status: 204, response: {} });
 
-            await repositoryFactory.create('tax').delete(newId);
+                await repositoryFactory.create('tax').delete(newId);
 
-            expect(Shopware.Store.get('error').api).toEqual({});
+                expect(Shopware.Store.get('error').api).toEqual({});
+            });
+
+            /** @regression */
+            it('should clear old api errors when a sync delete succeeds', async () => {
+                responses.addResponse({ method: 'POST', url: '_action/sync', status: 200, response: { success: true } });
+
+                await repositoryFactory.create('tax').syncDeleted([newId]);
+
+                expect(Shopware.Store.get('error').api).toEqual({});
+            });
         });
 
-        it('should clear old api errors when a sync delete succeeds', async () => {
-            responses.addResponse({ method: 'POST', url: '_action/sync', status: 200, response: { success: true } });
+        /** @characterization */
+        it('should reject with the API error and store it when saving deletes an association', async () => {
+            const error = { code: 'FRAMEWORK__DELETE_RESTRICTED', detail: 'Still in use' };
+            const route = '/order/order-id/line-items';
+            responses.addResponse({
+                method: 'DELETE',
+                url: `${route}/${newId}`,
+                status: 400,
+                response: { errors: [error] },
+            });
 
-            await repositoryFactory.create('tax').syncDeleted([newId]);
+            const order = new Entity('order-id', 'order', {
+                extensions: {},
+                lineItems: new EntityCollection(route, 'order_line_item', null, null, [{ id: newId }]),
+            });
+            order.lineItems.remove(newId);
 
-            expect(Shopware.Store.get('error').api).toEqual({});
+            await expect(repositoryFactory.create('order').save(order)).rejects.toMatchObject({
+                response: { data: { errors: [error] } },
+            });
+            expect(Shopware.Store.get('error').getErrorsForEntity('order_line_item', newId)).toMatchObject(error);
         });
 
         it('should keep old api errors on delete when keepApiErrors is set', async () => {

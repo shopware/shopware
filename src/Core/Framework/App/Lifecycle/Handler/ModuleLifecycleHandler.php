@@ -52,7 +52,7 @@ class ModuleLifecycleHandler extends AbstractLifecycleHandler
             }
 
             $payload['modules'] = array_map(
-                fn (Module $module) => $module->toArray($context->defaultLocale),
+                fn (Module $module): array => $module->toArray($context->defaultLocale),
                 $admin->getModules()
             );
         }

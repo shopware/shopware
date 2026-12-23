@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import ShopwareError from 'src/core/data/ShopwareError';
+import CustomerVatIdService from 'src/app/service/customer-vat-id.service';
 
 /**
  * @sw-package checkout
@@ -13,7 +14,67 @@ async function createWrapper({
         customerRepositoryMock: undefined,
         languageRepositoryMock: undefined,
     },
+    contactPersonRequired = true,
+    createAddressId = () => 'new-shipping-address-id',
 } = {}) {
+    const repositoryFactory = {
+        create: (entity) => {
+            if (entity === 'customer') {
+                if (repositoryMocks.customerRepositoryMock) {
+                    return repositoryMocks.customerRepositoryMock;
+                }
+
+                return {
+                    create: () => {
+                        return {
+                            id: '1',
+                            addresses: new EntityCollection('/customer_address', 'customer_address', Context.api, null, []),
+                        };
+                    },
+                    save: () => Promise.resolve(),
+                };
+            }
+
+            if (entity === 'language') {
+                if (repositoryMocks.languageRepositoryMock) {
+                    return repositoryMocks.languageRepositoryMock;
+                }
+
+                return {
+                    searchIds: () =>
+                        Promise.resolve({
+                            total: 1,
+                            data: ['1'],
+                        }),
+                };
+            }
+
+            if (entity === 'salutation') {
+                return {
+                    searchIds: () =>
+                        Promise.resolve({
+                            total: 1,
+                            data: ['salutationId'],
+                        }),
+                };
+            }
+
+            if (entity === 'customer_address') {
+                return {
+                    create: () => {
+                        return {
+                            id: createAddressId(),
+                        };
+                    },
+                };
+            }
+
+            return {
+                create: () => Promise.resolve(),
+            };
+        },
+    };
+
     return mount(await wrapTestComponent('sw-order-new-customer-modal', { sync: true }), {
         global: {
             stubs: {
@@ -50,78 +111,16 @@ async function createWrapper({
                 'sw-loader': true,
             },
             provide: {
-                repositoryFactory: {
-                    create: (entity) => {
-                        if (entity === 'customer') {
-                            if (repositoryMocks.customerRepositoryMock) {
-                                return repositoryMocks.customerRepositoryMock;
-                            }
-
-                            return {
-                                create: () => {
-                                    return {
-                                        id: '1',
-                                        addresses: new EntityCollection(
-                                            '/customer_address',
-                                            'customer_address',
-                                            Context.api,
-                                            null,
-                                            [],
-                                        ),
-                                    };
-                                },
-                                save: () => Promise.resolve(),
-                            };
-                        }
-
-                        if (entity === 'language') {
-                            if (repositoryMocks.languageRepositoryMock) {
-                                return repositoryMocks.languageRepositoryMock;
-                            }
-
-                            return {
-                                searchIds: () =>
-                                    Promise.resolve({
-                                        total: 1,
-                                        data: ['1'],
-                                    }),
-                            };
-                        }
-
-                        if (entity === 'salutation') {
-                            return {
-                                searchIds: () =>
-                                    Promise.resolve({
-                                        total: 1,
-                                        data: ['salutationId'],
-                                    }),
-                            };
-                        }
-
-                        if (entity === 'customer_address') {
-                            return {
-                                create: () => {
-                                    return {
-                                        id: 'new-shipping-address-id',
-                                    };
-                                },
-                            };
-                        }
-
-                        return {
-                            create: () => Promise.resolve(),
-                        };
-                    },
-                },
+                repositoryFactory,
+                customerVatIdService: new CustomerVatIdService(repositoryFactory),
                 numberRangeService: {
                     reverse: () => Promise.resolve(),
                 },
                 systemConfigApiService: {
-                    getValues: () => {
-                        return Promise.resolve({
-                            'core.loginRegistration.passwordMinLength': 8,
-                        });
-                    },
+                    getValues: () => Promise.resolve({ 'core.loginRegistration.passwordMinLength': 8 }),
+                },
+                companyAccountNameFieldsService: {
+                    isContactPersonRequired: () => Promise.resolve(contactPersonRequired),
                 },
                 customerValidationService: {
                     checkCustomerEmail: () => Promise.resolve(),
@@ -129,6 +128,21 @@ async function createWrapper({
             },
         },
     });
+}
+
+function customerRepositoryWith(save) {
+    return {
+        create: () => ({
+            id: '1',
+            addresses: new EntityCollection('/customer_address', 'customer_address', Context.api, null, []),
+        }),
+        save,
+    };
+}
+
+async function clickSave(wrapper) {
+    await wrapper.findByText('button', 'global.default.save').trigger('click');
+    await flushPromises();
 }
 
 describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
@@ -139,6 +153,71 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         wrapper = await createWrapper();
     });
 
+    it('saves a company account without a contact person once the settings release the names', async () => {
+        const save = jest.fn(() => Promise.resolve());
+        wrapper = await createWrapper({
+            repositoryMocks: { customerRepositoryMock: customerRepositoryWith(save) },
+            contactPersonRequired: false,
+        });
+        await flushPromises();
+
+        await wrapper.setData({ customer: { accountType: 'business', company: 'Acme GmbH' } });
+        await clickSave(wrapper);
+
+        expect(save).toHaveBeenCalledTimes(1);
+
+        const [savedCustomer] = save.mock.calls[0];
+        expect(savedCustomer.firstName).toBe('');
+        expect(savedCustomer.lastName).toBe('');
+        expect(savedCustomer.addresses.first().firstName).toBe('');
+        expect(savedCustomer.addresses.first().lastName).toBe('');
+        expect(savedCustomer.addresses.first().company).toBe('Acme GmbH');
+    });
+
+    it('refuses a business customer without a contact person while the settings require one', async () => {
+        const save = jest.fn(() => Promise.resolve());
+        wrapper = await createWrapper({
+            repositoryMocks: { customerRepositoryMock: customerRepositoryWith(save) },
+        });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { accountType: 'business', company: 'Acme GmbH', firstName: '', lastName: ' ' },
+        });
+        await clickSave(wrapper);
+
+        expect(save).not.toHaveBeenCalled();
+        expect(Shopware.Store.get('error').getApiErrorFromPath('customer', '1', ['firstName'])).toBeInstanceOf(
+            ShopwareError,
+        );
+        expect(Shopware.Store.get('error').getApiErrorFromPath('customer', '1', ['lastName'])).toBeInstanceOf(ShopwareError);
+    });
+
+    it('leaves the names alone while the settings keep the contact person', async () => {
+        const save = jest.fn(() => Promise.resolve());
+        wrapper = await createWrapper({
+            repositoryMocks: { customerRepositoryMock: customerRepositoryWith(save) },
+        });
+        await flushPromises();
+
+        await wrapper.setData({
+            customer: { accountType: 'business', company: 'Acme GmbH', firstName: 'Ada', lastName: 'Lovelace' },
+        });
+        await clickSave(wrapper);
+
+        expect(save).toHaveBeenCalledTimes(1);
+
+        const [savedCustomer] = save.mock.calls[0];
+        expect(savedCustomer.firstName).toBe('Ada');
+        expect(savedCustomer.addresses.first().firstName).toBeUndefined();
+        expect(savedCustomer.addresses.first().company).toBeUndefined();
+    });
+
+    /**
+     * Required-field warnings stayed on the order page after closing the new customer modal.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18694
+     */
     it('should not leave any warnings behind when the modal is closed', async () => {
         const errorStore = Shopware.Store.get('error');
         const billingAddressMock = {
@@ -164,6 +243,67 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         expect(errorStore.getApiError(billingAddressMock, 'company')).toBeNull();
         expect(errorStore.getApiError(customerMock, 'email')).toBeNull();
         expect(wrapper.emitted('close')).toBeTruthy();
+    });
+
+    /**
+     * A rejected postal code marked the address tabs although its address was no longer part of the form.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23624
+     */
+    describe('postal code errors of addresses that left the form', () => {
+        const errorStore = Shopware.Store.get('error');
+
+        function addZipCodeError(addressId) {
+            errorStore.addApiError({
+                expression: `customer_address.${addressId}.zipcode`,
+                error: new ShopwareError({ code: 'ZIP_CODE_INVALID' }),
+            });
+        }
+
+        /** @regression */
+        it('should clear the postal code error when the modal is closed', async () => {
+            await flushPromises();
+            addZipCodeError('new-shipping-address-id');
+
+            await wrapper.findByText('button', 'global.default.cancel').trigger('click');
+
+            expect(errorStore.existsErrorInProperty('customer_address', ['zipcode'])).toBe(false);
+        });
+
+        /** @regression */
+        it.activeFeatureFlags(['v6.8.0.0'])('should clear it when the shipping address is dropped', async () => {
+            const addressIds = ['billing-address-id', 'shipping-address-id'];
+            wrapper = await createWrapper({
+                repositoryMocks: {
+                    customerRepositoryMock: {
+                        create: () => ({
+                            id: '1',
+                            isNew: () => true,
+                            addresses: new EntityCollection('/customer_address', 'customer_address', Context.api, null, []),
+                        }),
+                    },
+                },
+                createAddressId: () => addressIds.shift(),
+            });
+            await flushPromises();
+            await wrapper.setData({ activeTab: 'shippingAddress' });
+
+            const sameBillingSwitch = wrapper.get('.mt-switch input');
+            await sameBillingSwitch.setValue(false);
+            addZipCodeError('shipping-address-id');
+            await flushPromises();
+
+            const tabErrors = () =>
+                wrapper
+                    .getComponent({ name: 'mt-tabs' })
+                    .props('items')
+                    .map(({ hasError }) => hasError);
+            expect(tabErrors()).toEqual([false, true, true]);
+
+            await sameBillingSwitch.setValue(true);
+
+            expect(tabErrors()).toEqual([false, false, false]);
+        });
     });
 
     // @deprecated tag:v6.8.0 - The test will be removed with the legacy new-customer tabs.
@@ -212,7 +352,11 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         expect(wrapper.find('sw-customer-address-form-stub').exists()).toBe(true);
     });
 
-    it.activeFeatureFlags(['v6.8.0.0'])('should pass validation errors to meteor tabs', async () => {
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23624
+     */
+    it.activeFeatureFlags(['v6.8.0.0'])('should pass zip validation errors to both address tabs', async () => {
         wrapper = await createWrapper();
 
         Shopware.Store.get('error').addApiError({
@@ -226,12 +370,12 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
         });
 
         Shopware.Store.get('error').addApiError({
-            expression: 'customer_address.1.street',
+            expression: 'customer_address.1.zipcode',
             error: new ShopwareError({
-                code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
-                detail: 'This value should not be blank.',
+                code: 'ZIP_CODE_INVALID',
+                detail: 'This value is not a valid ZIP code for country DE',
                 status: '400',
-                template: 'This value should not be blank.',
+                template: 'This value is not a valid ZIP code for country DE',
             }),
         });
 
@@ -309,6 +453,8 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
                 password: 'shopware',
                 salesChannelId: 'a7921464677a4ef591683d144beecd24',
                 company: 'Shopware',
+                firstName: 'Ada',
+                lastName: 'Lovelace',
             },
         });
 
@@ -352,6 +498,8 @@ describe('src/module/sw-order/component/sw-order-new-customer-modal', () => {
                 password: 'shopware',
                 salesChannelId: 'a7921464677a4ef591683d144beecd24',
                 company: 'Shopware',
+                firstName: 'Ada',
+                lastName: 'Lovelace',
             },
         });
 

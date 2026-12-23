@@ -94,9 +94,10 @@ class ImitateCustomerRoute extends AbstractImitateCustomerRoute
 
             $token = new ImitateCustomerToken();
             $token->customerId = $data->getString(self::CUSTOMER_ID);
-            $token->iss = $data->getString(self::USER_ID);
+            $userId = $data->getString(self::USER_ID);
+            $token->iss = $userId;
 
-            Feature::silent('v6.8.0.0', fn () => $this->imitateCustomerTokenGenerator->validate($tokenString, $context->getSalesChannelId(), $token->customerId, $token->iss));
+            Feature::silent('v6.8.0.0', fn () => $this->imitateCustomerTokenGenerator->validate($tokenString, $context->getSalesChannelId(), $token->customerId, $userId));
         } else {
             $token = $this->imitateCustomerTokenGenerator->decode($tokenString);
 

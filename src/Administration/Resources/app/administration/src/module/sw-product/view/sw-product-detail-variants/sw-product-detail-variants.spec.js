@@ -1,5 +1,3 @@
-/* eslint-disable sw-test-rules/test-file-max-lines-warning */
-
 /**
  * @sw-package inventory
  */
@@ -8,7 +6,7 @@ import 'src/app/component/utils/sw-loader';
 import 'src/app/component/base/sw-button';
 import 'src/module/sw-product/component/sw-product-variants/sw-product-variants-overview';
 import ShopwareDiscountCampaignService from 'src/app/service/discount-campaign.service';
-import { allowDeprecation } from 'test/_helper_/deprecations';
+import { allowDeprecation, deprecations } from 'test/_helper_/deprecations';
 
 async function createWrapper(options = {}) {
     const { privileges = [], featureActive = false } = Array.isArray(options) ? { privileges: options } : options;
@@ -209,54 +207,6 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
             configuratorSettings: [],
             children: [],
         };
-        store.modeSettings = [
-            'general_information',
-            'prices',
-            'deliverability',
-            'visibility_structure',
-            'media',
-            'labelling',
-        ];
-        store.advancedModeSetting = {
-            value: {
-                settings: [
-                    {
-                        key: 'general_information',
-                        label: 'sw-product.detailBase.cardTitleProductInfo',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'prices',
-                        label: 'sw-product.detailBase.cardTitlePrices',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'deliverability',
-                        label: 'sw-product.detailBase.cardTitleDeliverabilityInfo',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'visibility_structure',
-                        label: 'sw-product.detailBase.cardTitleVisibilityStructure',
-                        enabled: true,
-                        name: 'general',
-                    },
-                    {
-                        key: 'labelling',
-                        label: 'sw-product.detailBase.cardTitleSettings',
-                        enabled: true,
-                        name: 'general',
-                    },
-                ],
-                advancedMode: {
-                    enabled: true,
-                    label: 'sw-product.general.textAdvancedMode',
-                },
-            },
-        };
         if (!Shopware.Feature.isActive('v6.8.0.0')) {
             store.creationStates = 'is-physical';
         }
@@ -264,7 +214,6 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
     });
 
     beforeEach(() => {
-        allowDeprecation('sw-product-detail-variants.currentProductStates is deprecated');
         allowDeprecation('sw-product-detail-variants.loadConfigSettingGroups() is deprecated');
     });
 
@@ -371,7 +320,8 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
         store.product = originalProduct;
     });
 
-    it('should split the product states string into an array', async () => {
+    // @deprecated tag:v6.8.0 - Test will be removed together with `currentProductStates`.
+    it.deprecated('v6.8.0.0')('should split the product states string into an array', async () => {
         const wrapper = await createWrapper();
         await wrapper.setData({
             activeTab: 'is-foo,is-bar',
@@ -379,6 +329,23 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
         await flushPromises();
 
         expect(wrapper.vm.currentProductStates).toEqual(['is-foo', 'is-bar']);
+        expect(deprecations).toHaveTriggered(
+            'sw-product-detail-variants.currentProductStates is deprecated. Will be removed, use `currentProductType` instead.',
+        );
+    });
+
+    /** @characterization */
+    it('passes only the product type of the active tab to the variants overview', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+        await wrapper.setData({
+            activeTab: 'digital',
+        });
+
+        const overview = wrapper.find('sw-product-variants-overview-stub');
+
+        expect(overview.attributes('product-type')).toBe('digital');
+        expect(overview.attributes()).not.toHaveProperty('product-states');
     });
 
     it('should compute configSettingGroups from productEntity.configuratorSettings and groups', async () => {
@@ -398,6 +365,11 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
         ]);
     });
 
+    /**
+     * Products without configurator settings loaded every property group and froze the variants tab.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14697
+     */
     it('should return empty configSettingGroups when product has no configurator settings', async () => {
         const wrapper = await createWrapper();
         wrapper.vm.groups = [{ id: 'id-1', name: 'group-1' }];
@@ -437,6 +409,11 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
         expect(wrapper.vm.configSettingGroups).toEqual([{ id: '1', name: 'g1' }]);
     });
 
+    /**
+     * Only the first 500 property groups loaded, so the storefront presentation modal never finished.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/6807
+     */
     it('should correctly load and merge paginated results', async () => {
         const wrapper = await createWrapper();
         const loadGroupsSpy = jest.spyOn(wrapper.vm, 'loadGroups');

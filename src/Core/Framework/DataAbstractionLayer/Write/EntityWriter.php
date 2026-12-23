@@ -114,9 +114,7 @@ class EntityWriter implements EntityWriterInterface
 
         $result = $this->factory->addParentResults($result, $writes);
 
-        $result = $this->factory->addDeleteResults($result, $notFound, $deletes);
-
-        return $result;
+        return $this->factory->addDeleteResults($result, $notFound, $deletes);
     }
 
     public function upsert(EntityDefinition $definition, array $rawData, WriteContext $writeContext): array
@@ -317,7 +315,7 @@ class EntityWriter implements EntityWriterInterface
 
             /** @var AssociationField $associationField */
             $associationField = $setNullFields
-                ->filter(static fn (Field $setNullField) => $setNullField instanceof AssociationField && $setNullField->getReferenceField() === $field)
+                ->filter(static fn (Field $setNullField): bool => $setNullField instanceof AssociationField && $setNullField->getReferenceField() === $field)
                 ->first();
 
             $flag = $associationField->getFlag(SetNullOnDelete::class);

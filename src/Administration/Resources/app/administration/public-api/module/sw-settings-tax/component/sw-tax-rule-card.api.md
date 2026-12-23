@@ -61,7 +61,7 @@ blocks
     sw_tax_rule_card_empty_state  [after v-if]
       sw_tax_rule_card_empty_state_button
     sw_tax_rule_card_empty_state_image  [after v-if] [deprecated tag:v6.8.0]
-    sw_tax_rule_card_empty_state_label  [after v-if]
+    sw_tax_rule_card_empty_state_label  [after v-if] [deprecated tag:v6.8.0]
     sw_tax_rule_card_grid
       sw_settings_tax_list_grid_action_modals
         sw_settings_tax_list_delete_modal  [scope: item]
@@ -81,4 +81,9 @@ blocks
       sw_tax_rule_card_header_filter
         sw_tax_rule_card_header_create_rule_button
           sw_tax_rule_card_header_create_document_button_label
+
+position-ids
+  sw-tax-rule  card  host=mt-card  block=sw_tax_rule_card
+  sw-tax-rule__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_tax_rule_card
+  sw-tax-rule__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_tax_rule_card
 ```

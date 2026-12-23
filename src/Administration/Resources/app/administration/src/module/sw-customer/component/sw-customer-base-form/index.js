@@ -19,9 +19,21 @@ export default {
     emits: ['sales-channel-change'],
 
     props: {
+        companyNamesRequired: {
+            type: Boolean,
+            required: false,
+            default: true,
+        },
+
         customer: {
             type: Object,
             required: true,
+        },
+
+        isVatIdRequired: {
+            type: Boolean,
+            required: false,
+            default: false,
         },
     },
 
@@ -53,6 +65,10 @@ export default {
             return this.customer?.accountType === CUSTOMER.ACCOUNT_TYPE_BUSINESS;
         },
 
+        contactPersonRequired() {
+            return !this.isBusinessAccountType || this.companyNamesRequired;
+        },
+
         languageCriteria() {
             const criteria = new Criteria(1, 25);
 
@@ -69,6 +85,17 @@ export default {
             if (newVal) {
                 this.customer.password = null;
             }
+        },
+
+        'customer.vatIds': {
+            deep: true,
+            handler() {
+                if (!this.customerVatIdsError) {
+                    return;
+                }
+
+                Shopware.Store.get('error').removeApiError(`customer.${this.customer.id}.vatIds`);
+            },
         },
     },
 

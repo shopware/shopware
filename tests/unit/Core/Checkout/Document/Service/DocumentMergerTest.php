@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Checkout\Document\Service;
 use GuzzleHttp\Psr7\Utils;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\StreamInterface;
 use setasign\Fpdi\FpdiException;
 use setasign\Fpdi\Tfpdf\Fpdi;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeEntity;
@@ -168,9 +169,7 @@ class DocumentMergerTest extends TestCase
         $mediaService = $this->createMock(MediaService::class);
         $mediaService->expects($this->exactly(2))
             ->method('loadFileStream')
-            ->willReturnCallback(static function () {
-                return Utils::streamFor();
-            });
+            ->willReturnCallback(static fn (): StreamInterface => Utils::streamFor());
 
         $documentMerger = new DocumentMerger(
             $documentRepository,
@@ -231,7 +230,7 @@ class DocumentMergerTest extends TestCase
         $documentGenerator = $this->createMock(DocumentGenerator::class);
         $documentGenerator->expects($this->exactly(1))
             ->method('generate')
-            ->willReturnCallback(static function (string $documentType, array $operations) {
+            ->willReturnCallback(static function (string $documentType, array $operations): DocumentGenerationResult {
                 $ids = array_keys($operations);
                 $result = new DocumentGenerationResult();
 
@@ -309,7 +308,7 @@ class DocumentMergerTest extends TestCase
         $documentGenerator = $this->createMock(DocumentGenerator::class);
         $documentGenerator->expects($this->once())
             ->method('generate')
-            ->willReturnCallback(static function (string $documentType, array $operations) {
+            ->willReturnCallback(static function (string $documentType, array $operations): DocumentGenerationResult {
                 $operation = reset($operations);
                 static::assertInstanceOf(DocumentGenerateOperation::class, $operation);
                 static::assertSame('invoice', $documentType);
@@ -371,9 +370,7 @@ class DocumentMergerTest extends TestCase
         $mediaService = $this->createMock(MediaService::class);
         $mediaService->expects($this->once())
             ->method('loadFileStream')
-            ->willReturnCallback(static function () {
-                return Utils::streamFor();
-            });
+            ->willReturnCallback(static fn (): StreamInterface => Utils::streamFor());
 
         $documentMerger = new DocumentMerger(
             $documentRepository,

@@ -4,6 +4,7 @@
 
 import EntityValidationService from 'src/app/service/entity-validation.service';
 import template from './sw-sales-channel-detail.html.twig';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import './sw-sales-channel-detail.scss';
 
 const { Mixin, Context, Defaults } = Shopware;
@@ -23,6 +24,9 @@ const REQUIRED_BASE_FIELDS = [
 ];
 
 const REQUIRED_PRODUCT_EXPORT_FIELDS = ['name'];
+
+const STORE_API_MCP_CONFIG_DOMAIN = 'core.mcp';
+const STORE_API_MCP_ENABLED_CONFIG_KEY = 'core.mcp.storeApiEnabled';
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -69,6 +73,9 @@ export default {
             },
             /** @deprecated tag:v6.8.0 - Will be removed */
             agenticCommerceExportConfig: [],
+            storeApiMcpEnabled: false,
+            /** @private */
+            storeApiMcpEnabledOnLoad: false,
         };
     },
 
@@ -154,11 +161,58 @@ export default {
                 'sw-sales-channel-detail.showAgenticCommerceDeprecationBanner is deprecated. Will be removed.',
             );
 
-            return this.isAgenticCommerce && !this.hasSwagAgenticCommercePlugin;
+            return this.deprecatedIsAgenticCommerce && !this.deprecatedHasSwagAgenticCommercePlugin;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerce`
+         *
+         * Reads `isAgenticCommerce` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedIsAgenticCommerce() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'isAgenticCommerce');
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `hasSwagAgenticCommercePlugin`
+         *
+         * Reads `hasSwagAgenticCommercePlugin` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedHasSwagAgenticCommercePlugin() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'hasSwagAgenticCommercePlugin');
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showAgenticCommerceDeprecationBanner`
+         *
+         * Reads `showAgenticCommerceDeprecationBanner` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowAgenticCommerceDeprecationBanner() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'showAgenticCommerceDeprecationBanner');
+        },
+
+        /**
+         * @private
+         *
+         * Only these types are reached through the Store API, so only they have the Store API MCP switch.
+         */
+        hasStoreApiAccess() {
+            return this.isStorefront || this.isHeadless;
         },
 
         isProductExportChannel() {
-            return this.isProductComparison || this.isAgenticCommerce;
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return this.isProductComparison;
+            }
+
+            return this.isProductComparison || this.deprecatedIsAgenticCommerce;
         },
 
         salesChannelDetailTabs() {
@@ -180,13 +234,16 @@ export default {
 
             const tabs = [createRouteTab('sw-sales-channel.detail.tabBase', 'sw.sales.channel.detail.base')];
 
-            if (this.isAgenticCommerce && !this.isLoading) {
-                tabs.push(
-                    createRouteTab(
-                        'sw-sales-channel.detail.productExport.tabInsights',
-                        'sw.sales.channel.detail.productExportInsights',
-                    ),
-                );
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (this.deprecatedIsAgenticCommerce && !this.isLoading) {
+                    tabs.push(
+                        createRouteTab(
+                            'sw-sales-channel.detail.productExport.tabInsights',
+                            'sw.sales.channel.detail.productExportInsights',
+                        ),
+                    );
+                }
             }
 
             if (this.isHeadless || this.isStorefront) {
@@ -201,13 +258,16 @@ export default {
                 );
             }
 
-            if (this.isAgenticCommerce && !this.isLoading) {
-                tabs.push(
-                    createRouteTab(
-                        'sw-sales-channel.detail.agenticCommerce.tabIntegration',
-                        'sw.sales.channel.detail.agenticCommerceIntegration',
-                    ),
-                );
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (this.deprecatedIsAgenticCommerce && !this.isLoading) {
+                    tabs.push(
+                        createRouteTab(
+                            'sw-sales-channel.detail.agenticCommerce.tabIntegration',
+                            'sw.sales.channel.detail.agenticCommerceIntegration',
+                        ),
+                    );
+                }
             }
 
             if (this.isProductExportChannel && !this.isLoading) {
@@ -306,6 +366,29 @@ export default {
                 },
             ];
         },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `defaultAgenticCommerceExportConfig`
+         *
+         * Reads `defaultAgenticCommerceExportConfig` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedDefaultAgenticCommerceExportConfig() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'defaultAgenticCommerceExportConfig');
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed together with `systemConfigApiService.getConfig()`
+         *
+         * Whether an extension overrides `getConfig()`, which then stays the source of the export config.
+         */
+        deprecatedUsesOwnGetConfig() {
+            const service = this.systemConfigApiService;
+
+            return service.getConfig !== Object.getPrototypeOf(service)?.getConfig;
+        },
     },
 
     watch: {
@@ -341,6 +424,19 @@ export default {
             this.$router.push({ name: 'sw.extension.store.landing-page' });
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `onClickInstallAgenticCommercePlugin`
+         *
+         * Calls `onClickInstallAgenticCommercePlugin` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedOnClickInstallAgenticCommercePlugin() {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.onClickInstallAgenticCommercePlugin();
+            });
+        },
+
         createdComponent() {
             Shopware.ExtensionAPI.publishData({
                 id: 'sw-sales-channel-detail__salesChannel',
@@ -355,9 +451,15 @@ export default {
             const hasRouteId = Boolean(this.$route.params.id);
             const hasRouteTypeId = Boolean(this.$route.params.typeId);
 
-            if (!hasRouteId && hasRouteTypeId && this.salesChannel?.id) {
-                this.loadAgenticCommerceExportConfig();
-                return;
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (!hasRouteId && hasRouteTypeId && this.salesChannel?.id) {
+                    // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                    Shopware.Feature.silence('V6_8_0_0', () => {
+                        void this.loadAgenticCommerceExportConfig();
+                    });
+                    return;
+                }
             }
 
             if (!hasRouteId) {
@@ -365,7 +467,14 @@ export default {
             }
 
             if (hasRouteTypeId) {
-                this.loadAgenticCommerceExportConfig();
+                // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+                if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                    // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                    Shopware.Feature.silence('V6_8_0_0', () => {
+                        void this.loadAgenticCommerceExportConfig();
+                    });
+                }
+
                 return;
             }
 
@@ -381,7 +490,7 @@ export default {
             this.isLoading = true;
             this.salesChannelRepository
                 .get(this.$route.params.id.toLowerCase(), Context.api, this.getLoadSalesChannelCriteria())
-                .then((entity) => {
+                .then(async (entity) => {
                     this.salesChannel = entity;
 
                     if (!this.salesChannel.maintenanceIpAllowlist) {
@@ -389,8 +498,16 @@ export default {
                     }
 
                     this.generateAccessUrl();
-                    this.loadAgenticCommerceExportConfig();
+                    // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+                    if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                        // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                        Shopware.Feature.silence('V6_8_0_0', () => {
+                            void this.loadAgenticCommerceExportConfig();
+                        });
+                    }
+
                     this.detectCurrentTemplate();
+                    await this.loadStoreApiMcpEnabled();
 
                     this.isLoading = false;
                 });
@@ -537,6 +654,9 @@ export default {
                     await this.salesChannelAnalyticsRepository.delete(analyticsId, Context.api);
                 }
 
+                // The Sales Channel is saved at this point, so a failed switch save only shows its notification.
+                await this.saveStoreApiMcpEnabled();
+
                 this.isSaveSuccessful = true;
 
                 Shopware.Utils.EventBus.emit('sw-sales-channel-detail-sales-channel-change');
@@ -566,9 +686,12 @@ export default {
                 return;
             }
 
-            if (!this.validateAgenticCommerceExportConfig()) {
-                this.isLoading = false;
-                return;
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (!Shopware.Feature.silence('V6_8_0_0', () => this.validateAgenticCommerceExportConfig())) {
+                    this.isLoading = false;
+                    return;
+                }
             }
 
             const saveSuccessful = await this.saveSalesChannel();
@@ -577,10 +700,17 @@ export default {
                 return;
             }
 
-            const configSaveSuccessful = await this.saveAgenticCommerceExportConfig();
+            // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                let configSaving;
+                Shopware.Feature.silence('V6_8_0_0', () => {
+                    configSaving = this.saveAgenticCommerceExportConfig();
+                });
 
-            if (!configSaveSuccessful) {
-                return;
+                if (!(await configSaving)) {
+                    return;
+                }
             }
 
             this.loadEntityData();
@@ -594,7 +724,8 @@ export default {
             );
 
             const requiredError = new ShopwareError({ code: 'c1051bb4-d103-4f74-8988-acbcafc7fdc3' });
-            const activeProvider = this.productExport?.provider ?? this.defaultAgenticCommerceExportConfig[0]?.provider;
+            const activeProvider =
+                this.productExport?.provider ?? this.deprecatedDefaultAgenticCommerceExportConfig[0]?.provider;
             let isValid = true;
 
             const activeEntries = this.agenticCommerceExportConfig.filter((entry) => {
@@ -618,7 +749,10 @@ export default {
                 'sw-sales-channel-detail.loadAgenticCommerceExportConfig() is deprecated. Will be removed.',
             );
 
-            this.agenticCommerceExportConfig = this.defaultAgenticCommerceExportConfig.map((configEntry) => {
+            // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
+            await Promise.resolve();
+
+            this.agenticCommerceExportConfig = this.deprecatedDefaultAgenticCommerceExportConfig.map((configEntry) => {
                 return {
                     ...configEntry,
                     elements: [],
@@ -629,8 +763,16 @@ export default {
                 };
             });
 
-            if (!this.isAgenticCommerce || !this.salesChannel?.id) {
+            if (!this.deprecatedIsAgenticCommerce || !this.salesChannel?.id) {
                 return;
+            }
+
+            // @deprecated tag:v6.8.0 - Will be removed, an extension's `getConfig()` override stays the source until `getConfig()` is removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (this.deprecatedUsesOwnGetConfig) {
+                    await this.deprecatedLoadExportConfigFromGetConfig();
+                    return;
+                }
             }
 
             await Promise.all(
@@ -638,8 +780,45 @@ export default {
                     configEntry.isLoading = true;
 
                     try {
+                        const [schema, values] = await Promise.all([
+                            this.systemConfigApiService.getSchema(configEntry.systemConfigDomain),
+                            this.systemConfigApiService.getValues(configEntry.systemConfigDomain, this.salesChannel.id),
+                        ]);
+
+                        configEntry.elements = schema.flatMap((tab) => tab.cards).flatMap((card) => card.elements);
+                        configEntry.values = values;
+                        configEntry.isLoaded = true;
+                    } catch (_error) {
+                        this.createNotificationError({
+                            message: this.$t('sw-sales-channel.detail.messageAPIError'),
+                        });
+                    } finally {
+                        configEntry.isLoading = false;
+                    }
+                }),
+            );
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed together with `systemConfigApiService.getConfig()`
+         *
+         * Loads the export config through an extension's `getConfig()` override.
+         */
+        async deprecatedLoadExportConfigFromGetConfig() {
+            await Promise.all(
+                this.agenticCommerceExportConfig.map(async (configEntry) => {
+                    configEntry.isLoading = true;
+
+                    try {
+                        let configLoading;
+                        // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                        Shopware.Feature.silence('V6_8_0_0', () => {
+                            configLoading = this.systemConfigApiService.getConfig(configEntry.systemConfigDomain);
+                        });
+
                         const [config, values] = await Promise.all([
-                            this.systemConfigApiService.getConfig(configEntry.systemConfigDomain),
+                            configLoading,
                             this.systemConfigApiService.getValues(configEntry.systemConfigDomain, this.salesChannel.id),
                         ]);
 
@@ -664,7 +843,10 @@ export default {
                 'sw-sales-channel-detail.saveAgenticCommerceExportConfig() is deprecated. Will be removed.',
             );
 
-            if (!this.isAgenticCommerce || !this.salesChannel?.id) {
+            // Ends the caller's `Feature.silence()` before the body, so it silences only this guard.
+            await Promise.resolve();
+
+            if (!this.deprecatedIsAgenticCommerce || !this.salesChannel?.id) {
                 return true;
             }
 
@@ -696,6 +878,75 @@ export default {
 
                 return false;
             }
+        },
+
+        /**
+         * @private
+         *
+         * Loads the value that applies to the Sales Channel, so one without its own value shows the value for all Sales Channels.
+         * A new Sales Channel has no own value yet, so it shows the value for all Sales Channels, which is off by default.
+         */
+        async loadStoreApiMcpEnabled() {
+            this.storeApiMcpEnabled = false;
+            this.storeApiMcpEnabledOnLoad = false;
+
+            if (!this.hasStoreApiAccess || !this.salesChannel?.id) {
+                return;
+            }
+
+            try {
+                const values = await this.systemConfigApiService.getValues(
+                    STORE_API_MCP_CONFIG_DOMAIN,
+                    this.salesChannel.id,
+                    { inherit: true },
+                );
+
+                const value = values?.[STORE_API_MCP_ENABLED_CONFIG_KEY];
+                // Read like `SystemConfigService::getBool()`, which also accepts a value set as the string "true".
+                this.storeApiMcpEnabled = Boolean(value) && value !== '0';
+                this.storeApiMcpEnabledOnLoad = this.storeApiMcpEnabled;
+            } catch {
+                // The switch stays off and is only saved when it is switched on.
+                this.createNotificationError({
+                    message: this.$t('sw-sales-channel.detail.messageStoreApiMcpLoadError'),
+                });
+            }
+        },
+
+        /**
+         * @private
+         *
+         * Saves only a changed value, so a Sales Channel nobody switched keeps the value for all Sales Channels.
+         */
+        async saveStoreApiMcpEnabled() {
+            if (!this.hasStoreApiAccess || this.storeApiMcpEnabled === this.storeApiMcpEnabledOnLoad) {
+                return true;
+            }
+
+            try {
+                await this.systemConfigApiService.saveValues(
+                    { [STORE_API_MCP_ENABLED_CONFIG_KEY]: this.storeApiMcpEnabled },
+                    this.salesChannel.id,
+                );
+                this.storeApiMcpEnabledOnLoad = this.storeApiMcpEnabled;
+
+                return true;
+            } catch {
+                this.createNotificationError({
+                    message: this.$t('sw-sales-channel.detail.messageStoreApiMcpSaveError', {
+                        name: this.salesChannel.name || this.placeholder(this.salesChannel, 'name'),
+                    }),
+                });
+
+                return false;
+            }
+        },
+
+        /**
+         * @private
+         */
+        onChangeStoreApiMcpEnabled(enabled) {
+            this.storeApiMcpEnabled = enabled;
         },
 
         updateAnalytics() {

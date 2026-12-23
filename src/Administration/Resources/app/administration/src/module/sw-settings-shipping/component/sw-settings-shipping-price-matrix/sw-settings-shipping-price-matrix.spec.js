@@ -133,6 +133,11 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
     });
 
     // @deprecated tag:v6.8.0 - The test will be removed with the legacy shipping rule type.
+    /**
+     * Selecting a price rule in the shipping price matrix loaded forever because the filter excluded it.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/7428
+     */
     it.deprecated('v6.8.0.0')('should have price and deprecated shipping filter option', async () => {
         const wrapper = await createWrapper(
             {},
@@ -174,9 +179,17 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
                     .findComponent('.sw-settings-shipping-price-matrix__column-calculation-rule-select')
                     .props('ruleFilter'),
             ).toBe(overriddenCriteria);
+            expect(deprecations).toHaveTriggered(
+                'Component.override(\'sw-settings-shipping-price-matrix\') overrides the deprecated computed "shippingRuleFilterCriteria", so the override stops working once "shippingRuleFilterCriteria" is removed with V6_8_0_0.',
+            );
         },
     );
 
+    /**
+     * Selecting a price rule in the shipping price matrix loaded forever because the filter excluded it.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/7428
+     */
     it.activeFeatureFlags(['v6.8.0.0'])('should have price filter option', async () => {
         const wrapper = await createWrapper(
             {},
@@ -219,6 +232,11 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
             wrapper = await createWrapper();
         });
 
+        /**
+         * Deleting the first rule-based shipping price threw a TypeError.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/22132
+         */
         it.each([
             [false, 0],
             [true, 0],
@@ -275,7 +293,65 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
         });
     });
 
+    /**
+     * Clearing a rule select in a price matrix fetched the rule with an empty id, which the API rejects with a 400.
+     * A cleared custom rule left the matrix loading forever.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23684
+     */
+    describe('clearing a rule', () => {
+        /** @regression */
+        it('should remove the custom rule from the price without loading', async () => {
+            const wrapper = await createWrapper(
+                {},
+                {
+                    calculation: null,
+                    prices: [
+                        {
+                            id: 'rule-price',
+                            ruleId: 'ruleId',
+                            calculationRuleId: 'calculationRuleId',
+                            calculationRule: { id: 'calculationRuleId' },
+                            currencyPrice: null,
+                        },
+                    ],
+                },
+            );
+
+            await wrapper
+                .findComponent('.sw-settings-shipping-price-matrix__column-calculation-rule-select')
+                .vm.$emit('save-rule', null);
+            await flushPromises();
+
+            expect(wrapper.props('priceGroup').prices[0]).toMatchObject({
+                calculationRuleId: null,
+                calculationRule: null,
+            });
+            expect(wrapper.find('.mt-loader').exists()).toBe(false);
+        });
+
+        /** @regression */
+        it('should make the matrix unrestricted when no other matrix is', async () => {
+            const wrapper = await createWrapper();
+
+            await wrapper
+                .findComponent('.sw-settings-shipping-price-matrix__top-container-rule-select')
+                .vm.$emit('save-rule', null);
+            await flushPromises();
+
+            expect(wrapper.props('priceGroup').prices.map(({ ruleId, rule }) => [ruleId, rule])).toEqual([
+                [null, null],
+                [null, null],
+            ]);
+        });
+    });
+
     describe('linked gross/net prices', () => {
+        /**
+         * The shipping price matrix never calculated the linked net price, leaving it at 0.00.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/19521
+         */
         it('should expose the fixed tax rate so linked prices can be calculated', async () => {
             const wrapper = await createWrapper();
             const shippingMethod = Shopware.Store.get('swShippingDetail').shippingMethod;
@@ -312,6 +388,27 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
                     linked: true,
                     net: 0,
                 },
+            ]);
+        });
+
+        /**
+         * A first shipping method created before the currencies were loaded got no price column, so its
+         * default price was never initialised and the method was saved without a price.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/24081
+         */
+        it('should add the currency columns and initialise the price when currencies load after creation', async () => {
+            const store = Shopware.Store.get('swShippingDetail');
+            const currencies = store.currencies;
+            store.currencies = [];
+            const wrapper = await createWrapper({}, { prices: [{ id: 'newPrice', calculation: 1, quantityStart: 0 }] });
+
+            store.currencies = currencies;
+            await flushPromises();
+
+            expect(wrapper.findAllComponents('.sw-price-field')).toHaveLength(2);
+            expect(wrapper.props('priceGroup').prices[0].currencyPrice).toEqual([
+                { currencyId: 'euro', gross: 0, linked: true, net: 0 },
             ]);
         });
 
@@ -367,6 +464,11 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
             ]);
         });
 
+        /**
+         * The shipping price matrix never calculated the linked net price, leaving it at 0.00.
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/19521
+         */
         it('should render a linkable price field per currency wired to the tax rate', async () => {
             const shippingMethod = Shopware.Store.get('swShippingDetail').shippingMethod;
             shippingMethod.taxType = 'fixed';

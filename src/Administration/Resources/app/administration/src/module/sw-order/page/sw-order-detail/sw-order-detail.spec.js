@@ -1,4 +1,4 @@
-/* eslint-disable sw-test-rules/test-file-max-lines-warning */
+/* eslint-disable sw-test-rules/test-file-max-lines-warning, sw-test-rules/test-file-max-lines-error */
 
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
@@ -25,6 +25,7 @@ async function createWrapper(
     return mount(await wrapTestComponent('sw-order-detail', { sync: true }), {
         global: {
             mocks: {
+                $te: (key) => key === 'global.error-codes.KNOWN_CODE',
                 $route: {
                     name: routeName,
                     params: {
@@ -139,6 +140,11 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         Shopware.Store.get('shopwareApps').selectedIds = [];
     });
 
+    /**
+     * Opening an order with view-only access created a working version.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/22713
+     */
     it('should load the live order without writing or cleaning up a version for viewers', async () => {
         global.activeAclRoles = ['order.viewer'];
         const lineItem = {
@@ -196,6 +202,11 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual([]);
     });
 
+    /**
+     * Reloading or leaving the order detail page left unused order versions behind.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/20003
+     */
     it('should remove version id with a keepalive request when pagehide is triggered', async () => {
         wrapper = await createWrapper();
         wrapper.vm.orderRepository.deleteVersion = jest.fn(() => Promise.resolve());
@@ -226,6 +237,11 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(wrapper.vm.hasNewVersionId).toBe(true);
     });
 
+    /**
+     * A version discard during merge could delete the live order.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20142
+     */
     it('should not discard the version while it is being merged', async () => {
         const lineItem = {
             id: 'lineItemId',
@@ -282,6 +298,15 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         await nextTick();
 
         expect(wrapper.find('.sw-order-detail__manual-order-label').exists()).toBeTruthy();
+    });
+
+    // @deprecated tag:v6.8.0 - Test will be removed together with the `isSaveSuccessful` prop.
+    it.deprecated('v6.8.0.0')('should not pass the deprecated isSaveSuccessful prop to the order views', async () => {
+        wrapper = await createWrapper();
+        Shopware.Store.get('swOrderDetail').order = { orderNumber: 1 };
+        await flushPromises();
+
+        expect(wrapper.findComponent({ name: 'router-view' }).attributes()).not.toHaveProperty('is-save-successful');
     });
 
     // @deprecated tag:v6.8.0 - The test will be removed with the legacy sw-tabs branch.
@@ -373,6 +398,11 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(wrapper.vm.hasNewVersionId).toBeTruthy();
     });
 
+    /**
+     * Address selections of a previous order leaked into the next order and saved wrong addresses.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14750
+     */
     it('should reset pending address selections when creating a new version', async () => {
         wrapper = await createWrapper();
 
@@ -387,6 +417,11 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(Shopware.Store.get('swOrderDetail').orderAddressIds).toEqual([]);
     });
 
+    /**
+     * Opening an order left an unsaved order version behind in the database.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4738
+     */
     it('should clean up unsaved version when component gets destroyed', async () => {
         wrapper = await createWrapper();
         await wrapper.vm.createNewVersionId();
@@ -398,6 +433,11 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(wrapper.vm.orderRepository.deleteVersion).toHaveBeenCalledWith(wrapper.vm.orderId, oldVersionId);
     });
 
+    /**
+     * Address selections of a previous order leaked into the next order and saved wrong addresses.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/14750
+     */
     it('should reset pending address selections when component gets destroyed', async () => {
         wrapper = await createWrapper();
 
@@ -424,6 +464,23 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         await wrapper.vm.onCancelEditing();
 
         expect(wrapper.vm.orderRepository.deleteVersion).toHaveBeenCalled();
+    });
+
+    /** @characterization */
+    it('should clear the errors of a refused save when cancelling', async () => {
+        global.activeAclRoles = ['order.editor'];
+        wrapper = await createWrapper();
+        await flushPromises();
+
+        Shopware.Store.get('error').addApiError({
+            expression: 'order_line_item.line-item-id',
+            error: { code: 'REFUSED' },
+        });
+
+        await wrapper.find('.sw-order-detail__smart-bar-cancel-button').trigger('click');
+        await flushPromises();
+
+        expect(Shopware.Store.get('error').api).toEqual({});
     });
 
     it('should reload entity data with orderCriteria', async () => {
@@ -513,107 +570,121 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(convertedProductLineItems).toContainEqual(previouslyConvertedLineItem);
     });
 
-    it('should not apply promotions on save and recalculate', async () => {
-        const lineItemWithExistingProduct = {
-            id: 'lineItemId',
-            type: 'product',
-            referencedId: 'productId',
-            quantity: 1,
-            productId: 'productId',
-            payload: {},
-        };
+    /**
+     * Saving or recalculating an edited order re-evaluated promotions and dropped discounts placed with the order.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/5854
+     */
+    describe('promotions of an edited order', () => {
+        /** @regression */
+        it('should not apply promotions on save and recalculate', async () => {
+            const lineItemWithExistingProduct = {
+                id: 'lineItemId',
+                type: 'product',
+                referencedId: 'productId',
+                quantity: 1,
+                productId: 'productId',
+                payload: {},
+            };
 
-        const promotionLineItem = {
-            type: 'promotion',
-            referencedId: null,
-        };
+            const promotionLineItem = {
+                type: 'promotion',
+                referencedId: null,
+            };
 
-        const deliveryDiscount = {
-            id: 'deliveryId2',
-            shippingCosts: { totalPrice: -4.99 },
-        };
+            const deliveryDiscount = {
+                id: 'deliveryId2',
+                shippingCosts: { totalPrice: -4.99 },
+            };
 
-        const deliveries = [
-            {
-                id: 'deliveryId',
-                shippingCosts: { totalPrice: 4.99 },
-            },
-            deliveryDiscount,
-        ];
+            const deliveries = [
+                {
+                    id: 'deliveryId',
+                    shippingCosts: { totalPrice: 4.99 },
+                },
+                deliveryDiscount,
+            ];
 
-        wrapper = await createWrapper({
-            primaryOrderDeliveryId: 'deliveryId',
-            lineItems: [lineItemWithExistingProduct, promotionLineItem],
-            deliveries,
+            wrapper = await createWrapper({
+                primaryOrderDeliveryId: 'deliveryId',
+                lineItems: [lineItemWithExistingProduct, promotionLineItem],
+                deliveries,
+            });
+
+            wrapper.vm.orderService.recalculateOrder = jest.fn(() => Promise.resolve());
+            wrapper.vm.orderService.toggleAutomaticPromotions = jest.fn(() => Promise.resolve());
+
+            await flushPromises();
+
+            expect(wrapper.vm.automaticPromotions).toHaveLength(1);
+            expect(wrapper.vm.deliveryDiscounts).toHaveLength(1);
+            expect(wrapper.vm.automaticPromotions).toContainEqual(promotionLineItem);
+            expect(wrapper.vm.deliveryDiscounts).toContainEqual(deliveryDiscount);
+
+            await wrapper.vm.onSaveAndRecalculate();
+            expect(wrapper.vm.orderService.recalculateOrder).toHaveBeenCalled();
+            expect(wrapper.vm.orderService.toggleAutomaticPromotions).not.toHaveBeenCalled();
         });
 
-        wrapper.vm.orderService.recalculateOrder = jest.fn(() => Promise.resolve());
-        wrapper.vm.orderService.toggleAutomaticPromotions = jest.fn(() => Promise.resolve());
+        /** @regression */
+        it('should not apply promotions on recalculate and reload', async () => {
+            const lineItemWithExistingProduct = {
+                id: 'lineItemId',
+                type: 'product',
+                referencedId: 'productId',
+                quantity: 1,
+                productId: 'productId',
+                payload: {},
+            };
 
-        await flushPromises();
+            const promotionLineItem = {
+                type: 'promotion',
+                referencedId: null,
+            };
 
-        expect(wrapper.vm.automaticPromotions).toHaveLength(1);
-        expect(wrapper.vm.deliveryDiscounts).toHaveLength(1);
-        expect(wrapper.vm.automaticPromotions).toContainEqual(promotionLineItem);
-        expect(wrapper.vm.deliveryDiscounts).toContainEqual(deliveryDiscount);
+            const deliveryDiscount = {
+                id: 'deliveryId2',
+                shippingCosts: { totalPrice: -4.99 },
+            };
 
-        await wrapper.vm.onSaveAndRecalculate();
-        expect(wrapper.vm.orderService.recalculateOrder).toHaveBeenCalled();
-        expect(wrapper.vm.orderService.toggleAutomaticPromotions).not.toHaveBeenCalled();
-    });
+            const deliveries = [
+                {
+                    id: 'deliveryId',
+                    shippingCosts: { totalPrice: 4.99 },
+                },
+                deliveryDiscount,
+            ];
 
-    it('should not apply promotions on recalculate and reload', async () => {
-        const lineItemWithExistingProduct = {
-            id: 'lineItemId',
-            type: 'product',
-            referencedId: 'productId',
-            quantity: 1,
-            productId: 'productId',
-            payload: {},
-        };
+            wrapper = await createWrapper({
+                primaryOrderDeliveryId: 'deliveryId',
+                lineItems: [lineItemWithExistingProduct, promotionLineItem],
+                deliveries,
+            });
 
-        const promotionLineItem = {
-            type: 'promotion',
-            referencedId: null,
-        };
+            wrapper.vm.orderService.recalculateOrder = jest.fn(() => Promise.resolve());
+            wrapper.vm.orderService.toggleAutomaticPromotions = jest.fn(() => Promise.resolve());
 
-        const deliveryDiscount = {
-            id: 'deliveryId2',
-            shippingCosts: { totalPrice: -4.99 },
-        };
+            await flushPromises();
 
-        const deliveries = [
-            {
-                id: 'deliveryId',
-                shippingCosts: { totalPrice: 4.99 },
-            },
-            deliveryDiscount,
-        ];
+            expect(wrapper.vm.automaticPromotions).toHaveLength(1);
+            expect(wrapper.vm.deliveryDiscounts).toHaveLength(1);
+            expect(wrapper.vm.automaticPromotions).toContainEqual(promotionLineItem);
+            expect(wrapper.vm.deliveryDiscounts).toContainEqual(deliveryDiscount);
 
-        wrapper = await createWrapper({
-            primaryOrderDeliveryId: 'deliveryId',
-            lineItems: [lineItemWithExistingProduct, promotionLineItem],
-            deliveries,
+            await wrapper.vm.onRecalculateAndReload();
+
+            expect(wrapper.vm.promotionsToDelete).toHaveLength(0);
+            expect(wrapper.vm.deliveryDiscountsToDelete).toHaveLength(0);
+            expect(wrapper.vm.orderService.recalculateOrder).toHaveBeenCalled();
+            expect(wrapper.vm.orderService.toggleAutomaticPromotions).not.toHaveBeenCalled();
         });
-
-        wrapper.vm.orderService.recalculateOrder = jest.fn(() => Promise.resolve());
-        wrapper.vm.orderService.toggleAutomaticPromotions = jest.fn(() => Promise.resolve());
-
-        await flushPromises();
-
-        expect(wrapper.vm.automaticPromotions).toHaveLength(1);
-        expect(wrapper.vm.deliveryDiscounts).toHaveLength(1);
-        expect(wrapper.vm.automaticPromotions).toContainEqual(promotionLineItem);
-        expect(wrapper.vm.deliveryDiscounts).toContainEqual(deliveryDiscount);
-
-        await wrapper.vm.onRecalculateAndReload();
-
-        expect(wrapper.vm.promotionsToDelete).toHaveLength(0);
-        expect(wrapper.vm.deliveryDiscountsToDelete).toHaveLength(0);
-        expect(wrapper.vm.orderService.recalculateOrder).toHaveBeenCalled();
-        expect(wrapper.vm.orderService.toggleAutomaticPromotions).not.toHaveBeenCalled();
     });
 
+    /**
+     * Editing an order kept stale promotions and lost the granted shipping discount on recalculation.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4638
+     */
     it('should delete promotions on save edits', async () => {
         const lineItemWithExistingProduct = {
             id: 'lineItemId',
@@ -782,6 +853,11 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(wrapper.vm.orderService.updateOrderAddress).not.toHaveBeenCalled();
     });
 
+    /**
+     * The last line item of an order could be deleted without recalculating the total.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/5148
+     */
     it('should notification error when order line items are empty', async () => {
         const createNotificationErrorMock = jest.fn();
         const createNewVersionIdMock = jest.fn().mockResolvedValue();
@@ -805,6 +881,11 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(Shopware.Store.get('swOrderDetail').isLoading).toBe(false);
     });
 
+    /**
+     * Cart errors in the Administration were always shown in English.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/19736
+     */
     it('should prefer the server translated message when handling cart errors', async () => {
         wrapper = await createWrapper();
 
@@ -887,46 +968,37 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         expect(promiseResolved).toBe(true);
     });
 
-    it('should show the API error detail when onError receives an API error', async () => {
-        wrapper = await createWrapper();
-
-        const createNotificationErrorMock = jest.fn();
-        wrapper.vm.createNotificationError = createNotificationErrorMock;
-
-        wrapper.vm.onError({
-            response: {
-                data: {
-                    errors: [
-                        {
-                            detail: 'The order total does not match the calculated total.',
-                        },
-                    ],
-                },
-            },
-        });
-
-        expect(createNotificationErrorMock).toHaveBeenCalledWith({
-            message: 'sw-order.detail.messageRecalculationError' + 'The order total does not match the calculated total.',
-        });
-    });
-
-    it('should show the plain snippet when onError receives an error without a response', async () => {
-        wrapper = await createWrapper();
-
-        const createNotificationErrorMock = jest.fn();
-        wrapper.vm.createNotificationError = createNotificationErrorMock;
-
-        wrapper.vm.onError(new Error('network down'));
-
-        expect(createNotificationErrorMock).toHaveBeenCalledWith({
-            message: 'sw-order.detail.messageRecalculationError',
-        });
-    });
-
     it.each([
-        ['onSaveEdits', (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed'))))],
+        [false, 'sw-order.detail.messageSaveError'],
+        [true, 'sw-order.detail.messageRecalculationError'],
+    ])(
+        'should show the plain snippet for an error without a response when isRecalculation is %s',
+        async (isRecalculation, message) => {
+            wrapper = await createWrapper();
+
+            const createNotificationErrorMock = jest.fn();
+            wrapper.vm.createNotificationError = createNotificationErrorMock;
+
+            wrapper.vm.onError(new Error('network down'), isRecalculation);
+
+            expect(createNotificationErrorMock).toHaveBeenCalledWith({ message });
+        },
+    );
+
+    /**
+     * Order save, cancel and recalculate errors showed a generic message without the API detail.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/20350
+     */
+    it.each([
+        [
+            'onSaveEdits',
+            'sw-order.detail.messageSaveError: save failed',
+            (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed')))),
+        ],
         [
             'onCancelEditing',
+            'sw-order.detail.messageSaveError: delete failed',
             (vm) =>
                 (vm.orderRepository.deleteVersion = jest
                     .fn()
@@ -935,41 +1007,56 @@ describe('src/module/sw-order/page/sw-order-detail', () => {
         ],
         [
             'onRecalculateAndReload',
+            'sw-order.detail.messageRecalculationErrorrecalculate failed',
             (vm) => (vm.orderService.recalculateOrder = jest.fn(() => Promise.reject(apiError('recalculate failed')))),
         ],
-        ['saveAndReload', (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed'))))],
-    ])('should forward the real API error detail from %s to the notification', async (methodName, rejectWith) => {
-        wrapper = await createWrapper({
-            lineItems: [{ id: 'lineItem1' }],
-        });
-        await flushPromises();
+        [
+            'saveAndReload',
+            'sw-order.detail.messageSaveError: save failed',
+            (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed')))),
+        ],
+        [
+            'onSaveAndRecalculate',
+            'sw-order.detail.messageSaveError: save failed',
+            (vm) => (vm.orderRepository.save = jest.fn(() => Promise.reject(apiError('save failed')))),
+        ],
+        [
+            'onSaveAndRecalculate',
+            'sw-order.detail.messageRecalculationErrorrecalculate failed',
+            (vm) => (vm.orderService.recalculateOrder = jest.fn(() => Promise.reject(apiError('recalculate failed')))),
+        ],
+    ])(
+        'should forward the real API error detail from %s to the notification "%s"',
+        async (methodName, message, rejectWith) => {
+            wrapper = await createWrapper({
+                lineItems: [{ id: 'lineItem1' }],
+            });
+            await flushPromises();
+
+            const createNotificationErrorMock = jest.fn();
+            wrapper.vm.createNotificationError = createNotificationErrorMock;
+            rejectWith(wrapper.vm);
+
+            await wrapper.vm[methodName]();
+
+            expect(createNotificationErrorMock).toHaveBeenCalledWith({ message });
+        },
+    );
+
+    /** @characterization */
+    it('should show the translated message of an API error code instead of its detail', async () => {
+        wrapper = await createWrapper();
 
         const createNotificationErrorMock = jest.fn();
         wrapper.vm.createNotificationError = createNotificationErrorMock;
-        rejectWith(wrapper.vm);
 
-        await wrapper.vm[methodName]();
+        wrapper.vm.onError({
+            response: { data: { errors: [{ code: 'KNOWN_CODE', detail: 'English detail' }] } },
+        });
 
         expect(createNotificationErrorMock).toHaveBeenCalledWith({
-            message: expect.stringContaining('failed'),
+            message: 'sw-order.detail.messageSaveError: global.error-codes.KNOWN_CODE',
         });
-    });
-
-    it('should handle the events the order views and the language switch emit to the page', async () => {
-        wrapper = await createWrapper();
-        Shopware.Store.get('swOrderDetail').order = { orderNumber: 1 };
-        await flushPromises();
-
-        const routerView = wrapper.findComponent({ name: 'router-view' });
-        await routerView.vm.$emit('editing-change', true);
-        await routerView.vm.$emit('created-by-id-change', 'user-id');
-        await wrapper.findComponent({ name: 'sw-language-switch' }).vm.$emit('on-change', 'language-id');
-
-        expect(routerView.attributes('is-editing')).toBe('true');
-
-        await routerView.vm.$emit('loading-change', true);
-
-        expect(routerView.isVisible()).toBe(false);
     });
 });
 

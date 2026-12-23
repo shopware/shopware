@@ -2,22 +2,25 @@
  * @sw-package discovery
  */
 import { mount } from '@vue/test-utils';
+import { routerKey } from 'vue-router';
 
 import 'src/module/sw-cms/mixin/sw-cms-state.mixin';
 import CmsPageTypeService from '../../../sw-cms/service/cms-page-type.service';
 
 const { EntityCollection } = Shopware.Data;
+const { CMS } = Shopware.Constants;
 
 const pageId = 'TEST-PAGE-ID';
 const categoryId = 'TEST-CATEGORY-ID';
 const customEntityId = 'TEST-CUSTOM-ENTITY-ID';
+const routerPush = jest.fn();
 
 const pageRepository = {
     create() {
         return {
             id: pageId,
             name: 'CMS-PAGE-NAME',
-            type: 'product_list',
+            type: CMS.PAGE_TYPES.LISTING,
             categories: [],
             extensions: {
                 customEntityTestSwCmsPage: [],
@@ -58,8 +61,12 @@ async function createWrapper(routeParams = {}) {
                 },
                 mocks: {
                     $route: { params: routeParams },
+                    // The layout editor it extends listens for failed navigations.
+                    $router: { push: jest.fn(), afterEach: () => () => {} },
                 },
                 provide: {
+                    // The layout editor it extends listens for app changes with the router.
+                    [routerKey]: { push: routerPush },
                     mediaDefaultFolderService: {
                         getDefaultFolderId: () => Promise.resolve('default-folder-id'),
                     },
@@ -132,7 +139,7 @@ describe('module/sw-cms/page/sw-cms-create', () => {
             id: 'TEST-PAGE-ID',
             name: 'CMS-PAGE-NAME',
             sections: expect.any(EntityCollection),
-            type: 'product_list',
+            type: CMS.PAGE_TYPES.LISTING,
         });
 
         expect(callArg.categories).toHaveLength(1);
@@ -156,7 +163,7 @@ describe('module/sw-cms/page/sw-cms-create', () => {
                 id: 'TEST-PAGE-ID',
                 name: 'CMS-PAGE-NAME',
                 sections: expect.any(EntityCollection),
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
             }),
         );
 
@@ -183,7 +190,7 @@ describe('module/sw-cms/page/sw-cms-create', () => {
                 id: 'TEST-PAGE-ID',
                 name: 'CMS-PAGE-NAME',
                 sections: expect.any(EntityCollection),
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
             }),
         );
 
@@ -211,7 +218,7 @@ describe('module/sw-cms/page/sw-cms-create', () => {
                 id: 'TEST-PAGE-ID',
                 name: 'CMS-PAGE-NAME',
                 sections: expect.any(EntityCollection),
-                type: 'product_list',
+                type: CMS.PAGE_TYPES.LISTING,
             }),
         );
 
@@ -219,6 +226,21 @@ describe('module/sw-cms/page/sw-cms-create', () => {
         expect(wrapper.vm.createNotificationError).toHaveBeenCalledWith({
             message: 'sw-cms.create.notification.assignToEntityError',
         });
+    });
+
+    /** @characterization */
+    it('ignores app changes, because the new layout has no ID yet', async () => {
+        await createWrapper();
+        await flushPromises();
+
+        const copilot = { name: 'SwagCopilot', baseUrl: '', permissions: {}, type: 'app' };
+        ['upsert', 'delete'].forEach((operation) => {
+            Shopware.Service('entityChangeService').publish([{ entity: 'cms_page', ids: [pageId], operation }], copilot);
+        });
+        await flushPromises();
+
+        expect(routerPush).not.toHaveBeenCalled();
+        expect(Shopware.Store.get('notification').growlNotifications).toEqual({});
     });
 
     it('should call resetRelatedStores in createdComponent', async () => {

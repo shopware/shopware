@@ -15,6 +15,7 @@ use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\PromotionLineItemFactory;
 use Shopware\Core\Checkout\Cart\Order\IdStruct;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\CheckoutPermissions;
+use Shopware\Core\Checkout\Order\OrderStates;
 use Shopware\Core\Checkout\Promotion\Cart\Error\PromotionNotFoundError;
 use Shopware\Core\Checkout\Promotion\Cart\Extension\CartExtension;
 use Shopware\Core\Checkout\Promotion\Gateway\PromotionGatewayInterface;
@@ -75,8 +76,15 @@ class PromotionCollector implements CartDataCollectorInterface
      */
     final public const PIN_AUTOMATIC_PROMOTIONS = CheckoutPermissions::PIN_AUTOMATIC_PROMOTIONS;
 
-    private const CACHE_KEY_CODE = 'promotions-code';
-    private const CACHE_KEY_AUTO = 'promotions-auto';
+    /**
+     * @internal
+     */
+    public const CACHE_KEY_CODE = 'promotions-code';
+
+    /**
+     * @internal
+     */
+    public const CACHE_KEY_AUTO = 'promotions-auto';
 
     private const REQUIRED_DAL_ASSOCIATIONS = [
         'personaRules',
@@ -146,7 +154,7 @@ class PromotionCollector implements CartDataCollectorInterface
 
             $currentOrderId = $original->getExtensionOfType(OrderConverter::ORIGINAL_ID, IdStruct::class)?->getId();
 
-            $foundCodes = $discountLineItems->fmap(static fn (LineItem $item) => $item->getReferencedId());
+            $foundCodes = $discountLineItems->fmap(static fn (LineItem $item): ?string => $item->getReferencedId());
 
             // maps the id of an already applied promotion to the code that added it, so additional
             // codes referencing the same promotion can be rejected (a promotion applies once per cart)
@@ -236,9 +244,9 @@ class PromotionCollector implements CartDataCollectorInterface
             $isRecalculation = !Feature::isActive('v6.8.0.0') && $behavior->isRecalculation();
             if ($isRecalculation || $behavior->hasPermission(CheckoutPermissions::AUTOMATIC_PROMOTION_DELETION_NOTICES)) {
                 $oldPromotions = $original->getLineItems()
-                    ->filter(static fn (LineItem $item) => $item->getType() === PromotionProcessor::LINE_ITEM_TYPE && !$item->getReferencedId())
+                    ->filter(static fn (LineItem $item): bool => $item->getType() === PromotionProcessor::LINE_ITEM_TYPE && !$item->getReferencedId())
                     ->getElements();
-                $newPromotions = $discountLineItems->filter(static fn (LineItem $item) => !$item->getReferencedId())->getElements();
+                $newPromotions = $discountLineItems->filter(static fn (LineItem $item): bool => !$item->getReferencedId())->getElements();
 
                 foreach (\array_diff_key($oldPromotions, $newPromotions) as $removedPromotion) {
                     $this->addPromotionDeletedNotice($original, $original, $removedPromotion);
@@ -265,17 +273,17 @@ class PromotionCollector implements CartDataCollectorInterface
             ->getLineItems()
             ->filterType(PromotionProcessor::LINE_ITEM_TYPE)
             /** Filter out placeholder line.items. {@see PromotionLineItemFactory::create} */
-            ->filter(static fn (LineItem $item) => $item->getLabel() !== PromotionItemBuilder::PLACEHOLDER_PREFIX . ((string) $item->getReferencedId()));
+            ->filter(static fn (LineItem $item): bool => $item->getLabel() !== PromotionItemBuilder::PLACEHOLDER_PREFIX . ((string) $item->getReferencedId()));
 
         $discountLineItems = new LineItemCollection();
 
         if ($behavior->hasPermission(self::PIN_MANUAL_PROMOTIONS)) {
-            foreach ($promotionLineItems->filter(static fn (LineItem $item) => (bool) $item->getReferencedId()) as $lineItem) {
+            foreach ($promotionLineItems->filter(static fn (LineItem $item): bool => (bool) $item->getReferencedId()) as $lineItem) {
                 $discountLineItems->add($lineItem);
             }
         }
         if ($behavior->hasPermission(self::PIN_AUTOMATIC_PROMOTIONS)) {
-            foreach ($promotionLineItems->filter(static fn (LineItem $item) => !$item->getReferencedId()) as $lineItem) {
+            foreach ($promotionLineItems->filter(static fn (LineItem $item): bool => !$item->getReferencedId()) as $lineItem) {
                 $discountLineItems->add($lineItem);
             }
         }
@@ -451,7 +459,7 @@ class PromotionCollector implements CartDataCollectorInterface
     }
 
     /**
-     * Counts the orders of the customer that redeemed a promotion with a per-customer limit.
+     * Counts the orders of the customer that redeemed a promotion with a per-customer limit, without cancelled orders.
      *
      * @return array<string, int> keyed by promotion id
      */
@@ -479,9 +487,15 @@ class PromotionCollector implements CartDataCollectorInterface
                      INNER JOIN order_line_item
                                 ON (order_line_item.order_id = order_customer.order_id
                                     AND order_line_item.order_version_id = order_customer.order_version_id)
+                     INNER JOIN `order`
+                                ON (`order`.id = order_customer.order_id
+                                    AND `order`.version_id = order_customer.order_version_id)
+                     INNER JOIN state_machine_state
+                                ON state_machine_state.id = `order`.state_id
             WHERE order_customer.customer_id = :customerId
               AND order_line_item.promotion_id IN (:promotionIds)
               AND order_line_item.version_id = :versionId
+              AND state_machine_state.technical_name != :cancelledState
             GROUP BY order_line_item.promotion_id
         SQL;
 
@@ -492,6 +506,7 @@ class PromotionCollector implements CartDataCollectorInterface
                 'customerId' => Uuid::fromHexToBytes($customerId),
                 'promotionIds' => Uuid::fromHexToBytesList(array_values(array_unique($promotionIds))),
                 'versionId' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+                'cancelledState' => OrderStates::STATE_CANCELLED,
             ],
             ['promotionIds' => ArrayParameterType::BINARY]
         );
@@ -541,7 +556,7 @@ class PromotionCollector implements CartDataCollectorInterface
                 $factor
             );
 
-            $originalCodeItem = $original->getLineItems()->firstWhere(static function (LineItem $item) use ($code, $discount) {
+            $originalCodeItem = $original->getLineItems()->firstWhere(static function (LineItem $item) use ($code, $discount): bool {
                 return ($item->getReferencedId() ?? '') === $code && $item->getPayloadValue('discountId') === $discount->getId();
             });
 
@@ -558,7 +573,7 @@ class PromotionCollector implements CartDataCollectorInterface
     private function hasLineItemToDiscount(Cart $cart): bool
     {
         return $cart->getLineItems()->firstWhere(
-            static fn (LineItem $lineItem) => $lineItem->getType() !== PromotionProcessor::LINE_ITEM_TYPE,
+            static fn (LineItem $lineItem): bool => $lineItem->getType() !== PromotionProcessor::LINE_ITEM_TYPE,
         ) !== null;
     }
 }

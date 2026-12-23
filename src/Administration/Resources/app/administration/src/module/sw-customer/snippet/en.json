@@ -57,7 +57,10 @@
       "labelTags": "Tags",
       "labelGuest": "Guest account",
       "labelVatId": "VAT Reg.No.",
-      "placeholderVatId": "Enter VAT Reg.No..."
+      "placeholderVatId": "Enter VAT Reg.No...",
+      "warningVatIdRequired": "The billing country requires a VAT Reg.No., but none is stored for this customer.",
+      "warningVatIdFormatNotCorrect": "The VAT Reg.No. you have entered does not have the correct format.",
+      "warningVatIdFormatUnusual": "The VAT Reg.No. does not have the usual format. Please check it."
     },
     "list": {
       "textCustomers": "Customers",
@@ -107,7 +110,7 @@
       "labelBirthday": "Date of birth",
       "labelPassword": "Password",
       "placeholderPassword": "Enter password...",
-      "helpTextPassword": "After saving the customer the password can only be changed directly by the customer.",
+      "helpTextPassword": "Optional. Without a password, the customer sets one through password recovery before their first login.",
       "placeholderSalutation": "Select salutation...",
       "placeholderTitle": "Enter title...",
       "placeholderFirstName": "Enter first name...",
@@ -196,8 +199,8 @@
       "ordersTitle": "Orders"
     },
     "imitateCustomerModal": {
-      "modalTitle": "Log in as {firstname} {lastname}",
-      "modalDescription": "Choose the Sales Channel in which you would like to log in as {firstname} {lastname}.",
+      "modalTitle": "Log in as {name}",
+      "modalDescription": "Choose the Sales Channel in which you would like to log in as {name}.",
       "modalInfo": "Please remember to {logout} after you have finished your work.",
       "modalInfoLogout": "log out",
       "modalInfoNoDomains": "No active domain found. Please check your Sales Channel settings."

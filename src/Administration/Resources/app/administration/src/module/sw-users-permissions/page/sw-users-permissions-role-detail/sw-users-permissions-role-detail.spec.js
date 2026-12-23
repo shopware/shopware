@@ -4,6 +4,7 @@
  * @sw-package fundamentals@framework
  */
 import { mount } from '@vue/test-utils';
+import { reactive } from 'vue';
 import PrivilegesService from 'src/app/service/privileges.service';
 import AppAclService from 'src/app/service/app-acl.service';
 
@@ -25,6 +26,10 @@ function isNew() {
     return false;
 }
 
+const userVerificationService = {
+    verify: jest.fn(() => Promise.resolve({ ...Shopware.Context.api })),
+};
+
 async function createWrapper(
     { privileges = [], privilegeMappingEntries = [], aclPrivileges = [] } = {},
     options = {},
@@ -38,8 +43,11 @@ async function createWrapper(
         featureActive = false,
         routerPush = jest.fn(),
         routeName = 'sw.users.permissions.role.detail.general',
+        route = null,
+        roleGet = null,
+        userService = {},
     } = options;
-    const $route = {
+    const $route = route ?? {
         name: routeName,
         params: isNewRole ? {} : { id: '12345789' },
     };
@@ -67,7 +75,6 @@ async function createWrapper(
                     'sw-field': true,
                     'sw-users-permissions-permissions-grid': true,
                     'sw-users-permissions-additional-permissions': true,
-                    'sw-verify-user-modal': true,
                     'sw-tabs': {
                         name: 'sw-tabs',
                         props: ['defaultItem', 'positionIdentifier'],
@@ -94,6 +101,7 @@ async function createWrapper(
                     },
                 },
                 provide: {
+                    userVerificationService,
                     feature: {
                         isActive: (feature) => feature === 'v6.8.0.0' && featureActive,
                     },
@@ -113,16 +121,18 @@ async function createWrapper(
                                 isNew: () => true,
                                 name: '',
                             }),
-                            get: () =>
-                                Promise.resolve({
-                                    isNew: isNew,
-                                    name: 'demoRole',
-                                    privileges: privileges,
-                                }),
+                            get:
+                                roleGet ??
+                                (() =>
+                                    Promise.resolve({
+                                        isNew: isNew,
+                                        name: 'demoRole',
+                                        privileges: privileges,
+                                    })),
                             save: roleSaveFunction,
                         }),
                     },
-                    userService: {},
+                    userService,
                     privileges: privilegesService,
                     appAclService: appAclService,
                     ssoSettingsService: {
@@ -319,81 +329,96 @@ describe('module/sw-users-permissions/page/sw-users-permissions-role-detail', ()
         ]);
     });
 
-    it('should preselect the default user privileges for a new role', async () => {
-        let savedPrivileges = null;
-        const saveFunction = jest.fn((role) => {
-            savedPrivileges = [...role.privileges];
+    /**
+     * Roles lost or never got the default privileges integrations need.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/20845
+     */
+    describe('default user privileges', () => {
+        /**
+         * New roles were saved without the default privileges integrations need.
+         * @regression
+         */
+        it('should preselect the default user privileges for a new role', async () => {
+            let savedPrivileges = null;
+            const saveFunction = jest.fn((role) => {
+                savedPrivileges = [...role.privileges];
 
-            return Promise.resolve();
-        });
-        wrapper = await createWrapper({}, { isNew: true }, { isSso: false }, saveFunction);
+                return Promise.resolve();
+            });
+            wrapper = await createWrapper({}, { isNew: true }, { isSso: false }, saveFunction);
 
-        await flushPromises();
+            await flushPromises();
 
-        expect(wrapper.vm.detailedPrivileges).toEqual([
-            'language:read',
-            'locale:read',
-            'message_queue_stats:read',
-            'log_entry:create',
-            'currency:read',
-            'country:read',
-            'scheduled_task:read',
-        ]);
+            expect(wrapper.vm.detailedPrivileges).toEqual([
+                'language:read',
+                'locale:read',
+                'message_queue_stats:read',
+                'log_entry:create',
+                'currency:read',
+                'country:read',
+                'scheduled_task:read',
+            ]);
 
-        await wrapper.vm.saveRole({ access: '1a2b3c' });
+            await wrapper.vm.saveRole({ access: '1a2b3c' });
 
-        expect(savedPrivileges).toEqual([
-            'country:read',
-            'currency:read',
-            'language:read',
-            'locale:read',
-            'log_entry:create',
-            'message_queue_stats:read',
-            'scheduled_task:read',
-        ]);
-    });
-
-    it('should keep stored default user privileges when saving', async () => {
-        wrapper = await createWrapper({
-            privileges: [
-                'system.clear_cache',
-                'system:clear:cache',
+            expect(savedPrivileges).toEqual([
+                'country:read',
+                'currency:read',
+                'language:read',
                 'locale:read',
                 'log_entry:create',
-            ],
-            privilegeMappingEntries: [
-                {
-                    category: 'additional_permissions',
-                    parent: null,
-                    key: 'system',
-                    roles: {
-                        clear_cache: {
-                            privileges: ['system:clear:cache'],
-                            dependencies: [],
-                        },
-                    },
-                },
-            ],
+                'message_queue_stats:read',
+                'scheduled_task:read',
+            ]);
         });
 
-        await flushPromises();
-
-        const contextMock = { access: '1a2b3c' };
-        wrapper.vm.saveRole(contextMock);
-
-        expect(wrapper.vm.roleRepository.save).toHaveBeenCalledWith(
-            {
-                isNew: isNew,
-                name: 'demoRole',
+        /**
+         * Saving a role dropped its stored default privileges, breaking integrations.
+         * @regression
+         */
+        it('should keep stored default user privileges when saving', async () => {
+            wrapper = await createWrapper({
                 privileges: [
                     'system.clear_cache',
                     'system:clear:cache',
                     'locale:read',
                     'log_entry:create',
-                ].sort(),
-            },
-            contextMock,
-        );
+                ],
+                privilegeMappingEntries: [
+                    {
+                        category: 'additional_permissions',
+                        parent: null,
+                        key: 'system',
+                        roles: {
+                            clear_cache: {
+                                privileges: ['system:clear:cache'],
+                                dependencies: [],
+                            },
+                        },
+                    },
+                ],
+            });
+
+            await flushPromises();
+
+            const contextMock = { access: '1a2b3c' };
+            wrapper.vm.saveRole(contextMock);
+
+            expect(wrapper.vm.roleRepository.save).toHaveBeenCalledWith(
+                {
+                    isNew: isNew,
+                    name: 'demoRole',
+                    privileges: [
+                        'system.clear_cache',
+                        'system:clear:cache',
+                        'locale:read',
+                        'log_entry:create',
+                    ].sort(),
+                },
+                contextMock,
+            );
+        });
     });
 
     it('should save privilege with all privileges and admin privilege key combination', async () => {
@@ -661,7 +686,7 @@ describe('module/sw-users-permissions/page/sw-users-permissions-role-detail', ()
         );
     });
 
-    it('should open the confirm password modal on save', async () => {
+    it('should verify the user on save', async () => {
         wrapper = await createWrapper({
             aclPrivileges: ['users_and_permissions.editor'],
         });
@@ -669,15 +694,34 @@ describe('module/sw-users-permissions/page/sw-users-permissions-role-detail', ()
             isLoading: false,
         });
 
-        let verifyUserModal = wrapper.find('sw-verify-user-modal-stub');
-        expect(verifyUserModal.exists()).toBeFalsy();
+        userVerificationService.verify.mockReturnValueOnce(new Promise(() => {}));
+        expect(userVerificationService.verify).not.toHaveBeenCalled();
 
         const saveButton = wrapper.find('.sw-users-permissions-role-detail__button-save');
         await saveButton.trigger('click.prevent');
         await flushPromises();
 
-        verifyUserModal = wrapper.find('sw-verify-user-modal-stub');
-        expect(verifyUserModal.exists()).toBeTruthy();
+        expect(userVerificationService.verify).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not save the role when the verification is cancelled', async () => {
+        const saveFunction = jest.fn().mockReturnValue(Promise.resolve());
+        wrapper = await createWrapper(
+            {
+                aclPrivileges: ['users_and_permissions.editor'],
+            },
+            {},
+            { isSso: false },
+            saveFunction,
+        );
+        await flushPromises();
+        userVerificationService.verify.mockRejectedValueOnce(new Error('cancelled'));
+
+        await wrapper.find('.sw-users-permissions-role-detail__button-save').trigger('click');
+        await flushPromises();
+
+        expect(userVerificationService.verify).toHaveBeenCalledTimes(1);
+        expect(saveFunction).not.toHaveBeenCalled();
     });
 
     it('should show the name of the role as the title', async () => {
@@ -768,7 +812,7 @@ describe('module/sw-users-permissions/page/sw-users-permissions-role-detail', ()
         expect(saveButton.attributes().disabled).toBeUndefined();
     });
 
-    it('should open password confirm modal', async () => {
+    it('should verify the user before saving a new role', async () => {
         const saveFunction = jest.fn().mockReturnValue(Promise.resolve());
         wrapper = await createWrapper(
             {
@@ -783,17 +827,16 @@ describe('module/sw-users-permissions/page/sw-users-permissions-role-detail', ()
             saveFunction,
         );
         await flushPromises();
+        userVerificationService.verify.mockReturnValueOnce(new Promise(() => {}));
 
         const saveButton = wrapper.find('.sw-users-permissions-role-detail__button-save');
         await saveButton.trigger('click');
         await flushPromises();
 
-        const passwordConfirmModal = wrapper.find('sw-verify-user-modal-stub');
-
         expect(saveButton.attributes().disabled).toBeUndefined();
         expect(wrapper.find('.sw-skeleton').exists()).toBe(false);
 
-        expect(passwordConfirmModal.exists()).toBeTruthy();
+        expect(userVerificationService.verify).toHaveBeenCalledTimes(1);
         expect(saveFunction).not.toHaveBeenCalled();
     });
 
@@ -818,5 +861,57 @@ describe('module/sw-users-permissions/page/sw-users-permissions-role-detail', ()
         await flushPromises();
 
         expect(saveFunction).toHaveBeenCalled();
+    });
+
+    it('should load the new role when the route id changes', async () => {
+        const route = reactive({ name: 'sw.users.permissions.role.detail.general', params: { id: 'first-id' } });
+        const roleGet = jest.fn((id) => Promise.resolve({ id, isNew, name: id, privileges: [] }));
+        wrapper = await createWrapper({}, { route, roleGet });
+        await flushPromises();
+
+        expect(roleGet).toHaveBeenLastCalledWith('first-id');
+        expect(wrapper.find('h2').text()).toBe('first-id');
+
+        route.params.id = 'second-id';
+        await flushPromises();
+
+        expect(roleGet).toHaveBeenCalledTimes(2);
+        expect(roleGet).toHaveBeenLastCalledWith('second-id');
+        expect(wrapper.find('h2').text()).toBe('second-id');
+    });
+
+    it('should load a newly created role only once after saving', async () => {
+        const route = reactive({ name: 'sw.users.permissions.role.detail.general', params: {} });
+        const routerPush = jest.fn(({ params }) => {
+            route.params = params;
+        });
+        const roleGet = jest.fn((id) => Promise.resolve({ id, isNew, name: id, privileges: [] }));
+        const roleSave = jest.fn((role) => {
+            role.id = 'new-id';
+
+            return Promise.resolve();
+        });
+        const userService = { getUser: () => Promise.resolve({ data: {} }) };
+        wrapper = await createWrapper(
+            { aclPrivileges: ['users_and_permissions.editor'] },
+            { route, roleGet, routerPush, userService },
+            { isSso: true },
+            roleSave,
+        );
+        await flushPromises();
+
+        expect(wrapper.find('h2').text()).toBe('sw-users-permissions.roles.general.labelCreateNewRole');
+
+        await wrapper.find('.sw-users-permissions-role-detail__button-save').trigger('click');
+        await flushPromises();
+
+        expect(roleSave).toHaveBeenCalledTimes(1);
+        expect(routerPush).toHaveBeenCalledWith({
+            name: 'sw.users.permissions.role.detail',
+            params: { id: 'new-id' },
+        });
+        expect(roleGet).toHaveBeenCalledTimes(1);
+        expect(roleGet).toHaveBeenLastCalledWith('new-id');
+        expect(wrapper.find('h2').text()).toBe('new-id');
     });
 });

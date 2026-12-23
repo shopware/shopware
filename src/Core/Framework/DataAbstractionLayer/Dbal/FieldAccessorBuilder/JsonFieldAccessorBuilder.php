@@ -34,6 +34,43 @@ class JsonFieldAccessorBuilder implements FieldAccessorBuilderInterface
             return null;
         }
 
+        $jsonPath = $this->getJsonPath($field, $accessor);
+        if ($jsonPath === null) {
+            return EntityDefinitionQueryHelper::escape($root) . '.' . EntityDefinitionQueryHelper::escape($field->getStorageName());
+        }
+
+        $jsonValueExpr = \sprintf(
+            'JSON_EXTRACT(%s.%s, %s)',
+            EntityDefinitionQueryHelper::escape($root),
+            EntityDefinitionQueryHelper::escape($field->getStorageName()),
+            $this->connection->quote('$' . $jsonPath)
+        );
+
+        $embeddedField = $this->getField($jsonPath, $field->getPropertyMapping());
+        $accessor = $this->getFieldAccessor($jsonValueExpr, $embeddedField);
+
+        /*
+         * Values extracted from json have distinct json types, that are different from normal value types.
+         * We need to convert json nulls into sql nulls.
+         *
+         * For example: `JSON_EXTRACT('{"foo":null}', '$.foo') IS NOT NULL`
+         */
+        return \sprintf('IF(JSON_TYPE(%s) != \'NULL\', %s, NULL)', $jsonValueExpr, $accessor);
+    }
+
+    public function isDateTimeAccessor(Field $field, string $accessor): bool
+    {
+        if (!$field instanceof JsonField) {
+            return false;
+        }
+
+        $jsonPath = $this->getJsonPath($field, $accessor);
+
+        return $jsonPath !== null && $this->getField($jsonPath, $field->getPropertyMapping()) instanceof DateTimeField;
+    }
+
+    private function getJsonPath(JsonField $field, string $accessor): ?string
+    {
         $jsonPath = preg_replace(
             '#^' . preg_quote($field->getPropertyName(), '#') . '#',
             '',
@@ -41,7 +78,7 @@ class JsonFieldAccessorBuilder implements FieldAccessorBuilderInterface
         );
 
         if ($jsonPath === null || $jsonPath === '') {
-            return EntityDefinitionQueryHelper::escape($root) . '.' . EntityDefinitionQueryHelper::escape($field->getStorageName());
+            return null;
         }
 
         if (!EntityDefinitionQueryHelper::isValidJsonPath($jsonPath)) {
@@ -62,23 +99,7 @@ class JsonFieldAccessorBuilder implements FieldAccessorBuilderInterface
             $jsonPath = implode('.', $jsonPathParts);
         }
 
-        $jsonValueExpr = \sprintf(
-            'JSON_EXTRACT(%s.%s, %s)',
-            EntityDefinitionQueryHelper::escape($root),
-            EntityDefinitionQueryHelper::escape($field->getStorageName()),
-            $this->connection->quote('$' . $jsonPath)
-        );
-
-        $embeddedField = $this->getField($jsonPath, $field->getPropertyMapping());
-        $accessor = $this->getFieldAccessor($jsonValueExpr, $embeddedField);
-
-        /*
-         * Values extracted from json have distinct json types, that are different from normal value types.
-         * We need to convert json nulls into sql nulls.
-         *
-         * For example: `JSON_EXTRACT('{"foo":null}', '$.foo') IS NOT NULL`
-         */
-        return \sprintf('IF(JSON_TYPE(%s) != "NULL", %s, NULL)', $jsonValueExpr, $accessor);
+        return $jsonPath;
     }
 
     /**
@@ -117,7 +138,7 @@ class JsonFieldAccessorBuilder implements FieldAccessorBuilderInterface
 
         if ($field instanceof BoolField) {
             return \sprintf(
-                'IF(JSON_UNQUOTE(%s) != "true" AND JSON_UNQUOTE(%s) = 0, 0, 1)',
+                'IF(JSON_UNQUOTE(%s) != \'true\' AND JSON_UNQUOTE(%s) = 0, 0, 1)',
                 $jsonValueExpr,
                 $jsonValueExpr
             );
@@ -132,6 +153,6 @@ class JsonFieldAccessorBuilder implements FieldAccessorBuilderInterface
         }
 
         // The CONVERT is required for mariadb support (mysqls JSON_UNQUOTE returns utf8mb4)
-        return \sprintf('CONVERT(JSON_UNQUOTE(%s) USING "utf8mb4") COLLATE utf8mb4_unicode_ci', $jsonValueExpr);
+        return \sprintf('CONVERT(JSON_UNQUOTE(%s) USING utf8mb4) COLLATE utf8mb4_unicode_ci', $jsonValueExpr);
     }
 }

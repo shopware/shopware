@@ -35,9 +35,7 @@ class PropertyGroupOptionHydrator extends EntityHydrator
         $entity->media = $this->manyToOne($row, $root, $definition->getField('media'), $context);
         $entity->group = $this->manyToOne($row, $root, $definition->getField('group'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
-        $this->customFields($definition, $row, $root, $entity, $definition->getField('customFields'), $context);
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context, ['customFields' => true]);
         $this->manyToMany($row, $root, $entity, $definition->getField('productProperties'));
         $this->manyToMany($row, $root, $entity, $definition->getField('productOptions'));
 

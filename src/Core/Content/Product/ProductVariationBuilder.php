@@ -29,7 +29,7 @@ class ProductVariationBuilder extends AbstractProductVariationBuilder
 
         $options = $options->getElements();
 
-        uasort($options, static function (Entity $a, Entity $b) {
+        uasort($options, static function (Entity $a, Entity $b): int {
             $aGroup = $a->get('group');
             $bGroup = $b->get('group');
             if (!$aGroup instanceof Entity || !$bGroup instanceof Entity) {
@@ -44,7 +44,7 @@ class ProductVariationBuilder extends AbstractProductVariationBuilder
         });
 
         // fallback - simply take all option names unordered
-        $names = array_map(static function (Entity $option) {
+        $names = array_map(static function (Entity $option): array {
             if (!$option->get('group') instanceof Entity) {
                 return [];
             }

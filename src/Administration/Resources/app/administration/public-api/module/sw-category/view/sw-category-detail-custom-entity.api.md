@@ -36,4 +36,9 @@ methods
 
 blocks
   sw_category_detail_custom_entity  [private]
+
+position-ids
+  category-detail-custom-entity  card  host=mt-card  block=sw_category_detail_custom_entity  [public]
+  category-detail-custom-entity__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_custom_entity  [public]
+  category-detail-custom-entity__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_detail_custom_entity  [public]
 ```

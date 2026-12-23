@@ -5,7 +5,10 @@ namespace Shopware\Core\Content\ProductExport\Service;
 use Doctrine\DBAL\Connection;
 use Monolog\Level;
 use Shopware\Core\Content\Category\Service\CategoryBreadcrumbBuilder;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\SalesChannel\AbstractProductCloseoutFilterFactory;
+use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\ProductExport\Event\ProductExportChangeEncodingEvent;
@@ -27,8 +30,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\SalesChannelReposit
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
@@ -38,6 +43,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterfac
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Twig\Environment;
 
@@ -67,7 +73,9 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
         private readonly ProductDefinition $productDefinition,
         private readonly LanguageLocaleCodeProvider $languageLocaleProvider,
         TwigVariableParserFactory $parserFactory,
-        private readonly CategoryBreadcrumbBuilder $breadcrumbBuilder
+        private readonly CategoryBreadcrumbBuilder $breadcrumbBuilder,
+        private readonly SystemConfigService $systemConfigService,
+        private readonly AbstractProductCloseoutFilterFactory $productCloseoutFilterFactory,
     ) {
         $this->twigVariableParser = $parserFactory->getParser($twig);
     }
@@ -131,12 +139,23 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
         if ($productExport->isIncludeVariants()) {
             // Only fetch variants and standalone products; parent products that have variants are skipped
             $criteria->addFilter(new OrFilter([
-                new NotFilter(NotFilter::CONNECTION_AND, [new EqualsFilter('parentId', null)]),
+                new NotEqualsFilter('parentId', null),
                 new EqualsFilter('childCount', 0),
             ]));
         } else {
             // Only fetch main and standalone products
             $criteria->addFilter(new EqualsFilter('parentId', null));
+        }
+
+        if ($productExport->isIncludeInactiveProducts()) {
+            $criteria->addFilter($this->createAvailableFilterWithoutActiveCheck($context->getSalesChannelId()));
+        }
+
+        if ($this->systemConfigService->getBool('core.listing.hideCloseoutProductsWhenOutOfStock', $context->getSalesChannelId())) {
+            $criteria->addFilter(new OrFilter([
+                new RangeFilter('childCount', [RangeFilter::GT => 0]),
+                $this->productCloseoutFilterFactory->create($context),
+            ]));
         }
 
         foreach ($associations as $association) {
@@ -278,6 +297,17 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
             offset: $iterator->getOffset(),
             hasNextBatch: $exportBehavior->batchMode() && $fetched === $this->readBufferSize
         );
+    }
+
+    private function createAvailableFilterWithoutActiveCheck(string $salesChannelId): ProductAvailableFilter
+    {
+        $availableFilter = new ProductAvailableFilter($salesChannelId, ProductVisibilityDefinition::VISIBILITY_LINK);
+        $availableFilter->assign(['queries' => array_values(array_filter(
+            $availableFilter->getQueries(),
+            static fn (Filter $query): bool => !$query instanceof EqualsFilter || $query->getField() !== 'product.active'
+        ))]);
+
+        return $availableFilter;
     }
 
     private function normalizeJsonlRow(ProductExportEntity $productExport, string $renderedBody): string

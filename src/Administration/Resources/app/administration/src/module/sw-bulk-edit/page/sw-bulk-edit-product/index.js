@@ -83,6 +83,19 @@ export default {
             return Shopware.Store.get('swBulkEdit').selectedIds;
         },
 
+        /** @private */
+        currentLocale() {
+            return Shopware.Store.get('session').currentLocale;
+        },
+
+        /** @private */
+        taxRateFormatter() {
+            return new Intl.NumberFormat(this.currentLocale, {
+                style: 'percent',
+                maximumFractionDigits: 3,
+            });
+        },
+
         // @deprecated tag:v6.8.0 - Use customFieldDataProviderService instead.
         customFieldSetRepository() {
             Shopware.Feature.triggerDeprecationOrThrow(
@@ -256,6 +269,8 @@ export default {
                         entity: 'tax',
                         changeLabel: this.$t('sw-bulk-edit.product.prices.taxRate.changeLabel'),
                         placeholder: this.$t('sw-bulk-edit.product.prices.taxRate.placeholderTax'),
+                        // @deprecated tag:v6.8.0 - Remove the condition; the label always contains the tax rate.
+                        labelCallback: this.feature.isActive('V6_8_0_0') ? this.getTaxLabel : undefined,
                         disabled: this.bulkEditProduct?.taxId?.isInherited,
                     },
                 },
@@ -270,20 +285,6 @@ export default {
                             ? this.$t('sw-bulk-edit.product.prices.price.label')
                             : this.$t('sw-bulk-edit.product.prices.price.changeLabel'),
                         placeholder: this.$t('sw-bulk-edit.product.prices.price.placeholderPrice'),
-                        disabled: this.isChild ? this.bulkEditProduct?.isPriceInherited?.isInherited : false,
-                    },
-                },
-                {
-                    name: 'purchasePrices',
-                    config: {
-                        componentName: 'sw-price-field',
-                        price: this.product?.purchasePrices,
-                        taxRate: this.taxRate,
-                        currency: this.currency,
-                        changeLabel: this.isChild
-                            ? this.$t('sw-bulk-edit.product.prices.purchasePrices.label')
-                            : this.$t('sw-bulk-edit.product.prices.purchasePrices.changeLabel'),
-                        placeholder: this.$t('sw-bulk-edit.product.prices.purchasePrices.placeholderPurchasePrices'),
                         disabled: this.isChild ? this.bulkEditProduct?.isPriceInherited?.isInherited : false,
                     },
                 },
@@ -316,6 +317,22 @@ export default {
                     },
                 },
             ];
+
+            // @deprecated tag:v6.8.0 - Remove the condition; the purchase price is always the last price field.
+            fields.splice(this.feature.isActive('V6_8_0_0') ? fields.length : 2, 0, {
+                name: 'purchasePrices',
+                config: {
+                    componentName: 'sw-price-field',
+                    price: this.product?.purchasePrices,
+                    taxRate: this.taxRate,
+                    currency: this.currency,
+                    changeLabel: this.isChild
+                        ? this.$t('sw-bulk-edit.product.prices.purchasePrices.label')
+                        : this.$t('sw-bulk-edit.product.prices.purchasePrices.changeLabel'),
+                    placeholder: this.$t('sw-bulk-edit.product.prices.purchasePrices.placeholderPurchasePrices'),
+                    disabled: this.isChild ? this.bulkEditProduct?.isPriceInherited?.isInherited : false,
+                },
+            });
 
             if (this.isChild) {
                 const isPriceInherited = {
@@ -1140,6 +1157,17 @@ export default {
             });
         },
 
+        getTaxLabel(tax) {
+            if (!tax) {
+                return '';
+            }
+
+            const translationKey = `global.tax-rates.${tax.name}`;
+            const label = this.$te(translationKey) ? this.$t(translationKey) : tax.name;
+
+            return `${label} (${this.taxRateFormatter.format(tax.taxRate / 100)})`;
+        },
+
         productTaxRate() {
             if (!this.taxes) {
                 return {};
@@ -1163,7 +1191,14 @@ export default {
 
             if (this.isChild && !types.isEmpty(this.parentProduct)) {
                 this.product.price = this.parentProduct.price;
-                this.product.purchasePrices = this.parentProduct.purchasePrices;
+                this.product.purchasePrices = this.parentProduct.purchasePrices ?? [
+                    {
+                        currencyId: this.currency.id,
+                        net: null,
+                        linked: true,
+                        gross: null,
+                    },
+                ];
                 this.setProductPrice('listPrice');
                 this.setProductPrice('regulationPrice');
 
@@ -1616,7 +1651,12 @@ export default {
             }
             if (item.name === 'isPriceInherited') {
                 this.product.price[0] = parentProductFrozen.price[0];
-                this.product.purchasePrices[0] = parentProductFrozen.purchasePrices[0];
+                this.product.purchasePrices[0] = parentProductFrozen.purchasePrices?.[0] ?? {
+                    currencyId: this.currency.id,
+                    net: null,
+                    linked: true,
+                    gross: null,
+                };
 
                 const listPrice = !types.isEmpty(parentProductFrozen.price[0].listPrice)
                     ? parentProductFrozen.price[0].listPrice

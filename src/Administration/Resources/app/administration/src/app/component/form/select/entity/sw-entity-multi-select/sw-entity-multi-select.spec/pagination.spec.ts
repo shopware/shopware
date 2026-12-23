@@ -7,6 +7,11 @@ import type Criteria from 'src/core/data/criteria.data';
 import EntityCollection from 'src/core/data/entity-collection.data';
 
 describe('components/sw-entity-multi-select', () => {
+    /**
+     * Results stopped loading after the second page when the search returned no total count.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23053
+     */
     it('keeps loading pages without an exact total count and stops after a short page', async () => {
         const repository = {
             search: jest.fn((criteria: Criteria) => {
@@ -32,8 +37,9 @@ describe('components/sw-entity-multi-select', () => {
                     'sw-select-result-list': await wrapTestComponent('sw-select-result-list', { sync: true }),
                     'sw-select-result': await wrapTestComponent('sw-select-result'),
                     'sw-highlight-text': true,
-                    'sw-popover': {
-                        template: '<div><slot></slot></div>',
+                    'mt-floating-ui': {
+                        props: ['isOpened'],
+                        template: '<div><slot v-if="isOpened"></slot></div>',
                     },
                     'sw-label': true,
                     'sw-product-variant-info': true,

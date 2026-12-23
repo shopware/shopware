@@ -240,36 +240,44 @@
     </mt-card>
     {% endblock %}
 
-    <template v-if="isAgenticCommerce">
-        <mt-card
-            v-for="configEntry in resolvedAgenticCommerceExportConfig"
-            :key="configEntry.provider"
-            position-identifier="sw-sales-channel-detail-base-agentic-commerce-export-config-provider"
-            :title="getAgenticCommerceExportCardTitle(configEntry)"
-        >
-            <sw-skeleton v-if="configEntry.isLoading" />
+    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
+    <template v-if="!feature.isActive('v6.8.0.0')">
+        <template v-if="deprecatedIsAgenticCommerce">
+            <mt-card
+                v-for="configEntry in deprecatedResolvedAgenticCommerceExportConfig"
+                :key="configEntry.provider"
+                position-identifier="sw-sales-channel-detail-base-agentic-commerce-export-config-provider"
+                :title="deprecatedGetAgenticCommerceExportCardTitle(configEntry)"
+            >
+                <sw-skeleton v-if="configEntry.isLoading" />
 
-            <template v-else>
-                <sw-form-field-renderer
-                    v-for="element in configEntry.elements"
-                    v-bind="getAgenticCommerceExportElementBind(element)"
-                    :key="`${configEntry.provider}-${element.name}`"
-                    :value="configEntry.values[element.name]"
-                    :error="configEntry.errors && configEntry.errors[element.name] ? configEntry.errors[element.name] : null"
-                    :disabled="!acl.can('sales_channel.editor') || isLoading || configEntry.isLoading"
-                    @update:value="onAgenticCommerceExportFieldUpdate(configEntry, element.name, $event)"
-                />
-            </template>
-        </mt-card>
+                <template v-else>
+                    <sw-form-field-renderer
+                        v-for="element in configEntry.elements"
+                        v-bind="deprecatedGetAgenticCommerceExportElementBind(element)"
+                        :key="`${configEntry.provider}-${element.name}`"
+                        :value="configEntry.values[element.name]"
+                        :error="configEntry.errors && configEntry.errors[element.name] ? configEntry.errors[element.name] : null"
+                        :disabled="!acl.can('sales_channel.editor') || isLoading || configEntry.isLoading"
+                        @update:value="deprecatedOnAgenticCommerceExportFieldUpdate(configEntry, element.name, $event)"
+                    />
+                </template>
+            </mt-card>
+        </template>
     </template>
 
     {% block sw_sales_channel_detail_agentic_commerce_tracking %}
-    <sw-agentic-commerce-tracking-config
-        v-if="isAgenticCommerce"
-        :sales-channel="salesChannel"
-        :disabled="!acl.can('sales_channel.editor') || undefined"
-        @change="onTrackingConfigChange"
-    />
+    {# @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension #}
+    <template v-if="!feature.isActive('v6.8.0.0')">
+        <sw-silence-deprecations flag="V6_8_0_0">
+            <sw-agentic-commerce-tracking-config
+                v-if="deprecatedIsAgenticCommerce"
+                :sales-channel="salesChannel"
+                :disabled="!acl.can('sales_channel.editor') || undefined"
+                @change="onTrackingConfigChange"
+            />
+        </sw-silence-deprecations>
+    </template>
     {% endblock %}
 
     {% block sw_sales_channel_shipping_payment %}
@@ -343,17 +351,25 @@
         />
         {% endblock %}
 
-        <sw-radio-field
-            v-model:value="salesChannel.taxCalculationType"
+        <mt-radio-group-root
+            v-model="salesChannel.taxCalculationType"
+            class="sw-sales-channel-detail__tax-calculation"
             :label="$t('sw-sales-channel.detail.labelTaxCalculation')"
             :help-text="helpTextTaxCalculation"
-            block
-            class="sw-sales-channel-detail__tax-calculation"
-            identification="taxCalculation"
-            :disabled="!acl.can('sales_channel.editor') || undefined"
-            :description="$t('sw-sales-channel.detail.descriptionTaxCalculation')"
-            :options="taxCalculationTypeOptions"
-        />
+            :hint="$t('sw-sales-channel.detail.descriptionTaxCalculation')"
+            :disabled="!acl.can('sales_channel.editor')"
+        >
+            <mt-radio-group-list>
+                <mt-radio-group-card-item
+                    v-for="(option, index) in taxCalculationTypeOptions"
+                    :id="`sw-sales-channel-detail__tax-calculation-${index}`"
+                    :key="index"
+                    :value="option.value"
+                    :label="option.name"
+                    :description="option.description"
+                />
+            </mt-radio-group-list>
+        </mt-radio-group-root>
     </mt-card>
     {% endblock %}
 
@@ -556,6 +572,16 @@
         />
         {% endblock %}
 
+        {% block sw_sales_channel_detail_base_general_input_product_comparison_include_inactive_products %}
+        <mt-switch
+            v-model="productExport.includeInactiveProducts"
+            bordered
+            :disabled="!acl.can('sales_channel.editor') || undefined"
+            :label="$t('sw-sales-channel.detail.productComparison.includeInactiveProducts')"
+            :help-text="$t('sw-sales-channel.detail.productComparison.includeInactiveProductsHelpText')"
+        />
+        {% endblock %}
+
         {% block sw_sales_channel_detail_base_general_input_product_comparison_interval %}
         <mt-select
             :model-value="productExport.interval"
@@ -627,7 +653,7 @@
 
     {% block sw_sales_channel_detail_base_options_api %}
     <mt-card
-        v-if="salesChannel && !isAgenticCommerce"
+        v-if="showOptionsApiCard"
         position-identifier="sw-sales-channel-detail-base-options-api"
         :is-loading="isLoading"
         :title="$t('sw-sales-channel.detail.titleOptionsApiKey')"
@@ -736,6 +762,19 @@
             :label="$t('sw-sales-channel.detail.labelInputActive')"
             :disabled="!acl.can('sales_channel.editor') || undefined"
             @update:model-value="onToggleActive"
+        />
+        {% endblock %}
+
+        {% block sw_sales_channel_detail_base_status_input_store_api_mcp %}
+        <mt-switch
+            v-if="showStoreApiMcpSwitch"
+            class="sw-sales-channel-detail-base__store-api-mcp-switch"
+            name="sw-field--storeApiMcpEnabled"
+            :model-value="storeApiMcpEnabled"
+            :label="$t('sw-sales-channel.detail.labelInputStoreApiMcpEnabled')"
+            :help-text="$t('sw-sales-channel.detail.helpTextStoreApiMcpEnabled')"
+            :disabled="!acl.can('sales_channel.editor') || undefined"
+            @update:model-value="$emit('update:store-api-mcp-enabled', $event)"
         />
         {% endblock %}
 

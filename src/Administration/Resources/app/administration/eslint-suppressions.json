@@ -1016,11 +1016,6 @@
       "count": 1
     }
   },
-  "src/app/component/form/sw-list-price-field/sw-list-price-field.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 9
-    }
-  },
   "src/app/component/form/sw-maintain-currencies-modal/index.js": {
     "filename-rules/not-match": {
       "count": 1
@@ -1054,11 +1049,6 @@
   "src/app/component/form/sw-purchase-price-field/index.js": {
     "filename-rules/not-match": {
       "count": 1
-    }
-  },
-  "src/app/component/form/sw-purchase-price-field/sw-purchase-price-field.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 2
     }
   },
   "src/app/component/form/sw-radio-field/index.js": {
@@ -1749,9 +1739,6 @@
     }
   },
   "src/app/component/rule/condition-type/sw-condition-time-range/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }
@@ -7868,7 +7855,7 @@
   },
   "src/module/sw-integration/component/sw-integration-mcp-allowlist/sw-integration-mcp-allowlist.html.twig": {
     "vue/max-template-depth": {
-      "count": 21
+      "count": 20
     }
   },
   "src/module/sw-integration/index.js": {
@@ -8497,11 +8484,6 @@
       "count": 1
     }
   },
-  "src/module/sw-order/component/sw-order-customer-address-select/sw-order-customer-address-select.spec.js": {
-    "sw-test-rules/no-vm-access": {
-      "count": 6
-    }
-  },
   "src/module/sw-order/component/sw-order-customer-comment/index.js": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 1
@@ -8725,7 +8707,7 @@
   },
   "src/module/sw-order/component/sw-order-promotion-field/sw-order-promotion-field.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 34
+      "count": 31
     }
   },
   "src/module/sw-order/component/sw-order-promotion-tag-field/index.js": {
@@ -8759,6 +8741,11 @@
   },
   "src/module/sw-order/component/sw-order-select-document-type-modal/index.js": {
     "filename-rules/not-match": {
+      "count": 1
+    }
+  },
+  "src/module/sw-order/component/sw-order-select-document-type-modal/sw-order-select-document-type-modal.html.twig": {
+    "sw-deprecation-rules/no-sw-radio-field-usage": {
       "count": 1
     }
   },
@@ -8813,9 +8800,6 @@
     }
   },
   "src/module/sw-order/component/sw-order-state-history-card/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }
@@ -8944,7 +8928,7 @@
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 43
+      "count": 41
     }
   },
   "src/module/sw-order/service/documentV2.service.ts": {
@@ -9319,9 +9303,6 @@
     }
   },
   "src/module/sw-product/component/sw-product-price-form/index.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "filename-rules/not-match": {
       "count": 1
     }
@@ -9616,12 +9597,34 @@
       "count": 1
     }
   },
-  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/digital-products.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 152
+      "count": 5
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/loading.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 5
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/measurement-units.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 18
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/purchase-prices.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 15
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/saving.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 55
+    }
+  },
+  "src/module/sw-product/page/sw-product-detail/sw-product-detail.spec/validation.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 14
     }
   },
   "src/module/sw-product/page/sw-product-list/index.js": {
@@ -9752,9 +9755,6 @@
     }
   },
   "src/module/sw-product/view/sw-product-detail-variants/sw-product-detail-variants.spec.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "sw-test-rules/no-vm-access": {
       "count": 26
     }
@@ -10371,7 +10371,12 @@
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 100
+      "count": 56
+    }
+  },
+  "src/module/sw-sales-channel/page/sw-sales-channel-detail/sw-sales-channel-detail.spec/product-comparison-templates.spec.js": {
+    "sw-test-rules/no-vm-access": {
+      "count": 40
     }
   },
   "src/module/sw-sales-channel/page/sw-sales-channel-list/index.js": {
@@ -11402,7 +11407,7 @@
   },
   "src/module/sw-settings-mailer/page/sw-settings-mailer/sw-settings-mailer.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 30
+      "count": 28
     }
   },
   "src/module/sw-settings-measurement/acl/index.js": {
@@ -12892,7 +12897,7 @@
   },
   "src/module/sw-users-permissions/components/sw-users-permissions-user-listing/sw-users-permissions-user-listing.spec.js": {
     "sw-test-rules/no-vm-access": {
-      "count": 12
+      "count": 11
     }
   },
   "src/module/sw-users-permissions/index.js": {
@@ -12950,10 +12955,7 @@
       "count": 1
     }
   },
-  "src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.spec.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
+  "src/module/sw-users-permissions/page/sw-users-permissions-user-detail/sw-users-permissions-user-detail.spec/user-detail.spec.js": {
     "sw-test-rules/no-vm-access": {
       "count": 41
     }

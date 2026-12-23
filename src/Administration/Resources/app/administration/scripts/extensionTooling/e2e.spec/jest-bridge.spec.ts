@@ -12,6 +12,8 @@
 import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { createFlagContext } from '../../generate-public-api/model/flag-states';
+import { currentSnapshotOptions } from '../../generate-public-api/source/checkout';
 import { setupExtensionTooling } from '../setup';
 import { createJestRunner, testExtensions } from '../test';
 import {
@@ -69,6 +71,9 @@ function extractPackagedHarness(packageRoot: string): void {
  */
 function createComposerInstall(projectRoot: string): string {
     const administrationRoot = createVendorAdmin(projectRoot, { entitySchema: 'none' });
+    // The packaged harness replaces the checkout's test/ and scripts/ that createVendorAdmin links.
+    fs.unlinkSync(path.join(administrationRoot, 'test'));
+    fs.unlinkSync(path.join(administrationRoot, 'scripts'));
     extractPackagedHarness(path.resolve(administrationRoot, '../../..'));
 
     // The harness reads these committed sources, which the package ships but createVendorAdmin does not copy.
@@ -108,14 +113,17 @@ describe.each([
         writeFile(path.join(adminFolder, 'jest.config.mjs'), ["export { default } from './.shopware/jest.mjs';"]);
         writeFile(path.join(adminFolder, 'src/main.spec.js'), [
             "import { createId } from 'shopware:utils';",
+            "import { deprecations } from 'test/_helper_/deprecations';",
             '',
             "describe('JestPlugin', () => {",
             "    it('resolves the shopware:* virtual modules', () => {",
             '        expect(createId()).toMatch(/^[0-9a-f]{32}$/);',
             '    });',
             '',
-            "    it.deprecated('v6.8.0.0')('warns about a deprecation before its major', () => {",
+            "    it.deprecated('v6.8.0.0')('records a deprecation before its major', () => {",
             "        Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'oldApi() is deprecated.');",
+            '',
+            "        expect(deprecations).toHaveTriggered('oldApi() is deprecated.');",
             '    });',
             '',
             "    it.activeFeatureFlags(['V6_8_0_0'])('throws for a deprecation once its major is active', () => {",
@@ -220,6 +228,37 @@ describe.each([
             ]);
             expect(result.runs[0].testCount).toBeGreaterThan(0);
             expect(result.exitCode).toBe(0);
+        },
+        JEST_TIMEOUT,
+    );
+
+    it(
+        'runs the extension spec with the version flag of --target on',
+        async () => {
+            const { majorFlag, majorVersion } = createFlagContext(currentSnapshotOptions());
+            const specPath = path.join(adminFolder, 'src/target/major.spec.js');
+            const runMajorSpec = (target?: string) =>
+                testExtensions({
+                    projectRoot,
+                    administrationRoot,
+                    only: 'JestPlugin',
+                    jestArgs: ['src/target'],
+                    runJest: createJestRunner(administrationRoot, 'ignore'),
+                    ...(target === undefined ? {} : { target }),
+                });
+
+            writeFile(specPath, [
+                "it('runs with the major flag on', () => {",
+                `    expect(Shopware.Feature.isActive('${majorFlag}')).toBe(true);`,
+                '});',
+            ]);
+
+            try {
+                await expect(runMajorSpec(majorVersion.slice(1, -2))).resolves.toMatchObject({ exitCode: 0 });
+                await expect(runMajorSpec()).resolves.toMatchObject({ exitCode: 1 });
+            } finally {
+                fs.rmSync(path.dirname(specPath), { recursive: true, force: true });
+            }
         },
         JEST_TIMEOUT,
     );

@@ -28,20 +28,23 @@ final readonly class TradePartyView
         public ?string $countrySubdivision,
         public ?string $countryIso,
         public ?string $email,
+        public ?string $vatId = null,
     ) {
     }
 
-    public static function buyerFromOrder(OrderEntity $order): self
+    public static function buyerFromOrder(OrderEntity $order, ?string $vatId = null): self
     {
         $customer = $order->getOrderCustomer();
         $billing = $order->getBillingAddress()
             ?? $order->getAddresses()?->get($order->getBillingAddressId());
 
-        $name = trim(($customer?->getFirstName() ?? '') . ' ' . ($customer?->getLastName() ?? ''));
-
-        if ($customer?->getCompany()) {
-            $name = trim($name . ' - ' . $customer->getCompany());
-        }
+        $personName = trim(($customer?->getFirstName() ?? '') . ' ' . ($customer?->getLastName() ?? ''));
+        $company = trim($customer?->getCompany() ?? '');
+        $name = match (true) {
+            $company === '' => $personName,
+            $personName === '' || $personName === $company => $company,
+            default => $personName . ' - ' . $company,
+        };
 
         if ($name === '') {
             throw DocumentV2Exception::invalidOrderData(
@@ -78,6 +81,7 @@ final readonly class TradePartyView
             countrySubdivision: $billing->getCountryState()?->getName(),
             countryIso: $billing->getCountry()->getIso(),
             email: $customer?->getEmail(),
+            vatId: $vatId,
         );
     }
 }

@@ -16,6 +16,7 @@ const CURRENCY_ID = {
 };
 
 let lastProductSearchCriteria = null;
+let currencyDataOverride = null;
 
 function mockContext() {
     return {
@@ -279,7 +280,7 @@ async function createWrapper() {
                             }
 
                             return {
-                                search: () => Promise.resolve(getCurrencyData()),
+                                search: () => Promise.resolve(currencyDataOverride ?? getCurrencyData()),
                             };
                         },
                     },
@@ -386,6 +387,7 @@ describe('module/sw-product/page/sw-product-list', () => {
         allowDeprecation('sw-product-list.dateFilter is deprecated');
         jest.restoreAllMocks();
         lastProductSearchCriteria = null;
+        currencyDataOverride = null;
         jest.spyOn(Shopware.Service('userConfigService'), 'search').mockResolvedValue({ data: {} });
         jest.spyOn(Shopware.Service('userConfigService'), 'upsert').mockResolvedValue();
 
@@ -399,8 +401,9 @@ describe('module/sw-product/page/sw-product-list', () => {
     });
 
     it('should sort grid when sorting for price', async () => {
-        // load content of grid
+        // load content of grid; the route watcher's later load writes the rows
         await wrapper.vm.getList();
+        await flushPromises();
 
         // get header which sorts grid when clicking on it
         const currencyColumnHeader = wrapper.find('.sw-data-grid__cell--header.sw-data-grid__cell--5');
@@ -428,6 +431,30 @@ describe('module/sw-product/page/sw-product-list', () => {
         // verify that grid did not crash when sorting for prices
         const skeletonElement = wrapper.find('.sw-data-grid-skeleton');
         expect(skeletonElement.exists()).toBe(false);
+    });
+
+    /**
+     * The price column header showed "null" when a currency had no translation in the Admin language.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1519
+     */
+    it('labels price columns with the translated currency name', async () => {
+        currencyDataOverride = [
+            {
+                ...getCurrencyData()[0],
+                name: null,
+                translated: { name: 'Euro' },
+            },
+        ];
+
+        wrapper.unmount();
+        wrapper = (await createWrapper()).wrapper;
+        await flushPromises();
+
+        const headerTexts = wrapper.findAll('.sw-data-grid__cell--header').map((header) => header.text());
+
+        expect(headerTexts).toContain('Euro');
+        expect(headerTexts).not.toContain('null');
     });
 
     it('loads currencies through the shared cache path', async () => {
@@ -761,6 +788,11 @@ describe('module/sw-product/page/sw-product-list', () => {
         expect(products[0].productNumber).toBe('SW10001');
     });
 
+    /**
+     * Variants inheriting the manufacturer were not found by number with a manufacturer filter.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/6184
+     */
     it('should promote inherited manufacturer variants when searching by product number with a manufacturer filter', async () => {
         const manufacturerId = 'manufacturer-a';
         const parentId = 'parent-product-id';
@@ -844,6 +876,9 @@ describe('module/sw-product/page/sw-product-list', () => {
             expect.anything(),
             expect.objectContaining({
                 inheritance: true,
+            }),
+            expect.objectContaining({
+                cacheKey: expect.arrayContaining(['sw-product-list-variant-parents']),
             }),
         );
         expect(

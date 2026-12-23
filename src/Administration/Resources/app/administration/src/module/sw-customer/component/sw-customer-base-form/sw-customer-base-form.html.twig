@@ -42,7 +42,7 @@
         <mt-text-field
             v-model="customer.firstName"
             name="sw-field--customer-firstName"
-            required
+            :required="contactPersonRequired"
             :label="$t('sw-customer.baseForm.labelFirstName')"
             :placeholder="$t('sw-customer.baseForm.placeholderFirstName')"
             :error="customerFirstNameError"
@@ -53,7 +53,7 @@
         <mt-text-field
             v-model="customer.lastName"
             name="sw-field--customer-lastName"
-            required
+            :required="contactPersonRequired"
             :label="$t('sw-customer.baseForm.labelLastName')"
             :placeholder="$t('sw-customer.baseForm.placeholderLastName')"
             :error="customerLastNameError"
@@ -76,11 +76,22 @@
             v-model="customer.password"
             name="sw-field--customer-password"
             autocomplete="new-password"
-            :required="!customer.guest"
             :disabled="customer.guest"
             :label="$t('sw-customer.baseForm.labelPassword')"
             :placeholder="$t('sw-customer.baseForm.placeholderPassword')"
+            :help-text="customer.guest ? undefined : $t('sw-customer.baseForm.helpTextPassword')"
             :error="customerPasswordError"
+        />
+        {% endblock %}
+
+        {% block sw_customer_base_form_company_field %}
+        <mt-text-field
+            v-if="isBusinessAccountType"
+            v-model="customer.company"
+            name="sw-field--customer-company"
+            required
+            :error="customerCompanyError"
+            :label="$t('sw-customer.baseForm.labelCompany')"
         />
         {% endblock %}
 
@@ -90,6 +101,7 @@
             id="vatId"
             v-model="customer.vatIds[0]"
             name="vatId"
+            :required="isVatIdRequired"
             :error="customerVatIdsError"
             :label="$t('sw-customer.addressForm.labelVatId')"
             :placeholder="$t('sw-customer.addressForm.placeholderVatId')"

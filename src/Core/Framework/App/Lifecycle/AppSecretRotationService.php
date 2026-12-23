@@ -8,11 +8,11 @@ use Shopware\Core\Framework\Api\Util\AccessKeyHelper;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
 use Shopware\Core\Framework\App\Exception\AppRegistrationException;
 use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
 use Shopware\Core\Framework\App\Manifest\ManifestFactory;
 use Shopware\Core\Framework\App\Message\RotateAppSecretMessage;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -44,7 +44,7 @@ class AppSecretRotationService
         private readonly LoggerInterface $logger,
         private readonly ManifestFactory $manifestFactory,
         private readonly ClockInterface $clock,
-        private readonly DeletedAppsGateway $deletedAppsGateway,
+        private readonly AppSecretStore $appSecretStore,
     ) {
     }
 
@@ -74,11 +74,18 @@ class AppSecretRotationService
      * walks on to the next candidate — a refused signature and an unreachable app are indistinguishable — and
      * {@see AppException::appSecretRecoveryFailed} is thrown if none is accepted. No database transaction is
      * held open across the registration HTTP call.
+     *
+     * $adoptedSecrets are secrets an operator moved here from another shop that may hold the app's registration;
+     * when given, only they are tried, never this shop's own secrets.
+     *
+     * @param list<string> $adoptedSecrets
      */
     public function rotateNow(
         string $appId,
         Context $context,
-        string $trigger
+        string $trigger,
+        #[\SensitiveParameter]
+        array $adoptedSecrets = []
     ): void {
         $app = $this->loadApp($appId, $context);
 
@@ -93,13 +100,13 @@ class AppSecretRotationService
         // an interrupted installation — so refuse rather than silently consume it.
         if ($trigger !== self::TRIGGER_RECOVERY
             && $manifest->getSetup() !== null
-            && ($app->getAppSecret() === null || $this->deletedAppsGateway->getDeletedAppSecret($app->getName()) !== null)
+            && ($app->getAppSecret() === null || $this->appSecretStore->has(AppManager::APP_SECRET_TYPE_DELETED, $app->getName()))
         ) {
             throw AppException::appInstallationIncomplete($app->getName());
         }
 
-        $candidateSecrets = $this->candidateSecrets($app);
-        $unconfirmedBefore = $app->getUnconfirmedAppSecrets();
+        $ownSecrets = $this->candidateSecrets($app);
+        $candidateSecrets = $adoptedSecrets !== [] ? $adoptedSecrets : $ownSecrets;
 
         $this->logger->info('Starting app secret rotation', [
             'appId' => $app->getId(),
@@ -170,7 +177,7 @@ class AppSecretRotationService
             // minted secret is stored — so an unchanged unconfirmed list means nothing reached the app and it
             // is still on the previous integration. Only then is switching back safe; keeping an integration
             // the app never received would let a cleanup delete the one it actually uses.
-            if ($integrationUpdated && $this->loadApp($appId, $context)->getUnconfirmedAppSecrets() === $unconfirmedBefore) {
+            if ($integrationUpdated && $this->candidateSecrets($app) === $ownSecrets) {
                 $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($app, $currentIntegrationId, $newIntegrationId): void {
                     $this->appRepository->update([[
                         'id' => $app->getId(),
@@ -210,8 +217,14 @@ class AppSecretRotationService
      */
     private function candidateSecrets(AppEntity $app): array
     {
+        $candidates = [];
+        foreach ($this->appSecretStore->find(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $app->getName()) as $unconfirmedSecret) {
+            $candidates[] = $unconfirmedSecret->secret;
+        }
+        $candidates[] = $app->getAppSecret();
+
         $candidates = array_values(array_unique(array_filter(
-            array_merge($app->getUnconfirmedAppSecrets() ?? [], [$app->getAppSecret()]),
+            $candidates,
             static fn (?string $secret): bool => $secret !== null && $secret !== ''
         )));
 

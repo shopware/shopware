@@ -89,7 +89,7 @@ async function createWrapper({ promotion = {}, repositorySearch } = {}) {
                 },
                 'sw-entity-multi-select': {
                     template: '<input type="select" multiple="true" class="sw-field sw-entity-multi-select"></input>',
-                    props: ['value', 'disabled'],
+                    props: ['value', 'disabled', 'entityCollection'],
                 },
                 'sw-promotion-v2-sales-channel-select': {
                     template: '<input type="select" class="sw-field sw-promotion-v2-sales-channel-select"></input>',
@@ -143,6 +143,11 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-conditions', () =
         });
     });
 
+    /**
+     * Promotion exclusions beyond the first 25 were dropped from the selection.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/5493
+     */
     it('should load all selected promotion exclusions', async () => {
         const selectedPromotions = Array.from({ length: 26 }, (_, index) => {
             return {
@@ -168,6 +173,22 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-conditions', () =
         expect(repositorySearch).toHaveBeenCalledTimes(1);
         expect(repositorySearch.mock.calls[0][0].limit).toBe(26);
         expect(wrapper.vm.excludedPromotions).toHaveLength(26);
+    });
+
+    /** @characterization */
+    it('should show the exclusions of a promotion that replaces the displayed one', async () => {
+        let exclusionsOnServer = [{ id: 'exclusionId' }];
+        const wrapper = await createWrapper({
+            repositorySearch: () => Promise.resolve(createPromotionCollection(exclusionsOnServer)),
+        });
+        await flushPromises();
+
+        exclusionsOnServer = [{ id: 'reloadedExclusionId' }];
+        await wrapper.setProps({ promotion: createPromotion({ exclusionIds: ['reloadedExclusionId'] }) });
+        await flushPromises();
+
+        const exclusionSelect = wrapper.getComponent('.sw-promotion-v2-conditions__rules-exclusion-selection');
+        expect([...exclusionSelect.props('entityCollection')].map(({ id }) => id)).toEqual(['reloadedExclusionId']);
     });
 
     describe('rule filter of the customer rule select', () => {
@@ -206,6 +227,9 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-conditions', () =
 
             expect(wrapper.getComponent('.sw-promotion-v2-conditions__rule-select-customer').props('ruleFilter')).toBe(
                 overriddenCriteria,
+            );
+            expect(deprecations).toHaveTriggered(
+                'Component.override(\'sw-promotion-v2-conditions\') overrides the deprecated computed "personaRuleFilter", so the override stops working once "personaRuleFilter" is removed with V6_8_0_0.',
             );
         });
 
@@ -255,6 +279,9 @@ describe('src/module/sw-promotion-v2/component/sw-promotion-v2-conditions', () =
             expect(
                 wrapper.getComponent('.sw-promotion-v2-conditions__rule-select-order-conditions').props('ruleFilter'),
             ).toBe(overriddenCriteria);
+            expect(deprecations).toHaveTriggered(
+                'Component.override(\'sw-promotion-v2-conditions\') overrides the deprecated computed "orderConditionsFilter", so the override stops working once "orderConditionsFilter" is removed with V6_8_0_0.',
+            );
         });
 
         it.activeFeatureFlags(['v6.8.0.0'])('leaves the rule filter to the default of the rule select', async () => {

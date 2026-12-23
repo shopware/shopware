@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\Seo;
 
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Seo\SeoUrl\SeoUrlEntity;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlMapping;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteConfig;
@@ -46,6 +47,8 @@ class SeoUrlGenerator
 
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly DefinitionInstanceRegistry $definitionRegistry,
@@ -54,6 +57,7 @@ class SeoUrlGenerator
         private readonly Environment $twig,
         TwigVariableParserFactory $parserFactory,
         private readonly LoggerInterface $logger,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
         $this->twigVariableParser = $parserFactory->getParser($twig);
     }
@@ -92,13 +96,25 @@ class SeoUrlGenerator
             // after the associations of the template, so the route can restrict them, e.g. to the sales channel
             $route->prepareCriteria($criteria, $salesChannel);
 
-            $criteria->setLimit(50);
+            $templateName = $this->getTemplateName($template);
+            $criteria->setLimit($this->indexingBatchSize);
+            // A route's sort order or offset applies to the whole result set, across ID batches.
+            if ($criteria->getSorting() !== [] || $criteria->getOffset() > 0) {
+                $iterator = $context->enableInheritance(static fn (Context $context): RepositoryIterator => new RepositoryIterator($repository, $context, $criteria));
+                while ($searchResult = $iterator->fetch()) {
+                    yield from $this->generateUrls($route, $config, $salesChannel, $searchResult, $templateName);
+                }
 
-            /** @var RepositoryIterator<EntityCollection<covariant Entity>> $iterator */
-            $iterator = $context->enableInheritance(static fn (Context $context): RepositoryIterator => new RepositoryIterator($repository, $context, $criteria));
+                return;
+            }
 
-            while ($searchResult = $iterator->fetch()) {
-                yield from $this->generateUrls($route, $config, $salesChannel, $searchResult, $this->getTemplateName($template));
+            foreach (array_chunk(array_unique($criteria->getIds(), \SORT_REGULAR), $this->indexingBatchSize) as $chunk) {
+                $criteria->setIds($chunk);
+                $searchResult = $context->enableInheritance(
+                    static fn (Context $context): EntitySearchResult => $repository->search($criteria, $context)
+                );
+
+                yield from $this->generateUrls($route, $config, $salesChannel, $searchResult, $templateName);
             }
         }
     }

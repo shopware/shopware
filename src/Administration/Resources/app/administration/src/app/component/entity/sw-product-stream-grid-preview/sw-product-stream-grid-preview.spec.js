@@ -40,16 +40,22 @@ const mockCurrency = {
 
 const headless = {
     id: 'headless',
+    name: 'Headless',
+    createdAt: '2026-01-01',
     typeId: 'f183ee5650cf4bdb8a774337575067a6',
     navigationCategoryId: 'main-root',
 };
 const mainStorefront = {
     id: 'main-storefront',
+    name: 'Storefront',
+    createdAt: '2026-01-02',
     typeId: Shopware.Defaults.storefrontSalesChannelTypeId,
     navigationCategoryId: 'main-root',
 };
 const otherStorefront = {
     id: 'other-storefront',
+    name: 'Another storefront',
+    createdAt: '2026-01-03',
     typeId: Shopware.Defaults.storefrontSalesChannelTypeId,
     navigationCategoryId: 'other-root',
 };
@@ -62,7 +68,11 @@ const loadPreview = () =>
         limit: 10,
     });
 
-const createWrapper = async (salesChannels = [headless, mainStorefront, otherStorefront], preview = loadPreview) => {
+const createWrapper = async (
+    salesChannels = [headless, mainStorefront, otherStorefront],
+    preview = loadPreview,
+    props = {},
+) => {
     return mount(
         await wrapTestComponent('sw-product-stream-grid-preview', {
             sync: true,
@@ -72,7 +82,10 @@ const createWrapper = async (salesChannels = [headless, mainStorefront, otherSto
                 stubs: {
                     'sw-simple-search-field': await wrapTestComponent('sw-simple-search-field'),
                     'sw-container': await wrapTestComponent('sw-container'),
-                    'sw-entity-single-select': true,
+                    'sw-entity-single-select': {
+                        props: ['criteria'],
+                        template: '<div></div>',
+                    },
                     'sw-field': true,
                     'sw-text-field': await wrapTestComponent('sw-text-field'),
                     'sw-text-field-deprecated': await wrapTestComponent('sw-text-field-deprecated', { sync: true }),
@@ -105,7 +118,12 @@ const createWrapper = async (salesChannels = [headless, mainStorefront, otherSto
                     repositoryFactory: {
                         create: () => ({
                             get: () => Promise.resolve(mockCurrency),
-                            search: () => Promise.resolve(salesChannels),
+                            search: ({ term, sortings: [{ field }] }) =>
+                                Promise.resolve(
+                                    salesChannels
+                                        .filter(({ id }) => !term || id.includes(term))
+                                        .sort((a, b) => a[field].localeCompare(b[field])),
+                                ),
                         }),
                     },
                     validationService: {},
@@ -117,6 +135,7 @@ const createWrapper = async (salesChannels = [headless, mainStorefront, otherSto
             },
             props: {
                 filters: null,
+                ...props,
             },
         },
     );
@@ -321,6 +340,12 @@ describe('components/entity/sw-product-stream-grid-preview.spec', () => {
                 'main-storefront',
             ],
             [
+                'the oldest storefront when several use the category',
+                [headless, mainStorefront, { ...otherStorefront, navigationCategoryId: 'main-root' }],
+                'main-root',
+                'main-storefront',
+            ],
+            [
                 'a storefront when no sales channel uses the category',
                 [headless, mainStorefront],
                 'x',
@@ -358,6 +383,42 @@ describe('components/entity/sw-product-stream-grid-preview.spec', () => {
         });
 
         /** @regression */
+        it('should ignore an earlier search in the sales channel select when preselecting', async () => {
+            const preview = jest.fn(loadPreview);
+            wrapper = await createWrapper(undefined, preview);
+            await wrapper.setProps({ filters: mockFilter });
+            await flushPromises();
+
+            // The select writes the search term into the criteria it receives
+            wrapper
+                .getComponent('.sw-product-stream-grid-preview__sales-channel-field')
+                .props('criteria')
+                .setTerm('headless');
+            await wrapper.setProps({ filters: null });
+            await wrapper.setProps({ filters: mockFilter });
+            await flushPromises();
+
+            expect(preview.mock.lastCall[0]).toBe('main-storefront');
+        });
+
+        /** @regression */
+        it('should start with the given sales channel until the product stream is cleared', async () => {
+            const preview = jest.fn(loadPreview);
+            wrapper = await createWrapper(undefined, preview, { salesChannelId: 'headless' });
+
+            await wrapper.setProps({ filters: mockFilter });
+            await flushPromises();
+            expect(preview.mock.lastCall[0]).toBe('headless');
+
+            await wrapper.setProps({ filters: null });
+            expect(wrapper.emitted('sales-channel-change')).toEqual([[null]]);
+
+            await wrapper.setProps({ filters: mockFilter });
+            await flushPromises();
+            expect(preview.mock.lastCall[0]).toBe('main-storefront');
+        });
+
+        /** @regression */
         it('should load the first page of products of the selected sales channel', async () => {
             const preview = jest.fn(loadPreview);
             wrapper = await createWrapper(undefined, preview);
@@ -374,6 +435,7 @@ describe('components/entity/sw-product-stream-grid-preview.spec', () => {
 
             expect(preview.mock.lastCall[0]).toBe('other-storefront');
             expect(preview.mock.lastCall[1].page).toBe(1);
+            expect(wrapper.emitted('sales-channel-change')).toEqual([['other-storefront']]);
         });
     });
 });

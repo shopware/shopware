@@ -92,6 +92,8 @@
                 :filters="productStreamFilter"
                 :columns="productColumns"
                 :category-ids="categoryIds"
+                :sales-channel-id="previewSalesChannelId"
+                @sales-channel-change="onPreviewSalesChannelChange"
             />
         </template>
         {% endblock %}

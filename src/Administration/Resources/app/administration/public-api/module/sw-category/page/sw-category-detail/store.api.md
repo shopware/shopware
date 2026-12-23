@@ -16,6 +16,7 @@ state
   isCategoryColumn: any
   landingPage: Entity<'landing_page'> | null
   landingPagesToDelete: any
+  previewSalesChannel: { categoryId: string; id: string | null } | null
 
 actions
   loadActiveCategory(arg0: LoadPayload<'category'>): Promise<any>

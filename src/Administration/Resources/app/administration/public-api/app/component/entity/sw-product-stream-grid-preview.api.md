@@ -21,9 +21,11 @@ props
   criteria?: object  default=factory  [private]
   displayAsGroup?: boolean  default=true  [private]
   filters: any  [private]
+  salesChannelId?: string  default=null  [private]
   showSelection?: boolean  default=false  [private]
 
 emits
+  sales-channel-change(...args: any[])  [private]
   selection-change(...args: any[])  [private]
 
 slots

@@ -16,7 +16,7 @@ export default {
 
     inject: ['repositoryFactory', 'productStreamPreviewService'],
 
-    emits: ['selection-change'],
+    emits: ['selection-change', 'sales-channel-change'],
 
     props: {
         /**
@@ -62,12 +62,20 @@ export default {
                 return [];
             },
         },
+        /**
+         * The sales channel to start with. Without it, a matching one is preselected.
+         */
+        salesChannelId: {
+            required: false,
+            type: String,
+            default: null,
+        },
     },
 
     data() {
         return {
             products: [],
-            selectedSalesChannel: null,
+            selectedSalesChannel: this.salesChannelId,
             systemCurrency: null,
             searchTerm: '',
             page: 1,
@@ -158,6 +166,7 @@ export default {
             if (!filtersValue) {
                 this.total = 0;
                 this.selectedSalesChannel = null;
+                this.$emit('sales-channel-change', null);
                 return;
             }
 
@@ -202,7 +211,10 @@ export default {
         },
 
         async preselectSalesChannel() {
-            const salesChannels = await this.salesChannelRepository.search(this.salesChannelCriteria);
+            const criteria = new Criteria(1, 100)
+                .addFilter(Criteria.not('OR', [Criteria.equals('typeId', Defaults.productComparisonTypeId)]))
+                .addSorting(Criteria.sort('createdAt', 'ASC'));
+            const salesChannels = await this.salesChannelRepository.search(criteria);
             const categorySalesChannels = salesChannels.filter(({ navigationCategoryId }) => {
                 return this.categoryIds.includes(navigationCategoryId);
             });
@@ -216,6 +228,7 @@ export default {
         },
 
         onSalesChannelChange() {
+            this.$emit('sales-channel-change', this.selectedSalesChannel);
             this.page = 1;
             this.isLoading = true;
             this.loadProducts();

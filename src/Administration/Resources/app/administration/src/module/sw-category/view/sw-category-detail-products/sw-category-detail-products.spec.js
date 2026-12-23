@@ -174,4 +174,28 @@ describe('module/sw-category/view/sw-category-detail-products.spec', () => {
 
         expect(wrapper.get('.sw-product-stream-grid-preview').attributes('category-ids')).toBe('root,parent,category');
     });
+
+    /**
+     * Saving rebuilds the view, which reset the sales channel the merchant had chosen for the preview.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18203
+     */
+    it('should keep the sales channel of the stream preview when the same category is opened again', async () => {
+        const store = Shopware.Store.get('swCategoryDetail');
+        const openCategory = async (id) => {
+            store.category = { ...categoryMock, id, productAssignmentType: 'product_stream' };
+            const wrapper = await createWrapper();
+            return [wrapper, wrapper.getComponent('.sw-product-stream-grid-preview')];
+        };
+
+        const [wrapper, preview] = await openCategory('category');
+        await preview.vm.$emit('sales-channel-change', 'headless');
+        wrapper.unmount();
+
+        const [, samePreview] = await openCategory('category');
+        expect(samePreview.attributes('sales-channel-id')).toBe('headless');
+
+        const [, otherPreview] = await openCategory('other-category');
+        expect(otherPreview.attributes('sales-channel-id')).toBeUndefined();
+    });
 });

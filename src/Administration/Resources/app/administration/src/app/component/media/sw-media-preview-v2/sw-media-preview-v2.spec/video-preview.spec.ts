@@ -108,6 +108,20 @@ describe('src/app/component/media/sw-media-preview-v2 video preview', () => {
     });
 
     /** @characterization */
+    it('keeps the object url of a video file that is shown again', async () => {
+        const video = new File(['video'], 'trailer.mp4', { type: 'video/mp4' });
+        const wrapper = await createWrapper(video);
+
+        await setProps(wrapper, { source: { mimeType: 'video/mp4', url: 'media-url' } });
+        await flushPromises();
+        await setProps(wrapper, { source: video });
+        await flushPromises();
+
+        expect(wrapper.find('video source').attributes('src')).toBe('blob:trailer.mp4');
+        expect(createObjectURL).toHaveBeenCalledTimes(1);
+    });
+
+    /** @characterization */
     it('releases the object url of a video file that is replaced', async () => {
         const wrapper = await createWrapper(new File(['video'], 'first.mp4', { type: 'video/mp4' }));
 

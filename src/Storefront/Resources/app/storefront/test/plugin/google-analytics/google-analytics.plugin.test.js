@@ -1,3 +1,4 @@
+import CookieStorageHelper from 'src/helper/storage/cookie-storage.helper';
 import { COOKIE_CONFIGURATION_UPDATE } from 'src/plugin/cookie/cookie-configuration.plugin';
 import AddPaymentInfoEvent from 'src/plugin/google-analytics/events/add-payment-info.event';
 import AddShippingInfoEvent from 'src/plugin/google-analytics/events/add-shipping-info.event';
@@ -191,6 +192,62 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
 
         document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, { 'google-analytics-enabled': true });
         expect(plugin.events.every(event => event.active)).toBe(true);
+    });
+
+    test.each([
+        ['google-ads-enabled', 'google-analytics-enabled'],
+        ['google-analytics-enabled', 'google-ads-enabled'],
+    ])('keeps the events active when only %s is revoked and %s is still accepted', (revoked, accepted) => {
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: `${accepted}=1`,
+        });
+
+        const plugin = new GoogleAnalyticsPlugin(document);
+
+        // the update only contains the cookies that changed
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, { [revoked]: false });
+
+        expect(plugin.events.every(event => event.active)).toBe(true);
+    });
+
+    test('removes the Google Analytics cookies when only analytics is revoked and ads is still accepted', () => {
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: 'google-ads-enabled=1; _swag_ga_ga=GA1.1.1',
+        });
+        const removeItemSpy = jest.spyOn(CookieStorageHelper, 'removeItem');
+
+        new GoogleAnalyticsPlugin(document);
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, { 'google-analytics-enabled': false });
+
+        expect(removeItemSpy).toHaveBeenCalledWith('_swag_ga_ga');
+    });
+
+    test('removes the Google Analytics cookies when the last consent is revoked', () => {
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: '_swag_ga_ga=GA1.1.1',
+        });
+        const removeItemSpy = jest.spyOn(CookieStorageHelper, 'removeItem');
+
+        new GoogleAnalyticsPlugin(document);
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, { 'google-ads-enabled': false });
+
+        expect(removeItemSpy).toHaveBeenCalledWith('_swag_ga_ga');
+    });
+
+    test('keeps the Google Analytics cookies when the update does not revoke analytics', () => {
+        Object.defineProperty(document, 'cookie', {
+            writable: true,
+            value: '_swag_ga_ga=GA1.1.1',
+        });
+        const removeItemSpy = jest.spyOn(CookieStorageHelper, 'removeItem');
+
+        new GoogleAnalyticsPlugin(document);
+        document.$emitter.publish(COOKIE_CONFIGURATION_UPDATE, { 'google-ads-enabled': true });
+
+        expect(removeItemSpy).not.toHaveBeenCalled();
     });
 
     test('starts Google Analytics via cookie update event when only the Google Ads cookie is accepted', () => {

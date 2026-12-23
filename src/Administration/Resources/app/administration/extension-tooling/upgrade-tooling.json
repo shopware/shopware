@@ -1,0 +1,60 @@
+{
+    "paths": {
+        "imported": [
+            "build/vite-plugins/virtual-shopware-modules/",
+            "build/vue-setup-transform/",
+            "eslint-rules/core-rules/",
+            "eslint-rules/deprecation-rules/",
+            "extension-tooling/",
+            "public-api/index.json",
+            "scripts/codemods/sfc-migration/",
+            "scripts/extensionTooling/",
+            "src/core/factory/reconnect-cross-block-conditionals.ts",
+            "src/core/service/utils/debug.utils.ts",
+            "twigVuePlugin/"
+        ],
+        "readByPath": [
+            "package-lock.json",
+            "package.json",
+            "patches/",
+            "shopware-modules.json",
+            "tsconfig.json"
+        ],
+        "excluded": [
+            "*.spec.*",
+            "__fixtures__/",
+            "__snapshots__/"
+        ]
+    },
+    "packages": {
+        "imported": [
+            "@babel/core",
+            "@babel/parser",
+            "@babel/types",
+            "@jridgewell/sourcemap-codec",
+            "@typescript-eslint/parser",
+            "@vue/compiler-dom",
+            "@vue/compiler-sfc",
+            "entities",
+            "eslint-plugin-sw-core-rules",
+            "eslint-plugin-sw-deprecation-rules",
+            "eslint-plugin-twig-vue",
+            "eslint-plugin-vue",
+            "espree",
+            "glob",
+            "jiti",
+            "magic-string",
+            "picocolors",
+            "prettier",
+            "typescript",
+            "typescript-eslint",
+            "vue",
+            "vue-eslint-parser"
+        ],
+        "notImported": [
+            "eslint",
+            "patch-package",
+            "ts-node"
+        ]
+    }
+}

@@ -1535,7 +1535,7 @@ The blocks `sw_media_upload_v2_regular_preview_file` and `sw_media_upload_v2_reg
 Available without the flag:
 
 - `mt-file-icon` is registered globally and can be used in Administration extensions.
-- `sw-media-preview-v2` has the new prop `hide-play-button`, previews a picked video file, and emits `media-preview-load-error` when a video cannot be loaded.
+- `sw-media-preview-v2` previews a picked video file, and emits `media-preview-load-error` when a video cannot be loaded.
 
 ### `sw-media-preview-v2` shows the Meteor file icon for media without a preview behind the `v6.8.0.0` feature flag
 

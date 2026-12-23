@@ -125,21 +125,13 @@ export default {
             required: false,
             default: false,
         },
-
-        /**
-         * Hides the play button of a video or audio preview, for places that show the preview but cannot play it.
-         */
-        hidePlayButton: {
-            type: Boolean,
-            required: false,
-            default: false,
-        },
     },
 
     data() {
         return {
             trueSource: null,
             width: 0,
+            /** @private */
             height: 0,
             dataUrl: '',
             urlPreviewFailed: false,
@@ -310,13 +302,15 @@ export default {
         /**
          * Without controls the preview cannot play, the button only emits `media-preview-play`. No place in the
          * Administration plays the file on it, so the button is gone with the next major.
+         * @private
          */
         showPlayButton() {
-            return !this.showControls && !this.hidePlayButton && !this.feature.isActive('v6.8.0.0');
+            return !this.showControls && !this.feature.isActive('v6.8.0.0');
         },
 
         /**
          * Size of the file icon for the size of the preview. An audio file shares the preview with its player.
+         * @private
          */
         fileIconSize() {
             const share = this.isPlayable && this.mimeTypeGroup === 'audio' ? 0.5 : 0.6;
@@ -532,6 +526,7 @@ export default {
         /**
          * The preview itself has no height unless a parent gives it one, as its content is positioned in the next
          * positioned parent. The height is then the one of that box.
+         * @private
          */
         updateSize() {
             const parent = this.$el.offsetParent ?? this.$el.parentElement;
@@ -581,6 +576,7 @@ export default {
         /**
          * A video file is too large to read as a data URL, the browser plays it from an object URL instead.
          * The URL is kept for the file it was created for, as each call would create a new one.
+         * @private
          */
         getObjectUrlFromFile() {
             if (this.objectUrlFile !== this.trueSource) {
@@ -592,6 +588,7 @@ export default {
             return this.objectUrl;
         },
 
+        /** @private */
         releaseObjectUrl() {
             if (this.objectUrl) {
                 URL.revokeObjectURL(this.objectUrl);
@@ -604,6 +601,7 @@ export default {
         /**
          * The browser could not load the video, e.g. as the file is broken or its codec is not supported.
          * A `<source>` reports a file it cannot fetch or play, the `<video>` one it fails to decode.
+         * @private
          */
         onMediaLoadError() {
             this.videoPreviewFailed = true;

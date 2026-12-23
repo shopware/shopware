@@ -2081,6 +2081,13 @@ A video the browser could not load shows the broken file icon instead of the vid
 Styles and selectors that target `.sw-media-preview-v2__placeholder` no longer match.
 Use `.sw-media-preview-v2__file-icon` for the box of the icon.
 
+## `sw-media-preview-v2` play button
+
+`sw-media-preview-v2` no longer renders the play button `.sw-media-preview-v2__play-button` on a video or audio preview without `show-controls`.
+The event `media-preview-play` of `sw-media-preview-v2` and the event `media-item-play` of `sw-media-media-item` are therefore no longer emitted.
+To play a file, render the preview with `show-controls`, which shows the player controls of the browser.
+A click on a media tile selects it through `media-item-click`, as before.
+
 ## `sw-media-upload-v2` preview blocks
 
 In the `regular` variant, the single file preview of `sw-media-upload-v2` no longer renders every selected file through `sw-media-preview-v2`.

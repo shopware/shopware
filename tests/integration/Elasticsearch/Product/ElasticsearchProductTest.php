@@ -1546,6 +1546,12 @@ class ElasticsearchProductTest extends TestCase
             [['product.categories.id', 'c3'], ['product.properties.groupId', 'color']],
             ['red'],
         ];
+
+        yield 'terms with two filters on one association without a common row' => [
+            new TermsAggregation('manufacturers', 'product.manufacturerId'),
+            [['product.properties.id', 'red'], ['product.properties.groupId', 'size']],
+            [],
+        ];
     }
 
     public function testFilterForProperties(): void

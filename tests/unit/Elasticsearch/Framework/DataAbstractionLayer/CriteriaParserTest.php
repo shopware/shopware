@@ -25,6 +25,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
@@ -191,19 +192,9 @@ class CriteriaParserTest extends TestCase
             new MaxAggregation('max-stock', 'stock'),
             [new EqualsFilter('manufacturer.id', 'm1')],
             [
-                'nested' => ['path' => 'manufacturer'],
+                'filter' => ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
                 'aggregations' => [
-                    'filter' => [
-                        'filter' => ['term' => ['manufacturer.id' => 'm1']],
-                        'aggregations' => [
-                            'filter' => [
-                                'reverse_nested' => new \stdClass(),
-                                'aggregations' => [
-                                    'max-stock' => ['max' => ['field' => 'stock']],
-                                ],
-                            ],
-                        ],
-                    ],
+                    'max-stock' => ['max' => ['field' => 'stock']],
                 ],
             ],
         ];
@@ -212,54 +203,76 @@ class CriteriaParserTest extends TestCase
             new MaxAggregation('max-stock', 'stock'),
             [new EqualsFilter('productNumber', 'SW-1'), new EqualsFilter('manufacturer.id', 'm1')],
             [
-                'filter' => ['term' => ['productNumber' => 'SW-1']],
+                'filter' => [
+                    'bool' => [
+                        'must' => [
+                            ['term' => ['productNumber' => 'SW-1']],
+                            ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                        ],
+                    ],
+                ],
                 'aggregations' => [
-                    'filter' => [
-                        'nested' => ['path' => 'manufacturer'],
-                        'aggregations' => [
-                            'filter' => [
-                                'filter' => ['term' => ['manufacturer.id' => 'm1']],
-                                'aggregations' => [
-                                    'filter' => [
-                                        'reverse_nested' => new \stdClass(),
-                                        'aggregations' => [
-                                            'max-stock' => ['max' => ['field' => 'stock']],
-                                        ],
-                                    ],
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'two nested filters on different associations' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('unit.id', 'u1')],
+            [
+                'filter' => [
+                    'bool' => [
+                        'must' => [
+                            ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                            ['nested' => ['path' => 'unit', 'query' => ['term' => ['unit.id' => 'u1']]]],
+                        ],
+                    ],
+                ],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'two filters on one association select the same nested document' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('manufacturer.mediaId', 'media-1')],
+            [
+                'filter' => [
+                    'nested' => [
+                        'path' => 'manufacturer',
+                        'query' => [
+                            'bool' => [
+                                'must' => [
+                                    ['term' => ['manufacturer.id' => 'm1']],
+                                    ['term' => ['manufacturer.mediaId' => 'media-1']],
                                 ],
                             ],
                         ],
                     ],
                 ],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
             ],
         ];
 
-        yield 'two nested filters on different associations are chained' => [
-            new MaxAggregation('max-stock', 'stock'),
-            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('unit.id', 'u1')],
+        yield 'nested filter first with a date histogram' => [
+            new DateHistogramAggregation('release', 'releaseDate', DateHistogramAggregation::PER_MONTH),
+            [new EqualsFilter('manufacturer.id', 'm1')],
             [
-                'nested' => ['path' => 'manufacturer'],
+                'filter' => ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
                 'aggregations' => [
-                    'filter' => [
-                        'filter' => ['term' => ['manufacturer.id' => 'm1']],
-                        'aggregations' => [
-                            'filter' => [
-                                'reverse_nested' => new \stdClass(),
-                                'aggregations' => [
-                                    'filter' => [
-                                        'nested' => ['path' => 'unit'],
-                                        'aggregations' => [
-                                            'filter' => [
-                                                'filter' => ['term' => ['unit.id' => 'u1']],
-                                                'aggregations' => [
-                                                    'filter' => [
-                                                        'reverse_nested' => new \stdClass(),
-                                                        'aggregations' => [
-                                                            'max-stock' => ['max' => ['field' => 'stock']],
-                                                        ],
-                                                    ],
-                                                ],
-                                            ],
+                    'release' => [
+                        'composite' => [
+                            'sources' => [
+                                [
+                                    'release.key' => [
+                                        'date_histogram' => [
+                                            'field' => 'releaseDate',
+                                            'calendar_interval' => 'month',
+                                            'format' => 'yyyy-MM-dd HH:mm:ss',
                                         ],
                                     ],
                                 ],
@@ -290,25 +303,15 @@ class CriteriaParserTest extends TestCase
             new TermsAggregation('units', 'unit.id'),
             [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('unit.id', 'u1')],
             [
-                'nested' => ['path' => 'manufacturer'],
+                'filter' => ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
                 'aggregations' => [
                     'filter' => [
-                        'filter' => ['term' => ['manufacturer.id' => 'm1']],
+                        'nested' => ['path' => 'unit'],
                         'aggregations' => [
                             'filter' => [
-                                'reverse_nested' => new \stdClass(),
+                                'filter' => ['term' => ['unit.id' => 'u1']],
                                 'aggregations' => [
-                                    'filter' => [
-                                        'nested' => ['path' => 'unit'],
-                                        'aggregations' => [
-                                            'filter' => [
-                                                'filter' => ['term' => ['unit.id' => 'u1']],
-                                                'aggregations' => [
-                                                    'units' => ['terms' => ['field' => 'unit.id', 'size' => 10000]],
-                                                ],
-                                            ],
-                                        ],
-                                    ],
+                                    'units' => ['terms' => ['field' => 'unit.id', 'size' => 10000]],
                                 ],
                             ],
                         ],

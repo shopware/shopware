@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\AfterClass;
 use PHPUnit\Framework\Attributes\BeforeClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufacturerDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -88,6 +89,7 @@ use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchIndexingUtils;
 use Shopware\Elasticsearch\Product\ElasticsearchOptimizeSwitch;
 use Shopware\Elasticsearch\Product\ElasticsearchProductDefinition;
+use Shopware\Elasticsearch\Profiler\ClientProfiler;
 use Shopware\Elasticsearch\Test\ElasticsearchTestTestBehaviour;
 use Shopware\Tests\Integration\Elasticsearch\Product\Fixture\ProductsFixture;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -2261,6 +2263,175 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    public function testCheapestPriceSortingUsesNoScript(): void
+    {
+        $ids = self::$indexedIds;
+        $profiler = $this->startRecordingSearchRequests();
+        $searcher = $this->createEntitySearcher();
+
+        foreach ($this->cheapestPriceScoreContexts() as $name => $context) {
+            foreach ([FieldSorting::ASCENDING, FieldSorting::DESCENDING] as $direction) {
+                foreach ([false, true] as $listing) {
+                    $message = \sprintf('%s, %s%s', $name, $direction, $listing ? ', listing' : '');
+
+                    $criteria = new Criteria(array_values([...$ids->prefixed('p.'), ...$ids->prefixed('v.')]));
+                    $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+                    $criteria->addSorting(
+                        new FieldSorting('product.cheapestPrice', $direction),
+                        new FieldSorting('product.autoIncrement', $direction),
+                    );
+
+                    if ($listing) {
+                        $criteria->addGroupField(new FieldGrouping('displayGroup'));
+                        $criteria->addPostFilter(new RangeFilter('product.cheapestPrice', [RangeFilter::GTE => 80]));
+                        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+                        $criteria->setLimit(8);
+                    }
+
+                    $profiler->resetRequests();
+                    $sorted = $searcher->search($this->productDefinition, $criteria, $context);
+
+                    $requests = $profiler->getCalledRequests();
+                    static::assertCount(1, $requests, $message);
+                    static::assertArrayHasKey('function_score', $requests[0]['request']['body']['query'], $message);
+                    static::assertSame(['_score', 'autoIncrement'], array_map(array_key_first(...), $requests[0]['request']['body']['sort']), $message);
+
+                    $criteria->addSorting(new FieldSorting('cheapestPrice', $direction));
+
+                    $profiler->resetRequests();
+                    $sortedByScript = $searcher->search($this->productDefinition, $criteria, $context);
+
+                    $requests = $profiler->getCalledRequests();
+                    static::assertCount(1, $requests, $message);
+                    static::assertSame(['_script', 'autoIncrement', '_script'], array_map(array_key_first(...), $requests[0]['request']['body']['sort']), $message);
+                    static::assertGreaterThan($listing ? 7 : 20, \count($sortedByScript->getIds()), $message);
+                    static::assertSame(array_values($sortedByScript->getIds()), array_values($sorted->getIds()), $message);
+                    static::assertSame($sortedByScript->getTotal(), $sorted->getTotal(), $message);
+                    static::assertNull($sorted->getDataFieldOfId((string) $sorted->firstId(), '_score'), $message);
+                }
+            }
+        }
+    }
+
+    public function testCheapestPriceSortingUsesTheScriptForNegativePrices(): void
+    {
+        $ids = self::$indexedIds;
+        $this->ids = $ids;
+
+        try {
+            $this->productRepository->upsert([
+                (new ProductBuilder($ids, 'negative-price', 300))->price(-5)->visibility()->build(),
+            ], $this->context);
+
+            $criteria = new Criteria($ids->getList(['p.5', 'negative-price', 'p.1']));
+            $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+            $criteria->addSorting(new FieldSorting('product.cheapestPrice'));
+
+            $profiler = $this->startRecordingSearchRequests();
+            $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
+
+            static::assertSame(array_values($ids->getList(['negative-price', 'p.1', 'p.5'])), array_values($result->getIds()));
+
+            $requests = $profiler->getCalledRequests();
+            static::assertNotCount(0, $requests);
+            static::assertSame(['_script'], array_map(array_key_first(...), $requests[array_key_last($requests)]['request']['body']['sort']));
+        } finally {
+            $this->productRepository->delete([['id' => $ids->get('negative-price')]], $this->context);
+        }
+    }
+
+    public function testCheapestPriceRangeUsesNoScript(): void
+    {
+        $ids = self::$indexedIds;
+        $profiler = $this->startRecordingSearchRequests();
+        $aggregator = $this->createEntityAggregator();
+
+        $filter = [new EqualsAnyFilter('product.id', array_values($ids->getList(['p.5', 'v.2.1', 'v.9.2'])))];
+
+        $criteria = new Criteria(array_values([...$ids->prefixed('p.'), ...$ids->prefixed('v.')]));
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->addFilter(new OrFilter([
+            new NandFilter([new EqualsFilter('product.parentId', null)]),
+            new EqualsFilter('product.childCount', 0),
+        ]));
+        $criteria->addAggregation(
+            new StatsAggregation('price', 'product.cheapestPrice', sum: false, avg: false),
+            new StatsAggregation('script-price', 'product.cheapestPrice'),
+            new FilterAggregation('filtered-price-filter', new StatsAggregation('filtered-price', 'product.cheapestPrice', sum: false, avg: false), $filter),
+            new FilterAggregation('filtered-script-price-filter', new StatsAggregation('filtered-script-price', 'product.cheapestPrice'), $filter),
+            new TermsAggregation('stock', 'product.stock'),
+        );
+
+        foreach ($this->cheapestPriceScoreContexts() as $message => $context) {
+            $profiler->resetRequests();
+            $result = $aggregator->aggregate($this->productDefinition, $criteria, $context);
+
+            $requests = $profiler->getCalledRequests();
+            static::assertCount(1, $requests, $message);
+            $searches = $requests[0]['request']['body'];
+            static::assertCount(10, $searches, $message);
+            static::assertStringNotContainsString('painless', json_encode(\array_slice($searches, 0, 8), \JSON_THROW_ON_ERROR), $message);
+            static::assertSame(['script-price', 'filtered-script-price-filter', 'stock'], array_keys($searches[9]['aggregations']), $message);
+            static::assertInstanceOf(TermsResult::class, $result->get('stock'), $message);
+            static::assertNotEquals($result->get('script-price'), $result->get('filtered-script-price'), $message);
+
+            foreach (['price' => 'script-price', 'filtered-price' => 'filtered-script-price'] as $name => $scriptName) {
+                $range = $result->get($name);
+                $stats = $result->get($scriptName);
+
+                static::assertInstanceOf(StatsResult::class, $range, $message);
+                static::assertInstanceOf(StatsResult::class, $stats, $message);
+                static::assertIsFloat($stats->getMin(), $message);
+                static::assertGreaterThan($stats->getMin(), $stats->getMax(), $message);
+                static::assertSame($stats->getMin(), $range->getMin(), $message);
+                static::assertSame($stats->getMax(), $range->getMax(), $message);
+                static::assertNull($range->getAvg(), $message);
+                static::assertNull($range->getSum(), $message);
+            }
+        }
+
+        foreach ($this->providerCheapestPriceAggregation() as $message => $case) {
+            $context = Context::createDefaultContext();
+            $context->setRuleIds($ids->getList($case['rules']));
+
+            $range = $aggregator->aggregate($this->productDefinition, $criteria, $context)->get('price');
+
+            static::assertInstanceOf(StatsResult::class, $range);
+            static::assertSame($case['min'], $range->getMin(), $message);
+            static::assertSame($case['max'], $range->getMax(), $message);
+        }
+    }
+
+    public function testCheapestPriceRangeUsesTheScriptForNegativePrices(): void
+    {
+        $ids = self::$indexedIds;
+        $this->ids = $ids;
+
+        try {
+            $this->productRepository->upsert([
+                (new ProductBuilder($ids, 'negative-price', 300))->price(-5)->visibility()->build(),
+            ], $this->context);
+
+            $criteria = new Criteria($ids->getList(['p.5', 'negative-price', 'p.1']));
+            $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+            $criteria->addAggregation(new StatsAggregation('price', 'product.cheapestPrice', sum: false, avg: false));
+
+            $profiler = $this->startRecordingSearchRequests();
+            $range = $this->createEntityAggregator()->aggregate($this->productDefinition, $criteria, $this->context)->get('price');
+
+            static::assertInstanceOf(StatsResult::class, $range);
+            static::assertSame(-5.0, $range->getMin());
+            static::assertSame(110.0, $range->getMax());
+
+            $requests = $profiler->getCalledRequests();
+            static::assertCount(2, $requests);
+            static::assertCount(4, $requests[0]['request']['body']);
+            static::assertArrayHasKey('script', $requests[1]['request']['body']['aggregations']['price']['stats']);
+        } finally {
+            $this->productRepository->delete([['id' => $ids->get('negative-price')]], $this->context);
+        }
+    }
+
     public function testCheapestPricePercentageFilterAndSorting(): void
     {
         $ids = self::$indexedIds;
@@ -3118,6 +3289,36 @@ class ElasticsearchProductTest extends TestCase
             $id = $actual[$index];
             static::assertSame($ids->get($key), $id, \sprintf('Case `%s` failed for %s', $message, $key));
         }
+    }
+
+    /**
+     * @return array<string, Context>
+     */
+    private function cheapestPriceScoreContexts(): array
+    {
+        $ids = self::$indexedIds;
+
+        $converted = new Context(new SystemSource(), [$ids->get('rule-b')], Uuid::randomHex(), currencyFactor: 1.137);
+        $converted->getRounding()->setInterval(0.05);
+
+        return [
+            'default currency' => Context::createDefaultContext(),
+            'rule prices' => new Context(new SystemSource(), [$ids->get('rule-b'), Uuid::randomHex(), $ids->get('rule-a')]),
+            'prices of the currency before converted prices' => new Context(new SystemSource(), [$ids->get('rule-a')], $ids->get('currency'), currencyFactor: 1.25),
+            'converted prices with cash rounding' => $converted,
+            'net prices' => new Context(new SystemSource(), [$ids->get('rule-a')], taxState: CartPrice::TAX_STATE_NET),
+        ];
+    }
+
+    private function startRecordingSearchRequests(): ClientProfiler
+    {
+        if (!$this->client instanceof ClientProfiler) {
+            static::markTestSkipped('The OpenSearch client only records requests when kernel.debug is enabled.');
+        }
+
+        $this->client->resetRequests();
+
+        return $this->client;
     }
 
     /**

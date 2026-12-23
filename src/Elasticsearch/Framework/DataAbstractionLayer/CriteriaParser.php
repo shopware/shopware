@@ -12,6 +12,7 @@ use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\BuilderInterface;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\Compound\DisMaxQuery;
+use OpenSearchDSL\Query\Compound\FunctionScoreQuery;
 use OpenSearchDSL\Query\FullText\MultiMatchQuery;
 use OpenSearchDSL\Query\Joining\NestedQuery;
 use OpenSearchDSL\Query\MatchAllQuery;
@@ -22,6 +23,7 @@ use OpenSearchDSL\Query\TermLevel\RangeQuery;
 use OpenSearchDSL\Query\TermLevel\TermQuery;
 use OpenSearchDSL\Query\TermLevel\TermsQuery;
 use OpenSearchDSL\Query\TermLevel\WildcardQuery;
+use OpenSearchDSL\Search;
 use OpenSearchDSL\Sort\FieldSort;
 use OpenSearchDSL\Sort\NestedSort;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
@@ -81,6 +83,8 @@ use Shopware\Elasticsearch\Sort\CountSort;
 class CriteriaParser
 {
     private const CHEAPEST_PRICE_QUERY_MAX_FIELDS = 16;
+
+    private const CHEAPEST_PRICE_SCORE_MAX_FIELDS = 100;
 
     /**
      * Cache of the (immutable) Groovy script file contents. getScript() is called for every
@@ -194,6 +198,106 @@ class CriteriaParser
             $filter instanceof RangeFilter => $this->parseRangeFilter($filter, $definition, $context),
             default => throw ElasticsearchException::unsupportedFilter($filter::class),
         };
+    }
+
+    /**
+     * @internal
+     */
+    public function buildCheapestPriceScoreQuery(BuilderInterface $query, Context $context): ?FunctionScoreQuery
+    {
+        $accessors = $this->getCheapestPriceAccessors($context);
+
+        if (\count($accessors) > self::CHEAPEST_PRICE_SCORE_MAX_FIELDS) {
+            return null;
+        }
+
+        $score = new FunctionScoreQuery($query, ['score_mode' => 'first', 'boost_mode' => 'replace']);
+
+        foreach ($accessors as $accessor) {
+            $score->addSimpleFunction([
+                'filter' => (new ExistsQuery($accessor['key']))->toArray(),
+                'field_value_factor' => ['field' => $accessor['key'], 'factor' => $accessor['factor'], 'missing' => 0],
+            ]);
+        }
+
+        return $score->addWeightFunction(0);
+    }
+
+    /**
+     * @internal
+     */
+    public function isCheapestPriceScript(mixed $script, Context $context): bool
+    {
+        return $script === $this->getCheapestPriceScript($context);
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<string, mixed> $response
+     */
+    public function isCheapestPriceScoreRejected(array $response): bool
+    {
+        foreach ($response['_shards']['failures'] ?? [] as $failure) {
+            if (($failure['reason']['type'] ?? null) === 'illegal_argument_exception') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @internal
+     */
+    public function buildCheapestPriceSearch(BuilderInterface $query, string $order, Context $context): ?Search
+    {
+        $score = $this->buildCheapestPriceScoreQuery($query, $context);
+
+        if ($score === null) {
+            return null;
+        }
+
+        $search = new Search();
+        $search->addQuery($score);
+        $search->addSort(new FieldSort('_score', $order));
+        $search->setSize(1);
+        $search->setSource(false);
+        $search->setTrackTotalHits(false);
+        $search->setDocValueFields(array_column($this->getCheapestPriceAccessors($context), 'key'));
+
+        return $search;
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<string, mixed> $hit
+     */
+    public function readCheapestPrice(array $hit, Context $context): float
+    {
+        $rounding = $context->getRounding();
+        $decimals = 10 ** $rounding->getDecimals();
+
+        foreach ($this->getCheapestPriceAccessors($context) as $accessor) {
+            $value = $hit['fields'][$accessor['key']][0] ?? null;
+
+            if ($value === null) {
+                continue;
+            }
+
+            $price = floor($value * $accessor['factor'] * $decimals + 0.5) / $decimals;
+
+            if (!$this->useCashRounding($context)) {
+                return $price;
+            }
+
+            $multiplier = 100 / ($rounding->getInterval() * 100);
+
+            return floor($price * $multiplier + 0.5) / $multiplier;
+        }
+
+        return 0.0;
     }
 
     protected function parseFilterAggregation(FilterAggregation $aggregation, EntityDefinition $definition, Context $context): AbstractAggregation

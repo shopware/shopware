@@ -75,7 +75,8 @@ trait ElasticsearchTestTestBehaviour
             $this->getDiContainer()->get(AbstractElasticsearchAggregationHydrator::class),
             $this->getDiContainer()->get('event_dispatcher'),
             '5s',
-            'dfs_query_then_fetch'
+            'dfs_query_then_fetch',
+            $this->getDiContainer()->get(CriteriaParser::class)
         );
     }
 

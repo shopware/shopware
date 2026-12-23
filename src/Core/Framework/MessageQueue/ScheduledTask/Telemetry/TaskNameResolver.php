@@ -47,6 +47,7 @@ class TaskNameResolver
         'product_download.media.cleanup' => true,
         'product_export_generate_task' => true,
         'product_keyword_dictionary.cleanup' => true,
+        'product_seo_url.cleanup' => true,
         'product_stream.mapping.update' => true,
         'sales_channel_context.cleanup' => true,
         'services.install' => true,

@@ -26,6 +26,10 @@ class Migration1796290428AddUpdatedAtIndexToSalesChannelApiContext extends Migra
             return;
         }
 
-        $this->executeDdlStatement($connection, 'CREATE INDEX `' . self::INDEX_NAME . '` ON `sales_channel_api_context` (`updated_at`)');
+        // online build or failure: storefront requests write this table during the update
+        $this->executeDdlStatement(
+            $connection,
+            'CREATE INDEX `' . self::INDEX_NAME . '` ON `sales_channel_api_context` (`updated_at`) ALGORITHM=INPLACE LOCK=NONE'
+        );
     }
 }

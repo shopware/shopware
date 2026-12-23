@@ -20,6 +20,8 @@ final class CheckoutTestMode
 
     /**
      * Payload key and token claim that tell apps the context has {@see self::STATE}.
+     *
+     * @internal
      */
     final public const APP_SIGNAL = 'testMode';
 }

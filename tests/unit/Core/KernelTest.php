@@ -8,6 +8,7 @@ use Composer\Autoload\ClassLoader;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
@@ -19,6 +20,7 @@ use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Config\Loader\LoaderResolverInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Routing\Loader\PhpFileLoader;
+use Symfony\Component\Yaml\Yaml;
 use Symfony\UX\TwigComponent\TwigComponentBundle;
 
 /**
@@ -101,6 +103,27 @@ class KernelTest extends TestCase
 
         $this->setEnvVars(['V6_8_0_0' => null, 'FEATURE_ALL' => '1']);
         static::assertNotSame($inactiveCacheDir, $kernel->getCacheDir());
+    }
+
+    /**
+     * The kernel extracts the names of the flags without parsing the file, because it needs them for each request
+     */
+    public function testEachMajorFeatureFlagOfTheConfigurationChangesCacheDir(): void
+    {
+        /** @var array{shopware: array{feature: array{flags: list<array{name: string}>}}} $config */
+        $config = Yaml::parseFile(__DIR__ . '/../../../src/Core/Framework/Resources/config/packages/feature.yaml');
+        $flags = array_filter(array_column($config['shopware']['feature']['flags'], 'name'), Feature::isMajorVersionFlag(...));
+        static::assertNotSame([], $flags);
+
+        foreach ($flags as $flag) {
+            $name = Feature::normalizeName($flag);
+
+            $this->setEnvVars([$name => '1']);
+            $active = $this->createKernel()->getCacheDir();
+
+            $this->setEnvVars([$name => '0']);
+            static::assertNotSame($active, $this->createKernel()->getCacheDir(), $flag);
+        }
     }
 
     public function testUnrelatedFeatureEnvironmentDoesNotChangeCacheDir(): void

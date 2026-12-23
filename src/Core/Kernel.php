@@ -30,7 +30,6 @@ use Symfony\Component\HttpKernel\Bundle\Bundle;
 use Symfony\Component\HttpKernel\Kernel as HttpKernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Symfony\Component\Routing\Route;
-use Symfony\Component\Yaml\Yaml;
 use Symfony\UX\TwigComponent\TwigComponentBundle;
 
 #[Package('framework')]
@@ -341,15 +340,15 @@ class Kernel extends HttpKernel
         /** @var list<string>|null $majorVersionFlagNames */
         static $majorVersionFlagNames = null;
         if ($majorVersionFlagNames === null) {
-            /** @var array{shopware: array{feature: array{flags: list<array{name: string}>}}} $config */
-            $config = Yaml::parseFile(__DIR__ . '/Framework/Resources/config/packages/feature.yaml');
-            $majorVersionFlagNames = [];
-            foreach ($config['shopware']['feature']['flags'] as $flag) {
-                if (!Feature::isMajorVersionFlag($flag['name'])) {
-                    continue;
-                }
+            // This runs for each request before any cache is available, so the names are extracted without parsing the whole YAML file
+            $config = (string) file_get_contents(__DIR__ . '/Framework/Resources/config/packages/feature.yaml');
+            preg_match_all('/^\s*(?:-\s+)?name:\s*[\'"]?([\w.-]+)/m', $config, $matches);
 
-                $majorVersionFlagNames[] = Feature::normalizeName($flag['name']);
+            $majorVersionFlagNames = [];
+            foreach ($matches[1] as $flagName) {
+                if (Feature::isMajorVersionFlag($flagName)) {
+                    $majorVersionFlagNames[] = Feature::normalizeName($flagName);
+                }
             }
         }
 

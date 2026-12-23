@@ -1835,13 +1835,10 @@ JavaScript that sets its own focus after opening a modal or offcanvas keeps work
 
 ### Test session bar
 
-The new routes `POST /test-session/start` (`frontend.test-session.start`) and `POST /test-session/end` (`frontend.test-session.end`) start and end a test session; both stay reachable in maintenance mode.
-A customer's logout ends the test session too, a guest's logout does not.
-A confirm page rendered before the test session started or ended, for example in another tab, places no order: the order fails with the cart hash mismatch, and the confirm page reloads in the current mode.
-The storefront session carries the test session; the plain cookie `sw-test-session` only tells JavaScript on cached pages to show the test session bar.
-The bar is rendered in the new block `base_test_session_bar` of `base.html.twig` and shown by the new plugin `TestSessionBar`; its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.
-While it shows, the plugin sets the custom property `--test-session-bar-height` on the root element, so themes can offset their own sticky elements with it.
-During a test session, the app client caches app tokens under `app-system.<name>.test-session`.
+The new routes `frontend.test-session.start` and `frontend.test-session.end` start and end a test session in the Storefront.
+The cookie `sw-test-session` tells JavaScript on cached pages that a test session is active, and the new plugin `TestSessionBar` is only registered while it is set.
+The bar is rendered in the new block `base_test_session_bar` of `base.html.twig`, its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.
+While it shows, the custom property `--test-session-bar-height` on the root element holds its height, so themes can offset their own sticky elements.
 Test orders send no Google Analytics `purchase` event and no enhanced conversions data: `window.trackOrders` is empty on pages that show a test order.
 
 ### The spatial gallery viewers show scene states

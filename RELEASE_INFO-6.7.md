@@ -1859,6 +1859,12 @@ In the block `component_hidden_line_item_information`, `gaPrice` is now the disc
 A theme that overrides the block should render `gaDiscount` as `data-discount` to report it.
 A theme that overrides the outer block `component_hidden_line_items_information` must also take over the lines that set `gaDiscounts`, `gaDiscount` and `gaPrice`, otherwise it still reports the price before discounts.
 
+### Storefront analytics report amounts without tax with `v6.8.0.0`
+
+With the `v6.8.0.0` feature flag active, all analytics events report `value`, `price` and `discount` without tax, also for customers with gross prices.
+The event parameters `shipping` and `tax` stay the same.
+Themes and extensions with their own product markup can prepare with the new Twig function `sw_analytics_amount`, see the [upgrade guide](./UPGRADE-6.8.md#storefront-analytics-report-amounts-without-tax).
+
 ## Hosting & Configuration
 
 ### `translation:download` can load a specific translation package

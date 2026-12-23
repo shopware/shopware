@@ -1,18 +1,24 @@
 {% block component_hidden_line_items_information %}
     {# only the analytics script reads these, so a sales channel without analytics renders nothing #}
     {% if storefrontAnalytics and storefrontAnalytics.isActive() %}
-        {# `data-value` is the position price: all line items including promotion discounts, without shipping #}
+        {% if feature('v6.8.0.0') %}
+            {# The sum of all line items including promotion discounts, without shipping and tax #}
+            {% set gaValue = cart ? (cart.price.netPrice - sw_analytics_amount(cart.shippingCosts.totalPrice, cart.shippingCosts, cart.price.taxStatus))|round(8) : null %}
+        {% else %}
+            {# @deprecated tag:v6.8.0 - Will be removed, the position price contains tax for customers with gross prices #}
+            {% set gaValue = cart.price.positionPrice %}
+        {% endif %}
         <div class="d-none hidden-line-items-information"
              data-currency="{{ context.currency.translated.shortName }}"
              data-shipping="{{ cart.shippingCosts.totalPrice }}"
-             data-value="{{ cart.price.positionPrice }}"
+             data-value="{{ gaValue }}"
              data-tax="{{ cart.price.calculatedTaxes.amount }}"
         >
             {% set gaDiscounts = sw_analytics_unit_discounts(lineItems ?? []) %}
             {% for lineItem in lineItems %}
                 {% if lineItem.good %}
-                    {% set gaDiscount = gaDiscounts[lineItem.id] ?? 0 %}
-                    {% set gaPrice = lineItem.price ? (lineItem.price.unitPrice - gaDiscount)|round(8) : null %}
+                    {% set gaDiscount = sw_analytics_amount(gaDiscounts[lineItem.id] ?? 0, lineItem.price, cart.price.taxStatus) %}
+                    {% set gaPrice = lineItem.price ? (sw_analytics_amount(lineItem.price.unitPrice, lineItem.price, cart.price.taxStatus) - gaDiscount)|round(8) : null %}
 
                     {% block component_hidden_line_item_information %}
                         {% set categories = lineItem.payload.categoryNames is defined ? lineItem.payload.categoryNames|slice(0, 5) : [] %}

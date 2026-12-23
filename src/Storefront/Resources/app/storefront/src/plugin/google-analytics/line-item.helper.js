@@ -84,8 +84,8 @@ export default class LineItemHelper
     }
 
     /**
-     * `value` is the position price of the cart or order: the sum of all line items including
-     * promotion discounts, without shipping.
+     * `value` is the sum of all line items of the cart or order including promotion discounts,
+     * without shipping.
      *
      * A page that renders no cart has no container, so the properties are empty rather than a
      * `TypeError` that takes the surrounding event down with it.

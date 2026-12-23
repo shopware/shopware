@@ -41,6 +41,14 @@ Activate the `v6.8.0.0` feature flag to check your data before updating.
 Text that was shortened on save since 6.7.6.0 can't be restored automatically and has to be entered again.
 Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it before you output it as raw HTML.
 
+### `media:delete-unused` keeps more media that is still in use
+
+The command `media:delete-unused` no longer deletes videos, preview images of YouTube and Vimeo videos and manually selected manufacturer logos of layouts.
+It also keeps media that is only selected in the layout overrides of a landing page or of the home page of a sales channel.
+Media deleted by earlier runs can't be restored by the update, so check your layouts for missing media if you use the command.
+CMS elements of extensions are covered when they store a media id in the field `media` or `previewMedia`, or in the `mediaId` of their `sliderItems`.
+For other fields, extensions have to subscribe to the `UnusedMediaSearchEvent` as before.
+
 ## Core
 
 ### MCP write results report the operation of every record

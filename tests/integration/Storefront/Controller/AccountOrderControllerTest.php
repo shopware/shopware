@@ -17,6 +17,8 @@ use Shopware\Core\Checkout\Order\OrderStates;
 use Shopware\Core\Checkout\Order\SalesChannel\OrderService;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductCollection;
+use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\State;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -447,6 +449,35 @@ class AccountOrderControllerTest extends TestCase
 
         static::assertSame('checked', $crawler->filter('#paymentMethod' . $paymentMethodId)->attr('checked'));
         static::assertSame($paymentMethodId, $crawler->filter('#confirmOrderForm input[name="paymentMethodId"]')->attr('value'));
+    }
+
+    public function testOrderCanBePaidWhenItsShippingMethodIsNoLongerAvailableInTheSalesChannel(): void
+    {
+        $context = Context::createDefaultContext();
+        $customer = $this->createCustomer($context);
+        $salesChannelId = $this->getStorefrontSalesChannelId($context);
+
+        $shippingMethodId = $this->createShippingMethodWithoutSalesChannel($context, 'Shipping method of the order');
+        $paymentMethodId = $this->createAfterOrderPaymentMethod($context, $salesChannelId, 'Payment method of the order');
+        $orderId = $this->createOrderWithTransaction($context, $customer, $salesChannelId, $paymentMethodId, $shippingMethodId);
+
+        $browser = $this->login($customer->getEmail());
+        $crawler = $browser->request('GET', '/account/order/edit/' . $orderId);
+
+        static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
+        static::assertSame('Shipping method of the order', $crawler->filter('.confirm-shipping .shipping-method-name')->text());
+
+        $browser->request(
+            'POST',
+            '/account/order/update/' . $orderId,
+            $this->tokenize('frontend.account.edit-order.update-order', ['paymentMethodId' => $paymentMethodId])
+        );
+
+        static::assertSame(
+            '/checkout/finish?orderId=' . $orderId . '&changedPayment=1',
+            $browser->getResponse()->headers->get('Location'),
+            (string) $browser->getResponse()->getContent()
+        );
     }
 
     /**
@@ -946,7 +977,8 @@ class AccountOrderControllerTest extends TestCase
         Context $context,
         CustomerEntity $customer,
         string $salesChannelId,
-        string $paymentMethodId
+        string $paymentMethodId,
+        ?string $shippingMethodId = null
     ): string {
         $orderId = Uuid::randomHex();
         $transactionId = Uuid::randomHex();
@@ -965,9 +997,34 @@ class AccountOrderControllerTest extends TestCase
             ],
         ];
 
+        if ($shippingMethodId !== null) {
+            $orderData[0]['deliveries'][0]['shippingMethodId'] = $shippingMethodId;
+            $orderData[0]['primaryOrderDeliveryId'] = $orderData[0]['deliveries'][0]['id'];
+            // the page only shows the shipping method of orders with physical products
+            $orderData[0]['lineItems'][0]['states'] = [State::IS_PHYSICAL];
+            $orderData[0]['lineItems'][0]['payload'] = ['productType' => ProductDefinition::TYPE_PHYSICAL];
+        }
+
         $this->orderRepository->create([$orderData[0]], $context);
 
         return $orderId;
+    }
+
+    private function createShippingMethodWithoutSalesChannel(Context $context, string $name): string
+    {
+        $shippingMethodId = Uuid::randomHex();
+
+        static::getContainer()->get('shipping_method.repository')->create([
+            [
+                'id' => $shippingMethodId,
+                'name' => $name,
+                'technicalName' => 'shipping_test_' . $shippingMethodId,
+                'active' => true,
+                'deliveryTimeId' => static::getContainer()->get('delivery_time.repository')->searchIds(new Criteria(), $context)->firstId(),
+            ],
+        ], $context);
+
+        return $shippingMethodId;
     }
 
     private function getStorefrontSalesChannelId(Context $context): string

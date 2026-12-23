@@ -26,6 +26,26 @@ To install it by hand, run `npm ci --prefix build/typescript-7`.
 `build/typescript-7/tsconfig.json` extends it and only changes the module settings and adds the content mapper.
 Path mappings belong in `tsconfig.json`, both versions read them from there.
 
+## Global components and directives
+
+Templates use most components without an import, because `Shopware.Component` registers them globally.
+`src/global-components.d.ts` tells the type check which components and directives exist:
+
+| Registered component | Type |
+|---|---|
+| Single-file component | Its real type, with props, events and slots |
+| Meteor component (`mt-*`) | Its real type from `@shopware-ag/meteor-component-library` |
+| Component with a Twig template, `Component.extend` | `TwigComponent`, which accepts every prop, event and slot |
+
+A `TwigComponent` only proves that the name exists.
+Extensions can change a Twig component at runtime, so a stricter type would be a guess.
+The Meteor wrappers `mt-card`, `mt-datepicker`, `mt-tabs` and `mt-text-editor` have Twig templates, so they are loose, too.
+
+The file is generated.
+Run `composer admin:generate-global-components` after you add, remove or migrate a component or directive.
+`scripts/generate-global-components/generate-global-components.spec.ts` fails while the file is stale.
+A new directive also needs the type of its value in `DirectiveValues` in `src/template-types.d.ts`, the same spec fails without it.
+
 ## The content mapper is an alpha version
 
 It is pinned to an exact version, because any new version can report other errors.

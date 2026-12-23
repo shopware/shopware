@@ -49,8 +49,11 @@ export default {
             lengthUnit: 'mm',
             weightUnit: 'kg',
             preferenceUnits: null,
+            /** @private */
             productsWithDocumentsCount: null,
+            /** @private */
             hasVariantDocumentCopies: false,
+            /** @private */
             applyDocumentsToVariantCopies: true,
         };
     },
@@ -1109,7 +1112,7 @@ export default {
                 await this.getParentProduct();
             }
 
-            this.loadProductsWithDocumentsCount();
+            this.checkExistingDocuments();
 
             const promises = [
                 this.loadCurrencies(),
@@ -1173,7 +1176,7 @@ export default {
          * their variants hold copies of the parent's documents. Copies are matched by name, so the lookup only
          * runs in the default language, the one the documents are bulk edited in.
          */
-        async loadProductsWithDocumentsCount() {
+        async checkExistingDocuments() {
             if (!this.selectedIds.length) {
                 return;
             }
@@ -1201,7 +1204,7 @@ export default {
          * the loaded documents belong to that language, so they are loaded again in the default language.
          */
         async reloadDocumentsInDefaultLanguage() {
-            this.loadProductsWithDocumentsCount();
+            this.checkExistingDocuments();
 
             if (!this.isChild || !this.product?.documents) {
                 return;
@@ -1703,7 +1706,7 @@ export default {
                 })
                 .finally(() => {
                     this.isLoading = false;
-                    this.loadProductsWithDocumentsCount();
+                    this.checkExistingDocuments();
                 });
         },
 

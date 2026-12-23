@@ -20,13 +20,13 @@ slots
   sw-bulk-edit-modal-cancel  {}  block=sw_bulk_edit_product_content_advanced_prices_modal_footer
 
 data
-  applyDocumentsToVariantCopies: any
+  applyDocumentsToVariantCopies: any  [private]
   bulkEditProduct: any
   bulkEditSelected: any
   currency: any
   customFieldSets: any
   displayAdvancePricesModal: any
-  hasVariantDocumentCopies: any
+  hasVariantDocumentCopies: any  [private]
   isComponentMounted: any
   isDisabledListPrice: any  [deprecated tag:v6.8.0]
   isDisabledRegulationPrice: any  [deprecated tag:v6.8.0]
@@ -37,7 +37,7 @@ data
   parentProductFrozen: any
   preferenceUnits: any
   processStatus: any
-  productsWithDocumentsCount: any
+  productsWithDocumentsCount: any  [private]
   rules: any
   taxRate: any
   weightUnit: any
@@ -88,6 +88,7 @@ computed
   taxes: any
 
 methods
+  checkExistingDocuments(): Promise<any>  [private]
   closeModal(): any
   convertHeight(unit: any): any
   convertLength(unit: any): any
@@ -104,7 +105,6 @@ methods
   loadCustomFieldSets(): Promise<any>
   loadDefaultCurrency(): Promise<any>
   loadPreferenceUnits(): Promise<any>
-  loadProductsWithDocumentsCount(): Promise<any>  [private]
   loadRules(): Promise<any>
   loadTaxes(): Promise<any>
   onChangeLanguage(languageId: any): any

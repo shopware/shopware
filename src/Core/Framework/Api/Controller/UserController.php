@@ -6,7 +6,6 @@ use Doctrine\DBAL\Connection;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleCollection;
 use Shopware\Core\Framework\Api\Acl\Role\AclRoleDefinition;
-use Shopware\Core\Framework\Api\Acl\UserRoleAssignmentService;
 use Shopware\Core\Framework\Api\ApiException;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Controller\Exception\PermissionDeniedException;
@@ -50,7 +49,6 @@ class UserController extends AbstractController
         private readonly UserDefinition $userDefinition,
         private readonly SsoService $ssoService,
         private readonly Connection $connection,
-        private readonly UserRoleAssignmentService $userRoleAssignmentService,
     ) {
     }
 
@@ -258,23 +256,8 @@ class UserController extends AbstractController
             throw new PermissionDeniedException();
         }
 
-        if (($data['aclRoles'] ?? []) !== [] && !$this->userRoleAssignmentService->canAssignRolesTo($source, $entityId, $context)) {
-            throw new PermissionDeniedException();
-        }
-
-        [$data, $assignedRoleIds] = $this->userRoleAssignmentService->extractAssignableRoleIds($source, $data);
-
-        $this->connection->transactional(function () use ($data, $context, $changesAdmin, $admin, $entityId, $assignedRoleIds): void {
+        $this->connection->transactional(function () use ($data, $context, $changesAdmin, $admin, $entityId): void {
             $this->userRepository->upsert([$data], $context);
-
-            if ($assignedRoleIds !== []) {
-                $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($entityId, $assignedRoleIds): void {
-                    $this->userRoleRepository->upsert(array_map(
-                        static fn (string $roleId): array => ['userId' => $entityId, 'aclRoleId' => $roleId],
-                        $assignedRoleIds
-                    ), $context);
-                });
-            }
 
             if ($changesAdmin) {
                 $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($entityId, $admin): void {
@@ -346,17 +329,13 @@ class UserController extends AbstractController
         name: 'api.user_role.delete',
         defaults: [
             'auth_required' => true,
+            PlatformRequest::ATTRIBUTE_ACL => ['acl_user_role:delete'],
         ],
         methods: [Request::METHOD_DELETE]
     )]
     public function deleteUserRole(string $userId, string $roleId, Request $request, Context $context, ResponseFactoryInterface $factory): Response
     {
         $this->validateScope($request);
-
-        $source = $context->getSource();
-        if (!$source instanceof AdminApiSource || !$this->userRoleAssignmentService->canRemoveRolesFrom($source, $userId, $context)) {
-            throw new PermissionDeniedException();
-        }
 
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($roleId, $userId): void {
             $this->userRoleRepository->delete([['userId' => $userId, 'aclRoleId' => $roleId]], $context);

@@ -91,11 +91,10 @@ class ProductExportEventListener implements EventSubscriberInterface
         $changeSet = $writeResult->getChangeSet();
 
         return $writeResult->getOperation() === EntityWriteResult::OPERATION_UPDATE
-            && $changeSet !== null
-            && !$changeSet->hasChanged('file_name')
-            && !$changeSet->hasChanged('access_key')
-            && !$changeSet->hasChanged('encoding')
-            && !$changeSet->hasChanged('file_format')
+            && $changeSet?->getBefore('file_name') === $productExport->getFileName()
+            && $changeSet->getBefore('access_key') === $productExport->getAccessKey()
+            && $changeSet->getBefore('encoding') === $productExport->getEncoding()
+            && $changeSet->getBefore('file_format') === $productExport->getFileFormat()
             && $productExport->isGenerateByCronjob()
             && $productExport->getInterval() !== 0;
     }

@@ -122,6 +122,21 @@ class ProductExportEventListenerTest extends TestCase
         yield 'new file format' => [['fileFormat' => ProductExportEntity::FILE_FORMAT_XML]];
     }
 
+    public function testSchedulerExportDeletesItsFileWhenOneOfSeveralUpdatesInAWriteChangesTheAccessKey(): void
+    {
+        $exportId = $this->createTestEntity('EventListenerRepeated.csv', true);
+
+        $filePath = $this->getFilePath('EventListenerRepeated.csv');
+        $this->fileSystem->write($filePath, 'feed for the previous access key');
+
+        $this->productExportRepository->update([
+            ['id' => $exportId, 'accessKey' => 'new-access-key'],
+            ['id' => $exportId, 'interval' => 999],
+        ], $this->context);
+
+        static::assertFalse($this->fileSystem->fileExists($filePath));
+    }
+
     public function testSchedulerExportKeepsItsFileWhenItsUrlAndFormatAreSavedUnchanged(): void
     {
         $exportId = $this->createTestEntity('EventListenerUnchanged.csv', true);

@@ -47,6 +47,9 @@ class ProductExportEventListenerTest extends TestCase
         $entity->setId($id);
         $entity->setUniqueIdentifier($id);
         $entity->setFileName('UnitTest.csv');
+        $entity->setAccessKey('access-key');
+        $entity->setEncoding(ProductExportEntity::ENCODING_UTF8);
+        $entity->setFileFormat(ProductExportEntity::FILE_FORMAT_CSV);
         $entity->setGenerateByCronjob($generateByCronjob);
         $entity->setInterval($interval);
 
@@ -194,22 +197,22 @@ class ProductExportEventListenerTest extends TestCase
     public static function editedExportProvider(): \Generator
     {
         $update = EntityWriteResult::OPERATION_UPDATE;
-        $stored = [
+        $current = [
             'file_name' => 'UnitTest.csv',
             'access_key' => 'access-key',
             'encoding' => ProductExportEntity::ENCODING_UTF8,
             'file_format' => ProductExportEntity::FILE_FORMAT_CSV,
-            'interval' => '300',
         ];
 
-        yield 'edited export without scheduler' => [false, 600, $update, new ChangeSet($stored, ['interval' => 600], false), true];
-        yield 'edited scheduler export with the interval Live' => [true, 0, $update, new ChangeSet($stored, ['interval' => 0], false), true];
-        yield 'edited scheduler export' => [true, 600, $update, new ChangeSet($stored, ['interval' => 600], false), false];
-        yield 'scheduler export saved with unchanged values' => [true, 300, $update, new ChangeSet($stored, $stored, false), false];
-        yield 'renamed scheduler export' => [true, 300, $update, new ChangeSet($stored, ['file_name' => 'Renamed.csv'], false), true];
-        yield 'scheduler export with a new access key' => [true, 300, $update, new ChangeSet($stored, ['access_key' => 'new-access-key'], false), true];
-        yield 'scheduler export with a new encoding' => [true, 300, $update, new ChangeSet($stored, ['encoding' => ProductExportEntity::ENCODING_ISO88591], false), true];
-        yield 'scheduler export with a new file format' => [true, 300, $update, new ChangeSet($stored, ['file_format' => ProductExportEntity::FILE_FORMAT_XML], false), true];
+        yield 'edited export without scheduler' => [false, 300, $update, new ChangeSet($current, [], false), true];
+        yield 'edited scheduler export with the interval Live' => [true, 0, $update, new ChangeSet($current, [], false), true];
+        yield 'edited scheduler export' => [true, 300, $update, new ChangeSet($current, [], false), false];
+        yield 'scheduler export saved with unchanged values' => [true, 300, $update, new ChangeSet($current, $current, false), false];
+        yield 'renamed scheduler export' => [true, 300, $update, new ChangeSet(['file_name' => 'Previous.csv'] + $current, $current, false), true];
+        yield 'scheduler export with a new access key' => [true, 300, $update, new ChangeSet(['access_key' => 'previous-access-key'] + $current, $current, false), true];
+        yield 'scheduler export with a new encoding' => [true, 300, $update, new ChangeSet(['encoding' => ProductExportEntity::ENCODING_ISO88591] + $current, $current, false), true];
+        yield 'scheduler export with a new file format' => [true, 300, $update, new ChangeSet(['file_format' => ProductExportEntity::FILE_FORMAT_XML] + $current, $current, false), true];
+        yield 'scheduler export with a new access key from another update in the same write' => [true, 300, $update, new ChangeSet(['access_key' => 'previous-access-key'] + $current, [], false), true];
         yield 'scheduler export updated without a change set' => [true, 300, $update, null, true];
         yield 'new scheduler export' => [true, 300, EntityWriteResult::OPERATION_INSERT, null, true];
     }

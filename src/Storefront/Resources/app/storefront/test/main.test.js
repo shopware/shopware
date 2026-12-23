@@ -28,4 +28,16 @@ describe('Storefront main entry point', () => {
 
         expect(window.formValidation).toBeDefined();
     });
+
+    it('registers the test session bar only while the marker cookie of a test session is set', async () => {
+        expect(window.PluginManager.getPluginList()).not.toHaveProperty('TestSessionBar');
+
+        document.cookie = 'sw-test-session=1; path=/';
+        jest.resetModules();
+        await import('src/main');
+
+        expect(window.PluginManager.getPluginList()).toHaveProperty('TestSessionBar');
+
+        document.cookie = 'sw-test-session=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    });
 });

@@ -6,6 +6,7 @@ import TestSessionBarPlugin from 'src/plugin/test-session/test-session-bar.plugi
 describe('TestSessionBarPlugin', () => {
     let bar;
     let resize;
+    let disconnect;
 
     beforeEach(() => {
         document.body.innerHTML = `
@@ -21,35 +22,26 @@ describe('TestSessionBarPlugin', () => {
 
         // jsdom has no ResizeObserver, so the tests call its callback
         resize = null;
+        disconnect = jest.fn();
         global.ResizeObserver = jest.fn((callback) => {
             resize = callback;
 
-            return { observe: jest.fn(), disconnect: jest.fn() };
+            return { observe: jest.fn(), disconnect };
         });
     });
 
     afterEach(() => {
-        document.cookie = 'sw-test-session=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
         document.documentElement.style.removeProperty('--test-session-bar-height');
         delete global.ResizeObserver;
     });
 
-    it('shows the bar while the marker cookie of a test session is set', () => {
-        document.cookie = 'sw-test-session=1; path=/';
-
+    it('shows the bar', () => {
         new TestSessionBarPlugin(bar);
 
         expect(bar.hidden).toBe(false);
     });
 
-    it('keeps the bar hidden without the marker cookie', () => {
-        new TestSessionBarPlugin(bar);
-
-        expect(bar.hidden).toBe(true);
-    });
-
     it('shares the height of the shown bar, so the sticky cart summary sticks below it', () => {
-        document.cookie = 'sw-test-session=1; path=/';
         Object.defineProperty(bar, 'offsetHeight', { configurable: true, value: 66 });
 
         new TestSessionBarPlugin(bar);
@@ -64,10 +56,9 @@ describe('TestSessionBarPlugin', () => {
         expect(document.documentElement.style.getPropertyValue('--test-session-bar-height')).toBe('122px');
     });
 
-    it('shares no height while the bar stays hidden, so the cart summary keeps sticking to the top', () => {
-        new TestSessionBarPlugin(bar);
+    it('stops watching the height when an override replaces it', () => {
+        new TestSessionBarPlugin(bar).destroy();
 
-        expect(global.ResizeObserver).not.toHaveBeenCalled();
-        expect(document.documentElement.style.getPropertyValue('--test-session-bar-height')).toBe('');
+        expect(disconnect).toHaveBeenCalledTimes(1);
     });
 });

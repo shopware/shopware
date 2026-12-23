@@ -146,6 +146,21 @@ class TestSessionLogoutSubscriberTest extends TestCase
         static::assertSame([], $session->getFlashBag()->peekAll());
     }
 
+    /**
+     * An admin switches customers: the imitation logs the current customer out before it logs the next one in.
+     */
+    public function testACustomerImitationKeepsTheTestSession(): void
+    {
+        $session = $this->session(mark: TestDefaults::SALES_CHANNEL);
+        $request = $this->request($session);
+        $request->attributes->set('_route', 'frontend.account.login.imitate-customer');
+
+        $this->subscriber($request)->onCustomerLogout($this->logoutOf(guest: false));
+
+        static::assertSame(TestDefaults::SALES_CHANNEL, $session->get(CheckoutTestMode::SESSION_KEY));
+        static::assertSame([], $session->getFlashBag()->peekAll());
+    }
+
     private function subscriber(Request ...$requests): TestSessionLogoutSubscriber
     {
         return new TestSessionLogoutSubscriber(

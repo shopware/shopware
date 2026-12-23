@@ -8,7 +8,6 @@ use Shopware\Core\PlatformRequest;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Cookie;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -30,12 +29,10 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            KernelEvents::RESPONSE => [
-                // before the session is saved (-1000), since reading it later would start it again
-                ['readSessionMark', -900],
-                // after the cache headers are set (-1500)
-                ['syncMarkerCookie', -1600],
-            ],
+            // before the session is saved, since reading it later would start it again
+            StorefrontRouteScope::ID . '.scope.response' => 'readSessionMark',
+            // after the cache headers are set (-1500)
+            KernelEvents::RESPONSE => ['syncMarkerCookie', -1600],
         ];
     }
 
@@ -43,7 +40,7 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
     {
         $request = $event->getRequest();
 
-        if (!$event->isMainRequest() || !$this->isStorefrontRequest($request) || !$request->hasSession(true)) {
+        if (!$event->isMainRequest() || !$request->hasSession(true)) {
             return;
         }
 
@@ -98,11 +95,6 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
                 sameSite: Cookie::SAMESITE_LAX,
             );
         }
-    }
-
-    private function isStorefrontRequest(Request $request): bool
-    {
-        return \in_array(StorefrontRouteScope::ID, (array) $request->attributes->get(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, []), true);
     }
 
     /**

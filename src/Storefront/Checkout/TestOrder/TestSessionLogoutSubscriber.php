@@ -48,6 +48,11 @@ class TestSessionLogoutSubscriber implements EventSubscriberInterface
             return;
         }
 
+        // the customer imitation logs the current customer out first, but its admin goes on testing
+        if ($request->attributes->get('_route') === 'frontend.account.login.imitate-customer') {
+            return;
+        }
+
         $session = $request->getSession();
         $markedSalesChannelId = $session->remove(CheckoutTestMode::SESSION_KEY);
 

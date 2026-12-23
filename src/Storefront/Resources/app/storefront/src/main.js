@@ -114,7 +114,11 @@ PluginManager.register('QuantitySelector', () => import('src/plugin/quantity-sel
 PluginManager.register('AjaxModal', () => import('src/plugin/ajax-modal/ajax-modal.plugin'), '[data-ajax-modal][data-url]');
 PluginManager.register('CmsGdprVideoElement', () => import('src/plugin/cms-gdpr-video-element/cms-gdpr-video-element.plugin'), '[data-cms-gdpr-video-element]');
 PluginManager.register('AlertAria', AlertAriaPlugin, '[data-alert-aria]'); // Plugin not async to prevent unreliable load time for the screenreader.
-PluginManager.register('TestSessionBar', () => import('src/plugin/test-session/test-session-bar.plugin'), '[data-test-session-bar]');
+
+// The bar is on every page, but only shown in a test session. Same cookie as `CheckoutTestMode::MARKER_COOKIE` in the core.
+if (CookieStorage.getItem('sw-test-session')) {
+    PluginManager.register('TestSessionBar', () => import('src/plugin/test-session/test-session-bar.plugin'), '[data-test-session-bar]');
+}
 
 /**
  * @experimental stableVersion:v6.8.0 feature:SPATIAL_BASES

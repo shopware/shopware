@@ -10,7 +10,9 @@ use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressCol
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerAddress\CustomerAddressEntity;
 use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTranslationCollection;
 use Shopware\Core\Content\Category\Aggregate\CategoryTranslation\CategoryTranslationEntity;
 use Shopware\Core\Content\Category\CategoryCollection;
@@ -20,6 +22,7 @@ use Shopware\Core\Content\Product\Aggregate\ProductManufacturer\ProductManufactu
 use Shopware\Core\Content\Product\Aggregate\ProductMedia\ProductMediaEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductPrice\ProductPriceCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductReview\ProductReviewEntity;
+use Shopware\Core\Content\Product\Aggregate\ProductTag\ProductTagDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationEntity;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -62,6 +65,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
+use Shopware\Core\System\Tag\TagDefinition;
 use Shopware\Core\System\Tax\TaxEntity;
 use Shopware\Core\Test\Integration\Builder\Customer\CustomerBuilder;
 use Shopware\Core\Test\Integration\Builder\Order\OrderBuilder;
@@ -3611,8 +3615,10 @@ class EntityReaderTest extends TestCase
         $ids = new IdsCollection();
         $liveContext = Context::createDefaultContext();
 
-        $this->productRepository->create([(new ProductBuilder($ids, 'p1'))->price(100)->build()], $liveContext);
-        $this->categoryRepository->create([['id' => $ids->get('category'), 'name' => 'category']], $liveContext);
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'p1'))->price(100)->build(),
+            (new ProductBuilder($ids, 'live-linked'))->price(100)->category('category')->build(),
+        ], $liveContext);
 
         $draftContext = $liveContext->createWithVersionId(
             $this->categoryRepository->createVersion($ids->get('category'), $liveContext, 'draft')
@@ -3621,9 +3627,17 @@ class EntityReaderTest extends TestCase
             'id' => $ids->get('category'),
             'products' => [['id' => $ids->get('p1')]],
         ]], $draftContext);
+        static::getContainer()->get('product_category.repository')->delete([[
+            'productId' => $ids->get('live-linked'),
+            'productVersionId' => Defaults::LIVE_VERSION,
+            'categoryId' => $ids->get('category'),
+            'categoryVersionId' => $draftContext->getVersionId(),
+        ]], $draftContext);
 
         static::assertSame([], $this->readAssociatedIds('product', $ids->get('p1'), 'categories', $liveContext, $sorting));
         static::assertSame([$ids->get('category')], $this->readAssociatedIds('product', $ids->get('p1'), 'categories', $draftContext, $sorting));
+        static::assertSame([$ids->get('category')], $this->readAssociatedIds('product', $ids->get('live-linked'), 'categories', $liveContext, $sorting));
+        static::assertSame([], $this->readAssociatedIds('product', $ids->get('live-linked'), 'categories', $draftContext, $sorting), 'The draft of the category removed the link');
     }
 
     /**
@@ -3632,7 +3646,7 @@ class EntityReaderTest extends TestCase
     #[DataProvider('manyToManyReadModes')]
     public function testSelfReferencingManyToManyWithSharedVersionColumnLoadsDraftLinks(array $sorting): void
     {
-        $this->registerDefinitionWithExtensions(ProductDefinition::class, SelfReferencingProductExtension::class);
+        $this->registerDefinitionWithExtensions(ProductDefinition::class, SelfReferencingProductExtension::class, InverseSelfReferencingProductExtension::class);
 
         $ids = new IdsCollection();
         $liveContext = Context::createDefaultContext();
@@ -3653,6 +3667,15 @@ class EntityReaderTest extends TestCase
             $this->readAssociatedIds('product', $ids->get('bundle'), 'bundleItems', $draftContext, $sorting),
             'The only version column of the mapping belongs to the bundle, the item stays live'
         );
+
+        $itemDraftContext = $liveContext->createWithVersionId(
+            $this->productRepository->createVersion($ids->get('item'), $liveContext, 'item-draft')
+        );
+        static::assertSame(
+            [$ids->get('item')],
+            $this->readAssociatedIds('product', $ids->get('bundle'), 'bundleItems', $itemDraftContext, $sorting),
+            'The bundle is not part of the draft of its item and keeps its live links'
+        );
     }
 
     /**
@@ -3661,7 +3684,7 @@ class EntityReaderTest extends TestCase
     #[DataProvider('manyToManyReadModes')]
     public function testSelfReferencingManyToManyUsesVersionColumnOfEachForeignKey(array $sorting): void
     {
-        $this->registerDefinitionWithExtensions(ProductDefinition::class, SelfReferencingProductExtension::class, InverseAccessoryProductExtension::class);
+        $this->registerDefinitionWithExtensions(ProductDefinition::class, SelfReferencingProductExtension::class, InverseSelfReferencingProductExtension::class);
 
         $ids = new IdsCollection();
         $liveContext = Context::createDefaultContext();
@@ -3710,6 +3733,172 @@ class EntityReaderTest extends TestCase
 
         static::assertSame([$ids->get('accessory')], $this->readAssociatedIds('product', $ids->get('main'), 'accessories', $liveContext, $sorting));
         static::assertSame([$ids->get('accessory')], $this->readAssociatedIds('product', $ids->get('main'), 'accessories', $draftContext, $sorting));
+    }
+
+    /**
+     * @param list<FieldSorting> $sorting
+     */
+    #[DataProvider('manyToManyReadModes')]
+    public function testManyToManyOfNestedEntityUsesVersionItWasJoinedWith(array $sorting): void
+    {
+        $ids = new IdsCollection();
+        $liveContext = Context::createDefaultContext();
+
+        $orderRepository = static::getContainer()->get('order.repository');
+        $documentRepository = static::getContainer()->get('document.repository');
+
+        $orderRepository->create([[
+            ...(new OrderBuilder($ids, 'order'))->build(),
+            'tags' => [['id' => $ids->get('invoiced-tag'), 'name' => 'invoiced-tag']],
+        ]], $liveContext);
+        $orderVersionId = $orderRepository->createVersion($ids->get('order'), $liveContext, 'document');
+
+        static::getContainer()->get('order_tag.repository')->delete([[
+            'orderId' => $ids->get('order'),
+            'orderVersionId' => Defaults::LIVE_VERSION,
+            'tagId' => $ids->get('invoiced-tag'),
+        ]], $liveContext);
+        $orderRepository->update([[
+            'id' => $ids->get('order'),
+            'tags' => [['id' => $ids->get('later-tag'), 'name' => 'later-tag']],
+        ]], $liveContext);
+
+        $documentRepository->create([[
+            'id' => $ids->get('document'),
+            'documentTypeId' => static::getContainer()->get('document_type.repository')->searchIds(new Criteria(), $liveContext)->firstId(),
+            'fileType' => 'pdf',
+            'orderId' => $ids->get('order'),
+            'orderVersionId' => $orderVersionId,
+            'config' => [],
+            'deepLinkCode' => $ids->get('deep-link'),
+        ]], $liveContext);
+
+        foreach (['live' => $liveContext, 'unrelated draft' => $liveContext->createWithVersionId(Uuid::randomHex())] as $label => $context) {
+            $criteria = new Criteria([$ids->get('document')]);
+            $criteria->getAssociation('order.tags')->addSorting(...$sorting);
+
+            $document = $documentRepository->search($criteria, $context)->getEntities()->first();
+            static::assertInstanceOf(DocumentEntity::class, $document);
+
+            $order = $document->getOrder();
+            static::assertInstanceOf(OrderEntity::class, $order);
+            static::assertSame($orderVersionId, $order->getVersionId(), 'A document always joins the order in the version it was created for');
+            static::assertSame([$ids->get('invoiced-tag')], array_values($order->getTags()?->getIds() ?? []), $label);
+        }
+    }
+
+    /**
+     * @param list<FieldSorting> $sorting
+     */
+    #[DataProvider('manyToManyReadModes')]
+    public function testManyToManyKeepsLiveLinksWhenInverseAssociationIsNotCloned(array $sorting): void
+    {
+        $ids = new IdsCollection();
+        $liveContext = Context::createDefaultContext();
+
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'p1'))->price(100)->category('category')->build(),
+        ], $liveContext);
+
+        $draftContext = $liveContext->createWithVersionId(
+            $this->categoryRepository->createVersion($ids->get('category'), $liveContext, 'draft')
+        );
+
+        static::assertSame([$ids->get('category')], $this->readAssociatedIds('product', $ids->get('p1'), 'categoriesRo', $liveContext, $sorting));
+        static::assertSame(
+            [$ids->get('category')],
+            $this->readAssociatedIds('product', $ids->get('p1'), 'categoriesRo', $draftContext, $sorting),
+            'category.nestedProducts is write protected, so the draft of the category has no links of its own'
+        );
+    }
+
+    /**
+     * @param list<FieldSorting> $sorting
+     */
+    #[DataProvider('manyToManyReadModes')]
+    public function testManyToManyUsesLinksThatAnIndexerWroteForDraftReference(array $sorting): void
+    {
+        $ids = new IdsCollection();
+        $liveContext = Context::createDefaultContext();
+
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'p1'))->price(100)->category('old-category')->build(),
+        ], $liveContext);
+        $this->categoryRepository->create([['id' => $ids->get('new-category'), 'name' => 'new-category']], $liveContext);
+
+        $draftContext = $liveContext->createWithVersionId(
+            $this->productRepository->createVersion($ids->get('p1'), $liveContext, 'draft')
+        );
+        static::getContainer()->get('product_category.repository')->delete([[
+            'productId' => $ids->get('p1'),
+            'productVersionId' => $draftContext->getVersionId(),
+            'categoryId' => $ids->get('old-category'),
+            'categoryVersionId' => Defaults::LIVE_VERSION,
+        ]], $draftContext);
+        $this->productRepository->update([['id' => $ids->get('p1'), 'categories' => [['id' => $ids->get('new-category')]]]], $draftContext);
+
+        static::assertSame([$ids->get('p1')], $this->readAssociatedIds('category', $ids->get('old-category'), 'nestedProducts', $liveContext, $sorting));
+        static::assertSame([], $this->readAssociatedIds('category', $ids->get('new-category'), 'nestedProducts', $liveContext, $sorting));
+        static::assertSame([], $this->readAssociatedIds('category', $ids->get('old-category'), 'nestedProducts', $draftContext, $sorting), 'The product left the category in the draft');
+        static::assertSame([$ids->get('p1')], $this->readAssociatedIds('category', $ids->get('new-category'), 'nestedProducts', $draftContext, $sorting));
+    }
+
+    /**
+     * @param list<FieldSorting> $sorting
+     */
+    #[DataProvider('manyToManyReadModes')]
+    public function testManyToManyUsesLoadedVersionOfEachEntityOfSameRead(array $sorting): void
+    {
+        $ids = new IdsCollection();
+        $liveContext = Context::createDefaultContext();
+
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'drafted'))->price(100)->tag('old-tag')->build(),
+            (new ProductBuilder($ids, 'live'))->price(100)->tag('live-tag')->build(),
+        ], $liveContext);
+
+        $draftContext = $liveContext->createWithVersionId(
+            $this->productRepository->createVersion($ids->get('drafted'), $liveContext, 'draft')
+        );
+        $this->replaceProductTag($ids, 'drafted', 'old-tag', 'draft-tag', $draftContext);
+
+        $criteria = new Criteria([$ids->get('drafted'), $ids->get('live')]);
+        $criteria->getAssociation('tags')->addSorting(...$sorting);
+        $products = $this->productRepository->search($criteria, $draftContext)->getEntities();
+
+        static::assertSame([$ids->get('draft-tag')], array_values($products->get($ids->get('drafted'))?->getTags()?->getIds() ?? []));
+        static::assertSame([$ids->get('live-tag')], array_values($products->get($ids->get('live'))?->getTags()?->getIds() ?? []));
+    }
+
+    /**
+     * @param list<FieldSorting> $sorting
+     */
+    #[DataProvider('manyToManyReadModes')]
+    public function testManyToManyWithoutCascadeDeleteLoadsDraftLinksOnlyInTheirDraft(array $sorting): void
+    {
+        $this->registerDefinitionWithExtensions(ProductDefinition::class, NonCascadingTagsProductExtension::class);
+
+        $ids = new IdsCollection();
+        $liveContext = Context::createDefaultContext();
+
+        $this->productRepository->create([(new ProductBuilder($ids, 'p1'))->price(100)->build()], $liveContext);
+        static::getContainer()->get('tag.repository')->create([
+            ['id' => $ids->get('live-tag'), 'name' => 'live-tag'],
+            ['id' => $ids->get('draft-tag'), 'name' => 'draft-tag'],
+        ], $liveContext);
+
+        $draftContext = $liveContext->createWithVersionId(
+            $this->productRepository->createVersion($ids->get('p1'), $liveContext, 'draft')
+        );
+        $this->createMapping('product_tag', ['productId' => $ids->get('p1'), 'tagId' => $ids->get('live-tag')], $liveContext);
+        $this->createMapping('product_tag', ['productId' => $ids->get('p1'), 'productVersionId' => $draftContext->getVersionId(), 'tagId' => $ids->get('draft-tag')], $draftContext);
+
+        static::assertSame([$ids->get('live-tag')], $this->readAssociatedIds('product', $ids->get('p1'), 'nonCascadingTags', $liveContext, $sorting));
+        static::assertEqualsCanonicalizing(
+            [$ids->get('live-tag'), $ids->get('draft-tag')],
+            $this->readAssociatedIds('product', $ids->get('p1'), 'nonCascadingTags', $draftContext, $sorting),
+            'The links are not cloned, so the draft uses the live links and its own'
+        );
     }
 
     /**
@@ -3874,10 +4063,32 @@ class SelfReferencingProductExtension extends EntityExtension
 /**
  * @internal
  */
-class InverseAccessoryProductExtension extends EntityExtension
+class NonCascadingTagsProductExtension extends EntityExtension
 {
     public function extendFields(FieldCollection $collection): void
     {
+        $collection->add(
+            new ManyToManyAssociationField('nonCascadingTags', TagDefinition::class, ProductTagDefinition::class, 'product_id', 'tag_id')
+        );
+    }
+
+    public function getEntityName(): string
+    {
+        return ProductDefinition::ENTITY_NAME;
+    }
+}
+
+/**
+ * @internal
+ */
+class InverseSelfReferencingProductExtension extends EntityExtension
+{
+    public function extendFields(FieldCollection $collection): void
+    {
+        $collection->add(
+            (new ManyToManyAssociationField('bundledIn', ProductDefinition::class, ConsistsOfManyToManyDefinition::class, 'product_id_to', 'product_id'))
+                ->addFlags(new CascadeDelete())
+        );
         $collection->add(
             (new ManyToManyAssociationField('accessoryOf', ProductDefinition::class, ProductAccessoryDefinition::class, 'product_to_id', 'product_id'))
                 ->addFlags(new CascadeDelete())

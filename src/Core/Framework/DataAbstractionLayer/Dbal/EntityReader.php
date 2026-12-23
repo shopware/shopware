@@ -563,8 +563,8 @@ class EntityReader implements EntityReaderInterface
 
         $versionCondition = '';
         if ($localVersionColumn !== null) {
-            $versionCondition .= ' AND ' . $alias . '.' . $localVersionColumn . ' = '
-                . $this->buildSourceVersion($definition, EntityDefinitionQueryHelper::escape($root), $source, $query, $context);
+            $sourceVersion = $this->buildSourceVersion($definition, EntityDefinitionQueryHelper::escape($root), $source, $query, $context);
+            $versionCondition .= ' AND ' . $this->buildLocalVersionCondition($field, $alias . '.' . $localVersionColumn, $sourceVersion, $query, $context);
         }
         if ($referenceVersionColumn !== null) {
             $versionCondition .= ' AND ' . $this->buildReferenceVersionCondition($field, $alias, $localVersionColumn, $referenceVersionColumn, $query, $context);
@@ -595,7 +595,6 @@ class EntityReader implements EntityReaderInterface
     /**
      * Returns the escaped version columns of the mapping table for the local and for the reference side.
      *
-     * The local column is only relevant for cascading associations, the links of others are not cloned into new versions.
      * If both sides share one column, it belongs to the local side and says nothing about the version of the reference.
      *
      * @return array{?string, ?string}
@@ -611,7 +610,7 @@ class EntityReader implements EntityReaderInterface
             $reference = null;
         }
 
-        return [$association->is(CascadeDelete::class) ? $local : null, $reference];
+        return [$local, $reference];
     }
 
     private function getMappingVersionColumn(EntityDefinition $mapping, EntityDefinition $definition, string $foreignKey): ?string
@@ -658,6 +657,23 @@ class EntityReader implements EntityReaderInterface
         );
     }
 
+    private function buildLocalVersionCondition(
+        ManyToManyAssociationField $association,
+        string $mappingVersion,
+        string $sourceVersion,
+        QueryBuilder $query,
+        Context $context
+    ): string {
+        if ($association->is(CascadeDelete::class)) {
+            return $mappingVersion . ' = ' . $sourceVersion;
+        }
+
+        // cloning the local entity does not clone the links, so its draft still uses the live ones
+        $this->bindVersions($query, $context);
+
+        return $mappingVersion . ' IN (' . $sourceVersion . ', :liveVersion)';
+    }
+
     private function buildReferenceVersionCondition(
         ManyToManyAssociationField $association,
         string $mappingAlias,
@@ -668,8 +684,8 @@ class EntityReader implements EntityReaderInterface
     ): string {
         $mappingVersion = $mappingAlias . '.' . $referenceVersionColumn;
 
-        if ($context->getVersionId() !== Defaults::LIVE_VERSION && !$this->hasCascadingInverseAssociation($association)) {
-            // cloning the reference does not clone the links, so its draft still uses the live ones
+        if ($context->getVersionId() !== Defaults::LIVE_VERSION && !$this->hasReferenceOwnDraftLinks($association)) {
+            // the draft of the reference still uses the live links
             $this->bindVersions($query, $context);
 
             return $mappingVersion . ' IN (:version, :liveVersion)';
@@ -687,16 +703,32 @@ class EntityReader implements EntityReaderInterface
         return '(' . $condition . ' OR ' . $mappingAlias . '.' . $localVersionColumn . ' = :version)';
     }
 
-    private function hasCascadingInverseAssociation(ManyToManyAssociationField $association): bool
+    /**
+     * Whether a draft of the reference has its own links. They are cloned with the reference or, for `CascadeDelete(false)`,
+     * written by an indexer. A write protected association is skipped by the clone, so nothing writes links for the draft.
+     *
+     * @see \Shopware\Core\Framework\DataAbstractionLayer\Write\ClonePayloadBuilder
+     */
+    private function hasReferenceOwnDraftLinks(ManyToManyAssociationField $association): bool
     {
         $mapping = $association->getMappingDefinition()->getEntityName();
 
         foreach ($association->getToManyReferenceDefinition()->getFields()->filterInstance(ManyToManyAssociationField::class) as $field) {
             \assert($field instanceof ManyToManyAssociationField);
-            if ($field->getMappingDefinition()->getEntityName() === $mapping
-                && $field->getMappingLocalColumn() === $association->getMappingReferenceColumn()
+            if ($field->getMappingDefinition()->getEntityName() !== $mapping
+                || $field->getMappingLocalColumn() !== $association->getMappingReferenceColumn()
             ) {
-                return $field->is(CascadeDelete::class);
+                continue;
+            }
+
+            $cascadeDelete = $field->getFlag(CascadeDelete::class);
+            if ($cascadeDelete === null) {
+                continue;
+            }
+
+            $writeProtected = $field->getFlag(WriteProtected::class);
+            if (!$cascadeDelete->isCloneRelevant() || $writeProtected === null || $writeProtected->isAllowed(Context::SYSTEM_SCOPE)) {
+                return true;
             }
         }
 
@@ -724,29 +756,33 @@ class EntityReader implements EntityReaderInterface
     }
 
     /**
-     * The version in which the entity was loaded. It can be the live version even if the entity has a draft,
-     * for example when it is joined by an entity that is not version aware.
+     * The version in which the entity was loaded. It can differ from the version of the context and from the live version,
+     * for example when a document joins the order in the version it was created for.
      *
      * @param EntityCollection<Entity> $collection
      */
-    private function buildLoadedVersion(EntityCollection $collection, string $id, QueryBuilder $query, Context $context): string
+    private function buildLoadedVersion(EntityCollection $collection, string $id, QueryBuilder $query): string
     {
-        $this->bindVersions($query, $context);
-
-        if ($context->getVersionId() === Defaults::LIVE_VERSION) {
-            return ':liveVersion';
-        }
-
-        $draftIds = [];
+        $idsByVersion = [];
         foreach ($collection as $entity) {
-            if ($entity->get('versionId') === $context->getVersionId()) {
-                $draftIds[] = $entity->getUniqueIdentifier();
-            }
+            $idsByVersion[$entity->get('versionId')][] = $entity->getUniqueIdentifier();
         }
 
-        $query->setParameter('draftIds', Uuid::fromHexToBytesList($draftIds), ArrayParameterType::BINARY);
+        if (\count($idsByVersion) === 1) {
+            $query->setParameter('loadedVersion', Uuid::fromHexToBytes((string) array_key_first($idsByVersion)));
 
-        return 'IF(' . $id . ' IN (:draftIds), :version, :liveVersion)';
+            return ':loadedVersion';
+        }
+
+        $cases = [];
+        foreach (array_keys($idsByVersion) as $index => $versionId) {
+            $query->setParameter('loadedVersion' . $index, Uuid::fromHexToBytes((string) $versionId));
+            $query->setParameter('loadedIds' . $index, Uuid::fromHexToBytesList($idsByVersion[$versionId]), ArrayParameterType::BINARY);
+
+            $cases[] = \sprintf('WHEN %s IN (:loadedIds%d) THEN :loadedVersion%d', $id, $index, $index);
+        }
+
+        return 'CASE ' . implode(' ', $cases) . ' END';
     }
 
     private function bindVersions(QueryBuilder $query, Context $context): void
@@ -1198,8 +1234,8 @@ class EntityReader implements EntityReaderInterface
             $query->setParameter('localIds', Uuid::fromHexToBytesList($collection->getIds()), ArrayParameterType::BINARY);
 
             if ($localVersionColumn !== null) {
-                $query->andWhere($root . '.' . $localVersionColumn . ' = '
-                    . $this->buildLoadedVersion($collection, $root . '.' . $localColumn, $query, $context));
+                $loadedVersion = $this->buildLoadedVersion($collection, $root . '.' . $localColumn, $query);
+                $query->andWhere($this->buildLocalVersionCondition($association, $root . '.' . $localVersionColumn, $loadedVersion, $query, $context));
             }
         } else {
             // When the association is inherited, we need to join the base entity to the local table
@@ -1208,8 +1244,8 @@ class EntityReader implements EntityReaderInterface
             $joinCondition = $root . '.' . $localColumn . ' = ' . $source;
 
             if ($localVersionColumn !== null) {
-                $joinCondition .= ' AND ' . $root . '.' . $localVersionColumn . ' = '
-                    . $this->buildSourceVersion($definition, $definitionTable, $source, $query, $context);
+                $sourceVersion = $this->buildSourceVersion($definition, $definitionTable, $source, $query, $context);
+                $joinCondition .= ' AND ' . $this->buildLocalVersionCondition($association, $root . '.' . $localVersionColumn, $sourceVersion, $query, $context);
             }
             $query->innerJoin(
                 $root,
@@ -1223,7 +1259,7 @@ class EntityReader implements EntityReaderInterface
 
             if ($definition->isVersionAware()) {
                 $query->andWhere($definitionTable . '.`version_id` = '
-                    . $this->buildLoadedVersion($collection, $definitionTable . '.`id`', $query, $context));
+                    . $this->buildLoadedVersion($collection, $definitionTable . '.`id`', $query));
             }
         }
 

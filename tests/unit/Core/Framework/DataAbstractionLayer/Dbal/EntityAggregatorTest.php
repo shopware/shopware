@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Dbal;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\MariaDBPlatform;
+use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -123,7 +124,7 @@ class EntityAggregatorTest extends TestCase
     {
         $connection = static::createStub(Connection::class);
         $connection->method('getDatabasePlatform')->willReturn(new MariaDBPlatform());
-        $connection->method('executeQuery')->willReturnCallback(static fn () => FakeResultFactory::createResult($rows, $connection));
+        $connection->method('executeQuery')->willReturnCallback(static fn (): Result => FakeResultFactory::createResult($rows, $connection));
 
         $criteriaQueryBuilder = static::createStub(CriteriaQueryBuilder::class);
         $criteriaQueryBuilder->method('build')->willReturnArgument(0);

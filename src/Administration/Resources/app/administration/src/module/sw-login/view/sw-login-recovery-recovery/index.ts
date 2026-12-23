@@ -38,7 +38,7 @@ export default Component.wrapComponentConfig({
         return {
             // Mock an empty user so that we can send out the error
             user: {
-                id: this.hash as EntityKey<'user'>,
+                id: Shopware.Utils.createId(),
                 getEntityName: () => 'user',
             },
             newPassword: '',
@@ -70,7 +70,7 @@ export default Component.wrapComponentConfig({
     methods: {
         createdComponent() {
             this.userRecoveryService
-                .checkHash(this.hash)
+                .checkToken(this.hash)
                 .then(() => {
                     this.hashValid = true;
                 })
@@ -119,7 +119,7 @@ export default Component.wrapComponentConfig({
 
                     if (apiError) {
                         Shopware.Store.get('error').addApiError({
-                            expression: `user.${this.hash}.password`,
+                            expression: `user.${this.user.id}.password`,
                             error: new Shopware.Classes.ShopwareError(apiError),
                         });
                     }

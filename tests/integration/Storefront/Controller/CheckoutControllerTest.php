@@ -54,7 +54,6 @@ use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Checkout\Cart\Error\PaymentMethodChangedError;
 use Shopware\Storefront\Checkout\Cart\Error\ShippingMethodChangedError;
 use Shopware\Storefront\Controller\CheckoutController;
-use Shopware\Storefront\Framework\AffiliateTracking\AffiliateTrackingListener;
 use Shopware\Storefront\Framework\Routing\RequestTransformer;
 use Shopware\Storefront\Page\Checkout\Cart\CheckoutCartPageLoadedHook;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedHook;
@@ -158,8 +157,8 @@ class CheckoutControllerTest extends TestCase
     public function testAffiliateAndCampaignTracking(): void
     {
         $request = $this->createRequest();
-        $request->getSession()->set(AffiliateTrackingListener::AFFILIATE_CODE_KEY, self::TEST_AFFILIATE_CODE);
-        $request->getSession()->set(AffiliateTrackingListener::CAMPAIGN_CODE_KEY, self::TEST_CAMPAIGN_CODE);
+        $request->getSession()->set(OrderService::AFFILIATE_CODE_KEY, self::TEST_AFFILIATE_CODE);
+        $request->getSession()->set(OrderService::CAMPAIGN_CODE_KEY, self::TEST_CAMPAIGN_CODE);
 
         $order = $this->performOrder('', true, $request);
 
@@ -170,7 +169,7 @@ class CheckoutControllerTest extends TestCase
     public function testAffiliateTracking(): void
     {
         $request = $this->createRequest();
-        $request->getSession()->set(AffiliateTrackingListener::CAMPAIGN_CODE_KEY, self::TEST_CAMPAIGN_CODE);
+        $request->getSession()->set(OrderService::CAMPAIGN_CODE_KEY, self::TEST_CAMPAIGN_CODE);
 
         $order = $this->performOrder('', true, $request);
 
@@ -181,7 +180,7 @@ class CheckoutControllerTest extends TestCase
     public function testCampaignOrderTracking(): void
     {
         $request = $this->createRequest();
-        $request->getSession()->set(AffiliateTrackingListener::AFFILIATE_CODE_KEY, self::TEST_AFFILIATE_CODE);
+        $request->getSession()->set(OrderService::AFFILIATE_CODE_KEY, self::TEST_AFFILIATE_CODE);
 
         $order = $this->performOrder('', true, $request);
 
@@ -313,7 +312,7 @@ class CheckoutControllerTest extends TestCase
         $crawler = new Crawler();
         $crawler->addHtmlContent($contentReturn);
 
-        $errorContent = implode('', $crawler->filterXPath('//div[@class="alert-content-container"]')->each(static fn (Crawler $node) => $node->text()));
+        $errorContent = implode('', $crawler->filterXPath('//div[@class="alert-content-container"]')->each(static fn (Crawler $node): string => $node->text()));
         foreach ($errorKeys as $errorKey) {
             static::assertStringContainsString($errorKey, $errorContent);
         }
@@ -340,17 +339,17 @@ class CheckoutControllerTest extends TestCase
         /** @var EntityRepository<ShippingMethodCollection> */
         $shippingMethodRepository = static::getContainer()->get('shipping_method.repository');
         $shippingMethods = $shippingMethodRepository->search(new Criteria(), Context::createDefaultContext())->getEntities();
-        $standardShippingMethodId = $shippingMethods->filter(static fn (ShippingMethodEntity $sm) => $sm->getTechnicalName() === 'shipping_standard')->first()?->getId();
-        $expressShippingMethodId = $shippingMethods->filter(static fn (ShippingMethodEntity $sm) => $sm->getTechnicalName() === 'shipping_express')->first()?->getId();
+        $standardShippingMethodId = $shippingMethods->filter(static fn (ShippingMethodEntity $sm): bool => $sm->getTechnicalName() === 'shipping_standard')->first()?->getId();
+        $expressShippingMethodId = $shippingMethods->filter(static fn (ShippingMethodEntity $sm): bool => $sm->getTechnicalName() === 'shipping_express')->first()?->getId();
         static::assertNotNull($standardShippingMethodId, 'Standard shipping method not found');
         static::assertNotNull($expressShippingMethodId, 'Express shipping method not found');
 
         /** @var EntityRepository<PaymentMethodCollection> */
         $paymentMethodRepository = static::getContainer()->get('payment_method.repository');
         $paymentMethods = $paymentMethodRepository->search(new Criteria(), Context::createDefaultContext())->getEntities();
-        $cashOnDeliveryPaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm) => $pm->getTechnicalName() === 'payment_cashpayment')->first()?->getId();
-        $paidInAdvancePaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm) => $pm->getTechnicalName() === 'payment_prepayment')->first()?->getId();
-        $invoicePaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm) => $pm->getTechnicalName() === 'payment_invoicepayment')->first()?->getId();
+        $cashOnDeliveryPaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm): bool => $pm->getTechnicalName() === 'payment_cashpayment')->first()?->getId();
+        $paidInAdvancePaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm): bool => $pm->getTechnicalName() === 'payment_prepayment')->first()?->getId();
+        $invoicePaymentMethodId = $paymentMethods->filter(static fn (PaymentMethodEntity $pm): bool => $pm->getTechnicalName() === 'payment_invoicepayment')->first()?->getId();
         static::assertNotNull($cashOnDeliveryPaymentMethodId, 'Cash on delivery payment method not found');
         static::assertNotNull($paidInAdvancePaymentMethodId, 'Paid in advance payment method not found');
         static::assertNotNull($invoicePaymentMethodId, 'Invoice payment method not found');

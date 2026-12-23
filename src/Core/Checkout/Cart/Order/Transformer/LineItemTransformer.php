@@ -92,7 +92,7 @@ class LineItemTransformer
             $data['downloads'] = array_values($downloads->map(static fn (OrderLineItemDownloadEntity $download): array => ['id' => $download->getId()]));
         }
 
-        $output[$lineItem->getId()] = array_filter($data, static fn ($value) => $value !== null);
+        $output[$lineItem->getId()] = array_filter($data, static fn ($value): bool => $value !== null);
 
         if ($lineItem->hasChildren()) {
             $output = [...$output, ...self::transformCollection($lineItem->getChildren(), $id)];

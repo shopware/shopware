@@ -42,13 +42,40 @@ class EntityDefinitionQueryHelper
 {
     final public const HAS_TO_MANY_JOIN = 'has_to_many_join';
 
+    private const MAX_ESCAPED_CACHE_SIZE = 4096;
+
+    private const MAX_ESCAPED_IDENTIFIER_LENGTH = 128;
+
+    private const SAFE_IDENTIFIER_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.#';
+
+    private const SAFE_JSON_PATH_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.#-"';
+
+    /**
+     * @var array<string, string>
+     */
+    private static array $escapedCache = [];
+
     public static function escape(string $string): string
     {
+        if (isset(self::$escapedCache[$string])) {
+            return self::$escapedCache[$string];
+        }
+
         if (!self::isValidIdentifier($string)) {
             throw DataAbstractionLayerException::invalidIdentifier($string);
         }
 
-        return '`' . $string . '`';
+        $escaped = '`' . $string . '`';
+
+        if (\strlen($string) > self::MAX_ESCAPED_IDENTIFIER_LENGTH) {
+            return $escaped;
+        }
+
+        if (\count(self::$escapedCache) >= self::MAX_ESCAPED_CACHE_SIZE) {
+            self::$escapedCache = [];
+        }
+
+        return self::$escapedCache[$string] = $escaped;
     }
 
     /**
@@ -61,13 +88,19 @@ class EntityDefinitionQueryHelper
      */
     public static function isValidIdentifier(string $identifier): bool
     {
+        if (\strspn($identifier, self::SAFE_IDENTIFIER_CHARS) === \strlen($identifier)) {
+            return true;
+        }
+
         // `#` is intentionally absent: the pre-PHP-8.4 PDO emulated-prepare scanner does not treat it as a comment,
         // and it's can't desync scanner (validated during testing). Also core relies on # as a delimiter in few places
         // (see self::addTranslationSelect or EntityReader).
-        foreach (['`', '?', ':', '\'', '"', '\\', ';', '--', '/*', '*/'] as $forbidden) {
-            if (str_contains($identifier, $forbidden)) {
-                return false;
-            }
+        if (\strpbrk($identifier, '`?:\'"\\;') !== false) {
+            return false;
+        }
+
+        if (str_contains($identifier, '--') || str_contains($identifier, '/*') || str_contains($identifier, '*/')) {
+            return false;
         }
 
         return preg_match('/\p{Cc}/u', $identifier) === 0;
@@ -81,10 +114,12 @@ class EntityDefinitionQueryHelper
      */
     public static function isValidJsonPath(string $path): bool
     {
-        foreach (['/*', '*/'] as $forbidden) {
-            if (str_contains($path, $forbidden)) {
-                return false;
-            }
+        if (\strspn($path, self::SAFE_JSON_PATH_CHARS) === \strlen($path)) {
+            return true;
+        }
+
+        if (str_contains($path, '/*') || str_contains($path, '*/')) {
+            return false;
         }
 
         return preg_match('/\p{Cc}/u', $path) === 0;
@@ -440,7 +475,7 @@ class EntityDefinitionQueryHelper
         } elseif ($definition->isVersionAware()) {
             $versionIdField = array_filter(
                 $definition->getPrimaryKeys()->getElements(),
-                static fn ($f) => $f instanceof VersionField || $f instanceof ReferenceVersionField
+                static fn (Field $f): bool => $f instanceof VersionField || $f instanceof ReferenceVersionField
             );
 
             if (!$versionIdField) {
@@ -551,15 +586,15 @@ class EntityDefinitionQueryHelper
         }
 
         $fields = $translationDefinition->getFields()->filter(
-            static fn (Field $field) => $field instanceof StorageAware
+            static fn (Field $field): bool => $field instanceof StorageAware
                 && $definition->getFields()->get($field->getPropertyName()) instanceof TranslatedField,
         );
         if ($partial !== []) {
-            $fields = $fields->filter(static fn (Field $field) => isset($partial[$field->getPropertyName()]));
+            $fields = $fields->filter(static fn (Field $field): bool => isset($partial[$field->getPropertyName()]));
         }
         if ($excludedFields !== []) {
             // honor Criteria::excludeFields() for translated columns (e.g. product description)
-            $fields = $fields->filter(static fn (Field $field) => !\in_array($field->getPropertyName(), $excludedFields, true));
+            $fields = $fields->filter(static fn (Field $field): bool => !\in_array($field->getPropertyName(), $excludedFields, true));
         }
 
         $translationChain = self::buildTranslationChain(
@@ -876,7 +911,7 @@ class EntityDefinitionQueryHelper
         Context $context,
         string $original
     ): string {
-        if ($field->is(Projected::class)) {
+        if ($field->is(Projected::class) && !$field->is(ApiCriteriaAware::class)) {
             throw DataAbstractionLayerException::cannotBuildAccessor($original, $root);
         }
 

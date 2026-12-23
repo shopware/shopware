@@ -101,7 +101,7 @@ class OrderRouteTest extends TestCase
             'id' => TestDefaults::SALES_CHANNEL,
             'languages' => [],
             'countryId' => $this->defaultCountryId,
-            'countries' => \array_map(static fn (CountryEntity $country) => ['id' => $country->getId()], $validCountries),
+            'countries' => \array_map(static fn (CountryEntity $country): array => ['id' => $country->getId()], $validCountries),
         ]);
 
         $this->assignSalesChannelContext($this->browser);
@@ -515,7 +515,7 @@ class OrderRouteTest extends TestCase
         $this->catchEvent(MailSentEvent::class, $mail);
 
         $defaultPaymentMethodId = $this->defaultPaymentMethodId;
-        $newPaymentMethod = $this->getValidPaymentMethods()->filter(static fn (PaymentMethodEntity $paymentMethod) => $paymentMethod->getId() !== $defaultPaymentMethodId)->first();
+        $newPaymentMethod = $this->getValidPaymentMethods()->filter(static fn (PaymentMethodEntity $paymentMethod): bool => $paymentMethod->getId() !== $defaultPaymentMethodId)->first();
         $newPaymentMethodId = $newPaymentMethod?->getId() ?? '';
 
         $this->browser
@@ -710,7 +710,7 @@ class OrderRouteTest extends TestCase
         $transactionId = Uuid::randomHex();
         $salutation = $this->getValidSalutationId();
 
-        $order = [
+        return [
             [
                 'id' => $orderId,
                 'itemRounding' => json_decode(json_encode(new CashRoundingConfig(2, 0.01, true), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR),
@@ -824,8 +824,6 @@ class OrderRouteTest extends TestCase
                 ],
             ],
         ];
-
-        return $order;
     }
 
     private function createDocument(string $orderId, bool $showInCustomerAccount = true, bool $sent = true): void

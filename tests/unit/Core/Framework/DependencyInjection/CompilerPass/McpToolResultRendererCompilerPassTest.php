@@ -7,6 +7,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\McpToolResultRendererCompilerPass;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
+use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
@@ -36,6 +39,42 @@ class McpToolResultRendererCompilerPassTest extends TestCase
         static::assertEquals([new Reference('locator.admin')], $inner->getArguments());
         static::assertEquals(new Reference(McpToolResultRenderer::class), $wrapper->getArgument(1));
         static::assertEquals(new Reference(McpToolResultParser::class), $wrapper->getArgument(2));
+    }
+
+    public function testTheAdminServerChecksPrivilegesBeforeTheToolRuns(): void
+    {
+        $container = $this->container();
+        $container->setDefinition(McpToolPrivilegeEnforcer::class, new Definition(McpToolPrivilegeEnforcer::class));
+        $container->setDefinition('mcp.server.admin.builder', (new Definition())->addMethodCall('setContainer', [new Reference('locator.admin')]));
+
+        (new McpToolResultRendererCompilerPass())->process($container);
+
+        // The result handler is outermost, so a denied call is rendered like any other failure.
+        $wrapper = $this->referenceHandler($container, 'mcp.server.admin.builder');
+        static::assertSame(McpToolResultReferenceHandler::class, $wrapper->getClass());
+
+        $privileges = $wrapper->getArgument(0);
+        static::assertInstanceOf(Definition::class, $privileges);
+        static::assertSame(McpToolPrivilegeReferenceHandler::class, $privileges->getClass());
+        static::assertEquals(new Reference(McpToolPrivilegeEnforcer::class), $privileges->getArgument(1));
+        static::assertEquals(new Reference(McpContextProvider::class), $privileges->getArgument(2));
+
+        $inner = $privileges->getArgument(0);
+        static::assertInstanceOf(Definition::class, $inner);
+        static::assertSame(ReferenceHandler::class, $inner->getClass());
+    }
+
+    public function testTheStoreApiServerChecksNoPrivileges(): void
+    {
+        $container = $this->container();
+        $container->setDefinition(McpToolPrivilegeEnforcer::class, new Definition(McpToolPrivilegeEnforcer::class));
+        $container->setDefinition('mcp.server.store_api.builder', (new Definition())->addMethodCall('setContainer', [new Reference('locator.store')]));
+
+        (new McpToolResultRendererCompilerPass())->process($container);
+
+        $inner = $this->referenceHandler($container, 'mcp.server.store_api.builder')->getArgument(0);
+        static::assertInstanceOf(Definition::class, $inner);
+        static::assertSame(ReferenceHandler::class, $inner->getClass());
     }
 
     public function testWrapsTheReferenceHandlerTheBundleAlreadySet(): void

@@ -25,6 +25,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -92,7 +93,7 @@ class OrderRoute extends AbstractOrderRoute
 
         $deepLinkFilter = \current(array_filter(
             $criteria->getFilters(),
-            static fn (Filter $filter) => $filter instanceof EqualsFilter && ($filter->getField() === 'order.deepLinkCode' || $filter->getField() === 'deepLinkCode')
+            static fn (Filter $filter): bool => $filter instanceof EqualsFilter && ($filter->getField() === 'order.deepLinkCode' || $filter->getField() === 'deepLinkCode')
         )) ?: null;
 
         \assert($deepLinkFilter === null || $deepLinkFilter instanceof EqualsFilter);
@@ -120,7 +121,7 @@ class OrderRoute extends AbstractOrderRoute
         // Handle guest authentication if deeplink is set
         if ($deepLinkFilter !== null && !$context->getCustomer()) {
             try {
-                $cacheKey = mb_strtolower(mb_trim((string) $deepLinkFilter->getValue())) . '-' . $request->getClientIp();
+                $cacheKey = RateLimitKey::getIdentifierKey((string) $deepLinkFilter->getValue()) . '-' . RateLimitKey::getNetworkKey($request->getClientIp());
 
                 $this->rateLimiter->ensureAccepted(RateLimiter::GUEST_LOGIN, $cacheKey);
             } catch (RateLimitExceededException $exception) {
@@ -172,7 +173,7 @@ class OrderRoute extends AbstractOrderRoute
         // Search with deepLinkCode needs updatedAt Filter
         $latestOrderDate = $this->clock->now()->setTimezone(new \DateTimeZone('UTC'))->modify(-abs($this->deepLinkExpireDays) . ' Day');
 
-        return $orders->filter(static fn (OrderEntity $order) => $order->getCreatedAt() > $latestOrderDate || $order->getUpdatedAt() > $latestOrderDate);
+        return $orders->filter(static fn (OrderEntity $order): bool => $order->getCreatedAt() > $latestOrderDate || $order->getUpdatedAt() > $latestOrderDate);
     }
 
     /**

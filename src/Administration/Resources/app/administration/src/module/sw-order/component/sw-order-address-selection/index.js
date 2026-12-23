@@ -60,6 +60,7 @@ export default {
             customerAddressCustomFieldSets: null,
             orderAddressId: cloneDeep(this.address?.id),
             selectedAddressFormatting: '',
+            pendingDefaultAddressIds: {},
         };
     },
 
@@ -70,6 +71,10 @@ export default {
 
         orderCustomer() {
             return this.order.orderCustomer;
+        },
+
+        customerLoadKey() {
+            return `${this.order?.id}:${this.orderCustomer?.customerId}`;
         },
 
         /**
@@ -173,6 +178,21 @@ export default {
             immediate: true,
         },
 
+        // the order detail page resets the customer when it switches to another order,
+        // so it is loaded again also when both orders belong to the same customer
+        customerLoadKey() {
+            this.getCustomer();
+        },
+
+        'order.id'() {
+            this.currentAddress = null;
+            this.pendingDefaultAddressIds = {};
+        },
+
+        'address.id'(addressId) {
+            this.orderAddressId = addressId;
+        },
+
         currentAddress(newValue, oldValue) {
             if (newValue || !oldValue) {
                 return;
@@ -236,6 +256,7 @@ export default {
                 return this.orderRepository
                     .save(this.order, this.versionContext)
                     .then(() => {
+                        this.pendingDefaultAddressIds = {};
                         this.currentAddress = null;
 
                         this.onAddressChange(this.address.id, true);
@@ -259,15 +280,25 @@ export default {
 
             this.customer.addresses.push(address);
 
+            Object.assign(this.customer, this.pendingDefaultAddressIds);
+
             const customerId = this.customer.id;
 
             return this.customerRepository
                 .save(this.customer)
                 .then(() => Store.get('swOrderDetail').loadCustomer(customerId, true))
                 .then(() => {
+                    this.pendingDefaultAddressIds = {};
                     this.currentAddress = null;
 
                     this.onAddressChange(address.id);
+                })
+                .catch(() => {
+                    this.createNotificationError({
+                        message: this.$t('sw-order.detail.messageSaveError'),
+                    });
+
+                    return Store.get('swOrderDetail').loadCustomer(customerId, true);
                 });
         },
 
@@ -334,22 +365,20 @@ export default {
         },
 
         onChangeDefaultAddress(data) {
-            if (!data.value) {
-                if (this.defaultShippingAddressId) {
-                    this.customer.defaultShippingAddressId = this.defaultShippingAddressId;
-                }
-
-                if (this.defaultBillingAddressId) {
-                    this.customer.defaultBillingAddressId = this.defaultBillingAddressId;
-                }
-                return;
-            }
-
             const preFix = this.createPrefix(data.name, '-address');
             const name = `default${preFix}AddressId`;
 
-            this[name] = this.customer[name];
-            this.customer[name] = data.id;
+            if (!data.value) {
+                delete this.pendingDefaultAddressIds[name];
+                return;
+            }
+
+            this.pendingDefaultAddressIds[name] = data.id;
+        },
+
+        onCancelAddress() {
+            this.pendingDefaultAddressIds = {};
+            this.currentAddress = null;
         },
 
         createPrefix(string, replace) {

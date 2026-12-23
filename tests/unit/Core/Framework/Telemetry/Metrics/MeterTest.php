@@ -479,7 +479,7 @@ class MeterTest extends TestCase
     {
         $processor = static::createStub(MetricLabelProcessor::class);
         $processor->method('process')->willReturnCallback(
-            static fn (MetricConfig $config, array $labels) => $labels,
+            static fn (MetricConfig $config, array $labels): array => $labels,
         );
 
         return $processor;

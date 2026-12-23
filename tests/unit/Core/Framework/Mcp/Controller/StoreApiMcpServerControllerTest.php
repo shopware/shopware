@@ -30,6 +30,8 @@ use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
 use Symfony\Bridge\PsrHttpMessage\HttpFoundationFactoryInterface;
 use Symfony\Bridge\PsrHttpMessage\HttpMessageFactoryInterface;
@@ -130,9 +132,12 @@ class StoreApiMcpServerControllerTest extends TestCase
 
         $controller = $this->buildController(new ServerRequest('GET', 'http://localhost/store-api/_mcp'));
 
+        $request = new Request();
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $this->createSalesChannelContext());
+
         $this->expectExceptionObject(McpException::throttled(60, $rateLimitException));
 
-        $controller->handle(new Request());
+        $controller->handle($request);
     }
 
     public function testMalformedSessionIdHeaderIsRejected(): void
@@ -144,6 +149,7 @@ class StoreApiMcpServerControllerTest extends TestCase
         $controller = $this->buildController(new ServerRequest('POST', 'http://localhost/store-api/_mcp'));
 
         $request = Request::create('/store-api/_mcp', 'POST');
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $this->createSalesChannelContext());
         $request->headers->set(PlatformRequest::HEADER_MCP_SESSION_ID, 'not-a-uuid');
 
         $this->expectExceptionObject(McpException::invalidSessionId());
@@ -213,6 +219,7 @@ class StoreApiMcpServerControllerTest extends TestCase
             ),
             new McpRateLimiter($this->rateLimiter),
             new McpSessionIdValidator(),
+            self::switchedOn(),
         );
 
         $request = Request::create('/store-api/_mcp', 'POST', content: $body);
@@ -241,6 +248,7 @@ class StoreApiMcpServerControllerTest extends TestCase
             ),
             new McpRateLimiter($this->rateLimiter),
             new McpSessionIdValidator(),
+            self::switchedOn(),
         );
 
         static::assertSame(Response::HTTP_NOT_FOUND, $controller->handle(new Request())->getStatusCode());
@@ -264,6 +272,7 @@ class StoreApiMcpServerControllerTest extends TestCase
             $unavailable,
             new McpRateLimiter($this->rateLimiter),
             new McpSessionIdValidator(),
+            self::switchedOn(),
         );
 
         static::assertSame(Response::HTTP_NOT_FOUND, $controller->handle(new Request())->getStatusCode());
@@ -376,12 +385,83 @@ class StoreApiMcpServerControllerTest extends TestCase
         yield 'store unavailable' => [true, true, Response::HTTP_NOT_FOUND];
     }
 
+    /**
+     * The sales channel access key is public, so a sales channel that has not switched the endpoint on must not reach
+     * the session check, the rate limit bucket or the protocol: it looks like a shop without MCP.
+     */
+    #[DataProvider('switchedOffProvider')]
+    public function testSwitchedOffSalesChannelIsNotFoundBeforeSessionCheckRateLimitAndProtocol(string $method, bool $withContext): void
+    {
+        $this->rateLimiter->expects($this->never())->method('ensureAccepted');
+
+        $httpMessageFactory = $this->createMock(HttpMessageFactoryInterface::class);
+        $httpMessageFactory->expects($this->never())->method('createRequest');
+
+        $controller = new StoreApiMcpServerController(
+            Server::builder()->build(),
+            new McpHttpTransportFactory(
+                $httpMessageFactory,
+                $this->psr17,
+                $this->psr17,
+                static::createStub(HttpFoundationFactoryInterface::class),
+                static::createConfiguredStub(McpAllowedHostsProvider::class, ['getAllowedHosts' => ['localhost']]),
+            ),
+            new McpRateLimiter($this->rateLimiter),
+            new McpSessionIdValidator(),
+            new StaticSystemConfigService(['other-sales-channel-id' => [StoreApiMcpServerController::CONFIG_KEY_ENABLED => true]]),
+        );
+
+        $request = Request::create('/store-api/_mcp', $method);
+        // A malformed session id would be rejected with a 400 if the session check ran first.
+        $request->headers->set(PlatformRequest::HEADER_MCP_SESSION_ID, 'not-a-uuid');
+        if ($withContext) {
+            $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $this->createSalesChannelContext());
+        }
+
+        $this->expectExceptionObject(McpException::storeApiDisabled());
+
+        $controller->handle($request);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function switchedOffProvider(): iterable
+    {
+        yield 'POST' => [Request::METHOD_POST, true];
+        yield 'GET' => [Request::METHOD_GET, true];
+        yield 'DELETE' => [Request::METHOD_DELETE, true];
+        yield 'POST without a sales channel context' => [Request::METHOD_POST, false];
+    }
+
+    public function testSwitchIsReadForTheSalesChannelOfTheContext(): void
+    {
+        $this->rateLimiter->expects($this->never())->method('ensureAccepted');
+
+        // SystemConfigService::getBool() falls back to the value for all sales channels itself.
+        $systemConfigService = $this->createMock(SystemConfigService::class);
+        $systemConfigService->expects($this->once())
+            ->method('getBool')
+            ->with(StoreApiMcpServerController::CONFIG_KEY_ENABLED, 'sales-channel-id')
+            ->willReturn(false);
+
+        $controller = $this->buildController(new ServerRequest('POST', 'http://localhost/store-api/_mcp'), systemConfigService: $systemConfigService);
+
+        $request = Request::create('/store-api/_mcp', 'POST');
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $this->createSalesChannelContext());
+
+        $this->expectExceptionObject(McpException::storeApiDisabled());
+
+        $controller->handle($request);
+    }
+
     private function buildController(
         ServerRequest $psrRequest,
         ?HttpFoundationFactoryInterface $httpFoundationFactory = null,
         ?Server $server = null,
         ?McpListChangedNotifier $listChangedNotifier = null,
         ?SessionStoreInterface $sessionStore = null,
+        ?SystemConfigService $systemConfigService = null,
     ): StoreApiMcpServerController {
         $httpMessageFactory = static::createStub(HttpMessageFactoryInterface::class);
         $httpMessageFactory->method('createRequest')->willReturn($psrRequest);
@@ -399,9 +479,15 @@ class StoreApiMcpServerControllerTest extends TestCase
             $transportFactory,
             new McpRateLimiter($this->rateLimiter),
             new McpSessionIdValidator(),
+            $systemConfigService ?? self::switchedOn(),
             listChangedNotifier: $listChangedNotifier,
             sessionStore: $sessionStore,
         );
+    }
+
+    private static function switchedOn(): StaticSystemConfigService
+    {
+        return new StaticSystemConfigService(['sales-channel-id' => [StoreApiMcpServerController::CONFIG_KEY_ENABLED => true]]);
     }
 
     private function createSalesChannelContext(): SalesChannelContext&Stub

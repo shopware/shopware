@@ -9,6 +9,7 @@ use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Seo\SeoUrlPersister;
 use Shopware\Core\Framework\Context;
@@ -100,7 +101,8 @@ class SeoUrlPersisterTest extends TestCase
         $writtenValues = $this->persistSeoUrlUpdate(
             ['seoPathInfo' => $existingPath, 'isModified' => $existingIsModified],
             ['seoPathInfo' => $newPath, 'isModified' => $newIsModified],
-            $overwrite
+            $overwrite,
+            Uuid::randomHex()
         );
 
         if ($expectRowWritten) {
@@ -178,12 +180,33 @@ class SeoUrlPersisterTest extends TestCase
         ];
     }
 
+    #[DataProvider('salesChannelProvider')]
+    #[TestDox('A write-protected canonical SEO URL $_dataName is found and kept')]
+    public function testExistingCanonicalSeoUrlIsFoundForItsSalesChannel(?string $salesChannelId): void
+    {
+        $writtenValues = $this->persistSeoUrlUpdate(
+            ['seoPathInfo' => 'manual-path', 'isModified' => true],
+            ['seoPathInfo' => 'template-path', 'isModified' => false],
+            overwrite: false,
+            salesChannelId: $salesChannelId
+        );
+
+        static::assertNotContains('template-path', $writtenValues);
+    }
+
+    public static function salesChannelProvider(): \Generator
+    {
+        yield 'of a sales channel' => [Uuid::randomHex()];
+        yield 'without a sales channel' => [null];
+    }
+
     public function testAChangedPathInfoIsWrittenWithoutReplacingAWriteProtectedSeoUrl(): void
     {
         $writtenValues = $this->persistSeoUrlUpdate(
             ['seoPathInfo' => 'manual-path', 'isModified' => true, 'pathInfo' => '/storefront/script/old-hook?id=1'],
             ['seoPathInfo' => 'template-path', 'isModified' => false, 'pathInfo' => '/storefront/script/new-hook?id=1'],
-            overwrite: false
+            overwrite: false,
+            salesChannelId: Uuid::randomHex()
         );
 
         static::assertContains('/storefront/script/new-hook?id=1', $writtenValues, 'Expected the SEO URLs of the entity to be retargeted to the new path info.');
@@ -314,13 +337,13 @@ class SeoUrlPersisterTest extends TestCase
      *
      * @param array{seoPathInfo: string, isModified: bool, pathInfo?: string} $existing the canonical SEO URL already stored
      * @param array{seoPathInfo: string, isModified: bool, pathInfo?: string} $update the SEO URL the persister is asked to store, both share one path info unless given
+     * @param string|null $salesChannelId the sales channel of both SEO URLs, `null` for SEO URLs without a sales channel
      *
      * @return list<mixed> all values written to the database
      */
-    private function persistSeoUrlUpdate(array $existing, array $update, bool $overwrite): array
+    private function persistSeoUrlUpdate(array $existing, array $update, bool $overwrite, ?string $salesChannelId): array
     {
         $foreignKey = Uuid::randomHex();
-        $salesChannelId = Uuid::randomHex();
         $routeName = 'frontend.detail.page';
         $pathInfo = '/detail/' . $foreignKey;
 
@@ -376,7 +399,7 @@ class SeoUrlPersisterTest extends TestCase
         ];
 
         $salesChannel = new SalesChannelEntity();
-        $salesChannel->setId($salesChannelId);
+        $salesChannel->setId($salesChannelId ?? Uuid::randomHex());
 
         $seoUrlPersister = $this->createSeoUrlPersister($connection);
         $context = Context::createDefaultContext();

@@ -516,7 +516,7 @@ class ThumbnailServiceTest extends TestCase
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
         $dispatcher->expects($this->atLeastOnce())
             ->method('dispatch')
-            ->willReturnCallback(function (object $event) use (&$dispatchedEvents) {
+            ->willReturnCallback(function (object $event) use (&$dispatchedEvents): object {
                 $dispatchedEvents[] = $event::class;
 
                 return $event;
@@ -572,7 +572,7 @@ class ThumbnailServiceTest extends TestCase
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
         $dispatcher->method('dispatch')
-            ->willReturnCallback(static function (object $event) {
+            ->willReturnCallback(static function (object $event): object {
                 if ($event instanceof ThumbnailGeneratedEvent) {
                     throw new \RuntimeException('Simulated post-processing failure');
                 }
@@ -638,7 +638,7 @@ class ThumbnailServiceTest extends TestCase
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
         $dispatcher->method('dispatch')
-            ->willReturnCallback(static function (object $event) {
+            ->willReturnCallback(static function (object $event): object {
                 if ($event instanceof ThumbnailGeneratedEvent && $event->getMediaId() === 'media-bad') {
                     throw new \RuntimeException('Simulated post-processing failure');
                 }

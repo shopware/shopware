@@ -76,10 +76,10 @@
             v-model="customer.password"
             name="sw-field--customer-password"
             autocomplete="new-password"
-            :required="!customer.guest"
             :disabled="customer.guest"
             :label="$t('sw-customer.baseForm.labelPassword')"
             :placeholder="$t('sw-customer.baseForm.placeholderPassword')"
+            :help-text="customer.guest ? undefined : $t('sw-customer.baseForm.helpTextPassword')"
             :error="customerPasswordError"
         />
         {% endblock %}
@@ -101,6 +101,7 @@
             id="vatId"
             v-model="customer.vatIds[0]"
             name="vatId"
+            :required="isVatIdRequired"
             :error="customerVatIdsError"
             :label="$t('sw-customer.addressForm.labelVatId')"
             :placeholder="$t('sw-customer.addressForm.placeholderVatId')"

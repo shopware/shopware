@@ -117,13 +117,23 @@ export const CODEMODS: Codemod[] = [
     },
     {
         id: 'mt-components-6.8',
-        title: 'sw-loader & co. → mt-*',
+        title: 'sw-skeleton-bar & co. → mt-*',
         target: '6.8',
         optIn: false,
         group: 'Components',
         kind: 'eslint',
         rule: 'sw-deprecation-rules/no-deprecated-components-6-8',
-        options: { fix: true, activatedComponents: ['sw-loader', 'sw-skeleton-bar', 'sw-progress-bar'] },
+        options: { fix: true, activatedComponents: ['sw-skeleton-bar', 'sw-progress-bar'] },
+        scope: 'template',
+    },
+    {
+        id: 'mt-loader',
+        title: 'sw-loader → mt-loader',
+        target: '6.8',
+        optIn: false,
+        group: 'Components',
+        kind: 'eslint',
+        rule: 'sw-deprecation-rules/no-sw-loader-usage',
         scope: 'template',
     },
     {
@@ -507,6 +517,15 @@ export const CODEMODS: Codemod[] = [
         target: '6.8',
         optIn: true,
         kind: 'sfc-migration',
+    },
+    {
+        id: 'mt-radio-group',
+        title: 'sw-radio-field → mt-radio-group-root',
+        target: '6.9',
+        optIn: false,
+        kind: 'eslint',
+        rule: 'sw-deprecation-rules/no-sw-radio-field-usage',
+        scope: 'template',
     },
 ];
 

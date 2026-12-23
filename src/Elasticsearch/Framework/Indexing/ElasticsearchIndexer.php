@@ -66,7 +66,7 @@ class ElasticsearchIndexer
         }
 
         if ($offset === null) {
-            $offset = $this->init($entities);
+            $offset = $this->init($entities, withIndexTask: true);
         }
 
         return $this->createIndexingMessage($offset);
@@ -193,7 +193,7 @@ class ElasticsearchIndexer
     /**
      * @param array<string> $entities
      */
-    private function init(array $entities = []): IndexerOffset
+    private function init(array $entities = [], bool $withIndexTask = false): IndexerOffset
     {
         $entitiesToHandle = $this->handleEntities($entities);
 
@@ -209,7 +209,7 @@ class ElasticsearchIndexer
 
         $timestamp = \DateTime::createFromImmutable($this->clock->now());
 
-        $this->createIndex($timestamp, $entitiesToHandle);
+        $this->createIndex($timestamp, $entitiesToHandle, $withIndexTask);
 
         return new IndexerOffset(
             $entitiesToHandle,
@@ -248,7 +248,7 @@ class ElasticsearchIndexer
     /**
      * @param list<string>|null $entities
      */
-    private function createIndex(\DateTime $timestamp, ?array $entities = null): void
+    private function createIndex(\DateTime $timestamp, ?array $entities = null, bool $withIndexTask = false): void
     {
         $context = Context::createDefaultContext();
 
@@ -260,8 +260,6 @@ class ElasticsearchIndexer
             $alias = $this->helper->getIndexName($definition->getEntityDefinition());
 
             $index = $alias . '_' . $timestamp->getTimestamp();
-
-            $hasAlias = $this->indexCreator->aliasExists($alias);
 
             $this->indexCreator->createIndex($definition, $index, $alias, $context);
 
@@ -275,8 +273,7 @@ class ElasticsearchIndexer
 
             $iterator = $event->iterator;
 
-            // We don't need an index task, when it's the first indexing. This will allow alias swapping to nothing
-            if ($hasAlias) {
+            if ($withIndexTask) {
                 $total = $iterator->fetchCount();
 
                 $this->connection->insert('elasticsearch_index_task', [
@@ -293,22 +290,13 @@ class ElasticsearchIndexer
 
     private function handleIndexingMessage(ElasticsearchIndexingMessage $message): void
     {
-        $task = $message->getData();
-
-        $ids = $task->getIds();
-
-        $index = $task->getIndex();
-
-        $this->connection->executeStatement('UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index', [
-            'idCount' => \count($ids),
-            'index' => $index,
-        ]);
+        $index = $message->getData()->getIndex();
 
         if (!$this->client->indices()->exists(['index' => $index])) {
             return;
         }
 
-        $this->handleBulkResult($message, $this->bulk($index, $this->createDocuments($message)));
+        $this->handleBulkResult($message, $this->bulk($index, $this->createDocuments($message)), updateIndexTask: true);
     }
 
     /**
@@ -332,7 +320,7 @@ class ElasticsearchIndexer
 
         $data = $definition->fetch(Uuid::fromHexToBytesList($ids), $context);
 
-        $toRemove = array_filter($ids, static fn (string $id) => !isset($data[$id]));
+        $toRemove = array_filter($ids, static fn (string $id): bool => !isset($data[$id]));
 
         $documents = [];
 
@@ -398,22 +386,27 @@ class ElasticsearchIndexer
     /**
      * @param array<mixed> $result
      */
-    private function handleBulkResult(ElasticsearchIndexingMessage $message, array $result): void
+    private function handleBulkResult(ElasticsearchIndexingMessage $message, array $result, bool $updateIndexTask = false): void
     {
-        $exception = null;
-
         if (isset($result['errors']) && $result['errors']) {
             $errors = $this->parseErrors($result);
-            $exception = ElasticsearchException::indexingError($errors);
+            $this->helper->logAndThrowException(ElasticsearchException::indexingError($errors));
+
+            return;
+        }
+
+        if ($updateIndexTask) {
+            $task = $message->getData();
+
+            $this->connection->executeStatement('UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index', [
+                'idCount' => \count($task->getIds()),
+                'index' => $task->getIndex(),
+            ]);
         }
 
         if ($message->isLastMessage()) {
             $event = new ElasticsearchIndexingFinishedEvent();
             $this->eventDispatcher->dispatch($event);
-        }
-
-        if ($exception) {
-            $this->helper->logAndThrowException($exception);
         }
     }
 

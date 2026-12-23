@@ -256,8 +256,8 @@ All commands below should be run inside the Docker container prefixed with `dock
 | `composer stylelint:storefront:fix` | Auto-fix Stylelint issues in the storefront              |
 | `composer ludtwig:storefront`       | Lint Twig templates in the storefront                    |
 | `composer ludtwig:storefront:fix`   | Auto-fix Twig template issues                            |
-| `composer format:admin`             | Check Prettier formatting in the administration          |
-| `composer format:admin:fix`         | Auto-fix Prettier formatting in the administration       |
+| `composer format:admin`             | Check formatting in the administration (oxfmt)           |
+| `composer format:admin:fix`         | Auto-fix formatting in the administration (oxfmt)        |
 | `composer lint:snippets`            | Validate translation snippet files                       |
 | `composer translation:lint`         | Validate translations                                    |
 

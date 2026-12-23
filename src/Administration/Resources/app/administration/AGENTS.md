@@ -89,8 +89,8 @@ composer fallow:admin:prune # Remove fixed entries from the Fallow baseline
 composer stylelint:admin # Run Stylelint
 composer stylelint:admin:fix # Run Stylelint with --fix
 
-composer format:admin # Format code with Prettier
-composer format:admin:fix # Format code with Prettier and --write
+composer format:admin # Check formatting with oxfmt
+composer format:admin:fix # Format code with oxfmt
 
 # Tests
 composer admin:unit # Run unit tests

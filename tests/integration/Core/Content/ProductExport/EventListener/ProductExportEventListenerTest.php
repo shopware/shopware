@@ -99,19 +99,49 @@ class ProductExportEventListenerTest extends TestCase
         static::assertFalse($this->fileSystem->fileExists($filePath));
     }
 
-    public function testSchedulerExportWithANewAccessKeyDeletesItsFile(): void
+    /**
+     * @param array<string, string> $change
+     */
+    #[DataProvider('urlOrFormatChangeProvider')]
+    public function testSchedulerExportDeletesItsFileWhenItsUrlOrFormatChanges(array $change): void
     {
-        $exportId = $this->createTestEntity('EventListenerAccessKey.csv', true);
+        $exportId = $this->createTestEntity('EventListenerChange.csv', true);
 
-        $filePath = $this->getFilePath('EventListenerAccessKey.csv');
-        $this->fileSystem->write($filePath, 'feed for the previous access key');
+        $filePath = $this->getFilePath('EventListenerChange.csv');
+        $this->fileSystem->write($filePath, 'feed before the change');
+
+        $this->productExportRepository->update([['id' => $exportId, ...$change]], $this->context);
+
+        static::assertFalse($this->fileSystem->fileExists($filePath));
+    }
+
+    public static function urlOrFormatChangeProvider(): \Generator
+    {
+        yield 'new access key' => [['accessKey' => 'new-access-key']];
+        yield 'new encoding' => [['encoding' => ProductExportEntity::ENCODING_ISO88591]];
+        yield 'new file format' => [['fileFormat' => ProductExportEntity::FILE_FORMAT_XML]];
+    }
+
+    public function testSchedulerExportKeepsItsFileWhenItsUrlAndFormatAreSavedUnchanged(): void
+    {
+        $exportId = $this->createTestEntity('EventListenerUnchanged.csv', true);
+
+        $filePath = $this->getFilePath('EventListenerUnchanged.csv');
+        $this->fileSystem->write($filePath, 'current feed');
+
+        $productExport = $this->productExportRepository->search(new Criteria([$exportId]), $this->context)->getEntities()->first();
+        static::assertNotNull($productExport);
 
         $this->productExportRepository->update([[
             'id' => $exportId,
-            'accessKey' => Uuid::randomHex(),
+            'fileName' => $productExport->getFileName(),
+            'accessKey' => $productExport->getAccessKey(),
+            'encoding' => $productExport->getEncoding(),
+            'fileFormat' => $productExport->getFileFormat(),
+            'interval' => 999,
         ]], $this->context);
 
-        static::assertFalse($this->fileSystem->fileExists($filePath));
+        static::assertTrue($this->fileSystem->fileExists($filePath));
     }
 
     public static function generateByCronjobProvider(): \Generator

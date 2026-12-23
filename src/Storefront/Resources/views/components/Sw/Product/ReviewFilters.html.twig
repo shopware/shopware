@@ -14,8 +14,9 @@
 {# Points arrive as "5|2", or as a list from the legacy reviews. #}
 {% set requestPoints = app.request.get('points') %}
 {% set activePoints = requestPoints is iterable ? requestPoints : (requestPoints ? requestPoints|split('|') : []) %}
+{% set activeFilterCount = activePoints|length + (app.request.get('language') ? 1 : 0) %}
 {% set idSuffix = random() %}
-{% set languageId = 'sw-product-review-filters-language-' ~ idSuffix %}
+{% set languageCheckboxId = 'sw-product-review-filters-language-' ~ idSuffix %}
 
 {% set attributeDefaults = {
     class: 'sw-product-review-filters',
@@ -31,6 +32,7 @@
                 button:class="sw-product-review-filters__btn"
                 icon="sliders-horizontal"
                 filterName="{{ 'listing.filterTitle'|trans|striptags }}"
+                :count="activeFilterCount"
             >
                 {# Sw:Filter:Item needs the "sw-filter" class to update its badge. #}
                 <div class="sw-product-review-filters__panel sw-filter">
@@ -41,7 +43,7 @@
                             <input
                                 type="checkbox"
                                 class="sw-product-review-filters__checkbox form-check-input js-reviews-language-toggle"
-                                id="{{ languageId }}"
+                                id="{{ languageCheckboxId }}"
                                 name="language"
                                 value="filter-language"
                                 {% if app.request.get('language') %}checked="checked"{% endif %}
@@ -49,7 +51,7 @@
                             >
                             <label
                                 class="sw-product-review-filters__label form-check-label"
-                                for="{{ languageId }}"
+                                for="{{ languageCheckboxId }}"
                             >
                                 {{ 'detail.reviewLanguageFilterOption'|trans|sw_sanitize }}
                             </label>

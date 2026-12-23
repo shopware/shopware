@@ -236,7 +236,9 @@ class ProductReviewDataLoaderTest extends TestCase
     {
         yield 'a rating that is repeated thousands of times counts once' => [str_repeat('5|', 4000) . '2', ['5', '2']];
         yield 'values that are no rating of the scale are dropped' => ['0|6|-1|4.5|abc||3', ['3']];
-        yield 'a value without any rating leaves no filter' => ['abc', []];
+        yield 'a value without a valid rating (1 to 5) returns no reviews' => ['abc', ['0']];
+        yield 'a list without a valid rating (1 to 5) returns no reviews' => [['9', '0'], ['0']];
+        yield 'an empty value returns all reviews' => ['', []];
         yield 'a list of ratings is bounded like a single value' => [['5', '5', '9', ['4'], '2'], ['5', '2']];
     }
 

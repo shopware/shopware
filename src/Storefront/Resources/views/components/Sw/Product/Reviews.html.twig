@@ -18,6 +18,8 @@
 {% set customerReviewId = reviews and reviews.customerReview ? reviews.customerReview.id : null %}
 {# Prefer the copy from the current page: only that one has its language loaded. #}
 {% set ownReview = customerReviewId ? (reviews.entities.get(customerReviewId) ?? reviews.customerReview) : null %}
+{# Reviews exist, but the active filters match none. The own review ignores the filters, so it does not count. #}
+{% set filtersMatchNone = productReviewCount == 0 and matrix and matrix.totalReviewCount > 0 %}
 
 {% set elementId = attributes.all()['data-element-id'] ?? null %}
 
@@ -42,7 +44,7 @@
     <p
         class="sw-product-reviews__status visually-hidden"
         role="status"
-        data-message="{{ productReviewCount > 0 ? 'detail.reviewTitle'|trans({ '%count%': productReviewCount, '%total%': matrix.totalReviewCount }) : '' }}"
+        data-message="{{ productReviewCount > 0 ? 'detail.reviewTitle'|trans({ '%count%': productReviewCount, '%total%': matrix.totalReviewCount }) : (filtersMatchNone ? 'detail.reviewFilterEmpty'|trans : '') }}"
     ></p>
 
     {# Confirms a saved review. Outside the content, so a reload keeps it. #}
@@ -54,6 +56,15 @@
         hidden
     >
         {{ (customerReviewId ? 'detail.reviewFormSuccessUpdateAlert' : 'detail.reviewFormSuccessAlert')|trans|sw_sanitize }}
+    </twig:Sw:Alert>
+
+    {# Reports a failed reload. Outside the content, so a reload keeps it. #}
+    <twig:Sw:Alert
+        variant="danger"
+        class="sw-product-reviews__error d-none"
+        hidden
+    >
+        {{ 'detail.reviewReloadError'|trans|sw_sanitize }}
     </twig:Sw:Alert>
 
     <div class="sw-product-reviews__content">
@@ -96,19 +107,20 @@
                     </twig:Slot>
                 {% endif %}
             {% endblock %}
-        {% elseif reviews %}
-            {# Reviews exist, but the active filters match none. #}
-            {% if matrix and matrix.totalReviewCount > 0 %}
-                {% block empty_state %}
-                    <twig:Sw:Alert
-                        variant="info"
-                        class="sw-product-reviews__empty"
-                    >
-                        {{ 'detail.reviewListEmpty'|trans|sw_sanitize }}
-                    </twig:Sw:Alert>
-                {% endblock %}
-            {% endif %}
+        {% endif %}
 
+        {% if filtersMatchNone %}
+            {% block empty_state %}
+                <twig:Sw:Alert
+                    variant="info"
+                    class="sw-product-reviews__empty"
+                >
+                    {{ 'detail.reviewFilterEmpty'|trans|sw_sanitize }}
+                </twig:Sw:Alert>
+            {% endblock %}
+        {% endif %}
+
+        {% if reviews and productReviewCount == 0 and not ownReview %}
             {# Placeholder for review lists that do not have review items yet. #}
             <twig:Sw:Product:ReviewItemPlaceholder class="sw-product-reviews__placeholder"/>
         {% endif %}

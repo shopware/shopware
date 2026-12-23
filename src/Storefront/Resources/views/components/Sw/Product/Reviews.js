@@ -11,6 +11,7 @@ export default class ProductReviews extends ShopwareComponent {
         this.contentEl = this.el.querySelector('.sw-product-reviews__content');
         this.statusEl = this.el.querySelector('.sw-product-reviews__status');
         this.confirmationEl = this.el.querySelector('.sw-product-reviews__confirmation');
+        this.errorEl = this.el.querySelector('.sw-product-reviews__error');
         this.domParser = new DOMParser();
         this.activeParams = this.paramsFromUrl();
         this.debouncedReload = this.debounce(this.reload.bind(this), 200);
@@ -68,12 +69,16 @@ export default class ProductReviews extends ShopwareComponent {
     }
 
     toggleConfirmation(visible) {
-        if (!this.confirmationEl) {
+        this.toggleAlert(this.confirmationEl, visible);
+    }
+
+    toggleAlert(alertEl, visible) {
+        if (!alertEl) {
             return;
         }
 
-        this.confirmationEl.hidden = !visible;
-        this.confirmationEl.classList.toggle('d-none', !visible);
+        alertEl.hidden = !visible;
+        alertEl.classList.toggle('d-none', !visible);
     }
 
     withoutReviewParams() {
@@ -116,6 +121,7 @@ export default class ProductReviews extends ShopwareComponent {
 
         this.setLoading(true);
         this.statusEl.textContent = '';
+        this.toggleAlert(this.errorEl, false);
 
         // contentUrl already has the base path and elementId.
         const url = new URL(this.options.contentUrl, window.location.origin);
@@ -124,6 +130,10 @@ export default class ProductReviews extends ShopwareComponent {
         let fresh = null;
         try {
             const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
             const html = await response.text();
             fresh = this.domParser
                 .parseFromString(html, 'text/html')
@@ -134,7 +144,9 @@ export default class ProductReviews extends ShopwareComponent {
 
         this.setLoading(false);
 
+        // The old list stays, but the filters already show the new selection: tell the customer it did not apply.
         if (!fresh) {
+            this.toggleAlert(this.errorEl, true);
             return;
         }
 

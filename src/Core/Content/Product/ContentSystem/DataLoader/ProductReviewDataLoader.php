@@ -36,6 +36,11 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
      */
     private const MAX_POINTS = 5;
 
+    /**
+     * A rating no review can have. The review loader builds a filter for it that matches no review.
+     */
+    private const NO_RATING = '0';
+
     public function __construct(
         private readonly AbstractProductReviewLoader $productReviewLoader
     ) {
@@ -78,7 +83,7 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
         // The review loader only reads a list of ratings, so it gets a copy of the request that carries one.
         $points = $request->query->all()['points'] ?? null;
         if (\is_string($points)) {
-            $points = explode('|', $points);
+            $points = $points === '' ? [] : explode('|', $points);
         }
 
         if (\is_array($points)) {
@@ -105,6 +110,8 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
     /**
      * Keeps each rating of the scale once. The review loader builds one filter per rating it gets,
      * so the number of filters must not follow the length of a request value.
+     * If a value was sent but no valid rating (1 to 5) is left, it returns NO_RATING, so the result is empty
+     * instead of showing all reviews.
      *
      * @param array<mixed> $points
      *
@@ -113,7 +120,12 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
     private function filterRatings(array $points): array
     {
         $ratings = [];
+        $hasValue = false;
         foreach ($points as $point) {
+            if ($point !== '') {
+                $hasValue = true;
+            }
+
             if (!\is_string($point) || !ctype_digit($point)) {
                 continue;
             }
@@ -122,6 +134,11 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
             if ($rating >= 1 && $rating <= self::MAX_POINTS) {
                 $ratings[$rating] = (string) $rating;
             }
+        }
+
+        // An empty list means "no filter" to the review loader and would return all reviews.
+        if ($ratings === [] && $hasValue) {
+            return [self::NO_RATING];
         }
 
         return array_values($ratings);

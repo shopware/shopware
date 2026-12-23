@@ -12,9 +12,6 @@ export default class ProductReviewFilters extends ShopwareComponent {
         // The list drops its filters after a submitted review, so reset the controls too.
         this.onReviewSubmitted = this.handleReviewSubmitted.bind(this);
         window.Shopware.on('ReviewForm:Submitted', this.onReviewSubmitted);
-
-        // Sw:Filter:Item sits inside this element and initialises later. Wait for it before the first badge update.
-        window.queueMicrotask(() => this.updateBadge());
     }
 
     destroy() {

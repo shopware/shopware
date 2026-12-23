@@ -711,6 +711,8 @@
     "reviewBreakdownStars": "{1} %count% Stern|[0,Inf[ %count% Sterne",
     "reviewBreakdownText": "{1} %stars%, %count% Bewertung|[0,Inf[ %stars%, %count% Bewertungen",
     "reviewListEmpty": "Keine Bewertungen gefunden. Teilen Sie Ihre Erfahrungen mit anderen.",
+    "reviewFilterEmpty": "Keine Bewertungen entsprechen den ausgewählten Filtern.",
+    "reviewReloadError": "Die Bewertungen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
     "reviewEmptyStateTitle": "Noch keine Bewertungen",
     "reviewLoginHeader": "Anmelden",
     "reviewLoginDescription": "Bewertungen können nur von angemeldeten Benutzern abgegeben werden. Bitte loggen Sie sich ein, oder erstellen Sie einen neuen Account.",

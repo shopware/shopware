@@ -12,12 +12,13 @@ function reviewsMarkup(message = '', content = '') {
     return `
         <p class="sw-product-reviews__status" role="status" data-message="${message}"></p>
         <div class="sw-product-reviews__confirmation d-none" role="status" tabindex="-1" hidden></div>
+        <div class="sw-product-reviews__error d-none" role="alert" hidden></div>
         <div class="sw-product-reviews__content">${content}</div>
     `;
 }
 
 function reviewsResponse(message, content) {
-    return { text: async () => `<section data-element-id="reviews">${reviewsMarkup(message, content)}</section>` };
+    return { ok: true, text: async () => `<section data-element-id="reviews">${reviewsMarkup(message, content)}</section>` };
 }
 
 function createReviews() {
@@ -115,14 +116,10 @@ describe('Sw:Product:Reviews', () => {
         component.destroy();
     });
 
-    it('reports the star ratings with the other review filters and counts the active ones in the badge', async () => {
+    it('reports the star ratings with the other review filters and counts the active ones in the badge', () => {
         const { component, el } = createReviewFilters();
         const badge = vi.fn();
         el.querySelector('.sw-filter').addEventListener('Filter:UpdateBadge', (event) => badge(event.detail.content));
-
-        // Reported once the filter item around the filters had the time to start listening.
-        await Promise.resolve();
-        expect(badge).toHaveBeenLastCalledWith('');
 
         el.querySelectorAll('.js-reviews-points').forEach((points) => { points.checked = true; });
         el.querySelector('.js-reviews-language-toggle').checked = true;
@@ -193,6 +190,47 @@ describe('Sw:Product:Reviews', () => {
         await vi.waitFor(() => expect(component.el.hasAttribute('aria-busy')).toBe(false));
         expect(component.el.classList.contains('is--loading')).toBe(false);
         expect(content.innerHTML).toBe(markup);
+
+        component.destroy();
+    });
+
+    it('shows an error when the reload fails and hides it on the next successful reload', async () => {
+        const component = createReviews();
+        const error = component.el.querySelector('.sw-product-reviews__error');
+        const isShown = () => !error.hidden && !error.classList.contains('d-none');
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        fetchReviews.mockRejectedValueOnce(new Error('offline'));
+        listener('ReviewFilters:Change')({ productId: 'p1', params: { sort: 'points' } });
+
+        await vi.waitFor(() => expect(isShown()).toBe(true));
+        expect(window.history.pushState).not.toHaveBeenCalled();
+
+        listener('ReviewFilters:Change')({ productId: 'p1', params: { sort: 'createdAt' } });
+
+        await vi.waitFor(() => expect(window.history.pushState).toHaveBeenCalledOnce());
+        expect(isShown()).toBe(false);
+
+        component.destroy();
+    });
+
+    it('shows an error and keeps the reviews when the server answers with an error status', async () => {
+        const component = createReviews();
+        const error = component.el.querySelector('.sw-product-reviews__error');
+        const content = component.el.querySelector('.sw-product-reviews__content');
+        content.innerHTML = '<article class="sw-product-review-item"><h3>First</h3></article>';
+        const markup = content.innerHTML;
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        // An error page without the reviews element.
+        fetchReviews.mockResolvedValue({ ok: false, status: 500, text: async () => '<html></html>' });
+        listener('Pagination:Change')({ elementId: 'reviews', page: 2 });
+
+        await vi.waitFor(() => expect(error.hidden).toBe(false));
+        expect(error.classList.contains('d-none')).toBe(false);
+        expect(content.innerHTML).toBe(markup);
+        expect(console.error).toHaveBeenCalledWith('[Sw:Product:Reviews]: Reload failed.', expect.any(Error));
+        expect(window.history.pushState).not.toHaveBeenCalled();
 
         component.destroy();
     });

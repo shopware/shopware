@@ -13,7 +13,8 @@
     flex-direction: column;
 }
 
-.sw-product-reviews__pagination {
+.sw-product-reviews__pagination,
+.sw-product-reviews__list + .sw-product-reviews__empty {
     margin-top: var(--spacer-lg);
 }
 

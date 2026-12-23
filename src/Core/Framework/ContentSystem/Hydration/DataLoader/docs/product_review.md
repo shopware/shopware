@@ -6,6 +6,7 @@ The `points` parameter filters by rating.
 It takes several ratings in one value, separated like the options of a listing filter (`points=5|2`), or as a list (`points[]=5&points[]=2`).
 The loader turns the single value into a list before it calls the review loader of the core, which reads a list only.
 In both forms it keeps only the ratings `1` to `5`, each once, and drops every other value.
+If no valid rating (1 to 5) is left, the list of reviews is empty instead of showing all reviews.
 
 ```json
 {

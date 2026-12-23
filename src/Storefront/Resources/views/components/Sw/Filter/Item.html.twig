@@ -7,6 +7,7 @@
     slots = [],
     displayType = 'inline',
     icon = null,
+    count = 0,
 %}
 
 {% set filterItemId = 'filter-item-' ~ random() %}
@@ -27,6 +28,15 @@
         displayType: {
             inline: 'sw-filter-item__dropdown dropdown-menu',
             vertical: 'sw-filter-item__collapse collapse',
+        },
+    },
+}) %}
+
+{% set countCVA = cva({
+    base: 'sw-filter-item__count badge text-bg-secondary',
+    variants: {
+        hidden: {
+            true: 'is--hidden',
         },
     },
 }) %}
@@ -58,7 +68,7 @@
 <div {{ attributes.defaults(attributeDefaults) }}>
     <twig:Sw:Button {{ ...attributes.nested('button').defaults(buttonAttributes) }}>
         {{ filterName }}
-        <span class="sw-filter-item__count badge text-bg-secondary is--hidden">0</span>
+        <span class="{{ countCVA.apply({ hidden: count < 1 }) }}">{{ count }}</span>
         {# An icon replaces the arrows that show the open state. #}
         {% if icon %}
             <twig:Sw:Icon name="{{ icon }}" size="xs" />

@@ -711,6 +711,8 @@
     "reviewBreakdownStars": "{1} %count% star|[0,Inf[ %count% stars",
     "reviewBreakdownText": "{1} %stars%, %count% review|[0,Inf[ %stars%, %count% reviews",
     "reviewListEmpty": "No reviews found. Share your insights with others.",
+    "reviewFilterEmpty": "No reviews match the selected filters.",
+    "reviewReloadError": "The reviews could not be loaded. Please try again.",
     "reviewEmptyStateTitle": "No reviews yet",
     "reviewLoginHeader": "Login",
     "reviewLoginDescription": "Reviews can only be submitted while being logged in. Please enter your login details below.",

@@ -60,7 +60,7 @@
 
     {% block sw_customer_imitate_customer_modal_body %}
             <div
-                v-if="!isLoading && selectedSalesChannelDomains.length > 0"
+                v-if="!isLoading && selectedSalesChannelDomains.length"
                 class="imitate-customer-modal-container"
             >
         {% block sw_customer_imitate_customer_modal_domains_headline %}
@@ -90,7 +90,7 @@
 
                         <mt-icon
                             name="regular-external-link-s"
-                            size="14px"
+                            size="var(--scale-size-14)"
                             aria-hidden="true"
                         />
                     </span>

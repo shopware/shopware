@@ -29853,6 +29853,12 @@
         "sw-customer.general.tooltipLanguageSwitch": [
             "sw-customer"
         ],
+        "sw-customer.imitateCustomerModal.labelDomains": [
+            "sw-customer"
+        ],
+        "sw-customer.imitateCustomerModal.labelSalesChannel": [
+            "sw-customer"
+        ],
         "sw-customer.imitateCustomerModal.modalDescription": [
             "sw-customer"
         ],
@@ -29866,6 +29872,9 @@
             "sw-customer"
         ],
         "sw-customer.imitateCustomerModal.modalTitle": [
+            "sw-customer"
+        ],
+        "sw-customer.imitateCustomerModal.placeholderSalesChannel": [
             "sw-customer"
         ],
         "sw-customer.list.buttonAddCustomer": [

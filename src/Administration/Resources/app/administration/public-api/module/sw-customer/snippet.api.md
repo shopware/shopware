@@ -226,11 +226,14 @@ keys
   sw-customer.general.newCustomer
   sw-customer.general.placeholderSearchBar
   sw-customer.general.tooltipLanguageSwitch
-  sw-customer.imitateCustomerModal.modalDescription  {name}
+  sw-customer.imitateCustomerModal.labelDomains
+  sw-customer.imitateCustomerModal.labelSalesChannel
+  sw-customer.imitateCustomerModal.modalDescription
   sw-customer.imitateCustomerModal.modalInfo  {logout}
   sw-customer.imitateCustomerModal.modalInfoLogout
   sw-customer.imitateCustomerModal.modalInfoNoDomains
-  sw-customer.imitateCustomerModal.modalTitle  {name}
+  sw-customer.imitateCustomerModal.modalTitle
+  sw-customer.imitateCustomerModal.placeholderSalesChannel
   sw-customer.list.buttonAddCustomer
   sw-customer.list.columnActions
   sw-customer.list.columnActive

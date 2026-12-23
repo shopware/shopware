@@ -113,8 +113,8 @@ $sw-media-upload-v2-caption-icon-color: var(--color-icon-secondary-default);
 
     .sw-media-upload-v2__warning-icon {
         position: absolute;
-        bottom: 2px;
-        left: 2px;
+        bottom: var(--scale-size-8);
+        left: var(--scale-size-8);
     }
 
     .sw-media-upload-v2__preview {

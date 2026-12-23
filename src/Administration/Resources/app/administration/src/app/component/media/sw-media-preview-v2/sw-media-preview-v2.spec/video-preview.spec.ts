@@ -49,17 +49,23 @@ describe('src/app/component/media/sw-media-preview-v2 video preview', () => {
     });
 
     /** @characterization */
-    it.each([
+    it.activeFeatureFlags(['v6.8.0.0']).each([
         ['video', 'video/mp4'],
         ['audio', 'audio/mpeg'],
-    ])('shows the play button of a %s preview by default and hides it on request', async (_group, mimeType) => {
+    ])('shows no play button on a %s preview, as the preview cannot play without controls', async (_group, mimeType) => {
+        const wrapper = await createWrapper({ mimeType, url: 'media-url' });
+
+        expect(wrapper.find('.sw-media-preview-v2__play-button').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it.deprecated('v6.8.0.0').each([
+        ['video', 'video/mp4'],
+        ['audio', 'audio/mpeg'],
+    ])('keeps the play button of a %s preview before v6.8.0.0', async (_group, mimeType) => {
         const wrapper = await createWrapper({ mimeType, url: 'media-url' });
 
         expect(wrapper.find('.sw-media-preview-v2__play-button').exists()).toBe(true);
-
-        await setProps(wrapper, { hidePlayButton: true });
-
-        expect(wrapper.find('.sw-media-preview-v2__play-button').exists()).toBe(false);
     });
 
     /** @characterization */
@@ -78,7 +84,8 @@ describe('src/app/component/media/sw-media-preview-v2 video preview', () => {
 
         expect(wrapper.find('video source').attributes('src')).toBe('blob:trailer.mp4');
 
-        await setProps(wrapper, { hidePlayButton: true });
+        // Another render must not create a second URL
+        await setProps(wrapper, { hideTooltip: false });
 
         expect(createObjectURL).toHaveBeenCalledTimes(1);
 
@@ -95,6 +102,20 @@ describe('src/app/component/media/sw-media-preview-v2 video preview', () => {
 
         expect(wrapper.find('img.sw-media-preview-v2__item').attributes('src')).toBe('data:image/png;base64,aW1hZ2U=');
         expect(createObjectURL).not.toHaveBeenCalled();
+    });
+
+    /** @characterization */
+    it('keeps the object url of a video file that is shown again', async () => {
+        const video = new File(['video'], 'trailer.mp4', { type: 'video/mp4' });
+        const wrapper = await createWrapper(video);
+
+        await setProps(wrapper, { source: { mimeType: 'video/mp4', url: 'media-url' } });
+        await flushPromises();
+        await setProps(wrapper, { source: video });
+        await flushPromises();
+
+        expect(wrapper.find('video source').attributes('src')).toBe('blob:trailer.mp4');
+        expect(createObjectURL).toHaveBeenCalledTimes(1);
     });
 
     /** @characterization */

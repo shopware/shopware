@@ -12,11 +12,11 @@ component sw-media-preview-v2  public  js
 
 inject
   feature
+  fileValidationService
   repositoryFactory
 
 props
   autoplay?: boolean  default=false
-  hidePlayButton?: boolean  default=false
   hideTooltip?: boolean  default=true
   mediaIsPrivate?: boolean  default=false
   showControls?: boolean  default=false
@@ -32,9 +32,11 @@ emits
 data
   captionTracks: any
   dataUrl: any
+  height: any  [private]
   imagePreviewFailed: any
   trueSource: any
   urlPreviewFailed: any
+  videoPreviewFailed: any
   width: any
 
 computed
@@ -43,6 +45,12 @@ computed
   alt: any
   assetFilter: any
   canBeTransparent: any
+  fileIconBroken: any
+  fileIconFormat: any
+  fileIconLabel: any
+  fileIconMimeType: any
+  fileIconName: any
+  fileIconSize: any  [private]
   hasVideoCover: any
   isFile: any
   isIcon: any
@@ -56,10 +64,12 @@ computed
   mediaRepository: any
   mimeType: any
   mimeTypeGroup: any
-  placeholderIcon: any
-  placeholderIconPath: any
+  placeholderIcon: any  [deprecated tag:v6.8.0]
+  placeholderIconPath: any  [deprecated tag:v6.8.0]
   previewUrl: any
+  showPlayButton: any  [private]
   showUnsupportedFormatWarning: any
+  showVideoFallback: any
   sourceSet: any
   transparencyClass: any
   videoCaptions: any
@@ -76,18 +86,19 @@ methods
   fetchSourceIfNecessary(): Promise<any>
   getCurrentMediaId(): any
   getDataUrlFromFile(): Promise<any>
-  getObjectUrlFromFile(): any
+  getObjectUrlFromFile(): any  [private]
   getVideoCoverMediaId(mediaEntity: any): any
   loadCaptionTracks(): Promise<any>
   mountedComponent(): any
   onMediaLibraryItemUpdated(mediaId: any): any
-  onMediaLoadError(): any
+  onMediaLoadError(): any  [private]
   onPlayClick(originalDomEvent: any): any
   releaseCaptionTracks(): any
-  releaseObjectUrl(): any
+  releaseObjectUrl(): any  [private]
   reloadMediaElement(): any
   removeUrlPreview(): any
   showEvent(): any
+  updateSize(): any  [private]
 
 blocks
   sw_media_preview_v2
@@ -95,9 +106,13 @@ blocks
     sw_media_preview_v2_file_types  [after v-if]
       sw_media_preview_v2_file_type_check
         sw_media_preview_v2_file_type_audio
+          sw_media_preview_v2_file_type_audio_file_icon  [from v6.8.0]
         sw_media_preview_v2_file_type_image
+          sw_media_preview_v2_file_type_image_file_icon  [from v6.8.0]
         sw_media_preview_v2_file_type_placeholder
+          sw_media_preview_v2_file_type_placeholder_file_icon  [from v6.8.0]
         sw_media_preview_v2_file_type_video
+          sw_media_preview_v2_file_type_video_file_icon  [from v6.8.0]
           sw_media_preview_v2_video_captions
         sw_media_preview_v2_unsupported_format_warning
     sw_media_preview_v2_no_media

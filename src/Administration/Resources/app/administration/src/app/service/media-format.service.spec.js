@@ -2,7 +2,14 @@
  * @sw-package discovery
  */
 
-import { isPlayableMediaFormat, shouldShowUnsupportedFormatWarning } from './media-format.service';
+import fileValidationService from 'src/app/service/file-validation.service';
+import {
+    getFileIconFormat,
+    getFileNameOfUrl,
+    getMimeTypeByFileName,
+    isPlayableMediaFormat,
+    shouldShowUnsupportedFormatWarning,
+} from './media-format.service';
 
 describe('app/service/media-format.service.js', () => {
     it.each([
@@ -39,4 +46,72 @@ describe('app/service/media-format.service.js', () => {
             expect(shouldShowUnsupportedFormatWarning(mimeType)).toBe(expected);
         },
     );
+
+    describe('getMimeTypeByFileName', () => {
+        const validation = fileValidationService();
+
+        /** @characterization */
+        it.each([
+            ['manual.pdf', 'application/pdf'],
+            ['song.mp3', 'audio/mp3'],
+            ['clip.mov', 'video/quicktime'],
+            ['archive.unknown-extension', ''],
+        ])('resolves %s to the mime type %s, a playable one first', (fileName, expected) => {
+            expect(getMimeTypeByFileName(fileName, validation)).toBe(expected);
+        });
+
+        /** @characterization */
+        it('returns an empty string without the file validation service', () => {
+            expect(getMimeTypeByFileName('manual.pdf', undefined)).toBe('');
+        });
+    });
+
+    describe('getFileIconFormat', () => {
+        const validation = fileValidationService();
+
+        /** @characterization */
+        it.each([
+            ['application/pdf', 'pdf'],
+            ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'],
+            ['video/quicktime', 'mov'],
+        ])('takes the format of %s from the mime type', (mimeType, expected) => {
+            expect(getFileIconFormat(mimeType, validation)).toBe(expected);
+        });
+
+        /** @characterization */
+        it.each([
+            'application/octet-stream',
+            'text/plain',
+            'application/zip',
+            'application/x-zip',
+            'application/x-zip-compressed',
+            'application/x-unknown',
+            '',
+            null,
+            undefined,
+        ])('leaves the format open for the generic or unknown mime type %s', (mimeType) => {
+            expect(getFileIconFormat(mimeType, validation)).toBeUndefined();
+        });
+
+        /** @characterization */
+        it('leaves the format open without the file validation service', () => {
+            expect(getFileIconFormat('application/pdf', undefined)).toBeUndefined();
+        });
+    });
+
+    describe('getFileNameOfUrl', () => {
+        /** @characterization */
+        it.each([
+            ['https://example.com/files/manual.pdf', 'manual.pdf'],
+            ['https://example.com/files/manual.pdf?download=1#page=2', 'manual.pdf'],
+            ['https://example.com/download', 'download'],
+        ])('reads the file name of %s as %s', (href, expected) => {
+            expect(getFileNameOfUrl(new URL(href))).toBe(expected);
+        });
+
+        /** @characterization */
+        it('returns an empty string for a value that is no URL', () => {
+            expect(getFileNameOfUrl({ href: 'not a url' })).toBe('');
+        });
+    });
 });

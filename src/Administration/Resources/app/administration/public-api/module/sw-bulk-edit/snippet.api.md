@@ -169,6 +169,7 @@ keys
   sw-bulk-edit.product.deliverability.restockTime.placeholderRestockTime
   sw-bulk-edit.product.deliverability.stock.changeLabel
   sw-bulk-edit.product.deliverability.stock.placeholderStock
+  sw-bulk-edit.product.documents.applyToVariantsHelp
   sw-bulk-edit.product.documents.bannerClear
   sw-bulk-edit.product.documents.bannerClearLanguage
   sw-bulk-edit.product.documents.bannerClearVariants

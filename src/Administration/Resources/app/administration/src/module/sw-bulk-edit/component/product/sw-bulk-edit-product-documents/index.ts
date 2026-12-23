@@ -131,7 +131,7 @@ export default Shopware.Component.wrapComponentConfig({
         variantOptionHelpText(): string {
             return this.isClear
                 ? this.$t('sw-product.documentForm.removeFromVariantsHelp')
-                : this.$t('sw-product.documentForm.applyToVariantsHelp');
+                : this.$t('sw-bulk-edit.product.documents.applyToVariantsHelp');
         },
 
         hintText(): string {

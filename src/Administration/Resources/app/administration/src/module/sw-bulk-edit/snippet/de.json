@@ -153,7 +153,8 @@
         "bannerClearLanguage": "Entfernt die Version in dieser Sprache von den Dokumenten der ausgewählten Produkte. Stattdessen werden Name und Datei aus der Fallback-Sprache verwendet. Wechsle zur Standardsprache, um Dokumente hinzuzufügen oder zu ersetzen.",
         "bannerOverwrite": "{count} Produkt verliert seine aktuellen Dokumente. Die Dateien bleiben im Medien-Modul. | {count} Produkte verlieren ihre aktuellen Dokumente. Die Dateien bleiben im Medien-Modul.",
         "bannerClear": "Entfernt alle Dokumente der ausgewählten Produkte. Die Dateien bleiben im Medien-Modul.",
-        "bannerClearVariants": "Entfernt die eigenen Dokumente der Varianten, sodass sie wieder die Dokumente des Hauptprodukts zeigen. Die Dateien bleiben im Medien-Modul."
+        "bannerClearVariants": "Entfernt die eigenen Dokumente der Varianten, sodass sie wieder die Dokumente des Hauptprodukts zeigen. Die Dateien bleiben im Medien-Modul.",
+        "applyToVariantsHelp": "Aktualisiert nur Varianten, die noch ein Dokument mit demselben Namen und derselben Datei wie das Hauptprodukt haben. Varianten, die nur eigene Dokumente haben, behalten diese."
       },
       "labelling": {
         "cardTitle": "Auszeichnung",

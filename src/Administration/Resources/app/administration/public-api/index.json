@@ -26889,6 +26889,9 @@
         "sw-bulk-edit.product.deliverability.stock.placeholderStock": [
             "sw-bulk-edit"
         ],
+        "sw-bulk-edit.product.documents.applyToVariantsHelp": [
+            "sw-bulk-edit"
+        ],
         "sw-bulk-edit.product.documents.bannerClear": [
             "sw-bulk-edit"
         ],

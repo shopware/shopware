@@ -16,6 +16,7 @@ export function getCollection(entity, collection, total = collection.length) {
 export const stateHistoryFixture = [
     {
         entityName: 'order_delivery',
+        referencedId: '3',
         fromStateMachineState: {
             technicalName: 'open',
             translated: {
@@ -85,6 +86,7 @@ export const orderProp = {
     deliveries: getCollection('order_delivery', [
         {
             id: '3',
+            shippingCosts: { totalPrice: 4.99 },
             stateMachineState: {
                 technicalName: 'open',
                 translated: {

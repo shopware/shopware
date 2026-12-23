@@ -11,3 +11,5 @@
  */
 
 /// <reference types="jest" />
+// The harness's own additions: `it.deprecated()`, `it.activeFeatureFlags()` and `toHaveTriggered()`, among others.
+/// <reference path="../test/_setup/test-utils.d.ts" />

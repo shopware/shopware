@@ -2,17 +2,22 @@
 
 namespace Shopware\Tests\Unit\Core\Checkout\Promotion\Cart;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\Extension\CheckoutPlaceOrderExtension;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Promotion\Cart\Extension\LockExtension;
+use Shopware\Core\Checkout\Promotion\Cart\PromotionCollector;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionProcessor;
 use Shopware\Core\Checkout\Promotion\Cart\PromotionRedemptionLocker;
 use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
+use Shopware\Core\Kernel;
 use Shopware\Core\Test\Generator;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\SharedLockInterface;
@@ -105,6 +110,57 @@ class PromotionRedemptionLockerTest extends TestCase
         static::assertNotNull($lockExtension);
 
         static::assertSame(['promotion-id' => $lock], $lockExtension->locks);
+    }
+
+    public function testAcquireLockDropsPromotionsCachedBeforeTheLock(): void
+    {
+        $lock = static::createStub(SharedLockInterface::class);
+        $lock->method('acquire')->willReturn(true);
+        $lockFactory = static::createStub(LockFactory::class);
+        $lockFactory->method('createLock')->willReturn($lock);
+
+        $cart = new Cart('test');
+        $lineItem = new LineItem('id', PromotionProcessor::LINE_ITEM_TYPE);
+        $lineItem->setPayloadValue('promotionId', 'promotion-id');
+        $lineItem->setPayloadValue('limitedRedemptions', true);
+        $lineItem->setPayloadValue('hasGlobalRedemptionLimit', true);
+        $cart->add($lineItem);
+        $cart->getData()->set(PromotionCollector::CACHE_KEY_CODE, 'stale');
+        $cart->getData()->set(PromotionCollector::CACHE_KEY_AUTO, 'stale');
+        $cart->getData()->set('product-id', 'kept');
+
+        (new PromotionRedemptionLocker($lockFactory))
+            ->acquireLocks(new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag()));
+
+        static::assertFalse($cart->getData()->has(PromotionCollector::CACHE_KEY_CODE));
+        static::assertFalse($cart->getData()->has(PromotionCollector::CACHE_KEY_AUTO));
+        static::assertTrue($cart->getData()->has('product-id'));
+    }
+
+    public function testAcquireLockSwitchesToThePrimaryDatabase(): void
+    {
+        $lock = static::createStub(SharedLockInterface::class);
+        $lock->method('acquire')->willReturn(true);
+        $lockFactory = static::createStub(LockFactory::class);
+        $lockFactory->method('createLock')->willReturn($lock);
+
+        $cart = new Cart('test');
+        $lineItem = new LineItem('id', PromotionProcessor::LINE_ITEM_TYPE);
+        $lineItem->setPayloadValue('code', 'promotion-code');
+        $lineItem->setPayloadValue('limitedRedemptions', true);
+        $cart->add($lineItem);
+
+        $connection = $this->createMock(PrimaryReadReplicaConnection::class);
+        $connection->expects($this->once())->method('ensureConnectedToPrimary');
+
+        $previousConnection = ConnectionSwappingKernel::swapConnection($connection);
+
+        try {
+            (new PromotionRedemptionLocker($lockFactory))
+                ->acquireLocks(new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag()));
+        } finally {
+            ConnectionSwappingKernel::swapConnection($previousConnection);
+        }
     }
 
     public function testAcquireLockWithMultiplePromotionItem(): void
@@ -214,12 +270,14 @@ class PromotionRedemptionLockerTest extends TestCase
         $lineItem->setPayloadValue('code', 'promotion-code');
         $lineItem->setPayloadValue('limitedRedemptions', false);
         $cart->add($lineItem);
+        $cart->getData()->set(PromotionCollector::CACHE_KEY_CODE, 'cached');
         $extension = new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag());
 
         $locker->acquireLocks($extension);
 
         $lockExtension = $extension->getExtensionOfType(LockExtension::KEY, LockExtension::class);
         static::assertNull($lockExtension);
+        static::assertTrue($cart->getData()->has(PromotionCollector::CACHE_KEY_CODE));
     }
 
     public function testAcquireLockWithoutPromotionItem(): void
@@ -265,6 +323,7 @@ class PromotionRedemptionLockerTest extends TestCase
         static::assertNull($lockExtension);
     }
 
+    #[DoesNotPerformAssertions]
     public function testReleaseLocksWithoutExtension(): void
     {
         $lockFactory = static::createStub(LockFactory::class);
@@ -273,7 +332,6 @@ class PromotionRedemptionLockerTest extends TestCase
         $extension = new CheckoutPlaceOrderExtension(new Cart('test'), Generator::generateSalesChannelContext(), new RequestDataBag());
 
         $locker->releaseLocks($extension);
-        static::expectNotToPerformAssertions();
     }
 
     public function testGetLockKey(): void
@@ -281,5 +339,19 @@ class PromotionRedemptionLockerTest extends TestCase
         $locker = new PromotionRedemptionLocker(static::createStub(LockFactory::class));
         $key = $locker->getLockKey('promotion-id');
         static::assertSame('promotion-promotion-id', $key);
+    }
+}
+
+/**
+ * @internal
+ */
+class ConnectionSwappingKernel extends Kernel
+{
+    public static function swapConnection(?Connection $connection): ?Connection
+    {
+        $previousConnection = self::$connection;
+        self::$connection = $connection;
+
+        return $previousConnection;
     }
 }

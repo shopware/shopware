@@ -3,6 +3,7 @@
  */
 
 import template from './sw-sales-channel-detail-base.html.twig';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import './sw-sales-channel-detail-base.scss';
 
 const { Component, Mixin, Context, Defaults } = Shopware;
@@ -26,6 +27,7 @@ export default {
         repositoryFactory: 'repositoryFactory',
         knownIpsService: 'knownIpsService',
         acl: 'acl',
+        feature: 'feature',
         /** @deprecated tag:v6.8.0 - Will be removed */
         swSalesChannelDetailGetAgenticCommerceExportConfig: {
             from: 'swSalesChannelDetailGetAgenticCommerceExportConfig',
@@ -41,6 +43,7 @@ export default {
         'valid-file-name',
         'access-key-changed',
         'domain-changed',
+        'update:store-api-mcp-enabled',
     ],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
@@ -95,6 +98,12 @@ export default {
             type: Array,
             required: false,
             default: () => [],
+        },
+
+        storeApiMcpEnabled: {
+            type: Boolean,
+            required: false,
+            default: false,
         },
     },
 
@@ -151,8 +160,38 @@ export default {
             return this.salesChannel && this.salesChannel.typeId === Defaults.agenticCommerceTypeId;
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `isAgenticCommerce`
+         *
+         * Reads `isAgenticCommerce` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedIsAgenticCommerce() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'isAgenticCommerce');
+        },
+
         isProductExportChannel() {
-            return this.isProductComparison || this.isAgenticCommerce;
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return this.isProductComparison;
+            }
+
+            return this.isProductComparison || this.deprecatedIsAgenticCommerce;
+        },
+
+        /**
+         * @private
+         *
+         * Shows the API access card, which Agentic Commerce channels hide until 6.8.
+         */
+        showOptionsApiCard() {
+            // @deprecated tag:v6.8.0 - Agentic Commerce moves to the SwagAgenticCommerce extension, only the body of this `if` stays
+            if (Shopware.Feature.isActive('V6_8_0_0')) {
+                return Boolean(this.salesChannel);
+            }
+
+            return Boolean(this.salesChannel) && !this.deprecatedIsAgenticCommerce;
         },
 
         isGoogleProductSearchTemplate() {
@@ -184,8 +223,28 @@ export default {
             return filtered.length > 0 ? filtered : [entries[0]];
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `resolvedAgenticCommerceExportConfig`
+         *
+         * Reads `resolvedAgenticCommerceExportConfig` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedResolvedAgenticCommerceExportConfig() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'resolvedAgenticCommerceExportConfig');
+        },
+
         isHeadlessSalesChannel() {
             return this.salesChannel?.typeId === Defaults.apiSalesChannelTypeId;
+        },
+
+        /**
+         * @private
+         *
+         * Only Storefront and headless Sales Channels are reached through the Store API.
+         */
+        showStoreApiMcpSwitch() {
+            return this.isStorefront || this.isHeadlessSalesChannel;
         },
 
         storefrontSalesChannelDomainCriteria() {
@@ -594,8 +653,11 @@ export default {
         templateSelectOptions() {
             return this.templateOptions
                 .filter((exportTemplate) => {
-                    if (this.isAgenticCommerce) {
-                        return exportTemplate.salesChannelTypeId === Defaults.agenticCommerceTypeId;
+                    // @deprecated tag:v6.8.0 - Will be removed, Agentic Commerce moves to the SwagAgenticCommerce extension
+                    if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                        if (this.deprecatedIsAgenticCommerce) {
+                            return exportTemplate.salesChannelTypeId === Defaults.agenticCommerceTypeId;
+                        }
                     }
 
                     return !exportTemplate.salesChannelTypeId;
@@ -1033,6 +1095,41 @@ export default {
             if (configEntry.errors?.[fieldName]) {
                 delete configEntry.errors[fieldName];
             }
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getAgenticCommerceExportElementBind`
+         *
+         * Calls `getAgenticCommerceExportElementBind` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedGetAgenticCommerceExportElementBind(element) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getAgenticCommerceExportElementBind(element));
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `getAgenticCommerceExportCardTitle`
+         *
+         * Calls `getAgenticCommerceExportCardTitle` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedGetAgenticCommerceExportCardTitle(configEntry) {
+            return Shopware.Feature.silence('V6_8_0_0', () => this.getAgenticCommerceExportCardTitle(configEntry));
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `onAgenticCommerceExportFieldUpdate`
+         *
+         * Calls `onAgenticCommerceExportFieldUpdate` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedOnAgenticCommerceExportFieldUpdate(configEntry, fieldName, value) {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.onAgenticCommerceExportFieldUpdate(configEntry, fieldName, value);
+            });
         },
 
         onTrackingConfigChange(config) {

@@ -44,7 +44,7 @@ async function createWrapper(props = {}, stubs = {}) {
                     `,
                     },
                     'sw-sidebar-collapse': true,
-                    'sw-skeleton-bar': true,
+                    'mt-skeleton-bar': true,
                     ...stubs,
                 },
                 provide: {
@@ -258,6 +258,90 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         expect(actualNonFavorites.items[0].name).toBe('product_detail_slot3');
     });
 
+    /**
+     * The element selection sorted by technical name, so the shown labels were out of order.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16655
+     */
+    it('should list the selectable elements sorted by their label', async () => {
+        const cmsService = Shopware.Service('cmsService');
+        ['shop_slot_a:Zebra', 'shop_slot_b:Apple', 'shop_slot_c:Mango'].forEach((entry) => {
+            const [name, label] = entry.split(':');
+            cmsService.registerCmsElement({
+                name,
+                label,
+                component: 'foo-bar',
+                configComponent: 'foo-bar',
+                previewComponent: 'foo-bar',
+                allowedPageTypes: [CMS.PAGE_TYPES.SHOP],
+            });
+        });
+        Shopware.Store.get('cmsPage').currentPageType = CMS.PAGE_TYPES.SHOP;
+
+        const wrapper = await createWrapper(
+            {
+                element: {
+                    type: 'with_config_and_unlocked',
+                    locked: false,
+                },
+                active: true,
+            },
+            {
+                'sw-sidebar-collapse': {
+                    template: '<div><slot name="content"></slot></div>',
+                },
+            },
+        );
+
+        await wrapper.find('.sw-cms-slot__element-action').trigger('click');
+
+        const labels = wrapper.findAll('.element-selection__label').map((label) => label.text());
+        expect(labels).toEqual([
+            'Apple',
+            'Mango',
+            'Zebra',
+        ]);
+    });
+
+    it('should list selectable elements with the same label sorted by their technical name', async () => {
+        const cmsService = Shopware.Service('cmsService');
+        ['b', 'a'].forEach((suffix) => {
+            cmsService.registerCmsElement({
+                name: `shop_slot_same_${suffix}`,
+                label: 'Same label',
+                component: 'foo-bar',
+                configComponent: 'foo-bar',
+                previewComponent: `preview-same-${suffix}`,
+                allowedPageTypes: [CMS.PAGE_TYPES.SHOP],
+            });
+        });
+        Shopware.Store.get('cmsPage').currentPageType = CMS.PAGE_TYPES.SHOP;
+
+        const wrapper = await createWrapper(
+            {
+                element: {
+                    type: 'with_config_and_unlocked',
+                    locked: false,
+                },
+                active: true,
+            },
+            {
+                'sw-sidebar-collapse': {
+                    template: '<div><slot name="content"></slot></div>',
+                },
+                'preview-same-a': { template: '<div class="preview-same">a</div>' },
+                'preview-same-b': { template: '<div class="preview-same">b</div>' },
+            },
+        );
+
+        await wrapper.find('.sw-cms-slot__element-action').trigger('click');
+
+        expect(wrapper.findAll('.preview-same').map((preview) => preview.text())).toEqual([
+            'a',
+            'b',
+        ]);
+    });
+
     it('should have modalVariant "large" if the element type is not "html"', async () => {
         const wrapper = await createWrapper();
 
@@ -381,23 +465,16 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
     });
 
     it('should show an error state after 10s when element is not existing', async () => {
-        const wrapper = await createWrapper(
-            {
-                element: {
-                    type: 'not-existing',
-                },
+        const wrapper = await createWrapper({
+            element: {
+                type: 'not-existing',
             },
-            {
-                'sw-skeleton-bar': await wrapTestComponent('sw-skeleton-bar', { sync: true }),
-                'sw-skeleton-bar-deprecated': true,
-                'mt-skeleton-bar': true,
-            },
-        );
+        });
 
         // Element not found should not be visible
         expect(wrapper.find('.sw-cms-slot__element-not-found').exists()).toBe(false);
         // Loading skeleton should be visible
-        expect(wrapper.find('sw-skeleton-bar-deprecated-stub').exists()).toBe(true);
+        expect(wrapper.find('mt-skeleton-bar-stub').exists()).toBe(true);
 
         // Advance time by 10s
         jest.advanceTimersByTime(10000);
@@ -406,7 +483,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         // Element not found should be visible after 10 seconds
         expect(wrapper.find('.sw-cms-slot__element-not-found').exists()).toBe(true);
         // Loading skeleton should not be visible after 10 seconds
-        expect(wrapper.find('sw-skeleton-bar-deprecated-stub').exists()).toBe(false);
+        expect(wrapper.find('mt-skeleton-bar-stub').exists()).toBe(false);
     });
 
     const toggleElementSelectionModalDataProvider = [
@@ -589,7 +666,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
                         template: '<div class="sw-modal"><slot></slot></div>',
                     },
                     'sw-sidebar-collapse': true,
-                    'sw-skeleton-bar': true,
+                    'mt-skeleton-bar': true,
                 },
                 provide: {
                     cmsService: Shopware.Service('cmsService'),

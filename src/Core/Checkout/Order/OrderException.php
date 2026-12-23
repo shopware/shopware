@@ -137,6 +137,15 @@ class OrderException extends HttpException
         );
     }
 
+    public static function paymentMethodLockedByPromotion(): self
+    {
+        return new self(
+            Response::HTTP_FORBIDDEN,
+            self::ORDER_PAYMENT_METHOD_NOT_CHANGEABLE_CODE,
+            'The payment method can not be changed, because a promotion of the order depends on it.'
+        );
+    }
+
     public static function orderNotCancellable(): self
     {
         return new self(

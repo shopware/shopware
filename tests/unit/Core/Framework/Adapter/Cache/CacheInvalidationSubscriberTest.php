@@ -13,7 +13,6 @@ use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Category\SalesChannel\CategoryRoute;
 use Shopware\Core\Content\Category\SalesChannel\NavigationRoute;
 use Shopware\Core\Content\LandingPage\SalesChannel\LandingPageRoute;
-use Shopware\Core\Content\Media\Event\MediaIndexerEvent;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingAssignedProducts\ProductCrossSellingAssignedProductsDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSellingTranslation\ProductCrossSellingTranslationDefinition;
@@ -151,7 +150,10 @@ class CacheInvalidationSubscriberTest extends TestCase
             $tags = array_merge($tags, $invalidated);
         });
 
-        $this->createSubscriber()->invalidateMedia(new MediaIndexerEvent([Uuid::randomHex()], Context::createDefaultContext(), []));
+        $event = EntityWrittenContainerEvent::createWithWrittenEvents([
+            'media' => [new EntityWriteResult(Uuid::randomHex(), [], 'media', EntityWriteResult::OPERATION_UPDATE)],
+        ], Context::createDefaultContext(), []);
+        $this->createSubscriber()->onMediaWritten($event);
 
         foreach ([
             EntityCacheKeyGenerator::buildProductTag($ids['product']),

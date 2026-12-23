@@ -49,6 +49,8 @@ class ProductEntity extends Entity implements \Stringable
 
     protected ?string $parentId = null;
 
+    protected ?string $parentVersionId = null;
+
     protected int $childCount = 0;
 
     protected int $autoIncrement;
@@ -56,6 +58,8 @@ class ProductEntity extends Entity implements \Stringable
     protected ?string $taxId = null;
 
     protected ?string $manufacturerId = null;
+
+    protected ?string $productManufacturerVersionId = null;
 
     protected ?string $unitId = null;
 
@@ -183,7 +187,7 @@ class ProductEntity extends Entity implements \Stringable
 
     protected ?UnitEntity $unit = null;
 
-    protected ProductPriceCollection $prices;
+    protected ?ProductPriceCollection $prices = null;
 
     protected ?ProductMediaEntity $cover = null;
 
@@ -194,6 +198,8 @@ class ProductEntity extends Entity implements \Stringable
     protected ?ProductMediaCollection $media = null;
 
     protected ?string $cmsPageId = null;
+
+    protected ?string $cmsPageVersionId = null;
 
     protected ?CmsPageEntity $cmsPage = null;
 
@@ -221,6 +227,8 @@ class ProductEntity extends Entity implements \Stringable
     protected ?CategoryCollection $categoriesRo = null;
 
     protected ?string $coverId = null;
+
+    protected ?string $productMediaVersionId = null;
 
     protected ?ProductVisibilityCollection $visibilities = null;
 
@@ -262,6 +270,8 @@ class ProductEntity extends Entity implements \Stringable
     protected ?CustomerWishlistProductCollection $wishlists = null;
 
     protected ?string $canonicalProductId = null;
+
+    protected ?string $canonicalProductVersionId = null;
 
     protected ?ProductEntity $canonicalProduct = null;
 
@@ -312,6 +322,16 @@ class ProductEntity extends Entity implements \Stringable
         $this->parentId = $parentId;
     }
 
+    public function getParentVersionId(): ?string
+    {
+        return $this->parentVersionId;
+    }
+
+    public function setParentVersionId(?string $parentVersionId): void
+    {
+        $this->parentVersionId = $parentVersionId;
+    }
+
     public function getTaxId(): ?string
     {
         return $this->taxId;
@@ -330,6 +350,16 @@ class ProductEntity extends Entity implements \Stringable
     public function setManufacturerId(?string $manufacturerId): void
     {
         $this->manufacturerId = $manufacturerId;
+    }
+
+    public function getProductManufacturerVersionId(): ?string
+    {
+        return $this->productManufacturerVersionId;
+    }
+
+    public function setProductManufacturerVersionId(?string $productManufacturerVersionId): void
+    {
+        $this->productManufacturerVersionId = $productManufacturerVersionId;
     }
 
     public function getUnitId(): ?string
@@ -855,6 +885,16 @@ class ProductEntity extends Entity implements \Stringable
         $this->cmsPageId = $cmsPageId;
     }
 
+    public function getCmsPageVersionId(): ?string
+    {
+        return $this->cmsPageVersionId;
+    }
+
+    public function setCmsPageVersionId(?string $cmsPageVersionId): void
+    {
+        $this->cmsPageVersionId = $cmsPageVersionId;
+    }
+
     /**
      * @return array<string, array<string, array<string, mixed>>|null>|null
      */
@@ -1009,6 +1049,16 @@ class ProductEntity extends Entity implements \Stringable
     public function setCoverId(string $coverId): void
     {
         $this->coverId = $coverId;
+    }
+
+    public function getProductMediaVersionId(): ?string
+    {
+        return $this->productMediaVersionId;
+    }
+
+    public function setProductMediaVersionId(?string $productMediaVersionId): void
+    {
+        $this->productMediaVersionId = $productMediaVersionId;
     }
 
     public function getVisibilities(): ?ProductVisibilityCollection
@@ -1283,6 +1333,16 @@ class ProductEntity extends Entity implements \Stringable
     public function setCanonicalProductId(string $canonicalProductId): void
     {
         $this->canonicalProductId = $canonicalProductId;
+    }
+
+    public function getCanonicalProductVersionId(): ?string
+    {
+        return $this->canonicalProductVersionId;
+    }
+
+    public function setCanonicalProductVersionId(?string $canonicalProductVersionId): void
+    {
+        $this->canonicalProductVersionId = $canonicalProductVersionId;
     }
 
     public function getCanonicalProduct(): ?ProductEntity

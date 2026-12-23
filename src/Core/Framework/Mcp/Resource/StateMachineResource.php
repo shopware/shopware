@@ -5,10 +5,10 @@ namespace Shopware\Core\Framework\Mcp\Resource;
 use Mcp\Capability\Attribute\McpResource;
 use Mcp\Schema\Result\ReadResourceResult;
 use Mcp\Server\RequestContext;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\System\StateMachine\StateMachineCollection;
 
@@ -19,7 +19,7 @@ use Shopware\Core\System\StateMachine\StateMachineCollection;
 #[McpResource(
     uri: 'shopware://state-machines',
     name: 'shopware-state-machines',
-    description: 'All state machines with their states and transitions. Use this to understand valid actions for shopware-order-state.'
+    description: 'All state machines with their states and transitions. Use this to understand valid actions for shopware-state-transition.'
 )]
 class StateMachineResource
 {
@@ -30,6 +30,7 @@ class StateMachineResource
      */
     public function __construct(
         private readonly EntityRepository $stateMachineRepository,
+        private readonly McpContextProvider $contextProvider,
     ) {
     }
 
@@ -40,7 +41,7 @@ class StateMachineResource
         $criteria->addAssociation('transitions.fromStateMachineState');
         $criteria->addAssociation('transitions.toStateMachineState');
 
-        $result = $this->stateMachineRepository->search($criteria, Context::createDefaultContext());
+        $result = $this->stateMachineRepository->search($criteria, $this->contextProvider->getContext());
 
         $machines = [];
         foreach ($result->getEntities() as $machine) {

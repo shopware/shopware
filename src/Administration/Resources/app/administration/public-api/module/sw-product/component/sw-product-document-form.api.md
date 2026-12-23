@@ -14,8 +14,8 @@ component sw-product-document-form  private  ts  [private]
 inject
   acl  [private]
   entityFactory  [private]
-  fileValidationService  [private]
   mediaDefaultFolderService  [private]
+  productDocumentApiService  [private]
   repositoryFactory  [private]
 
 data
@@ -29,6 +29,7 @@ data
   showMediaModal: any  [private]
   showRestoreInheritanceModal: any  [private]
   showUploadModal: any  [private]
+  uploadSettings: any  [private]
 
 computed
   canAddDocuments: boolean  [private]
@@ -69,6 +70,8 @@ methods
   isMissingLanguageVersion(document: Entity<'product_document'>): boolean  [private]
   isValidMedia(media: Entity<'media'>, exceptDocument: Entity<'product_document'> | null): boolean  [private]
   isVariantOnly(document: Entity<'product_document'>): boolean  [private]
+  loadMediaFolderId(): Promise<void>  [private]
+  loadUploadSettings(): Promise<void>  [private]
   moveDocument(document: Entity<'product_document'>, offset: number): void  [private]
   onConfirmRestoreInheritance(): void  [private]
   onDocumentSelectionChange(selection: Record<string, Entity<'product_document'>>): void  [private]
@@ -107,6 +110,11 @@ blocks
     sw_product_document_form_upload_listener  [scope: isInheritField, removeInheritance] [private]
     sw_product_document_form_upload_modal  [scope: isInheritField, removeInheritance] [private]
       sw_product_document_form_upload_input  [scope: isInheritField, removeInheritance] [private]
+
+position-ids
+  sw-product-detail-base-documents  card  host=mt-card  block=sw_product_document_form  [public]
+  sw-product-detail-base-documents__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_document_form  [public]
+  sw-product-detail-base-documents__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_document_form  [public]
 
 refs
   documentGrid  -> sw-data-grid  block=sw_product_document_form_grid  [private]

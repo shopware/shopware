@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\RepositoryIterator;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException as DeprecatedUnmappedFieldException;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -25,12 +26,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexingMessage;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\ManyToManyIdFieldUpdater;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\QueryStringParser;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEntity;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -48,7 +47,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      * @internal
      *
      * @param EntityRepository<ProductCollection> $repository
-     * @param EntityRepository<LanguageCollection> $languageRepository
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
@@ -56,9 +55,10 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         private readonly EntityRepository $repository,
         private readonly MessageBusInterface $messageBus,
         private readonly ManyToManyIdFieldUpdater $manyToManyIdFieldUpdater,
-        private readonly EntityRepository $languageRepository,
+        private readonly ProductIndexingLanguageLoader $languageLoader,
         private readonly bool $indexingEnabled,
         ?ParameterBagInterface $parameterBag = null,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
         $maxResultWindow = self::SEARCH_PAGE_SIZE;
         if ($parameterBag?->has('elasticsearch.enabled') && $parameterBag->get('elasticsearch.enabled')) {
@@ -161,7 +161,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
 
         $ids = array_unique([...$toBeAdded, ...$toBeDeleted]);
 
-        foreach (array_chunk($ids, 250) as $chunkedIds) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunkedIds) {
             $this->manyToManyIdFieldUpdater->update(
                 ProductDefinition::ENTITY_NAME,
                 $chunkedIds,
@@ -207,10 +207,10 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
 
         $streams = $this->connection->fetchAllAssociative('SELECT id, api_filter FROM product_stream WHERE invalid = 0 AND api_filter IS NOT NULL');
 
-        $languageContexts = $this->getLanguageContexts($context);
+        $languageContexts = $streams === [] ? [] : $this->getLanguageContexts($context);
 
-        /** @var list<array{streamId: string, productIds: list<string>}> $matches */
-        $matches = [];
+        /** @var array<string, list<string>> $matchesByStream */
+        $matchesByStream = [];
 
         foreach ($streams as $stream) {
             $filter = json_decode((string) $stream['api_filter'], true, 512, \JSON_THROW_ON_ERROR);
@@ -232,26 +232,33 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
                 continue;
             }
 
-            if ($matchedIds === []) {
-                continue;
-            }
-
-            $matches[] = ['streamId' => (string) $stream['id'], 'productIds' => $matchedIds];
+            $matchesByStream[(string) $stream['id']] = $matchedIds;
         }
 
-        RetryableTransaction::retryable($this->connection, function () use ($ids, $matches): void {
-            if ($matches !== []) {
-                $this->lockProducts($ids);
+        if ($this->diffMappings($ids, $matchesByStream) === ['inserts' => [], 'deletes' => []]) {
+            return;
+        }
+
+        // deleting and inserting in one transaction keeps readers from seeing a product that is
+        // temporarily missing from a stream it still belongs to
+        RetryableTransaction::retryable($this->connection, function () use ($ids, $matchesByStream): void {
+            $this->lockProducts($ids);
+
+            ['inserts' => $inserts, 'deletes' => $deletes] = $this->diffMappings($ids, $matchesByStream);
+
+            foreach ($deletes as $streamId => $productIds) {
+                $this->connection->executeStatement(
+                    'DELETE FROM product_stream_mapping WHERE product_id IN (:ids) AND product_stream_id = :streamId',
+                    [
+                        'ids' => $productIds,
+                        'streamId' => (string) $streamId,
+                    ],
+                    ['ids' => ArrayParameterType::BINARY],
+                );
             }
 
-            $this->connection->executeStatement(
-                'DELETE FROM product_stream_mapping WHERE product_id IN (:ids)',
-                ['ids' => Uuid::fromHexToBytesList($ids)],
-                ['ids' => ArrayParameterType::BINARY]
-            );
-
-            foreach ($matches as $match) {
-                $this->insertMappings($match['productIds'], $match['streamId']);
+            foreach ($inserts as $streamId => $productIds) {
+                $this->insertMappings($productIds, (string) $streamId);
             }
         });
     }
@@ -268,6 +275,54 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
     }
 
     /**
+     * @param string[] $ids
+     * @param array<string, list<string>> $matchesByStream
+     *
+     * @return array{inserts: array<string, list<string>>, deletes: array<string, array<string>>}
+     */
+    private function diffMappings(array $ids, array $matchesByStream): array
+    {
+        // Every existing mapping of these products, across all streams: mappings of streams that were
+        // not evaluated (invalid, deleted, unparsable filter) have to be removed as well.
+        /** @var list<array<string, string>> $result */
+        $result = $this->connection->fetchAllAssociative(
+            'SELECT product_stream_id, LOWER(HEX(product_id)) as product_id FROM product_stream_mapping WHERE product_id IN (:productIds) AND product_version_id = :version',
+            ['productIds' => Uuid::fromHexToBytesList($ids), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)],
+            ['productIds' => ArrayParameterType::BINARY]
+        );
+
+        $oldMatches = FetchModeHelper::group(
+            $result,
+            static fn (array $row): string => (string) $row['product_id']
+        );
+
+        $inserts = [];
+        $deletes = [];
+
+        foreach ($matchesByStream as $streamId => $matchedIds) {
+            $oldMatchesOfStream = $oldMatches[$streamId] ?? [];
+
+            $toBeAdded = array_values(array_diff($matchedIds, $oldMatchesOfStream));
+            $toBeDeleted = array_values(array_diff($oldMatchesOfStream, $matchedIds));
+
+            if ($toBeAdded !== []) {
+                $inserts[$streamId] = $toBeAdded;
+            }
+
+            if ($toBeDeleted !== []) {
+                $deletes[$streamId] = Uuid::fromHexToBytesList($toBeDeleted);
+            }
+        }
+
+        // mappings of streams that were not evaluated no longer apply to any of the products
+        foreach (array_keys(array_diff_key($oldMatches, $matchesByStream)) as $obsoleteStreamId) {
+            $deletes[$obsoleteStreamId] = Uuid::fromHexToBytesList($ids);
+        }
+
+        return ['inserts' => $inserts, 'deletes' => $deletes];
+    }
+
+    /**
      * Locks the products before the mapping rows are touched, as a concurrent product delete takes the same
      * locks in that order through its cascade. Sorted ids keep parallel runs in one order.
      *
@@ -278,7 +333,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
         $ids = Uuid::fromHexToBytesList($productIds);
         sort($ids);
 
-        foreach (array_chunk($ids, 250) as $chunk) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunk) {
             $this->connection->executeStatement(
                 'SELECT id FROM product WHERE id IN (:ids) AND version_id = :version ORDER BY id FOR UPDATE',
                 [
@@ -298,7 +353,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      */
     private function insertMappings(array $productIds, string $binaryStreamId): void
     {
-        foreach (array_chunk($productIds, 250) as $chunk) {
+        foreach (array_chunk($productIds, $this->indexingBatchSize) as $chunk) {
             $this->connection->executeStatement(
                 'INSERT IGNORE INTO product_stream_mapping (product_id, product_version_id, product_stream_id)
                  SELECT product.id, product.version_id, :streamId
@@ -319,11 +374,7 @@ class ProductStreamUpdater extends AbstractProductStreamUpdater
      */
     private function getLanguageContexts(Context $context): array
     {
-        $criteria = new Criteria();
-        $criteria->addFilter(new NotEqualsFilter('salesChannels.id', null));
-        $languages = $this->languageRepository->search($criteria, Context::createDefaultContext())->getEntities();
-
-        return array_values($languages->map(
+        return array_values($this->languageLoader->load()->map(
             fn (LanguageEntity $language): Context => $this->createLanguageContext($context, $language)
         ));
     }

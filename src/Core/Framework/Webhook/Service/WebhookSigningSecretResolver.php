@@ -3,7 +3,8 @@
 namespace Shopware\Core\Framework\Webhook\Service;
 
 use Doctrine\DBAL\Connection;
-use Shopware\Core\Framework\App\DeletedApps\DeletedAppsGateway;
+use Shopware\Core\Framework\App\Lifecycle\AppManager;
+use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\Message\WebhookEventMessage;
@@ -25,7 +26,7 @@ class WebhookSigningSecretResolver
 {
     public function __construct(
         private readonly Connection $connection,
-        private readonly DeletedAppsGateway $deletedAppsGateway,
+        private readonly AppSecretStore $appSecretStore,
     ) {
     }
 
@@ -62,14 +63,16 @@ class WebhookSigningSecretResolver
         return \is_string($secret) ? $this->emptyToNull($secret) : null;
     }
 
-    // The app was uninstalled but still has webhooks in flight; its secret is kept in deleted_apps.
+    // The app was uninstalled but still has webhooks in flight; its secret is kept in app_recovery.
     private function deletedAppSecret(?string $appName): ?string
     {
         if ($appName === null) {
             return null;
         }
 
-        return $this->emptyToNull($this->deletedAppsGateway->getDeletedAppSecret($appName));
+        $deletedAppSecrets = $this->appSecretStore->find(AppManager::APP_SECRET_TYPE_DELETED, $appName);
+
+        return $this->emptyToNull($deletedAppSecrets[0]->secret ?? null);
     }
 
     private function emptyToNull(?string $secret): ?string

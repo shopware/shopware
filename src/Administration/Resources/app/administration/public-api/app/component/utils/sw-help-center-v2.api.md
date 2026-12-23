@@ -28,6 +28,9 @@ blocks
         sw_help_sidebar_support_documentation  [private]
         sw_help_sidebar_support_placeholder  [private]
 
+position-ids
+  sw-help-center__badge  componentSection  host=sw-extension-component-section  block=sw_help_center  [public]
+
 refs
   shortcutModal  -> sw-shortcut-overview  block=sw_help_center  [private]
 ```

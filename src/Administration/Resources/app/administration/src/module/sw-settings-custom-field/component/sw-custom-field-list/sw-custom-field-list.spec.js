@@ -118,7 +118,7 @@ async function createWrapper(privileges = [], repo = mockCustomFieldRepository()
                         template: '<div></div>',
                     },
                     'sw-pagination': await wrapTestComponent('sw-pagination'),
-                    'sw-loader': true,
+                    'mt-loader': true,
                     'sw-modal': true,
                     'sw-text-field': true,
                     'mt-number-field': true,
@@ -295,6 +295,68 @@ describe('src/module/sw-settings-custom-field/component/sw-custom-field-list/sw-
         expect(editMenuItem.attributes().disabled).toBeFalsy();
     });
 
+    it('should load the custom fields of the new set when the set id changes', async () => {
+        const repo = mockCustomFieldRepository();
+        const searchSpy = jest.spyOn(repo, 'search');
+        const wrapper = await createWrapper([], repo);
+        await flushPromises();
+        searchSpy.mockClear();
+
+        await wrapper.setProps({ set: { id: 'other-set-id', customFields: {} } });
+        await flushPromises();
+
+        expect(searchSpy).toHaveBeenCalledTimes(1);
+        expect(searchSpy.mock.calls[0][0].filters).toEqual([
+            expect.objectContaining({ field: 'customFieldSetId', value: 'other-set-id' }),
+        ]);
+    });
+
+    it('should drop the selection, search, paging and modals of the previous set when the set id changes', async () => {
+        const repo = mockCustomFieldRepository();
+        const searchSpy = jest.spyOn(repo, 'search');
+        const wrapper = await createWrapper(['custom_field.editor', 'custom_field.deleter'], repo);
+        await flushPromises();
+
+        await wrapper.find('.sw-grid__header input[type="checkbox"]').setValue(true);
+        await wrapper.setData({
+            term: 'old term',
+            page: 2,
+            currentCustomField: { id: 'old-field' },
+            deleteCustomField: [{ id: 'old-field' }],
+        });
+        expect(wrapper.findAll('.sw-grid-row.is--selected').length).toBeGreaterThan(0);
+        expect(wrapper.find('.sw-custom-field-list__delete-button').attributes('disabled')).toBeUndefined();
+        expect(wrapper.find('.sw-custom-field-list__toolbar [delay="500"]').attributes('value')).toBe('old term');
+        expect(wrapper.find('sw-custom-field-detail-stub').exists()).toBe(true);
+        expect(wrapper.find('sw-modal-stub').exists()).toBe(true);
+
+        await wrapper.setProps({ set: { id: 'other-set-id', customFields: {} } });
+        await flushPromises();
+
+        expect(wrapper.findAll('.sw-grid-row.is--selected')).toHaveLength(0);
+        expect(wrapper.find('.sw-custom-field-list__delete-button').attributes('disabled')).toBeDefined();
+        expect(wrapper.find('.sw-custom-field-list__toolbar [delay="500"]').attributes('value')).toBe('');
+        expect(searchSpy).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, term: null }));
+        expect(searchSpy.mock.lastCall[0].filters).toEqual([
+            expect.objectContaining({ field: 'customFieldSetId', value: 'other-set-id' }),
+        ]);
+        expect(wrapper.find('sw-custom-field-detail-stub').exists()).toBe(false);
+        expect(wrapper.find('sw-modal-stub').exists()).toBe(false);
+    });
+
+    it('should not reload the custom fields when the page reloads the same set after saving', async () => {
+        const repo = mockCustomFieldRepository();
+        const searchSpy = jest.spyOn(repo, 'search');
+        const wrapper = await createWrapper([], repo);
+        await flushPromises();
+        searchSpy.mockClear();
+
+        await wrapper.setProps({ set: { ...set } });
+        await flushPromises();
+
+        expect(searchSpy).not.toHaveBeenCalled();
+    });
+
     it('should treat a custom field name as taken when an id is found', async () => {
         const repoMock = {
             search: jest.fn(() => Promise.resolve(mockCustomFieldRepository().search())),
@@ -322,5 +384,88 @@ describe('src/module/sw-settings-custom-field/component/sw-custom-field-list/sw-
 
         expect(repoMock.searchIds).toHaveBeenCalledTimes(1);
         expect(wrapper.find('.sw-custom-field-detail-unique-check').attributes('data-unique')).toBe('false');
+    });
+
+    describe('search', () => {
+        const session = Shopware.Store.get('session');
+        let previousLocale;
+        let previousFallbackLocale;
+
+        beforeEach(() => {
+            previousLocale = session.currentLocale;
+            previousFallbackLocale = Shopware.Context.app.fallbackLocale;
+            session.setAdminLocaleState({ locales: ['de-DE', 'en-GB'], locale: 'de-DE', languageId: '' });
+            Shopware.Context.app.fallbackLocale = 'en-GB';
+        });
+
+        afterEach(() => {
+            session.setAdminLocaleState({ locales: [previousLocale], locale: previousLocale, languageId: '' });
+            Shopware.Context.app.fallbackLocale = previousFallbackLocale;
+        });
+
+        async function searchFor(term, { page = 1 } = {}) {
+            const repoMock = {
+                search: jest.fn(() => Promise.resolve(Object.assign(mockCustomFieldData(), { total: 30 }))),
+            };
+            const wrapper = await createWrapper([], repoMock, {
+                'sw-simple-search-field': {
+                    template: '<div class="sw-simple-search-field"></div>',
+                    props: ['value'],
+                    emits: ['update:value', 'search-term-change'],
+                },
+            });
+            await flushPromises();
+
+            if (page > 1) {
+                await wrapper.findComponent('.sw-pagination').vm.$emit('page-change', { page, limit: 10 });
+                await flushPromises();
+            }
+            repoMock.search.mockClear();
+
+            const searchField = wrapper.findComponent('.sw-simple-search-field');
+            await searchField.vm.$emit('update:value', term);
+            await searchField.vm.$emit('search-term-change', term);
+            await flushPromises();
+
+            expect(repoMock.search).toHaveBeenCalledTimes(1);
+
+            return repoMock.search.mock.calls[0][0];
+        }
+
+        it('should search the name, the type and the label of the current and the fallback locale', async () => {
+            const criteria = await searchFor('  Special field  ');
+
+            expect(criteria.term).toBeNull();
+            expect(criteria.filters).toEqual([
+                { type: 'equals', field: 'customFieldSetId', value: set.id },
+                {
+                    type: 'multi',
+                    operator: 'OR',
+                    queries: [
+                        { type: 'contains', field: 'name', value: 'Special field' },
+                        { type: 'contains', field: 'type', value: 'Special field' },
+                        { type: 'contains', field: 'config.label.de-DE', value: 'Special field' },
+                        { type: 'contains', field: 'config.label.en-GB', value: 'Special field' },
+                    ],
+                },
+            ]);
+            expect(criteria.sortings).toEqual([
+                expect.objectContaining({ field: 'config.customFieldPosition', order: 'ASC' }),
+            ]);
+        });
+
+        it('should add no search filter for a blank term', async () => {
+            const criteria = await searchFor('   ');
+
+            expect(criteria.term).toBeNull();
+            expect(criteria.filters).toEqual([{ type: 'equals', field: 'customFieldSetId', value: set.id }]);
+        });
+
+        it('should start a new search on the first page', async () => {
+            const criteria = await searchFor('Special field', { page: 3 });
+
+            expect(criteria.page).toBe(1);
+            expect(criteria.limit).toBe(10);
+        });
     });
 });

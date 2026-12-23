@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Cart\CartPersister;
 use Shopware\Core\Checkout\Cart\CartRuleLoader;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\TaxDetector;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\RegisterRoute;
@@ -99,6 +100,7 @@ use Shopware\Core\System\SalesChannel\Subscriber\SalesChannelMaintenanceIpAllowl
 use Shopware\Core\System\SalesChannel\Subscriber\SalesChannelTypeValidator;
 use Shopware\Core\System\SalesChannel\Telemetry\SalesChannelTypeResolver;
 use Shopware\Core\System\SalesChannel\Validation\SalesChannelValidator;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -196,6 +198,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service('router'),
             env('APP_URL'),
+            service(SystemConfigService::class),
         ])
         ->tag('kernel.event_subscriber');
 
@@ -282,6 +285,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             service('currency_country_rounding.repository'),
             service(BaseSalesChannelContextFactory::class),
+            service(IntraCommunityTaxResolver::class),
             service('country.repository'),
         ]);
 

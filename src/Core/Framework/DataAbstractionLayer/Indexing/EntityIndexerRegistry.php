@@ -11,6 +11,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Indexing\Telemetry\IndexerMetri
 use Shopware\Core\Framework\Event\ProgressAdvancedEvent;
 use Shopware\Core\Framework\Event\ProgressFinishedEvent;
 use Shopware\Core\Framework\Event\ProgressStartedEvent;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -151,14 +152,28 @@ class EntityIndexerRegistry
                 $message->setIndexer($indexer->getName());
                 $message->isFullIndexing = false;
 
-                self::addOnlyAllowedIndexers($message, $indexer->getOptions(), $context);
-                self::addSkips($message, $context);
+                $this->applyIndexingRestrictions($message, $context, $indexer);
 
                 $this->sendOrHandle($message, $useQueue);
             }
         } finally {
             $this->working = false;
         }
+    }
+
+    /**
+     * @internal
+     */
+    public function applyIndexingRestrictions(EntityIndexingMessage $message, Context $context, ?EntityIndexer $indexer = null): void
+    {
+        if ($context->hasExtension(self::EXTENSION_INDEXER_ONLY)) {
+            $indexer ??= $this->getIndexer($message->getIndexer())
+                ?? throw DataAbstractionLayerException::entityIndexerNotFound($message->getIndexer());
+            self::addOnlyAllowedIndexers($message, $indexer->getOptions(), $context);
+        }
+
+        // The allowlist replaces the skip list, so explicit skips must be applied last.
+        self::addSkips($message, $context);
     }
 
     public static function addSkips(EntityIndexingMessage $message, Context $context): void
@@ -299,6 +314,11 @@ class EntityIndexerRegistry
         $indexer = $this->getIndexer($name);
 
         if (!$indexer instanceof EntityIndexer) {
+            // @deprecated tag:v6.9.0 - Remove once workers no longer need to drain iterations queued by 6.7.
+            if ($name === 'media.indexer' && (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0'))) {
+                return null;
+            }
+
             throw DataAbstractionLayerException::entityIndexerNotFound($name);
         }
 

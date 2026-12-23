@@ -13,7 +13,6 @@ use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
-use Symfony\Component\HttpFoundation\Session\Storage\MockFileSessionStorage;
 
 /**
  * @internal
@@ -50,6 +49,7 @@ class SessionContextTokenAccessorTest extends TestCase
         static::assertIsString($token);
         static::assertSame(32, \strlen($token));
         static::assertSame($token, $request->headers->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
+        static::assertSame($token, $request->attributes->get(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN));
         static::assertSame($session->getId(), $session->get(SessionContextTokenAccessor::SESSION_ID_KEY));
     }
 
@@ -63,6 +63,7 @@ class SessionContextTokenAccessorTest extends TestCase
         $this->accessor()->start($request);
 
         static::assertSame('already-there', $session->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
+        static::assertFalse($request->attributes->has(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN));
     }
 
     public function testStartAlsoStampsTheCurrentSubRequest(): void
@@ -223,8 +224,16 @@ class SessionContextTokenAccessorTest extends TestCase
 
     public function testRotateCanDestroyTheOldSessionRecord(): void
     {
-        $directory = sys_get_temp_dir() . '/' . uniqid('sw-session-', true);
-        $storage = new MockFileSessionStorage($directory);
+        $storage = new class extends MockArraySessionStorage {
+            public bool $destroyed = false;
+
+            public function regenerate(bool $destroy = false, ?int $lifetime = null): bool
+            {
+                $this->destroyed = $destroy;
+
+                return parent::regenerate($destroy, $lifetime);
+            }
+        };
         $storage->setId('before');
         $session = new Session($storage);
         $session->set(PlatformRequest::HEADER_CONTEXT_TOKEN, 'before-rotation');
@@ -233,18 +242,10 @@ class SessionContextTokenAccessorTest extends TestCase
         $request = $this->storefrontRequest();
         $request->setSession($session);
 
-        try {
-            $this->accessor()->rotate($request, self::SALES_CHANNEL, 'rotated', true);
+        $this->accessor()->rotate($request, self::SALES_CHANNEL, 'rotated', true);
 
-            static::assertNotSame('before', $session->getId());
-            static::assertSame([], glob($directory . '/before.mocksess') ?: []);
-        } finally {
-            if ($session->isStarted()) {
-                $session->save();
-            }
-            array_map('unlink', glob($directory . '/*') ?: []);
-            @rmdir($directory);
-        }
+        static::assertNotSame('before', $session->getId());
+        static::assertTrue($storage->destroyed);
     }
 
     /**

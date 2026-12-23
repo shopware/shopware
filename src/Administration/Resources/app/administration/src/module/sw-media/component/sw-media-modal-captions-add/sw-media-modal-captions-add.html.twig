@@ -1,0 +1,215 @@
+{% block sw_media_modal_captions_add %}
+<sw-modal
+    class="sw-media-modal-captions-add"
+    :title="title"
+    :is-loading="isLoading"
+    @modal-close="closeModal"
+>
+    {% block sw_media_modal_captions_add_files %}
+    <div
+        v-if="step === 'files'"
+        class="sw-media-modal-captions-add__step"
+    >
+        <sw-simple-search-field
+            class="sw-media-modal-captions-add__search"
+            variant="form"
+            :value="term"
+            :placeholder="$t('sw-media.captions.addModal.placeholderSearch')"
+            @search-term-change="onSearchTermChange"
+        />
+
+        <ul
+            v-if="visibleFiles.length > 0"
+            class="sw-media-modal-captions-add__list"
+        >
+            <li
+                v-for="file in visibleFiles"
+                :key="file.id"
+                class="sw-media-modal-captions-add__file"
+                :class="{ 'is--selected': isSelected(file) }"
+            >
+                <label class="sw-media-modal-captions-add__pick">
+                    <mt-checkbox
+                        :checked="isSelected(file)"
+                        :aria-label="$t('sw-media.captions.addModal.labelSelect', { name: fullName(file) })"
+                        @update:checked="toggleFile(file)"
+                    />
+                    <mt-icon
+                        class="sw-media-modal-captions-add__icon"
+                        name="regular-closed-captioning"
+                        size="20px"
+                    />
+                    <span
+                        class="sw-media-modal-captions-add__name"
+                        :title="fullName(file)"
+                    >{{ fullName(file) }}</span>
+                </label>
+                <span
+                    class="sw-media-modal-captions-add__path"
+                    :title="folderPath(file)"
+                >
+                    <mt-icon
+                        name="regular-folder"
+                        size="12px"
+                    />
+                    <span class="sw-media-modal-captions-add__path-text">{{ folderPath(file) }}</span>
+                </span>
+            </li>
+        </ul>
+
+        {% block sw_media_modal_captions_add_load_more %}
+        <mt-button
+            v-if="hasMore && visibleFiles.length > 0"
+            class="sw-media-modal-captions-add__load-more"
+            variant="secondary"
+            size="small"
+            :is-loading="isLoadingMore"
+            @click="loadMoreFiles"
+        >
+            {{ $t('sw-media.mediaLibrary.labelButtonLoadMore') }}
+        </mt-button>
+        {% endblock %}
+
+        <div
+            v-if="visibleFiles.length === 0 && !isLoading"
+            class="sw-media-modal-captions-add__empty"
+        >
+            <mt-icon
+                name="regular-closed-captioning"
+                size="32px"
+            />
+            <p class="sw-media-modal-captions-add__empty-title">
+                {{ emptyTitle }}
+            </p>
+            <p class="sw-media-modal-captions-add__empty-description">
+                {{ emptyDescription }}
+            </p>
+        </div>
+    </div>
+    {% endblock %}
+
+    {% block sw_media_modal_captions_add_languages %}
+    <div
+        v-else
+        class="sw-media-modal-captions-add__step"
+    >
+        <ul class="sw-media-modal-captions-add__list">
+            <li
+                v-for="file in selectedFiles"
+                :key="file.id"
+                class="sw-media-modal-captions-add__file is--language"
+            >
+                <mt-icon
+                    class="sw-media-modal-captions-add__icon"
+                    name="regular-closed-captioning"
+                    size="20px"
+                />
+                <span
+                    class="sw-media-modal-captions-add__name"
+                    :title="fullName(file)"
+                >{{ fullName(file) }}</span>
+                <mt-select
+                    class="sw-media-modal-captions-add__language"
+                    small
+                    hide-clearable-button
+                    :aria-label="$t('sw-media.captions.addModal.labelLanguageOf', { name: fullName(file) })"
+                    :placeholder="$t('sw-media.captions.labelLanguage')"
+                    :options="languageOptionsFor(file.id)"
+                    :model-value="languages[file.id]"
+                    @update:model-value="onLanguageChange(file.id, $event)"
+                />
+            </li>
+        </ul>
+        <p
+            v-if="missingLanguageCount > 0"
+            class="sw-media-modal-captions-add__status"
+        >
+            {{ $t('sw-media.captions.addModal.missingLanguages', { count: missingLanguageCount }, missingLanguageCount) }}
+        </p>
+    </div>
+    {% endblock %}
+
+    {% block sw_media_modal_captions_add_convert_confirm %}
+    <sw-confirm-modal
+        v-if="showConvertConfirm"
+        class="sw-media-modal-captions-add__convert-confirm"
+        type="yesno"
+        :title="$t('sw-media.captions.convert.title')"
+        :text="convertConfirmText"
+        @confirm="onConfirmConvert"
+        @cancel="onCancelConvert"
+        @close="onCancelConvert"
+    />
+    {% endblock %}
+
+    {% block sw_media_modal_captions_add_footer %}
+    <template #modal-footer>
+        <template v-if="step === 'files'">
+            <mt-button
+                v-tooltip="{ message: $t('sw-privileges.tooltip.warning'), disabled: canCreate, showOnDisabledElements: true }"
+                class="sw-media-modal-captions-add__upload"
+                variant="secondary"
+                size="small"
+                :disabled="!canCreate"
+                @click="openFileDialog"
+            >
+                <template #iconFront>
+                    <mt-icon
+                        name="regular-upload"
+                        size="16px"
+                    />
+                </template>
+                {{ $t('sw-media.captions.addModal.buttonUpload') }}
+            </mt-button>
+            <input
+                ref="fileInput"
+                class="sw-media-modal-captions-add__file-input"
+                type="file"
+                :aria-label="$t('sw-media.captions.addModal.buttonUpload')"
+                accept=".vtt,.srt,text/vtt"
+                multiple
+                hidden
+                @change="onFilesPicked"
+            >
+            <mt-button
+                class="sw-media-modal-captions-add__cancel"
+                variant="secondary"
+                size="small"
+                @click="closeModal"
+            >
+                {{ $t('global.default.cancel') }}
+            </mt-button>
+            <mt-button
+                class="sw-media-modal-captions-add__next"
+                variant="primary"
+                size="small"
+                :disabled="selectedIds.length === 0"
+                @click="showLanguages"
+            >
+                {{ $t('sw-media.captions.addModal.buttonNext') }}
+            </mt-button>
+        </template>
+        <template v-else>
+            <mt-button
+                class="sw-media-modal-captions-add__back"
+                variant="secondary"
+                size="small"
+                @click="showFiles"
+            >
+                {{ $t('global.default.back') }}
+            </mt-button>
+            <mt-button
+                class="sw-media-modal-captions-add__confirm"
+                variant="primary"
+                size="small"
+                :disabled="!canAdd"
+                :is-loading="isSaving"
+                @click="addCaptions"
+            >
+                {{ addLabel }}
+            </mt-button>
+        </template>
+    </template>
+    {% endblock %}
+</sw-modal>
+{% endblock %}

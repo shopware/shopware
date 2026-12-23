@@ -104,6 +104,10 @@ class ElasticsearchIndexer
             return;
         }
 
+        if (!$this->registry->has($definition->getEntityName())) {
+            return;
+        }
+
         $message = $this->generateMessage($definition, $ids);
         $alias = $message->getData()->getIndex();
         $documents = $this->createDocuments($message);

@@ -354,6 +354,27 @@ class ElasticsearchIndexerTest extends TestCase
         $indexer->updateIds($productDefinition->getEntityDefinition(), [$id]);
     }
 
+    public function testUpdateIdsSkipsEntitiesWithoutASearchIndex(): void
+    {
+        $helper = $this->createMock(ElasticsearchHelper::class);
+        $helper->method('allowIndexing')->willReturn(true);
+        $helper->expects($this->never())->method('logAndThrowException');
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('executeStatement');
+
+        $indexCreator = $this->createMock(IndexCreator::class);
+        $indexCreator->expects($this->never())->method('createIndex');
+
+        $client = $this->createMock(Client::class);
+        $client->expects($this->never())->method('indices');
+        $client->expects($this->never())->method('bulk');
+
+        $indexer = $this->getIndexer(connection: $connection, helper: $helper, indexCreator: $indexCreator, client: $client);
+
+        $indexer->updateIds($this->createDefinition('unknown')->getEntityDefinition(), [Uuid::randomHex()]);
+    }
+
     public function testUpdateIdsReportsOtherBulkErrorsWithoutCreatingIndices(): void
     {
         $id = Uuid::randomHex();

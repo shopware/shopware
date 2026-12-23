@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Content\Seo;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -171,10 +172,24 @@ class SeoUrlUpdaterTest extends TestCase
         $seoUrlUpdater->update(ProductPageSeoUrlRoute::ROUTE_NAME, []);
     }
 
-    public function testUpdateGeneratesInTheLanguageChainOfTheDomainLanguage(): void
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function languageChainProvider(): iterable
+    {
+        yield 'language with a parent language' => ['child-language-id', ['child-language-id', 'parent-language-id', Defaults::LANGUAGE_SYSTEM]];
+        yield 'system language' => [Defaults::LANGUAGE_SYSTEM, [Defaults::LANGUAGE_SYSTEM]];
+        yield 'language with the system language as parent' => ['system-child-language-id', ['system-child-language-id', Defaults::LANGUAGE_SYSTEM]];
+    }
+
+    /**
+     * @param list<string> $expectedChain
+     */
+    #[DataProvider('languageChainProvider')]
+    public function testUpdateGeneratesInTheLanguageChainOfTheDomainLanguage(string $languageId, array $expectedChain): void
     {
         $this->connection->method('fetchAllAssociative')->willReturn([
-            ['salesChannelId' => 'sales-channel-id', 'languageId' => 'child-language-id'],
+            ['salesChannelId' => 'sales-channel-id', 'languageId' => $languageId],
         ]);
         $this->connection->method('fetchAllKeyValue')->willReturn(['' => '{{ product.productNumber }}']);
 
@@ -185,6 +200,8 @@ class SeoUrlUpdaterTest extends TestCase
             [
                 'child-language-id' => ['id' => 'child-language-id', 'code' => 'de-CH', 'parentId' => 'parent-language-id'],
                 'parent-language-id' => ['id' => 'parent-language-id', 'code' => 'de-DE', 'parentId' => null],
+                Defaults::LANGUAGE_SYSTEM => ['id' => Defaults::LANGUAGE_SYSTEM, 'code' => 'en-GB', 'parentId' => null],
+                'system-child-language-id' => ['id' => 'system-child-language-id', 'code' => 'en-US', 'parentId' => Defaults::LANGUAGE_SYSTEM],
             ],
             [new SalesChannelCollection([$salesChannel])],
             [new ProductPageSeoUrlRoute(new ProductDefinition())]
@@ -202,7 +219,7 @@ class SeoUrlUpdaterTest extends TestCase
 
         $seoUrlUpdater->update(ProductPageSeoUrlRoute::ROUTE_NAME, []);
 
-        static::assertSame([['child-language-id', 'parent-language-id', Defaults::LANGUAGE_SYSTEM]], $languageChains);
+        static::assertSame([$expectedChain], $languageChains);
     }
 
     public function testResetToTemplateForceUpdatesTheGeneratedUrlWithoutWriteProtection(): void

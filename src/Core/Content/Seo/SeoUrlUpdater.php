@@ -297,11 +297,11 @@ class SeoUrlUpdater
     {
         $languageChains = [];
         foreach ($this->languageLoader->loadLanguages() as $languageId => $language) {
-            $languageChains[$languageId] = array_values(array_filter([
+            $languageChains[$languageId] = array_values(array_unique(array_filter([
                 $languageId,
                 $language['parentId'] ?? null,
                 Defaults::LANGUAGE_SYSTEM,
-            ]));
+            ])));
         }
 
         return $languageChains;

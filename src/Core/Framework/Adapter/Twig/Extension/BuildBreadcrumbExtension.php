@@ -15,7 +15,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
-use Symfony\Contracts\Service\ResetInterface;
+use Twig\Environment;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
@@ -23,17 +23,9 @@ use Twig\TwigFunction;
  * @deprecated tag:v6.8.0 - Will be removed without replacement
  */
 #[Package('framework')]
-class BuildBreadcrumbExtension extends AbstractExtension implements ResetInterface
+class BuildBreadcrumbExtension extends AbstractExtension
 {
-    /**
-     * @var array<string, array<string, CategoryEntity|SalesChannelCategoryEntity>>
-     */
-    private array $breadcrumbs = [];
-
-    /**
-     * @var array<string, CategoryEntity|SalesChannelCategoryEntity|null>
-     */
-    private array $categoriesById = [];
+    private ?Environment $activeTwig = null;
 
     /**
      * @internal
@@ -56,8 +48,8 @@ class BuildBreadcrumbExtension extends AbstractExtension implements ResetInterfa
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('sw_breadcrumb_full', $this->getFullBreadcrumb(...), ['needs_context' => true]),
-            new TwigFunction('sw_breadcrumb_full_by_id', $this->getFullBreadcrumbById(...), ['needs_context' => true]),
+            new TwigFunction('sw_breadcrumb_full', $this->getFullBreadcrumbForTwig(...), ['needs_environment' => true, 'needs_context' => true]),
+            new TwigFunction('sw_breadcrumb_full_by_id', $this->getFullBreadcrumbByIdForTwig(...), ['needs_environment' => true, 'needs_context' => true]),
         ];
     }
 
@@ -92,30 +84,31 @@ class BuildBreadcrumbExtension extends AbstractExtension implements ResetInterfa
             return [];
         }
 
-        $cacheKey = $this->buildCacheKey($context, $categoryIds);
-        if (\array_key_exists($cacheKey, $this->breadcrumbs)) {
-            return $this->breadcrumbs[$cacheKey];
-        }
+        return $this->memoize(
+            $this->buildCacheKey('breadcrumb', $context, implode(',', $categoryIds)),
+            function () use ($categoryIds, $context): array {
+                $criteria = new Criteria($categoryIds);
+                $criteria->setTitle('breadcrumb-extension');
 
-        $criteria = new Criteria($categoryIds);
-        $criteria->setTitle('breadcrumb-extension');
+                if ($context instanceof SalesChannelContext) {
+                    $categories = $this->salesChannelCategoryRepository->search($criteria, $context)->getEntities();
+                } else {
+                    $categories = $this->categoryRepository->search($criteria, $context)->getEntities();
+                }
 
-        if ($context instanceof SalesChannelContext) {
-            $categories = $this->salesChannelCategoryRepository->search($criteria, $context)->getEntities();
-        } else {
-            $categories = $this->categoryRepository->search($criteria, $context)->getEntities();
-        }
+                $breadcrumb = [];
+                foreach ($categoryIds as $categoryId) {
+                    $matchedCategory = $categories->get($categoryId);
+                    if ($matchedCategory === null) {
+                        continue;
+                    }
 
-        $breadcrumb = [];
-        foreach ($categoryIds as $categoryId) {
-            if ($categories->get($categoryId) === null) {
-                continue;
-            }
+                    $breadcrumb[$categoryId] = $matchedCategory;
+                }
 
-            $breadcrumb[$categoryId] = $categories->get($categoryId);
-        }
-
-        return $this->breadcrumbs[$cacheKey] = $breadcrumb;
+                return $breadcrumb;
+            },
+        );
     }
 
     /**
@@ -135,18 +128,16 @@ class BuildBreadcrumbExtension extends AbstractExtension implements ResetInterfa
             $context = TwigContextHelper::getSalesChannelContext($twigContext) ?? $context;
         }
 
-        $cacheKey = $this->buildCacheKey($context, [$categoryId]);
-        if (\array_key_exists($cacheKey, $this->categoriesById)) {
-            $category = $this->categoriesById[$cacheKey];
-        } else {
-            if ($context instanceof SalesChannelContext) {
-                $category = $this->salesChannelCategoryRepository->search(new Criteria([$categoryId]), $context)->getEntities()->first();
-            } else {
-                $category = $this->categoryRepository->search(new Criteria([$categoryId]), $context)->getEntities()->first();
-            }
+        $category = $this->memoize(
+            $this->buildCacheKey('category', $context, $categoryId),
+            function () use ($categoryId, $context): ?CategoryEntity {
+                if ($context instanceof SalesChannelContext) {
+                    return $this->salesChannelCategoryRepository->search(new Criteria([$categoryId]), $context)->getEntities()->first();
+                }
 
-            $this->categoriesById[$cacheKey] = $category;
-        }
+                return $this->categoryRepository->search(new Criteria([$categoryId]), $context)->getEntities()->first();
+            },
+        );
 
         if ($category === null) {
             return [];
@@ -155,27 +146,63 @@ class BuildBreadcrumbExtension extends AbstractExtension implements ResetInterfa
         return $this->getFullBreadcrumb($twigContext, $category, $context);
     }
 
-    public function reset(): void
+    /**
+     * @param array<string, mixed> $twigContext
+     *
+     * @return array<string, CategoryEntity|SalesChannelCategoryEntity>
+     */
+    private function getFullBreadcrumbForTwig(Environment $twig, array $twigContext, CategoryEntity $category, Context|SalesChannelContext $context): array
     {
-        $this->breadcrumbs = [];
-        $this->categoriesById = [];
+        return $this->withTwig($twig, fn (): array => $this->getFullBreadcrumb($twigContext, $category, $context));
     }
 
     /**
-     * @param list<string> $categoryIds
+     * @param array<string, mixed> $twigContext
+     *
+     * @return array<string, CategoryEntity|SalesChannelCategoryEntity>
      */
-    private function buildCacheKey(Context|SalesChannelContext $context, array $categoryIds): string
+    private function getFullBreadcrumbByIdForTwig(Environment $twig, array $twigContext, string $categoryId, Context|SalesChannelContext $context): array
     {
-        $coreContext = $context instanceof SalesChannelContext ? $context->getContext() : $context;
-        $scopeKey = $context instanceof SalesChannelContext
-            ? 'sc:' . $context->getSalesChannelId() . ':' . ($context->getDomainId() ?? '')
-            : 'ctx';
+        return $this->withTwig($twig, fn (): array => $this->getFullBreadcrumbById($twigContext, $categoryId, $context));
+    }
 
-        return $scopeKey
-            . ':' . implode(',', $coreContext->getLanguageIdChain())
-            . ':' . $coreContext->getVersionId()
-            . ':' . ($coreContext->considerInheritance() ? '1' : '0')
-            . ':' . implode(',', $coreContext->getStates())
-            . ':' . implode(',', $categoryIds);
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $callback
+     *
+     * @return T
+     */
+    private function withTwig(Environment $twig, \Closure $callback): mixed
+    {
+        $previous = $this->activeTwig;
+        $this->activeTwig = $twig;
+
+        try {
+            return $callback();
+        } finally {
+            $this->activeTwig = $previous;
+        }
+    }
+
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $compute
+     *
+     * @return T
+     */
+    private function memoize(string $key, \Closure $compute): mixed
+    {
+        if ($this->activeTwig === null) {
+            return $compute();
+        }
+
+        return RenderCacheExtension::memoizeOn($this->activeTwig, $key, $compute);
+    }
+
+    private function buildCacheKey(string $prefix, Context|SalesChannelContext $context, string $identifier): string
+    {
+        return self::class . ':' . $prefix . ':' . spl_object_id($context) . ':' . $identifier;
     }
 }

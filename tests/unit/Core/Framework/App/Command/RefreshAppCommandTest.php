@@ -78,19 +78,23 @@ class RefreshAppCommandTest extends TestCase
     #[TestDox('Apps are matched by any of the requested names')]
     public function testMatchesAppsByAnyRequestedName(): void
     {
-        $this->appService->method('getRefreshableAppInfo')->willReturn($this->createDryRunWithInstallableApp());
+        $dryRun = $this->createDryRunWithInstallableApp();
+        $dryRun->uninstall('second', ['id' => 'second-id'], Context::createDefaultContext());
+        $dryRun->uninstall('unrequested', ['id' => 'unrequested-id'], Context::createDefaultContext());
+
+        $this->appService->method('getRefreshableAppInfo')->willReturn($dryRun);
         $this->appService
             ->expects($this->once())
             ->method('doRefreshApps')
             ->willReturnCallback(function (AppInstallParameters $parameters, Context $context, array $appNames): array {
-                $this->assertSame(['test'], $appNames);
+                $this->assertSame(['test', 'second'], $appNames);
 
                 return [];
             });
         $this->appPrinter->expects($this->once())->method('printInstalledApps');
 
         static::assertSame(Command::SUCCESS, $this->commandTester->execute([
-            'name' => ['nonmatching', 'test'],
+            'name' => ['nonmatching', 'test', 'second'],
             '--force' => true,
             '--activate' => true,
         ]));

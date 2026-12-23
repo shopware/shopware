@@ -4696,6 +4696,18 @@
                 "sw_product_list_grid_columns_name_preview"
             ]
         },
+        "sw-dashboard-agentic-commerce-card": {
+            "file": "module/sw-dashboard/component/sw-dashboard-agentic-commerce-card",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_dashboard_agentic_commerce_card",
+                "sw_dashboard_agentic_commerce_card_actions",
+                "sw_dashboard_agentic_commerce_card_content",
+                "sw_dashboard_agentic_commerce_card_icon",
+                "sw_dashboard_agentic_commerce_card_text"
+            ]
+        },
         "sw-dashboard-index": {
             "file": "module/sw-dashboard/page/sw-dashboard-index",
             "visibility": "private",
@@ -8264,6 +8276,7 @@
             "extends": null,
             "blocks": [
                 "sw_media_preview_v2",
+                "sw_media_preview_v2_ai_origin",
                 "sw_media_preview_v2_file_type_audio",
                 "sw_media_preview_v2_file_type_check",
                 "sw_media_preview_v2_file_type_image",
@@ -12334,6 +12347,7 @@
                 "sw_sales_channel_detail_base_product_comparison_input_generate_key",
                 "sw_sales_channel_detail_base_settings_link",
                 "sw_sales_channel_detail_base_status_input_active",
+                "sw_sales_channel_detail_base_status_input_store_api_mcp",
                 "sw_sales_channel_detail_custom_field_sets",
                 "sw_sales_channel_detail_product_comparison_template_modal",
                 "sw_sales_channel_detail_product_comparison_template_modal_notification",
@@ -12483,6 +12497,7 @@
                 "sw_sales_channel_detail_base_product_comparison_input_generate_key",
                 "sw_sales_channel_detail_base_settings_link",
                 "sw_sales_channel_detail_base_status_input_active",
+                "sw_sales_channel_detail_base_status_input_store_api_mcp",
                 "sw_sales_channel_detail_custom_field_sets",
                 "sw_sales_channel_detail_options_delete_modal_abort",
                 "sw_sales_channel_detail_options_delete_modal_confirm",
@@ -17031,6 +17046,10 @@
             "file": "module/sw-sales-channel/service/domain-link.service",
             "visibility": "public"
         },
+        "entityChangeService": {
+            "file": "app/service/entity-change.service",
+            "visibility": "private"
+        },
         "entityFactory": {
             "file": "core/data/entity-factory.data",
             "visibility": "public"
@@ -17221,6 +17240,10 @@
         },
         "privileges": {
             "file": "app/service/privileges.service",
+            "visibility": "private"
+        },
+        "productDocumentApiService": {
+            "file": "module/sw-product/service/product-document.api.service",
             "visibility": "private"
         },
         "productDocumentVariantService": {
@@ -19367,6 +19390,15 @@
         ],
         "sw-customer__before": [
             "sw-customer-card"
+        ],
+        "sw-dashboard-agentic-commerce-card": [
+            "sw-dashboard-agentic-commerce-card"
+        ],
+        "sw-dashboard-agentic-commerce-card__after": [
+            "sw-dashboard-agentic-commerce-card"
+        ],
+        "sw-dashboard-agentic-commerce-card__before": [
+            "sw-dashboard-agentic-commerce-card"
         ],
         "sw-dashboard__after-content": [
             "sw-dashboard-index"
@@ -23941,6 +23973,33 @@
         "global.entities.webhook": [
             "app"
         ],
+        "global.entity-change.buttonReload": [
+            "app"
+        ],
+        "global.entity-change.messageChanged": [
+            "app"
+        ],
+        "global.entity-change.messageChangedByAnApp": [
+            "app"
+        ],
+        "global.entity-change.messageDeleted": [
+            "app"
+        ],
+        "global.entity-change.messageDeletedByAnApp": [
+            "app"
+        ],
+        "global.entity-change.titleChanged": [
+            "app"
+        ],
+        "global.entity-change.titleChangedByAnApp": [
+            "app"
+        ],
+        "global.entity-change.titleDeleted": [
+            "app"
+        ],
+        "global.entity-change.titleDeletedByAnApp": [
+            "app"
+        ],
         "global.entity-components.deleteMessage": [
             "app"
         ],
@@ -24044,6 +24103,9 @@
             "app"
         ],
         "global.error-codes.USER__USERNAME_WHITESPACE": [
+            "app"
+        ],
+        "global.error-codes.ZIP_CODE_INVALID": [
             "app"
         ],
         "global.error-codes.c1051bb4-d103-4f74-8988-acbcafc7fdc3": [
@@ -27401,6 +27463,9 @@
         "sw-category.general.mainMenuItemList": [
             "sw-category"
         ],
+        "sw-category.general.messageCategoryNotFound": [
+            "sw-category"
+        ],
         "sw-category.general.messageSaveSuccess": [
             "sw-category"
         ],
@@ -27984,6 +28049,12 @@
             "sw-cms"
         ],
         "sw-cms.detail.notification.errorCollectionText": [
+            "sw-cms"
+        ],
+        "sw-cms.detail.notification.messageLayoutNotFound": [
+            "sw-cms"
+        ],
+        "sw-cms.detail.notification.messageLayoutNotLoaded": [
             "sw-cms"
         ],
         "sw-cms.detail.notification.messageMissingBlockFields": [
@@ -29890,6 +29961,24 @@
         ],
         "sw-customer.notification.requiredFields": [
             "sw-customer"
+        ],
+        "sw-dashboard.agenticCommerceCard.dismiss": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.headline": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.install": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.storeLoginRequired.login": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.storeLoginRequired.message": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.agenticCommerceCard.text": [
+            "sw-dashboard"
         ],
         "sw-dashboard.feedbackCard.feedback": [
             "sw-dashboard"
@@ -32783,6 +32872,18 @@
         "sw-integration.mcp.dependencyOf": [
             "sw-integration"
         ],
+        "sw-integration.mcp.deprecatedLabel": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.deprecatedReplacedByTooltip": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.deprecatedTooltip": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.entityPrivilegeHint": [
+            "sw-integration"
+        ],
         "sw-integration.mcp.expandAll": [
             "sw-integration"
         ],
@@ -32804,6 +32905,12 @@
         "sw-integration.mcp.modalTitle": [
             "sw-integration"
         ],
+        "sw-integration.mcp.needsAllOf": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.needsOperationsOfCall": [
+            "sw-integration"
+        ],
         "sw-integration.mcp.noCapabilitiesDescription": [
             "sw-integration"
         ],
@@ -32820,6 +32927,9 @@
             "sw-integration"
         ],
         "sw-integration.mcp.promptsSection": [
+            "sw-integration"
+        ],
+        "sw-integration.mcp.replacedByText": [
             "sw-integration"
         ],
         "sw-integration.mcp.requiresLabel": [
@@ -33550,6 +33660,18 @@
         ],
         "sw-manufacturer.list.textTotalManufacturer": [
             "sw-manufacturer"
+        ],
+        "sw-media.aiOrigin.ai_generated": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.ai_modified": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.label": [
+            "sw-media"
+        ],
+        "sw-media.aiOrigin.placeholder": [
+            "sw-media"
         ],
         "sw-media.captions.addModal.buttonAdd": [
             "sw-media"
@@ -38852,6 +38974,9 @@
         "sw-promotion-v2.detail.header.titleEdit": [
             "sw-promotion-v2"
         ],
+        "sw-promotion-v2.detail.messagePromotionNotFound": [
+            "sw-promotion-v2"
+        ],
         "sw-promotion-v2.detail.shipping-discount-trigger.description": [
             "sw-promotion-v2"
         ],
@@ -39803,6 +39928,9 @@
         "sw-sales-channel.detail.helpTextIsExternalStorefront": [
             "sw-sales-channel"
         ],
+        "sw-sales-channel.detail.helpTextStoreApiMcpEnabled": [
+            "sw-sales-channel"
+        ],
         "sw-sales-channel.detail.helpTextTaxCalculation.label": [
             "sw-sales-channel"
         ],
@@ -39899,6 +40027,9 @@
         "sw-sales-channel.detail.labelInputSnippet": [
             "sw-sales-channel"
         ],
+        "sw-sales-channel.detail.labelInputStoreApiMcpEnabled": [
+            "sw-sales-channel"
+        ],
         "sw-sales-channel.detail.labelInputTaxCalculation": [
             "sw-sales-channel"
         ],
@@ -39960,6 +40091,12 @@
             "sw-sales-channel"
         ],
         "sw-sales-channel.detail.messageSaveSuccess": [
+            "sw-sales-channel"
+        ],
+        "sw-sales-channel.detail.messageStoreApiMcpLoadError": [
+            "sw-sales-channel"
+        ],
+        "sw-sales-channel.detail.messageStoreApiMcpSaveError": [
             "sw-sales-channel"
         ],
         "sw-sales-channel.detail.navigation": [

@@ -42,6 +42,7 @@ class ShopIdProviderTest extends TestCase
     protected function setUp(): void
     {
         $this->shopIdProvider = static::getContainer()->get(ShopIdProvider::class);
+        $this->shopIdProvider->reset();
         $this->systemConfigService = static::getContainer()->get(SystemConfigService::class);
     }
 

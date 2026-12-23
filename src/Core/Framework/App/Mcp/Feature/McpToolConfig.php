@@ -11,7 +11,7 @@ use Shopware\Core\Framework\Log\Package;
  *
  * @internal
  *
- * @phpstan-type McpToolPayload array{name: string, url: string, requiredPrivileges?: list<string>, inputSchema?: array<string, array{type: string, description?: string, required?: bool}>|null, label?: array<string, string>, description?: array<string, string>}
+ * @phpstan-type McpToolPayload array{name: string, url: string, requiredPrivileges?: list<string>, inputSchema?: array<string, array{type: string, description?: string, required?: bool}>|null, label?: array<string, string>, description?: array<string, string>, readOnly?: bool|null, destructive?: bool|null}
  */
 #[Package('framework')]
 readonly class McpToolConfig implements AppFeatureConfig
@@ -19,6 +19,8 @@ readonly class McpToolConfig implements AppFeatureConfig
     /**
      * @param list<string> $requiredPrivileges
      * @param array<string, array{type: string, description?: string, required?: bool}>|null $inputSchema
+     * @param bool|null $readOnly maps to the `readOnlyHint` tool annotation; null when the manifest does not say
+     * @param bool|null $destructive maps to the `destructiveHint` tool annotation; null when the manifest does not say
      */
     public function __construct(
         public string $name,
@@ -27,6 +29,8 @@ readonly class McpToolConfig implements AppFeatureConfig
         public ?array $inputSchema,
         public TranslatedString $label,
         public TranslatedString $description,
+        public ?bool $readOnly = null,
+        public ?bool $destructive = null,
     ) {
     }
 
@@ -47,6 +51,8 @@ readonly class McpToolConfig implements AppFeatureConfig
             'inputSchema' => $this->inputSchema,
             'label' => $this->label->all(),
             'description' => $this->description->all(),
+            'readOnly' => $this->readOnly,
+            'destructive' => $this->destructive,
         ];
     }
 }

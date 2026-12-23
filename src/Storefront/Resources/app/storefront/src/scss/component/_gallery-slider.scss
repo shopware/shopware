@@ -263,6 +263,11 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
     max-width: 100%;
 }
 
+// The image sits inside the padding of `.gallery-slider-thumbnails-item-inner`
+.gallery-slider-thumbnails-image {
+    @include media-ai-origin-letterboxed($spacer-xs);
+}
+
 .gallery-slider-thumbnails-play-button {
     position: absolute;
     top: 0;

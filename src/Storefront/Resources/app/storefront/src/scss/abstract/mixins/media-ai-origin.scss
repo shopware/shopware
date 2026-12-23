@@ -3,13 +3,24 @@ Media AI origin
 ==================================================
 Include it next to `object-fit: contain` or `scale-down` of an image.
 The AI origin badge of the image then sits in the corner of the visible image instead of the corner of its box.
+Pass the padding and border around the image as `$inset`, so the badge stays off them.
 
 @sw-package discovery
 */
 
-@mixin media-ai-origin-letterboxed() {
-    & ~ .media-ai-origin .media-ai-origin-image {
-        width: min(100cqw, 100cqh * var(--media-ai-origin-width) / var(--media-ai-origin-height));
-        height: min(100cqh, 100cqw * var(--media-ai-origin-height) / var(--media-ai-origin-width));
+@mixin media-ai-origin-letterboxed($inset: 0) {
+    & ~ .media-ai-origin {
+        inset: $inset;
+
+        .media-ai-origin-image {
+            width: min(
+                100cqw,
+                100cqh * var(--media-ai-origin-width) / var(--media-ai-origin-height)
+            );
+            height: min(
+                100cqh,
+                100cqw * var(--media-ai-origin-height) / var(--media-ai-origin-width)
+            );
+        }
     }
 }

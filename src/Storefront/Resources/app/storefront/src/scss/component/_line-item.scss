@@ -316,7 +316,7 @@ $infoItemRemoveMdSpace: 1;
     padding: $spacer-xs;
     border: 1px solid $border-color;
     border-radius: $border-radius-sm;
-    @include media-ai-origin-letterboxed;
+    @include media-ai-origin-letterboxed(calc(#{$spacer-xs} + #{$border-width}));
 }
 
 .line-item-total-price,

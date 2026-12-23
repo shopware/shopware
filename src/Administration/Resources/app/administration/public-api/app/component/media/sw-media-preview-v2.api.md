@@ -17,7 +17,6 @@ inject
 
 props
   autoplay?: boolean  default=false
-  hidePlayButton?: boolean  default=false  [private]
   hideTooltip?: boolean  default=true
   mediaIsPrivate?: boolean  default=false
   showControls?: boolean  default=false
@@ -33,7 +32,7 @@ emits
 data
   captionTracks: any
   dataUrl: any
-  height: any
+  height: any  [private]
   imagePreviewFailed: any
   trueSource: any
   urlPreviewFailed: any
@@ -51,7 +50,7 @@ computed
   fileIconLabel: any
   fileIconMimeType: any
   fileIconName: any
-  fileIconSize: any
+  fileIconSize: any  [private]
   hasVideoCover: any
   isFile: any
   isIcon: any
@@ -68,7 +67,7 @@ computed
   placeholderIcon: any  [deprecated tag:v6.8.0]
   placeholderIconPath: any  [deprecated tag:v6.8.0]
   previewUrl: any
-  showPlayButton: any
+  showPlayButton: any  [private]
   showUnsupportedFormatWarning: any
   showVideoFallback: any
   sourceSet: any
@@ -99,7 +98,7 @@ methods
   reloadMediaElement(): any
   removeUrlPreview(): any
   showEvent(): any
-  updateSize(): any
+  updateSize(): any  [private]
 
 blocks
   sw_media_preview_v2

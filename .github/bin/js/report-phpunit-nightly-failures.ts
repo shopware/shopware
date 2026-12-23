@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 
-// Aggregates the junit.xml artifacts of a failed nightly PHPUnit run into a
-// tracking-issue payload (consumed by .github/workflows/report-phpunit-failures.yml).
+// Aggregates the test reports of a failed nightly run into a tracking-issue payload
+// (consumed by .github/workflows/report-phpunit-failures.yml): the junit.xml artifacts
+// of PHPUnit and Jest, and the Playwright JSON results of the acceptance lanes.
 // Failing tests are grouped by owning domain, resolved from the test file's
 // #[Package] attribute with a fallback to the dominant package of the mirrored
-// src/ directory. This is an inventory, not a triage: clustering failures into
+// src/ directory; an acceptance spec without a marker goes to domain/quality-ops.
+// Failed downstream jobs are listed in an issue of their own, without test details:
+// their tests live in other repositories.
+// This is an inventory, not a triage: clustering failures into
 // root causes and filing per-domain issues stays a manual step — see
 // .agents/skills/nightly-triage/SKILL.md.
 //
@@ -16,6 +20,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
+import { fetchRunJobs, type WorkflowJob } from './acceptance-slack-status.ts';
 import { loadDomainConfig } from './domain-label.ts';
 
 export interface FailedTest {
@@ -48,6 +53,12 @@ interface IssuePayload {
 
 const MAX_TESTS_PER_DOMAIN = 40;
 const UNROUTED_LABEL = 'needs manual routing';
+const ACCEPTANCE_LABEL = 'domain/quality-ops';
+const ACCEPTANCE_ROOT = 'tests/acceptance/';
+// artifact name prefixes, see .github/actions/ats/action.yaml and acceptance.yml
+const ACCEPTANCE_ARTIFACT_PREFIX = 'acceptance-results-';
+const PHPUNIT_ARTIFACT_PREFIX = 'junit-phpunit-';
+const MAX_MESSAGE_LENGTH = 200;
 
 // Package key → domain label, from .github/domains.json. Keys that map to no label
 // there (innovation, buyers-experience) intentionally stay unrouted here.
@@ -84,11 +95,11 @@ function firstMessageLine(failureText: string): string {
         .filter((line) => line !== '');
     const message = lines[0]?.includes('::') ? lines[1] : lines[0];
 
-    if (!message) {
-        return '';
-    }
+    return truncateMessage(message ?? '');
+}
 
-    return message.length > 200 ? `${message.slice(0, 200)}…` : message;
+function truncateMessage(message: string): string {
+    return message.length > MAX_MESSAGE_LENGTH ? `${message.slice(0, MAX_MESSAGE_LENGTH)}…` : message;
 }
 
 // junit.xml testcases report absolute runner paths; reduce to repo-relative.
@@ -165,6 +176,87 @@ export function parseJestJUnitReport(xml: string, appRoot: string): FailedTest[]
     return failures;
 }
 
+interface PlaywrightSuite {
+    title?: string;
+    file?: string;
+    specs?: Array<{
+        title?: string;
+        file?: string;
+        tests?: Array<{
+            status?: string;
+            results?: Array<{ error?: { message?: string } }>;
+        }>;
+    }>;
+    suites?: PlaywrightSuite[];
+}
+
+// eslint-disable-next-line no-control-regex -- the escape character starts every ANSI colour sequence
+const ANSI_SEQUENCE = /\u001b\[[0-9;]*m/g;
+
+// Playwright colours its error messages; the first line carries the reason.
+function firstPlaywrightMessageLine(message: string): string {
+    const line = message
+        .replace(ANSI_SEQUENCE, '')
+        .split('\n')
+        .map((candidate) => candidate.trim())
+        .find((candidate) => candidate !== '');
+
+    return truncateMessage(line ?? '');
+}
+
+/**
+ * Reads the result file of the Playwright JSON reporter. A test is reported when its final
+ * status is "unexpected": it failed on every attempt. A test that passed on a retry is "flaky"
+ * and not reported here. Spec files are relative to the test directory of the run.
+ */
+export function parsePlaywrightReport(json: string): FailedTest[] {
+    let report: { config?: { rootDir?: string }; suites?: PlaywrightSuite[] };
+    try {
+        report = JSON.parse(json) as typeof report;
+    } catch {
+        return []; // a truncated file: the lane is then reported as failed without test failures
+    }
+
+    const rootDir = report.config?.rootDir ?? '';
+    const failures: FailedTest[] = [];
+
+    const walk = (suite: PlaywrightSuite, titles: string[]): void => {
+        for (const spec of suite.specs ?? []) {
+            const failed = (spec.tests ?? []).find((test) => test.status === 'unexpected');
+            if (!failed) {
+                continue;
+            }
+
+            const file = toRepoRelative(join(rootDir, spec.file ?? suite.file ?? ''));
+            const message = (failed.results ?? []).find((result) => result.error?.message)?.error?.message ?? '';
+
+            failures.push({
+                className: file,
+                testName: [
+                    ...titles,
+                    spec.title ?? 'unknown',
+                ].join(' › '),
+                file,
+                message: firstPlaywrightMessageLine(message),
+            });
+        }
+
+        for (const child of suite.suites ?? []) {
+            walk(child, [
+                ...titles,
+                child.title ?? '',
+            ]);
+        }
+    };
+
+    // the top-level suites are the spec files: their title is the file name, not part of the test title
+    for (const fileSuite of report.suites ?? []) {
+        walk(fileSuite, []);
+    }
+
+    return failures;
+}
+
 function tryReadPackageKey(file: string): string | null {
     try {
         const match = readFileSync(file, 'utf8').match(PACKAGE_ATTRIBUTE);
@@ -223,6 +315,11 @@ export function resolvePackageKey(testFile: string, repoRoot: string): string | 
         return ownKey;
     }
 
+    // acceptance specs are grouped by user flow, not by owner: only their own marker counts
+    if (testFile.startsWith(ACCEPTANCE_ROOT)) {
+        return null;
+    }
+
     // Jest specs sit next to their component sources
     if (/\.spec\.[jt]s$/.test(testFile)) {
         return dominantPackageKey(join(repoRoot, dirname(testFile)));
@@ -245,7 +342,8 @@ export function groupByDomain(tests: FailedTest[], repoRoot: string): DomainGrou
 
     for (const test of tests) {
         const packageKey = resolvePackageKey(test.file, repoRoot);
-        const label = (packageKey && PACKAGE_LABELS[packageKey]) ?? UNROUTED_LABEL;
+        const fallbackLabel = test.file.startsWith(ACCEPTANCE_ROOT) ? ACCEPTANCE_LABEL : UNROUTED_LABEL;
+        const label = (packageKey && PACKAGE_LABELS[packageKey]) ?? fallbackLabel;
 
         let group = groups.get(label);
         if (!group) {
@@ -274,7 +372,8 @@ function formatTest(test: FailedTest): string {
 }
 
 const TRIAGE_NOTE =
-    "Grouping uses the test files' `#[Package]`/`@sw-package` markers only. Root-cause clustering, routing overrides, " +
+    "Grouping uses the test files' `#[Package]`/`@sw-package` markers only; an acceptance spec without a marker goes to " +
+    `\`${ACCEPTANCE_LABEL}\`. Root-cause clustering, routing overrides, ` +
     'and re-routing between the per-domain issues are the deep-triage pass, see `.agents/skills/nightly-triage/SKILL.md`.';
 
 // A run can fail without producing any junit report (infrastructure failure,
@@ -286,7 +385,7 @@ function buildNoReportsIssue(issueTitle: string, runUrl: string): DomainIssue {
     const lines = [
         `Run: ${runUrl}`,
         '',
-        'No junit reports were produced: the failure is outside the reported test suites (PHPUnit and Jest), or a job died before reporting. Check the run logs.',
+        'No test reports were produced: the failure is outside the reported test suites (PHPUnit, Jest and acceptance), or a job died before reporting. Check the run logs.',
     ];
 
     return {
@@ -314,20 +413,81 @@ function buildNoReportsIssue(issueTitle: string, runUrl: string): DomainIssue {
     };
 }
 
-// The junit-phpunit-* artifacts are only uploaded by failed jobs; one without a
-// failing testcase is a red lane the per-test aggregation cannot represent.
+// The junit-phpunit-* and acceptance-results-* artifacts are only uploaded by failed jobs;
+// one without a failing test is a red lane the per-test aggregation cannot represent.
 function buildSilentLanesIssue(issueTitle: string, silentLanes: string[], runUrl: string): DomainIssue {
     const marker = '<!-- nightly-phpunit-failures:failed-lane-without-test-failures -->';
     const title = `${issueTitle}: failed lane without test failures`;
     const lines = [
         `Run: ${runUrl}`,
         '',
-        'These lanes failed, but their junit reports contain no failing test:',
+        'These lanes failed, but their test reports contain no failing test:',
         '',
         ...silentLanes.map((lane) => `- \`${lane}\``),
         '',
-        'Either PHPUnit hit a runner-level error it cannot attribute to a test (the console summary counts an error, for example a crash during a setUpBeforeClass kernel boot, while the junit report stays clean), or a step after a green suite failed. The failure is only visible in the job logs.',
+        'Either PHPUnit hit a runner-level error it cannot attribute to a test (the console summary counts an error, for example a crash during a setUpBeforeClass kernel boot, while the junit report stays clean), or an acceptance lane failed before or outside its tests (setup, global setup, a missing result file), or a step after a green suite failed. The failure is only visible in the job logs.',
     ];
+
+    return {
+        issueTitle: title,
+        issueMarker: marker,
+        label: null,
+        issueBody: [
+            marker,
+            `# ${title}`,
+            '',
+            'Latest failure:',
+            '',
+            ...lines,
+        ]
+            .join('\n')
+            .trimEnd(),
+        commentBody: [
+            marker,
+            '## Scheduled test failure update',
+            '',
+            ...lines,
+        ]
+            .join('\n')
+            .trimEnd(),
+    };
+}
+
+/**
+ * The failed jobs of the run that start another repository's pipeline and wait for it.
+ * Only their result comes back, so they are listed by name with a link to the job, whose
+ * log links the run in the other repository.
+ */
+export function selectFailedDownstreamJobs(jobs: readonly WorkflowJob[], namePrefixes: readonly string[]): WorkflowJob[] {
+    return jobs
+        .filter((job) => job.conclusion === 'failure' && namePrefixes.some((prefix) => job.name.startsWith(prefix)))
+        .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+export interface DownstreamFailures {
+    /** null when the job list of the run could not be read */
+    jobs: WorkflowJob[] | null;
+}
+
+function buildDownstreamIssue(issueTitle: string, downstream: DownstreamFailures, runUrl: string): DomainIssue {
+    const marker = '<!-- nightly-phpunit-failures:downstream -->';
+    const title = `${issueTitle}: downstream`;
+    const lines =
+        downstream.jobs === null
+            ? [
+                  `Run: ${runUrl}`,
+                  '',
+                  'The job list of the run could not be read, so the state of the downstream jobs is unknown. Check them in the run.',
+              ]
+            : [
+                  `Run: ${runUrl}`,
+                  '',
+                  'These downstream jobs failed:',
+                  '',
+                  ...downstream.jobs.map((job) => `- [${job.name}](${runUrl}/job/${job.id})`),
+                  '',
+                  'A downstream job starts the pipeline of another repository and waits for it. The failing test is in that repository: the job log links its run.',
+              ];
 
     return {
         issueTitle: title,
@@ -380,6 +540,7 @@ export function buildIssuePayload(
     groups: DomainGroup[],
     runUrl: string,
     silentLanes: string[] = [],
+    downstream: DownstreamFailures = { jobs: [] },
 ): IssuePayload {
     const issues = groups.map((group): DomainIssue => {
         const slug = group.label === UNROUTED_LABEL ? 'needs-manual-routing' : group.label;
@@ -395,7 +556,7 @@ export function buildIssuePayload(
                 marker,
                 `# ${title}`,
                 '',
-                'Failing scheduled tests grouped to this domain, PHPUnit by its `#[Package]` markers, Jest by its `@sw-package` markers. New failures are added as comments.',
+                'Failing scheduled tests grouped to this domain, PHPUnit by its `#[Package]` markers, Jest and acceptance tests by their `@sw-package` markers. New failures are added as comments.',
                 '',
                 TRIAGE_NOTE,
                 '',
@@ -420,6 +581,10 @@ export function buildIssuePayload(
         issues.push(buildSilentLanesIssue(issueTitle, silentLanes, runUrl));
     }
 
+    if (downstream.jobs === null || downstream.jobs.length > 0) {
+        issues.push(buildDownstreamIssue(issueTitle, downstream, runUrl));
+    }
+
     if (issues.length === 0) {
         return { issues: [buildNoReportsIssue(issueTitle, runUrl)] };
     }
@@ -427,17 +592,17 @@ export function buildIssuePayload(
     return { issues };
 }
 
-function collectXmlFiles(directory: string): string[] {
+function collectFiles(directory: string, extension: string): string[] {
     const entries = readdirSync(directory, { withFileTypes: true });
 
     return entries.flatMap((entry) => {
         const fullPath = join(directory, entry.name);
 
         if (entry.isDirectory()) {
-            return collectXmlFiles(fullPath);
+            return collectFiles(fullPath, extension);
         }
 
-        return entry.isFile() && entry.name.endsWith('.xml') ? [fullPath] : [];
+        return entry.isFile() && entry.name.endsWith(extension) ? [fullPath] : [];
     });
 }
 
@@ -449,10 +614,10 @@ export function isNightlyBranch(refName: string): boolean {
 }
 
 /**
- * Walks the downloaded artifact directories. Every junit-phpunit-* artifact stems
- * from a failed job (their upload steps run on `if: failure()`), so an artifact
- * whose reports contain no failing testcase marks a red lane that testcase-level
- * aggregation cannot see.
+ * Walks the downloaded artifact directories. Every junit-phpunit-* and
+ * acceptance-results-* artifact stems from a failed job (their upload steps run on
+ * `if: failure()`), so an artifact whose reports contain no failing test marks a
+ * red lane that test-level aggregation cannot see.
  */
 export function scanReports(reportDirectory: string): { failures: FailedTest[]; silentLanes: string[]; reports: number } {
     const seen = new Set<string>();
@@ -488,14 +653,16 @@ export function scanReports(reportDirectory: string): { failures: FailedTest[]; 
             continue;
         }
 
+        const isAcceptanceLane = entry.name.startsWith(ACCEPTANCE_ARTIFACT_PREFIX);
+
         let laneFailures = 0;
-        for (const xmlFile of collectXmlFiles(fullPath)) {
-            laneFailures += register(xmlFile);
+        for (const reportFile of collectFiles(fullPath, isAcceptanceLane ? '.json' : '.xml')) {
+            laneFailures += register(reportFile);
         }
 
-        // an artifact directory without any junit.xml (a lane that died before
-        // reporting) is silent too: collectXmlFiles finds nothing, laneFailures stays 0
-        if (entry.name.startsWith('junit-phpunit-') && laneFailures === 0) {
+        // an artifact directory without any report (a lane that died before
+        // reporting) is silent too: collectFiles finds nothing, laneFailures stays 0
+        if ((isAcceptanceLane || entry.name.startsWith(PHPUNIT_ARTIFACT_PREFIX)) && laneFailures === 0) {
             silentLanes.push(entry.name);
         }
     }
@@ -505,7 +672,36 @@ export function scanReports(reportDirectory: string): { failures: FailedTest[]; 
     return { failures, silentLanes, reports };
 }
 
-function main(): void {
+/**
+ * Job name prefixes come from the calling workflow, one per line. Without any, the run has
+ * no downstream jobs to report. A job list that cannot be read is reported as such, so a
+ * failed downstream job never disappears behind an API error.
+ */
+export async function readDownstreamFailures(
+    namePrefixes: readonly string[],
+    loadJobs: () => Promise<WorkflowJob[]>,
+): Promise<DownstreamFailures> {
+    if (namePrefixes.length === 0) {
+        return { jobs: [] };
+    }
+
+    try {
+        return { jobs: selectFailedDownstreamJobs(await loadJobs(), namePrefixes) };
+    } catch (error) {
+        console.error(`Could not read the jobs of the run: ${error instanceof Error ? error.message : String(error)}`);
+
+        return { jobs: null };
+    }
+}
+
+export function parseJobPrefixes(value: string): string[] {
+    return value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line !== '');
+}
+
+async function main(): Promise<void> {
     const reportDirectory = process.argv[2];
     const payloadFile = process.argv[3];
     const issueTitle = process.env['REPORT_TITLE'];
@@ -535,12 +731,29 @@ function main(): void {
         ? scanReports(resolve(reportDirectory))
         : { failures: [], silentLanes: [], reports: 0 };
 
-    const payload = buildIssuePayload(issueTitle, groupByDomain(scan.failures, repoRoot), runUrl, scan.silentLanes);
+    const downstream = await readDownstreamFailures(parseJobPrefixes(process.env['DOWNSTREAM_JOB_PREFIXES'] ?? ''), () =>
+        fetchRunJobs(
+            process.env['GITHUB_API_URL'] ?? 'https://api.github.com',
+            process.env['GITHUB_REPOSITORY'] ?? '',
+            process.env['GITHUB_RUN_ID'] ?? '',
+            process.env['GH_TOKEN'] ?? '',
+            (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms)),
+        ),
+    );
+
+    const payload = buildIssuePayload(
+        issueTitle,
+        groupByDomain(scan.failures, repoRoot),
+        runUrl,
+        scan.silentLanes,
+        downstream,
+    );
 
     writeFileSync(payloadFile, `${JSON.stringify(payload)}\n`, 'utf8');
     console.log(
-        `${scan.failures.length} failing tests aggregated from ${scan.reports} junit reports; ` +
-            `${scan.silentLanes.length} failed lanes without test failures.`,
+        `${scan.failures.length} failing tests aggregated from ${scan.reports} test reports; ` +
+            `${scan.silentLanes.length} failed lanes without test failures; ` +
+            `${downstream.jobs?.length ?? 'unknown'} failed downstream jobs.`,
     );
 }
 
@@ -556,13 +769,17 @@ export function jestAppRoot(xmlFile: string): string | null {
         : 'src/Administration/Resources/app/administration';
 }
 
-function parseReport(xmlFile: string): FailedTest[] {
-    const xml = readFileSync(xmlFile, 'utf8');
-    const appRoot = jestAppRoot(xmlFile);
+function parseReport(reportFile: string): FailedTest[] {
+    const content = readFileSync(reportFile, 'utf8');
+    if (reportFile.endsWith('.json')) {
+        return parsePlaywrightReport(content);
+    }
 
-    return appRoot === null ? parseJUnitReport(xml) : parseJestJUnitReport(xml, appRoot);
+    const appRoot = jestAppRoot(reportFile);
+
+    return appRoot === null ? parseJUnitReport(content) : parseJestJUnitReport(content, appRoot);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-    main();
+    await main();
 }

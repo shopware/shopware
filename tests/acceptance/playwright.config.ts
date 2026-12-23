@@ -56,7 +56,16 @@ export default defineConfig({
     retries: process.env.CI ? 2 : 0,
     workers: process.env.CI ? 4 : '50%',
 
-    reporter: 'html',
+    /* The JSON results feed the tracking issues of a failed nightly, see .github/workflows/report-phpunit-failures.yml. */
+    reporter: process.env.CI
+        ? [
+              ['html'],
+              [
+                  'json',
+                  { outputFile: 'acceptance-results/results.json' },
+              ],
+          ]
+        : 'html',
 
     timeout: 60_000,
     /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */

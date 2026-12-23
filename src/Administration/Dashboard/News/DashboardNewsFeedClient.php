@@ -2,10 +2,11 @@
 
 namespace Shopware\Administration\Dashboard\News;
 
-use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
+use Symfony\Contracts\Cache\CacheInterface;
+use Symfony\Contracts\Cache\ItemInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -14,12 +15,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 #[Package('after-sales')]
 readonly class DashboardNewsFeedClient
 {
-    private const FRESH_CACHE_KEY = 'dashboard_news_feed';
-    private const LAST_GOOD_CACHE_KEY = 'dashboard_news_feed_last_good';
-    private const ERROR_CACHE_KEY = 'dashboard_news_feed_error';
-
-    private const FRESH_TTL = 3600;
-    private const LAST_GOOD_TTL = 1209600;
+    private const CACHE_KEY = 'dashboard_news_feed';
+    private const TTL = 3600;
     private const ERROR_TTL = 600;
     private const TIMEOUT = 2.0;
     private const MAX_BYTES = 262144;
@@ -28,7 +25,7 @@ readonly class DashboardNewsFeedClient
 
     public function __construct(
         private HttpClientInterface $httpClient,
-        private CacheItemPoolInterface $cache,
+        private CacheInterface $cache,
         private LoggerInterface $logger,
         private string $feedUrl,
     ) {
@@ -43,32 +40,21 @@ readonly class DashboardNewsFeedClient
             return [];
         }
 
-        if ($this->cache->getItem($this->cacheKey(self::ERROR_CACHE_KEY))->isHit()) {
-            return $this->getLastGoodItems();
-        }
+        // One entry per feed URL, so a changed URL never serves the feed of the old one
+        return $this->cache->get(self::CACHE_KEY . '_' . Hasher::hash($this->feedUrl), function (ItemInterface $item): array {
+            try {
+                $items = $this->fetch();
+            } catch (\Throwable $e) {
+                $this->logger->warning('Could not load the dashboard news feed', ['exception' => $e]);
+                $item->expiresAfter(self::ERROR_TTL);
 
-        $fresh = $this->cache->getItem($this->cacheKey(self::FRESH_CACHE_KEY));
-        if ($fresh->isHit()) {
-            /** @var list<mixed> $items */
-            $items = $fresh->get();
+                return [];
+            }
+
+            $item->expiresAfter(self::TTL);
 
             return $items;
-        }
-
-        try {
-            $items = $this->fetch();
-        } catch (\Throwable $e) {
-            $this->logger->warning('Could not load the dashboard news feed', ['exception' => $e]);
-
-            $this->cache->save($this->cache->getItem($this->cacheKey(self::ERROR_CACHE_KEY))->set(true)->expiresAfter(self::ERROR_TTL));
-
-            return $this->getLastGoodItems();
-        }
-
-        $this->cache->save($fresh->set($items)->expiresAfter(self::FRESH_TTL));
-        $this->cache->save($this->cache->getItem($this->cacheKey(self::LAST_GOOD_CACHE_KEY))->set($items)->expiresAfter(self::LAST_GOOD_TTL));
-
-        return $items;
+        });
     }
 
     /**
@@ -99,28 +85,6 @@ readonly class DashboardNewsFeedClient
         }
 
         return $feed['items'];
-    }
-
-    /**
-     * @return list<mixed>
-     */
-    private function getLastGoodItems(): array
-    {
-        $lastGood = $this->cache->getItem($this->cacheKey(self::LAST_GOOD_CACHE_KEY));
-        if (!$lastGood->isHit()) {
-            return [];
-        }
-
-        /** @var list<mixed> $items */
-        $items = $lastGood->get();
-
-        return $items;
-    }
-
-    // One set of entries per feed URL, so a changed URL never serves the feed of the old one
-    private function cacheKey(string $name): string
-    {
-        return $name . '_' . Hasher::hash($this->feedUrl);
     }
 
     private function isAllowedFeedUrl(string $url): bool

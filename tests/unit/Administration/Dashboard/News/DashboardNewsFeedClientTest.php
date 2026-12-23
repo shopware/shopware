@@ -57,7 +57,7 @@ class DashboardNewsFeedClientTest extends TestCase
         static::assertSame(0, $options['max_redirects']);
     }
 
-    public function testServesTheFreshCopyForOneHour(): void
+    public function testCachesTheFeedForOneHour(): void
     {
         $clock = new MockClock();
         $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), new ArrayAdapter(clock: $clock));
@@ -73,7 +73,7 @@ class DashboardNewsFeedClientTest extends TestCase
     }
 
     #[DataProvider('failureProvider')]
-    public function testFailureWithoutCopyReturnsNothingAndLogsAWarning(MockResponse|\Closure $response): void
+    public function testFailureReturnsNothingAndLogsAWarning(MockResponse|\Closure $response): void
     {
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('warning');
@@ -83,25 +83,20 @@ class DashboardNewsFeedClientTest extends TestCase
         static::assertSame([], $client->getItems());
     }
 
-    #[DataProvider('failureProvider')]
-    public function testFailureReturnsTheLastGoodCopyForFourteenDays(MockResponse|\Closure $response): void
+    public function testFailureAfterTheHourDoesNotServeTheOldFeed(): void
     {
         $clock = new MockClock();
         $cache = new ArrayAdapter(clock: $clock);
-        $good = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), $cache);
-        static::assertSame([['id' => 'a']], $good->getItems());
+        $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), $cache)->getItems();
 
-        $clock->sleep(14 * 86400 - 1);
-        $failing = $this->createClient($this->respondWith($response), $cache);
+        $clock->sleep(3601);
+        $failing = $this->createClient($this->respondWith(new MockResponse('', ['http_code' => 500])), $cache);
 
-        static::assertSame([['id' => 'a']], $failing->getItems());
-        static::assertSame(2, $this->requests);
-
-        $clock->sleep(2);
         static::assertSame([], $failing->getItems());
+        static::assertSame(2, $this->requests);
     }
 
-    public function testErrorMarkerPausesRequestsForTenMinutes(): void
+    public function testFailurePausesRequestsForTenMinutes(): void
     {
         $clock = new MockClock();
         $client = $this->createClient($this->respondWith(new MockResponse('', ['http_code' => 500])), new ArrayAdapter(clock: $clock));
@@ -113,20 +108,6 @@ class DashboardNewsFeedClientTest extends TestCase
 
         $clock->sleep(2);
         $client->getItems();
-        static::assertSame(2, $this->requests);
-    }
-
-    public function testErrorMarkerReturnsTheLastGoodCopyWithoutARequest(): void
-    {
-        $clock = new MockClock();
-        $cache = new ArrayAdapter(clock: $clock);
-        $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'a']])), $cache)->getItems();
-        $clock->sleep(3601);
-        $this->createClient($this->respondWith(new MockResponse('', ['http_code' => 500])), $cache)->getItems();
-
-        $client = $this->createClient($this->respondWith($this->createFeedResponse([['id' => 'b']])), $cache);
-
-        static::assertSame([['id' => 'a']], $client->getItems());
         static::assertSame(2, $this->requests);
     }
 

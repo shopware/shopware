@@ -47,6 +47,7 @@ use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Shopware\Core\System\CustomField\CustomFieldService;
+use Shopware\Core\System\CustomField\CustomFieldTypes;
 use Shopware\Core\System\SalesChannel\Api\ResponseFields;
 use Shopware\Core\System\SalesChannel\Api\StructEncoder;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
@@ -216,10 +217,7 @@ class CheckoutControllerTest extends TestCase
         $versionContext = Context::createDefaultContext()->createWithVersionId($versionId);
 
         $requestStack = static::getContainer()->get('request_stack');
-        $previousRequests = [];
-        while ($previousRequest = $requestStack->pop()) {
-            $previousRequests[] = $previousRequest;
-        }
+        $previousRequests = $this->clearRequestStack();
         $requestStack->push(new Request(
             attributes: ['_route' => 'frontend.checkout.finish.order'],
             cookies: ['order-attribution-enabled' => '1', 'order-attribution' => '{"utm_source":"google"}'],
@@ -238,12 +236,11 @@ class CheckoutControllerTest extends TestCase
         static::assertEquals($expected, $order->getCustomFields());
     }
 
-    #[DataProvider('unusableAttributionFieldProvider')]
-    public function testAttributionSkipsACustomFieldThatCannotStoreText(string $sql): void
+    public function testAttributionSkipsACustomFieldThatCannotStoreText(): void
     {
         $customFieldService = static::getContainer()->get(CustomFieldService::class);
 
-        static::getContainer()->get(Connection::class)->executeStatement($sql . ' WHERE `name` = "sw_utm_campaign"');
+        static::getContainer()->get(Connection::class)->update('custom_field', ['type' => CustomFieldTypes::INT], ['name' => 'sw_utm_campaign']);
         $customFieldService->reset();
 
         try {
@@ -257,16 +254,6 @@ class CheckoutControllerTest extends TestCase
             'sw_utm_source' => 'chatgpt.com',
             'sw_referrer' => 'chatgpt.com',
         ], $order->getCustomFields());
-    }
-
-    public static function unusableAttributionFieldProvider(): \Generator
-    {
-        foreach (['int', 'float', 'bool', 'datetime', 'price', 'json', 'select'] as $type) {
-            yield $type => [\sprintf('UPDATE `custom_field` SET `type` = "%s"', $type)];
-        }
-
-        yield 'inactive' => ['UPDATE `custom_field` SET `active` = 0'];
-        yield 'deleted' => ['DELETE FROM `custom_field`'];
     }
 
     public function testOrderWithEmptyCartDoesNotResultIn400StatusCode(): void

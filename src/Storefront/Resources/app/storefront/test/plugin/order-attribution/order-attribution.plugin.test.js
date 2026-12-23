@@ -16,7 +16,7 @@ describe('OrderAttributionPlugin tests', () => {
     afterEach(() => {
         referrer = '';
         delete document.referrer;
-        document.body.className = '';
+        delete window.activeRoute;
         window.history.pushState({}, '', '/');
         document.$emitter.reset();
         CookieStorage.removeItem('order-attribution-enabled');
@@ -167,11 +167,11 @@ describe('OrderAttributionPlugin tests', () => {
     });
 
     test.each([
-        'frontend-checkout-finish-page',
-        'frontend-account-edit-order-page',
+        'frontend.checkout.finish.page',
+        'frontend.account.edit-order.page',
     ])('ignores the payment provider as referrer on %s', (route) => {
         visit('/?utm_source=google');
-        document.body.className = `is-act-index is-active-route-${route}`;
+        window.activeRoute = route;
 
         visit('/', 'https://www.paypal.com/');
 

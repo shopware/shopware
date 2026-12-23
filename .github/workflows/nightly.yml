@@ -34,7 +34,17 @@ jobs:
           shopware-repository: ${{ github.repository }}
       - name: Run PHPUnit
         run: |
-          ./vendor/bin/phpunit --group=redis
+          ./vendor/bin/phpunit --log-junit junit.xml --group=redis
+
+      - name: Upload junit report for the failure tracking issue
+        if: failure() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-phpunit-redis-${{ strategy.job-index }}
+          path: junit.xml
+          # a job that fails before PHPUnit reports (setup, crash) has no junit.xml
+          if-no-files-found: ignore
+          overwrite: true
 
   admin:
     uses: ./.github/workflows/admin.yml
@@ -60,6 +70,26 @@ jobs:
     if: github.repository == 'shopware/shopware' || github.event_name == 'workflow_dispatch'
     with:
       nightly: true
+
+  # turn red PHPUnit arms (redis, integration.yml, php.yml) into one domain-grouped tracking issue,
+  # aggregated from the junit-phpunit-* artifacts those jobs upload on failure
+  report-phpunit-failures:
+    # the nightly of this branch arrives as a workflow_dispatch from trunk, so do not gate on the event;
+    # the aggregation script skips branches that are neither trunk nor maintenance-shaped.
+    # integration.yml and php.yml also run non-PHPUnit jobs, so only their phpunit-failed output counts
+    if: always() && (needs.redis.result == 'failure' || needs.integration.outputs.phpunit-failed == 'true' || needs.php.outputs.phpunit-failed == 'true')
+    needs:
+      - redis
+      - integration
+      - php
+    uses: ./.github/workflows/report-phpunit-failures.yml
+    permissions:
+      contents: read
+      id-token: write # the called workflow mints an octo-sts token
+      issues: write
+    with:
+      report-title: "[nightly] Nightly 6.6.x test failures"
+
   prepare-release: # This will only execute dry-runs and push current trunk to the many-repos
     uses: ./.github/workflows/05-prepare-release.yml
     secrets: inherit

@@ -101,6 +101,7 @@ class StorefrontPluginConfigurationFactoryTest extends TestCase
         $config = $configurationFactory->createFromApp('test', __DIR__ . '/fixtures/Apps/test');
 
         static::assertFalse($config->getIsTheme());
+        static::assertTrue($config->isApp());
     }
 
     public function testFactorySetsConfigurationWithAppSourceAsTheme(): void
@@ -114,5 +115,6 @@ class StorefrontPluginConfigurationFactoryTest extends TestCase
         $config = $configurationFactory->createFromApp('SwagTheme', __DIR__ . '/fixtures/Apps/theme');
 
         static::assertTrue($config->getIsTheme());
+        static::assertTrue($config->isApp());
     }
 }

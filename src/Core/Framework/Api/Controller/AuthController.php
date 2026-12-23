@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\PlatformRequest;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
@@ -41,14 +42,23 @@ class AuthController extends AbstractController
     {
         $response = new Response();
 
-        $usernameKey = mb_strtolower(mb_trim($request->request->getString('username')));
-        $clientIpKey = (string) $request->getClientIp();
-        $combinedKey = $usernameKey . '-' . $clientIpKey;
+        $psr7Request = $this->psrHttpFactory->createRequest($request);
+        $body = (array) $psr7Request->getParsedBody();
+        $grantType = $body['grant_type'] ?? null;
+        $username = $body['username'] ?? null;
+        $usernameKey = $grantType === 'password' && \is_scalar($username)
+            ? RateLimitKey::getIdentifierKey(trim((string) $username))
+            : null;
+        $clientIpKey = RateLimitKey::getNetworkKey($request->getClientIp());
+        $combinedKey = ($usernameKey ?? 'client') . '-' . $clientIpKey;
+        $clientKey = $usernameKey === null ? $combinedKey : $clientIpKey;
 
         try {
             $this->rateLimiter->ensureAccepted(RateLimiter::OAUTH, $combinedKey);
-            $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::OAUTH_USER, $usernameKey);
-            $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::OAUTH_CLIENT, $clientIpKey);
+            if ($usernameKey !== null) {
+                $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::OAUTH_USER, $usernameKey);
+            }
+            $this->rateLimiter->ensureAcceptedIfConfigured(RateLimiter::OAUTH_CLIENT, $clientKey);
         } catch (RateLimitExceededException $exception) {
             if (!Feature::isActive('v6.8.0.0')) {
                 // @deprecated tag:v6.8.0 - Remove this branch, only `ApiException::authThrottled` remains
@@ -58,10 +68,8 @@ class AuthController extends AbstractController
             throw ApiException::authThrottled($exception->getWaitTime(), $exception);
         }
 
-        $psr7Request = $this->psrHttpFactory->createRequest($request);
         $psr7Response = $this->psrHttpFactory->createResponse($response);
 
-        $grantType = $request->request->getString('grant_type');
         if (\in_array($grantType, ['authorization_code', 'refresh_token'], true)) {
             $response = $this->respondToAccessTokenRequestInTransaction($psr7Request, $psr7Response);
         } else {
@@ -69,8 +77,10 @@ class AuthController extends AbstractController
         }
 
         $this->rateLimiter->reset(RateLimiter::OAUTH, $combinedKey);
-        $this->rateLimiter->resetIfConfigured(RateLimiter::OAUTH_USER, $usernameKey);
-        $this->rateLimiter->resetIfConfigured(RateLimiter::OAUTH_CLIENT, $clientIpKey);
+        if ($usernameKey !== null) {
+            $this->rateLimiter->resetIfConfigured(RateLimiter::OAUTH_USER, $usernameKey);
+        }
+        $this->rateLimiter->resetIfConfigured(RateLimiter::OAUTH_CLIENT, $clientKey);
 
         return (new HttpFoundationFactory())->createResponse($response);
     }

@@ -4,9 +4,9 @@ namespace Shopware\Tests\Unit\Core\Framework\Api\Controller;
 
 use Doctrine\DBAL\Connection;
 use GuzzleHttp\Psr7\Response;
-use GuzzleHttp\Psr7\ServerRequest;
 use League\OAuth2\Server\AuthorizationServer;
 use League\OAuth2\Server\Exception\OAuthServerException;
+use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Api\Controller\AuthController;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,7 +31,7 @@ class AuthControllerTest extends TestCase
     {
         $username = " \u{00A0}Admin\u{3000}  ";
         $ip = '10.0.0.1';
-        $expectedUsernameKey = 'admin';
+        $expectedUsernameKey = RateLimitKey::getIdentifierKey('admin');
         $expectedCombinedKey = $expectedUsernameKey . '-' . $ip;
 
         $ensureAcceptedCalls = [];
@@ -52,14 +53,11 @@ class AuthControllerTest extends TestCase
         $authServer = $this->createMock(AuthorizationServer::class);
         $authServer->expects($this->once())->method('respondToAccessTokenRequest')->willReturn($response);
 
-        $psrFactory = $this->createMock(PsrHttpFactory::class);
-        $psrFactory->expects($this->once())->method('createRequest')->willReturn(new ServerRequest('POST', '/api/oauth/token'));
-        $psrFactory->expects($this->once())->method('createResponse')->willReturn($response);
+        $controller = new AuthController($authServer, $this->createPsrFactory(), $rateLimiter, static::createStub(Connection::class));
 
-        $controller = new AuthController($authServer, $psrFactory, $rateLimiter, static::createStub(Connection::class));
-
-        $request = new Request(server: ['REMOTE_ADDR' => $ip]);
+        $request = Request::create('/api/oauth/token', 'POST', server: ['REMOTE_ADDR' => $ip]);
         $request->request->set('username', $username);
+        $request->request->set('grant_type', 'password');
 
         $controller->token($request);
 
@@ -74,7 +72,7 @@ class AuthControllerTest extends TestCase
     {
         $username = " \u{00A0}admin\u{3000}  ";
         $ip = '10.0.0.1';
-        $combinedKey = 'admin-' . $ip;
+        $combinedKey = RateLimitKey::getIdentifierKey('admin') . '-' . $ip;
 
         $resetCalls = [];
         $resetIfConfiguredCalls = [];
@@ -95,22 +93,55 @@ class AuthControllerTest extends TestCase
         $authServer = $this->createMock(AuthorizationServer::class);
         $authServer->expects($this->once())->method('respondToAccessTokenRequest')->willReturn($response);
 
-        $psrFactory = $this->createMock(PsrHttpFactory::class);
-        $psrFactory->expects($this->once())->method('createRequest')->willReturn(new ServerRequest('POST', '/api/oauth/token'));
-        $psrFactory->expects($this->once())->method('createResponse')->willReturn($response);
+        $controller = new AuthController($authServer, $this->createPsrFactory(), $rateLimiter, static::createStub(Connection::class));
 
-        $controller = new AuthController($authServer, $psrFactory, $rateLimiter, static::createStub(Connection::class));
-
-        $request = new Request(server: ['REMOTE_ADDR' => $ip]);
+        $request = Request::create('/api/oauth/token', 'POST', server: ['REMOTE_ADDR' => $ip]);
         $request->request->set('username', $username);
+        $request->request->set('grant_type', 'password');
 
         $controller->token($request);
 
         static::assertSame([[RateLimiter::OAUTH, $combinedKey]], $resetCalls);
         static::assertSame([
-            [RateLimiter::OAUTH_USER, 'admin'],
+            [RateLimiter::OAUTH_USER, RateLimitKey::getIdentifierKey('admin')],
             [RateLimiter::OAUTH_CLIENT, $ip],
         ], $resetIfConfiguredCalls);
+    }
+
+    public function testClientGrantUsesSeparateCounters(): void
+    {
+        $response = new Response();
+        $server = static::createStub(AuthorizationServer::class);
+        $server->method('respondToAccessTokenRequest')->willReturn($response);
+
+        $limiter = $this->createMock(RateLimiter::class);
+        $limiter->expects($this->once())->method('ensureAccepted')->with(RateLimiter::OAUTH, 'client-2001:db8::');
+        $limiter->expects($this->once())->method('reset')->with(RateLimiter::OAUTH, 'client-2001:db8::');
+        $limiter->expects($this->once())->method('ensureAcceptedIfConfigured')->with(RateLimiter::OAUTH_CLIENT, 'client-2001:db8::');
+        $limiter->expects($this->once())->method('resetIfConfigured')->with(RateLimiter::OAUTH_CLIENT, 'client-2001:db8::');
+
+        $controller = new AuthController($server, $this->createPsrFactory(), $limiter, static::createStub(Connection::class));
+        $controller->token(Request::create('/api/oauth/token', 'POST', [
+            'grant_type' => 'client_credentials',
+            'username' => 'admin',
+        ], server: ['REMOTE_ADDR' => '2001:db8::1']));
+    }
+
+    public function testMalformedUsernameIsLeftToOAuthValidation(): void
+    {
+        $server = $this->createMock(AuthorizationServer::class);
+        $server->expects($this->once())->method('respondToAccessTokenRequest')
+            ->willThrowException(OAuthServerException::invalidRequest('username'));
+
+        $limiter = $this->createMock(RateLimiter::class);
+        $limiter->expects($this->once())->method('ensureAcceptedIfConfigured')->with(RateLimiter::OAUTH_CLIENT, 'client-10.0.0.1');
+        $controller = new AuthController($server, $this->createPsrFactory(), $limiter, static::createStub(Connection::class));
+
+        $this->expectException(OAuthServerException::class);
+        $controller->token(Request::create('/api/oauth/token', 'POST', [
+            'grant_type' => 'password',
+            'username' => ['admin'],
+        ], server: ['REMOTE_ADDR' => '10.0.0.1']));
     }
 
     public function testRateLimitThrowsApiException(): void
@@ -121,13 +152,13 @@ class AuthControllerTest extends TestCase
 
         $controller = new AuthController(
             static::createStub(AuthorizationServer::class),
-            static::createStub(PsrHttpFactory::class),
+            $this->createPsrFactory(),
             $rateLimiter,
             static::createStub(Connection::class),
         );
 
         try {
-            $controller->token(new Request());
+            $controller->token(Request::create('/api/oauth/token', 'POST'));
             static::fail('A throttled login must throw an ApiException');
         } catch (ApiException $exception) {
             static::assertSame(ApiException::API_AUTH_THROTTLED, $exception->getErrorCode());
@@ -143,13 +174,13 @@ class AuthControllerTest extends TestCase
 
         $controller = new AuthController(
             static::createStub(AuthorizationServer::class),
-            static::createStub(PsrHttpFactory::class),
+            $this->createPsrFactory(),
             $rateLimiter,
             static::createStub(Connection::class),
         );
 
         try {
-            $controller->token(new Request());
+            $controller->token(Request::create('/api/oauth/token', 'POST'));
             static::fail('A throttled login must throw an ApiException');
         } catch (ApiException $exception) {
             static::assertSame(ApiException::API_NOTIFICATION_THROTTLED, $exception->getErrorCode());
@@ -163,40 +194,35 @@ class AuthControllerTest extends TestCase
         $authServer = $this->createMock(AuthorizationServer::class);
         $authServer->expects($this->once())->method('respondToAccessTokenRequest')->willReturn($response);
 
-        $psrFactory = static::createStub(PsrHttpFactory::class);
-        $psrFactory->method('createRequest')->willReturn(new ServerRequest('POST', '/api/oauth/token'));
-        $psrFactory->method('createResponse')->willReturn($response);
-
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('beginTransaction');
         $connection->expects($this->once())->method('commit');
         $connection->expects($this->never())->method('rollBack');
 
-        $controller = new AuthController($authServer, $psrFactory, static::createStub(RateLimiter::class), $connection);
-        $request = new Request(server: ['REMOTE_ADDR' => '10.0.0.1']);
-        $request->request->set('grant_type', $grantType);
+        $controller = new AuthController($authServer, $this->createPsrFactory(), static::createStub(RateLimiter::class), $connection);
+        $request = Request::create(
+            '/api/oauth/token',
+            'POST',
+            server: ['CONTENT_TYPE' => 'application/x-json'],
+            content: json_encode(['grant_type' => $grantType], \JSON_THROW_ON_ERROR),
+        );
 
         $controller->token($request);
     }
 
     public function testOAuthErrorCommitsReplayRevocation(): void
     {
-        $response = new Response();
         $authServer = static::createStub(AuthorizationServer::class);
         $authServer->method('respondToAccessTokenRequest')
             ->willThrowException(OAuthServerException::invalidRefreshToken('Token has been revoked'));
-
-        $psrFactory = static::createStub(PsrHttpFactory::class);
-        $psrFactory->method('createRequest')->willReturn(new ServerRequest('POST', '/api/oauth/token'));
-        $psrFactory->method('createResponse')->willReturn($response);
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())->method('beginTransaction');
         $connection->expects($this->once())->method('commit');
         $connection->expects($this->never())->method('rollBack');
 
-        $controller = new AuthController($authServer, $psrFactory, static::createStub(RateLimiter::class), $connection);
-        $request = new Request(server: ['REMOTE_ADDR' => '10.0.0.1']);
+        $controller = new AuthController($authServer, $this->createPsrFactory(), static::createStub(RateLimiter::class), $connection);
+        $request = Request::create('/api/oauth/token', 'POST', server: ['REMOTE_ADDR' => '10.0.0.1']);
         $request->request->set('grant_type', 'refresh_token');
 
         $this->expectException(OAuthServerException::class);
@@ -210,5 +236,12 @@ class AuthControllerTest extends TestCase
     {
         yield 'authorization code' => ['authorization_code'];
         yield 'refresh token' => ['refresh_token'];
+    }
+
+    private function createPsrFactory(): PsrHttpFactory
+    {
+        $factory = new Psr17Factory();
+
+        return new PsrHttpFactory($factory, $factory, $factory, $factory);
     }
 }

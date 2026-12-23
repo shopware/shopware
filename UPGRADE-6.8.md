@@ -98,6 +98,12 @@ The `@experimental` annotations on the v2 surface were removed. The classes list
 
 The shared document classes moved into `Shopware\Core\Checkout\DocumentV2` with 6.7.16.0 (see "Shared document classes moved to `DocumentV2`" in `UPGRADE-6.7.md`). Their previous class names and service IDs remained available as aliases throughout 6.8 and were removed with 6.9.
 
+## Product indexing batch-size constant removed
+
+`ProductIndexer::UPDATE_IDS_CHUNK_SIZE` was removed.
+Use `ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE` for the default of 500, or inject `shopware.dal.indexing_batch_size` for the configured batch size.
+The deprecated constant retained the legacy value of 50 throughout 6.7.
+
 ## State machine actions enforce a single destination per source state
 
 A state machine action now maps to exactly one destination state per source state:
@@ -126,25 +132,25 @@ Events are opted out of webhook delivery with the `#[Shopware\Core\Framework\Web
 
 ## Password recovery tokens are no longer stored in plaintext
 
-`customer_recovery.hash` and `user_recovery.hash` hold a keyed HMAC-SHA256 digest of the recovery token instead of the token itself, so a copy of the database no longer yields a usable reset link.
-The link the customer or admin user receives is unchanged.
+`customer_recovery.hash` holds a keyed HMAC-SHA256 digest of the recovery token instead of the token itself, so a copy of the database no longer yields a usable reset link.
+The link the customer receives is unchanged.
+For admin users see "Administration password recovery" and "The Administration `user_recovery` DAL entity was removed".
 A reset requested before the update, or before a rotation of `APP_SECRET`, has to be requested again.
 
-Nothing changes for code that resets passwords through the Store API, the Storefront form or the Administration login.
+Nothing changes for code that resets passwords through the Store API or the Storefront form.
 Code that works with the recovery rows directly has to change:
 
 - **Rows written with the plaintext token are not accepted, and a lookup by the submitted token finds nothing.**
-  Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService` for customers and `Shopware\Core\System\User\Recovery\UserRecoveryService` for admin users.
-  `CustomerRecoveryService` exists since 6.7.18.0; both services work with and without the digest, so you can migrate before updating.
+  Use `Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService`.
+  It exists since 6.7.18.0 and works with and without the digest, so you can migrate before updating.
   To support older versions from the same plugin build, inject `CustomerRecoveryService` as optional (`on-invalid="null"`) and keep the previous code as the fallback while it is `null`.
-- **`CustomerRecoveryEntity::getHash()` and `UserRecoveryEntity::getHash()` return the digest.**
-  A custom mail template that builds its own link from `customerRecovery.hash` or `userRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
+- **`CustomerRecoveryEntity::getHash()` returns the digest.**
+  A custom mail template that builds its own link from `customerRecovery.hash` gets the digest; use `resetUrl` as the core templates do.
 
 `CustomerRecoveryService::generateRecovery($customerId, $salesChannelContext, $storefrontUrl)` replaces writing the row, building the URL and dispatching `CustomerAccountRecoverRequestEvent`;
 `$storefrontUrl` is the sales channel domain the link is built on.
 `resetPassword($token, $newPassword, $context)` redeems the token and returns the customer; `isTokenExpired($token, $context)` checks it.
 To mail a customer that passes the Store API checks (active, no guest, bound to the sales channel), `AbstractSendPasswordRecoveryMailRoute::sendRecoveryMail()` exists on all supported versions.
-For admin users, `UserRecoveryService::generateUserRecovery($email, $context)` issues the token and `updatePassword($token, $password, $context)` redeems it.
 
 <details>
 <summary>Example: replacing a self-written customer recovery row</summary>
@@ -484,6 +490,22 @@ If your API client checks the error code of these endpoints, check for `FRAMEWOR
 
 <details>
 
+## Administration password recovery
+
+`GET /api/_action/user/user-recovery/hash` was removed, because it carried the reset token in the query
+string where proxies, access logs and browser history record it.
+Use `POST /api/_action/user/user-recovery/token/check` with the token in the JSON body's `token` field.
+
+`PATCH /api/_action/user/user-recovery/password` no longer accepts the token under `hash`; send it under
+`token` alongside `password` and `passwordConfirm`.
+
+Start recovery with `POST /api/_action/user/user-recovery` and the user's email address. If your integration
+created recovery records through the Admin API or Sync API, use that route instead; the 6.7 security update
+already restricted direct DAL access to user and system scope.
+
+The class `Shopware\Core\System\User\Recovery\UserRecoveryService` is now marked as internal and is supposed
+to be used for internal purposes only. Use the recovery routes above instead.
+
 ## Plain JSON is the default Admin API response format
 
 Admin API entity responses switched to plain JSON when the `Accept` header is missing or contains only `*/*`.
@@ -557,6 +579,14 @@ If your plugin, app, or integration relied on reading custom top-level keys from
 
 The Store API route `/store-api/document/download` returns now a standard Shopware domain exception with status code `404` and the code `DOCUMENT_FILETYPE_UNAVAILABLE` when the document has no generated document with the requested mime type, instead of returning a `204` status code.
 
+## Search requests without `limit` report the full `total`
+
+A Store API or Admin API search request without `limit` and without `total-count-mode` was cut off at `shopware.api.store.max_limit` (Store API) or `shopware.api.max_limit` (Admin API), and `total` was the number of returned entities.
+Such a request now uses the `exact` total count mode: `total` is the number of all entities that match the request's filters and search term, for example the addresses of `/store-api/account/list-address`.
+Counting costs an additional count query when the result reaches the max limit.
+If your client does not need the total, send `"total-count-mode": "none"` to keep the previous behaviour.
+Requests that send `limit` or `total-count-mode` are unchanged.
+
 ## Removal of `/api/_info/queue.json` endpoint
 
 The `/api/_info/queue.json` endpoint has been removed. You may `/api/_info/message-stats.json` as alternative to get statistics for message queues.
@@ -619,6 +649,54 @@ Remove direct calls to `CacheInvalidationSubscriber::invalidateMedia()`; DAL med
 `UserEntity::getRecoveryUser()`, `UserEntity::setRecoveryUser()`, `CustomerEntity::getRecoveryCustomer()`, and `CustomerEntity::setRecoveryCustomer()` were removed.
 Remove criteria using the `user.recoveryUser` or `customer.recoveryCustomer` associations, which were removed in a security update.
 
+## The Administration `user_recovery` DAL entity was removed
+
+`UserRecoveryDefinition`, `UserRecoveryEntity` and `UserRecoveryCollection` were removed, together with the
+`user_recovery.repository` service, the `user_recovery` DAL events, and the mail data provider for that
+entity. The table remains and is written only by `UserRecoveryService`, which stores a SHA-256 verifier of
+the reset token rather than the token.
+
+Keep subscribing to `user.recovery.request`. `UserRecoveryRequestEvent::getUserRecovery()` was removed; read
+`getRecoveryData()` instead, which returns a `Shopware\Core\System\User\Recovery\UserRecoveryStruct`:
+
+```php
+$recovery = $event->getRecoveryData();
+
+$recovery->getRecoveryId();          // identifies the record a queued flow refers to
+$recovery->getUserId();
+$recovery->getUsername();
+$recovery->getUser()->getEmail();
+$recovery->getUser()->getFirstName();
+$recovery->getUser()->getLastName();
+```
+
+The event constructor now takes that struct as its first argument instead of the entity.
+
+`UserRecoveryRequestEvent::getUserId()` returns the user's id. It previously returned the recovery record's
+id, which never matched the `UserAware` contract. Use `getRecoveryId()` where the record id is what you need.
+
+Listeners that detected issuance through DAL write events must move to `user.recovery.request`. Extensions
+relying on DAL searches, hydration or deletion hooks for this entity need to be reviewed separately, because
+the issuance event only covers new requests.
+
+Flow mail templates need no change: `userRecovery.user.firstName`, `userRecovery.user.lastName` and
+`resetUrl` keep resolving. Custom templates that referenced other fields of the removed entity, or that
+rebuilt the reset link from `userRecovery.hash`, must be updated — the token is no longer stored.
+
+### Renamed recovery methods
+
+All of these were deprecated in 6.7.
+
+| Removed | Replacement |
+| --- | --- |
+| `UserRecoveryService::checkHash()` | `UserRecoveryService::checkToken()` |
+| `UserRecoveryService::getUserByHash()` | `UserRecoveryService::getRecoveryByToken()` |
+| `UserRecoveryService::updatePassword($hash, …)` | `UserRecoveryService::updatePassword($token, …)` |
+| `userRecoveryService.checkHash()` (Administration) | `userRecoveryService.checkToken()` |
+
+`getUserByHash()` returned a `UserEntity`; `getRecoveryByToken()` returns the recovery struct. Only callers
+using named arguments are affected by the `updatePassword()` parameter rename.
+
 <details>
 
 ## Shipping rules are evaluated per cart delivery
@@ -666,6 +744,10 @@ Extensions that relied on state surviving across requests in long running runtim
 Symfony's own `http_cache` service is no longer available, even if `framework.http_cache.enabled` is set in the project configuration.
 HTTP caching is handled by Shopware's own cache layer.
 Remove references to the `http_cache` service from your project.
+
+## `event_dispatcher` is no longer a `TraceableEventDispatcher` in debug mode
+
+If your tests used the `event_dispatcher` service as a `TraceableEventDispatcher`, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 
 ## Customer group price fields are required
 
@@ -794,6 +876,29 @@ return static function (RoutingConfigurator $routes): void {
 ```
 
 XML package configuration below `Resources/config/packages/` can be migrated to YAML or PHP. YAML configuration (`services.yaml`, `routes.yaml`, package YAML files) remains supported.
+
+## `EntityRepository` no longer has the lazy ghost methods of Symfony
+
+`EntityRepository` no longer used `Symfony\Component\VarExporter\LazyGhostTrait`, because Symfony 8 removed the trait.
+The methods `createLazyGhost()`, `initializeLazyObject()`, `isLazyObjectInitialized()` and `resetLazyObject()` of `EntityRepository` were removed.
+Create a lazy repository with the native lazy objects of PHP:
+
+```php
+// Before
+$repository = EntityRepository::createLazyGhost($initializer);
+$initialized = $repository->isLazyObjectInitialized();
+$repository->initializeLazyObject();
+$repository->resetLazyObject();
+
+// After
+$reflection = new \ReflectionClass(EntityRepository::class);
+$repository = $reflection->newLazyGhost($initializer);
+$initialized = !$reflection->isUninitializedLazyObject($repository);
+$reflection->initializeLazyObject($repository);
+$reflection->resetAsLazyGhost($repository, $initializer);
+```
+
+Note that `ReflectionClass::isUninitializedLazyObject()` returns the inverse of `isLazyObjectInitialized()`, and `ReflectionClass::resetAsLazyGhost()` requires `$initializer` again and returns `void` instead of `bool`.
 
 ## `ThumbnailService::updateThumbnails()` received a new optional `$force` parameter
 
@@ -1303,6 +1408,12 @@ Contribute API schema through the bundle schema JSON files under `Resources/Sche
 The class `Shopware\Core\System\Snippet\SnippetValidator` is now marked as internal and is supposed to be used for internal purposes only.
 Use on own risk as it may change without prior notice.
 
+## CheapestPriceContainer became final
+
+`Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer` became final and remains public for direct use.
+Do not subclass it: PHP serialization stores the concrete class name in `product.cheapest_price`, so a persisted plugin subclass cannot be restored as a usable container after its class is removed.
+Plugins with persisted subclasses must stop writing them and regenerate affected cheapest-price data with the standard product indexer while those classes are still available, before removing them.
+
 ## Persistent search configuration cache removed
 
 `CachedSearchConfigLoader` was deprecated and is removed in 6.8.
@@ -1742,6 +1853,8 @@ The string can't carry a summary or error details, and a PHP tool that returns i
 The string helpers `success()`, `error()`, `requirePrivilege()`, `missingPrivilegesError()`, `invalidCriteriaError()`, `decodeJsonOrError()` and `executeWithDryRun()` of `McpToolResponse` are removed.
 Return a `Shopware\Core\Framework\Mcp\Result\McpToolResult` instead, built with the helper of the same name plus `Result`.
 Two helpers drop their `Error` suffix: `invalidCriteriaError()` becomes `invalidCriteriaResult()` and `missingPrivilegesError()` becomes `missingPrivilegesResult()`.
+`formatWriteEvents()` is removed as well.
+Call `formatWriteResults()` instead, which takes only the written event and reports the operation of every record (`insert`, `update` or `delete`) instead of one label for all of them.
 
 ```php
 // Before
@@ -1769,6 +1882,69 @@ App tools are not affected and keep their response format.
 
 The PHPStan rule `McpToolLegacyStringResultRule` (identifier `shopware.mcpToolLegacyStringResult`) moves from `core-rules.neon` to `rules.neon`.
 It reports a `#[McpTool]` method whose native return type is `string`, `?string`, a union containing `string`, `mixed`, or missing.
+
+## MCP tools: the privileges declared with `#[McpToolRequires]` are enforced
+
+The MCP tool executor of the Admin API server now checks the privileges a tool declares before it calls the tool.
+Before, `#[McpToolRequires]` and the `<required-privileges>` of an app tool were only shown to operators.
+A call that lacks one of them fails with the error code `missing_privilege` and the privileges in `details.privileges`, and the tool does not run.
+
+Check that the declaration of your tool lists every privilege it needs, as a privilege that is declared but not needed now blocks the call.
+A tool no longer needs to call `requirePrivilegeResult()` for a privilege it declares.
+
+A privilege that not every call needs is declared on the attribute:
+
+```php
+#[McpToolRequires('media:create')]
+#[McpToolRequires('product:update', whenArgument: 'productId')]
+#[McpToolRequires('order:update', whenArgument: 'orderAction', exceptDryRun: true)]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload', modeArgument: 'mode')]
+#[McpToolRequires(entityParam: 'entity', operations: ['create', 'update'], recordsArgument: 'payload')]
+```
+
+A condition reads an argument the call leaves out with the PHP default of the `__invoke()` parameter, as the tool receives it.
+So `exceptDryRun` skips the privilege by default only for `bool $dryRun = true`.
+A condition that names an argument the tool method does not have, for example a misspelled `whenArgument`, fails the container build.
+So does an `entityParam` that names no parameter of the tool method, except with `operationsArgument`, where it names a key inside each operation.
+
+App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
+An integration whose role lacks one of them can no longer call the tool.
+
+## MCP tools: PHPStan checks the annotations of extension tools
+
+The PHPStan rule `McpToolAnnotationRule` (identifier `shopware.mcpToolAnnotation`) moves from `core-rules.neon` to `rules.neon`, so it also checks the MCP tools of plugins and bundles.
+It reports a tool whose `#[McpToolRequires]` privileges are all `:read` but whose `#[McpTool]` annotations set no `readOnlyHint`.
+It also reports a `readOnlyHint: true` tool that declares a privilege that is not a `:read` privilege, and a `destructiveHint: false` tool that declares a `:delete` privilege.
+
+Set `annotations: new ToolAnnotations(readOnlyHint: true)` on a tool that changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
+Add the rule to the `rules` of your PHPStan config before 6.8.0 to fix your tools early.
+## MCP tool `shopware-order-state` deprecated in favor of `shopware-state-transition`
+
+The generic MCP tool `shopware-state-transition` moves records through their state machine for every entity that has a `StateMachineStateField`, for example `order`, `order_transaction`, `order_delivery`, `order_transaction_capture` and `order_transaction_capture_refund`, and for the Commercial entities that use Core state machines.
+It takes a list of transitions, each with `entity`, `id`, `action` and, only when the entity has more than one state field, `stateField`, and applies them in the given order.
+The first action of every record is checked first, and if one is not available, none is applied.
+A later action on the same record is checked when it is applied.
+Then each transition is applied on its own, and the call stops at the first one that fails.
+The result reports every transition with the status `applied`, `failed`, `notAttempted` or `indeterminate`;
+after a failure the call is an error whose `details.transitions` holds these statuses, so a caller knows which records changed.
+`dryRun` stays `true` by default and returns the current state and the available transitions of each record without changing anything.
+The tool declares `<entity>:read` and, outside a dry run, `<entity>:update` for the entities named in `transitions`.
+
+`shopware-order-state` is deprecated and its description says so.
+`shopware-tool-search` no longer returns it, so a search for an order state finds `shopware-state-transition`; the tool stays callable by name.
+The class `Shopware\Core\Framework\Mcp\Tool\OrderStateTool` is deprecated as well and is removed with 6.8.0.0; with the `v6.8.0.0` feature flag active, the tool is no longer registered.
+Switch agents, prompts and integration allowlists that use it to `shopware-state-transition`:
+
+```json
+{
+    "transitions": "[{\"entity\":\"order\",\"id\":\"<order id>\",\"action\":\"process\"},{\"entity\":\"order_transaction\",\"id\":\"<transaction id>\",\"action\":\"paid\"}]",
+    "dryRun": false
+}
+```
+
+Unlike `shopware-order-state`, which reports a transition the record does not offer as `executed: false` and applies the rest, `shopware-state-transition` applies nothing when the first action of a record is not available, and stops at the first transition that fails while applying.
+
+The attribute `#[McpToolRequires]` gained the argument `entityKey` for tools whose records name their own entity, see `adr/2026-12-03-mcp-conditional-privileges.md`.
 
 ## `MediaUploadService::validateExternalUrl()` deprecated
 
@@ -2151,17 +2327,18 @@ All tabs and cards of the product detail page are always visible; the `modeSetti
 
 These parts were removed:
 
-- `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab` and `showAdvanceModeSetting`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
+- `sw-product-detail`: the computed properties `advancedModeSetting`, `getModeSettingGeneralTab`, `getModeSettingSpecificationsTab`, `showAdvanceModeSetting`, `showModeSetting` and `advanceModeEnabled`, and the methods `initAdvancedModeSettings()`, `createUserModeSetting()`, `getAdvancedModeDefaultSetting()`, `getAdvancedModeSetting()`, `saveAdvancedMode()`, `onChangeSetting()`, `changeModeSettings()` and `onChangeSettingItem()`
 - the store `swProductDetail`: the state `advancedModeSetting`, the loading key `advancedMode` and the getters `showModeSetting` and `advanceModeEnabled`
 - the user config `mode.setting.advancedModeSettings`, which is no longer read or written
+- the component `sw-product-settings-mode`
+- the computed property `showModeSetting` of `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form`
 
-The computed `showModeSetting` of `sw-product-detail`, `sw-product-detail-base`, `sw-product-detail-specifications`, `sw-product-price-form`, `sw-product-deliverability-form`, `sw-product-deliverability-downloadable-form` and `sw-product-category-form` read the removed store getter.
-Overrides must no longer hide content based on it.
+Remove conditions on these members from your overrides, for example `v-if="showModeSetting"`, because the content they guarded always shows.
 
 ## Legacy rule condition components are removed
 
-The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price` and `sw-condition-is-net-select` were removed.
-The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item`, configured by `Rule::getConfig()` of the PHP rule.
+The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price`, `sw-condition-time-range` and `sw-condition-is-net-select` were removed.
+The core renders `cartLineItemInCategory` and `cartLineItemPurchasePrice` with `sw-condition-generic-line-item` and `timeRange` with `sw-condition-generic`, configured by `Rule::getConfig()` of the PHP rule.
 Since 6.7.13.0 `cartLineItemPurchasePrice` stores `type` (`gross` or `net`) instead of `isNet`.
 
 Extensions that extend or override these components, render `<sw-condition-is-net-select>` or register them with `ruleConditionDataProviderService.addCondition(type, { component })` must use `sw-condition-generic-line-item` for line item conditions and `sw-condition-generic` otherwise, and describe their fields in `Rule::getConfig()`.
@@ -3193,6 +3370,8 @@ The following Administration Twig blocks were deprecated in 6.7 and have been re
   - `sw-product-properties`: `sw_product_properties_filled_state_body_empty_state_image` -> `sw_product_properties_filled_state_body_empty_state` and `sw_product_properties_empty_state_image` -> `sw_product_properties_empty_state`
   - `sw-sales-channel-detail-products`: `sw_sales_channel_detail_products_card_section_primary_image` -> `sw_sales_channel_detail_products_card_section_primary_empty_state` and `sw_sales_channel_detail_products_empty_state_image` -> `sw_sales_channel_detail_products_empty_state`
   - `sw-promotion-v2-list`: `sw_promotion_v2_list_empty_state_actions` -> `sw_promotion_v2_list_empty_state`
+- `sw-promotion-v2-cart-condition-form`: `sw_promotion_v2_cart_condition_setgroup_card_title`, without replacement, because the set group title is the `title` property of the card.
+  Extend `sw_promotion_v2_cart_condition_setgroup_card` instead.
 - `sw-product-detail`: `sw_product_settings_mode`, without replacement.
   The `sw-product-settings-mode` component and its blocks are removed as well.
 - `sw-promotion-v2-empty-state-hero`: the component and its blocks are removed without replacement.
@@ -3941,6 +4120,17 @@ The notice paragraph now renders before the privacy `<fieldset>` and the modal a
 Overrides of these blocks keep working.
 If your theme overrides `component_privacy_dpi` with a copy that contains these blocks, remove them from the copy, otherwise the notice and its modal render twice.
 Styles for `.privacy-notice .legal-guarantee-notice` have to target `.legal-guarantee-notice` directly.
+
+## Affiliate tracking on cached Storefront pages
+
+Storefront pages opened with `affiliateCode` or `campaignCode` can now be served from the HTTP cache.
+The `CartWidget` plugin forwards the codes from cached pages with its request to `frontend.checkout.info`, which stores them in the session.
+If your theme overrides `CartWidget.fetch()`, use the URL returned by `getInfoUrl()` to forward both codes.
+If your theme removes the header cart widget, it must forward the codes to `frontend.checkout.info` itself to track visits to cached pages.
+Plugins that make requests on page load and need the same session should wait for the `fetch` event from `CartWidget` so the widget can establish the session first.
+If your reverse proxy excludes the codes from its cache key, preserve them in requests it forwards to Shopware, including `/widgets/checkout/info`.
+
+`AffiliateTrackingListener::AFFILIATE_CODE_KEY` and `AffiliateTrackingListener::CAMPAIGN_CODE_KEY` were removed, use `OrderService::AFFILIATE_CODE_KEY` and `OrderService::CAMPAIGN_CODE_KEY` instead.
 </details>
 
 # App System

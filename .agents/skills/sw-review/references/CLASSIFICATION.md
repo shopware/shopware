@@ -26,13 +26,15 @@ Default down when uncertain.
 
 First matching rule wins:
 
-| Condition                               | Decision             | Risk                              |
-| --------------------------------------- | -------------------- | --------------------------------- |
-| any `blocking` with confidence `< 0.80` | `needs_human_review` | `critical`                        |
-| any `blocking`                          | `block`              | `critical`                        |
-| any `requires_human`                    | `needs_human_review` | `high` (`medium` if no major+)    |
-| any `major` with confidence `>= 0.70`   | `request_changes`    | `high`                            |
-| otherwise                               | `comment`            | `medium` if any major, else `low` |
+| Condition                                                          | Decision             | Risk                              |
+| ------------------------------------------------------------------ | -------------------- | --------------------------------- |
+| any `blocking` with confidence `< 0.80`                            | `needs_human_review` | `critical`                        |
+| any `blocking`                                                     | `block`              | `critical`                        |
+| any `major` with confidence `>= 0.70`, itself not `requires_human` | `request_changes`    | `high`                            |
+| any `requires_human`                                               | `needs_human_review` | `high` (`medium` if no major+)    |
+| otherwise                                                          | `comment`            | `medium` if any major, else `low` |
+
+A finding with `requires_human` never weakens the decision that another finding earns on its own.
 
 Top-level `requires_human` is true when any kept finding has it.
 

@@ -105,6 +105,10 @@ exactly these safe outputs:
    | `needs_human_review` | `COMMENT`           | prefix "Needs human review:"    |
    | `comment`            | `COMMENT`           | —                               |
 
+   When the merged `requires_human` is true and the decision is `block` or
+   `request_changes`, also add the line "Needs human review:" with the
+   finding that asks for it, so the request for a human is not lost.
+
    Never submit `APPROVE` — an automated reviewer does not approve. When there
    are no kept findings, submit a single `COMMENT` review whose body is
    `_No findings._` plus the personas-run/skipped line.

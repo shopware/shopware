@@ -66,13 +66,12 @@ class LineItemRule extends Rule
 
     private function lineItemMatches(LineItem $lineItem): bool
     {
-        $parentId = $lineItem->getPayloadValue('parentId');
-        if ($parentId !== null && RuleComparison::uuids([$parentId], $this->identifiers, $this->operator)) {
-            return true;
-        }
-
-        $referencedId = $lineItem->getReferencedId();
-
-        return RuleComparison::uuids([$referencedId], $this->identifiers, $this->operator);
+        // a variant is identified by its own id and by the id of its main product, both have to be compared at once,
+        // otherwise "is none of" matches as soon as one of the two ids is not selected
+        return RuleComparison::uuids(
+            [$lineItem->getReferencedId(), $lineItem->getPayloadValue('parentId')],
+            $this->identifiers,
+            $this->operator
+        );
     }
 }

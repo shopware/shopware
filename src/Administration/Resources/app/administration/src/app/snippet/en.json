@@ -1,9 +1,21 @@
 {
   "global": {
+    "sw-verify-user-modal": {
+      "buttonVerifyWithSso": "Verify with single sign-on",
+      "titleVerifyWithSso": "Confirm your identity",
+      "textVerifyWithSso": "Sign in again at your identity provider to continue.",
+      "failure": {
+        "sso-not-configured": "The sign-in at your identity provider could not be started. Please try again.",
+        "sso-window-blocked": "Your browser blocked the sign-in window. Please allow pop-ups for the Administration and try again.",
+        "no-session": "The sign-in at your identity provider did not end in a new session. Please try again.",
+        "other-user": "You signed in with a different account. For your security, you have been logged out."
+      }
+    },
     "error-codes": {
       "FRAMEWORK__MISSING_PRIVILEGE_ERROR": "Missing permissions.",
       "FRAMEWORK__DELETE_RESTRICTED": "Deletion failed.",
       "c1051bb4-d103-4f74-8988-acbcafc7fdc3": "This field must not be empty.",
+      "463d3548-1caf-11eb-adc1-0242ac120002": "The VAT Reg.No. you have entered does not have the correct format.",
       "PARENT_MUST_NOT_BE_EMPTY": "This field's inheritor must not be empty.",
       "INVALID_MEDIA_URL": "Please enter a valid URL to upload a file.",
       "CONTENT__MISSING_RULE_TYPE_EXCEPTION": "You must choose a type for this rule.",
@@ -24,7 +36,8 @@
       "THEME__INVALID_SCSS_VAR": "SCSS value \"{value}\" is not valid for type \"{type}\".",
       "DOCUMENT_BASE_CONFIG_INVALID_PAYMENT_DUE_DATE": "The payment due date must be a relative date such as \"+14 days\".",
       "INVALID_GARAN_GUARANTEE_MONTHS": "The guarantee duration must be empty or a half-year value between 30 and 600 months, e.g. 30, 36 or 42.",
-      "INVALID_GARAN_GUARANTEE_TERMS_URL": "The guarantee terms URL must start with http:// or https://."
+      "INVALID_GARAN_GUARANTEE_TERMS_URL": "The guarantee terms URL must start with http:// or https://.",
+      "ZIP_CODE_INVALID": "Enter a postal code in the format of the selected country."
     },
     "default": {
       "add": "Add",
@@ -185,6 +198,7 @@
       "textProjectName": "Administration",
       "textVersion": "Version:",
       "administrator": "Administrator",
+      "firstRoleAndMore": "{role} and more",
       "navigation": {
         "label": "Main navigation",
         "mainMenuItemProducts": "Products",
@@ -336,6 +350,7 @@
       "labelContextMenuMove": "Move",
       "labelContextMenuSetCover": "Set cover image",
       "labelContextMenuRemoveCover": "Remove cover",
+      "tooltipCaptions": "Captions: {languages}",
       "notification": {
         "errorBlankItemName": {
           "message": "Media item could not be saved: Please enter a name."
@@ -371,6 +386,12 @@
       "labelUploading": "Uploading..."
     },
     "sw-media-modal-delete": {
+      "captionFile": {
+        "title": "Delete caption file?",
+        "message": "{video} loses its {language} captions.",
+        "messageLastCaption": "{video} loses its {language} captions and has no captions left. Shoppers won't see captions on this video.",
+        "loadError": "Could not check whether this caption file is linked to a video."
+      },
       "titleModal": {
         "media": "Delete media files",
         "folder": "Delete folders",
@@ -485,6 +506,7 @@
       "textNoMedia": "No media available"
     },
     "sw-media-preview-v2": {
+      "captionsLoadError": "Not all captions of this video could be loaded.",
       "fallbackVideoTagSupport": "Your browser does not support the video tag",
       "fallbackAudioTagSupport": "Your browser does not support the audio tag",
       "textNoMedia": "No media available",
@@ -887,6 +909,7 @@
         "lineItemDimensionHeightRule": "Item with height",
         "lineItemDimensionLengthRule": "Item with length",
         "lineItemDimensionLongestAndGirthRule": "Item with longest side and girth",
+        "lineItemDimensionLongestAndShortestRule": "Item with longest and shortest side",
         "lineItemDimensionWeightRule": "Item with weight",
         "lineItemDimensionVolumeRule": "Item with volume",
         "lineItemListPriceRule": "Item with list price",
@@ -929,6 +952,9 @@
       }
     },
     "sw-condition-generic": {
+      "timezone": {
+        "placeholder": "Select time zone..."
+      },
       "dayOfWeek": {
         "dayOfWeek": {
           "options": {
@@ -1144,6 +1170,17 @@
       "frequently_used": "Frequently used",
       "recently_searched": "Recently searched",
       "flow_sequence": "Flow"
+    },
+    "entity-change": {
+      "titleChanged": "Changed by {app}",
+      "titleChangedByAnApp": "Changed by an app",
+      "messageChanged": "{app} changed this {entityInSentence}. Reload to see the changes; your unsaved edits will be discarded. If you save instead, your edits overwrite these changes.",
+      "messageChangedByAnApp": "An app changed this {entityInSentence}. Reload to see the changes; your unsaved edits will be discarded. If you save instead, your edits overwrite these changes.",
+      "titleDeleted": "Deleted by {app}",
+      "titleDeletedByAnApp": "Deleted by an app",
+      "messageDeleted": "This {entityInSentence} was deleted by {app}.",
+      "messageDeletedByAnApp": "This {entityInSentence} was deleted by an app.",
+      "buttonReload": "Reload"
     },
     "day-of-week": {
       "monday": "Monday",

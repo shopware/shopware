@@ -74,17 +74,17 @@ class UpdateSubscriber implements EventSubscriberInterface
             $failedThemes = [];
 
             foreach ($themes as $theme) {
-                // @codeCoverageIgnoreStart -this is covered randomly
-                if (\in_array($theme->getId(), $alreadyCompiled, true) !== false) {
+                if (isset($alreadyCompiled[$theme->getId()])) {
                     continue;
                 }
-                // @codeCoverageIgnoreEnd
 
                 try {
-                    $alreadyCompiled += $this->themeService->compileThemeById($theme->getId(), $context);
+                    foreach ($this->themeService->compileThemeById($theme->getId(), $context) as $compiledId) {
+                        $alreadyCompiled[$compiledId] = true;
+                    }
                 } catch (ThemeCompileException) {
                     $failedThemes[] = $theme->getName();
-                    $alreadyCompiled[] = $theme->getId();
+                    $alreadyCompiled[$theme->getId()] = true;
                 }
             }
 

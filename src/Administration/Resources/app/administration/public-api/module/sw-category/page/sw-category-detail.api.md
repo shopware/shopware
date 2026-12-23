@@ -77,6 +77,7 @@ methods
   confirmEntryPointOverwrite(): any
   createdComponent(): any
   deleteSpecifcKeys(sections: any): any  [deprecated tag:v6.8.0]
+  discardSeoUrlEdits(): any  [private]
   extractSlotOverrides(origin: any, changes: any): any  [deprecated tag:v6.8.0]
   getAssignedCmsPage(): Promise<any>
   getAssignedCmsPageForLandingPage(): Promise<any>
@@ -85,6 +86,7 @@ methods
   loadCustomFieldSet(): Promise<any>
   loadLandingPageCustomFieldSet(): Promise<any>
   onCategoryDelete(): any
+  onCategoryNotFound(): any  [private]
   onChangeLanguage(newLanguageId: any): any
   onLandingPageDelete(): any
   onLeaveModalClose(): any
@@ -100,6 +102,7 @@ methods
   saveOnLanguageChange(): any
   setCategory(): any
   setLandingPage(): Promise<any>
+  unsavedSeoUrls(): any  [private]
   updateCmsPageDataMapping(): any
   updateCmsPageDataMappingForLandingPage(): any
   updateSeoUrls(): Promise<any>
@@ -128,6 +131,10 @@ blocks
     sw_category_smart_bar_save
       sw_category_smart_bar_save_category
       sw_category_smart_bar_save_landing_page  [after v-if]
+
+data-sets
+  sw-category-detail__category  path=category
+  sw-category-detail__cmsPage  path=cmsPage
 
 refs
   categoryTree  -> sw-category-tree  block=sw_category_tree

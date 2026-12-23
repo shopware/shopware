@@ -275,14 +275,14 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
 
             $documents[$id] = [
                 'id' => $id,
-                'autoIncrement' => (float) $item['autoIncrement'],
+                'autoIncrement' => (int) $item['autoIncrement'],
                 'ratingAverage' => (float) $item['ratingAverage'],
                 'active' => (bool) $item['active'],
                 'available' => (bool) $item['available'],
                 'isCloseout' => (bool) $item['isCloseout'],
                 'shippingFree' => (bool) $item['shippingFree'],
                 'markAsTopseller' => (bool) $item['markAsTopseller'],
-                'visibilities' => array_map(static function (array $visibility) {
+                'visibilities' => array_map(static function (array $visibility): array {
                     return array_merge([
                         '_count' => 1,
                     ], $visibility);
@@ -304,9 +304,9 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 'releaseDate' => isset($item['releaseDate']) ? (new \DateTime($item['releaseDate']))->format('c') : null,
                 'createdAt' => isset($item['createdAt']) ? (new \DateTime($item['createdAt']))->format('c') : null,
                 'categoryTree' => ElasticsearchIndexingUtils::parseJson($item, 'categoryTree'),
-                'categoriesRo' => array_values(array_map(static fn (string $categoryId) => ['id' => $categoryId, '_count' => 1], ElasticsearchIndexingUtils::parseJson($item, 'categoryTree'))),
+                'categoriesRo' => array_values(array_map(static fn (string $categoryId): array => ['id' => $categoryId, '_count' => 1], ElasticsearchIndexingUtils::parseJson($item, 'categoryTree'))),
                 'taxId' => $item['taxId'],
-                'tags' => array_filter(array_map(static function (array $tag) {
+                'tags' => array_filter(array_map(static function (array $tag): ?array {
                     return ($tag['id'] ?? '') === '' ? null : [
                         'id' => $tag['id'],
                         'name' => ElasticsearchIndexingUtils::stripText($tag['name'] ?? ''),
@@ -328,13 +328,13 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                     'name' => ElasticsearchFieldMapper::translated(field: 'deliveryTimeName', items: $translation),
                     '_count' => 1,
                 ],
-                'properties' => array_values(array_map(static function (string $propertyId) use ($groups) {
+                'properties' => array_values(array_map(static function (string $propertyId) use ($groups): array {
                     return array_merge([
                         'id' => $propertyId,
                         '_count' => 1,
                     ], $groups[$propertyId] ?? []);
                 }, ElasticsearchIndexingUtils::parseJson($item, 'propertyIds'))),
-                'options' => array_values(array_map(static function (string $optionId) use ($groups) {
+                'options' => array_values(array_map(static function (string $optionId) use ($groups): array {
                     return array_merge([
                         'id' => $optionId,
                         '_count' => 1,
@@ -385,13 +385,17 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
             $languages[] = Defaults::LANGUAGE_SYSTEM;
         }
 
-        // visibilities are read in a subquery, a join next to the tags join would multiply the rows of a product (visibilities x tags) before grouping
         $baseSql = <<<'SQL'
 SELECT
     LOWER(HEX(p.id)) AS id,
     IFNULL(p.active, pp.active) AS active,
     p.available AS available,
-    #tags#,
+    (
+        SELECT #tags#
+        FROM product_tag
+            LEFT JOIN tag ON tag.id = product_tag.tag_id
+        WHERE product_tag.product_id = p.tags AND product_tag.product_version_id = p.version_id
+    ) AS tags,
     (
         SELECT #visibilities#
         FROM product_visibility
@@ -434,12 +438,8 @@ SELECT
 
 FROM product p
     LEFT JOIN product pp ON(p.parent_id = pp.id AND pp.version_id = :liveVersionId)
-    LEFT JOIN product_tag ON (product_tag.product_id = p.tags AND product_tag.product_version_id = p.version_id)
-    LEFT JOIN tag ON tag.id = product_tag.tag_id
 
 WHERE p.id IN (:ids) AND p.version_id = :liveVersionId AND (p.child_count = 0 OR p.parent_id IS NOT NULL OR JSON_EXTRACT(`p`.`variant_listing_config`, "$.displayParent") = 1)
-
-GROUP BY p.id
 SQL;
 
         $baseMapping = [

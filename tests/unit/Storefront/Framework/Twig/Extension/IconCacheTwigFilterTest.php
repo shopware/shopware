@@ -9,6 +9,7 @@ use Shopware\Core\Content\Media\MediaUrlPlaceholderHandlerInterface;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Framework\Adapter\Twig\Extension\NodeExtension;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\BundleHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -140,10 +141,11 @@ class IconCacheTwigFilterTest extends TestCase
         $templateFinder = new TemplateFinder(
             $twig,
             $loader,
-            sys_get_temp_dir() . '/' . uniqid('twig_test_', true),
-            new NamespaceHierarchyBuilder([
+            // never written: the environment runs without a filesystem cache
+            __DIR__ . '/fixtures/twig-cache',
+            new CurrentNamespaceHierarchy(new NamespaceHierarchyBuilder([
                 $builder,
-            ]),
+            ]), $scopeDetector),
             $scopeDetector,
         );
 

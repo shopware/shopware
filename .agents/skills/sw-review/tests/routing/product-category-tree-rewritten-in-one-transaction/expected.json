@@ -1,0 +1,18 @@
+{
+  "$comment": "A real fix moved the writes of ProductCategoryDenormalizer::update() into one transaction, with a unit test. The denormalizer runs in every product indexing batch and locks product rows, so hot-path-writes must load although the file is neither an updater nor an indexer. platform-scope and bc-php are always on for PHP changes.",
+  "signals": [
+    "php_src",
+    "tests_changed"
+  ],
+  "not_signals": [
+    "migration",
+    "scheduled_task",
+    "fix_without_test"
+  ],
+  "guides": [
+    "bc-php",
+    "hot-path-writes",
+    "platform-scope",
+    "tests-for-behavior-change"
+  ]
+}

@@ -75,6 +75,8 @@ class MediaException extends HttpException
     public const MEDIA_PRESIGNED_UPLOAD_INVALID_CONFIGURATION = 'CONTENT__MEDIA_PRESIGNED_UPLOAD_INVALID_CONFIGURATION';
     public const MEDIA_PRESIGNED_UPLOAD_FAILED = 'CONTENT__MEDIA_PRESIGNED_UPLOAD_FAILED';
     public const MEDIA_PRESIGNED_UPLOAD_FINALIZE_FAILED = 'CONTENT__MEDIA_PRESIGNED_UPLOAD_FINALIZE_FAILED';
+    public const MEDIA_VIDEO_CAPTION_ALREADY_LINKED = 'CONTENT__MEDIA_VIDEO_CAPTION_ALREADY_LINKED';
+    public const MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE = 'CONTENT__MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE';
 
     /**
      * @internal tag:v6.8.0 - Will be removed once $context is required in event constructors
@@ -620,6 +622,26 @@ class MediaException extends HttpException
             self::MEDIA_PRESIGNED_UPLOAD_FINALIZE_FAILED,
             'Could not verify uploaded file for media with id "{{ mediaId }}".',
             ['mediaId' => $mediaId]
+        );
+    }
+
+    public static function videoCaptionAlreadyLinked(string $captionMediaId): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::MEDIA_VIDEO_CAPTION_ALREADY_LINKED,
+            'The caption file with id {{ mediaId }} is already linked to a video.',
+            ['mediaId' => $captionMediaId]
+        );
+    }
+
+    public static function duplicateVideoCaptionLanguage(string $language): self
+    {
+        return new self(
+            Response::HTTP_BAD_REQUEST,
+            self::MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE,
+            'A video can only have one caption file per language, "{{ language }}" was given more than once.',
+            ['language' => $language]
         );
     }
 

@@ -30,33 +30,56 @@ const itemMock = (options = {}) => {
 };
 
 const arPlacementOptions = [
-    { id: 'horizontal', value: 'horizontal', label: 'Horizontal' },
-    { id: 'vertical', value: 'vertical', label: 'Vertical' },
+    { id: 'horizontal', name: 'Horizontal' },
+    { id: 'vertical', name: 'Vertical' },
 ];
 const originalCreateObjectURL = window.URL.createObjectURL;
 const originalRevokeObjectURL = window.URL.revokeObjectURL;
 
+const arReadyElement = {
+    name: 'core.media.defaultEnableAugmentedReality',
+    type: 'bool',
+    config: {},
+};
+const arPlacementElement = {
+    name: 'core.media.defaultARPlacement',
+    type: 'single-select',
+    config: {
+        options: arPlacementOptions,
+    },
+};
+
+const arReadyCard = { title: {}, elements: [arReadyElement] };
+
+function mediaConfigCards(elements) {
+    return [arReadyCard, { title: {}, elements }];
+}
+
+function mediaSchema(elements) {
+    return [
+        { name: null, title: {}, cards: [arReadyCard] },
+        { name: 'spatial', title: {}, cards: [{ title: {}, elements }] },
+    ];
+}
+
 /**
- * The real service on a stubbed HTTP client, so the component's `getConfig()` call reaches its deprecation.
+ * Answers both system config routes with the `core.media` elements behind the first card and tab,
+ * in the shape of each route.
  */
-function createSystemConfigApiService() {
-    const httpClient = {
-        get: () =>
+function createSystemConfigHttpClient(elements = [arPlacementElement]) {
+    return {
+        get: jest.fn((url) =>
             Promise.resolve({
-                data: [
-                    {
-                        elements: [
-                            {
-                                name: 'core.media.defaultARPlacement',
-                                config: {
-                                    options: arPlacementOptions,
-                                },
-                            },
-                        ],
-                    },
-                ],
+                data: url === '_action/system-config/get-schema' ? mediaSchema(elements) : mediaConfigCards(elements),
             }),
+        ),
     };
+}
+
+/**
+ * The real service on a stubbed HTTP client, so a `getConfig()` call reaches its deprecation.
+ */
+function createSystemConfigApiService(httpClient = createSystemConfigHttpClient()) {
     const service = new SystemConfigApiService(httpClient, { getToken: () => 'token' });
     service.getValues = () => {
         return Promise.resolve({
@@ -67,7 +90,23 @@ function createSystemConfigApiService() {
     return service;
 }
 
-async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaRepositoryProvideFunctions = {}) {
+/**
+ * Overrides `getConfig()` the way an extension would, delegating to the original.
+ */
+function overrideGetConfig(service) {
+    service.getConfig = function getConfig(domain) {
+        return SystemConfigApiService.prototype.getConfig.call(this, domain);
+    };
+
+    return service;
+}
+
+async function createWrapper(
+    itemMockOptions,
+    mediaServiceFunctions = {},
+    mediaRepositoryProvideFunctions = {},
+    systemConfigApiService = createSystemConfigApiService(),
+) {
     return mount(await wrapTestComponent('sw-media-quickinfo', { sync: true }), {
         global: {
             mocks: {
@@ -90,7 +129,7 @@ async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaR
                         ...mediaRepositoryProvideFunctions,
                     }),
                 },
-                systemConfigApiService: createSystemConfigApiService(),
+                systemConfigApiService,
                 mediaService: {
                     renameMedia: () => Promise.resolve(),
                     prepareDownloadMedia: jest.fn(),
@@ -118,6 +157,9 @@ async function createWrapper(itemMockOptions, mediaServiceFunctions = {}, mediaR
                         </div>`,
                 },
                 'sw-media-quickinfo-metadata-item': true,
+                'sw-media-quickinfo-captions': true,
+                'sw-media-quickinfo-caption-link': true,
+                'sw-media-caption-preview': true,
                 'sw-media-preview-v2': true,
                 'sw-modal': true,
                 'sw-model-viewer': true,
@@ -227,13 +269,75 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
         Shopware.Store.get('actionButtons').buttons = [];
     });
 
-    it('should load the AR placement options from the media system config', async () => {
-        const getConfig = jest.spyOn(SystemConfigApiService.prototype, 'getConfig');
-
-        await createWrapper();
+    async function openArPlacementSelect(systemConfigApiService) {
+        const wrapper = await createWrapper(
+            {
+                fileName: 'smth.glb',
+                mimeType: 'model/gltf-binary',
+                url: 'http://shopware.example.com/media/file/2b71335f118c4940b425c55352e69e44/media-1-three-d.glb',
+            },
+            {},
+            {
+                get: () => Promise.resolve({ config: { spatial: { arReady: true } } }),
+            },
+            systemConfigApiService,
+        );
         await flushPromises();
 
-        expect(getConfig).toHaveBeenCalledWith('core.media');
+        await wrapper.find('.mt-select__selection').trigger('click');
+
+        return wrapper;
+    }
+
+    function arPlacementResults(wrapper) {
+        return wrapper.findAll('.mt-select-result').map((result) => result.text());
+    }
+
+    it('should load the AR placement options from the schema', async () => {
+        const httpClient = createSystemConfigHttpClient();
+
+        const wrapper = await openArPlacementSelect(createSystemConfigApiService(httpClient));
+
+        expect(httpClient.get).toHaveBeenCalledWith(
+            '_action/system-config/get-schema',
+            expect.objectContaining({ params: { domain: 'core.media' } }),
+        );
+        expect(httpClient.get).not.toHaveBeenCalledWith('_action/system-config/schema', expect.anything());
+        expect(arPlacementResults(wrapper)).toEqual([
+            'sw-media.sidebar.actions.horizontal',
+            'sw-media.sidebar.actions.vertical',
+        ]);
+    });
+
+    it('should offer no AR placement options when the media system config has no placement field', async () => {
+        const wrapper = await openArPlacementSelect(createSystemConfigApiService(createSystemConfigHttpClient([])));
+
+        expect(arPlacementResults(wrapper)).toHaveLength(0);
+    });
+
+    // @deprecated tag:v6.8.0 - The test will be removed together with systemConfigApiService.getConfig().
+    it.deprecated('v6.8.0.0')('should load the AR placement options through an overridden getConfig', async () => {
+        const httpClient = createSystemConfigHttpClient();
+
+        const wrapper = await openArPlacementSelect(overrideGetConfig(createSystemConfigApiService(httpClient)));
+
+        expect(httpClient.get).toHaveBeenCalledWith(
+            '_action/system-config/schema',
+            expect.objectContaining({ params: { domain: 'core.media' } }),
+        );
+        expect(httpClient.get).not.toHaveBeenCalledWith('_action/system-config/get-schema', expect.anything());
+        expect(arPlacementResults(wrapper)).toEqual([
+            'sw-media.sidebar.actions.horizontal',
+            'sw-media.sidebar.actions.vertical',
+        ]);
+    });
+
+    it.activeFeatureFlags(['v6.8.0.0'])('should ignore an overridden getConfig', async () => {
+        const httpClient = createSystemConfigHttpClient();
+
+        await openArPlacementSelect(overrideGetConfig(createSystemConfigApiService(httpClient)));
+
+        expect(httpClient.get).not.toHaveBeenCalledWith('_action/system-config/schema', expect.anything());
     });
 
     it('should not be able to delete', async () => {
@@ -497,6 +601,55 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
 
         const tooltip = wrapper.vm.buildAugmentedRealityTooltip('global.sw-media-media-item.tooltip.ar');
         expect(tooltip).toBe('global.sw-media-media-item.tooltip.ar');
+    });
+
+    describe('AI origin', () => {
+        beforeEach(() => {
+            global.activeAclRoles = ['media.editor'];
+            // the select sits in the default slot of the stubbed metadata item
+            config.global.renderStubDefaultSlot = true;
+            config.global.stubs['mt-select'] = {
+                props: ['modelValue', 'options'],
+                emits: ['update:model-value'],
+                template: `
+                    <select class="ai-origin-select" :value="modelValue ?? ''" @change="$emit('update:model-value', $event.target.value || null)">
+                        <option value=""></option>
+                        <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>`,
+            };
+        });
+
+        afterEach(() => {
+            config.global.renderStubDefaultSlot = false;
+            delete config.global.stubs['mt-select'];
+        });
+
+        /** @characterization */
+        it('is shown for images only, with an option for generated and for modified', async () => {
+            const image = await createWrapper({ hasFile: true, mediaType: { name: 'IMAGE' } });
+            const video = await createWrapper({ hasFile: true, mediaType: { name: 'VIDEO' } });
+            await flushPromises();
+
+            expect(image.findAll('.ai-origin-select option').map((option) => option.text())).toEqual([
+                '',
+                'sw-media.aiOrigin.ai_generated',
+                'sw-media.aiOrigin.ai_modified',
+            ]);
+            expect(video.find('.ai-origin-select').exists()).toBe(false);
+        });
+
+        /** @characterization */
+        it('saves the selected AI origin, and none when it is reset', async () => {
+            const save = jest.fn().mockResolvedValue();
+            const wrapper = await createWrapper({ hasFile: true, mediaType: { name: 'IMAGE' } }, {}, { save });
+            await flushPromises();
+
+            await wrapper.find('.ai-origin-select').setValue('ai_modified');
+            expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ aiOrigin: 'ai_modified' }), expect.any(Object));
+
+            await wrapper.find('.ai-origin-select').setValue('');
+            expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ aiOrigin: null }), expect.any(Object));
+        });
     });
 
     it('should handle save error and show notification', async () => {

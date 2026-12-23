@@ -51,6 +51,7 @@ jobs:
           install-admin: true
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
 
       - name: Cache ESLint and Stylelint
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -105,11 +106,16 @@ jobs:
       - markdown-only-changes
     if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
     runs-on: ${{ github.repository == 'shopware/shopware-private' && format('runs-on={0}/runner=sw-amd64/cpu=4', github.run_id) || 'ubuntu-24.04' }}
-    name: "Jest Admin (unit)"
+    name: "Jest Admin (unit, ${{ matrix.shard }}/4)"
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       NODE_VERSION: '26'
       JEST_MAX_WORKERS: 100%
       NODE_OPTIONS: "--max_old_space_size=8192"
+      JEST_CACHE_DIR: ${{ github.workspace }}/var/cache/jest
 
     steps:
       - name: Setup Shopware
@@ -117,6 +123,7 @@ jobs:
         with:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
 
       - name: Generate entity schema mock
         run: composer run framework:schema:dump
@@ -134,8 +141,41 @@ jobs:
       - name: Generate unit test setup artifacts
         run: npm --prefix src/Administration/Resources/app/administration run unit-setup
 
+      # Jest keys its transform cache by file content and configuration, so the cache of trunk stays valid for unchanged files.
+      # Jest never evicts entries, so trunk starts cold and its saved cache holds one run's transforms only.
+      - name: Restore Jest transform cache
+        if: ${{ github.ref != 'refs/heads/trunk' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: var/cache/jest
+          key: "jest-admin-cache-${{ matrix.shard }}-${{ github.run_id }}"
+          restore-keys: |
+            jest-admin-cache-${{ matrix.shard }}-
+
       - name: Run Jest Admin unit
-        run: npm --prefix src/Administration/Resources/app/administration run unit -- --silent
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npm --prefix src/Administration/Resources/app/administration run unit -- --silent --shard="${SHARD}/4"
+
+      # Only trunk saves: every branch can restore its cache, and pull requests do not fill the repository's cache quota
+      - name: Save Jest transform cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && github.ref == 'refs/heads/trunk' }}
+        with:
+          path: var/cache/jest
+          key: "jest-admin-cache-${{ matrix.shard }}-${{ github.run_id }}"
+
+      # A shard cannot tell a stale entry of the deprecation baseline from one another shard uses,
+      # so each shard hands its used entries to the admin-deprecation-baseline job
+      - name: Upload used deprecation baseline entries
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: jest-admin-deprecation-baseline-${{ matrix.shard }}
+          path: build/artifacts/jest/deprecation-baseline-used-entries-*.json
+          if-no-files-found: error
+          # A rerun of failed jobs uploads the artifact of a shard a second time
+          overwrite: true
+          retention-days: 1
 
       - name: Upload coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -146,6 +186,35 @@ jobs:
           flags: jest-admin
           disable_search: true
           disable_file_fixes: true
+
+  admin-deprecation-baseline:
+    needs:
+      - markdown-only-changes
+      - admin
+    if: ${{ needs.markdown-only-changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-24.04
+    name: "Jest Admin deprecation baseline"
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            src/Administration/Resources/app/administration/test/_helper_
+            src/Administration/Resources/app/administration/src/core/deprecation-baseline.json
+          sparse-checkout-cone-mode: false
+
+      - name: Download used deprecation baseline entries of all shards
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: jest-admin-deprecation-baseline-*
+          path: build/artifacts/jest
+          merge-multiple: true
+
+      # Fails on stale entries, and when a shard is missing
+      - name: Check the deprecation baseline across all shards
+        run: node src/Administration/Resources/app/administration/test/_helper_/checkDeprecationBaselineShards.js build/artifacts/jest
 
   # @deprecated tag:v6.8.0 - Remove together with the ADMIN_VITE_8 feature flag, Vite 8 then builds the Administration by default.
   build-vite-8:
@@ -164,6 +233,7 @@ jobs:
         with:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -212,6 +282,7 @@ jobs:
         with:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
 
       - name: Generate entity schema mock
         run: composer run framework:schema:dump
@@ -231,6 +302,53 @@ jobs:
 
       - name: Run extension tooling e2e suite
         run: npm --prefix src/Administration/Resources/app/administration run unit:extension-tooling-e2e
+
+  # The job fails on unannounced breaks of the public API, annotates them and links the compare page. It runs on pull
+  # requests only, because the annotations belong to the diff of one.
+  public-api-break-check:
+    needs:
+      - markdown-only-changes
+    if: ${{ github.event_name == 'pull_request' && needs.markdown-only-changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-24.04
+    name: "Public API break check"
+    timeout-minutes: 5
+    env:
+      NODE_VERSION: '26'
+    steps:
+      # The merge commit of the pull request and its first parent, the head of the base branch
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            src/Administration/Resources/app/administration/package-lock.json
+            src/Administration/Resources/app/administration/build/vite-8/package-lock.json
+
+      - name: Install admin dependencies
+        run: npm --prefix src/Administration/Resources/app/administration ci
+
+      - name: Check the public API of the pull request
+        working-directory: src/Administration/Resources/app/administration
+        env:
+          PAGE: https://public-admin-api-compare.shopware-team.workers.dev
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+        # public-api-report.yml stores the report of a pull request into trunk, for other branches the page compares
+        # the two commits in the browser
+        run: |
+          if [[ "$BASE_BRANCH" == trunk ]]; then
+            details="${PAGE}/?pr=${PULL_REQUEST}"
+          else
+            details="${PAGE}/?base=$(git rev-parse HEAD^1)&head=$(git rev-parse HEAD)"
+          fi
+          npm run check-public-api -- --github --details "$details" HEAD^1 HEAD
 
   license-check:
     needs:
@@ -266,8 +384,10 @@ jobs:
       - lint
       - baseline-growth
       - admin
+      - admin-deprecation-baseline
       - build-vite-8
       - license-check
+      - public-api-break-check
 
     runs-on: Ubuntu-latest
     steps:
@@ -275,6 +395,6 @@ jobs:
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           # allowed-failures: docs, linters
-          # baseline-growth only runs for pull requests and merge queue entries
-          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, admin, build-vite-8, license-check, baseline-growth' || 'baseline-growth' }}
+          # baseline-growth only runs for pull requests and merge queue entries, public-api-break-check only for pull requests
+          allowed-skips: ${{ needs.markdown-only-changes.outputs.docs_only == 'true' && 'lint, admin, admin-deprecation-baseline, build-vite-8, license-check, baseline-growth, public-api-break-check' || 'baseline-growth, public-api-break-check' }}
           jobs: ${{ toJSON(needs) }}

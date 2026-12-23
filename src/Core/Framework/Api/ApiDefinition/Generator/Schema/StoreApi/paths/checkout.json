@@ -547,6 +547,10 @@
                                     "campaignCode": {
                                         "description": "The campaign code is used to track which action the customer came from. An example could be `Summer-Deals`",
                                         "type": "string"
+                                    },
+                                    "hash": {
+                                        "description": "The `hash` of the cart the customer reviewed. When given, the order is rejected with a 409 if the cart changed in the meantime, for example because a limited promotion was redeemed by another order.",
+                                        "type": "string"
                                     }
                                 },
                                 "type": "object"

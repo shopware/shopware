@@ -99,7 +99,7 @@ class AddressTransformer
      */
     public static function transformForUpdate(CustomerAddressEntity $address): array
     {
-        $emptyFields = array_fill_keys(array_keys(self::getFields($address)), null);
+        $emptyFields = array_map(static fn (): null => null, self::getFields($address));
 
         return [...$emptyFields, ...self::transform($address)];
     }

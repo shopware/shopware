@@ -45,12 +45,12 @@ class ProductTypeImmutableTest extends TestCase
                     'entity' => 'product',
                 ],
                 'special',
-                'type',
+                '/type',
                 'alternative'
             )
         );
 
-        $exception->add(new WriteConstraintViolationException($violationList));
+        $exception->add(new WriteConstraintViolationException($violationList, '/0'));
         static::expectExceptionObject($exception);
 
         try {
@@ -150,12 +150,12 @@ class ProductTypeImmutableTest extends TestCase
                     'entity' => 'product',
                 ],
                 'special',
-                'type',
+                '/type',
                 'not so special'
             )
         );
 
-        $exception->add(new WriteConstraintViolationException($violationList));
+        $exception->add(new WriteConstraintViolationException($violationList, '/0'));
         static::expectExceptionObject($exception);
 
         try {

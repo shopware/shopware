@@ -26,6 +26,7 @@ data
   cleanUpIndividualCodes: any
   isLoading: any
   isSaveSuccessful: any
+  isSaving: any  [private]
   promotion: any
   saveCallbacks: any
   showCodeTypeChangeModal: any
@@ -33,6 +34,7 @@ data
 computed
   identifier: any
   isCreateMode: any
+  listingRoute: any  [private]
   promotionCriteria: any
   promotionDetailTabs: any
   promotionGroupRepository: any
@@ -43,6 +45,7 @@ computed
 methods
   cleanUpCodes(cleanUpIndividual: any, cleanUpFixed: any): any
   createdComponent(): any
+  hasUnsavedChanges(): any  [private]
   loadEntityData(): Promise<any>
   onCancel(): any
   onChangeLanguage(): any
@@ -51,6 +54,7 @@ methods
   onConfirmSave(): any
   onDeleteIndividualCodesFinish(): any
   onGenerateIndividualCodesFinish(): any
+  onPromotionNotFound(): any  [private]
   onSave(): any
   saveFinish(): any
   savePromotion(): Promise<any>
@@ -75,6 +79,14 @@ blocks
       sw_promotion_v2_detail_content_view
     sw_promotion_v2_detail_header
     sw_promotion_v2_detail_language_switch
+
+position-ids
+  sw-promotion-detail  tabs  host=sw-tabs>mt-tabs  block=sw_promotion_v2_detail_content_tabs  [until v6.8.0]
+  sw-promotion-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_promotion_v2_detail_content_tabs  [until v6.8.0]
+  sw-promotion-detail  tabs  host=mt-tabs  block=sw_promotion_v2_detail_content_mt_tabs  [from v6.8.0]
+
+data-sets
+  sw-promotion-detail__promotion  path=promotion
 
 notes
   unresolved computed ...mapPageErrors(errorConfig)

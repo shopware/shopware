@@ -25,6 +25,7 @@ export default {
         'repositoryFactory',
         'acl',
         'feature',
+        'userVerificationService',
     ],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('salutation')],
@@ -174,6 +175,24 @@ export default {
             return this.userId === this.currentUser.id;
         },
 
+        canEditCredentials() {
+            return (
+                this.acl.can('users_and_permissions.editor') &&
+                (!this.$route.params.id || this.acl.isAdmin() || this.isCurrentUser)
+            );
+        },
+
+        canManageAccessKeys() {
+            return !!this.$route.params.id && this.canEditCredentials;
+        },
+
+        canEditUserAccess() {
+            return (
+                this.acl.can('users_and_permissions.editor') &&
+                (!this.$route.params.id || !this.user?.admin || this.acl.isAdmin())
+            );
+        },
+
         mediaRepository() {
             return this.repositoryFactory.create('media');
         },
@@ -240,9 +259,9 @@ export default {
     },
 
     watch: {
-        languageId() {
-            this.createdComponent();
-        },
+        languageId: 'createdComponent',
+
+        '$route.params.id': 'createdComponent',
     },
 
     created() {
@@ -251,6 +270,9 @@ export default {
 
     methods: {
         createdComponent() {
+            Object.assign(this, { mediaItem: null, isEmailAlreadyInUse: false, isUsernameUsed: false });
+            Object.assign(this, { userThemeSelection: null, userModuleIconColorsSelection: null });
+
             // Create the theme & module icon colors singleton before the first render — creating it inside a computed would trigger Vue's onMounted warning
             useTheme();
             useModuleIconColors();
@@ -338,6 +360,10 @@ export default {
         },
 
         addAccessKey() {
+            if (!this.canManageAccessKeys) {
+                return;
+            }
+
             const newKey = this.keyRepository.create();
 
             this.isModalLoading = true;
@@ -438,6 +464,8 @@ export default {
 
         onSave() {
             this.confirmPasswordModal = true;
+
+            this.userVerificationService.verify().then(this.saveUser).catch(this.onCloseConfirmPasswordModal);
         },
 
         async saveUser(context) {
@@ -513,6 +541,10 @@ export default {
         },
 
         onShowDetailModal(id) {
+            if (!this.canManageAccessKeys) {
+                return;
+            }
+
             if (!id) {
                 this.addAccessKey();
                 return;
@@ -528,7 +560,7 @@ export default {
         },
 
         onSaveIntegration() {
-            if (!this.currentIntegration) {
+            if (!this.canManageAccessKeys || !this.currentIntegration) {
                 return;
             }
 
@@ -561,7 +593,7 @@ export default {
         },
 
         onConfirmDelete(id) {
-            if (!id) {
+            if (!this.canManageAccessKeys || !id) {
                 return;
             }
 

@@ -2,6 +2,7 @@
  * @sw-package framework
  */
 import { mount } from '@vue/test-utils';
+import { reactive } from 'vue';
 import useTheme, { USER_THEME_CONFIG_KEY } from 'src/app/composables/use-theme';
 
 const createDefaultUser = function () {
@@ -115,7 +116,11 @@ Shopware.Service().register('timezoneService', () => {
     };
 });
 
-async function createWrapper(user) {
+const userVerificationService = {
+    verify: jest.fn(() => Promise.resolve({ ...Shopware.Context.api })),
+};
+
+async function createWrapper(user, route = null) {
     const userResult = user || createDefaultUser();
 
     responses.addResponse({
@@ -179,6 +184,7 @@ async function createWrapper(user) {
                 },
 
                 provide: {
+                    userVerificationService,
                     acl: {
                         can: () => {
                             return true;
@@ -228,7 +234,7 @@ async function createWrapper(user) {
                 },
 
                 mocks: {
-                    $route: {
+                    $route: route ?? {
                         params: {
                             id: '1',
                         },
@@ -250,9 +256,13 @@ async function createWrapper(user) {
 }
 
 describe('module/sw-users-permissions/page/sw-sso-users-permission-user-detail', () => {
+    let repositoryCreateSpy = null;
+
     afterEach(() => {
         useTheme().setTheme('system');
         localStorage.removeItem('mt-theme');
+        repositoryCreateSpy?.mockRestore();
+        repositoryCreateSpy = null;
     });
 
     it('should not show invitation banner', async () => {
@@ -379,6 +389,49 @@ describe('module/sw-users-permissions/page/sw-sso-users-permission-user-detail',
         expect(wrapper.vm.userTheme).toBe('light');
     });
 
+    function mockUserRepositorySave() {
+        const repositoryFactory = Shopware.Service('repositoryFactory');
+        const createRepository = repositoryFactory.create.bind(repositoryFactory);
+        const save = jest.fn(() => Promise.resolve());
+
+        repositoryCreateSpy = jest.spyOn(repositoryFactory, 'create').mockImplementation((entityName, ...args) => {
+            const repository = createRepository(entityName, ...args);
+
+            if (entityName === 'user') {
+                repository.save = save;
+            }
+
+            return repository;
+        });
+
+        return save;
+    }
+
+    it('should save with the context the user verification returned', async () => {
+        const save = mockUserRepositorySave();
+        const verifiedContext = { ...Shopware.Context.api, authToken: { access: 'verified-token' } };
+        userVerificationService.verify.mockResolvedValueOnce(verifiedContext);
+        const wrapper = await createWrapper();
+
+        await wrapper.find('.sw-settings-user-detail__save-action').trigger('click');
+        await flushPromises();
+
+        expect(userVerificationService.verify).toHaveBeenCalledTimes(1);
+        expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }), verifiedContext);
+    });
+
+    it('should not save when the user verification is cancelled', async () => {
+        const save = mockUserRepositorySave();
+        userVerificationService.verify.mockRejectedValueOnce(new Error('cancelled'));
+        const wrapper = await createWrapper();
+
+        await wrapper.find('.sw-settings-user-detail__save-action').trigger('click');
+        await flushPromises();
+
+        expect(userVerificationService.verify).toHaveBeenCalledTimes(1);
+        expect(save).not.toHaveBeenCalled();
+    });
+
     it('should persist the changed theme when saving the own user', async () => {
         const wrapper = await createWrapper();
         await wrapper.setData({ currentUser: { id: '1' } });
@@ -460,5 +513,36 @@ describe('module/sw-users-permissions/page/sw-sso-users-permission-user-detail',
         modalAccessKeyField = wrapper.find('.sw-settings-sso-user-create-access-key-modal');
 
         expect(modalAccessKeyField.isVisible()).toBeTruthy();
+    });
+
+    it('should load the new user when the route id changes', async () => {
+        const route = reactive({
+            params: { id: '1' },
+            meta: { $module: { icon: 'regular-content', description: 'Foo bar' } },
+        });
+        const wrapper = await createWrapper(undefined, route);
+
+        const lastSearchedUserId = () =>
+            JSON.parse(
+                global.repositoryFactoryMock.clientMock.history.post
+                    .filter((request) => request.url === '/search/user')
+                    .at(-1).data,
+            ).ids;
+        const firstNameValue = () => wrapper.find('#sw-field--user-firstName').element.value;
+
+        expect(lastSearchedUserId()).toBe('1');
+        expect(firstNameValue()).toBe('foo');
+
+        const otherUser = createDefaultUser();
+        otherUser.id = '3';
+        otherUser.attributes.id = '3';
+        otherUser.attributes.firstName = 'other';
+        responses.addResponse({ method: 'Post', url: '/search/user', response: { included: [], data: [otherUser] } });
+
+        route.params.id = '3';
+        await flushPromises();
+
+        expect(lastSearchedUserId()).toBe('3');
+        expect(firstNameValue()).toBe('other');
     });
 });

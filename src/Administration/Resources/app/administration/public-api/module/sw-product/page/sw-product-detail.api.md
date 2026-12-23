@@ -46,7 +46,7 @@ data
   updateSeoPromises: any
 
 computed
-  advanceModeEnabled: any
+  advanceModeEnabled: any  [deprecated tag:v6.8.0]
   advancedModeSetting: any  [deprecated tag:v6.8.0]
   cmsPageState: any
   currencyRepository: any
@@ -54,6 +54,8 @@ computed
   currentUser: any
   defaultCurrency: any
   defaultFeatureSetCriteria: any
+  deprecatedAdvanceModeEnabled: any  [deprecated tag:v6.8.0] [private]
+  deprecatedShowModeSetting: any  [deprecated tag:v6.8.0] [private]
   documentVariantOperations: any  [private]
   featureSetRepository: any
   getDefaultFeatureSet: any
@@ -64,6 +66,7 @@ computed
   ignoreFieldsValidation: any
   isChild: any
   isLoading: any
+  isProductLoading: any  [private]
   isUploadedFileRequired: any
   language: any
   languageCriteria: any  [deprecated tag:v6.8.0]
@@ -72,7 +75,7 @@ computed
   localMode: any
   measurementUnitsChanged: any
   mediaRepository: any
-  modeSettings: any
+  modeSettings: any  [deprecated tag:v6.9.0]
   parentProduct: any
   parentProductBackLabel: any
   parentProductRoute: any
@@ -89,7 +92,7 @@ computed
   propertyRepository: any
   salesChannelRepository: any
   showAdvanceModeSetting: any  [deprecated tag:v6.8.0]
-  showModeSetting: any
+  showModeSetting: any  [deprecated tag:v6.8.0]
   syncRepository: any
   taxRepository: any
   tooltipCancel: any
@@ -112,12 +115,14 @@ methods
   getAdvancedModeDefaultSetting(): any  [deprecated tag:v6.8.0]
   getAdvancedModeSetting(): Promise<any>  [deprecated tag:v6.8.0]
   getCmsPageOverrides(): any  [deprecated tag:v6.8.0]
-  getDefaultPurchasePrices(): any
+  getDefaultPurchasePrices(): any  [deprecated tag:v6.8.0]
   getDefaultSalesChannels(): Promise<any>
   getDefaultTaxRate(): any
   getDocumentVariantsSaver(): any  [private]
   getInheritTitle(): any
   getPreferredMeasurementUnits(): Promise<any>
+  getUnsavedSeoUrls(): any  [private]
+  hasUnsavedChanges(): any  [private]
   initAdvancedModeSettings(): any  [deprecated tag:v6.8.0]
   initProductMeasurementUnits(): Promise<any>
   initState(): any
@@ -148,7 +153,7 @@ methods
   saveOnLanguageChange(): any
   savePreferenceUnits(): any
   saveProduct(): Promise<any>
-  syncVariantPriceInheritance(): any
+  syncVariantPriceInheritance(): any  [deprecated tag:v6.8.0]
   trackProductSaveEvents(productType: any, productIsNew: any, productWasActivated: any): any
   validatePrices(priceLabel: any, prices: any): any
   validateProductPrices(): any
@@ -186,6 +191,16 @@ blocks
     sw_product_detail_header
     sw_product_detail_language_switch
     sw_product_detail_sidebar
+
+position-ids
+  sw-product-detail  tabs  host=sw-tabs>mt-tabs  block=sw_product_detail_content_tabs  [until v6.8.0]
+  sw-product-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_product_detail_content_tabs  [until v6.8.0]
+  sw-product-detail  tabs  host=mt-tabs  block=sw_product_detail_content_mt_tabs  [from v6.8.0]
+  sw-product-detail__before-content  componentSection  host=sw-extension-component-section  block=sw_product_detail_content
+
+data-sets
+  sw-product-detail__cmsPage  path=currentPage
+  sw-product-detail__product  path=product
 
 notes
   unresolved computed ...mapPageErrors(errorConfiguration)

@@ -1,0 +1,4 @@
+{
+    "description": "A module is gone, and another one lost a route and a navigation entry and changed the path and the component of others",
+    "majorFlags": ["v6.8.0.0"]
+}

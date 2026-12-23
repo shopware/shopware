@@ -23,7 +23,7 @@ use Shopware\Storefront\Framework\Routing\RequestTransformer;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Shopware\Tests\Unit\Storefront\Controller\Stub\TestSessionControllerStub;
 use Symfony\Bundle\FrameworkBundle\Routing\AttributeRouteControllerLoader;
-use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,6 +38,8 @@ use Symfony\Component\Validator\Validation;
 #[CoversClass(TestSessionController::class)]
 class TestSessionControllerTest extends TestCase
 {
+    use ClockSensitiveTrait;
+
     /**
      * The stub redirects to the route name instead of its URL.
      */
@@ -137,9 +139,8 @@ class TestSessionControllerTest extends TestCase
     {
         $key = InMemory::plainText(str_repeat('test-secret-', 6));
 
-        // tokens use the system clock, so the validating clock gets some leeway
         $configuration = Configuration::forSymmetricSigner(new Sha256(), $key)
-            ->withValidationConstraints(new SignedWith(new Sha256(), $key), new StrictValidAt(new MockClock(), new \DateInterval('PT5S')));
+            ->withValidationConstraints(new SignedWith(new Sha256(), $key), new StrictValidAt(self::mockTime()));
 
         return new TestSessionTokenGenerator($configuration, new DataValidator(Validation::createValidator()), 'PT15M');
     }

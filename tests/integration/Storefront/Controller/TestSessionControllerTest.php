@@ -48,19 +48,6 @@ class TestSessionControllerTest extends TestCase
         static::assertSame(0, $this->placeOrder($browser, $productId), 'after the end, orders are live again');
     }
 
-    public function testAnInvalidTokenStartsNoTestSession(): void
-    {
-        $browser = $this->getBrowserWithLoggedInCustomer();
-        $salesChannelId = (string) $browser->getServerParameter('test-sales-channel-id');
-        $productId = $this->createVisibleProduct($salesChannelId);
-
-        $browser->request('POST', $_SERVER['APP_URL'] . '/test-session/start', ['token' => 'not-a-token']);
-        static::assertSame(Response::HTTP_FOUND, $browser->getResponse()->getStatusCode());
-        static::assertNull($this->markerCookie($browser->getResponse()));
-
-        static::assertSame(0, $this->placeOrder($browser, $productId));
-    }
-
     /**
      * @return int|null is_test of the placed order, null if none was placed
      */

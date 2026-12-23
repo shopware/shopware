@@ -14,12 +14,7 @@ const { md5 } = Shopware.Utils.format;
 export default {
     template,
 
-    inject: [
-        'feature',
-        'repositoryFactory',
-        'mediaService',
-        'swProductDetailLoadAll',
-    ],
+    inject: ['feature', 'repositoryFactory', 'mediaService', 'swProductDetailLoadAll'],
 
     emits: ['modal-close', 'variations-finish-generate'],
 

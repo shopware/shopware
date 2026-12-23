@@ -92,24 +92,12 @@ export default {
         },
 
         roles() {
-            return [
-                'viewer',
-                'editor',
-                'creator',
-                'deleter',
-            ];
+            return ['viewer', 'editor', 'creator', 'deleter'];
         },
 
         // Mirrors the order of the main navigation; unknown parents follow alphabetically, "other" is last.
         parentOrder() {
-            return [
-                'catalogues',
-                'orders',
-                'customers',
-                'content',
-                'marketing',
-                'settings',
-            ];
+            return ['catalogues', 'orders', 'customers', 'content', 'marketing', 'settings'];
         },
 
         // Parents whose label lives under a snippet key that differs from the privilege parent itself.

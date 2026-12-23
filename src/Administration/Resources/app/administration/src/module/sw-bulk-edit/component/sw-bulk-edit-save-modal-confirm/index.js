@@ -4,12 +4,7 @@
 import template from './sw-bulk-edit-save-modal-confirm.html.twig';
 import './sw-bulk-edit-save-modal-confirm.scss';
 
-const FLOW_TRIGGERING_FIELDS = [
-    'orderDeliveries',
-    'orderTransactions',
-    'orders',
-    'requestedCustomerGroupId',
-];
+const FLOW_TRIGGERING_FIELDS = ['orderDeliveries', 'orderTransactions', 'orders', 'requestedCustomerGroupId'];
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {

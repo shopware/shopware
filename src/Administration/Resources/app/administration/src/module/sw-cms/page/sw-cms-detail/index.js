@@ -306,13 +306,7 @@ export default {
             return this.page.versionId === Shopware.Context.api.liveVersionId;
         },
 
-        ...mapPropertyErrors('page', [
-            'name',
-            'sections',
-            'blocks',
-            'slots',
-            'slotConfig',
-        ]),
+        ...mapPropertyErrors('page', ['name', 'sections', 'blocks', 'slots', 'slotConfig']),
     },
 
     watch: {

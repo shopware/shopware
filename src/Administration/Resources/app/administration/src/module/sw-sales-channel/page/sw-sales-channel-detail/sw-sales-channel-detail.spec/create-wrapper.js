@@ -58,13 +58,9 @@ export default async function createWrapper(optionsOrLegacyArg = { id: '1a2b3c4d
         typeof optionsOrLegacyArg === 'object' &&
         optionsOrLegacyArg !== null &&
         !Array.isArray(optionsOrLegacyArg) &&
-        [
-            'routeParams',
-            'salesChannelResponse',
-            'routeName',
-            'routerPush',
-            'stubs',
-        ].some((key) => Object.hasOwn(optionsOrLegacyArg, key));
+        ['routeParams', 'salesChannelResponse', 'routeName', 'routerPush', 'stubs'].some((key) =>
+            Object.hasOwn(optionsOrLegacyArg, key),
+        );
 
     const normalizedOptions = Array.isArray(optionsOrLegacyArg)
         ? { routeParams: { id: '1a2b3c4d' } }

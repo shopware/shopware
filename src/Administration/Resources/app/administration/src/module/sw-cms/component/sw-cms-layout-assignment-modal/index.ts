@@ -15,12 +15,7 @@ const { CMS } = Shopware.Constants;
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'repositoryFactory',
-        'systemConfigApiService',
-        'acl',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'systemConfigApiService', 'acl', 'feature'],
 
     emits: ['modal-close'],
 

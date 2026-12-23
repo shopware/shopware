@@ -37,12 +37,7 @@ import {
 import { forEachPatternIdentifier } from './utils/babel-patterns';
 import { type SetupRenameTarget, collectSetupRenameTargets } from './flow-analysis';
 
-const SUPPORTED_SCRIPT_LANGS = new Set([
-    'js',
-    'jsx',
-    'ts',
-    'tsx',
-]);
+const SUPPORTED_SCRIPT_LANGS = new Set(['js', 'jsx', 'ts', 'tsx']);
 
 type AnalyzerOptions = {
     mode: ShopwareSetupMode;

@@ -55,19 +55,13 @@ describe('whats-new.store', () => {
         {
             scenario: 'the update that brought its version',
             version: '6.7.17.0',
-            versionHistory: [
-                historyEntry('6.7.16.0', 60 * DAY_IN_MS, 'install'),
-                historyEntry('6.7.17.0', DAY_IN_MS),
-            ],
+            versionHistory: [historyEntry('6.7.16.0', 60 * DAY_IN_MS, 'install'), historyEntry('6.7.17.0', DAY_IN_MS)],
             expected: true,
         },
         {
             scenario: 'an update that skipped its version',
             version: '6.7.19.0',
-            versionHistory: [
-                historyEntry('6.6.0.0', 400 * DAY_IN_MS, 'install'),
-                historyEntry('6.7.19.0', DAY_IN_MS),
-            ],
+            versionHistory: [historyEntry('6.6.0.0', 400 * DAY_IN_MS, 'install'), historyEntry('6.7.19.0', DAY_IN_MS)],
             expected: true,
         },
         {
@@ -85,10 +79,7 @@ describe('whats-new.store', () => {
         {
             scenario: 'a patch update of a shop installed with its version',
             version: '6.7.17.1',
-            versionHistory: [
-                historyEntry('6.7.17.0', 10 * DAY_IN_MS, 'install'),
-                historyEntry('6.7.17.1', DAY_IN_MS),
-            ],
+            versionHistory: [historyEntry('6.7.17.0', 10 * DAY_IN_MS, 'install'), historyEntry('6.7.17.1', DAY_IN_MS)],
             expected: false,
         },
         {
@@ -115,10 +106,7 @@ describe('whats-new.store', () => {
         {
             scenario: 'an arrival 30 days ago',
             version: '6.7.17.0',
-            versionHistory: [
-                historyEntry('6.7.16.0', 90 * DAY_IN_MS, 'install'),
-                historyEntry('6.7.17.0', 30 * DAY_IN_MS),
-            ],
+            versionHistory: [historyEntry('6.7.16.0', 90 * DAY_IN_MS, 'install'), historyEntry('6.7.17.0', 30 * DAY_IN_MS)],
             expected: false,
         },
         {

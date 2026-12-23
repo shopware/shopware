@@ -20,12 +20,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'acl',
-        'repositoryFactory',
-        'filterFactory',
-        'filterService',
-    ],
+    inject: ['acl', 'repositoryFactory', 'filterFactory', 'filterService'],
 
     emits: ['modal-close', 'selection-submit'],
 

@@ -221,9 +221,7 @@ describe('src/app/adapter/composition-extension-system/options-api-setup-shim', 
     });
 
     it('keeps an existing setup() of the component instead of replacing it', async () => {
-        _overridesMap['sw-shim-existing-setup'] = [
-            () => ({ fromOverride: computed(() => 'override') }),
-        ] as never;
+        _overridesMap['sw-shim-existing-setup'] = [() => ({ fromOverride: computed(() => 'override') })] as never;
 
         const config = {
             template: '<p>{{ fromSetup }}|{{ fromOverride }}</p>',

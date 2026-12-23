@@ -59,9 +59,7 @@ describe('scripts/generate-public-api/break-check/check-command', () => {
         const { output, exitCode, jobSummary } = check('--github', base, withoutTitle);
 
         expect(exitCode).toBe(1);
-        expect(output.split('\n').filter((line) => line.startsWith('::'))).toEqual([
-            expect.stringContaining(TITLE_REMOVED),
-        ]);
+        expect(output.split('\n').filter((line) => line.startsWith('::'))).toEqual([expect.stringContaining(TITLE_REMOVED)]);
         expect(jobSummary).toContain('```text\nPublic API check failed: 1 unannounced break.\n');
         expect(jobSummary).not.toContain('Report only');
     });
@@ -217,13 +215,10 @@ describe('scripts/generate-public-api/break-check/check-command', () => {
         });
     });
 
-    it.each([
-        [[]],
-        [['HEAD']],
-        [['HEAD', 'HEAD', 'HEAD']],
-        [['--json', 'HEAD', 'HEAD']],
-        [['--unknown', 'HEAD', 'HEAD']],
-    ])('prints the usage for the arguments %j', (args) => {
-        expect(check(...args)).toEqual({ output: CHECK_USAGE, exitCode: 2 });
-    });
+    it.each([[[]], [['HEAD']], [['HEAD', 'HEAD', 'HEAD']], [['--json', 'HEAD', 'HEAD']], [['--unknown', 'HEAD', 'HEAD']]])(
+        'prints the usage for the arguments %j',
+        (args) => {
+            expect(check(...args)).toEqual({ output: CHECK_USAGE, exitCode: 2 });
+        },
+    );
 });

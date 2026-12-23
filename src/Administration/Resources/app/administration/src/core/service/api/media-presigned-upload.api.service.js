@@ -18,14 +18,7 @@ const s3Client = Axios.create();
  * sent on the PUT must match the value the server presigned byte-for-byte, or S3 rejects the upload with
  * `SignatureDoesNotMatch`. Keep both lists in sync.
  */
-const TEXT_BASED_MIME_TYPES = [
-    'text/plain',
-    'text/csv',
-    'text/html',
-    'text/xml',
-    'application/json',
-    'application/xml',
-];
+const TEXT_BASED_MIME_TYPES = ['text/plain', 'text/csv', 'text/html', 'text/xml', 'application/json', 'application/xml'];
 
 /**
  * Mirror of `FileInfoHelper::addCharset()` (PHP). Must produce the identical string for the presign signature.

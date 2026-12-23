@@ -12,20 +12,9 @@ import productSliderTemplate from './product-slider/config/sw-cms-el-config-prod
 import videoTemplate from './video/config/sw-cms-el-config-video.html.twig';
 import youtubeVideoTemplate from './youtube-video/config/sw-cms-el-config-youtube-video.html.twig';
 
-const requiredConfigFields = [
-    'boxLayout',
-    'displayMode',
-    'navigationArrows',
-    'navigationDots',
-    'galleryPosition',
-    'type',
-];
+const requiredConfigFields = ['boxLayout', 'displayMode', 'navigationArrows', 'navigationDots', 'galleryPosition', 'type'];
 
-const optionalConfigFields = [
-    'verticalAlign',
-    'horizontalAlign',
-    'alignment',
-];
+const optionalConfigFields = ['verticalAlign', 'horizontalAlign', 'alignment'];
 
 function findSelects(template, tagName) {
     return [...template.matchAll(new RegExp(`<${tagName}\\b[^>]*>`, 'g'))].map(([tag]) => tag);

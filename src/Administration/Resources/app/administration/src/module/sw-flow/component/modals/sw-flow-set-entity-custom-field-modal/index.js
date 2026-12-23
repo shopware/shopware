@@ -115,15 +115,7 @@ export default {
             return `config.label.${Shopware.Store.get('session').currentLocale}`;
         },
 
-        ...mapState(
-            () => Store.get('swFlow'),
-            [
-                'triggerEvent',
-                'customFieldSets',
-                'customFields',
-                'triggerActions',
-            ],
-        ),
+        ...mapState(() => Store.get('swFlow'), ['triggerEvent', 'customFieldSets', 'customFields', 'triggerActions']),
     },
 
     watch: {

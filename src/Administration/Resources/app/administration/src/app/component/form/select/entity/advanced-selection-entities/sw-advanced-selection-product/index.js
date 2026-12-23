@@ -200,15 +200,7 @@ export default {
         },
 
         productAssociations() {
-            return [
-                'cover',
-                'media',
-                'manufacturer',
-                'options.group',
-                'visibilities.salesChannel',
-                'categories',
-                'tags',
-            ];
+            return ['cover', 'media', 'manufacturer', 'options.group', 'visibilities.salesChannel', 'categories', 'tags'];
         },
 
         currencyFilter() {

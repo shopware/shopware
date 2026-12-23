@@ -42,12 +42,7 @@ export default {
                 if (!value.length) {
                     return true;
                 }
-                return [
-                    'success',
-                    'danger',
-                    'warning',
-                    'headline',
-                ].includes(value);
+                return ['success', 'danger', 'warning', 'headline'].includes(value);
             },
         },
     },

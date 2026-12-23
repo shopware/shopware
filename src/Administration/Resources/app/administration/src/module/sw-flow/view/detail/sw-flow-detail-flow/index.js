@@ -13,12 +13,7 @@ const { mapState } = Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'flowActionService',
-        'ruleConditionDataProviderService',
-    ],
+    inject: ['repositoryFactory', 'acl', 'flowActionService', 'ruleConditionDataProviderService'],
 
     props: {
         isLoading: {
@@ -79,13 +74,7 @@ export default {
 
         ...mapState(
             () => Store.get('swFlow'),
-            [
-                'flow',
-                'triggerActions',
-                'sequences',
-                'availableActions',
-                'hasAvailableAction',
-            ],
+            ['flow', 'triggerActions', 'sequences', 'availableActions', 'hasAvailableAction'],
         ),
     },
 

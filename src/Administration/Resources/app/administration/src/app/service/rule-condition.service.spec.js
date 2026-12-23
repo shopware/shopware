@@ -544,12 +544,7 @@ describe('src/app/service/rule-condition.service.js', () => {
         },
         {
             type: 'number',
-            expected: [
-                'equals',
-                'notEquals',
-                'greaterThanEquals',
-                'lowerThanEquals',
-            ],
+            expected: ['equals', 'notEquals', 'greaterThanEquals', 'lowerThanEquals'],
         },
         { type: 'bool', expected: ['equals'] },
     ])('should get operators for a given type: $type', async ({ type, expected }) => {
@@ -578,12 +573,7 @@ describe('src/app/service/rule-condition.service.js', () => {
             },
         });
 
-        const expected = [
-            'equals',
-            'notEquals',
-            'greaterThanEquals',
-            'lowerThanEquals',
-        ];
+        const expected = ['equals', 'notEquals', 'greaterThanEquals', 'lowerThanEquals'];
 
         expect(operators).toHaveLength(expected.length);
         operators.forEach((operator, index) => {

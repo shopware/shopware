@@ -170,12 +170,7 @@ export function md5(value: string): string {
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export function fileSize(bytes: number, locale = 'de-DE'): string {
     const denominator = 1024;
-    const units = [
-        'B',
-        'KB',
-        'MB',
-        'GB',
-    ];
+    const units = ['B', 'KB', 'MB', 'GB'];
 
     let result = Number.parseInt(String(bytes), 10);
     let i = 0;

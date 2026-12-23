@@ -351,10 +351,7 @@ export default {
         },
 
         isDefaultLayout(page) {
-            return [
-                this.defaultProductId,
-                this.defaultCategoryId,
-            ].includes(page.id);
+            return [this.defaultProductId, this.defaultCategoryId].includes(page.id);
         },
 
         showDefaultLayoutContextMenu(cmsPage) {

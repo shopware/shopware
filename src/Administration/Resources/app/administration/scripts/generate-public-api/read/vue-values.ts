@@ -5,10 +5,7 @@
  */
 
 /** @private */
-export const STATE_CALLS = [
-    'ref',
-    'shallowRef',
-];
+export const STATE_CALLS = ['ref', 'shallowRef'];
 
 /** @private */
 export const GETTER_CALLS = ['computed'];

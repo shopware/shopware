@@ -127,12 +127,7 @@ async function createWrapper({ salesChannel, products, onSearch = () => {} } = {
                     `,
                     },
                     'sw-entity-listing': {
-                        props: [
-                            'items',
-                            'dataSource',
-                            'allowEdit',
-                            'allowDelete',
-                        ],
+                        props: ['items', 'dataSource', 'allowEdit', 'allowDelete'],
                         template: `
                         <div class="sw-entity-listing">
                             <template v-for="item in (dataSource || items)">

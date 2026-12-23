@@ -16,12 +16,7 @@ const { CUSTOMER } = Shopware.Constants;
 export default {
     template,
 
-    inject: [
-        'acl',
-        'contextStoreService',
-        'repositoryFactory',
-        'customerVatIdService',
-    ],
+    inject: ['acl', 'contextStoreService', 'repositoryFactory', 'customerVatIdService'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('salutation')],
 
@@ -91,10 +86,7 @@ export default {
                 return this.customer.displayName || this.salutation(this.customer);
             }
 
-            return [
-                this.salutation(this.customer),
-                (this.customer.company ?? '').trim(),
-            ]
+            return [this.salutation(this.customer), (this.customer.company ?? '').trim()]
                 .filter((part) => part !== '')
                 .join(' - ');
         },

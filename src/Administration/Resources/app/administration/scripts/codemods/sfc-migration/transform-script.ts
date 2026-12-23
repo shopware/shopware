@@ -197,15 +197,7 @@ function renderScript(
     ]
         .filter(Boolean)
         .join('\n');
-    const helperBlock = (
-        [
-            't',
-            'router',
-            'route',
-            'slots',
-            'attrs',
-        ] as const
-    )
+    const helperBlock = (['t', 'router', 'route', 'slots', 'attrs'] as const)
         .filter((helper) => ctx.helpers.has(helper))
         .map((helper) => HELPER_SETUP_LINES[helper])
         .join('\n');
@@ -260,16 +252,8 @@ function renderScript(
         helperBlock || null,
         injectBlock || null,
         collected.inheritAttrs !== null ? `defineOptions({ inheritAttrs: ${collected.inheritAttrs} });` : null,
-        propsText !== null
-            ? usesProps
-                ? `const props = defineProps(${propsText});`
-                : `defineProps(${propsText});`
-            : null,
-        emitsText !== null
-            ? usesEmit
-                ? `const emit = defineEmits(${emitsText});`
-                : `defineEmits(${emitsText});`
-            : null,
+        propsText !== null ? (usesProps ? `const props = defineProps(${propsText});` : `defineProps(${propsText});`) : null,
+        emitsText !== null ? (usesEmit ? `const emit = defineEmits(${emitsText});` : `defineEmits(${emitsText});`) : null,
         // After the macro bindings a composable call can be handed, before the member sections that
         // read what it returns.
         composableBlock || null,

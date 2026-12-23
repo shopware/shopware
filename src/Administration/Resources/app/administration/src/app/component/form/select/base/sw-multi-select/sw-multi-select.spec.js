@@ -217,10 +217,7 @@ describe('components/sw-multi-select', () => {
         const swMultiSelect = await createMultiSelect({
             attachTo: container,
             props: {
-                value: [
-                    'entryOneValue',
-                    'entryTwoValue',
-                ],
+                value: ['entryOneValue', 'entryTwoValue'],
                 options: [
                     { label: 'Entry 1', value: 'entryOneValue' },
                     { label: 'Entry 2', value: 'entryTwoValue' },

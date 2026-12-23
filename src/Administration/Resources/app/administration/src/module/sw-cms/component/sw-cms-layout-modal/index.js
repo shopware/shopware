@@ -11,12 +11,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'systemConfigApiService',
-        'acl',
-        'cmsPageTypeService',
-    ],
+    inject: ['repositoryFactory', 'systemConfigApiService', 'acl', 'cmsPageTypeService'],
 
     emits: ['modal-layout-select', 'modal-close'],
 

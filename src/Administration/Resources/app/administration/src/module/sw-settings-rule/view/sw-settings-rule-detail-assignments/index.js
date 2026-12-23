@@ -12,12 +12,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'ruleConditionDataProviderService',
-        'feature',
-        'acl',
-    ],
+    inject: ['repositoryFactory', 'ruleConditionDataProviderService', 'feature', 'acl'],
 
     mixins: [Mixin.getByName('notification')],
 

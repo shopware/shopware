@@ -30,12 +30,7 @@ export default {
             type: String,
             required: false,
             validator(value) {
-                return [
-                    'fixed',
-                    'fixed_unit',
-                    'percentage',
-                    'free',
-                ].includes(value);
+                return ['fixed', 'fixed_unit', 'percentage', 'free'].includes(value);
             },
             default() {
                 return 'fixed';

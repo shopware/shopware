@@ -45,10 +45,7 @@ describe('scripts/generate-shopware-modules', () => {
         });
 
         it('reads the utility namespaces that can be destructured', () => {
-            expect(registry['shopware:utils'].subpaths.debug).toEqual([
-                'warn',
-                'error',
-            ]);
+            expect(registry['shopware:utils'].subpaths.debug).toEqual(['warn', 'error']);
             expect(registry['shopware:utils'].subpaths.createId).toEqual([]);
         });
 
@@ -92,10 +89,7 @@ describe('scripts/generate-shopware-modules', () => {
                 ].join('\n'),
             );
             expect(declarations).toContain(
-                [
-                    '/** @experimental stableVersion:v6.8.0 */',
-                    "declare module 'shopware:data' {",
-                ].join('\n'),
+                ['/** @experimental stableVersion:v6.8.0 */', "declare module 'shopware:data' {"].join('\n'),
             );
         });
     });

@@ -90,9 +90,7 @@ describe('scripts/extensionTooling/check against the installed Administration', 
     /** @characterization */
     it('prints a block that the overridden component does not have, as a warning that does not fail the run', async () => {
         writeOverride('AcmeCard', ['{% block sw_example_card_gone %}', '    <p>Acme</p>', '{% endblock %}']);
-        writePluginsConfig(projectRoot, [
-            bundle('AcmeCard'),
-        ]);
+        writePluginsConfig(projectRoot, [bundle('AcmeCard')]);
 
         const check = await checkExtensions({ projectRoot, administrationRoot });
         const printed = report(check);
@@ -108,9 +106,7 @@ describe('scripts/extensionTooling/check against the installed Administration', 
     /** @characterization */
     it('prints the output of today for a plugin whose uses the installed Administration has', async () => {
         writeOverride('AcmeCard', ['{% block sw_example_card_body %}', '    {% parent %}', '{% endblock %}']);
-        writePluginsConfig(projectRoot, [
-            bundle('AcmeCard'),
-        ]);
+        writePluginsConfig(projectRoot, [bundle('AcmeCard')]);
 
         const check = await checkExtensions({ projectRoot, administrationRoot });
         const printed = report(check);
@@ -134,10 +130,7 @@ describe('scripts/extensionTooling/check against the installed Administration', 
             '{% endblock %}',
         ]);
         writeOverride('AcmeNote', ['{% block acme_extra_note %}', '    <p>Note</p>', '{% endblock %}']);
-        writePluginsConfig(projectRoot, [
-            bundle('AcmeExtra'),
-            bundle('AcmeNote'),
-        ]);
+        writePluginsConfig(projectRoot, [bundle('AcmeExtra'), bundle('AcmeNote')]);
 
         const check = await checkExtensions({ projectRoot, administrationRoot });
 
@@ -165,11 +158,7 @@ describe('scripts/extensionTooling/check against the installed Administration', 
                 'export default shopwareAdminExtension({ tsconfigRootDir: import.meta.dirname, publicApiPrivateHints: false });',
             ]);
         });
-        writePluginsConfig(projectRoot, [
-            bundle('AcmeLoud'),
-            bundle('AcmeQuiet'),
-            bundle('AcmeGone'),
-        ]);
+        writePluginsConfig(projectRoot, [bundle('AcmeLoud'), bundle('AcmeQuiet'), bundle('AcmeGone')]);
 
         const check = await checkExtensions({ projectRoot, administrationRoot });
 

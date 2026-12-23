@@ -18,12 +18,7 @@ const { mapPropertyErrors } = Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'ruleConditionDataProviderService',
-        'ruleConditionsConfigApiService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'ruleConditionDataProviderService', 'ruleConditionsConfigApiService', 'feature'],
 
     emits: ['save', 'modal-close'],
 

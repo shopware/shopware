@@ -177,12 +177,7 @@ describe('scripts/generate-public-api/read/stores/store-units', () => {
         it('reads a function that is written into the registration', () => {
             const tree = storeTree("'example', () => { const items = ref([]); return { items, clear() {} }; }");
 
-            expect(sections(tree)).toEqual([
-                'state',
-                '  items: any',
-                'actions',
-                '  clear(): any',
-            ]);
+            expect(sections(tree)).toEqual(['state', '  items: any', 'actions', '  clear(): any']);
         });
 
         it.each([

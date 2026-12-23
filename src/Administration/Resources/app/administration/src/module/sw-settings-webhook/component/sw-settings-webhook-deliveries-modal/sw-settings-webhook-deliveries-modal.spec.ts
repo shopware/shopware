@@ -57,12 +57,7 @@ function createCollection<T>(items: T[]) {
 
 async function createWrapper({
     webhook = { id: 'webhook-1', name: 'Order placed' },
-    deliveries = [
-        delivered,
-        failed,
-        rejected,
-        queued,
-    ] as Delivery[],
+    deliveries = [delivered, failed, rejected, queued] as Delivery[],
     search = jest.fn(() => Promise.resolve(createCollection(deliveries))),
     isAdmin = true,
 } = {}) {

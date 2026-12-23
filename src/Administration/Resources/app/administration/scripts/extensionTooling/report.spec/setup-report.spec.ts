@@ -50,15 +50,7 @@ describe('scripts/extensionTooling/report renderSetupReport', () => {
     });
 
     it('classifies every bucket and gives each uncovered one its action', () => {
-        const output = setupReport(
-            setupResult([
-                managed,
-                needsBridge,
-                bridged,
-                unwired,
-                unwiredNoExtends,
-            ]),
-        );
+        const output = setupReport(setupResult([managed, needsBridge, bridged, unwired, unwiredNoExtends]));
 
         expect(output).toContain('✔ ready');
         expect(output).toContain('● bridged');

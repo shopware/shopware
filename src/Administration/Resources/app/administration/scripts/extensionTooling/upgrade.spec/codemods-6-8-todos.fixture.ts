@@ -70,9 +70,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/extension/sw-product-list/index.js:4',
-        ],
+        spots: ['src/extension/sw-product-list/index.js:4'],
     },
     {
         id: 'vuex-state',
@@ -128,10 +126,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '}',
             ],
         },
-        spots: [
-            'src/service/api/acme-sync.api.service.js:11',
-            'src/service/api/acme-sync.api.service.js:16',
-        ],
+        spots: ['src/service/api/acme-sync.api.service.js:11', 'src/service/api/acme-sync.api.service.js:16'],
     },
     {
         id: 'vite-8',
@@ -162,10 +157,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '};',
             ],
         },
-        spots: [
-            'src/component/acme-search/index.js:2',
-            'vite.config.mts:2',
-        ],
+        spots: ['src/component/acme-search/index.js:2', 'vite.config.mts:2'],
     },
     {
         id: 'worker-notification',
@@ -182,10 +174,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '}',
             ],
         },
-        spots: [
-            'src/init/acme-indexing-notification.init.js:4',
-            'src/init/acme-indexing-notification.init.js:6',
-        ],
+        spots: ['src/init/acme-indexing-notification.init.js:4', 'src/init/acme-indexing-notification.init.js:6'],
     },
     {
         id: 'mail-template-api',
@@ -212,10 +201,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/extension/sw-mail-template-detail/index.js:12',
-            'src/extension/sw-mail-template-detail/index.js:4',
-        ],
+        spots: ['src/extension/sw-mail-template-detail/index.js:12', 'src/extension/sw-mail-template-detail/index.js:4'],
     },
     {
         id: 'cms-helpers',
@@ -232,9 +218,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/extension/sw-cms-detail/index.js:4',
-        ],
+        spots: ['src/extension/sw-cms-detail/index.js:4'],
     },
     {
         id: 'order-detail-store',
@@ -282,9 +266,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '{% endblock %}',
             ],
         },
-        spots: [
-            'src/extension/sw-order-promotion-field/sw-order-promotion-field.html.twig:3',
-        ],
+        spots: ['src/extension/sw-order-promotion-field/sw-order-promotion-field.html.twig:3'],
     },
     {
         id: 'order-unused-components',
@@ -300,9 +282,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/extension/sw-order-user-card/index.js:2',
-        ],
+        spots: ['src/extension/sw-order-user-card/index.js:2'],
     },
     {
         id: 'order-shipping-costs',
@@ -352,9 +332,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/extension/sw-product-detail-base/index.js:5',
-        ],
+        spots: ['src/extension/sw-product-detail-base/index.js:5'],
     },
     {
         id: 'system-config-schema',
@@ -376,9 +354,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/init/acme-system-config.init.js:7',
-        ],
+        spots: ['src/init/acme-system-config.init.js:7'],
     },
     {
         id: 'product-advanced-mode',
@@ -397,9 +373,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/extension/sw-product-detail/index.js:4',
-        ],
+        spots: ['src/extension/sw-product-detail/index.js:4'],
     },
     {
         id: 'custom-field-set-loaders',
@@ -419,9 +393,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/extension/sw-manufacturer-detail/index.js:4',
-        ],
+        spots: ['src/extension/sw-manufacturer-detail/index.js:4'],
     },
     {
         id: 'rule-condition-components',
@@ -440,9 +412,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/init/acme-rule-conditions.init.js:4',
-        ],
+        spots: ['src/init/acme-rule-conditions.init.js:4'],
     },
     {
         id: 'agentic-commerce-ui',
@@ -469,9 +439,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '{% endblock %}',
             ],
         },
-        spots: [
-            'src/extension/sw-sales-channel-detail-base/sw-sales-channel-detail-base.html.twig:5',
-        ],
+        spots: ['src/extension/sw-sales-channel-detail-base/sw-sales-channel-detail-base.html.twig:5'],
     },
     {
         id: 'media-grid-deselect',
@@ -506,9 +474,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '{% endblock %}',
             ],
         },
-        spots: [
-            'src/component/acme-media-picker/acme-media-picker.html.twig:3',
-        ],
+        spots: ['src/component/acme-media-picker/acme-media-picker.html.twig:3'],
     },
     {
         id: 'settings-product-promotion-members',
@@ -535,9 +501,7 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '{% endblock %}',
             ],
         },
-        spots: [
-            'src/extension/sw-promotion-v2-cart-condition-form/sw-promotion-v2-cart-condition-form.html.twig:3',
-        ],
+        spots: ['src/extension/sw-promotion-v2-cart-condition-form/sw-promotion-v2-cart-condition-form.html.twig:3'],
     },
     {
         id: 'flag-gated-behaviour',
@@ -569,8 +533,6 @@ export const TODO_CODEMOD_CASES: UpgradeCase[] = [
                 '});',
             ],
         },
-        spots: [
-            'src/extension/sw-media-library/index.js:14',
-        ],
+        spots: ['src/extension/sw-media-library/index.js:14'],
     },
 ];

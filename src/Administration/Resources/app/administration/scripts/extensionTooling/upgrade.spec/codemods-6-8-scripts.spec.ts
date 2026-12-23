@@ -154,13 +154,7 @@ const FIXTURES: Record<string, string> = {
     ),
 };
 
-const SCRIPT_CODEMODS = [
-    'filter-computeds',
-    'order-list-helpers',
-    'module-snippets',
-    'asset-paths',
-    'snippet-keys',
-];
+const SCRIPT_CODEMODS = ['filter-computeds', 'order-list-helpers', 'module-snippets', 'asset-paths', 'snippet-keys'];
 
 function report(extension: ExtensionUpgrade, id: string) {
     const found = extension.codemods.find((candidate) => candidate.codemod.id === id);

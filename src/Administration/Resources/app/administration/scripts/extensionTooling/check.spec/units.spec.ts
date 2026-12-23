@@ -46,17 +46,7 @@ describe('scripts/extensionTooling/check units', () => {
 
         const results = await runPool(jobs, 3);
 
-        expect(results).toEqual([
-            0,
-            1,
-            2,
-            3,
-            4,
-            5,
-            6,
-            7,
-            8,
-        ]);
+        expect(results).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
         expect(maxRunning).toBeLessThanOrEqual(3);
     });
 

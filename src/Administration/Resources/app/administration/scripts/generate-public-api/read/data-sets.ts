@@ -38,10 +38,7 @@ function scriptsOf(file: string, tree: SourceTree): Script[] {
 
     const { script, scriptSetup } = parseSfc(tree.read(file), { filename: file }).descriptor;
 
-    return [
-        script,
-        scriptSetup,
-    ].flatMap((block) =>
+    return [script, scriptSetup].flatMap((block) =>
         block === null
             ? []
             : [
@@ -213,17 +210,11 @@ export function withInheritedDataSets(units: ComponentUnit[]): ComponentUnit[] {
             ({ inMethods }) => inMethods === null || inMethods.some((method) => !replaced.has(method)),
         );
 
-        return mergeCalls([
-            ...own,
-            ...existingIn(unit.states, kept),
-        ]);
+        return mergeCalls([...own, ...existingIn(unit.states, kept)]);
     };
 
     return units.map((unit) => ({
         ...unit,
-        members: [
-            ...unit.members.filter((member) => member.kind !== 'dataset'),
-            ...dataSetsOf(unit, new Set([unit.name])),
-        ],
+        members: [...unit.members.filter((member) => member.kind !== 'dataset'), ...dataSetsOf(unit, new Set([unit.name]))],
     }));
 }

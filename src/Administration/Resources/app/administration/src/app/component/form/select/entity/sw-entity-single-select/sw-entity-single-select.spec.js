@@ -205,12 +205,7 @@ describe('components/sw-entity-single-select', () => {
         await flushPromises();
 
         expect(repository.get).toHaveBeenCalledWith('selected-id', expect.any(Object), expect.any(Object), {
-            cacheKey: [
-                'shared-data',
-                'test-entities',
-                'selected',
-                'selected-id',
-            ],
+            cacheKey: ['shared-data', 'test-entities', 'selected', 'selected-id'],
             ttl: 1000,
         });
 

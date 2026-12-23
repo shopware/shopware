@@ -14,12 +14,7 @@ import './sw-confirm-field.scss';
 export default {
     template,
 
-    emits: [
-        'remove-error',
-        'blur',
-        'submit-cancel',
-        'input',
-    ],
+    emits: ['remove-error', 'blur', 'submit-cancel', 'input'],
 
     props: {
         value: {

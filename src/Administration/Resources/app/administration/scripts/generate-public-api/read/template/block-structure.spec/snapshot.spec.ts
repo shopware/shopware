@@ -64,10 +64,7 @@ describe('scripts/generate-public-api/read/template/block-structure in the snaps
                     <div v-else-if="hasError"></div>
                     {% block sw_example_card_empty %}{% endblock %}
                 `),
-            ).toEqual([
-                'sw_example_card_empty  [after v-if]',
-                'sw_example_card_error  [after v-if]',
-            ]);
+            ).toEqual(['sw_example_card_empty  [after v-if]', 'sw_example_card_error  [after v-if]']);
         });
 
         it('keeps the conditions of the chain so far, for the break check', () => {
@@ -80,10 +77,7 @@ describe('scripts/generate-public-api/read/template/block-structure in the snaps
                 {% block sw_example_card_empty %}{% endblock %}
             `;
 
-            expect(contextOf('sw_example_card_empty', template).afterIf).toEqual([
-                'isLoading && !hasError',
-                'hasError',
-            ]);
+            expect(contextOf('sw_example_card_empty', template).afterIf).toEqual(['isLoading && !hasError', 'hasError']);
         });
 
         it.each([
@@ -160,57 +154,29 @@ describe('scripts/generate-public-api/read/template/block-structure in the snaps
                     <template v-if="${MAJOR}"><div v-if="isLoading"></div>{% block sw_example_card_body %}{% endblock %}</template>
                     <template v-else>{% block sw_example_card_body %}{% endblock %}</template>
                 `),
-            ).toEqual([
-                'sw_example_card_body  [until v6.8.0]',
-                'sw_example_card_body  [after v-if] [from v6.8.0]',
-            ]);
+            ).toEqual(['sw_example_card_body  [until v6.8.0]', 'sw_example_card_body  [after v-if] [from v6.8.0]']);
         });
     });
 
     describe('the template variables of a block', () => {
         it.each([
-            [
-                'a v-for alias',
-                '<li v-for="item in items">',
-                '</li>',
-                ['item'],
-            ],
-            [
-                'the index of a v-for',
-                '<li v-for="(item, index) in items">',
-                '</li>',
-                ['index', 'item'],
-            ],
+            ['a v-for alias', '<li v-for="item in items">', '</li>', ['item']],
+            ['the index of a v-for', '<li v-for="(item, index) in items">', '</li>', ['index', 'item']],
             [
                 'the key and index of a v-for over an object',
                 '<li v-for="(value, key, index) in entity">',
                 '</li>',
                 ['index', 'key', 'value'],
             ],
-            [
-                'a destructured v-for alias',
-                '<li v-for="{ id, name: label } in items">',
-                '</li>',
-                ['id', 'label'],
-            ],
-            [
-                'a slot prop',
-                '<sw-grid><template #column="slotProps">',
-                '</template></sw-grid>',
-                ['slotProps'],
-            ],
+            ['a destructured v-for alias', '<li v-for="{ id, name: label } in items">', '</li>', ['id', 'label']],
+            ['a slot prop', '<sw-grid><template #column="slotProps">', '</template></sw-grid>', ['slotProps']],
             [
                 'destructured slot props',
                 '<sw-grid><template #column="{ item, column: { label } }">',
                 '</template></sw-grid>',
                 ['item', 'label'],
             ],
-            [
-                'the props of v-slot on a component',
-                '<sw-grid v-slot="{ item }">',
-                '</sw-grid>',
-                ['item'],
-            ],
+            ['the props of v-slot on a component', '<sw-grid v-slot="{ item }">', '</sw-grid>', ['item']],
             [
                 'the props of a slot-scope attribute',
                 '<sw-grid><template slot="column" slot-scope="{ item }">',
@@ -330,10 +296,7 @@ describe('scripts/generate-public-api/read/template/block-structure in the snaps
                     {% endblock %}
                     {% block sw_example_card_footer %}<footer>{% endblock %}</footer>
                 `),
-            ).toEqual([
-                '<div>  (root) -> sw_example_card_body',
-                '<footer>  sw_example_card_footer -> (root)',
-            ]);
+            ).toEqual(['<div>  (root) -> sw_example_card_body', '<footer>  sw_example_card_footer -> (root)']);
         });
 
         it('lists one crossing for an element that spans several blocks', () => {
@@ -457,10 +420,7 @@ describe('scripts/generate-public-api/read/template/block-structure in the snaps
                     '{% block sw_example_card %}<div v-if="isLoading"></div>{% endblock %}',
                     '{% block sw_example_card %}{% parent %}{% block sw_example_tile_empty %}{% endblock %}{% endblock %}',
                 ),
-            ).toEqual([
-                'sw_example_card  [keepsParent]',
-                'sw_example_tile_empty  [after v-if]',
-            ]);
+            ).toEqual(['sw_example_card  [keepsParent]', 'sw_example_tile_empty  [after v-if]']);
         });
 
         it('inherits a crossing and drops it with the block the child replaces', () => {

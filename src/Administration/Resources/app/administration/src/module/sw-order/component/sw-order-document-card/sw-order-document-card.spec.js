@@ -427,10 +427,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
     describe('deleting the last document', () => {
         /** @regression */
         it('should offer creating a document once the last document of the order was deleted', async () => {
-            global.activeAclRoles = [
-                'order.editor',
-                'document.viewer',
-            ];
+            global.activeAclRoles = ['order.editor', 'document.viewer'];
 
             wrapper = await createWrapper({
                 ...defaultProps,
@@ -454,10 +451,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
 
         /** @regression */
         it('should show the empty state right after the listing deleted the last document', async () => {
-            global.activeAclRoles = [
-                'order.editor',
-                'document.viewer',
-            ];
+            global.activeAclRoles = ['order.editor', 'document.viewer'];
 
             wrapper = await createWrapper({
                 ...defaultProps,
@@ -784,30 +778,10 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
     );
 
     it.activeFeatureFlags(['DOCUMENT_GENERATION_REWORK']).each([
-        [
-            'changed automatic number',
-            '',
-            '1001',
-            true,
-        ],
-        [
-            'unchanged automatic number',
-            '',
-            '1000',
-            false,
-        ],
-        [
-            'manual number',
-            'manual',
-            'manual',
-            false,
-        ],
-        [
-            'failed creation',
-            '',
-            null,
-            false,
-        ],
+        ['changed automatic number', '', '1001', true],
+        ['unchanged automatic number', '', '1000', false],
+        ['manual number', 'manual', 'manual', false],
+        ['failed creation', '', null, false],
     ])('notifies appropriately for %s', async (scenario, documentNumber, assignedNumber, shouldNotify) => {
         global.activeAclRoles = ['order.editor', 'document.viewer'];
         wrapper = await createWrapper(defaultProps, 'sw.order.detail.details', {
@@ -1707,9 +1681,7 @@ describe('src/module/sw-order/component/sw-order-document-card', () => {
             documents: getCollection('document', [
                 {
                     ...documentFixture,
-                    documentFiles: [
-                        { documentFormat: 'zugferd_embedded_pdf', mediaId: 'zugferdMedia' },
-                    ],
+                    documentFiles: [{ documentFormat: 'zugferd_embedded_pdf', mediaId: 'zugferdMedia' }],
                     documentMediaFileId: 'legacyPdfMedia',
                     documentMediaFile: { id: 'legacyPdfMedia', fileExtension: 'pdf' },
                     documentA11yMediaFileId: null,

@@ -46,10 +46,7 @@ describe('sw-product-stream-value product type', () => {
     it.activeFeatureFlags(['v6.8.0.0'])('should offer the product types for the type field', async () => {
         const wrapper = await createWrapper('type', 'string');
 
-        expect(optionsOf(wrapper, 'product-stream-type-options').map(({ value }) => value)).toEqual([
-            'physical',
-            'digital',
-        ]);
+        expect(optionsOf(wrapper, 'product-stream-type-options').map(({ value }) => value)).toEqual(['physical', 'digital']);
     });
 
     /**

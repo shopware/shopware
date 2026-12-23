@@ -471,13 +471,7 @@ describe('module/sw-cms/service/cmsDataResolver.service.js', () => {
         expect(Object.keys(cmsElements.enrichAssertHelper[0].slotEntities)).toContain('entity-products');
     });
 
-    const canBeMergedDataProvider = [
-        'no additions',
-        'associations',
-        'filters',
-        'sortings',
-        'term',
-    ];
+    const canBeMergedDataProvider = ['no additions', 'associations', 'filters', 'sortings', 'term'];
     it.each(canBeMergedDataProvider)('should not be merged if %s are set, but are still available', async (propertyName) => {
         const pageMock = createPageMock(propertyName);
 

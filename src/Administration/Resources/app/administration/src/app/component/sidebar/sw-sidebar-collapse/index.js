@@ -18,13 +18,7 @@ export default {
             type: String,
             required: false,
             default: 'right',
-            validator: (value) =>
-                [
-                    'up',
-                    'left',
-                    'right',
-                    'down',
-                ].includes(value),
+            validator: (value) => ['up', 'left', 'right', 'down'].includes(value),
         },
     },
 

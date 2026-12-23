@@ -17,12 +17,7 @@ export default {
 
     inheritAttrs: false,
 
-    inject: [
-        'conditionDataProviderService',
-        'availableTypes',
-        'childAssociationField',
-        'availableGroups',
-    ],
+    inject: ['conditionDataProviderService', 'availableTypes', 'childAssociationField', 'availableGroups'],
 
     provide() {
         return {

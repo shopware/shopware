@@ -238,10 +238,7 @@ describe('createGitHub', () => {
             administration: ADMINISTRATION,
             token: 'secret',
             fetch: (url, init) => {
-                headers.push([
-                    new URL(url).host,
-                    init?.headers.Authorization,
-                ]);
+                headers.push([new URL(url).host, init?.headers.Authorization]);
 
                 return served.fetch(url, init);
             },

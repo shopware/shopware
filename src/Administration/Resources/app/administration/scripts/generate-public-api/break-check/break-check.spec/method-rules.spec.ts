@@ -99,9 +99,7 @@ describe('scripts/generate-public-api/break-check/break-check method rules', () 
     it('follows a destructured parameter by its pattern when it moves', () => {
         expect(
             memberSummary(check(methods('load(id, { a } = {}) {}'), methods('load(id, limit = 25, { a } = {}) {}'))),
-        ).toEqual([
-            'Break  method_signature_changed  method:load/param:limit',
-        ]);
+        ).toEqual(['Break  method_signature_changed  method:load/param:limit']);
 
         const before = methods(
             '/** @bc-change ParameterRemoval version:v6.7.0 parameter:force */\nload(id, force, { a } = {}) {}',

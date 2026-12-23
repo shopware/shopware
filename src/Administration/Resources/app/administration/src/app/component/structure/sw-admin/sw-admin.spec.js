@@ -219,9 +219,6 @@ describe('src/app/component/structure/sw-admin/index.ts', () => {
         globalThis.__VUE_HMR_RUNTIME__.reload(initial.__hmrId, overrideComponent('edited'));
         await flushPromises();
 
-        expect(registrations).toEqual([
-            'initial',
-            'edited',
-        ]);
+        expect(registrations).toEqual(['initial', 'edited']);
     });
 });

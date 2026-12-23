@@ -460,11 +460,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         await save([{ type: 'buy-box' }]);
         expect(missing()).toBe('productDescriptionReviews,crossSelling');
 
-        await save([
-            { type: 'buy-box' },
-            { type: 'product-description-reviews' },
-            { type: 'cross-selling' },
-        ]);
+        await save([{ type: 'buy-box' }, { type: 'product-description-reviews' }, { type: 'cross-selling' }]);
         expect(missing()).toBe('');
     });
 
@@ -671,12 +667,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         const wrapper = await createWrapper();
         const criteria = wrapper.vm.loadPageCriteria;
 
-        [
-            'categories',
-            'landingPages',
-            'products',
-            'products.manufacturer',
-        ].forEach((association) => {
+        ['categories', 'landingPages', 'products', 'products.manufacturer'].forEach((association) => {
             expect(criteria.getAssociation(association).getLimit()).toBe(25);
         });
     });

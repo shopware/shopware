@@ -10,12 +10,7 @@ const MEDIA_GRID_LISTENER_DESCRIPTOR: ComposableDescriptor = {
     mixinNames: ['media-grid-listener'],
     import: { source: 'src/app/composables/use-media-grid-listener', name: 'useMediaGridListener' },
     members: {
-        ...refMembers([
-            'selectedItems',
-            'listSelectionStartItem',
-            'mediaItemSelectionHandler',
-            'isListSelect',
-        ]),
+        ...refMembers(['selectedItems', 'listSelectionStartItem', 'mediaItemSelectionHandler', 'isListSelect']),
         ...methodMembers([
             'isItemSelected',
             'showItemSelected',

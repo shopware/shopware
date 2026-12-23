@@ -27,13 +27,7 @@ export default {
             required: false,
             default: 'green',
             validator(colorProp) {
-                return [
-                    'gray',
-                    'blue',
-                    'red',
-                    'orange',
-                    'green',
-                ].includes(colorProp);
+                return ['gray', 'blue', 'red', 'orange', 'green'].includes(colorProp);
             },
         },
     },

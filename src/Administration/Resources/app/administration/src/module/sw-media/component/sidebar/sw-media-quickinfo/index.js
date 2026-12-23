@@ -14,13 +14,7 @@ const { dom, format } = Utils;
 export default {
     template,
 
-    inject: [
-        'mediaService',
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-        'systemConfigApiService',
-    ],
+    inject: ['mediaService', 'repositoryFactory', 'acl', 'customFieldDataProviderService', 'systemConfigApiService'],
 
     emits: ['media-item-rename-success', 'media-item-replaced', 'update:item'],
 

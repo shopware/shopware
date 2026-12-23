@@ -173,10 +173,7 @@ async function commitsToCompare(request: CompareRequest, github: GitHub): Promis
         return commitsOf(request) ?? github.comparisonOfPullRequest(request.pullRequest);
     }
 
-    const [base, head] = await Promise.all([
-        github.commitOf(request.base),
-        github.commitOf(request.head),
-    ]);
+    const [base, head] = await Promise.all([github.commitOf(request.base), github.commitOf(request.head)]);
 
     return { base, head };
 }

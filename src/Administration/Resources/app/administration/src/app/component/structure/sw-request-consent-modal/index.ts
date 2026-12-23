@@ -38,15 +38,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             return DOMPurify.sanitize(this.state.consentRequest.requestMessage, {
-                ALLOWED_TAGS: [
-                    'a',
-                    'b',
-                    'strong',
-                    'i',
-                    'em',
-                    'li',
-                    'ul',
-                ],
+                ALLOWED_TAGS: ['a', 'b', 'strong', 'i', 'em', 'li', 'ul'],
             });
         },
     },

@@ -65,12 +65,7 @@ describe('src/module/sw-category/component/sw-category-tree saving positions aft
         await getTreeItem(wrapper, 'root').get('.sw-tree-item__sub-action').trigger('click');
         await flushPromises();
 
-        expect(getChildIds(wrapper, 'root')).toEqual([
-            'shoes',
-            'clothing',
-            'shirts',
-            'boots',
-        ]);
+        expect(getChildIds(wrapper, 'root')).toEqual(['shoes', 'clothing', 'shirts', 'boots']);
     });
 
     /** @characterization */
@@ -85,11 +80,6 @@ describe('src/module/sw-category/component/sw-category-tree saving positions aft
 
         await report('upsert', 'sneakers');
 
-        expect(getChildIds(wrapper, 'root')).toEqual([
-            'clothing',
-            'shirts',
-            'sale',
-            'shoes',
-        ]);
+        expect(getChildIds(wrapper, 'root')).toEqual(['clothing', 'shirts', 'sale', 'shoes']);
     });
 });

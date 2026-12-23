@@ -264,18 +264,8 @@ describe('module/sw-customer/page/sw-customer-card', () => {
     });
 
     it.each([
-        [
-            'a missing required VAT ID',
-            [],
-            germany,
-            'sw-customer.card.warningVatIdRequired',
-        ],
-        [
-            'a malformed VAT ID',
-            ['DE12345'],
-            germany,
-            'sw-customer.card.warningVatIdFormatNotCorrect',
-        ],
+        ['a missing required VAT ID', [], germany, 'sw-customer.card.warningVatIdRequired'],
+        ['a malformed VAT ID', ['DE12345'], germany, 'sw-customer.card.warningVatIdFormatNotCorrect'],
         [
             'a malformed VAT ID without format check',
             ['DE12345'],
@@ -291,18 +281,9 @@ describe('module/sw-customer/page/sw-customer-card', () => {
     });
 
     it.each([
-        [
-            'a VAT ID of the billing country',
-            businessCustomer(['DE123456789']),
-        ],
-        [
-            'a VAT ID of another member state',
-            businessCustomer(['ATU12345678']),
-        ],
-        [
-            'a private customer',
-            { ...businessCustomer([]), accountType: 'private' },
-        ],
+        ['a VAT ID of the billing country', businessCustomer(['DE123456789'])],
+        ['a VAT ID of another member state', businessCustomer(['ATU12345678'])],
+        ['a private customer', { ...businessCustomer([]), accountType: 'private' }],
     ])('should not warn about %s', async (_, customerData) => {
         const wrapper = await createWrapper();
         await wrapper.setProps({ customer: customerData });

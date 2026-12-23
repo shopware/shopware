@@ -71,13 +71,7 @@ describe('src/app/component/rule/sw-condition-field-errors', () => {
         });
 
         const summary = wrapper.find('.sw-condition-field-errors__summary').text();
-        [
-            'fromTime',
-            'toTime',
-            'timezone',
-            'zipCodes',
-            'operator',
-        ].forEach((field) => {
+        ['fromTime', 'toTime', 'timezone', 'zipCodes', 'operator'].forEach((field) => {
             expect(summary).toContain(`global.sw-condition-generic.null.${field}.label`);
         });
 

@@ -11,12 +11,7 @@ const { mapPropertyErrors } = Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'acl', 'customFieldDataProviderService', 'feature'],
 
     mixins: [
         Mixin.getByName('notification'),

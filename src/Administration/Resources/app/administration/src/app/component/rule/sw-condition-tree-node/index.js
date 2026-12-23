@@ -8,12 +8,7 @@ import './sw-condition-tree-node.scss';
 export default {
     template,
 
-    inject: [
-        'conditionDataProviderService',
-        'createCondition',
-        'insertNodeIntoTree',
-        'removeNodeFromTree',
-    ],
+    inject: ['conditionDataProviderService', 'createCondition', 'insertNodeIntoTree', 'removeNodeFromTree'],
 
     props: {
         level: {

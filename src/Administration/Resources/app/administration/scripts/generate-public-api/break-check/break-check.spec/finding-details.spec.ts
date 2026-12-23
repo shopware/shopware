@@ -67,11 +67,7 @@ describe('scripts/generate-public-api/break-check/break-check finding details', 
             marker: '{# @bc-change ScopeVariableRemoval version:v6.8.0 variable:index #}',
             example: {
                 language: 'twig',
-                lines: [
-                    '{% block sw_example_card_item %}',
-                    '    <my-plugin-content :value="index" />',
-                    '{% endblock %}',
-                ],
+                lines: ['{% block sw_example_card_item %}', '    <my-plugin-content :value="index" />', '{% endblock %}'],
                 broken: 1,
             },
         });

@@ -37,11 +37,7 @@ describe('module/sw-cms/component/sw-cms-sidebar/block-order', () => {
             mango: { name: 'mango', label: 'Mango', category: 'text' },
         });
 
-        expect(names).toStrictEqual([
-            'apple',
-            'mango',
-            'zebra',
-        ]);
+        expect(names).toStrictEqual(['apple', 'mango', 'zebra']);
     });
 
     it('sorts blocks with the same label by their technical name', async () => {
@@ -50,10 +46,7 @@ describe('module/sw-cms/component/sw-cms-sidebar/block-order', () => {
             text_a: { name: 'text_a', label: 'Text', category: 'text' },
         });
 
-        expect(names).toStrictEqual([
-            'text_a',
-            'text_b',
-        ]);
+        expect(names).toStrictEqual(['text_a', 'text_b']);
     });
 
     it('sorts the block labels by the Administration locale', async () => {
@@ -64,9 +57,6 @@ describe('module/sw-cms/component/sw-cms-sidebar/block-order', () => {
             zebra: { name: 'zebra', label: 'Zebra', category: 'text' },
         });
 
-        expect(names).toStrictEqual([
-            'zebra',
-            'umlaut',
-        ]);
+        expect(names).toStrictEqual(['zebra', 'umlaut']);
     });
 });

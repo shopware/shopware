@@ -12,12 +12,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'feature',
-        'mediaService',
-    ],
+    inject: ['repositoryFactory', 'acl', 'feature', 'mediaService'],
 
     emits: ['generator-open', 'delivery-open', 'variants-finish-update'],
 

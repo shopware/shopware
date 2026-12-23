@@ -538,12 +538,7 @@ describe('src/app/service/privileges.service.js', () => {
 
         const allPrivilegesWithDependencies = privilegesService.getPrivilegesForAdminPrivilegeKeys(['rule.editor']);
         expect(allPrivilegesWithDependencies).toStrictEqual(
-            [
-                'rule.editor',
-                'rule.viewer',
-                'rule:read',
-                'rule:update',
-            ].sort(),
+            ['rule.editor', 'rule.viewer', 'rule:read', 'rule:update'].sort(),
         );
     });
 
@@ -627,12 +622,7 @@ describe('src/app/service/privileges.service.js', () => {
         const allPrivilegesWithDependencies = privilegesService.getPrivilegesForAdminPrivilegeKeys(['product.viewer']);
 
         expect(allPrivilegesWithDependencies).toStrictEqual(
-            [
-                'product.viewer',
-                'product:read',
-                'currency:read',
-                'country:read',
-            ].sort(),
+            ['product.viewer', 'product:read', 'currency:read', 'country:read'].sort(),
         );
     });
 
@@ -766,26 +756,14 @@ describe('src/app/service/privileges.service.js', () => {
 
         let allPrivilegesWithDependencies = privilegesService.getPrivilegesForAdminPrivilegeKeys(['product.editor']);
         expect(allPrivilegesWithDependencies).toStrictEqual(
-            [
-                'product.editor',
-                'product.viewer',
-                'product:read',
-                'product:update',
-            ].sort(),
+            ['product.editor', 'product.viewer', 'product:read', 'product:update'].sort(),
         );
 
         privilegesService.addPrivilegeMappingEntry(privilegeMappingPlugin);
 
         allPrivilegesWithDependencies = privilegesService.getPrivilegesForAdminPrivilegeKeys(['product.editor']);
         expect(allPrivilegesWithDependencies).toStrictEqual(
-            [
-                'plugin:update',
-                'plugin:read',
-                'product.editor',
-                'product.viewer',
-                'product:read',
-                'product:update',
-            ].sort(),
+            ['plugin:update', 'plugin:read', 'product.editor', 'product.viewer', 'product:read', 'product:update'].sort(),
         );
     });
 });

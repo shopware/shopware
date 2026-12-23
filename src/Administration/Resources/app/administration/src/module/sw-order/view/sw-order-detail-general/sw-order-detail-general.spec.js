@@ -209,10 +209,7 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
             ...orderMock,
             primaryOrderDeliveryId: 'shipment',
             primaryOrderDelivery: shipment,
-            deliveries: [
-                { id: 'discount-delivery', shippingCosts: { calculatedTaxes: [], totalPrice: -5 } },
-                shipment,
-            ],
+            deliveries: [{ id: 'discount-delivery', shippingCosts: { calculatedTaxes: [], totalPrice: -5 } }, shipment],
         };
         wrapper = await createWrapper();
 
@@ -286,10 +283,7 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
                 ...orderMock,
                 primaryOrderDeliveryId: 'ups-shipment',
                 primaryOrderDelivery: upsShipment,
-                deliveries: [
-                    upsShipment,
-                    dhlShipment,
-                ],
+                deliveries: [upsShipment, dhlShipment],
             };
             wrapper = await createWrapper();
 

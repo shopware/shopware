@@ -46,14 +46,7 @@ export function markerLabels(markers: Marker[]): string[] {
     return markers.map((marker) =>
         marker.tag === 'deprecated'
             ? `deprecated tag:${marker.version}`
-            : [
-                  'bc-change',
-                  marker.kind,
-                  marker.version,
-                  marker.parameters.parameter,
-              ]
-                  .filter(Boolean)
-                  .join(' '),
+            : ['bc-change', marker.kind, marker.version, marker.parameters.parameter].filter(Boolean).join(' '),
     );
 }
 
@@ -88,10 +81,7 @@ export function notesSection(notes: string[]): Section {
  */
 export function printOutline(header: Line[], sections: Section[], isPrivate: boolean): string[] {
     const print = ({ text, markers, privateUnitMarkers = ['private'] }: Line): string => {
-        const shown = [
-            ...markers,
-            ...(isPrivate ? privateUnitMarkers : []),
-        ];
+        const shown = [...markers, ...(isPrivate ? privateUnitMarkers : [])];
 
         return shown.length > 0 ? `${text}  ${shown.map((marker) => `[${marker}]`).join(' ')}` : text;
     };
@@ -100,11 +90,7 @@ export function printOutline(header: Line[], sections: Section[], isPrivate: boo
         ...header.map(print),
         ...sections
             .filter(({ lines }) => lines.length > 0)
-            .flatMap(({ heading, lines }) => [
-                '',
-                heading,
-                ...lines.map(print),
-            ]),
+            .flatMap(({ heading, lines }) => ['', heading, ...lines.map(print)]),
     ];
 }
 

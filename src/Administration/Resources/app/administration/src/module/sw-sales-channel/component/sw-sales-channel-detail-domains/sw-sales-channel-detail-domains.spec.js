@@ -31,21 +31,11 @@ async function createWrapper(customProps = {}, domains = []) {
                     }),
                     'sw-entity-single-select': {
                         template: '<div><slot></slot></div>',
-                        props: [
-                            'value',
-                            'entity',
-                            'criteria',
-                            'labelProperty',
-                        ],
+                        props: ['value', 'entity', 'criteria', 'labelProperty'],
                     },
                     'sw-grouped-single-select': {
                         template: '<div><slot></slot></div>',
-                        props: [
-                            'value',
-                            'options',
-                            'groups',
-                            'searchFunction',
-                        ],
+                        props: ['value', 'options', 'groups', 'searchFunction'],
                     },
                     'sw-single-select': await wrapTestComponent('sw-single-select', { sync: true }),
                     'sw-container': {
@@ -746,11 +736,7 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-detail-domains'
 
         const snippetSetSelect = wrapper.getComponent('.sw-sales-channel-detail-domains__domain-snippet-set-select');
 
-        expect(snippetSetSelect.props('groups').map((group) => group.id)).toEqual([
-            'en',
-            'de',
-            'misc',
-        ]);
+        expect(snippetSetSelect.props('groups').map((group) => group.id)).toEqual(['en', 'de', 'misc']);
         expect(snippetSetSelect.props('options').map((option) => option.value)).toEqual([
             'set-en-gb',
             'set-en-us',
@@ -950,9 +936,6 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-detail-domains'
 
         expect(search('de-ch')).toEqual(['set-de-ch']);
         expect(search('Deutsch')).toEqual(['set-de-du']);
-        expect(search('de-DE')).toEqual([
-            'set-de-de',
-            'set-de-du',
-        ]);
+        expect(search('de-DE')).toEqual(['set-de-de', 'set-de-du']);
     });
 });

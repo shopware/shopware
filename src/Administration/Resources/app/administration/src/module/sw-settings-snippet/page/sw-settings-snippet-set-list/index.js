@@ -13,12 +13,7 @@ const {
 export default {
     template,
 
-    inject: [
-        'snippetSetService',
-        'repositoryFactory',
-        'acl',
-        'feature',
-    ],
+    inject: ['snippetSetService', 'repositoryFactory', 'acl', 'feature'],
 
     mixins: [Mixin.getByName('sw-settings-list')],
 

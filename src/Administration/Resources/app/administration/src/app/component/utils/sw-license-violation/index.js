@@ -11,12 +11,7 @@ import './sw-license-violation.scss';
 export default {
     template,
 
-    inject: [
-        'cacheApiService',
-        'extensionStoreActionService',
-        'licenseViolationService',
-        'loginService',
-    ],
+    inject: ['cacheApiService', 'extensionStoreActionService', 'licenseViolationService', 'loginService'],
 
     mixins: [Shopware.Mixin.getByName('notification')],
 

@@ -139,12 +139,7 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-order.handler', () => {
         );
         finishFirst('transaction-2');
 
-        await expect(result).resolves.toEqual([
-            'transaction-2',
-            '2',
-            'transaction-1',
-            '1',
-        ]);
+        await expect(result).resolves.toEqual(['transaction-2', '2', 'transaction-1', '1']);
     });
 
     it('omits failed response slots while preserving successful undefined and falsy responses', async () => {
@@ -170,13 +165,7 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-order.handler', () => {
 
         const result = await handler.transitionOrderStatuses(orders, [{ field: 'orders', value: 'cancel' }], true, failures);
 
-        expect(result).toStrictEqual([
-            undefined,
-            false,
-            null,
-            0,
-            '',
-        ]);
+        expect(result).toStrictEqual([undefined, false, null, 0, '']);
         expect(failures).toEqual([
             expect.objectContaining({ orderId: '0', reason: 'transition' }),
             expect.objectContaining({ orderId: '3', reason: 'transition' }),
@@ -318,44 +307,42 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-order.handler', () => {
         expect(transition).toHaveBeenCalledTimes(1);
     });
 
-    it.each([
-        '1020',
-        '1205',
-        '1213',
-        'SYSTEM__STATE_MACHINE_TRANSITION_LOCKED',
-    ])('reports post-commit listener error %s without replaying the transition', async (code) => {
-        const handler = createHandler();
-        const transition = handler.orderStateMachineService.transitionOrderState;
-        const error = createApiError(code);
-        let state = 'open';
+    it.each(['1020', '1205', '1213', 'SYSTEM__STATE_MACHINE_TRANSITION_LOCKED'])(
+        'reports post-commit listener error %s without replaying the transition',
+        async (code) => {
+            const handler = createHandler();
+            const transition = handler.orderStateMachineService.transitionOrderState;
+            const error = createApiError(code);
+            let state = 'open';
 
-        transition.mockImplementation(() => {
-            if (state === 'cancelled') {
-                // Repeating the transition succeeds without rerunning the failed listener.
-                return Promise.resolve({});
-            }
+            transition.mockImplementation(() => {
+                if (state === 'cancelled') {
+                    // Repeating the transition succeeds without rerunning the failed listener.
+                    return Promise.resolve({});
+                }
 
-            // A listener can fail after this commit, including when it starts another locked transition.
-            state = 'cancelled';
+                // A listener can fail after this commit, including when it starts another locked transition.
+                state = 'cancelled';
 
-            return Promise.reject(error);
-        });
+                return Promise.reject(error);
+            });
 
-        await expect(handler.bulkEditStatus(['1'], [{ field: 'orders', value: 'cancel' }])).rejects.toMatchObject({
-            failures: [
-                expect.objectContaining({
-                    orderId: '1',
-                    orderNumber: 'order-1',
-                    field: 'orders',
-                    code,
-                    error,
-                }),
-            ],
-        });
+            await expect(handler.bulkEditStatus(['1'], [{ field: 'orders', value: 'cancel' }])).rejects.toMatchObject({
+                failures: [
+                    expect.objectContaining({
+                        orderId: '1',
+                        orderNumber: 'order-1',
+                        field: 'orders',
+                        code,
+                        error,
+                    }),
+                ],
+            });
 
-        expect(state).toBe('cancelled');
-        expect(transition).toHaveBeenCalledTimes(1);
-    });
+            expect(state).toBe('cancelled');
+            expect(transition).toHaveBeenCalledTimes(1);
+        },
+    );
 
     it.each(['400', '500', 'SYSTEM__ILLEGAL_STATE_TRANSITION'])(
         'does not retry status transition error %s',

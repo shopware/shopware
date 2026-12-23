@@ -11,13 +11,7 @@ import type { ProductDocumentUploadSettings } from 'src/module/sw-product/servic
 
 /** @private */
 export const uploadSettings: ProductDocumentUploadSettings = {
-    allowedExtensions: [
-        'pdf',
-        'docx',
-        'jpg',
-        'jpeg',
-        'png',
-    ],
+    allowedExtensions: ['pdf', 'docx', 'jpg', 'jpeg', 'png'],
     allowedMimeTypesByExtension: {
         pdf: ['application/pdf'],
         docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],

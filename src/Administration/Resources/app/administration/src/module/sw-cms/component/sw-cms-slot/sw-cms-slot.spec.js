@@ -296,11 +296,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         await wrapper.find('.sw-cms-slot__element-action').trigger('click');
 
         const labels = wrapper.findAll('.element-selection__label').map((label) => label.text());
-        expect(labels).toEqual([
-            'Apple',
-            'Mango',
-            'Zebra',
-        ]);
+        expect(labels).toEqual(['Apple', 'Mango', 'Zebra']);
     });
 
     it('should list selectable elements with the same label sorted by their technical name', async () => {
@@ -336,10 +332,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
 
         await wrapper.find('.sw-cms-slot__element-action').trigger('click');
 
-        expect(wrapper.findAll('.preview-same').map((preview) => preview.text())).toEqual([
-            'a',
-            'b',
-        ]);
+        expect(wrapper.findAll('.preview-same').map((preview) => preview.text())).toEqual(['a', 'b']);
     });
 
     it('should have modalVariant "large" if the element type is not "html"', async () => {
@@ -567,30 +560,10 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
      * @see https://github.com/shopware/shopware/pull/20858
      */
     it.each([
-        [
-            'settings',
-            'keydown.enter',
-            '.sw-cms-slot__settings-action',
-            'showElementSettings',
-        ],
-        [
-            'settings',
-            'keydown.space',
-            '.sw-cms-slot__settings-action',
-            'showElementSettings',
-        ],
-        [
-            'swap',
-            'keydown.enter',
-            '.sw-cms-slot__element-action',
-            'showElementSelection',
-        ],
-        [
-            'swap',
-            'keydown.space',
-            '.sw-cms-slot__element-action',
-            'showElementSelection',
-        ],
+        ['settings', 'keydown.enter', '.sw-cms-slot__settings-action', 'showElementSettings'],
+        ['settings', 'keydown.space', '.sw-cms-slot__settings-action', 'showElementSettings'],
+        ['swap', 'keydown.enter', '.sw-cms-slot__element-action', 'showElementSelection'],
+        ['swap', 'keydown.space', '.sw-cms-slot__element-action', 'showElementSelection'],
     ])('should open the %s modal when pressing the corresponding key on the action', async (_, key, selector, modal) => {
         const wrapper = await createWrapper({
             element: {

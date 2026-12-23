@@ -16,10 +16,6 @@ import type { ExpectedFailures } from './fixture-runner';
  * and a `{@link}` to a member that does not exist. The break check does not validate markers yet.
  */
 export const EXPECTED_FAILURES: ExpectedFailures = {
-    views: [
-        'block-contract',
-        'member-contract',
-        'complete',
-    ],
+    views: ['block-contract', 'member-contract', 'complete'],
     comparisons: ['marker-checks/member-findings'],
 };

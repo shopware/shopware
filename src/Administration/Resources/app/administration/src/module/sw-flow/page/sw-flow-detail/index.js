@@ -13,12 +13,7 @@ const { mapState, mapPropertyErrors } = Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'acl',
-        'repositoryFactory',
-        'feature',
-        'flowBuilderService',
-    ],
+    inject: ['acl', 'repositoryFactory', 'feature', 'flowBuilderService'],
 
     mixins: [Mixin.getByName('placeholder'), Mixin.getByName('notification')],
 

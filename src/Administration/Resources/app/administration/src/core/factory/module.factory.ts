@@ -408,30 +408,22 @@ function iterateChildRoutes(routeDefinition: SwRouteConfig): SwRouteConfig {
         return routeDefinition;
     }
 
-    routeDefinition.children = Object.entries(routeDefinitionChildren).map(
-        ([
-            key,
-            child,
-        ]: [
-            string,
-            SwRouteConfig,
-        ]) => {
-            if (child.path && child.path.length === 0) {
-                child.path = '';
-            } else {
-                child.path = `${routeDefinition.path}/${child.path}`;
-            }
+    routeDefinition.children = Object.entries(routeDefinitionChildren).map(([key, child]: [string, SwRouteConfig]) => {
+        if (child.path && child.path.length === 0) {
+            child.path = '';
+        } else {
+            child.path = `${routeDefinition.path}/${child.path}`;
+        }
 
-            child.name = `${routeDefinition.name ?? ''}.${key}`;
-            child.isChildren = true;
+        child.name = `${routeDefinition.name ?? ''}.${key}`;
+        child.isChildren = true;
 
-            if (hasOwnProperty(child, 'children') && Object.keys(child.children ?? {}).length) {
-                child = iterateChildRoutes(child);
-            }
+        if (hasOwnProperty(child, 'children') && Object.keys(child.children ?? {}).length) {
+            child = iterateChildRoutes(child);
+        }
 
-            return child;
-        },
-    );
+        return child;
+    });
 
     return routeDefinition;
 }

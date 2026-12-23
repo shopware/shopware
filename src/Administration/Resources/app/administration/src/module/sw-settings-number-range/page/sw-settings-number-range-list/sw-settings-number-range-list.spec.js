@@ -150,9 +150,7 @@ describe('module/sw-settings-number-range/page/sw-settings-number-range-list', (
     });
 
     it('should offer the create action in the empty state when no number range exists', async () => {
-        wrapper = await createWrapper([
-            'number_ranges.creator',
-        ]);
+        wrapper = await createWrapper(['number_ranges.creator']);
         await flushPromises();
 
         expect(wrapper.find('.mt-empty-state__headline').text()).toBe('sw-settings-number-range.list.messageEmpty');
@@ -164,9 +162,7 @@ describe('module/sw-settings-number-range/page/sw-settings-number-range-list', (
     });
 
     it('should not offer the create action when a search has no hits', async () => {
-        wrapper = await createWrapper([
-            'number_ranges.creator',
-        ]);
+        wrapper = await createWrapper(['number_ranges.creator']);
         await flushPromises();
         await wrapper.setData({ term: 'zzzqqqnothing' });
 

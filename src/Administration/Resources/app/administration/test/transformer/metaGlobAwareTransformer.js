@@ -20,11 +20,9 @@ esModuleLexer.initSync();
  * so every key carries the code that picks a delegate: this file, its dependency check and the lexer.
  */
 const ROUTING_FINGERPRINT = digest(
-    ...[
-        __filename,
-        require.resolve('./isDependencyFile'),
-        require.resolve('es-module-lexer'),
-    ].map((file) => fs.readFileSync(file, 'utf8')),
+    ...[__filename, require.resolve('./isDependencyFile'), require.resolve('es-module-lexer')].map((file) =>
+        fs.readFileSync(file, 'utf8'),
+    ),
 );
 
 /**

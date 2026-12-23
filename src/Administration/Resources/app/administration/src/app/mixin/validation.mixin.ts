@@ -22,12 +22,7 @@ export default Shopware.Mixin.register(
 
         props: {
             validation: {
-                type: [
-                    String,
-                    Array,
-                    Object,
-                    Boolean,
-                ],
+                type: [String, Array, Object, Boolean],
                 required: false,
                 default: null,
             },

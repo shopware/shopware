@@ -38,12 +38,7 @@ async function createWrapper(hasError = false, mediaService = {}, configSettings
                     getConfig() {
                         return Promise.resolve({
                             settings: {
-                                private_allowed_extensions: [
-                                    'png',
-                                    'svg',
-                                    'jpg',
-                                    'pdf',
-                                ],
+                                private_allowed_extensions: ['png', 'svg', 'jpg', 'pdf'],
                                 private_allowed_mime_types_by_extension: {
                                     pdf: ['application/pdf'],
                                     epub: ['application/epub+zip'],

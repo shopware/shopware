@@ -31,14 +31,7 @@ export default {
 
     inject: ['feature'],
 
-    emits: [
-        'update:value',
-        'item-add',
-        'item-remove',
-        'search-term-change',
-        'display-values-expand',
-        'paginate',
-    ],
+    emits: ['update:value', 'item-add', 'item-remove', 'search-term-change', 'display-values-expand', 'paginate'],
 
     mixins: [Mixin.getByName('remove-api-error')],
 

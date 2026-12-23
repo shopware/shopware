@@ -355,12 +355,7 @@ describe('module/sw-import-export/components/sw-import-export-edit-profile-modal
         // assert structure
         const orderedItems = wrapper.findAll('.sw-data-grid__row .sw-data-grid__cell--csvName input');
 
-        const expectedOrder = [
-            'custom_value',
-            'id',
-            'parent_id',
-            'product_number',
-        ];
+        const expectedOrder = ['custom_value', 'id', 'parent_id', 'product_number'];
         const actualOrder = orderedItems.map((input) => {
             return input.element.value;
         });

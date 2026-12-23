@@ -18,13 +18,7 @@ export default {
 
     inject: ['numberRangeService', 'repositoryFactory'],
 
-    emits: [
-        'loading-document',
-        'document-create',
-        'preview-show',
-        'page-leave-confirm',
-        'page-leave',
-    ],
+    emits: ['loading-document', 'document-create', 'preview-show', 'page-leave-confirm', 'page-leave'],
 
     mixins: [Mixin.getByName('notification')],
 

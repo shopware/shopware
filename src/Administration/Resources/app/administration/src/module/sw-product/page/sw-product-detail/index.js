@@ -913,12 +913,7 @@ export default {
         },
 
         loadAll() {
-            return Promise.all([
-                this.loadProduct(),
-                this.loadCurrencies(),
-                this.loadTaxes(),
-                this.loadAttributeSet(),
-            ]);
+            return Promise.all([this.loadProduct(), this.loadCurrencies(), this.loadTaxes(), this.loadAttributeSet()]);
         },
 
         createState() {

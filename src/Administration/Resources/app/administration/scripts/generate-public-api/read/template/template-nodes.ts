@@ -7,11 +7,7 @@ import { NodeTypes, parse } from '@vue/compiler-dom';
 import type { AttributeNode, DirectiveNode, ElementNode, TemplateChildNode } from '@vue/compiler-dom';
 
 // The directives of a `v-if` chain, by the name Vue gives them.
-const CHAIN_DIRECTIVES = [
-    'if',
-    'else-if',
-    'else',
-];
+const CHAIN_DIRECTIVES = ['if', 'else-if', 'else'];
 
 /** @private */
 export function parseTemplate(html: string): TemplateChildNode[] {

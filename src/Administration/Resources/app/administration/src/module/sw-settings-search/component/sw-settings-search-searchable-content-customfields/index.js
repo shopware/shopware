@@ -12,12 +12,7 @@ export default {
 
     inject: ['repositoryFactory', 'acl'],
 
-    emits: [
-        'config-add',
-        'data-load',
-        'config-save',
-        'config-delete',
-    ],
+    emits: ['config-add', 'data-load', 'config-save', 'config-delete'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('sw-inline-snippet')],
 

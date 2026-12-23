@@ -128,10 +128,9 @@ export default {
         },
 
         labelLocales() {
-            return [
-                this.currentLocale,
-                this.fallbackLocale,
-            ].filter((locale, index, all) => locale && all.indexOf(locale) === index);
+            return [this.currentLocale, this.fallbackLocale].filter(
+                (locale, index, all) => locale && all.indexOf(locale) === index,
+            );
         },
 
         customFieldCriteria() {
@@ -139,11 +138,7 @@ export default {
             const term = this.customFieldSearchTerm.trim();
 
             if (term) {
-                const fields = [
-                    'name',
-                    'type',
-                    ...this.labelLocales.map((locale) => `config.label.${locale}`),
-                ];
+                const fields = ['name', 'type', ...this.labelLocales.map((locale) => `config.label.${locale}`)];
                 const words = [...new Set(term.split(/\s+/).filter((word) => word.length > 1))];
 
                 criteria.addSorting(Criteria.sort('_score', 'DESC'));

@@ -64,12 +64,7 @@ export default {
             return criteria;
         },
 
-        ...mapPropertyErrors('taxRule', [
-            'taxRuleTypeId',
-            'countryId',
-            'taxRate',
-            'activeFrom',
-        ]),
+        ...mapPropertyErrors('taxRule', ['taxRuleTypeId', 'countryId', 'taxRate', 'activeFrom']),
     },
 
     created() {

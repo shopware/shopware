@@ -14,12 +14,7 @@ const { format } = Shopware.Utils;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'configService',
-        'mediaService',
-    ],
+    inject: ['repositoryFactory', 'acl', 'configService', 'mediaService'],
 
     emits: ['media-open'],
 

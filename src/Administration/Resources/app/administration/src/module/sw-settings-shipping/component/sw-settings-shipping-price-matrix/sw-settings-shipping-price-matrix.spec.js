@@ -29,12 +29,7 @@ const createWrapper = async (stubOverrides = {}, priceGroupOverrides = {}) => {
                     'sw-price-rule-modal': true,
                     'mt-number-field': true,
                     'sw-price-field': {
-                        props: [
-                            'value',
-                            'currency',
-                            'taxRate',
-                            'inherited',
-                        ],
+                        props: ['value', 'currency', 'taxRate', 'inherited'],
                         template: '<div class="sw-price-field" />',
                     },
                     'sw-inheritance-switch': true,

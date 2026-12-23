@@ -82,12 +82,7 @@ const ACTION_GROUP = Object.freeze({
  * @private
  * @sw-package after-sales
  */
-const GROUPS = [
-    GENERAL_GROUP,
-    TAG_GROUP,
-    CUSTOMER_GROUP,
-    ORDER_GROUP,
-];
+const GROUPS = [GENERAL_GROUP, TAG_GROUP, CUSTOMER_GROUP, ORDER_GROUP];
 
 /**
  * @private

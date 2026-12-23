@@ -14,12 +14,7 @@ async function createWrapper(documentV2ServiceOverrides = {}) {
             provide: {
                 documentV2Service: {
                     sortFileFormats: (formats) => {
-                        const priority = [
-                            'pdf',
-                            'html',
-                            'zugferd_embedded_pdf',
-                            'zugferd_xml',
-                        ];
+                        const priority = ['pdf', 'html', 'zugferd_embedded_pdf', 'zugferd_xml'];
 
                         return [...formats].sort((left, right) => priority.indexOf(left) - priority.indexOf(right));
                     },

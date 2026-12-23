@@ -180,15 +180,10 @@ export function exportNames(registry: ModuleRegistry, parsed: ParsedSpecifier): 
 
 /** @private Every root and subpath specifier published by the registry. */
 export function allSpecifiers(registry: ModuleRegistry): string[] {
-    return Object.entries(registry).flatMap(
-        ([
-            family,
-            entry,
-        ]) => [
-            ...(exportNames(registry, { family }) ? [family] : []),
-            ...Object.keys(entry.subpaths).map((key) => `${family}/${key}`),
-        ],
-    );
+    return Object.entries(registry).flatMap(([family, entry]) => [
+        ...(exportNames(registry, { family }) ? [family] : []),
+        ...Object.keys(entry.subpaths).map((key) => `${family}/${key}`),
+    ]);
 }
 
 /**

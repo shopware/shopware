@@ -8,12 +8,7 @@ import './sw-extension-my-extensions-listing.scss';
 export default {
     template,
 
-    inject: [
-        'shopwareExtensionService',
-        'extensionStoreActionService',
-        'cacheApiService',
-        'acl',
-    ],
+    inject: ['shopwareExtensionService', 'extensionStoreActionService', 'cacheApiService', 'acl'],
 
     mixins: ['sw-extension-error'],
 
@@ -191,13 +186,7 @@ export default {
         },
 
         applicableCounts() {
-            const actions = [
-                'install',
-                'activate',
-                'deactivate',
-                'update',
-                'uninstall',
-            ];
+            const actions = ['install', 'activate', 'deactivate', 'update', 'uninstall'];
 
             return actions.reduce((counts, action) => {
                 counts[action] = this.canManage

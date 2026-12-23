@@ -98,16 +98,7 @@ export default {
         },
 
         typesWithMapInheritanceSupport() {
-            return [
-                'text',
-                'textarea',
-                'url',
-                'password',
-                'int',
-                'float',
-                'checkbox',
-                'colorpicker',
-            ];
+            return ['text', 'textarea', 'url', 'password', 'int', 'float', 'checkbox', 'colorpicker'];
         },
 
         showGlobalSection() {

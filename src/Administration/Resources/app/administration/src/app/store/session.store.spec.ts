@@ -20,12 +20,7 @@ describe('src/app/state/session.store.js', () => {
         sessionStore.setCurrentUser({
             aclRoles: [
                 {
-                    privileges: [
-                        'system.core_update',
-                        'system:core:update',
-                        'system.clear_cache',
-                        'system:clear:cache',
-                    ],
+                    privileges: ['system.core_update', 'system:core:update', 'system.clear_cache', 'system:clear:cache'],
                 },
                 {
                     privileges: [

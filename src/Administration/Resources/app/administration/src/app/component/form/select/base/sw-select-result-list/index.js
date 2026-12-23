@@ -20,13 +20,7 @@ export default {
 
     inject: ['feature'],
 
-    emits: [
-        'item-select',
-        'active-item-change',
-        'outside-click',
-        'paginate',
-        'item-select-by-keyboard',
-    ],
+    emits: ['item-select', 'active-item-change', 'outside-click', 'paginate', 'item-select-by-keyboard'],
 
     props: {
         options: {

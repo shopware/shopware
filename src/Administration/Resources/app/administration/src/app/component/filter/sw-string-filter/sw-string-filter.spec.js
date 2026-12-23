@@ -89,12 +89,7 @@ describe('components/sw-string-filter', () => {
 
         expect(wrapper.emitted()['filter-update'][0]).toEqual([
             'promotionCode',
-            [
-                Criteria.multi('AND', [
-                    Criteria.equals('type', 'promotion'),
-                    Criteria.contains('code', 'cheap'),
-                ]),
-            ],
+            [Criteria.multi('AND', [Criteria.equals('type', 'promotion'), Criteria.contains('code', 'cheap')])],
             'cheap',
         ]);
     });

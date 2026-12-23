@@ -151,10 +151,7 @@ describe('core/factory/http.factory.js', () => {
         mock.onGet('/test').reply((request) => {
             expect(request.headers['shopware-admin-active-route']).toBe('sw-dashboard-index');
 
-            return [
-                200,
-                {},
-            ];
+            return [200, {}];
         });
 
         await httpClient.get('/test');
@@ -186,10 +183,7 @@ describe('core/factory/http.factory.js', () => {
                             entity: 'product',
                             usages: [
                                 {
-                                    count: [
-                                        2,
-                                        2,
-                                    ],
+                                    count: [2, 2],
                                     entityName: 'category',
                                 },
                             ],
@@ -243,10 +237,7 @@ describe('core/factory/http.factory.js', () => {
     it('should keep the axios form helpers compatible', async () => {
         mock.onPost('/test-form').reply((config) => {
             expect(config.headers['Content-Type']).toContain('multipart/form-data');
-            return [
-                200,
-                {},
-            ];
+            return [200, {}];
         });
 
         await httpClient.postForm('/test-form', { name: 'shopware' });
@@ -270,10 +261,7 @@ describe('core/factory/http.factory.js', () => {
         });
         mock.onGet('/test-defaults').reply((config) => {
             expect(config.headers['x-shopware-test']).toBe('default-header');
-            return [
-                200,
-                {},
-            ];
+            return [200, {}];
         });
 
         await httpClient.get('/test-defaults');

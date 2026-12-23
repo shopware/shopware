@@ -158,12 +158,7 @@ export default {
         },
 
         entityAware() {
-            return [
-                'CustomerAware',
-                'UserAware',
-                'OrderAware',
-                'CustomerGroupAware',
-            ];
+            return ['CustomerAware', 'UserAware', 'OrderAware', 'CustomerGroupAware'];
         },
 
         recipientOptions() {

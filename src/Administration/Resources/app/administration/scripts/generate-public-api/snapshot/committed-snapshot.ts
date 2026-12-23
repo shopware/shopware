@@ -34,10 +34,7 @@ function committedFiles(): string[] {
 export function readCommittedSnapshot(): SnapshotFiles {
     return {
         files: Object.fromEntries(
-            committedFiles().map((file) => [
-                file,
-                fs.readFileSync(path.join(SNAPSHOT_DIRECTORY, file), 'utf8'),
-            ]),
+            committedFiles().map((file) => [file, fs.readFileSync(path.join(SNAPSHOT_DIRECTORY, file), 'utf8')]),
         ),
     };
 }

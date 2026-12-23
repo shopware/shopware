@@ -44,12 +44,7 @@ export default {
         },
 
         permissionTypes() {
-            return [
-                'read',
-                'update',
-                'create',
-                'delete',
-            ];
+            return ['read', 'update', 'create', 'delete'];
         },
     },
 

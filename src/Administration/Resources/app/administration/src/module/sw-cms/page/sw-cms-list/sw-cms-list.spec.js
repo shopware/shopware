@@ -85,12 +85,7 @@ async function createWrapper(
                     'sw-select-field': true,
                     'sw-pagination': {
                         name: 'sw-pagination',
-                        props: [
-                            'page',
-                            'limit',
-                            'total',
-                            'steps',
-                        ],
+                        props: ['page', 'limit', 'total', 'steps'],
                         template: '<div></div>',
                     },
                     'sw-cms-list-item': await wrapTestComponent('sw-cms-list-item'),
@@ -609,13 +604,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
                 saveUserSettings: jest.fn(),
             };
 
-            const defaultPrivileges = [
-                'user_config:read',
-                'cms.editor',
-                'cms.creator',
-                'cms.deleter',
-                'system_config:read',
-            ];
+            const defaultPrivileges = ['user_config:read', 'cms.editor', 'cms.creator', 'cms.deleter', 'system_config:read'];
 
             const wrapper = await createWrapper([...defaultPrivileges, ...testedPrivileges], mocks);
             const saveUserSettingsSpy = jest.spyOn(wrapper.vm, 'saveUserSettings');
@@ -759,12 +748,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
     });
 
     it('should show enabled edit context fields in data grid view', async () => {
-        const wrapper = await createWrapper([
-            'user_config:read',
-            'user_config:create',
-            'user_config:update',
-            'cms.editor',
-        ]);
+        const wrapper = await createWrapper(['user_config:read', 'user_config:create', 'user_config:update', 'cms.editor']);
         await flushPromises();
 
         await wrapper.find('.sw-cms-list__actions-mode').trigger('click');
@@ -800,12 +784,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
     });
 
     it('should show enabled duplicate context fields in data grid view', async () => {
-        const wrapper = await createWrapper([
-            'user_config:read',
-            'user_config:create',
-            'user_config:update',
-            'cms.creator',
-        ]);
+        const wrapper = await createWrapper(['user_config:read', 'user_config:create', 'user_config:update', 'cms.creator']);
         await flushPromises();
 
         await wrapper.find('.sw-cms-list__actions-mode').trigger('click');
@@ -841,12 +820,7 @@ describe('module/sw-cms/page/sw-cms-list', () => {
     });
 
     it('should show enabled delete context fields in data grid view', async () => {
-        const wrapper = await createWrapper([
-            'user_config:read',
-            'user_config:create',
-            'user_config:update',
-            'cms.deleter',
-        ]);
+        const wrapper = await createWrapper(['user_config:read', 'user_config:create', 'user_config:update', 'cms.deleter']);
         await flushPromises();
 
         await wrapper.find('.sw-cms-list__actions-mode').trigger('click');

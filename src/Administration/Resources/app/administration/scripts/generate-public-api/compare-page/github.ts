@@ -70,10 +70,7 @@ interface Tree {
 
 const READ_ATTEMPTS = 3;
 
-const RATE_LIMITED = [
-    403,
-    429,
-];
+const RATE_LIMITED = [403, 429];
 
 /** A `.` or `..` segment would leave the address of the repository, because a browser resolves it. */
 function encodeRevision(revision: string): string {

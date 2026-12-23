@@ -41,13 +41,7 @@ export default {
             type: Array,
             required: false,
             default() {
-                return [
-                    10,
-                    25,
-                    50,
-                    75,
-                    100,
-                ];
+                return [10, 25, 50, 75, 100];
             },
         },
 
@@ -94,13 +88,7 @@ export default {
                 const start = currentPage - left + 2;
                 const end = currentPage + left - 2 - even;
 
-                return [
-                    1,
-                    '...',
-                    ...(start > end ? [currentPage] : this.range(start, end)),
-                    '...',
-                    this.maxPage,
-                ];
+                return [1, '...', ...(start > end ? [currentPage] : this.range(start, end)), '...', this.maxPage];
             }
 
             return [...this.range(1, left), '...', ...this.range(right, this.maxPage)];

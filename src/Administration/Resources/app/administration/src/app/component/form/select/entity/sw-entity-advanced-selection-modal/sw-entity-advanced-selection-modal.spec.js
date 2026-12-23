@@ -189,12 +189,7 @@ describe('components/sw-entity-advanced-selection-modal', () => {
         const allEntityAssociations = searchModal.vm.allEntityAssociations;
 
         expect(allEntityAssociations).toEqual(
-            new Set([
-                'assoc',
-                'another',
-                'some.deeply.nested',
-                'some.changed.association',
-            ]),
+            new Set(['assoc', 'another', 'some.deeply.nested', 'some.changed.association']),
         );
     });
 

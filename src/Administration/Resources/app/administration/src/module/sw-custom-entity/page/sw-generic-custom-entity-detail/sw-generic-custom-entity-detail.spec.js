@@ -187,12 +187,7 @@ async function createWrapper({
                 },
                 'sw-generic-seo-general-card': {
                     template: '<div class="sw-generic-seo-general-card"></div>',
-                    props: [
-                        'seo-meta-title',
-                        'seo-meta-description',
-                        'seo-keywords',
-                        'seo-url',
-                    ],
+                    props: ['seo-meta-title', 'seo-meta-description', 'seo-keywords', 'seo-url'],
                 },
                 'sw-generic-social-media-card': {
                     template: '<div class="sw-generic-social-media-card"></div>',

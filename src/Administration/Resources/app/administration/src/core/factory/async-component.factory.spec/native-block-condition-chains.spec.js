@@ -207,13 +207,7 @@ describe('core/factory/async-component.factory.ts - native block condition chain
         });
 
         const wrapper = await mountNativeBlockComponent('native-block-legacy-restarted-chain');
-        const branches = [
-            '.primary',
-            '.secondary',
-            '.restart',
-            '.alternative',
-            '.restart-fallback',
-        ];
+        const branches = ['.primary', '.secondary', '.restart', '.alternative', '.restart-fallback'];
 
         expectOnlyBranch(wrapper, branches, '.restart');
 

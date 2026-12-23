@@ -33,12 +33,7 @@ function getSectionCollection(sections) {
 async function createWrapper(
     { cmsBlockRegistry } = { cmsBlockRegistry: null },
     pageType = CMS.PAGE_TYPES.LISTING,
-    privileges = [
-        'system_config:read',
-        'system_config:update',
-        'system_config:create',
-        'system_config:delete',
-    ],
+    privileges = ['system_config:read', 'system_config:update', 'system_config:create', 'system_config:delete'],
 ) {
     localStorage.clear();
 
@@ -434,12 +429,7 @@ describe('module/sw-cms/component/sw-cms-sidebar', () => {
         wrapper.vm.onBlockDragSort(blockDrag, blockDrop, true);
 
         const sections = wrapper.vm.page.sections;
-        expect(Array.from(sections[0].blocks.getIds())).toStrictEqual([
-            '3cd4',
-            '5ef6',
-            '7gh8',
-            '1a2b',
-        ]);
+        expect(Array.from(sections[0].blocks.getIds())).toStrictEqual(['3cd4', '5ef6', '7gh8', '1a2b']);
         expect(Array.from(sections[1].blocks.getIds())).toStrictEqual(['abcd']);
 
         sections[0].blocks.forEach((block, index) => {

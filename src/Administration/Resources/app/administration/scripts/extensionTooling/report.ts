@@ -131,13 +131,7 @@ const COVERAGE: Record<
     },
 };
 
-const COVERAGE_ORDER: DerivedExtensionState[] = [
-    'bridged',
-    'ready',
-    'bridge-unwired',
-    'needs-bridge',
-    'platform',
-];
+const COVERAGE_ORDER: DerivedExtensionState[] = ['bridged', 'ready', 'bridge-unwired', 'needs-bridge', 'platform'];
 
 /**
  * Printed on every run, including the empty state. The tooling is experimental,

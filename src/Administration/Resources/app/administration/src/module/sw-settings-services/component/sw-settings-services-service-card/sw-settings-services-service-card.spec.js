@@ -40,26 +40,10 @@ describe('src/module/sw-settings-services/component/sw-settings-services-service
     });
 
     it.each([
-        [
-            'active',
-            'green',
-            'active',
-        ],
-        [
-            'pending_permissions',
-            'orange',
-            'awaiting-permissions',
-        ],
-        [
-            'inactive',
-            'red',
-            'inactive',
-        ],
-        [
-            'something-we-do-not-know',
-            'red',
-            'inactive',
-        ],
+        ['active', 'green', 'active'],
+        ['pending_permissions', 'orange', 'awaiting-permissions'],
+        ['inactive', 'red', 'inactive'],
+        ['something-we-do-not-know', 'red', 'inactive'],
     ])('displays the service with the correct status', (state, statusColor, statusText) => {
         const card = mount(SwSettingsServicesServiceCard, {
             props: {

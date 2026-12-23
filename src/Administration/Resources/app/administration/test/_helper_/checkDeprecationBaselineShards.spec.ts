@@ -52,10 +52,7 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
     it('passes when the shards together needed every usage listed for their run', () => {
         const result = checkShards(
             baseline,
-            [
-                shard(2, 2, [[message, 'sw-page']]),
-                shard(1, 2, [[message, 'sw-author']]),
-            ],
+            [shard(2, 2, [[message, 'sw-page']]), shard(1, 2, [[message, 'sw-author']])],
             coreBaselinePath,
         );
 
@@ -66,14 +63,7 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
     });
 
     it('reports a usage no shard needed', () => {
-        const result = checkShards(
-            baseline,
-            [
-                shard(1, 2, [[message, 'sw-author']]),
-                shard(2, 2, []),
-            ],
-            coreBaselinePath,
-        );
+        const result = checkShards(baseline, [shard(1, 2, [[message, 'sw-author']]), shard(2, 2, [])], coreBaselinePath);
 
         expect(result.failed).toBe(true);
         expect(result.message).toContain('Remove "default" from them in src/core/deprecation-baseline.json');
@@ -98,21 +88,13 @@ describe('test/_helper_/checkDeprecationBaselineShards', () => {
 
     it.each([
         ['no shard wrote its used entries', [], 'found no used entries of any shard.'],
-        [
-            'a shard is missing',
-            [shard(1, 3, []), shard(3, 3, [])],
-            'expected the shards 1, 2, 3 of 3, but got 1, 3.',
-        ],
+        ['a shard is missing', [shard(1, 3, []), shard(3, 3, [])], 'expected the shards 1, 2, 3 of 3, but got 1, 3.'],
         [
             'a shard is there twice',
             [shard(1, 2, []), shard(1, 2, []), shard(2, 2, [])],
             'expected the shards 1, 2 of 2, but got 1, 1, 2.',
         ],
-        [
-            'the shards disagree on their count',
-            [shard(1, 2, []), shard(2, 3, [])],
-            'the shards belong to different runs.',
-        ],
+        ['the shards disagree on their count', [shard(1, 2, []), shard(2, 3, [])], 'the shards belong to different runs.'],
         [
             'the shards disagree on their run',
             [shard(1, 2, []), shard(2, 2, [], 'major')],

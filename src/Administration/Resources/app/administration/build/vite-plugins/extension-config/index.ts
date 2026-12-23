@@ -127,14 +127,7 @@ function getExtensionConfig(
             : {
                   base: `/bundles/${extension.technicalFolderName}/administration/`,
                   optimizeDeps: {
-                      include: [
-                          'vue-router',
-                          'vuex',
-                          'vue-i18n',
-                          'flatpickr',
-                          'flatpickr/**/*',
-                          'date-fns-tz',
-                      ],
+                      include: ['vue-router', 'vuex', 'vue-i18n', 'flatpickr', 'flatpickr/**/*', 'date-fns-tz'],
                       holdUntilCrawlEnd: true,
                       ...(toolchain.isVite8
                           ? {

@@ -179,24 +179,9 @@ describe('module/sw-customer/page/sw-customer-detail', () => {
     });
 
     it.each([
-        [
-            'a company customer saves without a contact person once the settings release the names',
-            'business',
-            false,
-            true,
-        ],
-        [
-            'a company customer keeps the contact person while the settings require it',
-            'business',
-            true,
-            false,
-        ],
-        [
-            'a private customer always needs a contact person',
-            'private',
-            false,
-            false,
-        ],
+        ['a company customer saves without a contact person once the settings release the names', 'business', false, true],
+        ['a company customer keeps the contact person while the settings require it', 'business', true, false],
+        ['a private customer always needs a contact person', 'private', false, false],
     ])('%s', async (_name, accountType, companyNamesRequired, saved) => {
         const customer = {
             id: 'test',

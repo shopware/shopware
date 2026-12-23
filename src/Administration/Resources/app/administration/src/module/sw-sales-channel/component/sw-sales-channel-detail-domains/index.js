@@ -278,11 +278,7 @@ export default {
 
     methods: {
         async createdComponent() {
-            [
-                this.measurementSystems,
-                this.snippetSets,
-                this.locales,
-            ] = await Promise.all([
+            [this.measurementSystems, this.snippetSets, this.locales] = await Promise.all([
                 this.measurementSystemRepository.search(this.measurementSystemCriteria),
                 this.snippetSetRepository.search(this.snippetSetCriteria),
                 this.localeRepository.search(this.localeCriteria),

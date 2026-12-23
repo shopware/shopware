@@ -443,14 +443,7 @@ export default {
         },
 
         isMeteorComponent(customField) {
-            return [
-                'bool',
-                'text',
-                'number',
-                'float',
-                'int',
-                'datetime',
-            ].includes(customField.type);
+            return ['bool', 'text', 'number', 'float', 'int', 'datetime'].includes(customField.type);
         },
 
         getBind(customField, props) {

@@ -31,12 +31,7 @@ function header<Unit extends RegisteredUnit>(
 ): Line[] {
     return [
         line(
-            [
-                `${word} ${unit.name}`,
-                unit.visibility,
-                unit.language,
-                ...facets(unit),
-            ].join('  '),
+            [`${word} ${unit.name}`, unit.visibility, unit.language, ...facets(unit)].join('  '),
             flagStateMarker(unit.states, flags),
             ...markerLabels(unit.markers),
         ),

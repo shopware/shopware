@@ -275,12 +275,7 @@ export default {
         },
 
         addRandomSort(criteria) {
-            let fields = [
-                'name',
-                'createdAt',
-                'cheapestPrice',
-                'releaseDate',
-            ];
+            let fields = ['name', 'createdAt', 'cheapestPrice', 'releaseDate'];
 
             fields = shuffle(fields);
             const selectedFields = fields.slice(0, 2);

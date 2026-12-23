@@ -27,13 +27,7 @@ export default Component.wrapComponentConfig({
 
     inject: ['loginService', 'userService', 'licenseViolationService'],
 
-    emits: [
-        'is-loading',
-        'is-not-loading',
-        'login-success',
-        'login-error',
-        'config-loaded',
-    ],
+    emits: ['is-loading', 'is-not-loading', 'login-success', 'login-error', 'config-loaded'],
 
     data(): LoginData {
         return {

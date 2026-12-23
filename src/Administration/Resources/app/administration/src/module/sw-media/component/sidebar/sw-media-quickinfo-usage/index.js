@@ -207,12 +207,7 @@ export default {
             this.isLoading = true;
 
             try {
-                const [
-                    foundInProducts,
-                    foundInLandingPages,
-                    foundInCategories,
-                    foundInCmsPages,
-                ] = await Promise.all([
+                const [foundInProducts, foundInLandingPages, foundInCategories, foundInCmsPages] = await Promise.all([
                     this.productRepository.search(this.productUsageCriteria),
                     this.landingPageRepository.search(this.slotConfigCriteria),
                     this.categoryRepository.search(this.slotConfigCriteria),

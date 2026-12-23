@@ -84,9 +84,7 @@ describe('sw-product-document-form variant removal', () => {
         expect(getDocuments()?.[0]).toMatchObject({ mediaId: other.id, position: 0 });
         expect(store.product.children).toHaveLength(0);
         const payload = new ChangesetGenerator().generate(store.product);
-        expect(payload.deletionQueue).toEqual([
-            expect.objectContaining({ entity: 'product_document', key: document.id }),
-        ]);
+        expect(payload.deletionQueue).toEqual([expect.objectContaining({ entity: 'product_document', key: document.id })]);
         expect(payload.changes).not.toHaveProperty('children');
         expect(mockSnackbar).toHaveBeenCalledTimes(1);
         expect(mockSnackbar).toHaveBeenCalledWith(

@@ -18,10 +18,7 @@ async function createWrapper() {
                 // the real modal is covered by its own spec; this one only emits what the host has to handle
                 'sw-verify-user-modal': {
                     name: 'sw-verify-user-modal',
-                    emits: [
-                        'verified',
-                        'close',
-                    ],
+                    emits: ['verified', 'close'],
                     template: `
                         <div class="sw-verify-user-modal-stub">
                             <button class="emit-verified" @click="$emit('verified', { verified: true })"></button>

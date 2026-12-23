@@ -98,13 +98,7 @@ describe('scripts/extensionTooling/report skipped targets', () => {
                     sourcePath: 'custom/plugins/Suite/src/Alpha2/Resources/app/administration/src',
                     tsconfig: owned(sharedConfig, 'the Alpha extends chain does not reach the preset.'),
                 }),
-                ...[
-                    'B',
-                    'C',
-                    'D',
-                    'E',
-                    'F',
-                ].map((feature) => unmanagedTarget(`Feature${feature}`)),
+                ...['B', 'C', 'D', 'E', 'F'].map((feature) => unmanagedTarget(`Feature${feature}`)),
             ],
         });
         const output = report([extension(manyTargets, { typescript: run('failed', { findings: 1, output: 'x' }) })], {
@@ -118,14 +112,7 @@ describe('scripts/extensionTooling/report skipped targets', () => {
 
     it('lists every skipped config under --verbose instead of capping', () => {
         const manyTargets = project('Suite', {
-            targets: [
-                'A',
-                'B',
-                'C',
-                'D',
-                'E',
-                'F',
-            ].map((feature) => unmanagedTarget(`Feature${feature}`)),
+            targets: ['A', 'B', 'C', 'D', 'E', 'F'].map((feature) => unmanagedTarget(`Feature${feature}`)),
         });
         const output = report(
             [extension(manyTargets, { typescript: run('failed', { findings: 1, output: 'x' }) })],

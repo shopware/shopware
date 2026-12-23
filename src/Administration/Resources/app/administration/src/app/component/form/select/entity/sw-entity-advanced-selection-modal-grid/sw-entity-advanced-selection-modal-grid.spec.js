@@ -7,12 +7,7 @@ import Criteria from 'src/core/data/criteria.data';
 
 async function createWrapper(isSelectable, tooltip) {
     // mock entity functions
-    const items = [
-        { name: 'Shopware' },
-        { name: 'Github' },
-        { name: 'PHP' },
-        { name: 'VueJS' },
-    ];
+    const items = [{ name: 'Shopware' }, { name: 'Github' }, { name: 'PHP' }, { name: 'VueJS' }];
     items.total = 4;
     items.criteria = {
         page: 1,

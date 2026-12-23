@@ -12,13 +12,7 @@ type ShopwareApiError = {
     };
 };
 
-const REQUIRED_PARAMS = [
-    'response_type',
-    'client_id',
-    'redirect_uri',
-    'code_challenge',
-    'code_challenge_method',
-] as const;
+const REQUIRED_PARAMS = ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method'] as const;
 
 const OPTIONAL_PARAMS = ['state', 'scope', 'resource'] as const;
 

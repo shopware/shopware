@@ -332,10 +332,7 @@ export default {
 
             return Promise.all([
                 this.fetchProductConfiguration(),
-                Promise.all([
-                    this.fetchProductMedias(),
-                    this.fetchSystemCurrency(),
-                ]).then(() => this.fetchProductVariants()),
+                Promise.all([this.fetchProductMedias(), this.fetchSystemCurrency()]).then(() => this.fetchProductVariants()),
                 this.loadGroups(),
             ]).finally(() => {
                 this.isLoading = false;

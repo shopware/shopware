@@ -9,6 +9,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use Shopware\Core\Checkout\DocumentV2\DocumentDefinition;
+use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
 use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Product\Aggregate\ProductCrossSelling\ProductCrossSellingDefinition;
@@ -33,6 +35,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Test\Integration\Builder\Order\OrderBuilder;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\DependencyInjection\Container;
 
@@ -416,6 +419,102 @@ class EntityReaderTest extends TestCase
         $result = $entityRepository->search($criteria, $context);
 
         static::assertTrue($result->getEntities()->has($ids->get('test')));
+    }
+
+    public function testToOneAssociationKeepsReferencedVersions(): void
+    {
+        $ids = new IdsCollection();
+        $this->createDocumentsForTwoOrderVersions($ids);
+
+        $criteria = new Criteria([$ids->get('first-document'), $ids->get('second-document')]);
+        $criteria->addAssociation('order');
+
+        $documents = $this->entityReader->read(
+            static::getContainer()->get(DocumentDefinition::class),
+            $criteria,
+            Context::createDefaultContext(),
+        );
+
+        $firstOrder = $documents->get($ids->get('first-document'))?->get('order');
+        static::assertInstanceOf(OrderEntity::class, $firstOrder);
+        static::assertSame($ids->get('first-version'), $firstOrder->getVersionId());
+        static::assertSame(100.0, $firstOrder->getAmountTotal());
+
+        $secondOrder = $documents->get($ids->get('second-document'))?->get('order');
+        static::assertInstanceOf(OrderEntity::class, $secondOrder);
+        static::assertSame($ids->get('second-version'), $secondOrder->getVersionId());
+        static::assertSame(200.0, $secondOrder->getAmountTotal());
+    }
+
+    public function testNestedAssociationsAreLoadedForEachReferencedVersion(): void
+    {
+        $ids = new IdsCollection();
+        $this->createDocumentsForTwoOrderVersions($ids);
+
+        $criteria = new Criteria([$ids->get('first-document'), $ids->get('second-document')]);
+        $criteria->addAssociation('order.tags');
+
+        $documents = $this->entityReader->read(
+            static::getContainer()->get(DocumentDefinition::class),
+            $criteria,
+            Context::createDefaultContext(),
+        );
+
+        $firstOrder = $documents->get($ids->get('first-document'))?->get('order');
+        static::assertInstanceOf(OrderEntity::class, $firstOrder);
+        static::assertSame($ids->get('first-version'), $firstOrder->getVersionId());
+        static::assertSame(100.0, $firstOrder->getAmountTotal());
+        static::assertSame([$ids->get('first-tag')], array_values($firstOrder->getTags()?->getIds() ?? []));
+
+        $secondOrder = $documents->get($ids->get('second-document'))?->get('order');
+        static::assertInstanceOf(OrderEntity::class, $secondOrder);
+        static::assertSame($ids->get('second-version'), $secondOrder->getVersionId());
+        static::assertSame(200.0, $secondOrder->getAmountTotal());
+        static::assertSame([$ids->get('second-tag')], array_values($secondOrder->getTags()?->getIds() ?? []));
+    }
+
+    private function createDocumentsForTwoOrderVersions(IdsCollection $ids): void
+    {
+        $context = Context::createDefaultContext();
+        $orderRepository = static::getContainer()->get('order.repository');
+
+        $orderRepository->create([[
+            ...(new OrderBuilder($ids, 'order'))->price(100)->build(),
+            'tags' => [['id' => $ids->get('first-tag'), 'name' => 'first-tag']],
+        ]], $context);
+        $ids->set('first-version', $orderRepository->createVersion($ids->get('order'), $context));
+
+        static::getContainer()->get('order_tag.repository')->delete([[
+            'orderId' => $ids->get('order'),
+            'orderVersionId' => Defaults::LIVE_VERSION,
+            'tagId' => $ids->get('first-tag'),
+        ]], $context);
+        $orderRepository->update([[
+            'id' => $ids->get('order'),
+            'price' => (new OrderBuilder($ids, 'order'))->price(200)->build()['price'],
+            'tags' => [['id' => $ids->get('second-tag'), 'name' => 'second-tag']],
+        ]], $context);
+        $ids->set('second-version', $orderRepository->createVersion($ids->get('order'), $context));
+
+        $document = [
+            'documentTypeId' => static::getContainer()->get('document_type.repository')->searchIds(new Criteria(), $context)->firstId(),
+            'orderId' => $ids->get('order'),
+            'config' => [],
+        ];
+        static::getContainer()->get('document.repository')->create([
+            [
+                ...$document,
+                'id' => $ids->get('first-document'),
+                'orderVersionId' => $ids->get('first-version'),
+                'deepLinkCode' => $ids->get('first-deep-link'),
+            ],
+            [
+                ...$document,
+                'id' => $ids->get('second-document'),
+                'orderVersionId' => $ids->get('second-version'),
+                'deepLinkCode' => $ids->get('second-deep-link'),
+            ],
+        ], $context);
     }
 
     private function createProduct(

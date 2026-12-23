@@ -186,12 +186,11 @@ class CacheResponseSubscriber implements EventSubscriberInterface
 
         if (($cacheHashEvent && !$cacheHashEvent->shouldResponseBeCached()) || $clientHash !== $expectedHash) {
             $response->headers->set(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS, '1');
-            $this->noCache($request, $response, $area);
             if (!Feature::isActive('CACHE_REWORK')) {
-                $response->headers->removeCacheControlDirective('s-maxage');
-                $response->setPrivate();
-                $response->headers->addCacheControlDirective('no-store');
+                // Replaces all directives an extension may have set before, e.g. max-age or stale-*
+                $response->headers->set('cache-control', 'no-store, private');
             }
+            $this->noCache($request, $response, $area);
 
             return;
         }

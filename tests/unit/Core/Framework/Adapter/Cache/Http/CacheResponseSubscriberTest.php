@@ -538,12 +538,16 @@ class CacheResponseSubscriberTest extends TestCase
     /**
      * @deprecated tag:v6.8.0 - Will be removed without replacement
      */
+    #[DataProvider('doNotStoreWithStaleCacheHashWithoutCacheReworkProvider')]
     #[DisabledFeatures(['CACHE_REWORK', 'v6.8.0.0'])]
-    public function testDoNotStoreWithStaleCacheHashWithoutCacheRework(): void
+    public function testDoNotStoreWithStaleCacheHashWithoutCacheRework(bool $noStoreRoute, string $expectedCacheControl): void
     {
         $context = static::createStub(SalesChannelContext::class);
         $request = new Request();
         $request->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        if ($noStoreRoute) {
+            $request->attributes->set(PlatformRequest::ATTRIBUTE_NO_STORE, true);
+        }
         $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $context);
         $request->cookies->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, 'stale-hash');
 
@@ -558,15 +562,24 @@ class CacheResponseSubscriberTest extends TestCase
 
         $response = new Response();
         $response->setSharedMaxAge(60);
+        $response->setMaxAge(120);
+        $response->headers->addCacheControlDirective('stale-while-revalidate', '30');
+        $response->headers->addCacheControlDirective('stale-if-error', '30');
 
         $this->subscriber->setResponseCache($this->createResponseEvent($request, $response));
 
         static::assertFalse($response->isCacheable());
-        static::assertFalse($response->headers->hasCacheControlDirective('s-maxage'));
-        static::assertFalse($response->headers->hasCacheControlDirective('public'));
-        static::assertTrue($response->headers->hasCacheControlDirective('private'));
-        static::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        static::assertSame($expectedCacheControl, $response->headers->get('cache-control'));
         static::assertSame('1', $response->headers->get(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS));
+    }
+
+    /**
+     * @return iterable<string, array{noStoreRoute: bool, expectedCacheControl: string}>
+     */
+    public static function doNotStoreWithStaleCacheHashWithoutCacheReworkProvider(): iterable
+    {
+        yield 'directives of an extension are dropped' => ['noStoreRoute' => false, 'expectedCacheControl' => 'no-store, private'];
+        yield 'no-store route keeps its own directives' => ['noStoreRoute' => true, 'expectedCacheControl' => 'max-age=0, must-revalidate, no-cache, no-store, private'];
     }
 
     /**

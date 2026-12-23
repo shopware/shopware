@@ -1135,6 +1135,7 @@ With `CACHE_REWORK` disabled, responses for a client hash that differs from the 
 The same headers apply when a response is marked as non-cacheable, for example after displaying a flash message.
 This applies even when an extension has already set a shared max age.
 Cookie-free visits in the domain's configured currency remain cacheable when the context requires no hash for other reasons.
+Clear the HTTP cache after the update, for example with `bin/console cache:clear:http`, to remove entries that were stored before this change.
 
 ### `translation:download` can load a specific translation package
 

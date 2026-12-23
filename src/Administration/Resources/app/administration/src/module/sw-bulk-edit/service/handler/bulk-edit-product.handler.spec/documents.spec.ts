@@ -399,10 +399,13 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler document
             ({ productId }) => productId === 'variant_1',
         );
         firstPage.total = 1000;
-        const search = jest.spyOn(handler, '_searchVariantDocuments').mockResolvedValue(firstPage);
+        const parents = Object.assign([...parentDocuments], { total: parentDocuments.length });
+        const search = jest.fn().mockResolvedValueOnce(firstPage).mockResolvedValueOnce(parents);
+        jest.spyOn(handler.repositoryFactory, 'create').mockReturnValue({ search });
 
         await expect(handler.hasVariantDocumentCopies(['product_1'])).resolves.toBe(true);
-        expect(search).toHaveBeenCalledTimes(1);
+        // One page of variant documents and the documents of their parents.
+        expect(search).toHaveBeenCalledTimes(2);
     });
 
     /**

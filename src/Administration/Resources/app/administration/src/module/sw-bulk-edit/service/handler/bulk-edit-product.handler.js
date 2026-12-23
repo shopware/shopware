@@ -424,17 +424,12 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      * unless it restores the inheritance.
      */
     async _handleAssociationChange(fieldDefinition, change, isOneToOne = false) {
-        if (fieldDefinition.entity !== 'product_document') {
-            await super._handleAssociationChange(fieldDefinition, change, isOneToOne);
-            return;
-        }
-
         if (change.type === 'clear' && change.onlyCurrentLanguage) {
             await this._clearDocumentTranslations(Shopware.Context.api.languageId);
             return;
         }
 
-        if (!change.includeVariantCopies || !['overwrite', 'clear'].includes(change.type)) {
+        if (!change.includeVariantCopies || change.type === 'add') {
             await super._handleAssociationChange(fieldDefinition, change, isOneToOne);
             return;
         }
@@ -471,11 +466,27 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
     /**
      * @private
      *
-     * Loads every page of the edited products' documents that have a name or file in the given language,
-     * with only that language's values.
+     * Loads the documents of every page of the given criteria.
      */
-    async _fetchDocumentTranslations(languageId, page = 1, documents = []) {
-        const criteria = new Criteria(page, 500);
+    async _searchAllDocuments(criteria, documents = []) {
+        const result = await this.repositoryFactory.create('product_document').search(criteria);
+        documents.push(...result);
+
+        if (result.total > documents.length) {
+            criteria.setPage(criteria.page + 1);
+            return this._searchAllDocuments(criteria, documents);
+        }
+
+        return documents;
+    }
+
+    /**
+     * @private
+     *
+     * The edited products' documents that have a name or file in the given language, with only that language's values.
+     */
+    _fetchDocumentTranslations(languageId) {
+        const criteria = new Criteria(1, 500);
         criteria.addFilter(Criteria.equalsAny('productId', this.entityIds));
         criteria.addFilter(Criteria.equals('translations.languageId', languageId));
         criteria.getAssociation('translations').addFilter(Criteria.equals('languageId', languageId));
@@ -484,14 +495,7 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
             product_document_translation: ['title', 'mediaId'],
         });
 
-        const result = await this.repositoryFactory.create('product_document').search(criteria);
-        documents.push(...result);
-
-        if (result.total > documents.length) {
-            return this._fetchDocumentTranslations(languageId, page + 1, documents);
-        }
-
-        return documents;
+        return this._searchAllDocuments(criteria);
     }
 
     /**
@@ -502,7 +506,8 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      * Stops at the first page of variant documents that holds a copy.
      */
     async hasVariantDocumentCopies(productIds, page = 1, loaded = 0) {
-        const documents = await this._searchVariantDocuments(productIds, productIds, page);
+        const criteria = this._getVariantDocumentsCriteria(productIds, productIds, page);
+        const documents = await this.repositoryFactory.create('product_document').search(criteria);
         const variants = this._groupDocumentsByVariant(documents);
         const parentDocuments = await this._fetchParentDocuments(variants);
 
@@ -523,24 +528,21 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
      * The documents of the given variants' parents, grouped by parent, with only the values copies are matched by.
      * Variants without own documents are already left out, so most selections need no request here.
      */
-    async _fetchParentDocuments(variants, page = 1, parentDocuments = {}, loaded = 0) {
+    async _fetchParentDocuments(variants) {
+        const parentDocuments = {};
         const parentIds = [...new Set(variants.map(({ parentId }) => parentId))];
         if (!parentIds.length) {
             return parentDocuments;
         }
 
-        const criteria = new Criteria(page, 500);
+        const criteria = new Criteria(1, 500);
         criteria.addFilter(Criteria.equalsAny('productId', parentIds));
         criteria.addFields('productId', 'mediaId', 'title');
 
-        const result = await this.repositoryFactory.create('product_document').search(criteria);
-        result.forEach((document) => {
+        const documents = await this._searchAllDocuments(criteria);
+        documents.forEach((document) => {
             (parentDocuments[document.productId] ??= []).push(document);
         });
-
-        if (result.total > loaded + result.length) {
-            return this._fetchParentDocuments(variants, page + 1, parentDocuments, loaded + result.length);
-        }
 
         return parentDocuments;
     }
@@ -548,34 +550,29 @@ class BulkEditProductHandler extends BulkEditBaseHandler {
     /**
      * @private
      *
-     * Loads every page of the variants' own documents, grouped by variant.
+     * The variants' own documents, grouped by variant.
      */
-    async _fetchVariantsWithDocuments(selectedIds, page = 1, documents = []) {
-        const result = await this._searchVariantDocuments(this.entityIds, selectedIds, page);
-        documents.push(...result);
+    async _fetchVariantsWithDocuments(selectedIds) {
+        const criteria = this._getVariantDocumentsCriteria(this.entityIds, selectedIds);
 
-        if (result.total > documents.length) {
-            return this._fetchVariantsWithDocuments(selectedIds, page + 1, documents);
-        }
-
-        return this._groupDocumentsByVariant(documents);
+        return this._groupDocumentsByVariant(await this._searchAllDocuments(criteria));
     }
 
     /**
      * @private
      *
-     * One page of the own documents of the variants a bulk edit of their parents can reach:
+     * Finds the own documents of the variants a bulk edit of their parents can reach:
      * - children of the given parents,
      * - that are not selected themselves, as those are handled like any other edited product.
      * Inheriting variants hold no rows, so they are left out by themselves.
      */
-    _searchVariantDocuments(parentIds, selectedIds, page) {
+    _getVariantDocumentsCriteria(parentIds, selectedIds, page = 1) {
         const criteria = new Criteria(page, 500);
         criteria.addFilter(Criteria.equalsAny('product.parentId', parentIds));
         criteria.addFilter(Criteria.not('AND', [Criteria.equalsAny('productId', selectedIds)]));
         criteria.addFields('productId', 'mediaId', 'title', 'position', 'product.parentId');
 
-        return this.repositoryFactory.create('product_document').search(criteria);
+        return criteria;
     }
 
     /**

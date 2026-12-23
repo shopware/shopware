@@ -53,17 +53,26 @@ jobs:
           shopware-repository: ${{ github.repository }}
           php-version: "8.5"
 
-      - name: Cache ESLint and Stylelint
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # ESLint tracks each file on its own: a file can stay cached as clean although a type, template or snippet it
+      # depends on changed. So only pull requests reuse results. The merge queue, trunk and release branches lint everything.
+      - name: Restore ESLint and Stylelint cache
+        id: lint-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        env:
+          INPUTS_HASH: ${{ hashFiles('src/Administration/Resources/app/administration/package-lock.json', 'src/Administration/Resources/app/administration/patches/**', 'src/Administration/Resources/app/administration/tsconfig.json', 'src/Administration/Resources/app/administration/eslint.config.ts', 'src/Administration/Resources/app/administration/eslint-rules/**', 'src/Administration/Resources/app/administration/twigVuePlugin/**', 'src/Administration/Resources/app/administration/extension-tooling/**', 'src/Administration/Resources/app/administration/.stylelintrc') }}
         with:
           path: |
-            src/Administration/Resources/app/administration/node_modules/.eslintcache
-            src/Administration/Resources/app/administration/node_modules/.stylelintcache
-          key: admin-lint-${{ runner.os }}-${{ hashFiles('src/Administration/Resources/app/administration/package-lock.json', 'src/Administration/Resources/app/administration/eslint.config.ts', 'src/Administration/Resources/app/administration/.stylelintrc') }}
+            src/Administration/Resources/app/administration/.eslintcache
+            src/Administration/Resources/app/administration/.stylelintcache
+          key: admin-lint-${{ runner.os }}-${{ env.INPUTS_HASH }}-${{ github.run_id }}
+          restore-keys: |
+            admin-lint-${{ runner.os }}-${{ env.INPUTS_HASH }}-
+          lookup-only: ${{ github.event_name != 'pull_request' }}
 
+      # A fresh checkout changes every modification time, so the caches have to compare the file contents
       - name: Lint
         working-directory: src/Administration/Resources/app/administration
-        run: npm run lint
+        run: npm run lint -- --cache-strategy content
       - name: Lint unused code
         working-directory: src/Administration/Resources/app/administration
         run: npm run lint:fallow
@@ -72,7 +81,19 @@ jobs:
         run: npm run lint:types
       - name: Lint scss
         working-directory: src/Administration/Resources/app/administration
-        run: npm run lint:scss
+        run: npm run lint:scss -- --cache-strategy content
+
+      # Saves results of full runs only: a pull request that restored a cache does not save its own.
+      # The nightly saves the cache of trunk, which every pull request can restore.
+      - name: Save ESLint and Stylelint cache
+        if: ${{ github.event_name != 'merge_group' && (github.event_name != 'pull_request' || steps.lint-cache.outputs.cache-matched-key == '') }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            src/Administration/Resources/app/administration/.eslintcache
+            src/Administration/Resources/app/administration/.stylelintcache
+          key: ${{ steps.lint-cache.outputs.cache-primary-key }}
+
       - name: Format
         working-directory: src/Administration/Resources/app/administration
         run: npm run format

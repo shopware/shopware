@@ -13,6 +13,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -119,5 +120,58 @@ class EntityWriteEventTest extends TestCase
 
         $event->error();
         static::assertSame(1, $callback2->counter);
+    }
+
+    public function testDryRunDropsSuccessCallbacksButKeepsErrorCallbacks(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addState(Context::DRY_RUN);
+
+        $event = EntityWriteEvent::create(WriteContext::createFromContext($context), []);
+
+        $calls = new class {
+            public int $success = 0;
+
+            public int $error = 0;
+        };
+        $successCallback = static function () use ($calls): void {
+            ++$calls->success;
+        };
+        $errorCallback = static function () use ($calls): void {
+            ++$calls->error;
+        };
+
+        $event->addSuccess($successCallback);
+        $event->addError($errorCallback);
+
+        $event->success();
+        static::assertSame(0, $calls->success, 'A dry-run is rolled back, so the write never becomes durable');
+
+        $event->error();
+        static::assertSame(1, $calls->error);
+
+        $context->removeState(Context::DRY_RUN);
+        $event->success();
+        static::assertSame(1, $calls->success, 'The same callbacks run once the write is no dry-run');
+    }
+
+    public function testDropsSuccessCallbacksOfAFreshContextInsideTheDryRunScope(): void
+    {
+        $event = EntityWriteEvent::create(WriteContext::createFromContext(Context::createDefaultContext()), []);
+
+        $calls = new class {
+            public int $count = 0;
+        };
+        $event->addSuccess(static function () use ($calls): void {
+            ++$calls->count;
+        });
+
+        DryRunScope::run(Context::createDefaultContext(), static function () use ($event): void {
+            $event->success();
+        });
+        static::assertSame(0, $calls->count, 'The context has no dry-run state, but the write is rolled back with the scope');
+
+        $event->success();
+        static::assertSame(1, $calls->count);
     }
 }

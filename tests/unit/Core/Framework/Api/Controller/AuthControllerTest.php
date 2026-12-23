@@ -115,13 +115,45 @@ class AuthControllerTest extends TestCase
 
     public function testRateLimitThrowsApiException(): void
     {
-        static::assertSame(ApiException::API_AUTH_THROTTLED, $this->getThrottledException()->getErrorCode());
+        $rateLimiter = static::createStub(RateLimiter::class);
+        $rateLimiter->method('ensureAccepted')
+            ->willThrowException(new RateLimitExceededException(time() + 60));
+
+        $controller = new AuthController(
+            static::createStub(AuthorizationServer::class),
+            static::createStub(PsrHttpFactory::class),
+            $rateLimiter,
+            static::createStub(Connection::class),
+        );
+
+        try {
+            $controller->token(new Request());
+            static::fail('A throttled login must throw an ApiException');
+        } catch (ApiException $exception) {
+            static::assertSame(ApiException::API_AUTH_THROTTLED, $exception->getErrorCode());
+        }
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]
     public function testRateLimitThrowsNotificationCodeUntilNextMajor(): void
     {
-        static::assertSame(ApiException::API_NOTIFICATION_THROTTLED, $this->getThrottledException()->getErrorCode());
+        $rateLimiter = static::createStub(RateLimiter::class);
+        $rateLimiter->method('ensureAccepted')
+            ->willThrowException(new RateLimitExceededException(time() + 60));
+
+        $controller = new AuthController(
+            static::createStub(AuthorizationServer::class),
+            static::createStub(PsrHttpFactory::class),
+            $rateLimiter,
+            static::createStub(Connection::class),
+        );
+
+        try {
+            $controller->token(new Request());
+            static::fail('A throttled login must throw an ApiException');
+        } catch (ApiException $exception) {
+            static::assertSame(ApiException::API_NOTIFICATION_THROTTLED, $exception->getErrorCode());
+        }
     }
 
     #[DataProvider('transactionalGrantTypes')]
@@ -178,30 +210,5 @@ class AuthControllerTest extends TestCase
     {
         yield 'authorization code' => ['authorization_code'];
         yield 'refresh token' => ['refresh_token'];
-    }
-
-    private function getThrottledException(): ApiException
-    {
-        $rateLimiter = static::createStub(RateLimiter::class);
-        $rateLimiter->method('ensureAccepted')
-            ->willThrowException(new RateLimitExceededException(time() + 60));
-
-        $controller = new AuthController(
-            static::createStub(AuthorizationServer::class),
-            static::createStub(PsrHttpFactory::class),
-            $rateLimiter,
-            static::createStub(Connection::class),
-        );
-
-        $request = new Request(server: ['REMOTE_ADDR' => '10.0.0.1']);
-        $request->request->set('username', 'admin');
-
-        try {
-            $controller->token($request);
-        } catch (ApiException $exception) {
-            return $exception;
-        }
-
-        static::fail('A throttled login must throw an ApiException');
     }
 }

@@ -194,6 +194,27 @@ class AppManagerTest extends TestCase
             ->update($manifest, new AppUpdateParameters(), AppFixture::createAppEntity(active: false), Context::createDefaultContext());
     }
 
+    // Represents the app introducing a backend for the first time after an update
+    public function testUpdateWithFirstSetup(): void
+    {
+        // The app doesn't have a secret because it had no backend up until this point
+        $app = AppFixture::createAppEntity(name: 'test');
+        static::assertNull($app->getAppSecret());
+
+        // Now the app introduces a backend
+        $manifest = ManifestFixture::empty()->withSetup();
+
+        $context = Context::createDefaultContext();
+        $appRepository = new StaticEntityRepository([new AppCollection([$app]), new AppCollection([$app]), new AppCollection([$app])]);
+
+        $this->registrationService->expects($this->once())
+            ->method('registerApp')
+            ->with($manifest, $app->getId(), static::logicalNot(static::isEmpty()), $context);
+
+        $this->createAppManager($appRepository)
+            ->update($manifest, new AppUpdateParameters(), $app, $context);
+    }
+
     public function testUpdateResetsActiveAppsLoader(): void
     {
         $app = AppFixture::createAppEntity(active: true);

@@ -871,6 +871,15 @@ This already works in 6.7.
 
 ## API
 
+### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8
+
+Since 6.7.2.0, a throttled request to `/api/oauth/token` returns the error code `FRAMEWORK__NOTIFICATION_THROTTLED` with the message "Notification throttled for N seconds.", and so does `/api/oauth/authorize`.
+With 6.8, both endpoints return `FRAMEWORK__AUTH_THROTTLED` with the message "Auth throttled for N seconds.".
+The status code `429` and the wait time in `meta.parameters.seconds` stay the same.
+If your API client checks the error code of these endpoints, also accept `FRAMEWORK__AUTH_THROTTLED`.
+Activate the `v6.8.0.0` feature flag to get the new error code now.
+`ApiException::notificationThrottled()` and `ApiException::API_NOTIFICATION_THROTTLED` are deprecated, use `ApiException::authThrottled()` and `ApiException::API_AUTH_THROTTLED` instead.
+
 ### App template priority requires a value when set explicitly
 
 Stored `template_load_priority` `null` values of the `app` database table are replaced with `0`.

@@ -39,6 +39,6 @@ describe('src/module/sw-cms/elements/html/component', () => {
 
     it('renders the value in the HTML editor', async () => {
         const wrapper = await createWrapper();
-        expect(wrapper.html()).toContain('<div><h1>Test</h1></div>');
+        expect(wrapper.find('sw-code-editor-stub').attributes('value')).toBe('<div><h1>Test</h1></div>');
     });
 });

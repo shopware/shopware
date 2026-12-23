@@ -832,8 +832,9 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
         return 2;
     }
 
-    // An extension outside any shop: its paths are relative to where the command runs.
-    const projectRoot = shopRoot || process.cwd();
+    // An extension outside any shop: its paths are relative to where the command was started.
+    // npm runs the script in the Administration folder and keeps the folder it was started in as INIT_CWD.
+    const projectRoot = shopRoot || process.env.INIT_CWD || process.cwd();
     const write = parsed.flags.has('--write');
     const all = parsed.flags.has('--all');
 

@@ -185,22 +185,26 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
 
     describe('--extension', () => {
         let outside: string;
-        let projectRootEnv: string | undefined;
+        let savedEnv: Record<string, string | undefined>;
 
         beforeEach(() => {
             outside = createTempProject('sw-tooling-upgrade-cli-standalone-');
             writePlugin(outside, 'AcmeStandalone');
             commitAll(path.join(outside, 'AcmeStandalone'));
-            projectRootEnv = process.env.PROJECT_ROOT;
+            // npm sets INIT_CWD for the Jest run itself.
+            savedEnv = { PROJECT_ROOT: process.env.PROJECT_ROOT, INIT_CWD: process.env.INIT_CWD };
             delete process.env.PROJECT_ROOT;
+            delete process.env.INIT_CWD;
         });
 
         afterEach(() => {
-            if (projectRootEnv === undefined) {
-                delete process.env.PROJECT_ROOT;
-            } else {
-                process.env.PROJECT_ROOT = projectRootEnv;
-            }
+            Object.entries(savedEnv).forEach(([name, value]) => {
+                if (value === undefined) {
+                    delete process.env[name];
+                } else {
+                    process.env[name] = value;
+                }
+            });
 
             cleanupTempProject(outside);
         });
@@ -237,6 +241,20 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
                     'utf8',
                 ),
             ).toContain('<mt-button');
+        });
+
+        /** @characterization */
+        it('reads a relative path from the folder npm was started in, not from the one npm runs the script in', async () => {
+            process.env.INIT_CWD = outside;
+            jest.spyOn(process, 'cwd').mockReturnValue(administrationRoot);
+
+            const exitCode = await runUpgradeCli([
+                `--administration-root=${administrationRoot}`,
+                '--extension=AcmeStandalone',
+            ]);
+
+            expect(exitCode).toBe(0);
+            expect(output.join('\n')).toContain('AcmeStandalone  AcmeStandalone');
         });
 
         it('repeats every folder in the command that applies a dry run in a shop', async () => {

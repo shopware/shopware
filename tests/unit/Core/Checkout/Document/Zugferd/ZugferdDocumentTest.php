@@ -665,6 +665,32 @@ class ZugferdDocumentTest extends TestCase
         static::assertSame('Delivery', $allowanceCharge->getElementsByTagName('Reason')->item(0)?->nodeValue);
     }
 
+    /**
+     * @param list<string> $expectedAmounts
+     */
+    #[TestWith([-4.99, ['4.19', '-4.19'], '0.00'])]
+    #[TestWith([-2.0, ['4.19', '-1.68'], '2.51'])]
+    public function testShippingDiscountOnAnInvoiceIsWrittenAsNegativeDeliveryCharge(float $discount, array $expectedAmounts, string $expectedChargeTotal): void
+    {
+        $document = $this->createDocument(isGross: true);
+        $document->withDelivery(new OrderDeliveryCollection([
+            $this->createOrderDeliveryItem(4.99, 19.0, true),
+            $this->createOrderDeliveryItem($discount, 19.0, true),
+        ]));
+
+        $dom = $this->getDom($document);
+
+        $amounts = [];
+        foreach ($dom->getElementsByTagName('SpecifiedTradeAllowanceCharge') as $allowanceCharge) {
+            static::assertSame('true', self::nodeValue($allowanceCharge, 'Indicator'));
+            $amounts[] = self::nodeValue($allowanceCharge, 'ActualAmount');
+        }
+
+        static::assertSame($expectedAmounts, $amounts);
+        $summation = $dom->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+        static::assertSame($expectedChargeTotal, self::nodeValue($summation, 'ChargeTotalAmount'));
+    }
+
     public function testWithDeliveryAddsChargeNodeForPositiveCorrectionShippingCosts(): void
     {
         $dom = $this->createDeliveryDocumentDom(10.0, ZugferdInvoiceType::CORRECTION);

@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Checkout\Cart\Order;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartBehavior;
@@ -1176,7 +1177,9 @@ class RecalculationServiceTest extends TestCase
         static::assertSame(225.98, $order->getAmountTotal());
     }
 
-    public function testRecalculationOfPinnedDeletedPromotion(): void
+    #[TestWith(['OTHER'], 'deleted')]
+    #[TestWith(['GET5'], 'deleted, and a new promotion uses its code')]
+    public function testRecalculationOfPinnedDeletedPromotion(string $newPromotionCode): void
     {
         $cart = $this->generateDemoCart();
         ['orderId' => $orderId, 'orderDateTime' => $orderDateTime, 'stateId' => $stateId] = $this->persistCart($cart);
@@ -1189,6 +1192,7 @@ class RecalculationServiceTest extends TestCase
 
         // used promotions could still be deleted before 6.7.3.0
         static::getContainer()->get(Connection::class)->delete('promotion', ['id' => Uuid::fromHexToBytes($promotionId)]);
+        $this->createPromotion(10.0, $newPromotionCode, PromotionDiscountEntity::TYPE_PERCENTAGE);
 
         $versionId = $this->createVersionedOrder($orderId);
         $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, 224.79);

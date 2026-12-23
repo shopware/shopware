@@ -76,7 +76,7 @@ class StockStorage extends AbstractStockStorage
     }
 
     /**
-     * Locks closeout products only, normal products may be oversold.
+     * Lock all ordered products in primary key order. Only closeout products restrict the quantity.
      *
      * @param array<string, int> $quantities
      *
@@ -90,35 +90,28 @@ class StockStorage extends AbstractStockStorage
 
         $version = Uuid::fromHexToBytes(Defaults::LIVE_VERSION);
 
-        $closeoutIds = $this->connection->fetchFirstColumn(
+        // Read inherited closeout flags without including parent rows in the locking query block.
+        $products = $this->connection->fetchAllAssociative(
             <<<'SQL'
-                SELECT product.id
+                SELECT LOWER(HEX(product.id)) AS id, product.stock,
+                    COALESCE(product.is_closeout, (
+                        SELECT parent.is_closeout
+                        FROM product parent
+                        WHERE parent.id = product.parent_id AND parent.version_id = product.version_id
+                    ), 0) AS is_closeout
                 FROM product
-                LEFT JOIN product parent
-                    ON parent.id = product.parent_id
-                    AND parent.version_id = product.version_id
-                WHERE product.id IN (:ids)
-                    AND product.version_id = :version
-                    AND COALESCE(product.is_closeout, parent.is_closeout, 0) = 1
+                WHERE product.id IN (:ids) AND product.version_id = :version
+                ORDER BY product.id
+                FOR UPDATE
             SQL,
             ['ids' => Uuid::fromHexToBytesList(array_keys($quantities)), 'version' => $version],
             ['ids' => ArrayParameterType::BINARY]
         );
 
-        if ($closeoutIds === []) {
-            return [];
-        }
-
-        $stocks = $this->connection->fetchAllKeyValue(
-            'SELECT LOWER(HEX(id)), stock FROM product WHERE id IN (:ids) AND version_id = :version FOR UPDATE',
-            ['ids' => $closeoutIds, 'version' => $version],
-            ['ids' => ArrayParameterType::BINARY]
-        );
-
         $insufficient = [];
-        foreach ($stocks as $id => $stock) {
-            if ((int) $stock < $quantities[(string) $id]) {
-                $insufficient[] = (string) $id;
+        foreach ($products as $product) {
+            if ($product['is_closeout'] && (int) $product['stock'] < $quantities[$product['id']]) {
+                $insufficient[] = $product['id'];
             }
         }
 

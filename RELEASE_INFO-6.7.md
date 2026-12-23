@@ -47,11 +47,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 Two checkouts could both order the last units of a closeout product and drive its stock below zero.
 `OrderPersister` now writes the order in a transaction and calls the new `AbstractStockStorage::lockForOrder()` before the order is written.
-The default `StockStorage` locks the closeout products of the cart and rejects the order with a `ProductOutOfStockError` when their stock is too low.
-Normal products are not locked and can still be oversold.
+The default `StockStorage` locks all ordered products in primary key order. Normal products can still be oversold.
+If a closeout product has insufficient stock, `OrderPersister` rejects the order with a `ProductOutOfStockError` unless the context grants `CheckoutPermissions::SKIP_PRODUCT_STOCK_VALIDATION`.
 Decorators of `AbstractStockStorage` inherit the behaviour from the decorated storage.
 Replacements that do not decorate the core storage can override `lockForOrder()` to reserve stock in their own inventory.
 Clients placing orders should handle this error by reloading the cart.
+
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.

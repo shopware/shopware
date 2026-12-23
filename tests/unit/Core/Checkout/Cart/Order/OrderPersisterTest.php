@@ -13,6 +13,7 @@ use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Order\OrderConversionContext;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
 use Shopware\Core\Checkout\Cart\Order\OrderPersister;
+use Shopware\Core\Checkout\CheckoutPermissions;
 use Shopware\Core\Checkout\Order\Exception\EmptyCartException;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Content\Product\Stock\AbstractStockStorage;
@@ -57,6 +58,28 @@ class OrderPersisterTest extends TestCase
         $id = $persister->persist($cart, $context);
 
         static::assertSame('test-id', $id);
+    }
+
+    public function testSkippingStockValidationStillLocksProducts(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->setPermissions([CheckoutPermissions::SKIP_PRODUCT_STOCK_VALIDATION => true]);
+        $productId = 'a07b5464f9434b8cb75a6119d421f22b';
+        $cart = new Cart('token');
+        $cart->add(new LineItem($productId, LineItem::PRODUCT_LINE_ITEM_TYPE, $productId));
+
+        $storage = $this->createMock(AbstractStockStorage::class);
+        $storage->expects($this->once())->method('lockForOrder')
+            ->with([$productId => 1], $context->getContext())
+            ->willReturn([$productId]);
+
+        $converter = static::createStub(OrderConverter::class);
+        $converter->method('convertToOrder')->willReturn(['id' => 'order-id']);
+        $repo = $this->createMock(EntityRepository::class);
+        $repo->expects($this->once())->method('create');
+
+        $persister = new OrderPersister($repo, $converter, static::createStub(CartSerializationCleaner::class), $this->createTransactionalConnection(), $storage);
+        static::assertSame('order-id', $persister->persist($cart, $context));
     }
 
     public function testWithBlockingCart(): void

@@ -41,7 +41,7 @@ abstract class AbstractStockStorage
     /**
      * Called inside the transaction that writes an order, before the order is written.
      * Implementations lock the stock of the given products until that transaction ends and return the ids of
-     * the products whose stock does not cover the ordered quantity. The order is rejected for these products.
+     * the products whose stock does not cover the ordered quantity. The caller handles stock validation permissions.
      *
      * @param array<string, int> $quantities ordered quantity per product id
      *

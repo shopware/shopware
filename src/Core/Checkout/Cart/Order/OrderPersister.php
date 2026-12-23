@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Cart\CartSerializationCleaner;
 use Shopware\Core\Checkout\Cart\Error\ErrorCollection;
 use Shopware\Core\Checkout\Cart\Exception\InvalidCartException;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
+use Shopware\Core\Checkout\CheckoutPermissions;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Content\Product\Cart\ProductOutOfStockError;
@@ -66,7 +67,7 @@ class OrderPersister implements OrderPersisterInterface
         // Stock is locked and checked in the transaction that writes the order and decrements the stock,
         // so concurrent checkouts cannot take the same last units.
         RetryableWriteTransaction::retryable($this->connection, function () use ($order, $cart, $context): void {
-            $this->assertStock($cart, $context->getContext());
+            $this->assertStock($cart, $context);
 
             $context->getContext()->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($order): void {
                 $this->orderRepository->create([$order], $context);
@@ -76,7 +77,7 @@ class OrderPersister implements OrderPersisterInterface
         return $order['id'];
     }
 
-    private function assertStock(Cart $cart, Context $context): void
+    private function assertStock(Cart $cart, SalesChannelContext $context): void
     {
         $quantities = [];
         $labels = [];
@@ -94,8 +95,13 @@ class OrderPersister implements OrderPersisterInterface
             return;
         }
 
+        $insufficient = $this->stockStorage->lockForOrder($quantities, $context->getContext());
+        if ($context->hasPermission(CheckoutPermissions::SKIP_PRODUCT_STOCK_VALIDATION)) {
+            return;
+        }
+
         $errors = new ErrorCollection();
-        foreach ($this->stockStorage->lockForOrder($quantities, $context) as $productId) {
+        foreach ($insufficient as $productId) {
             $errors->add(new ProductOutOfStockError($productId, $labels[$productId] ?? $productId));
         }
 

@@ -96,6 +96,11 @@ class ProductIndexerTest extends TestCase
     public function testHandleSearchesTheSalesChannelLanguagesOnce(): void
     {
         $ids = new IdsCollection();
+        static::getContainer()->get('product_stream.repository')->create([[
+            'id' => $ids->get('stream'),
+            'name' => 'test',
+            'filters' => [['type' => 'equals', 'field' => 'active', 'value' => '1']],
+        ]], Context::createDefaultContext());
         static::getContainer()->get('product.repository')->create(
             [(new ProductBuilder($ids, 'product'))->price(10)->build()],
             Context::createDefaultContext()

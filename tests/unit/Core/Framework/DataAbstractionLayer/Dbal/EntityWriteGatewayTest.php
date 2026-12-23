@@ -277,16 +277,43 @@ class EntityWriteGatewayTest extends TestCase
             'expectedBeforeStates' => [$state1, [], $state2],
         ];
 
-        $compState1 = ['id' => "a|b\0", 'version_id' => 'c', 'name' => 'first'];
-        $compState2 = ['id' => 'a', 'version_id' => "b\0|c", 'name' => 'second'];
-
-        yield 'composite primary keys with delimiter bytes and reversed key order' => [
+        yield 'composite primary keys that collide when joined by a delimiter' => [
             'commandPrimaryKeys' => [
-                ['version_id' => 'c', 'id' => "a|b\0"],
-                ['version_id' => "b\0|c", 'id' => 'a'],
+                ['id' => 'ab', 'version_id' => 'c'],
+                ['id' => 'a', 'version_id' => 'bc'],
+                ['id' => 'a|b', 'version_id' => 'c'],
+                ['id' => 'a', 'version_id' => 'b|c'],
+                ['id' => "a\0b", 'version_id' => 'c'],
+                ['id' => 'a', 'version_id' => "b\0c"],
             ],
-            'loadedStates' => [$compState2, $compState1],
-            'expectedBeforeStates' => [$compState1, $compState2],
+            'loadedStates' => [
+                ['id' => 'a', 'version_id' => "b\0c", 'name' => 'sixth'],
+                ['id' => "a\0b", 'version_id' => 'c', 'name' => 'fifth'],
+                ['id' => 'a', 'version_id' => 'b|c', 'name' => 'fourth'],
+                ['id' => 'a|b', 'version_id' => 'c', 'name' => 'third'],
+                ['id' => 'a', 'version_id' => 'bc', 'name' => 'second'],
+                ['id' => 'ab', 'version_id' => 'c', 'name' => 'first'],
+            ],
+            'expectedBeforeStates' => [
+                ['id' => 'ab', 'version_id' => 'c', 'name' => 'first'],
+                ['id' => 'a', 'version_id' => 'bc', 'name' => 'second'],
+                ['id' => 'a|b', 'version_id' => 'c', 'name' => 'third'],
+                ['id' => 'a', 'version_id' => 'b|c', 'name' => 'fourth'],
+                ['id' => "a\0b", 'version_id' => 'c', 'name' => 'fifth'],
+                ['id' => 'a', 'version_id' => "b\0c", 'name' => 'sixth'],
+            ],
+        ];
+
+        $stateAb = ['id' => 'a', 'version_id' => 'b', 'name' => 'first'];
+        $stateBa = ['id' => 'b', 'version_id' => 'a', 'name' => 'second'];
+
+        yield 'composite primary keys with a different column order per command' => [
+            'commandPrimaryKeys' => [
+                ['id' => 'a', 'version_id' => 'b'],
+                ['version_id' => 'a', 'id' => 'b'],
+            ],
+            'loadedStates' => [$stateBa, $stateAb],
+            'expectedBeforeStates' => [$stateAb, $stateBa],
         ];
 
         $parentState = ['id' => 'X', 'version_id' => 'L', 'name' => 'parent'];

@@ -145,7 +145,8 @@ export default class ProductListing extends ShopwareComponent {
         const url = new URL(window.location);
         const query = new URLSearchParams(this.activeParams).toString();
 
-        history.pushState(null, '', `${url.pathname}?${query}`);
+        // The hash stays, it may name the tab this listing is in.
+        history.pushState(null, '', `${url.pathname}?${query}${url.hash}`);
     }
 
     /**

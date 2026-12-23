@@ -1,7 +1,7 @@
 meta:
   label: "Product Review Summary"
   labelSnippet: "sw-experience-studio.elements.product-review-summary.label"
-  description: "Rating summary for a product: average rating, per-star breakdown and a login prompt for guests."
+  description: "Rating summary of a product with the average rating and the number of reviews per star."
   icon: "regular-star-half"
   illustration: "product-review-summary"
   category: "commerce"
@@ -9,8 +9,9 @@ meta:
   copilot:
     summary: "Product rating summary (average and per-star breakdown)."
     hints:
-      - "Use on a product detail page; place it anywhere alongside the Product Reviews element."
-      - "It shows the aggregate rating only; the review list and controls are separate elements."
+      - "Use on a product detail page. Place it anywhere on the same page as the Product Reviews element."
+      - "It shows the overall rating only. The review list, the filters and the review form are separate elements."
+      - "Renders nothing while the product has no reviews."
 
 properties:
   reviews:
@@ -18,4 +19,4 @@ properties:
     required: false
     title: "Reviews"
     titleSnippet: "sw-experience-studio.elements.product-review-summary.reviews.title"
-    description: "Hydrated review result the summary reads its rating matrix and totals from. Received as root-scoped context from the page, which loads it once, so the summary and the reviews element beside it share the same load."
+    description: "The loaded reviews of the product. The summary reads the average rating and the rating counts from it. The page loads it once and shares it with all review elements."

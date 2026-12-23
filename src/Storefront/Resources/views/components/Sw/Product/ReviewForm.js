@@ -2,70 +2,141 @@ export default class ProductReviewForm extends ShopwareComponent {
 
     static options = {
         productId: null,
+        editLabel: null,
     };
 
     init() {
-        // The guest view renders only the login card, so there is nothing to wire up.
+        this.modalEl = this.el.querySelector('.sw-product-review-form__modal');
+
+        // Guests get the login modal instead of the form.
+        this.loginLink = this.el.querySelector('.sw-product-review-form__login-link');
         this.formEl = this.el.querySelector('.sw-product-review-form__form');
         if (!this.formEl) {
+            this.onLoginModalShow = this.onLoginModalShow.bind(this);
+            this.modalEl?.addEventListener('show.bs.modal', this.onLoginModalShow);
+
             return;
         }
 
-        this.successAlert = this.el.querySelector('.sw-product-review-form__success');
+        this.triggerBtn = this.el.querySelector('.sw-product-review-form__trigger');
+        this.emptyText = this.el.querySelector('.sw-product-review-form__empty');
         this.errorAlert = this.el.querySelector('.sw-product-review-form__error');
         this.idInput = this.formEl.querySelector('input[name="id"]');
+        this.dismissButtons = this.modalEl?.querySelectorAll('[data-bs-dismiss="modal"]') ?? [];
 
-        // Sw:Form owns the AJAX submit and emits the outcome on the bus; we only react to our own form.
+        // Sw:Form submits the form and reports the result over the event bus.
+        this.onFormSubmit = this.onFormSubmit.bind(this);
         this.onFormResponse = this.onFormResponse.bind(this);
         this.onFormError = this.onFormError.bind(this);
+        this.onFormValidationFailed = this.onFormValidationFailed.bind(this);
+        this.onModalShow = this.onModalShow.bind(this);
+        this.onModalHide = this.onModalHide.bind(this);
+        window.Shopware.on('Form:Submit', this.onFormSubmit);
         window.Shopware.on('Form:Response', this.onFormResponse);
         window.Shopware.on('Form:Error', this.onFormError);
-
-        this.initToggle();
+        window.Shopware.on('Form:ValidationFailed', this.onFormValidationFailed);
+        this.modalEl?.addEventListener('show.bs.modal', this.onModalShow);
+        this.modalEl?.addEventListener('hide.bs.modal', this.onModalHide);
     }
 
     destroy() {
         if (!this.formEl) {
+            this.modalEl?.removeEventListener('show.bs.modal', this.onLoginModalShow);
+
             return;
         }
 
+        window.Shopware.off('Form:Submit', this.onFormSubmit);
         window.Shopware.off('Form:Response', this.onFormResponse);
         window.Shopware.off('Form:Error', this.onFormError);
+        window.Shopware.off('Form:ValidationFailed', this.onFormValidationFailed);
+        this.modalEl?.removeEventListener('show.bs.modal', this.onModalShow);
+        this.modalEl?.removeEventListener('hide.bs.modal', this.onModalHide);
+    }
 
-        this.destroyToggle();
+    /**
+     * Passes the current hash to the login, so the guest returns to the same tab.
+     */
+    onLoginModalShow() {
+        const fragment = window.location.hash.slice(1);
+        if (!this.loginLink || !fragment) {
+            return;
+        }
+
+        const url = new URL(this.loginLink.href);
+        if (!url.searchParams.has('redirectTo')) {
+            return;
+        }
+
+        url.searchParams.set('redirectParameters[_fragment]', fragment);
+        this.loginLink.href = url.toString();
     }
 
     isOwnForm(payload) {
         return Boolean(payload) && payload.form === this.formEl;
     }
 
+    onModalShow() {
+        this.toggle(this.errorAlert, false);
+    }
+
     /**
-     * A saved review is held for moderation, but the list shows a customer their own pending review, so
-     * the Product Reviews element reloads to reveal it. Here the form gives way to the confirmation and the
-     * edit teaser, so the review can be edited again.
+     * Prevents closing the modal while the review is being submitted.
      */
+    onModalHide(event) {
+        if (this.formEl.getAttribute('aria-busy') === 'true') {
+            event.preventDefault();
+        }
+    }
+
+    onFormSubmit(payload) {
+        if (this.isOwnForm(payload)) {
+            this.setDismissDisabled(true);
+        }
+    }
+
+    onFormValidationFailed(payload) {
+        if (this.isOwnForm(payload)) {
+            this.setDismissDisabled(false);
+        }
+    }
+
+    setDismissDisabled(disabled) {
+        this.dismissButtons.forEach((button) => {
+            button.disabled = disabled;
+        });
+    }
+
     onFormResponse(payload) {
         if (!this.isOwnForm(payload)) {
             return;
         }
 
-        // Adopt the created/updated review id (from the JSON response) so a follow-up edit targets it
-        // instead of creating a duplicate.
+        this.setDismissDisabled(false);
+
+        // Keep the review id, so the next submit edits this review instead of creating a new one.
         const reviewId = payload.payload?.id;
         if (reviewId && this.idInput) {
             this.idInput.value = reviewId;
         }
 
-        this.toggle(this.errorAlert, false);
-        this.toggle(this.successAlert, true);
+        this.toggle(this.emptyText, false);
+        this.setEditLabel();
 
-        this.formEl.classList.add('d-none');
-        this.teaser?.classList.remove('d-none');
-        // The review now exists, so editing it can be cancelled back to the teaser.
-        this.cancelBtn?.classList.remove('d-none');
-        this.successAlert?.focus();
+        // The review list confirms the review and takes the focus, so the modal has to give it back first.
+        this.closeModal(() => {
+            window.Shopware.emit('ReviewForm:Submitted', { productId: this.options.productId, form: this.formEl });
+        });
+    }
 
-        window.Shopware.emit('ReviewForm:Submitted', { productId: this.options.productId, form: this.formEl });
+    closeModal(onClosed) {
+        const modal = window.bootstrap?.Modal.getInstance(this.modalEl);
+        if (modal) {
+            this.modalEl.addEventListener('hidden.bs.modal', onClosed, { once: true });
+            modal.hide();
+        } else {
+            onClosed();
+        }
     }
 
     onFormError(payload) {
@@ -73,8 +144,23 @@ export default class ProductReviewForm extends ShopwareComponent {
             return;
         }
 
-        this.toggle(this.successAlert, false);
+        this.setDismissDisabled(false);
+
         this.toggle(this.errorAlert, true);
+    }
+
+    setEditLabel() {
+        if (!this.options.editLabel) {
+            return;
+        }
+
+        const modalTitle = this.modalEl?.querySelector('.sw-modal__title');
+
+        [this.triggerBtn, modalTitle].forEach((el) => {
+            if (el) {
+                el.textContent = this.options.editLabel;
+            }
+        });
     }
 
     toggle(el, visible) {
@@ -84,45 +170,5 @@ export default class ProductReviewForm extends ShopwareComponent {
 
         el.hidden = !visible;
         el.classList.toggle('d-none', !visible);
-    }
-
-    // --- Teaser toggle (editing an existing review) -----------------------------------------
-
-    initToggle() {
-        // Only rendered when the customer already has a review: a teaser stands in for the form.
-        this.teaser = this.el.querySelector('.js-review-form-teaser');
-        if (!this.teaser) {
-            return;
-        }
-
-        this.onOpen = () => this.showForm();
-        this.onCancel = () => this.showTeaser();
-
-        this.toggleBtn = this.el.querySelector('.js-review-form-toggle');
-        this.cancelBtn = this.el.querySelector('.js-review-form-cancel');
-
-        this.toggleBtn?.addEventListener('click', this.onOpen);
-        this.cancelBtn?.addEventListener('click', this.onCancel);
-    }
-
-    destroyToggle() {
-        this.toggleBtn?.removeEventListener('click', this.onOpen);
-        this.cancelBtn?.removeEventListener('click', this.onCancel);
-    }
-
-    showForm() {
-        // Reopening to edit clears the previous round's confirmation/error.
-        this.toggle(this.successAlert, false);
-        this.toggle(this.errorAlert, false);
-
-        this.teaser?.classList.add('d-none');
-        this.formEl.classList.remove('d-none');
-        this.formEl.querySelector('.sw-form-field__control')?.focus();
-    }
-
-    showTeaser() {
-        this.formEl.classList.add('d-none');
-        this.teaser?.classList.remove('d-none');
-        this.toggleBtn?.focus();
     }
 }

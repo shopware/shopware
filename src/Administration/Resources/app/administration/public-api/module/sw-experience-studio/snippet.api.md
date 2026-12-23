@@ -460,6 +460,8 @@ keys
   sw-experience-studio.elements.tabs-panel.alignment.options.justified.label
   sw-experience-studio.elements.tabs-panel.alignment.options.start.label
   sw-experience-studio.elements.tabs-panel.alignment.title
+  sw-experience-studio.elements.tabs-panel.deepLinking.helpText
+  sw-experience-studio.elements.tabs-panel.deepLinking.title
   sw-experience-studio.elements.tabs-panel.label
   sw-experience-studio.elements.tabs-panel.slots.tabs.description
   sw-experience-studio.elements.tabs-panel.slots.tabs.title

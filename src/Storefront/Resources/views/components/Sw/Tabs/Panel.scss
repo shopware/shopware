@@ -1,7 +1,9 @@
 .sw-tabs {
-    --sw-tabs-content-padding: var(--spacer-md);
+    --sw-tabs-content-padding: var(--spacer-lg);
 
     margin-bottom: var(--spacer-md);
+    // Room above the tabs when the page scrolls to them, for example for a link that opens one of them.
+    scroll-margin-top: var(--spacer-md);
 }
 
 .sw-tabs__content {

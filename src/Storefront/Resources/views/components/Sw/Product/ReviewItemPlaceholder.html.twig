@@ -1,0 +1,24 @@
+{# ludtwig-ignore-file #}
+{# @sw-package framework #}
+{# @internal #}
+
+{% set attributeDefaults = {
+    class: 'sw-product-review-item-placeholder placeholder-glow',
+    'aria-hidden': 'true',
+} %}
+
+<div {{ attributes.defaults(attributeDefaults) }}>
+    <div class="sw-product-review-item-placeholder__info">
+        <span class="placeholder col-3 col-md-2"></span>
+        <span class="placeholder col-3 col-md-2"></span>
+    </div>
+
+    <div class="sw-product-review-item-placeholder__title">
+        <span class="placeholder col-6 col-md-4"></span>
+    </div>
+
+    <div class="sw-product-review-item-placeholder__content">
+        <span class="placeholder col-12"></span>
+        <span class="placeholder col-8"></span>
+    </div>
+</div>

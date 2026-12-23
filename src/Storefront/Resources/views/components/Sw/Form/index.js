@@ -484,8 +484,11 @@ export default class Form extends ShopwareComponent {
     getSubmitButtons() {
         const buttons = Array.from(this.el.querySelectorAll('button[type="submit"]'));
 
-        if (this.el.id) {
-            buttons.push(...document.querySelectorAll(`button[type="submit"][form="${this.el.id}"]`));
+        // Read as an attribute, because a field named `id` shadows the `id` property of the form.
+        const formId = this.el.getAttribute('id');
+
+        if (formId) {
+            buttons.push(...document.querySelectorAll(`button[type="submit"][form="${formId}"]`));
         }
 
         return buttons;

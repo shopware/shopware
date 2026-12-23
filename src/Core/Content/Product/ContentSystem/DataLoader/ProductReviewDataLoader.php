@@ -31,6 +31,16 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
 {
     public const SOURCE = 'product_review';
 
+    /**
+     * The highest rating a review can have. Ratings start at 1.
+     */
+    private const MAX_POINTS = 5;
+
+    /**
+     * A rating no review can have. The review loader builds a filter for it that matches no review.
+     */
+    private const NO_RATING = '0';
+
     public function __construct(
         private readonly AbstractProductReviewLoader $productReviewLoader
     ) {
@@ -69,6 +79,18 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
             return ContentDataLoaderResult::notFound();
         }
 
+        // The review filters send several ratings in one value, like the options of a listing filter: "5|2".
+        // The review loader only reads a list of ratings, so it gets a copy of the request that carries one.
+        $points = $request->query->all()['points'] ?? null;
+        if (\is_string($points)) {
+            $points = $points === '' ? [] : explode('|', $points);
+        }
+
+        if (\is_array($points)) {
+            $request = clone $request;
+            $request->query->set('points', $this->filterRatings($points));
+        }
+
         // Any ShopwareHttpException (e.g. reviews switched off for the sales channel) degrades the element to
         // notFound(); anything else propagates, matching the degradation boundary in
         // Framework/ContentSystem/Hydration/DataLoader/README.md.
@@ -83,5 +105,42 @@ class ProductReviewDataLoader extends AbstractContentDataLoader
         }
 
         return ContentDataLoaderResult::cachedExternally($result);
+    }
+
+    /**
+     * Keeps each rating of the scale once. The review loader builds one filter per rating it gets,
+     * so the number of filters must not follow the length of a request value.
+     * If a value was sent but no valid rating (1 to 5) is left, it returns NO_RATING, so the result is empty
+     * instead of showing all reviews.
+     *
+     * @param array<mixed> $points
+     *
+     * @return list<string>
+     */
+    private function filterRatings(array $points): array
+    {
+        $ratings = [];
+        $hasValue = false;
+        foreach ($points as $point) {
+            if ($point !== '') {
+                $hasValue = true;
+            }
+
+            if (!\is_string($point) || !ctype_digit($point)) {
+                continue;
+            }
+
+            $rating = (int) $point;
+            if ($rating >= 1 && $rating <= self::MAX_POINTS) {
+                $ratings[$rating] = (string) $rating;
+            }
+        }
+
+        // An empty list means "no filter" to the review loader and would return all reviews.
+        if ($ratings === [] && $hasValue) {
+            return [self::NO_RATING];
+        }
+
+        return array_values($ratings);
     }
 }

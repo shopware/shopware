@@ -1,0 +1,90 @@
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+
+.sw-product-review-summary__rating {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--spacer-xs);
+    margin-bottom: var(--spacer-lg);
+    text-align: center;
+}
+
+.sw-product-review-summary__rating-value {
+    margin-bottom: 0;
+    font-size: 3rem;
+    font-weight: $font-weight-medium;
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+.sw-product-review-summary__count {
+    margin-bottom: 0;
+    color: var(--bs-secondary-color);
+}
+
+// One shared grid, so the columns line up across all rows.
+.sw-product-review-summary__breakdown {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    gap: var(--spacer-sm);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.sw-product-review-summary__breakdown-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+}
+
+.sw-product-review-summary__breakdown-bar {
+    --bs-progress-height: 0.5rem;
+    --bs-progress-border-radius: var(--bs-border-radius-pill);
+}
+
+.sw-product-review-summary__breakdown-fill {
+    background-color: var(--sw-rating-color);
+    transform-origin: left center;
+    animation: sw-product-review-summary-breakdown-grow 0.6s ease-out 0.3s backwards;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+// Staggered per row. The 0.3s base delay waits for the fade of an opening tab.
+@for $row from 2 through 5 {
+    .sw-product-review-summary__breakdown-row:nth-child(#{$row}) .sw-product-review-summary__breakdown-fill {
+        animation-delay: #{0.3 + ($row - 1) * 0.08}s;
+    }
+}
+
+@keyframes sw-product-review-summary-breakdown-grow {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+.sw-product-review-summary__breakdown-label,
+.sw-product-review-summary__breakdown-count {
+    font-variant-numeric: tabular-nums;
+}
+
+.sw-product-review-summary__breakdown-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacer-xs);
+}
+
+.sw-product-review-summary__breakdown-star {
+    --sw-icon-base-size: 1em;
+    color: var(--sw-rating-color);
+}
+
+.sw-product-review-summary__breakdown-count {
+    text-align: right;
+    color: var(--bs-secondary-color);
+}

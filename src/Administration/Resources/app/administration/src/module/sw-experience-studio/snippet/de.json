@@ -1004,6 +1004,10 @@
             }
           }
         },
+        "deepLinking": {
+          "title": "Verlinkbare Tabs",
+          "helpText": "Ergänzt die URL der Seite um den geöffneten Tab, zum Beispiel #bewertungen, sodass ein Link einen bestimmten Tab öffnen kann. Der Name ergibt sich aus dem Titel des Tabs."
+        },
         "slots": {
           "tabs": {
             "title": "Tabs",
@@ -1287,7 +1291,7 @@
       },
       "product-reviews": {
         "name": "Produktbewertungen",
-        "description": "Bewertungsübersicht, Bewertungsliste, Sortier- und Sprachfilter sowie das Bewertungsformular für ein Produkt, in einem Raster angeordnet."
+        "description": "Bewertungsübersicht, Bewertungsformular, Filter und Bewertungsliste für ein Produkt, in einem Raster angeordnet."
       },
       "tab-panel": {
         "name": "Tab-Bereich",

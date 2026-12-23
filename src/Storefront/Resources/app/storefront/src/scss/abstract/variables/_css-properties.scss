@@ -20,6 +20,11 @@ Exposes custom SCSS variables of the Storefront as CSS custom properties.
     --icon-review-color: #{$icon-review-color};
     --progress-bar-review: #{$progress-bar-review};
 
+    // Rating stars and rating bars of the Twig UX components.
+    // Set directly, not passed through from a SCSS variable to allow a different color without affecting the core.
+    --sw-rating-color: #fbbc04;
+    --sw-rating-empty-color: var(--bs-gray-600);
+
     --element-backdrop-bg: #{$element-backdrop-bg};
 
     --spacer-xs: #{$spacer-xs};

@@ -92,26 +92,43 @@ class ReviewsComponentTest extends TestCase
         $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(five: 3, four: 1), $entities, total: 4, totalInCurrentLanguage: 4));
 
         static::assertStringContainsString('data-component="Sw:Product:Reviews"', $html);
-        static::assertSame(2, substr_count($html, 'class="sw-product-reviews__item"'));
+        static::assertSame(2, substr_count($html, 'class="sw-product-review-item"'));
         static::assertStringContainsString('Great product', $html);
         static::assertStringContainsString('Works as described', $html);
 
         // Summary and filters are their own elements now, not part of this one.
-        static::assertStringNotContainsString('sw-product-reviews__summary', $html);
+        static::assertStringNotContainsString('sw-product-review-summary', $html);
         static::assertStringNotContainsString('js-reviews-sort', $html);
     }
 
-    public function testReviewFormShowsLoginNoticeForGuests(): void
+    public function testReviewFormAsksGuestsToLogIn(): void
     {
-        // Generator defaults to a logged-in customer, so a guest state has to be requested explicitly.
+        $result = $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0);
+        $html = $this->render('Sw:Product:ReviewForm', $result, withoutCustomer: true);
+
+        // The button opens a notice instead of jumping to the login page right away.
+        static::assertStringContainsString('sw-product-review-form__trigger', $html);
+        static::assertStringContainsString('data-bs-toggle="modal"', $html);
+        static::assertStringContainsString('sw-product-review-form__login-text', $html);
+
+        // From there a link leads to the login page, which returns the visitor to the product.
+        static::assertStringContainsString('sw-product-review-form__login-link', $html);
+        static::assertStringContainsString('redirectTo=frontend.detail.page', $html);
+        static::assertStringContainsString(urlencode('redirectParameters[productId]') . '=' . $result->getProductId(), $html);
+
+        // The form itself is only for logged-in customers.
+        static::assertStringNotContainsString('sw-product-review-form__form', $html);
+
         $guest = new CustomerEntity();
         $guest->setId(Uuid::randomHex());
         $guest->setGuest(true);
 
-        $html = $this->render('Sw:Product:ReviewForm', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0), $guest);
+        $html = $this->render('Sw:Product:ReviewForm', $result, $guest);
 
-        // Guests get the login prompt instead of the form.
-        static::assertStringContainsString('sw-product-review-form__login', $html);
+        // A guest account gets the same notice, but no redirect target:
+        // with one the login page would send the guest straight back instead of logging the guest account out.
+        static::assertStringContainsString('sw-product-review-form__login-link', $html);
+        static::assertStringNotContainsString('redirectTo', $html);
         static::assertStringNotContainsString('sw-product-review-form__form', $html);
     }
 
@@ -123,7 +140,10 @@ class ReviewsComponentTest extends TestCase
 
         $html = $this->render('Sw:Product:ReviewForm', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0), $customer);
 
-        static::assertStringNotContainsString('sw-product-review-form__login', $html);
+        // The button opens the modal instead of linking to the login.
+        static::assertStringNotContainsString('redirectTo=frontend.detail.page', $html);
+        static::assertStringContainsString('data-bs-toggle="modal"', $html);
+        static::assertStringContainsString('sw-product-review-form__modal', $html);
 
         // The AJAX form and its fields render for a logged-in customer.
         static::assertStringContainsString('sw-product-review-form__form', $html);
@@ -135,14 +155,9 @@ class ReviewsComponentTest extends TestCase
         static::assertStringContainsString('sw-form-star-rating', $html);
         static::assertStringContainsString('sw-form-star-rating__star', $html);
         static::assertStringContainsString('data-star-point="5"', $html);
-
-        // Without an existing review the edit teaser is present but hidden (revealed after submitting),
-        // and the form is visible right away.
-        static::assertMatchesRegularExpression('/js-review-form-teaser[^"]*d-none/', $html);
-        static::assertDoesNotMatchRegularExpression('/sw-product-review-form__form[^"]*d-none/', $html);
     }
 
-    public function testReviewFormShowsEditTeaserWhenCustomerHasReviewed(): void
+    public function testReviewFormPrefillsTheExistingReview(): void
     {
         $customer = new CustomerEntity();
         $customer->setId(Uuid::randomHex());
@@ -158,15 +173,9 @@ class ReviewsComponentTest extends TestCase
 
         $html = $this->render('Sw:Product:ReviewForm', $result, $customer);
 
-        // The teaser stands in for the form, which is present but hidden and offers a cancel action.
-        static::assertStringContainsString('js-review-form-teaser', $html);
-        static::assertStringContainsString('js-review-form-toggle', $html);
-        static::assertStringContainsString('js-review-form-cancel', $html);
-        static::assertMatchesRegularExpression('/sw-product-review-form__form[^"]*d-none/', $html);
-
-        // The existing review pre-fills the form.
         static::assertStringContainsString('My review title', $html);
         static::assertStringContainsString('name="id"', $html);
+        static::assertStringNotContainsString('sw-product-review-form__empty', $html);
     }
 
     /**
@@ -185,9 +194,9 @@ class ReviewsComponentTest extends TestCase
         static::assertStringNotContainsString('sw-product-review-form__form', $html);
     }
 
-    public function testReviewsElementRendersEmptyStateWithoutAList(): void
+    public function testReviewsElementRendersANoticeWhenAFilterLeavesNoReviews(): void
     {
-        $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(), new ProductReviewCollection(), 0, 0));
+        $html = $this->render('Sw:Product:Reviews', $this->reviewResult($this->matrix(five: 2), new ProductReviewCollection(), 0, 0));
 
         static::assertStringContainsString('sw-product-reviews__empty', $html);
         static::assertStringNotContainsString('sw-product-reviews__list', $html);
@@ -220,7 +229,7 @@ class ReviewsComponentTest extends TestCase
         $html = $this->render('Sw:Product:Reviews', null);
 
         static::assertStringContainsString('data-component="Sw:Product:Reviews"', $html);
-        static::assertStringContainsString('sw-product-reviews__empty', $html);
+        static::assertStringNotContainsString('sw-product-reviews__list', $html);
     }
 
     /**
@@ -248,26 +257,11 @@ class ReviewsComponentTest extends TestCase
     {
         $html = $this->render('Sw:Product:ReviewSummary', $this->reviewResult($this->matrix(five: 3, four: 1), new ProductReviewCollection(), total: 4, totalInCurrentLanguage: 4));
 
-        static::assertStringContainsString('sw-product-reviews__summary', $html);
+        static::assertStringContainsString('sw-product-review-summary', $html);
         static::assertStringContainsString('sw-rating-stars', $html);
 
         // One breakdown row per rating point, always five, driven by the matrix.
-        static::assertSame(5, substr_count($html, 'class="sw-product-reviews__breakdown-row"'));
-    }
-
-    /**
-     * The summary shows the aggregate rating only; the login notice belongs to the Product Reviews element.
-     */
-    public function testSummaryElementDoesNotRenderTheLoginNotice(): void
-    {
-        $guest = new CustomerEntity();
-        $guest->setId(Uuid::randomHex());
-        $guest->setGuest(true);
-
-        $html = $this->render('Sw:Product:ReviewSummary', $this->reviewResult($this->matrix(five: 1), new ProductReviewCollection(), total: 1, totalInCurrentLanguage: 1), $guest);
-
-        static::assertStringContainsString('sw-product-reviews__summary', $html);
-        static::assertStringNotContainsString('sw-product-reviews__login', $html);
+        static::assertSame(5, substr_count($html, 'class="sw-product-review-summary__breakdown-row"'));
     }
 
     /**
@@ -287,7 +281,14 @@ class ReviewsComponentTest extends TestCase
         static::assertStringContainsString('data-component="Sw:Product:ReviewFilters"', $html);
         static::assertStringContainsString('js-reviews-sort', $html);
         static::assertStringContainsString('js-reviews-language-toggle', $html);
-        static::assertMatchesRegularExpression('/<option value="points"[^>]*selected/', $html);
+        static::assertMatchesRegularExpression('/<option\s+value="points"[^>]*selected/', $html);
+
+        // The star ratings and the language toggle are in the dropdown of a filter item, as in the product listing.
+        static::assertStringContainsString('data-component="Sw:Filter:Item"', $html);
+        static::assertSame(5, substr_count($html, 'js-reviews-points'));
+        // Only a rating somebody gave can be chosen.
+        static::assertMatchesRegularExpression('/<input[^>]*name="points"\s+value="5"\s*>/', $html);
+        static::assertMatchesRegularExpression('/<input[^>]*name="points"\s+value="4"\s+disabled="disabled"\s*>/', $html);
     }
 
     public function testIndicatorRendersAverageRatingAndReviewCountLink(): void
@@ -327,8 +328,13 @@ class ReviewsComponentTest extends TestCase
     /**
      * @param array<string, mixed> $props
      */
-    private function render(string $component, ?ProductReviewResult $reviews, ?CustomerEntity $customer = null, array $props = []): string
-    {
+    private function render(
+        string $component,
+        ?ProductReviewResult $reviews,
+        ?CustomerEntity $customer = null,
+        array $props = [],
+        bool $withoutCustomer = false,
+    ): string {
         $twig = static::getContainer()->get('twig');
         static::assertInstanceOf(Environment::class, $twig);
 
@@ -337,12 +343,18 @@ class ReviewsComponentTest extends TestCase
 
         // The components read the `context` global (login state, config scope), which the storefront Twig
         // extension only exposes for an active request carrying a sales-channel context.
+        $context = Generator::generateSalesChannelContext(customer: $customer);
+        if ($withoutCustomer) {
+            // The generator fills in a logged-in customer, so a visitor without one has to be requested explicitly.
+            $context->assign(['customer' => null]);
+        }
+
         $request = new Request();
-        $request->attributes->set(
-            PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT,
-            Generator::generateSalesChannelContext(customer: $customer),
-        );
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $context);
         $requestStack->push($request);
+
+        // Twig resolves its globals once and keeps them, so a second render would still see the context of the first.
+        $twig->resetGlobals();
 
         try {
             return $twig
@@ -350,6 +362,7 @@ class ReviewsComponentTest extends TestCase
                 ->render(['name' => $component, 'reviews' => $reviews, 'props' => $props]);
         } finally {
             $requestStack->pop();
+            $twig->resetGlobals();
         }
     }
 

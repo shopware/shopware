@@ -1,0 +1,98 @@
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
+
+.sw-product-review-item {
+    position: relative;
+    padding: var(--spacer-md) 0;
+    border-bottom: var(--bs-border-width) solid var(--bs-border-color-translucent);
+
+    &:first-child {
+        padding-top: 0;
+    }
+
+    &:last-child {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    > :last-child {
+        margin-bottom: 0;
+    }
+}
+
+.sw-product-review-item__placeholder {
+    position: absolute;
+    inset: 0;
+    padding: inherit;
+    overflow: hidden;
+    visibility: hidden;
+}
+
+.is--loading .sw-product-review-item__placeholder {
+    visibility: visible;
+}
+
+.is--loading .sw-product-review-item > :not(.sw-product-review-item__placeholder) {
+    visibility: hidden;
+}
+
+.sw-product-review-item__info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacer-xs) var(--spacer-sm);
+    margin-bottom: 0.75rem;
+}
+
+// Resets the legacy `.badge` margin. The gap of the row sets the spacing.
+.badge.sw-product-review-item__badge {
+    --bs-badge-padding-x: var(--spacer-sm);
+
+    margin: 0;
+}
+
+.sw-product-review-item__date {
+    color: var(--bs-secondary-color);
+}
+
+.sw-product-review-item__title {
+    margin-bottom: var(--spacer-xs);
+    font-size: var(--bs-body-font-size);
+    font-weight: $font-weight-bold;
+}
+
+.sw-product-review-item__content {
+    margin-bottom: var(--spacer-md);
+    word-break: break-word;
+}
+
+.sw-product-review-item__comment {
+    padding-left: var(--spacer-md);
+    border-left: 3px solid var(--bs-border-color-translucent);
+}
+
+.sw-product-review-item__comment-label {
+    margin-bottom: var(--spacer-xs);
+    color: var(--bs-secondary-color);
+}
+
+.sw-product-review-item__comment-text {
+    margin-bottom: 0;
+    word-break: break-word;
+}
+
+@include media-breakpoint-up(md) {
+    // The first and last item keep their padding reset: it has the higher specificity.
+    .sw-product-review-item {
+        padding-block: var(--spacer-lg);
+    }
+}
+
+// Must come after the item rules, which reset the padding of the first and last item.
+.sw-product-review-item.is--own {
+    padding: var(--spacer-md);
+    border: 0;
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-tertiary-bg);
+}

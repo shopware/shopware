@@ -172,6 +172,76 @@ class ProductReviewDataLoaderTest extends TestCase
         static::assertSame($productId, $capturedProductId);
     }
 
+    #[TestDox('hands several ratings sent in one value to the review loader as a list, on a copy of the request')]
+    public function testLoadPassesRatingsOfOneValueToTheReviewLoaderAsAList(): void
+    {
+        $request = new Request(['points' => '5|2', 'sort' => 'points']);
+
+        $capturedRequest = null;
+        $this->productReviewLoader
+            ->method('load')
+            ->willReturnCallback(function (Request $request) use (&$capturedRequest): ProductReviewResult {
+                $capturedRequest = $request;
+
+                return static::createStub(ProductReviewResult::class);
+            });
+
+        $this->loader->load(
+            new LoaderInputs(['property' => Uuid::randomHex()]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            $request,
+        );
+
+        static::assertInstanceOf(Request::class, $capturedRequest);
+        static::assertSame(['5', '2'], $capturedRequest->query->all()['points']);
+        static::assertSame('points', $capturedRequest->query->get('sort'));
+
+        // The filters element reads the value as it was sent, so the request of the page keeps it.
+        static::assertSame('5|2', $request->query->get('points'));
+    }
+
+    /**
+     * @param string|array<mixed> $points
+     * @param list<string> $expectedRatings
+     */
+    #[DataProvider('provideRatingsOfARequest')]
+    #[TestDox('hands only ratings of the scale to the review loader, each once')]
+    public function testLoadKeepsEachRatingOfTheScaleOnce(string|array $points, array $expectedRatings): void
+    {
+        $capturedRequest = null;
+        $this->productReviewLoader
+            ->method('load')
+            ->willReturnCallback(function (Request $request) use (&$capturedRequest): ProductReviewResult {
+                $capturedRequest = $request;
+
+                return static::createStub(ProductReviewResult::class);
+            });
+
+        $this->loader->load(
+            new LoaderInputs(['property' => Uuid::randomHex()]),
+            self::requirement(),
+            Generator::generateSalesChannelContext(),
+            new Request(['points' => $points]),
+        );
+
+        static::assertInstanceOf(Request::class, $capturedRequest);
+        static::assertSame($expectedRatings, $capturedRequest->query->all()['points']);
+    }
+
+    /**
+     * @return iterable<string, array{string|array<mixed>, list<string>}>
+     */
+    public static function provideRatingsOfARequest(): iterable
+    {
+        yield 'a rating that is repeated thousands of times counts once' => [str_repeat('5|', 4000) . '2', ['5', '2']];
+        yield 'values that are no rating of the scale are dropped' => ['0|6|-1|4.5|abc||3', ['3']];
+        yield 'a value without a valid rating (1 to 5) returns no reviews' => ['abc', ['0']];
+        yield 'a list without a valid rating (1 to 5) returns no reviews' => [['9', '0'], ['0']];
+        yield 'an empty value returns all reviews' => ['', []];
+        yield 'a list of ratings is bounded like a single value' => [['5', '5', '9', ['4'], '2'], ['5', '2']];
+    }
+
     #[TestDox('resolves an unset property to the declared productId default')]
     public function testUnsetPropertyResolvesToDeclaredProductIdDefault(): void
     {

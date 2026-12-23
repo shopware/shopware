@@ -1,0 +1,81 @@
+.sw-product-review-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacer-sm);
+}
+
+// Same icon size as the "More filters" button of the product listing.
+.sw-product-review-filters__btn.btn-filter {
+    --sw-btn-filter-icon-size: 1.1rem;
+}
+
+// The line is at the bottom, because a fieldset draws its top border behind the legend.
+.sw-product-review-filters__group:not(:last-child) {
+    border-bottom: var(--bs-border-width) solid var(--bs-gray-300);
+}
+
+.sw-product-review-filters__title {
+    // Resets the float and size Bootstrap gives a legend.
+    float: none;
+    margin: 0;
+    padding: var(--spacer-md) 0.75rem var(--spacer-sm);
+    font-size: var(--bs-body-font-size);
+    font-weight: var(--font-weight-semibold);
+}
+
+.sw-product-review-filters__list {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+// Same paddings as Sw:Filter:Type:MultiSelectFilter.
+.sw-product-review-filters__option {
+    display: flex;
+    align-items: center;
+    padding: 0.375rem 0.75rem;
+    border-bottom: var(--bs-border-width) solid var(--bs-gray-300);
+
+    &:last-child {
+        border-bottom: 0;
+    }
+
+    &:hover {
+        background-color: var(--bs-tertiary-bg);
+    }
+}
+
+.sw-product-review-filters__checkbox {
+    flex-shrink: 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.sw-product-review-filters__label {
+    display: flex;
+    align-items: center;
+    gap: var(--spacer-sm);
+    width: 100%;
+    margin-left: var(--spacer-sm);
+    cursor: pointer;
+}
+
+.sw-product-review-filters__points-count {
+    color: var(--bs-secondary-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.sw-product-review-filters__sort {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 100%;
+    border-color: transparent;
+    color: var(--bs-body-color);
+    background-color: var(--bs-gray-200);
+
+    &:hover {
+        border-color: var(--bs-border-color);
+        background-color: var(--bs-white);
+    }
+}

@@ -1,0 +1,105 @@
+{# ludtwig-ignore-file #}
+{# @sw-package framework #}
+{# @internal #}
+
+{% props
+    review,
+    maxPoints = 5,
+    isOwn = false,
+    sellerName = config('core.basicInformation.shopName'),
+%}
+
+{% set reviewItemCVA = cva({
+    base: 'sw-product-review-item',
+    variants: {
+        isOwn: {
+            true: 'is--own',
+        },
+    },
+}) %}
+
+{% set titleId = 'sw-product-review-item-title-' ~ random() %}
+
+{% set attributeDefaults = {
+    class: reviewItemCVA.apply({ isOwn }),
+    'aria-labelledby': titleId,
+} %}
+
+<article {{ attributes.defaults(attributeDefaults) }}>
+    {# Covers the content while an ancestor is loading. First, so the last content element stays the last child. #}
+    <twig:Sw:Product:ReviewItemPlaceholder class="sw-product-review-item__placeholder"/>
+
+    {% block info %}
+        <div class="sw-product-review-item__info">
+            <div class="sw-product-review-item__points">
+                <twig:Sw:Rating:Stars
+                    :stars="review.points"
+                    :maxStars="maxPoints"
+                    :allowHalf="true"
+                    altText="{{ 'detail.reviewRatingAltText'|trans({ '%points%': review.points, '%maxPoints%': maxPoints }) }}"
+                />
+            </div>
+
+            <time
+                class="sw-product-review-item__date small"
+                datetime="{{ review.createdAt|date('c') }}"
+            >
+                {{ review.createdAt|format_date('long') }}
+            </time>
+
+            {% if isOwn %}
+                <twig:Sw:Badge
+                    class="sw-product-review-item__badge"
+                    variant="info"
+                    :subtle="true"
+                    :pill="true"
+                    text="{{ 'detail.reviewOwnBadge'|trans }}"
+                />
+
+                {% if not review.status %}
+                    <twig:Sw:Badge
+                        class="sw-product-review-item__badge"
+                        variant="warning"
+                        :subtle="true"
+                        :pill="true"
+                        text="{{ 'detail.reviewPendingBadge'|trans }}"
+                    />
+                {% endif %}
+            {% endif %}
+        </div>
+
+        <h3
+            id="{{ titleId }}"
+            class="sw-product-review-item__title h5"
+            {% if review.language %}lang="{{ review.language.translationCode.code }}"{% endif %}
+        >
+            {{ review.title }}
+        </h3>
+    {% endblock %}
+
+    {% block content %}
+        <p
+            class="sw-product-review-item__content"
+            {% if review.language %}lang="{{ review.language.translationCode.code }}"{% endif %}
+        >
+            {{ review.content|nl2br }}
+        </p>
+    {% endblock %}
+
+    {% block comment %}
+        {% if review.comment %}
+            <div class="sw-product-review-item__comment">
+                <p class="sw-product-review-item__comment-label small">
+                    {% if sellerName %}
+                        {{ 'detail.reviewSellerReplyFromLabel'|trans({ '%name%': sellerName })|sw_sanitize }}
+                    {% else %}
+                        {{ 'detail.reviewSellerReplyLabel'|trans|sw_sanitize }}
+                    {% endif %}
+                </p>
+                <p class="sw-product-review-item__comment-text">
+                    {{ review.comment|nl2br }}
+                </p>
+            </div>
+        {% endif %}
+    {% endblock %}
+</article>

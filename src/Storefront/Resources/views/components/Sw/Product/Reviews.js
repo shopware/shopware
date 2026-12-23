@@ -1,5 +1,4 @@
 import ContentElementUtil from 'src/utility/content-element/content-element.util';
-import ElementLoadingIndicatorUtil from 'src/utility/loading-indicator/element-loading-indicator.util';
 
 export default class ProductReviews extends ShopwareComponent {
     static options = {
@@ -9,13 +8,14 @@ export default class ProductReviews extends ShopwareComponent {
     };
 
     init() {
+        this.contentEl = this.el.querySelector('.sw-product-reviews__content');
+        this.statusEl = this.el.querySelector('.sw-product-reviews__status');
+        this.confirmationEl = this.el.querySelector('.sw-product-reviews__confirmation');
+        this.errorEl = this.el.querySelector('.sw-product-reviews__error');
         this.domParser = new DOMParser();
         this.activeParams = this.paramsFromUrl();
         this.debouncedReload = this.debounce(this.reload.bind(this), 200);
 
-        // Filters, pagination and the review form are separate components (possibly outside this
-        // element), so they reach us over the event bus. Filters and form carry the product,
-        // the pagination carries the element id of the list it belongs to.
         this.onFiltersChange = this.handleFiltersChange.bind(this);
         this.onPageChange = this.handlePageChange.bind(this);
         this.onReviewSubmitted = this.handleReviewSubmitted.bind(this);
@@ -40,9 +40,10 @@ export default class ProductReviews extends ShopwareComponent {
             return;
         }
 
-        // Replace only the review controls and reset to the first page, keeping any unrelated query state.
+        // Also drops the page, so the list starts at page one.
         this.activeParams = { ...this.withoutReviewParams(), ...params };
-        this.debouncedReload();
+        this.toggleConfirmation(false);
+        this.debouncedReload('announce');
     }
 
     handlePageChange({ elementId, page }) {
@@ -51,7 +52,8 @@ export default class ProductReviews extends ShopwareComponent {
         }
 
         this.activeParams.p = page;
-        this.debouncedReload();
+        this.toggleConfirmation(false);
+        this.debouncedReload('focus');
     }
 
     handleReviewSubmitted({ productId }) {
@@ -59,16 +61,29 @@ export default class ProductReviews extends ShopwareComponent {
             return;
         }
 
-        // The customer's own review shows even while pending. Clear the review controls so it is not
-        // filtered out of view (default order is newest-first, so it lands on the first page), while
-        // keeping any unrelated query state.
+        // Reset filters and page, so the new review is not filtered out of view.
         this.activeParams = this.withoutReviewParams();
+        this.toggleConfirmation(true);
+        this.confirmationEl?.focus();
         this.debouncedReload();
+    }
+
+    toggleConfirmation(visible) {
+        this.toggleAlert(this.confirmationEl, visible);
+    }
+
+    toggleAlert(alertEl, visible) {
+        if (!alertEl) {
+            return;
+        }
+
+        alertEl.hidden = !visible;
+        alertEl.classList.toggle('d-none', !visible);
     }
 
     withoutReviewParams() {
         const preserved = { ...this.activeParams };
-        ['sort', 'language', 'p'].forEach((key) => delete preserved[key]);
+        ['sort', 'language', 'points', 'p'].forEach((key) => delete preserved[key]);
 
         return preserved;
     }
@@ -82,33 +97,78 @@ export default class ProductReviews extends ShopwareComponent {
         return params;
     }
 
-    async reload() {
+    /**
+     * The templates render a hidden Sw:Product:ReviewItemPlaceholder for each review item, and one for an empty list.
+     * Their styles show it while this element is loading.
+     */
+    setLoading(loading) {
+        this.el.classList.toggle('is--loading', loading);
+
+        if (loading) {
+            this.el.setAttribute('aria-busy', 'true');
+        } else {
+            this.el.removeAttribute('aria-busy');
+        }
+    }
+
+    /**
+     * @param {'announce'|'focus'} [after] Announce the new result, or move focus to it.
+     */
+    async reload(after) {
         if (!this.options.contentUrl) {
             return;
         }
 
-        ElementLoadingIndicatorUtil.create(this.el);
+        this.setLoading(true);
+        this.statusEl.textContent = '';
+        this.toggleAlert(this.errorEl, false);
 
-        // contentUrl (Twig path()) already carries the base path and elementId; add the runtime params.
+        // contentUrl already has the base path and elementId.
         const url = new URL(this.options.contentUrl, window.location.origin);
         Object.entries(this.activeParams).forEach(([key, value]) => url.searchParams.set(key, value));
 
-        const response = await fetch(url);
-        const html = await response.text();
-        const fresh = this.domParser
-            .parseFromString(html, 'text/html')
-            .querySelector(`[data-element-id="${this.el.dataset.elementId}"]`);
+        let fresh = null;
+        try {
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
 
-        // Swap only the inner content, keeping this element and this component instance alive — so the event-bus
-        // listeners stay registered exactly once and never accumulate. The fresh pagination re-initializes itself.
-        if (fresh) {
-            this.el.replaceChildren(...fresh.childNodes);
+            const html = await response.text();
+            fresh = this.domParser
+                .parseFromString(html, 'text/html')
+                .querySelector(`[data-element-id="${this.el.dataset.elementId}"]`);
+        } catch (error) {
+            console.error('[Sw:Product:Reviews]: Reload failed.', error);
         }
 
-        ElementLoadingIndicatorUtil.remove(this.el);
+        this.setLoading(false);
 
-        // Keep the URL and back button in sync with the applied sort, filter and page — not the elementId hint.
+        // The old list stays, but the filters already show the new selection: tell the customer it did not apply.
+        if (!fresh) {
+            this.toggleAlert(this.errorEl, true);
+            return;
+        }
+
+        this.contentEl.replaceChildren(...fresh.querySelector('.sw-product-reviews__content').childNodes);
+
+        if (after === 'announce') {
+            this.statusEl.textContent = fresh.querySelector('.sw-product-reviews__status').dataset.message;
+        }
+
+        if (after === 'focus') {
+            this.focusFirstReview();
+        }
+
+        // Keep the hash: it may name the tab the reviews are in.
         const query = new URLSearchParams(this.activeParams).toString();
-        window.history.pushState(null, '', `${window.location.pathname}?${query}`);
+        window.history.pushState(null, '', `${window.location.pathname}?${query}${window.location.hash}`);
+    }
+
+    focusFirstReview() {
+        const first = this.contentEl.querySelector('.sw-product-review-item');
+        first?.setAttribute('tabindex', '-1');
+        first?.focus({ preventScroll: true });
+        this.el.scrollIntoView({ block: 'start' });
     }
 }

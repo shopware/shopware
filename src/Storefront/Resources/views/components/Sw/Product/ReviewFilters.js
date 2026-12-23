@@ -6,10 +6,10 @@ export default class ProductReviewFilters extends ShopwareComponent {
 
     init() {
         this.onChange = this.onChange.bind(this);
-        this.controls = this.el.querySelectorAll('.js-reviews-sort, .js-reviews-language-toggle');
+        this.controls = this.el.querySelectorAll('.js-reviews-sort, .js-reviews-language-toggle, .js-reviews-points');
         this.controls.forEach((el) => el.addEventListener('change', this.onChange));
 
-        // A submitted review resets the list to the unfiltered default, so keep these controls in sync.
+        // The list drops its filters after a submitted review, so reset the controls too.
         this.onReviewSubmitted = this.handleReviewSubmitted.bind(this);
         window.Shopware.on('ReviewForm:Submitted', this.onReviewSubmitted);
     }
@@ -31,10 +31,11 @@ export default class ProductReviewFilters extends ShopwareComponent {
             sort.value = 'createdAt';
         }
 
-        const language = this.el.querySelector('.js-reviews-language-toggle');
-        if (language) {
-            language.checked = false;
-        }
+        this.el.querySelectorAll('.js-reviews-language-toggle, .js-reviews-points').forEach((filter) => {
+            filter.checked = false;
+        });
+
+        this.updateBadge();
     }
 
     onChange() {
@@ -50,7 +51,29 @@ export default class ProductReviewFilters extends ShopwareComponent {
             params.language = language.value;
         }
 
-        // The Sw:Product:Reviews element on the page listens and reloads its list; the filters render none.
+        // Several ratings are sent as one value: "5|2".
+        const points = Array.from(this.el.querySelectorAll('.js-reviews-points:checked'), (el) => el.value);
+        if (points.length > 0) {
+            params.points = points.join('|');
+        }
+
+        this.updateBadge();
+
+        // Sw:Product:Reviews listens and reloads its list.
         window.Shopware.emit('ReviewFilters:Change', { productId: this.options.productId, params });
+    }
+
+    /** Tells Sw:Filter:Item how many filters are active. */
+    updateBadge() {
+        const filter = this.el.querySelector('.sw-filter');
+        if (!filter) {
+            return;
+        }
+
+        const count = this.el.querySelectorAll('.js-reviews-language-toggle:checked, .js-reviews-points:checked').length;
+
+        filter.dispatchEvent(new CustomEvent('Filter:UpdateBadge', {
+            detail: { content: count > 0 ? `${count}` : '' },
+        }));
     }
 }

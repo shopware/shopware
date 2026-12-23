@@ -131,4 +131,40 @@ class ElasticsearchFieldMapperTest extends TestCase
             ],
         ], $formatted);
     }
+
+    public function testMapHtmlCustomFields(): void
+    {
+        $languageId = Uuid::randomHex();
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())->method('fetchAllKeyValue')->willReturn([
+            'cf_html' => 'html',
+            'cf_html_blocks' => 'html',
+            'cf_html_entities' => 'html',
+        ]);
+
+        $utils = new ElasticsearchIndexingUtils(
+            $connection,
+            new EventDispatcher(),
+            new ParameterBag(),
+        );
+
+        $mapper = new ElasticsearchFieldMapper($utils);
+
+        $formatted = $mapper->customFields(ProductDefinition::ENTITY_NAME, [
+            $languageId => [
+                'cf_html' => '<p><b>Replaces product number 501216</b></p>',
+                'cf_html_blocks' => '<p>first</p><p>second</p>',
+                'cf_html_entities' => '<p>AT&amp;T &nbsp; &quot;501216&quot;</p>',
+            ],
+        ], new Context(new SystemSource()));
+
+        static::assertSame([
+            $languageId => [
+                'cf_html' => 'Replaces product number 501216',
+                'cf_html_blocks' => 'first second',
+                'cf_html_entities' => 'AT&T "501216"',
+            ],
+        ], $formatted);
+    }
 }

@@ -480,6 +480,14 @@ Successful validation returns HTTP 204.
 `POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
 Send `billingAddress.company` when you register a business account, or `shippingAddress.company` when the registration has no billing address.
 
+## Throttled Admin API logins return `FRAMEWORK__AUTH_THROTTLED`
+
+Throttled requests to `/api/oauth/token` and `/api/oauth/authorize` changed from the error code `FRAMEWORK__NOTIFICATION_THROTTLED` to `FRAMEWORK__AUTH_THROTTLED`.
+The message changed from "Notification throttled for N seconds." to "Auth throttled for N seconds.".
+The status code `429` and the wait time in `meta.parameters.seconds` stayed the same.
+If your API client checks the error code of these endpoints, check for `FRAMEWORK__AUTH_THROTTLED` instead.
+`ApiException::notificationThrottled()` and `ApiException::API_NOTIFICATION_THROTTLED` were removed, use `ApiException::authThrottled()` and `ApiException::API_AUTH_THROTTLED` instead.
+
 <details>
 
 ## Administration password recovery
@@ -868,6 +876,29 @@ return static function (RoutingConfigurator $routes): void {
 ```
 
 XML package configuration below `Resources/config/packages/` can be migrated to YAML or PHP. YAML configuration (`services.yaml`, `routes.yaml`, package YAML files) remains supported.
+
+## `EntityRepository` no longer has the lazy ghost methods of Symfony
+
+`EntityRepository` no longer used `Symfony\Component\VarExporter\LazyGhostTrait`, because Symfony 8 removed the trait.
+The methods `createLazyGhost()`, `initializeLazyObject()`, `isLazyObjectInitialized()` and `resetLazyObject()` of `EntityRepository` were removed.
+Create a lazy repository with the native lazy objects of PHP:
+
+```php
+// Before
+$repository = EntityRepository::createLazyGhost($initializer);
+$initialized = $repository->isLazyObjectInitialized();
+$repository->initializeLazyObject();
+$repository->resetLazyObject();
+
+// After
+$reflection = new \ReflectionClass(EntityRepository::class);
+$repository = $reflection->newLazyGhost($initializer);
+$initialized = !$reflection->isUninitializedLazyObject($repository);
+$reflection->initializeLazyObject($repository);
+$reflection->resetAsLazyGhost($repository, $initializer);
+```
+
+Note that `ReflectionClass::isUninitializedLazyObject()` returns the inverse of `isLazyObjectInitialized()`, and `ReflectionClass::resetAsLazyGhost()` requires `$initializer` again and returns `void` instead of `bool`.
 
 ## `ThumbnailService::updateThumbnails()` received a new optional `$force` parameter
 
@@ -1879,6 +1910,14 @@ So does an `entityParam` that names no parameter of the tool method, except with
 App tools are checked against `<required-privileges>` of their `mcp.xml` as well.
 An integration whose role lacks one of them can no longer call the tool.
 
+## MCP tools: PHPStan checks the annotations of extension tools
+
+The PHPStan rule `McpToolAnnotationRule` (identifier `shopware.mcpToolAnnotation`) moves from `core-rules.neon` to `rules.neon`, so it also checks the MCP tools of plugins and bundles.
+It reports a tool whose `#[McpToolRequires]` privileges are all `:read` but whose `#[McpTool]` annotations set no `readOnlyHint`.
+It also reports a `readOnlyHint: true` tool that declares a privilege that is not a `:read` privilege, and a `destructiveHint: false` tool that declares a `:delete` privilege.
+
+Set `annotations: new ToolAnnotations(readOnlyHint: true)` on a tool that changes nothing, or `readOnlyHint: false` explicitly when it changes session state or other data no privilege covers.
+Add the rule to the `rules` of your PHPStan config before 6.8.0 to fix your tools early.
 ## MCP tool `shopware-order-state` deprecated in favor of `shopware-state-transition`
 
 The generic MCP tool `shopware-state-transition` moves records through their state machine for every entity that has a `StateMachineStateField`, for example `order`, `order_transaction`, `order_delivery`, `order_transaction_capture` and `order_transaction_capture_refund`, and for the Commercial entities that use Core state machines.

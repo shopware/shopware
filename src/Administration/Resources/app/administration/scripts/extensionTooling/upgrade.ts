@@ -278,12 +278,38 @@ function emptyRunResult(codemods: Codemod[]): CodemodRunResult {
     };
 }
 
+/** How a comment opens and closes in HTML, Twig and script syntax. */
+const COMMENT_SYNTAXES = [
+    { open: '<!--', close: '-->' },
+    { open: '{#', close: '#}' },
+    { open: '//', close: '\n' },
+];
+
+/** Whether a text holds nothing but whitespace and comments. */
+function isOnlyComments(text: string): boolean {
+    const rest = text.trimStart();
+
+    if (rest === '') {
+        return true;
+    }
+
+    const syntax = COMMENT_SYNTAXES.find(({ open }) => rest.startsWith(open));
+
+    if (!syntax) {
+        return false;
+    }
+
+    // A line comment ends with its line, which may be the last one.
+    const end = `${rest}\n`.indexOf(syntax.close, syntax.open.length);
+
+    return end !== -1 && isOnlyComments(rest.slice(end + syntax.close.length));
+}
+
 /** A fix that only inserts codemod comments, in script, HTML or Twig syntax, changes nothing at runtime. */
 function insertsOnlyTodoComments(fix: { range: [number, number]; text: string }): boolean {
     const [start, end] = fix.range;
-    const rest = fix.text.replace(/<!--[\s\S]*?-->|\{#[\s\S]*?#\}|\/\/[^\n]*/g, '');
 
-    return start === end && fix.text.includes('TODO Codemod') && rest.trim() === '';
+    return start === end && fix.text.includes('TODO Codemod') && isOnlyComments(fix.text);
 }
 
 function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]): CodemodRunResult {

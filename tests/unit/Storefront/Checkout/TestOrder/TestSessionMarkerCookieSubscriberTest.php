@@ -8,10 +8,9 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheResponseSubscriber;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Routing\StoreApiRouteScope;
+use Shopware\Core\Framework\Routing\RouteEventSubscriber;
 use Shopware\Core\PlatformRequest;
 use Shopware\Storefront\Checkout\TestOrder\TestSessionMarkerCookieSubscriber;
-use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,12 +32,13 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     private const OTHER_SALES_CHANNEL_ID = '0b1f8a6c2c9b4a5f9d3e7f1a2b3c4d5e';
 
     /**
-     * The session is saved at -1000, {@see CacheResponseSubscriber::setResponseCache()} sets the cache headers at -1500.
+     * {@see RouteEventSubscriber} dispatches the storefront event at -10, the session is saved at -1000,
+     * and {@see CacheResponseSubscriber::setResponseCache()} sets the cache headers at -1500.
      */
     public function testReadsTheMarkBeforeTheSessionIsSavedAndSetsTheCookieAfterTheCacheDecision(): void
     {
         static::assertSame(
-            [KernelEvents::RESPONSE => [['readSessionMark', -900], ['syncMarkerCookie', -1600]]],
+            ['storefront.scope.response' => 'readSessionMark', KernelEvents::RESPONSE => ['syncMarkerCookie', -1600]],
             TestSessionMarkerCookieSubscriber::getSubscribedEvents()
         );
     }
@@ -141,14 +141,6 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
         static::assertNull($this->markerCookieState($response));
     }
 
-    public function testOtherRouteScopesAreLeftAlone(): void
-    {
-        $request = $this->storefrontRequest(self::SALES_CHANNEL_ID, false);
-        $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [StoreApiRouteScope::ID]);
-
-        static::assertNull($this->markerCookieState($this->respond($request, new Response())));
-    }
-
     /**
      * Reading a closed session would start it again, so the cookie stays as it is.
      */
@@ -169,7 +161,6 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
         $request = new Request(
             cookies: [CheckoutTestMode::MARKER_COOKIE => '1'],
             attributes: [
-                PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [StorefrontRouteScope::ID],
                 PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID => self::SALES_CHANNEL_ID,
             ],
         );
@@ -190,7 +181,6 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
         $request = new Request(
             cookies: $cookieSent ? [CheckoutTestMode::MARKER_COOKIE => '1'] : [],
             attributes: [
-                PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [StorefrontRouteScope::ID],
                 PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID => self::SALES_CHANNEL_ID,
             ],
             server: $secure ? ['HTTPS' => 'on'] : [],

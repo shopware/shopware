@@ -7,7 +7,6 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\SsoException;
 use Shopware\Core\Framework\Sso\SsoUser\SsoUserService;
@@ -19,10 +18,12 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\User\UserEntity;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Tests\Integration\Core\Framework\Sso\Helper\FakeTokenGenerator;
 use Shopware\Tests\Integration\Core\Framework\Sso\Helper\FakeUserInstaller;
 use Shopware\Tests\Integration\Core\Framework\Sso\Helper\ValidUserServiceCreator;
 use Shopware\Tests\Unit\Core\Framework\Sso\TokenService\_fixtures\JwksIds;
+use Symfony\Component\Validator\Constraints\Length;
 
 /**
  * @internal
@@ -144,11 +145,10 @@ class UserServiceTest extends TestCase
         $tooLongGivenName = str_repeat('a', 256);
         $tokenResult = $this->createTokenResult((new FakeTokenGenerator())->setEmail($email)->setSubject($subject)->setGivenName($tooLongGivenName));
 
-        try {
-            $this->userService->getAndUpdateUserByExternalToken($tokenResult);
-            static::fail('The activation must fail for a first name longer than the user field allows');
-        } catch (WriteException) {
-        }
+        WriteViolations::assertRejectedAt(
+            ['/0/firstName' => Length::TOO_LONG_ERROR],
+            fn (): ExternalAuthUser => $this->userService->getAndUpdateUserByExternalToken($tokenResult),
+        );
 
         static::assertNull($this->getTokenUserData($subject), 'Without the oauth_user row the next login retries accepting the invite');
         static::assertFalse($this->getUserByEmail($email)->getActive());

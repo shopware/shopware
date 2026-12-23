@@ -231,6 +231,11 @@ final readonly class UserService
             && $user->getActive() === false;
     }
 
+    /**
+     * @codeCoverageIgnore
+     *
+     * @see \Shopware\Tests\Integration\Core\Framework\Sso\UserService\UserServiceTest
+     */
     private function activateInvitedUser(Context $context, UserEntity $userEntity, ParsedIdToken $parsedIdToken): void
     {
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($userEntity, $parsedIdToken): void {
@@ -246,6 +251,11 @@ final readonly class UserService
         });
     }
 
+    /**
+     * @codeCoverageIgnore
+     *
+     * @see \Shopware\Tests\Integration\Core\Framework\Sso\UserService\UserServiceTest
+     */
     private function isUsernameTakenByOtherUser(Context $context, string $username, string $userId): bool
     {
         $criteria = new Criteria();

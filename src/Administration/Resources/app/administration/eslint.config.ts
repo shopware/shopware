@@ -303,6 +303,8 @@ export default [
             '!scripts/codemods/sfc-migration/**/*',
             // Codemod inputs are intentionally old-style Options API components.
             'scripts/codemods/sfc-migration/__fixtures__/**/*',
+            // The sample extension the admin-tooling package is run against holds what the codemods rewrite.
+            'admin-tooling/__fixtures__/**/*',
             // Declaration-only type surface; admin-types imports the gitignored
             // generated entity schema, and spec-types references jest, so both
             // must stay outside the admin's own typed-lint program.
@@ -999,6 +1001,7 @@ export default [
     {
         files: [
             'extension-tooling/**/*.mjs',
+            'admin-tooling/**/*.js',
             'scripts/extensionTooling/**/*.ts',
             'scripts/codemods/sfc-migration/**/*.ts',
         ],

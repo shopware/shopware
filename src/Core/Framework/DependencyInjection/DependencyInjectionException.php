@@ -14,9 +14,11 @@ class DependencyInjectionException extends HttpException
     public const TAGGED_SERVICE_HAS_WRONG_TYPE = 'FRAMEWORK__TAGGED_SERVICE_HAS_WRONG_TYPE';
     public const PARAMETER_HAS_WRONG_TYPE = 'FRAMEWORK__PARAMETER_HAS_WRONG_TYPE';
     public const FEATURE_TAG_MISSING_FLAG = 'FRAMEWORK__FEATURE_TAG_MISSING_FLAG';
+    public const TWIG_CONTROLLER_TAG_MISSING_CONTROLLER = 'FRAMEWORK__TWIG_CONTROLLER_TAG_MISSING_CONTROLLER';
     public const DUPLICATE_REVERSE_MANY_TO_MANY_ASSOCIATION = 'FRAMEWORK__DUPLICATE_REVERSE_MANY_TO_MANY_ASSOCIATION';
     private const MCP_DUPLICATE_TOOL_NAME = 'FRAMEWORK__MCP_DUPLICATE_TOOL_NAME';
     private const MCP_UNKNOWN_TOOL_DEPENDENCY = 'FRAMEWORK__MCP_UNKNOWN_TOOL_DEPENDENCY';
+    private const MCP_UNKNOWN_TOOL_PRIVILEGE_ARGUMENT = 'FRAMEWORK__MCP_UNKNOWN_TOOL_PRIVILEGE_ARGUMENT';
 
     public static function projectDirNotInContainer(): self
     {
@@ -51,6 +53,16 @@ class DependencyInjectionException extends HttpException
             Response::HTTP_INTERNAL_SERVER_ERROR,
             self::PARAMETER_HAS_WRONG_TYPE,
             \sprintf('Parameter "%s" should be: "%s". Got: "%s"', $parameter, $expectedType, $actualType)
+        );
+    }
+
+    public static function twigControllerTagMissingController(string $serviceId): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::TWIG_CONTROLLER_TAG_MISSING_CONTROLLER,
+            'Service "{{ serviceId }}" is tagged as "shopware.twig.allowed_controller" without a "controller" attribute in the form "ClassName::method".',
+            ['serviceId' => $serviceId],
         );
     }
 
@@ -91,6 +103,29 @@ class DependencyInjectionException extends HttpException
             self::MCP_DUPLICATE_TOOL_NAME,
             'Duplicate MCP tool name "{{ toolName }}": services "{{ existingServiceId }}" and "{{ newServiceId }}" conflict. Use a unique namespace prefix (e.g. "your-plugin-tool-name").',
             ['toolName' => $toolName, 'existingServiceId' => $existingServiceId, 'newServiceId' => $newServiceId],
+        );
+    }
+
+    public static function unknownMcpToolPrivilegeArgument(string $toolName, string $method, string $argument): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::MCP_UNKNOWN_TOOL_PRIVILEGE_ARGUMENT,
+            'A #[McpToolRequires] of MCP tool "{{ toolName }}" reads the argument "{{ argument }}", but "{{ method }}()" has no such parameter. Check the argument name of the attribute.',
+            ['toolName' => $toolName, 'method' => $method, 'argument' => $argument],
+        );
+    }
+
+    /**
+     * @param class-string $inheritedFrom the ancestor that declares the attribute
+     */
+    public static function unknownInheritedMcpToolPrivilegeArgument(string $toolName, string $method, string $argument, string $inheritedFrom): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::MCP_UNKNOWN_TOOL_PRIVILEGE_ARGUMENT,
+            'MCP tool "{{ toolName }}" inherits a #[McpToolRequires] from "{{ inheritedFrom }}" that reads the argument "{{ argument }}", but "{{ method }}()" has no such parameter. Rename the parameter, or declare #[McpToolRequires] on the tool class itself.',
+            ['toolName' => $toolName, 'method' => $method, 'argument' => $argument, 'inheritedFrom' => $inheritedFrom],
         );
     }
 }

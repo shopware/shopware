@@ -259,9 +259,9 @@ export default {
     },
 
     watch: {
-        languageId() {
-            this.createdComponent();
-        },
+        languageId: 'createdComponent',
+
+        '$route.params.id': 'createdComponent',
     },
 
     created() {
@@ -270,6 +270,9 @@ export default {
 
     methods: {
         createdComponent() {
+            Object.assign(this, { mediaItem: null, isEmailAlreadyInUse: false, isUsernameUsed: false });
+            Object.assign(this, { userThemeSelection: null, userModuleIconColorsSelection: null });
+
             // Create the theme & module icon colors singleton before the first render — creating it inside a computed would trigger Vue's onMounted warning
             useTheme();
             useModuleIconColors();

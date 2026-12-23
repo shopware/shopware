@@ -11,6 +11,10 @@ const swPromotionDetailStore = Shopware.Store.register('swPromotionDetail', {
             isLoading: false,
         };
     },
+
+    getters: {
+        hasPendingSetGroupDeletions: (state) => state.setGroupIdsDelete.length > 0,
+    },
 });
 
 /**

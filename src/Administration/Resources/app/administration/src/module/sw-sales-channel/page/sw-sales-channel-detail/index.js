@@ -25,6 +25,9 @@ const REQUIRED_BASE_FIELDS = [
 
 const REQUIRED_PRODUCT_EXPORT_FIELDS = ['name'];
 
+const STORE_API_MCP_CONFIG_DOMAIN = 'core.mcp';
+const STORE_API_MCP_ENABLED_CONFIG_KEY = 'core.mcp.storeApiEnabled';
+
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
     template,
@@ -70,6 +73,9 @@ export default {
             },
             /** @deprecated tag:v6.8.0 - Will be removed */
             agenticCommerceExportConfig: [],
+            storeApiMcpEnabled: false,
+            /** @private */
+            storeApiMcpEnabledOnLoad: false,
         };
     },
 
@@ -189,6 +195,15 @@ export default {
          */
         deprecatedShowAgenticCommerceDeprecationBanner() {
             return readDeprecatedComputed('V6_8_0_0', this, 'showAgenticCommerceDeprecationBanner');
+        },
+
+        /**
+         * @private
+         *
+         * Only these types are reached through the Store API, so only they have the Store API MCP switch.
+         */
+        hasStoreApiAccess() {
+            return this.isStorefront || this.isHeadless;
         },
 
         isProductExportChannel() {
@@ -362,6 +377,18 @@ export default {
         deprecatedDefaultAgenticCommerceExportConfig() {
             return readDeprecatedComputed('V6_8_0_0', this, 'defaultAgenticCommerceExportConfig');
         },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed together with `systemConfigApiService.getConfig()`
+         *
+         * Whether an extension overrides `getConfig()`, which then stays the source of the export config.
+         */
+        deprecatedUsesOwnGetConfig() {
+            const service = this.systemConfigApiService;
+
+            return service.getConfig !== Object.getPrototypeOf(service)?.getConfig;
+        },
     },
 
     watch: {
@@ -463,7 +490,7 @@ export default {
             this.isLoading = true;
             this.salesChannelRepository
                 .get(this.$route.params.id.toLowerCase(), Context.api, this.getLoadSalesChannelCriteria())
-                .then((entity) => {
+                .then(async (entity) => {
                     this.salesChannel = entity;
 
                     if (!this.salesChannel.maintenanceIpAllowlist) {
@@ -480,6 +507,7 @@ export default {
                     }
 
                     this.detectCurrentTemplate();
+                    await this.loadStoreApiMcpEnabled();
 
                     this.isLoading = false;
                 });
@@ -626,6 +654,9 @@ export default {
                     await this.salesChannelAnalyticsRepository.delete(analyticsId, Context.api);
                 }
 
+                // The Sales Channel is saved at this point, so a failed switch save only shows its notification.
+                await this.saveStoreApiMcpEnabled();
+
                 this.isSaveSuccessful = true;
 
                 Shopware.Utils.EventBus.emit('sw-sales-channel-detail-sales-channel-change');
@@ -736,13 +767,58 @@ export default {
                 return;
             }
 
+            // @deprecated tag:v6.8.0 - Will be removed, an extension's `getConfig()` override stays the source until `getConfig()` is removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (this.deprecatedUsesOwnGetConfig) {
+                    await this.deprecatedLoadExportConfigFromGetConfig();
+                    return;
+                }
+            }
+
             await Promise.all(
                 this.agenticCommerceExportConfig.map(async (configEntry) => {
                     configEntry.isLoading = true;
 
                     try {
+                        const [schema, values] = await Promise.all([
+                            this.systemConfigApiService.getSchema(configEntry.systemConfigDomain),
+                            this.systemConfigApiService.getValues(configEntry.systemConfigDomain, this.salesChannel.id),
+                        ]);
+
+                        configEntry.elements = schema.flatMap((tab) => tab.cards).flatMap((card) => card.elements);
+                        configEntry.values = values;
+                        configEntry.isLoaded = true;
+                    } catch (_error) {
+                        this.createNotificationError({
+                            message: this.$t('sw-sales-channel.detail.messageAPIError'),
+                        });
+                    } finally {
+                        configEntry.isLoading = false;
+                    }
+                }),
+            );
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed together with `systemConfigApiService.getConfig()`
+         *
+         * Loads the export config through an extension's `getConfig()` override.
+         */
+        async deprecatedLoadExportConfigFromGetConfig() {
+            await Promise.all(
+                this.agenticCommerceExportConfig.map(async (configEntry) => {
+                    configEntry.isLoading = true;
+
+                    try {
+                        let configLoading;
+                        // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                        Shopware.Feature.silence('V6_8_0_0', () => {
+                            configLoading = this.systemConfigApiService.getConfig(configEntry.systemConfigDomain);
+                        });
+
                         const [config, values] = await Promise.all([
-                            this.systemConfigApiService.getConfig(configEntry.systemConfigDomain),
+                            configLoading,
                             this.systemConfigApiService.getValues(configEntry.systemConfigDomain, this.salesChannel.id),
                         ]);
 
@@ -802,6 +878,75 @@ export default {
 
                 return false;
             }
+        },
+
+        /**
+         * @private
+         *
+         * Loads the value that applies to the Sales Channel, so one without its own value shows the value for all Sales Channels.
+         * A new Sales Channel has no own value yet, so it shows the value for all Sales Channels, which is off by default.
+         */
+        async loadStoreApiMcpEnabled() {
+            this.storeApiMcpEnabled = false;
+            this.storeApiMcpEnabledOnLoad = false;
+
+            if (!this.hasStoreApiAccess || !this.salesChannel?.id) {
+                return;
+            }
+
+            try {
+                const values = await this.systemConfigApiService.getValues(
+                    STORE_API_MCP_CONFIG_DOMAIN,
+                    this.salesChannel.id,
+                    { inherit: true },
+                );
+
+                const value = values?.[STORE_API_MCP_ENABLED_CONFIG_KEY];
+                // Read like `SystemConfigService::getBool()`, which also accepts a value set as the string "true".
+                this.storeApiMcpEnabled = Boolean(value) && value !== '0';
+                this.storeApiMcpEnabledOnLoad = this.storeApiMcpEnabled;
+            } catch {
+                // The switch stays off and is only saved when it is switched on.
+                this.createNotificationError({
+                    message: this.$t('sw-sales-channel.detail.messageStoreApiMcpLoadError'),
+                });
+            }
+        },
+
+        /**
+         * @private
+         *
+         * Saves only a changed value, so a Sales Channel nobody switched keeps the value for all Sales Channels.
+         */
+        async saveStoreApiMcpEnabled() {
+            if (!this.hasStoreApiAccess || this.storeApiMcpEnabled === this.storeApiMcpEnabledOnLoad) {
+                return true;
+            }
+
+            try {
+                await this.systemConfigApiService.saveValues(
+                    { [STORE_API_MCP_ENABLED_CONFIG_KEY]: this.storeApiMcpEnabled },
+                    this.salesChannel.id,
+                );
+                this.storeApiMcpEnabledOnLoad = this.storeApiMcpEnabled;
+
+                return true;
+            } catch {
+                this.createNotificationError({
+                    message: this.$t('sw-sales-channel.detail.messageStoreApiMcpSaveError', {
+                        name: this.salesChannel.name || this.placeholder(this.salesChannel, 'name'),
+                    }),
+                });
+
+                return false;
+            }
+        },
+
+        /**
+         * @private
+         */
+        onChangeStoreApiMcpEnabled(enabled) {
+            this.storeApiMcpEnabled = enabled;
         },
 
         updateAnalytics() {

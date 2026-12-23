@@ -63,12 +63,14 @@ jobs:
         uses: shopware/setup-shopware@main
         with:
           env: prod
+          npm-version: 11.8.0
           mysql-version: "builtin"
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
           install: true
           install-admin: true
           install-storefront: true
+          php-version: "8.5"
 
       - name: Install Playwright dependencies
         working-directory: tests/acceptance

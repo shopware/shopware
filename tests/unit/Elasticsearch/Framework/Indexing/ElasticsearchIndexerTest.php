@@ -321,7 +321,7 @@ class ElasticsearchIndexerTest extends TestCase
         $client = $this->createMock(Client::class);
         $client->expects($this->exactly(2))
             ->method('bulk')
-            ->with(static::callback(static fn (array $arguments) => $arguments['require_alias'] === true))
+            ->with(static::callback(static fn (array $arguments): bool => $arguments['require_alias'] === true))
             ->willReturnOnConsecutiveCalls(
                 [
                     'errors' => true,

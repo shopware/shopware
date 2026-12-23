@@ -11152,6 +11152,7 @@
                 "sw_product_stream_grid_preview_grid_column_stock",
                 "sw_product_stream_grid_preview_grid_columns",
                 "sw_product_stream_grid_preview_grid_pagination",
+                "sw_product_stream_grid_preview_sales_channel_field",
                 "sw_product_stream_grid_preview_search_field",
                 "sw_product_stream_grid_preview_search_field_label"
             ]
@@ -24019,6 +24020,9 @@
             "app"
         ],
         "global.entity-components.productStreamPreview.emptyMessageNoStream": [
+            "app"
+        ],
+        "global.entity-components.productStreamPreview.placeholderSalesChannel": [
             "app"
         ],
         "global.error-codes.463d3548-1caf-11eb-adc1-0242ac120002": [

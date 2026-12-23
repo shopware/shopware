@@ -52,11 +52,22 @@ export default {
             type: Boolean,
             default: true,
         },
+        /**
+         * Ids of the category and its parents. Preselects a sales channel that uses one of them as main navigation.
+         */
+        categoryIds: {
+            required: false,
+            type: Array,
+            default() {
+                return [];
+            },
+        },
     },
 
     data() {
         return {
             products: [],
+            selectedSalesChannel: null,
             systemCurrency: null,
             searchTerm: '',
             page: 1,
@@ -76,9 +87,9 @@ export default {
         },
 
         salesChannelCriteria() {
-            return new Criteria(1, 1)
+            return new Criteria(1, 100)
                 .addFilter(Criteria.not('OR', [Criteria.equals('typeId', Defaults.productComparisonTypeId)]))
-                .addSorting(Criteria.sort('type.iconName', 'ASC'));
+                .addSorting(Criteria.sort('name', 'ASC'));
         },
 
         defaultColumns() {
@@ -146,6 +157,7 @@ export default {
         async filters(filtersValue) {
             if (!filtersValue) {
                 this.total = 0;
+                this.selectedSalesChannel = null;
                 return;
             }
 
@@ -189,7 +201,31 @@ export default {
                 });
         },
 
-        loadProducts() {
+        async preselectSalesChannel() {
+            const salesChannels = await this.salesChannelRepository.search(this.salesChannelCriteria);
+            const categorySalesChannels = salesChannels.filter(({ navigationCategoryId }) => {
+                return this.categoryIds.includes(navigationCategoryId);
+            });
+            const candidates = categorySalesChannels.length ? categorySalesChannels : salesChannels;
+
+            // Products are often visible in the storefront only, a headless sales channel would show an empty preview
+            const salesChannel =
+                candidates.find(({ typeId }) => typeId === Defaults.storefrontSalesChannelTypeId) ?? candidates.at(0);
+
+            this.selectedSalesChannel = salesChannel?.id ?? null;
+        },
+
+        onSalesChannelChange() {
+            this.page = 1;
+            this.isLoading = true;
+            this.loadProducts();
+        },
+
+        async loadProducts() {
+            if (!this.selectedSalesChannel) {
+                await this.preselectSalesChannel();
+            }
+
             this.criteria.term = this.searchTerm || null;
             this.criteria.filters = [...this.filters];
             this.criteria.limit = this.limit;
@@ -197,25 +233,20 @@ export default {
             this.criteria.addAssociation('manufacturer');
             this.criteria.addAssociation('options.group');
 
-            return this.salesChannelRepository
-                .searchIds(this.salesChannelCriteria)
-                .then(({ data }) => {
-                    return this.productStreamPreviewService.preview(
-                        data.at(0),
-                        this.criteria,
-                        [],
-                        {
-                            'sw-currency-id': Context.app.systemCurrencyId,
-                            'sw-inheritance': true,
-                        },
-                        this.displayAsGroup,
-                    );
-                })
-                .then((result) => {
-                    this.products = Object.values(result.elements);
-                    this.total = result.total;
-                    this.isLoading = false;
-                });
+            const result = await this.productStreamPreviewService.preview(
+                this.selectedSalesChannel,
+                this.criteria,
+                [],
+                {
+                    'sw-currency-id': Context.app.systemCurrencyId,
+                    'sw-inheritance': true,
+                },
+                this.displayAsGroup,
+            );
+
+            this.products = Object.values(result.elements);
+            this.total = result.total;
+            this.isLoading = false;
         },
 
         onPageChange({ page = 1, limit = 25 }) {

@@ -157,4 +157,21 @@ describe('module/sw-category/view/sw-category-detail-products.spec', () => {
 
         expect(wrapper.vm.category.productStreamId).toBeNull();
     });
+
+    /**
+     * Without the ids the preview can't find the sales channel the category belongs to.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18203
+     */
+    it('should pass the ids of the category and its parents to the stream preview', async () => {
+        Shopware.Store.get('swCategoryDetail').category = {
+            ...categoryMock,
+            id: 'category',
+            path: '|root|parent|',
+            productAssignmentType: 'product_stream',
+        };
+        const wrapper = await createWrapper();
+
+        expect(wrapper.get('.sw-product-stream-grid-preview').attributes('category-ids')).toBe('root,parent,category');
+    });
 });

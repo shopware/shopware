@@ -37,6 +37,12 @@ export default {
             return Shopware.Store.get('swCategoryDetail').category;
         },
 
+        categoryIds() {
+            const parentIds = this.category.path?.split('|').filter(Boolean) ?? [];
+
+            return [...parentIds, this.category.id];
+        },
+
         productStreamRepository() {
             return this.repositoryFactory.create('product_stream');
         },

@@ -38,7 +38,31 @@ const mockCurrency = {
     symbol: '€',
 };
 
-const createWrapper = async () => {
+const headless = {
+    id: 'headless',
+    typeId: 'f183ee5650cf4bdb8a774337575067a6',
+    navigationCategoryId: 'main-root',
+};
+const mainStorefront = {
+    id: 'main-storefront',
+    typeId: Shopware.Defaults.storefrontSalesChannelTypeId,
+    navigationCategoryId: 'main-root',
+};
+const otherStorefront = {
+    id: 'other-storefront',
+    typeId: Shopware.Defaults.storefrontSalesChannelTypeId,
+    navigationCategoryId: 'other-root',
+};
+
+const loadPreview = () =>
+    Promise.resolve({
+        elements: mockProducts,
+        total: 4,
+        page: 1,
+        limit: 10,
+    });
+
+const createWrapper = async (salesChannels = [headless, mainStorefront, otherStorefront], preview = loadPreview) => {
     return mount(
         await wrapTestComponent('sw-product-stream-grid-preview', {
             sync: true,
@@ -47,6 +71,8 @@ const createWrapper = async () => {
             global: {
                 stubs: {
                     'sw-simple-search-field': await wrapTestComponent('sw-simple-search-field'),
+                    'sw-container': await wrapTestComponent('sw-container'),
+                    'sw-entity-single-select': true,
                     'sw-field': true,
                     'sw-text-field': await wrapTestComponent('sw-text-field'),
                     'sw-text-field-deprecated': await wrapTestComponent('sw-text-field-deprecated', { sync: true }),
@@ -79,23 +105,12 @@ const createWrapper = async () => {
                     repositoryFactory: {
                         create: () => ({
                             get: () => Promise.resolve(mockCurrency),
-                            search: () => Promise.resolve(mockProducts),
-                            searchIds: () =>
-                                Promise.resolve({
-                                    total: 1,
-                                    data: ['b3faca3079184aca8113494690736d76'],
-                                }),
+                            search: () => Promise.resolve(salesChannels),
                         }),
                     },
                     validationService: {},
                     productStreamPreviewService: {
-                        preview: () =>
-                            Promise.resolve({
-                                elements: mockProducts,
-                                total: 4,
-                                page: 1,
-                                limit: 10,
-                            }),
+                        preview,
                     },
                 },
                 attachTo: document.body,
@@ -282,5 +297,83 @@ describe('components/entity/sw-product-stream-grid-preview.spec', () => {
                 },
             },
         ]);
+    });
+
+    /**
+     * The preview used the first sales channel by icon name, usually the headless one,
+     * and stayed empty when the products were only visible in another sales channel.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/18203
+     */
+    describe('sales channel of the preview', () => {
+        /** @regression */
+        it.each([
+            [
+                'the storefront of the category',
+                [headless, mainStorefront, otherStorefront],
+                'other-root',
+                'other-storefront',
+            ],
+            [
+                'a storefront before a headless sales channel',
+                [headless, mainStorefront],
+                'main-root',
+                'main-storefront',
+            ],
+            [
+                'a storefront when no sales channel uses the category',
+                [headless, mainStorefront],
+                'x',
+                'main-storefront',
+            ],
+            [
+                'the headless sales channel when there is no storefront',
+                [headless],
+                'main-root',
+                'headless',
+            ],
+        ])('should preselect %s', async (_, salesChannels, rootCategoryId, expectedId) => {
+            const preview = jest.fn(loadPreview);
+            wrapper = await createWrapper(salesChannels, preview);
+
+            await wrapper.setProps({ filters: mockFilter, categoryIds: [rootCategoryId, 'category'] });
+            await flushPromises();
+
+            expect(preview.mock.calls[0][0]).toBe(expectedId);
+        });
+
+        /** @characterization */
+        it('should only allow choosing a sales channel while a product stream is selected', async () => {
+            const salesChannelField = wrapper.getComponent('.sw-product-stream-grid-preview__sales-channel-field');
+            expect(salesChannelField.attributes('disabled')).toBe('true');
+
+            await wrapper.setProps({ filters: mockFilter });
+            await flushPromises();
+            expect(salesChannelField.attributes('disabled')).toBe('false');
+            expect(salesChannelField.attributes('value')).toBe('main-storefront');
+
+            await wrapper.setProps({ filters: null });
+            expect(salesChannelField.attributes('disabled')).toBe('true');
+            expect(salesChannelField.attributes('value')).toBeUndefined();
+        });
+
+        /** @regression */
+        it('should load the first page of products of the selected sales channel', async () => {
+            const preview = jest.fn(loadPreview);
+            wrapper = await createWrapper(undefined, preview);
+            await wrapper.setProps({ filters: mockFilter });
+            await flushPromises();
+            await wrapper.getComponent('sw-pagination-stub').vm.$emit('page-change', { page: 2, limit: 10 });
+            await flushPromises();
+            expect(preview.mock.lastCall[1].page).toBe(2);
+
+            await wrapper
+                .getComponent('.sw-product-stream-grid-preview__sales-channel-field')
+                .vm.$emit('update:value', 'other-storefront');
+            await flushPromises();
+
+            expect(preview.mock.lastCall[0]).toBe('other-storefront');
+            expect(preview.mock.lastCall[1].page).toBe(1);
+        });
     });
 });

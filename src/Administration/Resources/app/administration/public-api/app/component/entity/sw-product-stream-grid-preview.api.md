@@ -16,6 +16,7 @@ inject
   repositoryFactory  [private]
 
 props
+  categoryIds?: any[]  default=factory  [private]
   columns?: any[]  default=factory  [private]
   criteria?: object  default=factory  [private]
   displayAsGroup?: boolean  default=true  [private]
@@ -35,6 +36,7 @@ data
   page: any  [private]
   products: any  [private]
   searchTerm: any  [private]
+  selectedSalesChannel: any  [private]
   systemCurrency: any  [private]
   total: any  [private]
 
@@ -54,8 +56,10 @@ methods
   loadProducts(): Promise<any>  [private]
   loadSystemDefaultCurrency(): any  [private]
   onPageChange(arg0: any): any  [private]
+  onSalesChannelChange(): any  [private]
   onSearchTermChange(searchTerm: any): any  [private]
   onSelectionChange(products: any): any  [private]
+  preselectSalesChannel(): Promise<any>  [private]
 
 blocks
   sw_product_stream_grid_preview_content  [private]
@@ -69,5 +73,6 @@ blocks
         sw_product_stream_grid_preview_grid_column_stock  [scope: item] [private]
       sw_product_stream_grid_preview_grid_pagination  [private]
     sw_product_stream_grid_preview_search_field_label  [private]
+      sw_product_stream_grid_preview_sales_channel_field  [private]
       sw_product_stream_grid_preview_search_field  [private]
 ```

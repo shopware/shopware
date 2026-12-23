@@ -29,6 +29,7 @@ data
 computed
   assetFilter: any
   category: any
+  categoryIds: any
   categoryProductAssignmentTypeError: any
   categoryProductStreamIdError: any
   dynamicProductGroupHelpText: any

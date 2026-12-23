@@ -25,6 +25,8 @@ final class CheckoutTestMode
 
     /**
      * Storefront session attribute that marks a test session.
+     *
+     * @internal
      */
     final public const SESSION_KEY = 'sw-test-session';
 

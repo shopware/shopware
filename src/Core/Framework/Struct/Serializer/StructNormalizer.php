@@ -66,11 +66,7 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
         }
 
         $class = $data['_class'];
-        if ($type === 'array' || $type === Struct::class) {
-            if (!is_subclass_of($class, Struct::class)) {
-                return false;
-            }
-        } elseif (!is_a($type, Struct::class, true) || !is_a($class, $type, true)) {
+        if (!is_subclass_of($class, Struct::class) || ($type !== 'array' && !is_a($class, $type, true))) {
             return false;
         }
 
@@ -83,7 +79,8 @@ class StructNormalizer implements DenormalizerInterface, NormalizerInterface
     public function getSupportedTypes(?string $format): array
     {
         return [
-            Struct::class => false,
+            // covers interfaces implemented by structs, supportsDenormalization() verifies the actual class
+            'object' => false,
             'array' => false,
         ];
     }

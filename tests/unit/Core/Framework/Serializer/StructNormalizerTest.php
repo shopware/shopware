@@ -92,6 +92,7 @@ class StructNormalizerTest extends TestCase
                 'foo' => 'bar',
             ], TestStruct::class)
         );
+        static::assertTrue($this->normalizer->supportsDenormalization(['_class' => InterfaceTestStruct::class], TestStructInterface::class));
 
         static::assertFalse($this->normalizer->supportsDenormalization('string', 'array'));
         static::assertFalse($this->normalizer->supportsDenormalization(1, 'array'));
@@ -101,6 +102,10 @@ class StructNormalizerTest extends TestCase
         static::assertFalse($this->normalizer->supportsDenormalization(new \stdClass(), 'array'));
         static::assertFalse($this->normalizer->supportsDenormalization(['_class' => TestStruct::class], \stdClass::class));
         static::assertFalse($this->normalizer->supportsDenormalization(['_class' => TestStruct::class], ConstructorStruct::class));
+        static::assertFalse($this->normalizer->supportsDenormalization(['_class' => TestStruct::class], TestStructInterface::class));
+        static::assertFalse($this->normalizer->supportsDenormalization(['_class' => NonStructInterfaceImplementation::class], TestStructInterface::class));
+        static::assertFalse($this->normalizer->supportsDenormalization(['_class' => TestStructInterface::class], TestStructInterface::class));
+        static::assertFalse($this->normalizer->supportsDenormalization(['_class' => \stdClass::class], \stdClass::class));
         static::assertFalse($this->normalizer->supportsDenormalization(['_class' => \stdClass::class], 'array'));
         static::assertFalse($this->normalizer->supportsDenormalization(['_class' => \stdClass::class], Struct::class));
         static::assertFalse($this->normalizer->supportsDenormalization(['_class' => AbstractTestStruct::class], Struct::class));
@@ -279,7 +284,7 @@ class StructNormalizerTest extends TestCase
 
     public function testSerializerIgnoresClassKeyForNonStructTargetType(): void
     {
-        static::assertSame([Struct::class => false, 'array' => false], $this->normalizer->getSupportedTypes(null));
+        static::assertSame(['object' => false, 'array' => false], $this->normalizer->getSupportedTypes(null));
 
         $serializer = new Serializer([new StructNormalizer(), new ObjectNormalizer()], [new JsonEncoder()]);
 
@@ -291,6 +296,20 @@ class StructNormalizerTest extends TestCase
 
         static::assertInstanceOf(PlainDto::class, $result);
         static::assertSame('bar', $result->foo);
+    }
+
+    public function testSerializerCreatesStructForInterfaceTargetType(): void
+    {
+        $serializer = new Serializer([new StructNormalizer(), new ObjectNormalizer()], [new JsonEncoder()]);
+
+        $result = $serializer->deserialize(
+            (string) json_encode(['_class' => InterfaceTestStruct::class, 'foo' => 'bar']),
+            TestStructInterface::class,
+            'json'
+        );
+
+        static::assertInstanceOf(InterfaceTestStruct::class, $result);
+        static::assertSame('bar', $result->getFoo());
     }
 }
 
@@ -390,6 +409,27 @@ class ConstructorStruct extends Struct
  * @internal
  */
 abstract class AbstractTestStruct extends Struct
+{
+}
+
+/**
+ * @internal
+ */
+interface TestStructInterface
+{
+}
+
+/**
+ * @internal
+ */
+class InterfaceTestStruct extends TestStruct implements TestStructInterface
+{
+}
+
+/**
+ * @internal
+ */
+class NonStructInterfaceImplementation implements TestStructInterface
 {
 }
 

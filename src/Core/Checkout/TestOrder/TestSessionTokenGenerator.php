@@ -18,9 +18,9 @@ use Symfony\Component\Validator\Constraints\Type;
  * Signs and verifies the tokens that start test sessions, see {@see CheckoutTestMode}.
  * The lifetime comes from `shopware.checkout.test_session_token_ttl`.
  *
- * @extends JWTGenerator<TestSessionToken>
+ * @internal
  *
- * @final
+ * @extends JWTGenerator<TestSessionToken>
  */
 #[Package('checkout')]
 class TestSessionTokenGenerator extends JWTGenerator
@@ -30,9 +30,6 @@ class TestSessionTokenGenerator extends JWTGenerator
      */
     final public const SUBJECT = 'test-session';
 
-    /**
-     * @internal
-     */
     public function __construct(
         Configuration $configuration,
         DataValidator $validator,

@@ -8,6 +8,7 @@ use Shopware\Core\Checkout\TestOrder\TestOrderException;
 use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\SessionContextTokenAccessor;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Event\SalesChannelContextCreatedEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -55,7 +56,7 @@ final readonly class TestSessionSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $token = $request->headers->get(CheckoutTestMode::HEADER);
+        $token = $request->headers->get(PlatformRequest::HEADER_TEST_SESSION);
 
         if ($token === null) {
             return;

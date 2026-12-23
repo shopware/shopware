@@ -48,6 +48,11 @@ final class PlatformRequest
     public const HEADER_EXPECT_PACKAGES = 'sw-expect-packages';
 
     /**
+     * Store API header that carries a test session token for headless frontends
+     */
+    public const HEADER_TEST_SESSION = 'sw-test-session';
+
+    /**
      * Context hash header used for cache differentiation on user-independent routes
      *
      * The hash is used to differentiate cache entries for the same route when the context

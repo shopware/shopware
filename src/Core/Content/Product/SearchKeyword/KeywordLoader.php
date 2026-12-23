@@ -38,15 +38,29 @@ class KeywordLoader
 
         foreach ($tokenSlops as $slops) {
             $slopsWheres = [];
-            foreach ($slops['normal'] as $slop) {
-                ++$counter;
-                $slopsWheres[] = 'keyword LIKE :reg' . $counter;
-                $query->setParameter('reg' . $counter, $slop);
-            }
-            foreach ($slops['reversed'] as $slop) {
-                ++$counter;
-                $slopsWheres[] = 'reversed LIKE :reg' . $counter;
-                $query->setParameter('reg' . $counter, $slop);
+            foreach (['keyword' => $slops['normal'], 'reversed' => $slops['reversed']] as $column => $patterns) {
+                if ($patterns === []) {
+                    continue;
+                }
+
+                $likes = [];
+                foreach ($patterns as $pattern) {
+                    ++$counter;
+                    $likes[] = $column . ' LIKE :reg' . $counter;
+                    $query->setParameter('reg' . $counter, $pattern);
+                }
+                $condition = '(' . implode(' OR ', $likes) . ')';
+
+                // Comparing each keyword of the dictionary with all patterns is expensive. A single comparison excludes most
+                // of them, as the patterns of a token differ only after the first character.
+                $prefix = $this->getCommonFirstCharacter($patterns);
+                if ($prefix !== null) {
+                    ++$counter;
+                    $condition = '(' . $column . ' LIKE :reg' . $counter . ' AND ' . $condition . ')';
+                    $query->setParameter('reg' . $counter, $prefix . '%');
+                }
+
+                $slopsWheres[] = $condition;
             }
             $query->addSelect('IF (' . implode(' OR ', $slopsWheres) . ', 1, 0) as \'' . $index++ . '\'');
             $wheres = array_merge($wheres, $slopsWheres);
@@ -59,5 +73,29 @@ class KeywordLoader
         $query->setParameter('language', Uuid::fromHexToBytes($context->getLanguageId()));
 
         return $query->executeQuery()->fetchAllNumeric();
+    }
+
+    /**
+     * @param non-empty-list<string> $patterns
+     */
+    private function getCommonFirstCharacter(array $patterns): ?string
+    {
+        if (\count($patterns) === 1) {
+            return null;
+        }
+
+        $first = mb_substr($patterns[0], 0, 1);
+        // The backslash escapes the next character of the pattern, and a wildcard does not exclude any keyword
+        if (\in_array($first, ['', '\\', '%', '_'], true)) {
+            return null;
+        }
+
+        foreach ($patterns as $pattern) {
+            if (!str_starts_with($pattern, $first)) {
+                return null;
+            }
+        }
+
+        return $first;
     }
 }

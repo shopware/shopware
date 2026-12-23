@@ -869,6 +869,29 @@ return static function (RoutingConfigurator $routes): void {
 
 XML package configuration below `Resources/config/packages/` can be migrated to YAML or PHP. YAML configuration (`services.yaml`, `routes.yaml`, package YAML files) remains supported.
 
+## `EntityRepository` no longer has the lazy ghost methods of Symfony
+
+`EntityRepository` no longer used `Symfony\Component\VarExporter\LazyGhostTrait`, because Symfony 8 removed the trait.
+The methods `createLazyGhost()`, `initializeLazyObject()`, `isLazyObjectInitialized()` and `resetLazyObject()` of `EntityRepository` were removed.
+Create a lazy repository with the native lazy objects of PHP:
+
+```php
+// Before
+$repository = EntityRepository::createLazyGhost($initializer);
+$initialized = $repository->isLazyObjectInitialized();
+$repository->initializeLazyObject();
+$repository->resetLazyObject();
+
+// After
+$reflection = new \ReflectionClass(EntityRepository::class);
+$repository = $reflection->newLazyGhost($initializer);
+$initialized = !$reflection->isUninitializedLazyObject($repository);
+$reflection->initializeLazyObject($repository);
+$reflection->resetAsLazyGhost($repository, $initializer);
+```
+
+Note that `ReflectionClass::isUninitializedLazyObject()` returns the inverse of `isLazyObjectInitialized()`, and `ReflectionClass::resetAsLazyGhost()` requires `$initializer` again and returns `void` instead of `bool`.
+
 ## `ThumbnailService::updateThumbnails()` received a new optional `$force` parameter
 
 `Shopware\Core\Content\Media\Thumbnail\ThumbnailService::updateThumbnails()` received a new optional parameter `bool $force = false` that regenerates thumbnails for all configured sizes even when a thumbnail already exists. Call sites are not affected. Classes overriding this method had to add the parameter to keep a compatible signature:

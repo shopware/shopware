@@ -15,6 +15,7 @@ use Shopware\Core\Content\Cookie\Struct\CookieGroup;
 use Shopware\Core\Content\Cookie\Struct\CookieGroupCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\CustomField\CustomFieldService;
+use Shopware\Core\System\CustomField\CustomFieldTypes;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
@@ -179,17 +180,38 @@ class OrderAttributionSubscriberTest extends TestCase
         yield 'cookie array' => [['order-attribution-enabled' => '1', 'order-attribution' => ['utm_source' => 'google']]];
     }
 
-    public function testSkipsCustomFieldsThatCannotStoreText(): void
+    /**
+     * @param array<string, string> $unusableTypes
+     */
+    #[DataProvider('unusableCustomFieldTypesProvider')]
+    public function testSkipsCustomFieldsThatCannotStoreText(array $unusableTypes): void
     {
         $this->pushRequest([
             'order-attribution-enabled' => '1',
-            'order-attribution' => '{"utm_source":"google","utm_medium":"cpc","utm_campaign":"summer"}',
+            'order-attribution' => '{"utm_source":"google","utm_medium":"cpc"}',
         ]);
 
         static::assertSame(
             ['customFields' => ['sw_utm_source' => 'google']],
-            $this->convertCart(customFieldTypes: ['sw_utm_source' => 'text', 'sw_utm_medium' => 'int'])
+            $this->convertCart(customFieldTypes: ['sw_utm_source' => CustomFieldTypes::TEXT, ...$unusableTypes])
         );
+    }
+
+    public static function unusableCustomFieldTypesProvider(): \Generator
+    {
+        yield 'deleted or inactive' => [[]];
+
+        foreach ([
+            CustomFieldTypes::INT,
+            CustomFieldTypes::FLOAT,
+            CustomFieldTypes::BOOL,
+            CustomFieldTypes::DATETIME,
+            CustomFieldTypes::PRICE,
+            CustomFieldTypes::JSON,
+            CustomFieldTypes::SELECT,
+        ] as $type) {
+            yield $type => [['sw_utm_medium' => $type]];
+        }
     }
 
     public function testKeepsCustomFieldsOfOtherListeners(): void
@@ -281,7 +303,7 @@ class OrderAttributionSubscriberTest extends TestCase
             'sw_utm_term',
             'sw_utm_content',
             'sw_referrer',
-        ], 'text'));
+        ], CustomFieldTypes::TEXT));
 
         return new OrderAttributionSubscriber(
             $this->requestStack,

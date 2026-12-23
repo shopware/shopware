@@ -17,7 +17,7 @@ export default class OrderAttributionPlugin extends Plugin {
         consentCookie: 'order-attribution-enabled',
         attributionCookie: 'order-attribution',
         // Payment providers send the customer back to these pages
-        ignoreReferrerSelector: '[class*="is-active-route-frontend-checkout-"], [class*="is-active-route-frontend-account-"]',
+        ignoreReferrerRoutes: ['frontend.checkout.', 'frontend.account.'],
     };
 
     init() {
@@ -57,7 +57,7 @@ export default class OrderAttributionPlugin extends Plugin {
         }
 
         const attribution = this.getCampaign();
-        if (referrer && !document.body.matches(this.options.ignoreReferrerSelector)) {
+        if (referrer && !this.options.ignoreReferrerRoutes.some(route => window.activeRoute?.startsWith(route))) {
             attribution.referrer = referrer;
         }
 

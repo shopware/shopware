@@ -225,7 +225,7 @@ export default class OffCanvasCartPlugin extends Plugin {
         // in order. Dropping responses cannot prevent older requests from changing the cart.
         this._requestQueue = this._requestQueue
             .then(() => {
-                this.$emitter.publish('beforeFireRequest');
+                this.$emitter.publish('beforeFireRequest', { form });
 
                 return fetch(requestUrl, {
                     method: 'POST',

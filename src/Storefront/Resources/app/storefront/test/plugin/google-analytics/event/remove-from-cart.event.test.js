@@ -97,6 +97,33 @@ describe('plugin/google-analytics/events/remove-from-cart.event', () => {
         });
     });
 
+    test('reports the quantity of the off-canvas cart instead of the older cart page behind it', () => {
+        const hiddenLineItem = quantity => `
+            <div class="hidden-line-items-information" data-currency="EUR">
+                <span class="hidden-line-item" data-id="product-123" data-line-item-id="product-123" data-quantity="${quantity}" data-price="10"></span>
+            </div>
+        `;
+        document.body.innerHTML = `
+            ${hiddenLineItem(1)}
+            <div class="offcanvas cart-offcanvas">
+                <div class="offcanvas-body">
+                    <div class="offcanvas-cart">
+                        <button class="line-item-remove-button" data-product-id="product-123"></button>
+                    </div>
+                    ${hiddenLineItem(5)}
+                </div>
+            </div>
+        `;
+
+        new RemoveFromCart().execute();
+        document.querySelector('.line-item-remove-button').click();
+
+        expect(window.gtag).toHaveBeenCalledWith('event', 'remove_from_cart', expect.objectContaining({
+            'value': 50,
+            'items': [expect.objectContaining({ quantity: 5 })],
+        }));
+    });
+
     test('does not fire event when clicking non-remove button', () => {
         document.body.innerHTML = `
             <button class="other-button" data-product-id="product-123"></button>

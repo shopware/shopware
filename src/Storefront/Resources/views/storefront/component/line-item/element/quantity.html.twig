@@ -52,6 +52,7 @@
                             <form action="{{ formAction }}"
                                   class="line-item-quantity-container {% if isDigital %}disabled{% endif %}"
                                   method="post"
+                                  data-line-item-id="{{ lineItem.id }}"
                                   {% if displayMode == 'default' %}
                                   autocomplete="off"
                                   data-form-auto-submit="true"

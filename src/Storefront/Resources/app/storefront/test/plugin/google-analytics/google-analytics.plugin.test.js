@@ -7,6 +7,7 @@ import AddToCartByNumberEvent from 'src/plugin/google-analytics/events/add-to-ca
 import AddToWishlistEvent from 'src/plugin/google-analytics/events/add-to-wishlist.event';
 import BeginCheckoutEvent from 'src/plugin/google-analytics/events/begin-checkout.event';
 import BeginCheckoutOnCartEvent from 'src/plugin/google-analytics/events/begin-checkout-on-cart.event';
+import ChangeCartQuantityEvent from 'src/plugin/google-analytics/events/change-cart-quantity.event';
 import LoginEvent from 'src/plugin/google-analytics/events/login.event';
 import PurchaseEvent from 'src/plugin/google-analytics/events/purchase.event';
 import RemoveFromCartEvent from 'src/plugin/google-analytics/events/remove-from-cart.event';
@@ -140,6 +141,7 @@ describe('plugin/google-analytics/google-analytics.plugin', () => {
             AddToCartByNumberEvent,
             BeginCheckoutEvent,
             BeginCheckoutOnCartEvent,
+            ChangeCartQuantityEvent,
             LoginEvent,
             PurchaseEvent,
             RemoveFromCartEvent,

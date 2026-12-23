@@ -36,15 +36,10 @@ export default class RemoveFromCart extends AnalyticsEvent
             return;
         }
 
-        // Only product line items are rendered in the hidden line items, so a remove button
-        // without a match belongs to a discount or another line item that is not a product. GA4
-        // does not report those as items. A theme that renders the hidden line item without the
-        // line item id still matches by the product id. The ids are compared instead of put into a
-        // selector, as a line item id from an API client can contain characters a selector would
-        // have to escape.
-        const hiddenLineItems = [...document.querySelectorAll('.hidden-line-item')];
-        const hiddenLineItem = hiddenLineItems.find(element => element.getAttribute('data-line-item-id') === lineItemId)
-            ?? hiddenLineItems.find(element => element.getAttribute('data-id') === lineItemId);
+        const hiddenLineItem = LineItemHelper.findLineItemElement(
+            lineItemId,
+            removeButton.closest('.offcanvas') ?? document,
+        );
         if (!hiddenLineItem) {
             return;
         }

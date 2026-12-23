@@ -1847,6 +1847,14 @@ The conditions that decide whether the top action bar and the bottom pagination 
 
 Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
+### Storefront analytics report changed cart quantities
+
+Changing the quantity of a line item on the cart page, the confirm page or in the off-canvas cart now reports the difference as `add_to_cart` or `remove_from_cart`.
+The quantity form in `storefront/component/line-item/element/quantity.html.twig` carries the line item id in the new attribute `data-line-item-id`.
+If your theme overrides the block `component_line_item_quantity_select_form`, add the attribute to the form, otherwise its quantity changes are not reported.
+
+The `beforeFireRequest` event of the `OffCanvasCart` JavaScript plugin now passes the submitted form as `event.detail.form`.
+
 ## Hosting & Configuration
 
 ### `translation:download` can load a specific translation package

@@ -18,7 +18,7 @@ use Shopware\Core\Framework\Store\Authentication\LocaleProvider;
 #[Package('after-sales')]
 readonly class DashboardNewsService
 {
-    private const FALLBACK_LOCALE = 'en-GB';
+    private const FALLBACK_LANGUAGE = 'en';
 
     public function __construct(
         private bool $enabled,
@@ -44,10 +44,11 @@ readonly class DashboardNewsService
         }
 
         $locale = $this->localeProvider->getLocaleFromContext($context);
+        $language = explode('-', $locale)[0];
 
         $items = [];
         foreach ($visibleItems as $item) {
-            $translation = $item['translations'][$locale] ?? $item['translations'][self::FALLBACK_LOCALE] ?? null;
+            $translation = $item['translations'][$locale] ?? $item['translations'][$language] ?? $item['translations'][self::FALLBACK_LANGUAGE] ?? null;
             if ($translation === null) {
                 continue;
             }

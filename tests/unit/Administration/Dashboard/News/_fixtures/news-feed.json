@@ -12,15 +12,21 @@
       "action": { "url": "https://www.shopware.com/en/news/release-6-7-18/" },
       "audiences": [{ "shopwareVersion": ">=6.7.18 <6.8" }],
       "translations": {
-        "en-GB": {
+        "en": {
           "title": "Shopware 6.7.18 is out",
           "text": "See what is new in this release.",
           "ctaLabel": "Read more",
           "imageAlt": "Release banner for Shopware 6.7.18"
         },
-        "de-DE": {
+        "de": {
           "title": "Shopware 6.7.18 ist da",
-          "text": "Das ist neu in diesem Release.",
+          "text": "Das ist neu in diesem Release. Viel Spaß beim Ausprobieren.",
+          "ctaLabel": "Mehr erfahren",
+          "imageAlt": "Release-Banner für Shopware 6.7.18"
+        },
+        "de-CH": {
+          "title": "Shopware 6.7.18 ist da",
+          "text": "Das ist neu in diesem Release. Viel Spass beim Ausprobieren.",
           "ctaLabel": "Mehr erfahren",
           "imageAlt": "Release-Banner für Shopware 6.7.18"
         }
@@ -43,7 +49,7 @@
         }
       ],
       "translations": {
-        "en-GB": {
+        "en": {
           "title": "Get more from PayPal",
           "text": "Check the settings of your PayPal extension.",
           "ctaLabel": "Open the settings",
@@ -58,7 +64,7 @@
       "action": { "route": "sw.extension.store.landing-page" },
       "audiences": [{ "shopwareVersion": "*" }],
       "translations": {
-        "en-GB": {
+        "en": {
           "title": "Find extensions in the Store",
           "text": "Add new features to your shop."
         }
@@ -71,7 +77,7 @@
       "action": { "route": "sw.extension.module", "params": { "appName": "SwagExampleApp", "moduleName": "start" } },
       "audiences": [{ "extensions": [{ "name": "SwagExampleApp" }] }],
       "translations": {
-        "en-GB": {
+        "en": {
           "title": "Set up the example app",
           "text": "The page of an app opens only in shops with this app."
         }
@@ -87,7 +93,7 @@
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
       "translations": {
-        "en-GB": {
+        "en": {
           "title": "Keys from a later version",
           "text": "The item shows without its category, its source and the unknown keys.",
           "subtitle": "Ignored"
@@ -99,7 +105,7 @@
       "type": "row",
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
-      "translations": { "en-GB": { "title": "No audiences", "text": "A lost list must not show the item to everyone." } }
+      "translations": { "en": { "title": "No audiences", "text": "A lost list must not show the item to everyone." } }
     },
     {
       "id": "drop-audience-without-filters",
@@ -107,7 +113,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{}],
-      "translations": { "en-GB": { "title": "Audience without filters", "text": "A lost filter must not show the item to everyone." } }
+      "translations": { "en": { "title": "Audience without filters", "text": "A lost filter must not show the item to everyone." } }
     },
     {
       "id": "drop-unknown-filter",
@@ -115,7 +121,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*", "countryCode": ["DE"] }],
-      "translations": { "en-GB": { "title": "Unknown filter", "text": "A shop that does not know the filter must hide the item." } }
+      "translations": { "en": { "title": "Unknown filter", "text": "A shop that does not know the filter must hide the item." } }
     },
     {
       "id": "drop-other-hosting-and-plan",
@@ -123,7 +129,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "hostingType": ["saas"] }, { "plan": ["beyond"] }],
-      "translations": { "en-GB": { "title": "Other hosting and plan", "text": "None of the two audiences matches." } }
+      "translations": { "en": { "title": "Other hosting and plan", "text": "None of the two audiences matches." } }
     },
     {
       "id": "drop-excluded-extension",
@@ -131,7 +137,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*", "excludedExtensions": ["SwagPayPal"] }],
-      "translations": { "en-GB": { "title": "Excluded extension", "text": "Only for shops without PayPal." } }
+      "translations": { "en": { "title": "Excluded extension", "text": "Only for shops without PayPal." } }
     },
     {
       "id": "drop-broken-constraint",
@@ -139,7 +145,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": ">=>6.7" }],
-      "translations": { "en-GB": { "title": "Broken constraint", "text": "The constraint does not parse." } }
+      "translations": { "en": { "title": "Broken constraint", "text": "The constraint does not parse." } }
     },
     {
       "id": "drop id with spaces",
@@ -147,7 +153,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Id with spaces", "text": "Only letters, digits, dots, underscores and hyphens are allowed." } }
+      "translations": { "en": { "title": "Id with spaces", "text": "Only letters, digits, dots, underscores and hyphens are allowed." } }
     },
     {
       "id": "drop-unknown-type",
@@ -155,7 +161,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Unknown type", "text": "Only highlight and row are allowed." } }
+      "translations": { "en": { "title": "Unknown type", "text": "Only highlight and row are allowed." } }
     },
     {
       "id": "drop-not-started",
@@ -163,7 +169,7 @@
       "startDate": "2099-01-15T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Not started", "text": "The start date is in the future." } }
+      "translations": { "en": { "title": "Not started", "text": "The start date is in the future." } }
     },
     {
       "id": "drop-ended",
@@ -172,7 +178,7 @@
       "endDate": "2026-11-30T22:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Ended", "text": "The end date is in the past." } }
+      "translations": { "en": { "title": "Ended", "text": "The end date is in the past." } }
     },
     {
       "id": "drop-broken-end-date",
@@ -181,7 +187,7 @@
       "endDate": "2027-03-31",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Broken end date", "text": "The end date has no time and no time zone." } }
+      "translations": { "en": { "title": "Broken end date", "text": "The end date has no time and no time zone." } }
     },
     {
       "id": "drop-http-link",
@@ -189,7 +195,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "http://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Link without https", "text": "Only https links are allowed." } }
+      "translations": { "en": { "title": "Link without https", "text": "Only https links are allowed." } }
     },
     {
       "id": "drop-two-actions",
@@ -197,7 +203,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/", "route": "sw.extension.store.landing-page" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Two actions", "text": "Either a url or a route is allowed." } }
+      "translations": { "en": { "title": "Two actions", "text": "Either a url or a route is allowed." } }
     },
     {
       "id": "drop-url-with-params",
@@ -205,7 +211,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/", "params": { "page": "2" } },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Link with params", "text": "Only a route can have params." } }
+      "translations": { "en": { "title": "Link with params", "text": "Only a route can have params." } }
     },
     {
       "id": "drop-http-image",
@@ -214,7 +220,7 @@
       "imageUrl": "http://cdn.example.com/news/image.png",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Image without https", "text": "Only https images are allowed." } }
+      "translations": { "en": { "title": "Image without https", "text": "Only https images are allowed." } }
     },
     {
       "id": "drop-highlight-without-image",
@@ -222,7 +228,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "Highlight without image", "text": "A highlight needs an image." } }
+      "translations": { "en": { "title": "Highlight without image", "text": "A highlight needs an image." } }
     },
     {
       "id": "drop-missing-title",
@@ -230,7 +236,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "text": "This item has no title." } }
+      "translations": { "en": { "text": "This item has no title." } }
     },
     {
       "id": "drop-html-in-text",
@@ -238,7 +244,7 @@
       "startDate": "2026-12-01T08:00:00Z",
       "action": { "url": "https://www.shopware.com/en/news/" },
       "audiences": [{ "shopwareVersion": "*" }],
-      "translations": { "en-GB": { "title": "HTML in text", "text": "Click <a href=\"https://example.com\">here</a>" } }
+      "translations": { "en": { "title": "HTML in text", "text": "Click <a href=\"https://example.com\">here</a>" } }
     }
   ]
 }

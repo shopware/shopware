@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Administration\Dashboard\News;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Dashboard\News\DashboardNewsFeedClient;
 use Shopware\Administration\Dashboard\News\DashboardNewsItemFilter;
@@ -41,11 +42,11 @@ class DashboardNewsServiceTest extends TestCase
         static::assertSame([], $this->createService($this->createClient([]), $this->createUnusedLocaleProvider())->getItems($this->createContext()));
     }
 
-    public function testResponseInTheLocaleOfTheUserWithEnglishAsFallback(): void
+    public function testResponseInTheLanguageOfTheUserWithEnglishAsFallback(): void
     {
         $context = $this->createContext();
         $localeProvider = $this->createMock(LocaleProvider::class);
-        $localeProvider->expects($this->once())->method('getLocaleFromContext')->with($context)->willReturn('de-DE');
+        $localeProvider->expects($this->once())->method('getLocaleFromContext')->with($context)->willReturn('de-AT');
 
         $items = $this->createService($this->createClient($this->loadFixtureItems()), $localeProvider)->getItems($context);
 
@@ -59,7 +60,7 @@ class DashboardNewsServiceTest extends TestCase
                 'category' => 'release',
                 'source' => 'Shopware',
                 'title' => 'Shopware 6.7.18 ist da',
-                'text' => 'Das ist neu in diesem Release.',
+                'text' => 'Das ist neu in diesem Release. Viel Spaß beim Ausprobieren.',
                 'ctaLabel' => 'Mehr erfahren',
                 'imageAlt' => 'Release-Banner für Shopware 6.7.18',
             ],
@@ -95,10 +96,38 @@ class DashboardNewsServiceTest extends TestCase
         ], $items);
     }
 
+    /**
+     * @param array<string, string> $titles
+     * @param list<string> $expectedTitles
+     */
+    #[DataProvider('translationProvider')]
+    public function testTranslationOfTheLocaleThenOfItsLanguageThenEnglish(string $locale, array $titles, array $expectedTitles): void
+    {
+        $item = $this->createItem('a', '2026-12-01T00:00:00Z');
+        $item['translations'] = array_map(static fn (string $title): array => ['title' => $title, 'text' => 'Text'], $titles);
+
+        $items = $this->createService($this->createClient([$item]), $this->createLocaleProvider($locale))->getItems($this->createContext());
+
+        static::assertSame($expectedTitles, array_column($items, 'title'));
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>, list<string>}>
+     */
+    public static function translationProvider(): iterable
+    {
+        yield 'full locale before its language' => ['de-CH', ['en' => 'Hello', 'de' => 'Hallo', 'de-CH' => 'Grüezi'], ['Grüezi']];
+        yield 'language when the full locale is missing' => ['de-AT', ['en' => 'Hello', 'de' => 'Hallo', 'de-CH' => 'Grüezi'], ['Hallo']];
+        yield 'full locale without its language' => ['de-AT', ['en' => 'Hello', 'de-AT' => 'Servus'], ['Servus']];
+        yield 'English when the language is missing' => ['fr-FR', ['en' => 'Hello', 'de' => 'Hallo'], ['Hello']];
+        yield 'English for another English locale' => ['en-US', ['en' => 'Color', 'en-GB' => 'Colour'], ['Color']];
+        yield 'full locale of another language is no fallback' => ['fr-FR', ['en-GB' => 'Hello', 'de-DE' => 'Hallo'], []];
+    }
+
     public function testItemWithoutTheLocaleAndWithoutEnglishIsDropped(): void
     {
         $item = $this->createItem('a', '2026-12-01T00:00:00Z');
-        $item['translations'] = ['de-DE' => ['title' => 'Hallo', 'text' => 'Welt']];
+        $item['translations'] = ['de' => ['title' => 'Hallo', 'text' => 'Welt']];
         $other = $this->createItem('b', '2026-12-01T00:00:00Z');
 
         $localeProvider = $this->createLocaleProvider('fr-FR');
@@ -206,7 +235,7 @@ class DashboardNewsServiceTest extends TestCase
             'startDate' => $startDate,
             'action' => ['url' => 'https://www.shopware.com/en/news/'],
             'audiences' => [['shopwareVersion' => '*']],
-            'translations' => ['en-GB' => ['title' => 'Title ' . $id, 'text' => 'Text']],
+            'translations' => ['en' => ['title' => 'Title ' . $id, 'text' => 'Text']],
         ];
     }
 }

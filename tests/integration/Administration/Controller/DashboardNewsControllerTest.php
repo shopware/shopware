@@ -30,7 +30,7 @@ class DashboardNewsControllerTest extends TestCase
             'startDate' => '2020-01-01T00:00:00Z',
             'action' => ['route' => 'sw.extension.store.landing-page'],
             'audiences' => [['shopwareVersion' => '>=6.7', 'excludedExtensions' => ['SwagNotInstalled']]],
-            'translations' => ['en-GB' => ['title' => 'Find extensions in the Store', 'text' => 'Add new features to your shop.']],
+            'translations' => ['en' => ['title' => 'Find extensions in the Store', 'text' => 'Add new features to your shop.']],
         ]]]);
 
         /** @var MockHttpClient $httpClient */

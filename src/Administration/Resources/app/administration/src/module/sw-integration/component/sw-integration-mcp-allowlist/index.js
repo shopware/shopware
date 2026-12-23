@@ -1,8 +1,23 @@
 /**
  * @sw-package fundamentals@framework
  */
-import { computePrivilegeChips, isPrivilegeGranted } from 'src/core/helper/mcp-privilege.helper';
-import { buildGroups, humanizeLabel, humanizeCommonPrefix } from './mcp-allowlist.utils';
+import {
+    chipOperation,
+    computePrivilegeChips,
+    entityRequirementGroups,
+    isEntityPrivilegeChip,
+    isOperationGrantedForAnyEntity,
+    isPrivilegeGranted,
+    missingEntityPrivilegeChips,
+} from 'src/core/helper/mcp-privilege.helper';
+import escape from 'lodash-es/escape';
+import {
+    buildGroups,
+    humanizeLabel,
+    humanizeCommonPrefix,
+    isResourceGranted,
+    isResourceUriAvailable,
+} from './mcp-allowlist.utils';
 import template from './sw-integration-mcp-allowlist.html.twig';
 import './sw-integration-mcp-allowlist.scss';
 
@@ -148,7 +163,7 @@ export default {
         staleResourceUris() {
             if (this.resourcesAllowlist === null) return [];
             const available = this.availableResources.map((r) => r.uri);
-            return this.resourcesAllowlist.filter((uri) => !available.includes(uri));
+            return this.resourcesAllowlist.filter((uri) => !isResourceUriAvailable(uri, available));
         },
 
         stalePromptNames() {
@@ -185,9 +200,9 @@ export default {
 
         deniedTypesLabel() {
             const labels = this.deniedTypes.map((t) => this.$t(`sw-integration.mcp.${t}Section`));
-            if (labels.length === 0) return '';
-            if (labels.length === 1) return labels[0];
-            return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+            const locale = Shopware.Store.get('session').currentLocale || 'en-GB';
+
+            return new Intl.ListFormat(locale, { type: 'conjunction' }).format(labels);
         },
 
         missingCapabilitySuggestions() {
@@ -204,7 +219,7 @@ export default {
                 Object.entries(this.resourceGroups).forEach(([prefix, resources]) => {
                     if (!activePrefixes.has(prefix)) return;
                     resources.forEach((resource) => {
-                        if (!this.resourcesAllowlist.includes(resource.uri)) {
+                        if (!isResourceGranted(resource.uri, this.resourcesAllowlist)) {
                             suggestions.push({ kind: 'resource', name: resource.uri });
                         }
                     });
@@ -240,6 +255,9 @@ export default {
 
     methods: {
         isPrivilegeGranted,
+
+        /** @private */
+        isEntityPrivilegeChip,
 
         loadCapabilities() {
             this.isLoading = true;
@@ -424,8 +442,13 @@ export default {
         },
 
         privilegeChipClass(chip) {
-            if (this.isAdmin || this.grantedPrivileges.length === 0 || typeof chip !== 'string' || chip.startsWith('<')) {
+            if (this.isAdmin || this.grantedPrivileges.length === 0 || typeof chip !== 'string') {
                 return 'neutral';
+            }
+
+            if (isEntityPrivilegeChip(chip)) {
+                // Which entity is needed is only known when the tool is called; flag it only when no entity would do.
+                return isOperationGrantedForAnyEntity(chipOperation(chip), this.grantedPrivileges) ? 'neutral' : 'critical';
             }
 
             return isPrivilegeGranted(chip, this.grantedPrivileges) ? 'positive' : 'critical';
@@ -435,11 +458,109 @@ export default {
             return computePrivilegeChips(tool.requiredPrivileges);
         },
 
+        /**
+         * Tooltip of an entity chip: which entity privileges a call needs all of or only one of, when the tool has
+         * more than one, and that the entity is only known when the tool is called.
+         * `v-tooltip` sets its message as HTML, so the privileges are escaped: `<entity>:update` would be read as a tag.
+         *
+         * @private
+         */
+        entityPrivilegeTooltip(tool, chip) {
+            const hint = escape(this.$t('sw-integration.mcp.entityPrivilegeHint'));
+            const groups = entityRequirementGroups(tool.requiredPrivileges);
+            const group = groups.find((candidate) => candidate.chips.includes(chip));
+            if (!group || groups.flatMap((candidate) => candidate.chips).length < 2) return hint;
+
+            const key = group.dependsOnArguments
+                ? 'sw-integration.mcp.needsOperationsOfCall'
+                : 'sw-integration.mcp.needsAllOf';
+            const requirement = this.$t(key, { privileges: group.chips.join(', ') }, group.chips.length);
+
+            return `${escape(requirement)}<br>${hint}`;
+        },
+
+        /**
+         * Static privileges the role lacks, plus the `<entity>:<operation>` chips of every entity declaration the role
+         * does not meet on any entity: such a tool cannot succeed whatever entity it is called with.
+         */
         missingPrivilegesForTool(toolName) {
             const tool = this.availableTools.find((t) => t.name === toolName);
             const reqs = tool?.requiredPrivileges;
-            if (!reqs?.static?.length) return [];
-            return reqs.static.filter((priv) => !isPrivilegeGranted(priv, this.grantedPrivileges));
+            if (!reqs) return [];
+
+            const missingStatic = (reqs.static ?? []).filter((priv) => !isPrivilegeGranted(priv, this.grantedPrivileges));
+
+            return [
+                ...missingStatic,
+                ...missingEntityPrivilegeChips(reqs, this.grantedPrivileges),
+            ];
+        },
+
+        /** @private */
+        itemLabel(item) {
+            return item.title || item.name;
+        },
+
+        /**
+         * The technical name, shown next to the label only when the label is a different title.
+         *
+         * @private
+         */
+        itemTechnicalName(item) {
+            return item.title && item.title !== item.name ? item.name : null;
+        },
+
+        /**
+         * The replacement of a deprecated tool, by its title when it is available.
+         *
+         * @private
+         */
+        replacementLabel(tool) {
+            if (!tool.deprecated || !tool.replacedBy) return null;
+
+            const replacement = this.availableTools.find((t) => t.name === tool.replacedBy);
+
+            return replacement ? this.itemLabel(replacement) : tool.replacedBy;
+        },
+
+        /**
+         * Text next to the label: the technical name and, for a deprecated tool, its replacement.
+         *
+         * @private
+         */
+        itemSecondaryText(item) {
+            const replacement = this.replacementLabel(item);
+
+            return [
+                this.itemTechnicalName(item),
+                replacement ? this.$t('sw-integration.mcp.replacedByText', { tool: replacement }) : null,
+            ]
+                .filter(Boolean)
+                .join(' · ');
+        },
+
+        /**
+         * `v-tooltip` sets its message as HTML, so the privileges are escaped: `<entity>:delete` would be read as a tag.
+         *
+         * @private
+         */
+        missingPrivilegesTooltip(toolName) {
+            return this.$t('sw-integration.mcp.missingPrivilegesTooltip', {
+                privileges: escape(this.missingPrivilegesForTool(toolName).join(', ')),
+            });
+        },
+
+        /**
+         * `v-tooltip` sets its message as HTML, so the replacement is escaped: it is a tool title, such as the label
+         * of an app tool, or the raw `replacedBy` value.
+         *
+         * @private
+         */
+        deprecationTooltip(tool) {
+            const replacement = this.replacementLabel(tool);
+            if (!replacement) return this.$t('sw-integration.mcp.deprecatedTooltip');
+
+            return this.$t('sw-integration.mcp.deprecatedReplacedByTooltip', { tool: escape(replacement) });
         },
 
         itemKey(type, item) {
@@ -455,12 +576,13 @@ export default {
         // Resources
         isResourceSelected(uri) {
             if (this.resourcesAllowlist === null) return true;
-            return this.resourcesAllowlist.includes(uri);
+            return isResourceGranted(uri, this.resourcesAllowlist);
         },
 
+        /** Deselecting drops every entry that grants the resource, including concrete URIs of a template. */
         onToggleResource(uri, isSelected) {
             const current = this.resourcesAllowlist ?? [];
-            const updated = isSelected ? [...current, uri] : current.filter((u) => u !== uri);
+            const updated = isSelected ? [...current, uri] : current.filter((entry) => !isResourceGranted(uri, [entry]));
             this.emitUpdated({ resources: updated });
         },
 
@@ -530,7 +652,7 @@ export default {
                 const uris = items.map((r) => r.uri);
                 const updated = checked
                     ? [...current, ...uris.filter((u) => !current.includes(u))]
-                    : current.filter((u) => !uris.includes(u));
+                    : current.filter((entry) => !uris.some((uri) => isResourceGranted(uri, [entry])));
                 this.emitUpdated({ resources: updated });
                 return;
             }
@@ -566,6 +688,10 @@ export default {
             const selection = this.selectionForType(type);
             if (selection === null) return this.typeTotal(type);
 
+            if (type === 'resources') {
+                return this.allNamesForType(type).filter((uri) => isResourceGranted(uri, selection)).length;
+            }
+
             const selected = new Set(selection);
             return this.allNamesForType(type).filter((name) => selected.has(name)).length;
         },
@@ -573,10 +699,8 @@ export default {
         isFlatType(type) {
             const config = this.typeConfigs.find((c) => c.key === type);
             if (!config) return false;
-            const groupKeys = Object.keys(config.groups);
-            if (groupKeys.length === 0) return false;
-            // Single group, or every group has exactly one item
-            return groupKeys.length === 1 || groupKeys.every((g) => (config.groups[g]?.length ?? 0) === 1);
+            // A type with more than one group shows a header per group, even for a group with a single item.
+            return Object.keys(config.groups).length === 1;
         },
 
         flatTypeFirstGroupKey(type) {

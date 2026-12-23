@@ -56,6 +56,7 @@ export default {
                     return 'sw-number-field';
                 case 'password':
                     return 'mt-password-field';
+                // @deprecated tag:v6.9.0 - The "radio" type will be removed together with "sw-radio-field".
                 case 'radio':
                     return 'sw-radio-field';
                 case 'select':

@@ -44,6 +44,21 @@ class ShopwareContextPromptTest extends TestCase
         static::assertStringContainsString('allowlist and ACL permissions remain the security boundary', $content);
     }
 
+    public function testContentNamesTheOpenApiEntityResource(): void
+    {
+        foreach ([new ShopwareContextPrompt(), new ShopwareContextPrompt(new RequestStack())] as $prompt) {
+            static::assertStringContainsString('shopware://openapi/admin/entity/{entity}', ($prompt)()[0]['content']);
+        }
+    }
+
+    public function testWorkflowsNameTheStateTransitionToolInsteadOfTheDeprecatedOne(): void
+    {
+        $content = (new ShopwareContextPrompt())()[0]['content'];
+
+        static::assertSame(1, substr_count($content, '`shopware-order-state`'), 'only the deprecation note may name the deprecated tool');
+        static::assertStringContainsString('3. `shopware-state-transition` with entity `order`', $content);
+    }
+
     public function testHandshakeRequestKeepsTheToolsetSessionGuidance(): void
     {
         $requestStack = new RequestStack();

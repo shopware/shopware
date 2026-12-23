@@ -320,6 +320,8 @@ export interface ToolingCommands {
     check: string;
     /** e.g. `composer admin:upgrade-extensions` or `bin/console administration:upgrade-extensions`. */
     upgrade: string;
+    /** e.g. `composer admin:test-extensions` or `bin/console administration:test-extensions`. */
+    test: string;
 }
 
 /** The platform-checkout invocations — the safe default when the layout is unknown (e.g. in unit fixtures). */
@@ -328,6 +330,7 @@ export const DEFAULT_TOOLING_COMMANDS: ToolingCommands = {
     generateSchema: 'composer admin:generate-entity-schema-types',
     check: 'composer admin:check-extensions',
     upgrade: 'composer admin:upgrade-extensions',
+    test: 'composer admin:test-extensions',
 };
 
 const CONSOLE_TOOLING_COMMANDS: ToolingCommands = {
@@ -335,12 +338,28 @@ const CONSOLE_TOOLING_COMMANDS: ToolingCommands = {
     generateSchema: 'bin/console administration:generate-entity-schema-types',
     check: 'bin/console administration:check-extensions',
     upgrade: 'bin/console administration:upgrade-extensions',
+    test: 'bin/console administration:test-extensions',
 };
 
 export function resolveToolingCommands(projectRoot: string, administrationRoot: string): ToolingCommands {
     // The Administration living under vendor/ is the Composer/Flex install signal
     // — the composer scripts exist only in a platform checkout.
     return relativePosix(projectRoot, administrationRoot).startsWith('vendor/')
+        ? CONSOLE_TOOLING_COMMANDS
+        : DEFAULT_TOOLING_COMMANDS;
+}
+
+/**
+ * The commands of the install layout when only the Administration root is known, as in a Jest run of an extension
+ * that `test-extensions` did not start. Composer installs the Administration in `vendor/shopware/administration`; any
+ * other root, such as a platform checkout or a package a path repository links in, gets the platform's commands.
+ *
+ * @example
+ * toolingCommandsOfAdministration('/shop/vendor/shopware/administration/Resources/app/administration').test;
+ * // 'bin/console administration:test-extensions'
+ */
+export function toolingCommandsOfAdministration(administrationRoot: string): ToolingCommands {
+    return toPosix(path.resolve(administrationRoot)).endsWith('/vendor/shopware/administration/Resources/app/administration')
         ? CONSOLE_TOOLING_COMMANDS
         : DEFAULT_TOOLING_COMMANDS;
 }

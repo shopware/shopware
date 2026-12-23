@@ -119,6 +119,7 @@ jobs:
         run: composer run framework:schema:dump
 
       - name: "Restore result cache"
+        id: result-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: var/cache/phpstan
@@ -130,9 +131,12 @@ jobs:
         # Without GITHUB_ACTIONS the table format skips its GitHub annotations, so each error is listed once.
         run: env -u GITHUB_ACTIONS composer run phpstan -- --error-format=table --no-progress
 
+      # A pull request or merge queue run saves only when it restored nothing: its copy is of no use to other
+      # pull requests and counts against the cache limit of the repository. static-analysis-cache-warm.yml and
+      # the nightly keep the entry of the branch fresh.
       - name: "Save result cache"
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
+        if: ${{ always() && (steps.result-cache.outputs.cache-matched-key == '' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) }}
         with:
           path: var/cache/phpstan
           key: "phpstan-result-cache-${{ github.run_id }}"
@@ -153,6 +157,7 @@ jobs:
           php-version: "8.5"
 
       - name: "Restore result cache"
+        id: result-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: var/cache/rector
@@ -163,9 +168,12 @@ jobs:
       - name: Rector
         run: composer rector
 
+      # A pull request or merge queue run saves only when it restored nothing: its copy is of no use to other
+      # pull requests and counts against the cache limit of the repository. static-analysis-cache-warm.yml and
+      # the nightly keep the entry of the branch fresh.
       - name: "Save result cache"
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
+        if: ${{ always() && (steps.result-cache.outputs.cache-matched-key == '' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')) }}
         with:
           path: var/cache/rector
           key: "rector-result-cache-${{ github.run_id }}"

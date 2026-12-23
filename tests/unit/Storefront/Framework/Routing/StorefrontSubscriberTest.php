@@ -18,6 +18,7 @@ use Shopware\Storefront\Framework\Routing\StorefrontSubscriber;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -80,7 +81,38 @@ class StorefrontSubscriberTest extends TestCase
         $response = $event->getResponse();
         static::assertInstanceOf(RedirectResponse::class, $response);
         static::assertSame('/maintenance', $response->getTargetUrl());
+        static::assertSame(Response::HTTP_TEMPORARY_REDIRECT, $response->getStatusCode());
         static::assertTrue($eventIsThrown);
+    }
+
+    /**
+     * A 307 would make the browser repeat the POST on the maintenance page, which only answers GET.
+     */
+    public function testAPostReachesTheMaintenancePageWithGet(): void
+    {
+        $maintenanceModeResolver = static::createStub(MaintenanceModeResolver::class);
+        $maintenanceModeResolver
+            ->method('shouldRedirect')
+            ->willReturn(true);
+
+        $router = $this->createMock(RouterInterface::class);
+        $router->expects($this->once())
+            ->method('generate')
+            ->with('frontend.maintenance.page', [])
+            ->willReturn('/maintenance');
+
+        $request = Request::create('/checkout/line-item/add', Request::METHOD_POST);
+        $request->attributes->set('_route', 'frontend.checkout.line-item.add');
+
+        $event = new RequestEvent(
+            static::createStub(HttpKernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST
+        );
+
+        (new StorefrontSubscriber($router, $maintenanceModeResolver, new EventDispatcher()))->maintenanceResolver($event);
+
+        static::assertSame(Response::HTTP_SEE_OTHER, $event->getResponse()?->getStatusCode());
     }
 
     public function testMaintenanceParametersRedirect(): void

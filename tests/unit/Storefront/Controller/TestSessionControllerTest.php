@@ -71,8 +71,6 @@ class TestSessionControllerTest extends TestCase
         static::assertSame([Request::METHOD_POST], $route->getMethods());
         static::assertSame([StorefrontRouteScope::ID], $route->getDefault(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE));
         static::assertTrue($route->getDefault(PlatformRequest::ATTRIBUTE_NO_STORE));
-        // the maintenance page only answers GET, so a redirected POST would loop
-        static::assertTrue($route->getDefault(PlatformRequest::ATTRIBUTE_IS_ALLOWED_IN_MAINTENANCE));
     }
 
     public static function routeProvider(): \Generator

@@ -1841,6 +1841,11 @@ The bar is rendered in the new block `base_test_session_bar` of `base.html.twig`
 While it shows, the custom property `--test-session-bar-height` on the root element holds its height, so themes can offset their own sticky elements.
 Test orders send no Google Analytics `purchase` event and no enhanced conversions data: `window.trackOrders` is empty on pages that show a test order.
 
+### Maintenance mode redirects a POST with 303
+
+In maintenance mode, the Storefront redirects requests other than `GET` to the maintenance page with `303` instead of `307`, as browsers repeated a `POST` there endlessly.
+The `MaintenanceRedirectEvent` of these requests carries no `redirectTo`, because their routes cannot be opened with `GET` afterwards.
+
 ### The spatial gallery viewers show scene states
 
 The spatial gallery viewers (`data-spatial-gallery-slider-viewer` and `data-spatial-zoom-gallery-slider-viewer`) accept the new option `sceneStateUrl`, which defaults to `null`.

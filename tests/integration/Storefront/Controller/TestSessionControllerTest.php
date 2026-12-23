@@ -8,12 +8,9 @@ use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\Seo\StorefrontSalesChannelTestHelper;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
-use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
@@ -65,27 +62,6 @@ class TestSessionControllerTest extends TestCase
     }
 
     /**
-     * A 307 to the maintenance page would loop: the browser repeats the POST, and the page only answers GET.
-     */
-    public function testTheStartIsReachableInMaintenanceMode(): void
-    {
-        $salesChannelId = $this->putTheStorefrontIntoMaintenanceMode();
-        $token = static::getContainer()->get(TestSessionTokenGenerator::class)->create($salesChannelId)['token'];
-
-        $browser = KernelLifecycleManager::createBrowser($this->getKernel());
-        $browser->followRedirects(false);
-        $browser->request('POST', $_SERVER['APP_URL'] . '/test-session/start', ['token' => $token]);
-
-        static::assertSame(Response::HTTP_FOUND, $browser->getResponse()->getStatusCode());
-        static::assertSame('set', $this->markerCookie($browser->getResponse()));
-
-        $browser->request('POST', $_SERVER['APP_URL'] . '/test-session/end');
-
-        static::assertSame(Response::HTTP_FOUND, $browser->getResponse()->getStatusCode());
-        static::assertSame('expired', $this->markerCookie($browser->getResponse()));
-    }
-
-    /**
      * @return int|null is_test of the placed order, null if none was placed
      */
     private function placeOrder(KernelBrowser $browser, string $productId): ?int
@@ -126,29 +102,6 @@ class TestSessionControllerTest extends TestCase
         }
 
         return null;
-    }
-
-    private function putTheStorefrontIntoMaintenanceMode(): string
-    {
-        $repository = static::getContainer()->get('sales_channel.repository');
-
-        $salesChannelId = $repository->searchIds(
-            (new Criteria())->addFilter(
-                new EqualsFilter('typeId', Defaults::SALES_CHANNEL_TYPE_STOREFRONT),
-                new EqualsFilter('domains.url', $_SERVER['APP_URL']),
-            ),
-            Context::createDefaultContext(),
-        )->firstId();
-        static::assertIsString($salesChannelId);
-
-        $repository->update([[
-            'id' => $salesChannelId,
-            'active' => true,
-            'maintenance' => true,
-            'maintenanceIpAllowlist' => ['10.253.0.1'],
-        ]], Context::createDefaultContext());
-
-        return $salesChannelId;
     }
 
     private function createVisibleProduct(string $salesChannelId): string

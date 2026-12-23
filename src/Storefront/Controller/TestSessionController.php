@@ -31,14 +31,11 @@ class TestSessionController extends StorefrontController
     /**
      * When the Administration runs on another site, the browser sends no session cookie with the post,
      * so the test session starts in a new storefront session.
-     *
-     * Both routes stay reachable in maintenance mode: the maintenance page only answers GET, so a redirected POST would loop.
-     * The test session itself does not pass maintenance mode.
      */
     #[Route(
         path: '/test-session/start',
         name: 'frontend.test-session.start',
-        defaults: [PlatformRequest::ATTRIBUTE_NO_STORE => true, PlatformRequest::ATTRIBUTE_IS_ALLOWED_IN_MAINTENANCE => true],
+        defaults: [PlatformRequest::ATTRIBUTE_NO_STORE => true],
         methods: [Request::METHOD_POST],
     )]
     public function start(Request $request, SalesChannelContext $context): Response
@@ -61,7 +58,7 @@ class TestSessionController extends StorefrontController
     #[Route(
         path: '/test-session/end',
         name: 'frontend.test-session.end',
-        defaults: [PlatformRequest::ATTRIBUTE_NO_STORE => true, PlatformRequest::ATTRIBUTE_IS_ALLOWED_IN_MAINTENANCE => true],
+        defaults: [PlatformRequest::ATTRIBUTE_NO_STORE => true],
         methods: [Request::METHOD_POST],
     )]
     public function end(Request $request): Response

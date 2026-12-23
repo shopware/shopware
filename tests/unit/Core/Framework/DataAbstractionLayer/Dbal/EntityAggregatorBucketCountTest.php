@@ -203,6 +203,92 @@ class EntityAggregatorBucketCountTest extends TestCase
         static::assertStringEndsWith('LIMIT 5', $this->queries[1]['sql']);
     }
 
+    public function testTextKeysAreGroupedByTheirCollationWeight(): void
+    {
+        $names = $this->aggregate(
+            new TermsAggregation('names', 'name', null, null, new TermsAggregation('categories', 'categories.id')),
+            [
+                [['names.key' => 'McKenzie', 'names.match' => '0A0B', 'names.count' => '2']],
+                [
+                    ['names.key' => 'McKenzie', 'names.match' => '0A0B', 'names.count' => '1', 'categories.key' => Uuid::randomHex(), 'categories.count' => '1'],
+                    ['names.key' => 'Mckenzie', 'names.match' => '0A0B', 'names.count' => '1', 'categories.key' => Uuid::randomHex(), 'categories.count' => '1'],
+                ],
+            ],
+        );
+
+        static::assertCount(2, $this->queries);
+        foreach ($this->queries as $query) {
+            static::assertStringContainsString('HEX(WEIGHT_STRING(RTRIM(MIN(', $query['sql']);
+            static::assertStringContainsString('as `names.match`', $query['sql']);
+        }
+
+        static::assertInstanceOf(TermsResult::class, $names);
+        static::assertSame([['McKenzie', 2]], self::bucketCounts($names));
+        $categories = $names->get('McKenzie')?->getResult();
+        static::assertInstanceOf(TermsResult::class, $categories);
+        static::assertCount(2, $categories->getBuckets());
+    }
+
+    #[DataProvider('textKeyWithoutBucketChildProvider')]
+    public function testTextKeysWithoutABucketChildKeepTheirQuery(Aggregation $aggregation): void
+    {
+        $this->aggregate($aggregation, [[]]);
+
+        static::assertCount(1, $this->queries);
+        static::assertStringNotContainsString('WEIGHT_STRING', $this->queries[0]['sql']);
+    }
+
+    public static function textKeyWithoutBucketChildProvider(): \Generator
+    {
+        yield 'no child' => [new TermsAggregation('names', 'name')];
+        yield 'metric child' => [new TermsAggregation('names', 'name', null, null, new MaxAggregation('stock', 'stock'))];
+    }
+
+    public function testLimitedFloatKeysAreRestrictedByTheirTextValue(): void
+    {
+        $this->aggregate(
+            new TermsAggregation('ratings', 'ratingAverage', 1, null, new TermsAggregation('stocks', 'stock')),
+            [
+                [['ratings.key' => '4.3', 'ratings.restrict' => '4.300000190734863', 'ratings.count' => '2']],
+                [],
+            ],
+        );
+
+        static::assertStringContainsString('CAST(`product`.`rating_average` AS CHAR) as `ratings.restrict`', $this->queries[0]['sql']);
+        static::assertStringContainsString('(CAST(`product`.`rating_average` AS CHAR) IN (:bucketKeys))', $this->queries[1]['sql']);
+        static::assertStringNotContainsString('ratings.restrict', $this->queries[1]['sql']);
+        static::assertSame(['4.300000190734863'], $this->queries[1]['params']['bucketKeys']);
+    }
+
+    /**
+     * @param list<array{string, int}> $expected
+     */
+    #[DataProvider('countSortingProvider')]
+    public function testBucketsAreSortedByTheirFinalCount(string $direction, array $expected): void
+    {
+        $manufacturers = $this->aggregate(
+            new TermsAggregation('manufacturers', 'manufacturerId', null, new FieldSorting('_count', $direction), new TermsAggregation('categories', 'categories.id')),
+            [
+                [['manufacturers.key' => 'm1', 'manufacturers.count' => '3'], ['manufacturers.key' => 'm2', 'manufacturers.count' => '2']],
+                [
+                    ['manufacturers.key' => 'm2', 'manufacturers.count' => '2', 'categories.key' => 'c1', 'categories.count' => '2'],
+                    ['manufacturers.key' => 'm1', 'manufacturers.count' => '1', 'categories.key' => 'c2', 'categories.count' => '1'],
+                    ['manufacturers.key' => 'm1', 'manufacturers.count' => '1', 'categories.key' => 'c3', 'categories.count' => '1'],
+                    ['manufacturers.key' => 'm1', 'manufacturers.count' => '1', 'categories.key' => 'c4', 'categories.count' => '1'],
+                ],
+            ],
+        );
+
+        static::assertInstanceOf(TermsResult::class, $manufacturers);
+        static::assertSame($expected, self::bucketCounts($manufacturers));
+    }
+
+    public static function countSortingProvider(): \Generator
+    {
+        yield 'descending' => [FieldSorting::DESCENDING, [['m1', 3], ['m2', 2]]];
+        yield 'ascending' => [FieldSorting::ASCENDING, [['m2', 2], ['m1', 3]]];
+    }
+
     public function testParentBucketsMissingFromTheLimitedChildRowsAreLeftOut(): void
     {
         $manufacturers = $this->aggregate(

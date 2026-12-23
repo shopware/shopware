@@ -10,15 +10,20 @@ use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ListField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\LongTextField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\PriceField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\BucketAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
@@ -35,7 +40,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\SumAg
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\BucketResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\DateHistogramResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\AvgResult;
@@ -178,22 +182,18 @@ class EntityAggregator implements EntityAggregatorInterface
         $keys = null;
         foreach ($this->getBucketsCountedSeparately($aggregation, $definition) as $depth => $bucket) {
             $countAggregation = $this->withoutChildren($aggregation, $bucket);
-            $rows = $this->fetchRows($countAggregation, $definition, $criteria, clone $filterCriteria, clone $scoreCriteria, $context, $keys);
-            $counts[$depth] = $this->hydrateResult($countAggregation, $definition, $rows, $context);
+            $counts[$depth] = $this->fetchRows($countAggregation, $definition, $criteria, clone $filterCriteria, clone $scoreCriteria, $context, $keys, true);
 
             if ($depth === 0 && $this->isLimited($bucket)) {
-                $keys = array_column($rows, $bucket->getName() . '.key');
+                $restrict = $bucket->getName() . '.restrict';
+                $key = $bucket->getName() . '.key';
+                $keys = array_map(static fn (array $row): mixed => \array_key_exists($restrict, $row) ? $row[$restrict] : $row[$key], $counts[$depth]);
             }
         }
 
-        $rows = $this->fetchRows($aggregation, $definition, $criteria, $filterCriteria, $scoreCriteria, $context, $keys);
-        $result = $this->hydrateResult($aggregation, $definition, $rows, $context);
+        $rows = $this->fetchRows($aggregation, $definition, $criteria, $filterCriteria, $scoreCriteria, $context, $keys, false);
 
-        foreach ($counts as $depth => $countResult) {
-            $result = $this->mergeCounts($result, $countResult, $depth);
-        }
-
-        return $result;
+        return $this->hydrateResult($aggregation, $definition, $rows, $context, $counts);
     }
 
     /**
@@ -208,7 +208,8 @@ class EntityAggregator implements EntityAggregatorInterface
         Criteria $filterCriteria,
         Criteria $scoreCriteria,
         Context $context,
-        ?array $keys
+        ?array $keys,
+        bool $countQuery
     ): array {
         $query = new QueryBuilder($this->connection);
 
@@ -268,7 +269,7 @@ class EntityAggregator implements EntityAggregatorInterface
 
         $query->resetGroupBy();
 
-        $this->extendQuery($aggregation, $query, $definition, $context);
+        $this->extendQuery($aggregation, $query, $definition, $context, [], $countQuery);
 
         if ($keys !== null) {
             $this->restrictToKeys($aggregation, $keys, $query, $definition, $context);
@@ -347,6 +348,10 @@ class EntityAggregator implements EntityAggregatorInterface
         \assert($bucket !== null);
 
         $accessor = $this->queryHelper->getFieldAccessor($bucket->getField(), $definition, $definition->getEntityName(), $context);
+        $field = $this->queryHelper::getField($bucket->getField(), $definition, $definition->getEntityName());
+        if ($field instanceof FloatField || $field instanceof ListField) {
+            $accessor = 'CAST(' . $accessor . ' AS CHAR)';
+        }
 
         $values = [];
         $conditions = [];
@@ -362,7 +367,6 @@ class EntityAggregator implements EntityAggregatorInterface
         }
 
         if ($values !== []) {
-            $field = $this->queryHelper::getField($bucket->getField(), $definition, $definition->getEntityName());
             if ($field instanceof FkField || $field instanceof IdField) {
                 $query->setParameter('bucketKeys', Uuid::fromHexToBytesList($values), ArrayParameterType::BINARY);
             } else {
@@ -375,48 +379,6 @@ class EntityAggregator implements EntityAggregatorInterface
         if ($conditions !== []) {
             $query->andWhere('(' . implode(' OR ', $conditions) . ')');
         }
-    }
-
-    private function mergeCounts(AggregationResult $result, AggregationResult $counts, int $depth): AggregationResult
-    {
-        if (!$result instanceof BucketResult || !$counts instanceof BucketResult) {
-            return $result;
-        }
-
-        $buckets = [];
-        if ($depth === 0) {
-            $nested = [];
-            foreach ($result->getBuckets() as $bucket) {
-                $nested[(string) $bucket->getKey()][] = $bucket->getResult();
-            }
-
-            foreach ($counts->getBuckets() as $bucket) {
-                foreach ($nested[(string) $bucket->getKey()] ?? [] as $nestedResult) {
-                    $buckets[] = new Bucket($bucket->getKey(), $bucket->getCount(), $nestedResult);
-                }
-            }
-        } else {
-            $nestedCounts = [];
-            foreach ($counts->getBuckets() as $bucket) {
-                $nestedCounts[(string) $bucket->getKey()] = $bucket->getResult();
-            }
-
-            foreach ($result->getBuckets() as $bucket) {
-                $nested = $bucket->getResult();
-                $nestedCount = $nestedCounts[(string) $bucket->getKey()] ?? null;
-                if ($nested !== null && $nestedCount !== null) {
-                    $nested = $this->mergeCounts($nested, $nestedCount, $depth - 1);
-                }
-
-                $buckets[] = new Bucket($bucket->getKey(), $bucket->getCount(), $nested);
-            }
-        }
-
-        if ($result instanceof DateHistogramResult) {
-            return new DateHistogramResult($result->getName(), $buckets);
-        }
-
-        return new TermsResult($result->getName(), $buckets);
     }
 
     private function skipFilters(?Aggregation $aggregation): ?Aggregation
@@ -563,12 +525,13 @@ class EntityAggregator implements EntityAggregatorInterface
         QueryBuilder $query,
         EntityDefinition $definition,
         Context $context,
-        array $groupFields = []
+        array $groupFields = [],
+        bool $countQuery = false
     ): void {
         match (true) {
-            $aggregation instanceof DateHistogramAggregation => $this->parseDateHistogramAggregation($aggregation, $query, $definition, $context, $groupFields),
-            $aggregation instanceof TermsAggregation => $this->parseTermsAggregation($aggregation, $query, $definition, $context, $groupFields),
-            $aggregation instanceof FilterAggregation => $this->parseFilterAggregation($aggregation, $query, $definition, $context, $groupFields),
+            $aggregation instanceof DateHistogramAggregation => $this->parseDateHistogramAggregation($aggregation, $query, $definition, $context, $groupFields, $countQuery),
+            $aggregation instanceof TermsAggregation => $this->parseTermsAggregation($aggregation, $query, $definition, $context, $groupFields, $countQuery),
+            $aggregation instanceof FilterAggregation => $this->parseFilterAggregation($aggregation, $query, $definition, $context, $groupFields, $countQuery),
             $aggregation instanceof AvgAggregation => $this->parseAvgAggregation($aggregation, $query, $definition, $context),
             $aggregation instanceof SumAggregation => $this->parseSumAggregation($aggregation, $query, $definition, $context),
             $aggregation instanceof MaxAggregation => $this->parseMaxAggregation($aggregation, $query, $definition, $context),
@@ -589,7 +552,8 @@ class EntityAggregator implements EntityAggregatorInterface
         QueryBuilder $query,
         EntityDefinition $definition,
         Context $context,
-        array $groupFields
+        array $groupFields,
+        bool $countQuery
     ): void {
         if ($aggregation->getFilter() !== []) {
             $this->criteriaQueryBuilder->addFilter($definition, new MultiFilter(MultiFilter::CONNECTION_AND, $aggregation->getFilter()), $query, $context);
@@ -598,7 +562,7 @@ class EntityAggregator implements EntityAggregatorInterface
         $aggregationStruct = $aggregation->getAggregation();
         \assert($aggregationStruct !== null, 'FilterAggregation always have an aggregation');
 
-        $this->extendQuery($aggregationStruct, $query, $definition, $context, $groupFields);
+        $this->extendQuery($aggregationStruct, $query, $definition, $context, $groupFields, $countQuery);
     }
 
     /**
@@ -609,7 +573,8 @@ class EntityAggregator implements EntityAggregatorInterface
         QueryBuilder $query,
         EntityDefinition $definition,
         Context $context,
-        array $groupFields
+        array $groupFields,
+        bool $countQuery
     ): void {
         $groupFields[] = $aggregation->getField();
         $accessor = $this->queryHelper->getFieldAccessor($aggregation->getField(), $definition, $definition->getEntityName(), $context);
@@ -645,7 +610,7 @@ class EntityAggregator implements EntityAggregatorInterface
         }
 
         if ($aggregation->getAggregation()) {
-            $this->extendQuery($aggregation->getAggregation(), $query, $definition, $context, $groupFields);
+            $this->extendQuery($aggregation->getAggregation(), $query, $definition, $context, $groupFields, $countQuery);
         }
     }
 
@@ -657,20 +622,27 @@ class EntityAggregator implements EntityAggregatorInterface
         QueryBuilder $query,
         EntityDefinition $definition,
         Context $context,
-        array $groupFields
+        array $groupFields,
+        bool $countQuery
     ): void {
         $groupFields[] = $aggregation->getField();
-        $keyAccessor = $this->queryHelper->getFieldAccessor($aggregation->getField(), $definition, $definition->getEntityName(), $context);
-        $query->addGroupBy($keyAccessor);
+        $accessor = $this->queryHelper->getFieldAccessor($aggregation->getField(), $definition, $definition->getEntityName(), $context);
+        $query->addGroupBy($accessor);
 
         $key = $aggregation->getName() . '.key';
 
         $field = $this->queryHelper::getField($aggregation->getField(), $definition, $definition->getEntityName());
-        if ($field instanceof FkField || $field instanceof IdField) {
-            $keyAccessor = 'LOWER(HEX(' . $keyAccessor . '))';
-        }
+        $keyAccessor = $field instanceof FkField || $field instanceof IdField ? 'LOWER(HEX(' . $accessor . '))' : $accessor;
 
         $query->addSelect(\sprintf('%s as %s', $keyAccessor, EntityDefinitionQueryHelper::escape($key)));
+
+        if (($countQuery || $this->isBucketing($this->skipFilters($aggregation->getAggregation()))) && $this->isText($field)) {
+            $query->addSelect(\sprintf('HEX(WEIGHT_STRING(RTRIM(MIN(%s)))) as %s', $accessor, EntityDefinitionQueryHelper::escape($aggregation->getName() . '.match')));
+        }
+
+        if ($countQuery && ($field instanceof FloatField || $field instanceof ListField)) {
+            $query->addSelect(\sprintf('CAST(%s AS CHAR) as %s', $accessor, EntityDefinitionQueryHelper::escape($aggregation->getName() . '.restrict')));
+        }
 
         $key = $aggregation->getName() . '.count';
 
@@ -686,7 +658,7 @@ class EntityAggregator implements EntityAggregatorInterface
         }
 
         if ($aggregation->getAggregation()) {
-            $this->extendQuery($aggregation->getAggregation(), $query, $definition, $context, $groupFields);
+            $this->extendQuery($aggregation->getAggregation(), $query, $definition, $context, $groupFields, $countQuery);
         }
     }
 
@@ -812,27 +784,29 @@ class EntityAggregator implements EntityAggregatorInterface
 
     /**
      * @param array<array<string, mixed>> $rows
+     * @param array<int, list<array<string, mixed>>> $counts
      */
     private function hydrateResult(
         Aggregation $aggregation,
         EntityDefinition $definition,
         array $rows,
-        Context $context
+        Context $context,
+        array $counts = []
     ): AggregationResult {
         $name = $aggregation->getName();
 
         switch (true) {
             case $aggregation instanceof DateHistogramAggregation:
-                return $this->hydrateDateHistogramAggregation($aggregation, $definition, $rows, $context);
+                return $this->hydrateDateHistogramAggregation($aggregation, $definition, $rows, $context, $counts);
 
             case $aggregation instanceof TermsAggregation:
-                return $this->hydrateTermsAggregation($aggregation, $definition, $rows, $context);
+                return $this->hydrateTermsAggregation($aggregation, $definition, $rows, $context, $counts);
 
             case $aggregation instanceof FilterAggregation:
                 $aggregationStruct = $aggregation->getAggregation();
                 \assert($aggregationStruct !== null, 'FilterAggregation always have an aggregation');
 
-                return $this->hydrateResult($aggregationStruct, $definition, $rows, $context);
+                return $this->hydrateResult($aggregationStruct, $definition, $rows, $context, $counts);
 
             case $aggregation instanceof AvgAggregation:
                 $value = isset($rows[0]) ? $rows[0][$name] : 0;
@@ -906,40 +880,24 @@ class EntityAggregator implements EntityAggregatorInterface
 
     /**
      * @param array<array<string, mixed>> $rows
+     * @param array<int, list<array<string, mixed>>> $counts
      */
     private function hydrateDateHistogramAggregation(
         DateHistogramAggregation $aggregation,
         EntityDefinition $definition,
         array $rows,
-        Context $context
+        Context $context,
+        array $counts
     ): DateHistogramResult {
-        $grouped = [];
-        foreach ($rows as $row) {
-            $value = $row[$aggregation->getName() . '.key'];
-            if (!\is_string($value)) {
-                continue;
-            }
-
-            $bucketKey = self::formatDate($aggregation->getInterval(), new \DateTime($value));
-
-            $grouped[$bucketKey] ??= ['date' => $value, 'count' => 0, 'buckets' => []];
-            $grouped[$bucketKey]['date'] = min($grouped[$bucketKey]['date'], $value);
-            $grouped[$bucketKey]['count'] += (int) $row[$aggregation->getName() . '.count'];
-
-            if ($aggregation->getAggregation()) {
-                $grouped[$bucketKey]['buckets'][] = $row;
-            }
-        }
-
         $buckets = [];
-        foreach ($grouped as $bucketKey => $group) {
+        foreach ($this->groupBuckets($aggregation, $rows, $counts) as $bucketKey => $group) {
             $nested = null;
 
             if ($aggregation->getAggregation()) {
-                $nested = $this->hydrateResult($aggregation->getAggregation(), $definition, $group['buckets'], $context);
+                $nested = $this->hydrateResult($aggregation->getAggregation(), $definition, $group['buckets'], $context, $group['counts']);
             }
 
-            $key = $aggregation->getFormat() ? (new \DateTime($group['date']))->format($aggregation->getFormat()) : $bucketKey;
+            $key = $aggregation->getFormat() && \is_string($group['value']) ? (new \DateTime($group['value']))->format($aggregation->getFormat()) : (string) $bucketKey;
 
             $buckets[] = new Bucket($key, $group['count'], $nested);
         }
@@ -949,26 +907,24 @@ class EntityAggregator implements EntityAggregatorInterface
 
     /**
      * @param array<array<string, mixed>> $rows
+     * @param array<int, list<array<string, mixed>>> $counts
      */
     private function hydrateTermsAggregation(
         TermsAggregation $aggregation,
         EntityDefinition $definition,
         array $rows,
-        Context $context
+        Context $context,
+        array $counts
     ): TermsResult {
         $buckets = [];
-
-        $grouped = $this->groupBuckets($aggregation, $rows);
-
-        foreach ($grouped as $value => $group) {
-            $count = $group['count'];
+        foreach ($this->groupBuckets($aggregation, $rows, $counts) as $group) {
             $nested = null;
 
             if ($aggregation->getAggregation()) {
-                $nested = $this->hydrateResult($aggregation->getAggregation(), $definition, $group['buckets'], $context);
+                $nested = $this->hydrateResult($aggregation->getAggregation(), $definition, $group['buckets'], $context, $group['counts']);
             }
 
-            $buckets[] = new Bucket((string) $value, $count, $nested);
+            $buckets[] = new Bucket((string) $group['value'], $group['count'], $nested);
         }
 
         return new TermsResult($aggregation->getName(), $buckets);
@@ -994,33 +950,86 @@ class EntityAggregator implements EntityAggregatorInterface
 
     /**
      * @param array<array<string, mixed>> $rows
+     * @param array<int, list<array<string, mixed>>> $counts
      *
-     * @return array<array{count: int, buckets: list<array<string, mixed>>}>
+     * @return array<array{value: mixed, count: int, buckets: list<array<string, mixed>>, counts: array<int, list<array<string, mixed>>>}>
      */
-    private function groupBuckets(BucketAggregation $aggregation, array $rows): array
+    private function groupBuckets(TermsAggregation|DateHistogramAggregation $aggregation, array $rows, array $counts): array
     {
         $valueKey = $aggregation->getName() . '.key';
-
         $countKey = $aggregation->getName() . '.count';
 
         $grouped = [];
         foreach ($rows as $row) {
-            // A bucket without a value is keyed by an empty string, null is deprecated as an array offset.
-            $value = $row[$valueKey] ?? '';
-            $count = (int) $row[$countKey];
+            $key = $this->getGroupKey($aggregation, $row);
+            if ($key === null) {
+                continue;
+            }
 
-            if (isset($grouped[$value])) {
-                $grouped[$value]['count'] += $count;
-            } else {
-                $grouped[$value] = ['count' => $count, 'buckets' => []];
+            $grouped[$key] ??= ['value' => $row[$valueKey], 'count' => 0, 'buckets' => [], 'counts' => []];
+            $grouped[$key]['count'] += (int) $row[$countKey];
+
+            if ($aggregation instanceof DateHistogramAggregation) {
+                $grouped[$key]['value'] = min($grouped[$key]['value'], $row[$valueKey]);
             }
 
             if ($aggregation->getAggregation()) {
-                $grouped[$value]['buckets'][] = $row;
+                $grouped[$key]['buckets'][] = $row;
             }
         }
 
+        $totals = [];
+        foreach ($counts as $depth => $countRows) {
+            foreach ($countRows as $row) {
+                $key = $this->getGroupKey($aggregation, $row);
+                if ($key === null || !isset($grouped[$key])) {
+                    continue;
+                }
+
+                if ($depth === 0) {
+                    $totals[$key] = ($totals[$key] ?? 0) + (int) $row[$countKey];
+                } else {
+                    $grouped[$key]['counts'][$depth - 1][] = $row;
+                }
+            }
+        }
+
+        foreach ($grouped as $key => $group) {
+            $grouped[$key]['count'] = $totals[$key] ?? $group['count'];
+        }
+
+        $sorting = $aggregation->getSorting();
+        if ($sorting !== null && $sorting->getField() === '_count') {
+            $direction = $sorting->getDirection() === FieldSorting::ASCENDING ? 1 : -1;
+            uasort($grouped, static fn (array $a, array $b): int => $direction * ($a['count'] <=> $b['count']));
+        }
+
         return $grouped;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function getGroupKey(TermsAggregation|DateHistogramAggregation $aggregation, array $row): ?string
+    {
+        $value = $row[$aggregation->getName() . '.key'];
+
+        if ($aggregation instanceof DateHistogramAggregation) {
+            return \is_string($value) ? self::formatDate($aggregation->getInterval(), new \DateTime($value)) : null;
+        }
+
+        $value = $row[$aggregation->getName() . '.match'] ?? $value;
+        \assert($value === null || \is_scalar($value));
+
+        // A bucket without a value is keyed by an empty string, null is deprecated as an array offset.
+        return (string) $value;
+    }
+
+    private function isText(?Field $field): bool
+    {
+        return $field instanceof StringField
+            || $field instanceof LongTextField
+            || ($field instanceof JsonField && !$field instanceof ListField);
     }
 
     /**

@@ -254,7 +254,7 @@ class EntityAggregatorBucketCountTest extends TestCase
             ],
         );
 
-        static::assertStringContainsString('CAST(`product`.`rating_average` AS CHAR) as `ratings.restrict`', $this->queries[0]['sql']);
+        static::assertStringContainsString('MIN(CAST(`product`.`rating_average` AS CHAR)) as `ratings.restrict`', $this->queries[0]['sql']);
         static::assertStringContainsString('(CAST(`product`.`rating_average` AS CHAR) IN (:bucketKeys))', $this->queries[1]['sql']);
         static::assertStringNotContainsString('ratings.restrict', $this->queries[1]['sql']);
         static::assertSame(['4.300000190734863'], $this->queries[1]['params']['bucketKeys']);

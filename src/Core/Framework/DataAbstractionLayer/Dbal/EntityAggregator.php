@@ -641,7 +641,7 @@ class EntityAggregator implements EntityAggregatorInterface
         }
 
         if ($countQuery && ($field instanceof FloatField || $field instanceof ListField)) {
-            $query->addSelect(\sprintf('CAST(%s AS CHAR) as %s', $accessor, EntityDefinitionQueryHelper::escape($aggregation->getName() . '.restrict')));
+            $query->addSelect(\sprintf('MIN(CAST(%s AS CHAR)) as %s', $accessor, EntityDefinitionQueryHelper::escape($aggregation->getName() . '.restrict')));
         }
 
         $key = $aggregation->getName() . '.count';

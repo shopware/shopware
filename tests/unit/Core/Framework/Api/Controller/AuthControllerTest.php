@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Api\Controller\AuthController;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -114,22 +115,13 @@ class AuthControllerTest extends TestCase
 
     public function testRateLimitThrowsApiException(): void
     {
-        $rateLimiter = static::createStub(RateLimiter::class);
-        $rateLimiter->method('ensureAccepted')
-            ->willThrowException(new RateLimitExceededException(time() + 60));
+        static::assertSame(ApiException::API_AUTH_THROTTLED, $this->getThrottledException()->getErrorCode());
+    }
 
-        $controller = new AuthController(
-            static::createStub(AuthorizationServer::class),
-            static::createStub(PsrHttpFactory::class),
-            $rateLimiter,
-            static::createStub(Connection::class),
-        );
-
-        $this->expectException(ApiException::class);
-
-        $request = new Request(server: ['REMOTE_ADDR' => '10.0.0.1']);
-        $request->request->set('username', 'admin');
-        $controller->token($request);
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testRateLimitThrowsNotificationCodeUntilNextMajor(): void
+    {
+        static::assertSame(ApiException::API_NOTIFICATION_THROTTLED, $this->getThrottledException()->getErrorCode());
     }
 
     #[DataProvider('transactionalGrantTypes')]
@@ -186,5 +178,30 @@ class AuthControllerTest extends TestCase
     {
         yield 'authorization code' => ['authorization_code'];
         yield 'refresh token' => ['refresh_token'];
+    }
+
+    private function getThrottledException(): ApiException
+    {
+        $rateLimiter = static::createStub(RateLimiter::class);
+        $rateLimiter->method('ensureAccepted')
+            ->willThrowException(new RateLimitExceededException(time() + 60));
+
+        $controller = new AuthController(
+            static::createStub(AuthorizationServer::class),
+            static::createStub(PsrHttpFactory::class),
+            $rateLimiter,
+            static::createStub(Connection::class),
+        );
+
+        $request = new Request(server: ['REMOTE_ADDR' => '10.0.0.1']);
+        $request->request->set('username', 'admin');
+
+        try {
+            $controller->token($request);
+        } catch (ApiException $exception) {
+            return $exception;
+        }
+
+        static::fail('A throttled login must throw an ApiException');
     }
 }

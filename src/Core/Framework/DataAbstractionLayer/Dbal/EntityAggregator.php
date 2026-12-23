@@ -616,13 +616,15 @@ class EntityAggregator implements EntityAggregatorInterface
                 continue;
             }
 
-            $date = new \DateTime($value);
-            $bucketKey = self::formatDate($aggregation->getInterval(), $date);
+            $bucketKey = self::formatDate($aggregation->getInterval(), new \DateTime($value));
 
-            $grouped[$bucketKey] ??= ['date' => $date, 'count' => 0, 'buckets' => []];
-            $grouped[$bucketKey]['date'] = min($grouped[$bucketKey]['date'], $date);
+            $grouped[$bucketKey] ??= ['date' => $value, 'count' => 0, 'buckets' => []];
+            $grouped[$bucketKey]['date'] = min($grouped[$bucketKey]['date'], $value);
             $grouped[$bucketKey]['count'] += (int) $row[$aggregation->getName() . '.count'];
-            $grouped[$bucketKey]['buckets'][] = $row;
+
+            if ($aggregation->getAggregation()) {
+                $grouped[$bucketKey]['buckets'][] = $row;
+            }
         }
 
         $buckets = [];
@@ -633,7 +635,7 @@ class EntityAggregator implements EntityAggregatorInterface
                 $nested = $this->hydrateResult($aggregation->getAggregation(), $definition, $group['buckets'], $context);
             }
 
-            $key = $aggregation->getFormat() ? $group['date']->format($aggregation->getFormat()) : $bucketKey;
+            $key = $aggregation->getFormat() ? (new \DateTime($group['date']))->format($aggregation->getFormat()) : $bucketKey;
 
             $buckets[] = new Bucket($key, $group['count'], $nested);
         }

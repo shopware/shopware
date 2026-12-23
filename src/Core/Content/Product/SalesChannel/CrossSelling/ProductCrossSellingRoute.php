@@ -102,9 +102,7 @@ class ProductCrossSellingRoute extends AbstractProductCrossSellingRoute
     {
         $crossSellings = $this->loadCrossSellings($productId, $context);
 
-        $rootProductId = $crossSellings->count() > 0
-            ? $this->fetchRootProductId($productId, $context)
-            : $productId;
+        $rootProductId = null;
 
         $elements = new CrossSellingElementCollection();
 
@@ -114,6 +112,7 @@ class ProductCrossSellingRoute extends AbstractProductCrossSellingRoute
             $clone->resetFields();
 
             if ($this->useProductStream($crossSelling)) {
+                $rootProductId ??= $this->fetchRootProductId($productId, $context);
                 $element = $this->loadByStream($crossSelling, $rootProductId, $context, $clone);
             } else {
                 $element = $this->loadByIds($crossSelling, $context, $clone);
@@ -299,6 +298,7 @@ class ProductCrossSellingRoute extends AbstractProductCrossSellingRoute
 
         $criteria = new Criteria();
         $criteria->setTitle('cross-selling::parents-with-available-variant');
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
         $criteria->addFilter(new EqualsAnyFilter('product.parentId', array_values($parentIds)));
         $criteria->addAggregation(new TermsAggregation('parentIds', 'product.parentId'));
 

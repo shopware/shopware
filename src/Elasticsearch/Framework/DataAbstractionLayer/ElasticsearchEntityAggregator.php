@@ -3,6 +3,10 @@
 namespace Shopware\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
+use OpenSearch\Common\Exceptions\BadRequest400Exception;
+use OpenSearch\Common\Exceptions\Forbidden403Exception;
+use OpenSearch\Exception\BadRequestHttpException;
+use OpenSearch\Exception\ForbiddenHttpException;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Search;
 use OpenSearchDSL\Sort\FieldSort;
@@ -104,14 +108,14 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
         $header = ['index' => $index, 'search_type' => $this->searchType];
         $searches = [];
 
-        foreach ($ranges as $name => $filters) {
-            unset($body['aggregations'][$name]);
+        foreach ($ranges as $range) {
+            unset($body['aggregations'][$range['name']]);
 
             $query = new BoolQuery();
             if (isset($body['query'])) {
                 $query->add($search->getQueries());
             }
-            foreach ($filters as $filter) {
+            foreach ($range['filters'] as $filter) {
                 $query->add($this->criteriaParser->parseFilter($filter, $definition, $definition->getEntityName(), $context), BoolQuery::FILTER);
             }
 
@@ -122,7 +126,7 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
                     return null;
                 }
 
-                $searches[] = $header;
+                $searches[] = $header + ['request_cache' => true];
                 $searches[] = $hit->toArray() + ['timeout' => $this->timeout];
             }
         }
@@ -132,23 +136,33 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
             $searches[] = $body;
         }
 
-        $responses = $this->client->msearch(['body' => $searches])['responses'];
+        try {
+            $responses = $this->client->msearch(['body' => $searches])['responses'];
+        } catch (BadRequestHttpException|ForbiddenHttpException|BadRequest400Exception|Forbidden403Exception) { // @phpstan-ignore catch.deprecatedClass, catch.deprecatedClass (the client for multiple hosts throws the two deprecated exceptions until it is removed in v6.8.0)
+            return null;
+        }
 
         foreach ($responses as $item) {
-            if (isset($item['error']) || ($item['_shards']['failed'] ?? 0) > 0) {
+            if (isset($item['error']) || $this->criteriaParser->isCheapestPriceScoreRejected($item)) {
                 return null;
             }
         }
 
         $response = $body['aggregations'] !== [] ? array_pop($responses) : [];
 
-        foreach (array_keys($ranges) as $position => $name) {
-            $response['aggregations'][$name] = ['avg' => null, 'sum' => null];
+        foreach ($ranges as $position => $range) {
+            $stats = ['avg' => null, 'sum' => null];
 
             foreach (['min', 'max'] as $offset => $key) {
                 $hit = $responses[2 * $position + $offset]['hits']['hits'][0] ?? null;
-                $response['aggregations'][$name][$key] = $hit === null ? null : $this->criteriaParser->readCheapestPrice($hit, $context);
+                $stats[$key] = $hit === null ? null : $this->criteriaParser->readCheapestPrice($hit, $context);
             }
+
+            $response['aggregations'][$range['name']] = array_reduce(
+                array_reverse($range['path']),
+                static fn (array $result, int|string $key): array => [$key => $result],
+                $stats
+            );
         }
 
         return $response;
@@ -157,7 +171,7 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
     /**
      * @param array<string, mixed> $body
      *
-     * @return array<string, array<Filter>>
+     * @return list<array{name: int|string, filters: array<Filter>, path: list<int|string>}>
      */
     private function getCheapestPriceRanges(array $body, EntityDefinition $definition, Criteria $criteria, Context $context): array
     {
@@ -181,12 +195,14 @@ class ElasticsearchEntityAggregator implements EntityAggregatorInterface
                 continue;
             }
 
+            $path = [];
             while (\count($node['aggregations'] ?? []) === 1) {
+                $path[] = array_key_first($node['aggregations']);
                 $node = current($node['aggregations']);
             }
 
             if ($this->criteriaParser->isCheapestPriceScript($node['stats']['script'] ?? null, $context)) {
-                $ranges[$name] = $filters;
+                $ranges[] = ['name' => $name, 'filters' => $filters, 'path' => $path];
             }
         }
 

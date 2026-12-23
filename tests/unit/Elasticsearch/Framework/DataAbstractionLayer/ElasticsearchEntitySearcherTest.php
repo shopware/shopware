@@ -537,10 +537,33 @@ class ElasticsearchEntitySearcherTest extends TestCase
     {
         yield 'every shard fails' => [new BadRequestHttpException('field value function must not produce negative scores')];
 
-        yield 'one shard fails' => [[
-            '_shards' => ['total' => 3, 'successful' => 2, 'failed' => 1],
+        yield 'one shard rejects the score' => [[
+            '_shards' => ['total' => 3, 'successful' => 2, 'failed' => 1, 'failures' => [['shard' => 2, 'reason' => ['type' => 'illegal_argument_exception']]]],
             'hits' => ['hits' => [['_id' => 'b', '_score' => 2.0]]],
         ]];
+    }
+
+    public function testCheapestPriceSortingKeepsTheResultWhenAShardFailsForAnotherReason(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addSorting(new FieldSorting('cheapestPrice'));
+        $shards = ['total' => 3, 'successful' => 2, 'failed' => 1, 'failures' => [['shard' => 2, 'reason' => ['type' => 'no_shard_available_action_exception']]]];
+
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())->method('search')->willReturn([
+            '_shards' => $shards,
+            'hits' => ['hits' => [['_id' => 'b', '_score' => 2.0]]],
+        ]);
+
+        $hydrator = $this->createMock(AbstractElasticsearchSearchHydrator::class);
+        $hydrator->expects($this->once())->method('hydrate')->with(
+            static::anything(),
+            static::anything(),
+            static::anything(),
+            ['_shards' => $shards, 'hits' => ['hits' => [['_id' => 'b', '_score' => null]]]]
+        );
+
+        $this->createPriceSearcher($client, $hydrator)->search($this->getProductDefinition(), $criteria, Context::createDefaultContext());
     }
 
     public function testCheapestPriceSortingDoesNotRepeatOtherFailures(): void

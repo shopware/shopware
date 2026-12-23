@@ -190,7 +190,7 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
             return null;
         }
 
-        if (($response['_shards']['failed'] ?? 0) > 0) {
+        if ($this->criteriaParser->isCheapestPriceScoreRejected($response)) {
             return null;
         }
 

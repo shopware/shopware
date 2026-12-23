@@ -532,6 +532,22 @@ class CriteriaParserTest extends TestCase
         static::assertFalse($parser->isCheapestPriceScript(null, $context));
     }
 
+    public function testCheapestPriceScoreIsRejectedWhenAShardRefusesTheScoreValue(): void
+    {
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+        $shards = static fn (string $type): array => ['_shards' => [
+            'total' => 3,
+            'successful' => 2,
+            'failed' => 1,
+            'failures' => [['shard' => 2, 'reason' => ['type' => $type, 'reason' => 'shard failure']]],
+        ]];
+
+        static::assertTrue($parser->isCheapestPriceScoreRejected($shards('illegal_argument_exception')));
+        static::assertFalse($parser->isCheapestPriceScoreRejected($shards('no_shard_available_action_exception')));
+        static::assertFalse($parser->isCheapestPriceScoreRejected(['_shards' => ['total' => 3, 'successful' => 3, 'failed' => 0]]));
+        static::assertFalse($parser->isCheapestPriceScoreRejected([]));
+    }
+
     /**
      * @param array<string, list<float>> $fields
      */

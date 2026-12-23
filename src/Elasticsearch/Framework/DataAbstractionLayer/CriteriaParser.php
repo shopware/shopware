@@ -233,6 +233,22 @@ class CriteriaParser
 
     /**
      * @internal
+     *
+     * @param array<string, mixed> $response
+     */
+    public function isCheapestPriceScoreRejected(array $response): bool
+    {
+        foreach ($response['_shards']['failures'] ?? [] as $failure) {
+            if (($failure['reason']['type'] ?? null) === 'illegal_argument_exception') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @internal
      */
     public function buildCheapestPriceSearch(BuilderInterface $query, string $order, Context $context): ?Search
     {

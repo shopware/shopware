@@ -3,6 +3,8 @@
 namespace Shopware\Tests\Unit\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
+use OpenSearch\Exception\BadRequestHttpException;
+use OpenSearch\Exception\ForbiddenHttpException;
 use OpenSearchDSL\Aggregation\Bucketing\FilterAggregation as DslFilterAggregation;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\TermLevel\TermQuery;
@@ -21,6 +23,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\Filte
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\StatsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntityAggregatorInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -34,6 +37,7 @@ use Shopware\Elasticsearch\ElasticsearchException;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\AbstractElasticsearchAggregationHydrator;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\CriteriaParser;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntityAggregator;
+use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntityAggregatorHydrator;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntityAggregatorSearchedEvent;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\Event\ElasticsearchEntityAggregatorSearchEvent;
 use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
@@ -284,9 +288,10 @@ class ElasticsearchEntityAggregatorTest extends TestCase
 
         static::assertCount(6, $request);
 
-        foreach ([0, 2, 4] as $header) {
-            static::assertSame(['index' => 'sw_product', 'search_type' => 'dfs_query_then_fetch'], $request[$header]);
-        }
+        $header = ['index' => 'sw_product', 'search_type' => 'dfs_query_then_fetch'];
+        static::assertSame($header + ['request_cache' => true], $request[0]);
+        static::assertSame($header + ['request_cache' => true], $request[2]);
+        static::assertSame($header, $request[4]);
 
         foreach ([0 => 'asc', 1 => 'desc'] as $index => $order) {
             $search = $request[2 * $index + 1];
@@ -322,7 +327,7 @@ class ElasticsearchEntityAggregatorTest extends TestCase
         static::assertSame([
             'aggregations' => [
                 'manufacturers' => ['buckets' => [['key' => 'm1', 'doc_count' => 2]]],
-                'price-filter' => ['avg' => null, 'sum' => null, 'min' => 79.6, 'max' => 250.0],
+                'price-filter' => ['price-filter' => ['price' => ['avg' => null, 'sum' => null, 'min' => 79.6, 'max' => 250.0]]],
             ],
         ], $response);
     }
@@ -430,10 +435,101 @@ class ElasticsearchEntityAggregatorTest extends TestCase
     {
         yield 'every shard fails' => [['error' => ['type' => 'search_phase_execution_exception'], 'status' => 400]];
 
-        yield 'one shard fails' => [[
-            '_shards' => ['total' => 3, 'successful' => 2, 'failed' => 1],
+        yield 'one shard rejects the score' => [[
+            '_shards' => ['total' => 3, 'successful' => 2, 'failed' => 1, 'failures' => [['shard' => 2, 'reason' => ['type' => 'illegal_argument_exception']]]],
             'hits' => ['hits' => [['_id' => 'b', 'fields' => []]]],
         ]];
+    }
+
+    #[DataProvider('rejectedMultiSearchProvider')]
+    public function testCheapestPriceRangeUsesTheScriptWhenTheMultiSearchIsRejected(\Throwable $rejected): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAggregation(new StatsAggregation('price', 'cheapestPrice', sum: false, avg: false));
+
+        $client = $this->createMock(Client::class);
+        $client->expects($this->once())->method('msearch')->willThrowException($rejected);
+        $client->expects($this->once())->method('search')->with(static::callback(static function (array $params): bool {
+            return isset($params['body']['aggregations']['price']['stats']['script']);
+        }))->willReturn(['aggregations' => ['price' => ['min' => 1.0, 'max' => 2.0, 'avg' => 1.5, 'sum' => 3.0]]]);
+
+        $hydrator = $this->createMock(AbstractElasticsearchAggregationHydrator::class);
+        $hydrator->expects($this->once())->method('hydrate')->with(
+            static::anything(),
+            static::anything(),
+            static::anything(),
+            ['aggregations' => ['price' => ['min' => 1.0, 'max' => 2.0, 'avg' => 1.5, 'sum' => 3.0]]]
+        );
+
+        $this->createPriceAggregator($client, $hydrator)->aggregate($this->getProductDefinition(), $criteria, Context::createDefaultContext());
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable}>
+     */
+    public static function rejectedMultiSearchProvider(): iterable
+    {
+        yield 'user without the permission for multi search' => [new ForbiddenHttpException('no permissions for [indices:data/read/msearch]')];
+
+        yield 'multi search request not accepted' => [new BadRequestHttpException('key [request_cache] is not supported in the metadata section')];
+    }
+
+    public function testCheapestPriceRangeKeepsTheResultWhenAShardFailsForAnotherReason(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAggregation(new StatsAggregation('price', 'cheapestPrice', sum: false, avg: false));
+        $field = 'cheapest_price_ruledefault_currency' . Defaults::CURRENCY . '_gross';
+
+        $client = $this->createMock(Client::class);
+        $client->expects($this->never())->method('search');
+        $client->expects($this->once())->method('msearch')->willReturn(['responses' => [
+            [
+                '_shards' => ['total' => 3, 'successful' => 2, 'failed' => 1, 'failures' => [['shard' => 2, 'reason' => ['type' => 'no_shard_available_action_exception']]]],
+                'hits' => ['hits' => [['_id' => 'a', 'fields' => [$field => [10.0]]]]],
+            ],
+            ['hits' => ['hits' => [['_id' => 'b', 'fields' => [$field => [20.0]]]]]],
+        ]]);
+
+        $hydrator = $this->createMock(AbstractElasticsearchAggregationHydrator::class);
+        $hydrator->expects($this->once())->method('hydrate')->with(
+            static::anything(),
+            static::anything(),
+            static::anything(),
+            ['aggregations' => ['price' => ['avg' => null, 'sum' => null, 'min' => 10.0, 'max' => 20.0]]]
+        );
+
+        $this->createPriceAggregator($client, $hydrator)->aggregate($this->getProductDefinition(), $criteria, Context::createDefaultContext());
+    }
+
+    public function testCheapestPriceRangeNamedLikeAStatsValueIsHydrated(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAggregation(new FilterAggregation(
+            'price-filter',
+            new StatsAggregation('max', 'cheapestPrice', sum: false, avg: false),
+            [new EqualsFilter('product.active', true)]
+        ));
+        $field = 'cheapest_price_ruledefault_currency' . Defaults::CURRENCY . '_gross';
+
+        $client = static::createStub(Client::class);
+        $client->method('msearch')->willReturn(['responses' => [
+            ['hits' => ['hits' => [['_id' => 'a', 'fields' => [$field => [10.0]]]]]],
+            ['hits' => ['hits' => [['_id' => 'b', 'fields' => [$field => [20.0]]]]]],
+        ]]);
+
+        $registry = new StaticDefinitionInstanceRegistry(
+            [ProductDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+
+        $result = $this->createPriceAggregator($client, new ElasticsearchEntityAggregatorHydrator($registry))
+            ->aggregate($registry->getByEntityName(ProductDefinition::ENTITY_NAME), $criteria, Context::createDefaultContext());
+
+        $range = $result->get('max');
+        static::assertInstanceOf(StatsResult::class, $range);
+        static::assertSame(10.0, $range->getMin());
+        static::assertSame(20.0, $range->getMax());
     }
 
     public function testCheapestPriceRangeKeepsTheScriptWhenAListenerChangedItsAggregation(): void

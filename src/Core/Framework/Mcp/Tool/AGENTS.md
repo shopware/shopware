@@ -462,8 +462,9 @@ Its description tells the model to use it instead of `shopware-entity-upsert` an
   A privilege only the DAL can see, such as the `create` of a nested association, is reported as `missing_privilege` by the tool.
 - **Payload keys.** Every upsert record goes through `McpWritePayloadValidator` before anything runs, so an unknown or read-only field fails the call instead of being dropped.
   The primary key of each delete row of a mapping entity is checked like in `shopware-entity-delete`.
-- **Errors.** An error in a record names it by its position counted across the whole batch (`recordIndex`), the field inside the record (`pointer`) and the operation key in `details.operation`.
+- **Errors.** An error in a record names it by its position within its operation (`recordIndex`), the field inside the record (`pointer`) and the operation key in `details.operation`.
   Only an upsert record carries that position: the DAL writes a delete, also one by criteria, with an empty path.
+  The one exception is a delete row of a mapping entity that fails the key check before the write, which also gets a `recordIndex` within its operation.
   An error the database reports for the whole write, such as a duplicate product number, names no operation and no record.
   The failures of all operations are reported together as one `write_failed` error with `details.violations`.
   Operations should have their own `key`, a repeated key is rejected because the DAL names the failing field by it.

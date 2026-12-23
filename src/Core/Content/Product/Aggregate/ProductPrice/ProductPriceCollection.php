@@ -20,25 +20,21 @@ class ProductPriceCollection extends EntityCollection
 
     public function filterByRuleId(string $ruleId): self
     {
-        return $this->filter(static fn (ProductPriceEntity $price) => $ruleId === $price->getRuleId());
+        return $this->filter(static fn (ProductPriceEntity $price): bool => $ruleId === $price->getRuleId());
     }
 
     public function sortByQuantity(): void
     {
-        $this->sort(static fn (ProductPriceEntity $a, ProductPriceEntity $b) => $a->getQuantityStart() <=> $b->getQuantityStart());
+        $this->sort(static fn (ProductPriceEntity $a, ProductPriceEntity $b): int => $a->getQuantityStart() <=> $b->getQuantityStart());
     }
 
     public function sortByPrice(Context $context): void
     {
-        $this->sort(static function (ProductPriceEntity $a, ProductPriceEntity $b) use ($context) {
-            $a = $a->getPrice()->first();
-            $b = $b->getPrice()->first();
+        $gross = $context->getTaxState() === CartPrice::TAX_STATE_GROSS;
+        $this->sortBy(static function (ProductPriceEntity $entity) use ($gross): float {
+            $price = $entity->getPrice()->first();
 
-            if ($context->getTaxState() === CartPrice::TAX_STATE_GROSS) {
-                return ($a ? $a->getGross() : 0) <=> ($b ? $b->getGross() : 0);
-            }
-
-            return ($a ? $a->getNet() : 0) <=> ($b ? $b->getNet() : 0);
+            return $price === null ? 0.0 : ($gross ? $price->getGross() : $price->getNet());
         });
     }
 

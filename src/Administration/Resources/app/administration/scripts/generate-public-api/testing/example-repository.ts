@@ -1,44 +1,49 @@
 /**
  * @sw-package framework
  *
- * A git repository in a temporary folder with an Administration that registers one component, `sw-example-card`,
- * for the specs that run the break check on commits.
+ * A small git repository with one card component and a feature registry, for the specs that check commits.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { FEATURE_REGISTRY_IN_REPOSITORY } from '../../feature-flags';
 import { repositoryOf } from '../source/git-source-tree';
+import { featureRegistryYaml } from './feature-registry';
 import type { GitRepository } from '../source/git-source-tree';
 
-const EXAMPLE_ADMINISTRATION = 'src/Administration/Resources/app/administration';
+const ADMINISTRATION = 'src/Administration/Resources/app/administration';
 
 /** @private */
-export const EXAMPLE_CARD = 'src/module/sw-example/component/sw-example-card';
+export const CARD = 'src/module/sw-example/component/sw-example-card';
 
 /** @private */
-export const CARD_WITH_TITLE = '{% block sw_example_card %}{% block sw_example_card_title %}{% endblock %}{% endblock %}';
+export const WITH_TITLE = '{% block sw_example_card %}{% block sw_example_card_title %}{% endblock %}{% endblock %}';
 
 /** @private */
-export const CARD_WITHOUT_TITLE = '{% block sw_example_card %}{% endblock %}';
+export const WITHOUT_TITLE = '{% block sw_example_card %}{% endblock %}';
 
-/** @private */
-export interface ExampleRepository {
-    root: string;
-    repository: GitRepository;
-    git: (...args: string[]) => string;
-    /** Commits the files, given by their path in the repository, and returns the hash of the commit. */
-    commit: (subject: string, files: Record<string, string>) => string;
-    remove: () => void;
+/**
+ * @private
+ *
+ * `feature.yaml` with `next` as the next major: every version flag before it is on by default.
+ */
+export function featureRegistry(released: readonly string[], next: string): Record<string, string> {
+    return {
+        [FEATURE_REGISTRY_IN_REPOSITORY]: featureRegistryYaml([
+            ...released.map((name) => ({ name, default: true })),
+            { name: next },
+        ]),
+    };
 }
 
 /**
  * @private
  *
- * The path of a file of `sw-example-card` in the repository.
+ * The path of a file of the card in the repository.
  */
 export function cardFile(name: string): string {
-    return `${EXAMPLE_ADMINISTRATION}/${EXAMPLE_CARD}/${name}`;
+    return `${ADMINISTRATION}/${CARD}/${name}`;
 }
 
 /** @private */
@@ -46,14 +51,23 @@ export function cardTemplate(content: string): Record<string, string> {
     return { [cardFile('sw-example-card.html.twig')]: content };
 }
 
+/** @private */
+export interface ExampleRepository {
+    root: string;
+    repository: GitRepository;
+    git(...args: string[]): string;
+    /** Commits the files, given by their path in the repository, and returns the hash of the commit. */
+    commit(subject: string, files: Record<string, string>): string;
+    remove(): void;
+}
+
 /**
  * @private
  *
- * The first commit registers `sw-example-card` with the template `CARD_WITH_TITLE`.
+ * The first commit registers the card with a title block, and `v6.8.0.0` is the next major.
  */
-export function createExampleRepository(prefix: string): ExampleRepository {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-
+export function createExampleRepository(): ExampleRepository {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'public-api-example-repository-'));
     const git = (...args: string[]): string =>
         execFileSync(
             'git',
@@ -68,7 +82,6 @@ export function createExampleRepository(prefix: string): ExampleRepository {
             ],
             { encoding: 'utf8' },
         ).trim();
-
     const commit = (subject: string, files: Record<string, string>): string => {
         Object.entries(files).forEach(([file, content]) => {
             fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -82,15 +95,17 @@ export function createExampleRepository(prefix: string): ExampleRepository {
 
     git('init', '--quiet');
     commit('chore: add the card', {
-        [`${EXAMPLE_ADMINISTRATION}/src/module/sw-example/index.js`]:
+        [`${ADMINISTRATION}/src/module/sw-example/index.js`]:
             "Shopware.Component.register('sw-example-card', () => import('./component/sw-example-card'));",
-        [cardFile('index.js')]: "import template from './sw-example-card.html.twig';\n\nexport default { template };",
-        ...cardTemplate(CARD_WITH_TITLE),
+        [`${ADMINISTRATION}/${CARD}/index.js`]:
+            "import template from './sw-example-card.html.twig';\n\nexport default { template };",
+        ...cardTemplate(WITH_TITLE),
+        ...featureRegistry(['v6.7.0.0'], 'v6.8.0.0'),
     });
 
     return {
         root,
-        repository: repositoryOf(path.join(root, EXAMPLE_ADMINISTRATION)),
+        repository: repositoryOf(path.join(root, ADMINISTRATION)),
         git,
         commit,
         remove: () => fs.rmSync(root, { recursive: true, force: true }),

@@ -30,6 +30,11 @@ blocks
       sw_cms_el_text_config_settings_vertical_align  [inherited] [scope: active] [until v6.8.0] [private]
     sw_cms_el_text_config_tab_options  [inherited] [scope: active] [until v6.8.0] [private]
 
+position-ids
+  sw-cms-element-config-text  tabs  host=sw-tabs>mt-tabs  block=sw_cms_el_config_text  [until v6.8.0] [public]
+  sw-cms-element-config-text  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_el_config_text  [until v6.8.0] [public]
+  sw-cms-element-config-text  tabs  host=mt-tabs  block=sw_cms_el_config_text_mt_tabs  [from v6.8.0] [public]
+
 refs
   swCmsTextEditor  -> mt-text-editor  block=sw_cms_el_text_config_mt_content_field  [from v6.8.0] [private]
 ```

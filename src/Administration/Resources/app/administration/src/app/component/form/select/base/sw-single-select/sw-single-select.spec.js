@@ -20,7 +20,7 @@ async function createSingleSelect(customOptions) {
                 'sw-help-text': true,
                 'sw-ai-copilot-badge': true,
                 'sw-inheritance-switch': true,
-                'sw-loader': true,
+                'mt-loader': true,
             },
         },
         props: {
@@ -132,6 +132,13 @@ describe('components/sw-single-select', () => {
         await searchInput.setValue('Entry 3');
 
         expect(swSingleSelect.vm.searchTerm).toBe('Entry 3');
+    });
+
+    it('should keep the search input out of the tab order', async () => {
+        const swSingleSelect = await createSingleSelect();
+        await flushPromises();
+
+        expect(swSingleSelect.find('.sw-single-select__selection-input').attributes('tabindex')).toBe('-1');
     });
 
     it('should filter the entries from the search term', async () => {

@@ -52,7 +52,7 @@ class ProductStreamIndexer extends EntityIndexer
      */
     public function iterate(?array $offset): ?EntityIndexingMessage
     {
-        $iterator = $this->iteratorFactory->createIterator($this->repository->getDefinition(), $offset);
+        $iterator = $this->iteratorFactory->createIndexingIterator($this->repository->getDefinition(), $offset);
 
         $ids = $iterator->fetch();
 
@@ -147,7 +147,7 @@ class ProductStreamIndexer extends EntityIndexer
 
     public function getTotal(): int
     {
-        return $this->iteratorFactory->createIterator($this->repository->getDefinition())->fetchCount();
+        return $this->iteratorFactory->createIndexingIterator($this->repository->getDefinition())->fetchCount();
     }
 
     public function getDecorated(): EntityIndexer
@@ -160,7 +160,7 @@ class ProductStreamIndexer extends EntityIndexer
      */
     private function buildPayload(array $filter): string
     {
-        usort($filter, static fn (array $a, array $b) => $a['position'] <=> $b['position']);
+        usort($filter, static fn (array $a, array $b): int => $a['position'] <=> $b['position']);
 
         $nested = $this->buildNested($filter, null);
 

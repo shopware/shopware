@@ -94,6 +94,7 @@ framework:
             messenger.bus.default:
                 middleware:
                     - Shopware\Core\Framework\Adapter\Messenger\Middleware\QueuedTimeMiddleware
+                    - Shopware\Core\Framework\MessageQueue\Middleware\DryRunMiddleware
 
         routing:
             'Shopware\Core\Framework\Webhook\Message\WebhookEventMessage': webhook

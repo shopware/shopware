@@ -42,6 +42,12 @@ export default {
         },
     },
 
+    watch: {
+        '$route.params.id'() {
+            this.createdComponent();
+        },
+    },
+
     created() {
         this.createdComponent();
     },
@@ -56,19 +62,23 @@ export default {
                 scope: this,
             });
 
-            const recipientCriteria = new Criteria(1, 1)
-                .addFilter(Criteria.equals('id', this.$route.params.id.toLowerCase()))
-                .addAssociation('tags');
-
-            this.newsletterRecipientStore
-                .search(recipientCriteria)
-                .then((newsletterRecipient) => {
-                    this.newsletterRecipient = newsletterRecipient.first();
+            this.loadNewsletterRecipient()
+                .then(() => {
                     this.loadCustomFieldSets();
                 })
                 .finally(() => {
                     this.isLoading = false;
                 });
+        },
+
+        loadNewsletterRecipient() {
+            const recipientCriteria = new Criteria(1, 1)
+                .addFilter(Criteria.equals('id', this.$route.params.id.toLowerCase()))
+                .addAssociation('tags');
+
+            return this.newsletterRecipientStore.search(recipientCriteria).then((newsletterRecipient) => {
+                this.newsletterRecipient = newsletterRecipient.first();
+            });
         },
 
         onSave() {
@@ -77,6 +87,7 @@ export default {
 
             this.newsletterRecipientStore
                 .save(this.newsletterRecipient)
+                .then(() => this.loadNewsletterRecipient())
                 .then(() => {
                     this.isSaveSuccessful = true;
                 })

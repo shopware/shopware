@@ -40,11 +40,19 @@ data
     templateOptions: any
     templates: any
   salesChannel: any
+  storeApiMcpEnabled: any
+  storeApiMcpEnabledOnLoad: any  [private]
 
 computed
   allowSaving: any
   customFieldRepository: any  [deprecated tag:v6.8.0]
   defaultAgenticCommerceExportConfig: any  [deprecated tag:v6.8.0]
+  deprecatedDefaultAgenticCommerceExportConfig: any  [deprecated tag:v6.8.0] [private]
+  deprecatedHasSwagAgenticCommercePlugin: any  [deprecated tag:v6.8.0] [private]
+  deprecatedIsAgenticCommerce: any  [deprecated tag:v6.8.0] [private]
+  deprecatedShowAgenticCommerceDeprecationBanner: any  [deprecated tag:v6.8.0] [private]
+  deprecatedUsesOwnGetConfig: any  [deprecated tag:v6.8.0] [private]
+  hasStoreApiAccess: any  [private]
   hasSwagAgenticCommercePlugin: any  [deprecated tag:v6.8.0]
   identifier: any
   isAgenticCommerce: any  [deprecated tag:v6.8.0]
@@ -68,6 +76,8 @@ methods
   clearRequiredSalesChannelFieldErrors(): any
   clearResolvedRequiredSalesChannelFieldErrors(): any
   createdComponent(): any
+  deprecatedLoadExportConfigFromGetConfig(): Promise<any>  [deprecated tag:v6.8.0] [private]
+  deprecatedOnClickInstallAgenticCommercePlugin(): any  [deprecated tag:v6.8.0] [private]
   detectCurrentTemplate(): any
   generateAccessUrl(): any
   getLoadSalesChannelCriteria(): any
@@ -81,7 +91,9 @@ methods
   loadEntityData(): any
   loadProductExportTemplates(): any
   loadSalesChannel(): any
+  loadStoreApiMcpEnabled(): Promise<any>  [private]
   onChangeLanguage(): any
+  onChangeStoreApiMcpEnabled(enabled: any): any  [private]
   onClickInstallAgenticCommercePlugin(): any  [deprecated tag:v6.8.0]
   onSave(): Promise<any>
   onTemplateModalClose(): any
@@ -92,6 +104,7 @@ methods
   saveFinish(): any
   saveOnLanguageChange(): Promise<any>
   saveSalesChannel(): Promise<any>
+  saveStoreApiMcpEnabled(): Promise<any>  [private]
   setInvalidFileName(invalidFileName: any): any
   updateAnalytics(): any
   validateAgenticCommerceExportConfig(): any  [deprecated tag:v6.8.0]
@@ -119,4 +132,12 @@ blocks
       sw_sales_channel_detail_header_headline
     sw_sales_channel_detail_language_switch
     sw_sales_channel_detail_sidebar
+
+position-ids
+  sw-sales-channel-detail  tabs  host=sw-tabs>mt-tabs  block=sw_sales_channel_detail_content_tabs  [until v6.8.0]
+  sw-sales-channel-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_sales_channel_detail_content_tabs  [until v6.8.0]
+  sw-sales-channel-detail  tabs  host=mt-tabs  block=sw_sales_channel_detail_content_mt_tabs  [from v6.8.0]
+
+data-sets
+  sw-sales-channel-detail__salesChannel  path=salesChannel
 ```

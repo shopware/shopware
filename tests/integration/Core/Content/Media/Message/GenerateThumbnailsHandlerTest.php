@@ -221,9 +221,9 @@ class GenerateThumbnailsHandlerTest extends TestCase
 
         $consecutiveUpdateMessageParams = [
             // For UpdateMessage 1
-            ...array_map(fn ($entity) => [$entity, $this->context, true], array_values($testEntities2->getElements())),
+            ...array_map(fn (MediaEntity $entity): array => [$entity, $this->context, true], array_values($testEntities2->getElements())),
             // For UpdateMessage 2
-            ...array_map(fn ($entity) => [$entity, $this->context, false], array_values($testEntities3->getElements())),
+            ...array_map(fn (MediaEntity $entity): array => [$entity, $this->context, false], array_values($testEntities3->getElements())),
         ];
 
         $parameters = [];

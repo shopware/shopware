@@ -20,6 +20,7 @@ use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\SessionContextTokenAccessor;
 use Shopware\Core\Framework\Validation\DataValidator;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Event\SalesChannelContextCreatedEvent;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
@@ -196,7 +197,7 @@ class TestSessionSubscriberTest extends TestCase
     {
         $request = new Request();
         $request->setSession($this->startedSession(TestDefaults::SALES_CHANNEL));
-        $request->headers->set(CheckoutTestMode::HEADER, 'not-a-token');
+        $request->headers->set(PlatformRequest::HEADER_TEST_SESSION, 'not-a-token');
         $this->requestStack->push($request);
 
         $this->createContext();
@@ -209,7 +210,7 @@ class TestSessionSubscriberTest extends TestCase
     {
         $request = new Request();
         $request->setSession($this->startedSession($mark));
-        $request->headers->set(CheckoutTestMode::HEADER, $this->tokenGenerator->create(TestDefaults::SALES_CHANNEL)['token']);
+        $request->headers->set(PlatformRequest::HEADER_TEST_SESSION, $this->tokenGenerator->create(TestDefaults::SALES_CHANNEL)['token']);
         $this->requestStack->push($request);
 
         $this->createContext();
@@ -222,7 +223,7 @@ class TestSessionSubscriberTest extends TestCase
     {
         $request = new Request();
         $request->setSession($this->startedSession($mark));
-        $request->headers->set(CheckoutTestMode::HEADER, 'not-a-token');
+        $request->headers->set(PlatformRequest::HEADER_TEST_SESSION, 'not-a-token');
         $this->requestStack->push($request);
 
         $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
@@ -242,7 +243,7 @@ class TestSessionSubscriberTest extends TestCase
     public function testATokenOfTheSalesChannelInTheHeaderAddsTheState(): void
     {
         $request = new Request();
-        $request->headers->set(CheckoutTestMode::HEADER, $this->tokenGenerator->create(TestDefaults::SALES_CHANNEL)['token']);
+        $request->headers->set(PlatformRequest::HEADER_TEST_SESSION, $this->tokenGenerator->create(TestDefaults::SALES_CHANNEL)['token']);
         $this->requestStack->push($request);
 
         $this->createContext();
@@ -253,7 +254,7 @@ class TestSessionSubscriberTest extends TestCase
     public function testAnInvalidTokenInTheHeaderIsRejected(): void
     {
         $request = new Request();
-        $request->headers->set(CheckoutTestMode::HEADER, 'not-a-token');
+        $request->headers->set(PlatformRequest::HEADER_TEST_SESSION, 'not-a-token');
         $this->requestStack->push($request);
 
         $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
@@ -264,7 +265,7 @@ class TestSessionSubscriberTest extends TestCase
     public function testATokenOfAnotherSalesChannelInTheHeaderIsRejected(): void
     {
         $request = new Request();
-        $request->headers->set(CheckoutTestMode::HEADER, $this->tokenGenerator->create('0198b3e3a1b47a5fa3bc9e4e7c0d6f21')['token']);
+        $request->headers->set(PlatformRequest::HEADER_TEST_SESSION, $this->tokenGenerator->create('0198b3e3a1b47a5fa3bc9e4e7c0d6f21')['token']);
         $this->requestStack->push($request);
 
         $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
@@ -275,7 +276,7 @@ class TestSessionSubscriberTest extends TestCase
     public function testTheMainRequestDecidesForItsSubRequests(): void
     {
         $mainRequest = new Request();
-        $mainRequest->headers->set(CheckoutTestMode::HEADER, $this->tokenGenerator->create(TestDefaults::SALES_CHANNEL)['token']);
+        $mainRequest->headers->set(PlatformRequest::HEADER_TEST_SESSION, $this->tokenGenerator->create(TestDefaults::SALES_CHANNEL)['token']);
         $this->requestStack->push($mainRequest);
         $this->requestStack->push(new Request());
 

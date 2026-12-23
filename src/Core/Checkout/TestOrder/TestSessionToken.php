@@ -8,6 +8,8 @@ use Shopware\Core\Framework\Log\Package;
 /**
  * Starts a test session in the sales channel it is bound to, until it expires.
  *
+ * @internal
+ *
  * @codeCoverageIgnore
  */
 #[Package('checkout')]

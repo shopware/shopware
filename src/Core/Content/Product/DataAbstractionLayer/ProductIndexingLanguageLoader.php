@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Language\LanguageCollection;
 use Shopware\Core\System\Language\LanguageEvents;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelLanguage\SalesChannelLanguageDefinition;
+use Shopware\Core\System\SalesChannel\SalesChannelEvents;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -38,6 +39,7 @@ class ProductIndexingLanguageLoader implements EventSubscriberInterface, ResetIn
             LanguageEvents::LANGUAGE_DELETED_EVENT => 'reset',
             SalesChannelLanguageDefinition::ENTITY_NAME . '.written' => 'reset',
             SalesChannelLanguageDefinition::ENTITY_NAME . '.deleted' => 'reset',
+            SalesChannelEvents::SALES_CHANNEL_DELETED => 'reset',
         ];
     }
 

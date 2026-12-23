@@ -51,13 +51,14 @@ class ProductIndexingLanguageLoaderTest extends TestCase
         static::assertCount(2, $repository->searchedCriteria);
     }
 
-    public function testResetsWhenLanguagesOrTheirSalesChannelAssignmentsAreWritten(): void
+    public function testResetsWhenLanguagesOrTheirSalesChannelAssignmentsChange(): void
     {
         static::assertSame([
             'language.written' => 'reset',
             'language.deleted' => 'reset',
             'sales_channel_language.written' => 'reset',
             'sales_channel_language.deleted' => 'reset',
+            'sales_channel.deleted' => 'reset',
         ], ProductIndexingLanguageLoader::getSubscribedEvents());
     }
 

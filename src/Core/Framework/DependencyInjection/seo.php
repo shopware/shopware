@@ -17,6 +17,8 @@ use Shopware\Core\Content\Seo\MainCategory\MainCategoryDefinition;
 use Shopware\Core\Content\Seo\MainCategory\SalesChannel\SalesChannelMainCategoryDefinition;
 use Shopware\Core\Content\Seo\SalesChannel\SeoUrlRoute as SalesChannelSeoUrlRoute;
 use Shopware\Core\Content\Seo\SalesChannel\StoreApiSeoResolver;
+use Shopware\Core\Content\Seo\ScheduledTask\CleanupSeoUrlTask;
+use Shopware\Core\Content\Seo\ScheduledTask\CleanupSeoUrlTaskHandler;
 use Shopware\Core\Content\Seo\SeoResolver;
 use Shopware\Core\Content\Seo\SeoUrl\SalesChannel\SalesChannelSeoUrlDefinition;
 use Shopware\Core\Content\Seo\SeoUrl\SeoUrlDefinition;
@@ -131,6 +133,20 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('router'),
             tagged_iterator('shopware.entity.seo_url.route'),
         ]);
+
+    $services->set(CleanupSeoUrlTask::class)
+        ->tag('shopware.scheduled.task');
+
+    $services->set(CleanupSeoUrlTaskHandler::class)
+        ->args([
+            service('scheduled_task.repository'),
+            service('logger'),
+            service(Connection::class),
+            service(SeoUrlRouteRegistry::class),
+            tagged_iterator('shopware.entity.seo_url.route'),
+            service(ClockInterface::class),
+        ])
+        ->tag('messenger.message_handler');
 
     $services->set(EmptyPathInfoResolver::class)
         ->public()

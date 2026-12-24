@@ -55,8 +55,6 @@ use Shopware\Core\Content\Product\Cart\ProductGateway;
 use Shopware\Core\Content\Product\Cart\ProductLineItemCommandValidator;
 use Shopware\Core\Content\Product\Cleanup\CleanupProductKeywordDictionaryTask;
 use Shopware\Core\Content\Product\Cleanup\CleanupProductKeywordDictionaryTaskHandler;
-use Shopware\Core\Content\Product\Cleanup\CleanupProductSeoUrlTask;
-use Shopware\Core\Content\Product\Cleanup\CleanupProductSeoUrlTaskHandler;
 use Shopware\Core\Content\Product\Cleanup\CleanupUnusedDownloadMediaTask;
 use Shopware\Core\Content\Product\Cleanup\CleanupUnusedDownloadMediaTaskHandler;
 use Shopware\Core\Content\Product\Cleanup\CleanupUnusedProductDocumentMediaTask;
@@ -154,7 +152,6 @@ use Shopware\Core\Content\Product\Subscriber\ProductSubscriber;
 use Shopware\Core\Content\Product\Subscriber\RepairDigitalProductStatesSubscriber;
 use Shopware\Core\Content\Product\Util\VariantCombinationLoader;
 use Shopware\Core\Content\ProductStream\Service\ProductStreamBuilder;
-use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteRegistry;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\ProductProvider;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
@@ -942,19 +939,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('scheduled_task.repository'),
             service('logger'),
             service(Connection::class),
-        ])
-        ->tag('messenger.message_handler');
-
-    $services->set(CleanupProductSeoUrlTask::class)
-        ->tag('shopware.scheduled.task');
-
-    $services->set(CleanupProductSeoUrlTaskHandler::class)
-        ->args([
-            service('scheduled_task.repository'),
-            service('logger'),
-            service(Connection::class),
-            service(SeoUrlRouteRegistry::class),
-            service('clock'),
         ])
         ->tag('messenger.message_handler');
 

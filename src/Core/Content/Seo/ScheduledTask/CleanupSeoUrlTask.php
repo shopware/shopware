@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Core\Content\Product\Cleanup;
+namespace Shopware\Core\Content\Seo\ScheduledTask;
 
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
@@ -8,14 +8,14 @@ use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 /**
  * @codeCoverageIgnore
  *
- * @see \Shopware\Tests\Integration\Core\Content\Product\Cleanup\CleanupProductSeoUrlTaskHandlerTest
+ * @see \Shopware\Tests\Integration\Core\Content\Seo\ScheduledTask\CleanupSeoUrlTaskHandlerTest
  */
 #[Package('inventory')]
-class CleanupProductSeoUrlTask extends ScheduledTask
+class CleanupSeoUrlTask extends ScheduledTask
 {
     public static function getTaskName(): string
     {
-        return 'product_seo_url.cleanup';
+        return 'seo_url.cleanup';
     }
 
     public static function getDefaultInterval(): int

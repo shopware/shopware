@@ -857,13 +857,17 @@ From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatche
 If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 This already works in 6.7.
 
-### SEO URLs of deleted products are cleaned up
+### SEO URLs of deleted entities are cleaned up
 
-The new scheduled task `product_seo_url.cleanup` runs weekly and removes the SEO URLs of products that no longer exist.
-It deletes a SEO URL no earlier than 30 days after it first found the product missing, so nothing is deleted in the first 30 days after the update.
-SEO URLs of inactive or hidden products are kept.
-If an integration deletes products and creates them again with the same IDs only after this period, manually edited SEO URLs and redirects of these products are lost.
-Update the products instead, or turn the task off with `bin/console scheduled-task:deactivate product_seo_url.cleanup`.
+The new scheduled task `seo_url.cleanup` runs weekly and removes the SEO URLs of products, categories and landing pages that no longer exist.
+It also covers every entity for which an extension or app registers a SEO URL route.
+It deletes a SEO URL no earlier than 30 days after it first found the entity missing, so nothing is deleted in the first 30 days after the update.
+SEO URLs of existing entities are kept, also when the entity is inactive or hidden.
+If an integration deletes entities and creates them again with the same IDs only after this period, manually edited SEO URLs and redirects of these entities are lost.
+Update the entities instead, or turn the task off with `bin/console scheduled-task:deactivate seo_url.cleanup`.
+
+If your extension registers a SEO URL route, the `foreign_key` of its SEO URLs must be the ID of the entity in the route config.
+Otherwise, the task treats these SEO URLs as orphaned.
 
 ## API
 

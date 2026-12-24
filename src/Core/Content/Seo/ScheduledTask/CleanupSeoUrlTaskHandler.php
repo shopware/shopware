@@ -1,16 +1,16 @@
 <?php declare(strict_types=1);
 
-namespace Shopware\Core\Content\Product\Cleanup;
+namespace Shopware\Core\Content\Seo\ScheduledTask;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
-use Shopware\Core\Content\Product\ProductDefinition;
-use Shopware\Core\Content\Seo\SeoUrlRoute\ProductStoreApiUrlRoute;
+use Shopware\Core\Content\Seo\SeoUrlRoute\EntitySeoUrlRouteInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteRegistry;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
@@ -23,11 +23,11 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  *
  * @codeCoverageIgnore
  *
- * @see \Shopware\Tests\Integration\Core\Content\Product\Cleanup\CleanupProductSeoUrlTaskHandlerTest
+ * @see \Shopware\Tests\Integration\Core\Content\Seo\ScheduledTask\CleanupSeoUrlTaskHandlerTest
  */
 #[Package('inventory')]
-#[AsMessageHandler(handles: CleanupProductSeoUrlTask::class)]
-final class CleanupProductSeoUrlTaskHandler extends ScheduledTaskHandler
+#[AsMessageHandler(handles: CleanupSeoUrlTask::class)]
+final class CleanupSeoUrlTaskHandler extends ScheduledTaskHandler
 {
     private const BATCH_SIZE = 1000;
 
@@ -35,12 +35,14 @@ final class CleanupProductSeoUrlTaskHandler extends ScheduledTaskHandler
 
     /**
      * @param EntityRepository<ScheduledTaskCollection> $repository
+     * @param iterable<EntitySeoUrlRouteInterface> $entitySeoUrlRoutes
      */
     public function __construct(
         EntityRepository $repository,
         LoggerInterface $logger,
         private readonly Connection $connection,
         private readonly SeoUrlRouteRegistry $seoUrlRouteRegistry,
+        private readonly iterable $entitySeoUrlRoutes,
         private readonly ClockInterface $clock
     ) {
         parent::__construct($repository, $logger);
@@ -48,29 +50,53 @@ final class CleanupProductSeoUrlTaskHandler extends ScheduledTaskHandler
 
     public function run(): void
     {
-        $routeNames = $this->getProductRouteNames();
         $now = $this->clock->now();
         $gracePeriodStart = $now->sub(new \DateInterval('P' . self::GRACE_PERIOD_DAYS . 'D'));
-        $lastId = '';
 
-        $this->unmarkSeoUrlsOfExistingProducts();
+        foreach ($this->getRouteNamesByEntity() as $entityName => $routeNames) {
+            $table = EntityDefinitionQueryHelper::escape($entityName);
+            $lastId = '';
 
-        while (($ids = $this->fetchOrphanedIds($routeNames, $lastId)) !== []) {
-            $this->markAsOrphaned($ids, $now);
-            $this->deleteOrphanedBefore($ids, $gracePeriodStart);
+            $this->unmarkSeoUrlsOfExistingEntities($table, $routeNames);
 
-            $lastId = $ids[array_key_last($ids)];
+            while (($ids = $this->fetchOrphanedIds($table, $routeNames, $lastId)) !== []) {
+                $this->markAsOrphaned($ids, $now);
+                $this->deleteOrphanedBefore($table, $ids, $gracePeriodStart);
+
+                $lastId = $ids[array_key_last($ids)];
+            }
         }
     }
 
-    private function unmarkSeoUrlsOfExistingProducts(): void
+    /**
+     * @return array<string, list<string>>
+     */
+    private function getRouteNamesByEntity(): array
     {
-        RetryableQuery::retryable($this->connection, function (): void {
+        $routeNames = [];
+
+        foreach ([...$this->seoUrlRouteRegistry->getSeoUrlRoutes(), ...$this->entitySeoUrlRoutes] as $route) {
+            $config = $route->getConfig();
+            $routeNames[$config->getDefinition()->getEntityName()][] = $config->getRouteName();
+        }
+
+        return $routeNames;
+    }
+
+    /**
+     * @param list<string> $routeNames
+     */
+    private function unmarkSeoUrlsOfExistingEntities(string $table, array $routeNames): void
+    {
+        RetryableQuery::retryable($this->connection, function () use ($table, $routeNames): void {
             $this->connection->executeStatement(
                 'UPDATE seo_url
                  SET orphaned_at = NULL
                  WHERE orphaned_at IS NOT NULL
-                   AND EXISTS (SELECT 1 FROM product WHERE product.id = seo_url.foreign_key)'
+                   AND route_name IN (:routeNames)
+                   AND EXISTS (SELECT 1 FROM ' . $table . ' entity WHERE entity.id = seo_url.foreign_key)',
+                ['routeNames' => $routeNames],
+                ['routeNames' => ArrayParameterType::STRING]
             );
         });
     }
@@ -92,14 +118,14 @@ final class CleanupProductSeoUrlTaskHandler extends ScheduledTaskHandler
     /**
      * @param list<string> $ids
      */
-    private function deleteOrphanedBefore(array $ids, \DateTimeImmutable $gracePeriodStart): void
+    private function deleteOrphanedBefore(string $table, array $ids, \DateTimeImmutable $gracePeriodStart): void
     {
-        RetryableQuery::retryable($this->connection, function () use ($ids, $gracePeriodStart): void {
+        RetryableQuery::retryable($this->connection, function () use ($table, $ids, $gracePeriodStart): void {
             $this->connection->executeStatement(
                 'DELETE FROM seo_url
                  WHERE id IN (:ids)
                    AND orphaned_at < :gracePeriodStart
-                   AND NOT EXISTS (SELECT 1 FROM product WHERE product.id = seo_url.foreign_key)',
+                   AND NOT EXISTS (SELECT 1 FROM ' . $table . ' entity WHERE entity.id = seo_url.foreign_key)',
                 ['ids' => $ids, 'gracePeriodStart' => $gracePeriodStart->format(Defaults::STORAGE_DATE_TIME_FORMAT)],
                 ['ids' => ArrayParameterType::BINARY]
             );
@@ -107,34 +133,20 @@ final class CleanupProductSeoUrlTaskHandler extends ScheduledTaskHandler
     }
 
     /**
-     * @return list<string>
-     */
-    private function getProductRouteNames(): array
-    {
-        $routeNames = [ProductStoreApiUrlRoute::ROUTE_NAME];
-
-        foreach ($this->seoUrlRouteRegistry->findByDefinition(ProductDefinition::ENTITY_NAME) as $route) {
-            $routeNames[] = $route->getConfig()->getRouteName();
-        }
-
-        return $routeNames;
-    }
-
-    /**
      * @param list<string> $routeNames
      *
      * @return list<string>
      */
-    private function fetchOrphanedIds(array $routeNames, string $lastId): array
+    private function fetchOrphanedIds(string $table, array $routeNames, string $lastId): array
     {
         /** @var list<string> $ids */
         $ids = $this->connection->fetchFirstColumn(
             'SELECT seo_url.id
              FROM seo_url
-             LEFT JOIN product ON product.id = seo_url.foreign_key
+             LEFT JOIN ' . $table . ' entity ON entity.id = seo_url.foreign_key
              WHERE seo_url.id > :lastId
                AND seo_url.route_name IN (:routeNames)
-               AND product.id IS NULL
+               AND entity.id IS NULL
              ORDER BY seo_url.id
              LIMIT ' . self::BATCH_SIZE,
             ['lastId' => $lastId, 'routeNames' => $routeNames],

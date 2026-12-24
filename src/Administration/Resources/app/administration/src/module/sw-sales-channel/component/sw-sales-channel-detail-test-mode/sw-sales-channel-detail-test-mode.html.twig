@@ -1,0 +1,40 @@
+{% block sw_sales_channel_detail_test_mode %}
+<mt-card
+    class="sw-sales-channel-detail-test-mode"
+    position-identifier="sw-sales-channel-detail-test-mode"
+    :title="$t('sw-sales-channel.detail.testMode.cardTitle')"
+    :subtitle="$t('sw-sales-channel.detail.testMode.description')"
+>
+    {% block sw_sales_channel_detail_test_mode_button_open %}
+    <mt-button
+        v-tooltip="{
+            message: $t('sw-privileges.tooltip.warning'),
+            disabled: canOpenTestMode,
+            showOnDisabledElements: true
+        }"
+        class="sw-sales-channel-detail-test-mode__button-open"
+        variant="secondary"
+        :disabled="!canOpenTestMode"
+        @click="onOpenTestModeModal"
+    >
+        {{ $t('sw-sales-channel.detail.testMode.buttonOpen') }}
+
+        <template #iconBack>
+            <mt-icon
+                name="solid-external-link"
+                size="12px"
+                decorative
+            />
+        </template>
+    </mt-button>
+    {% endblock %}
+
+    {% block sw_sales_channel_detail_test_mode_modal %}
+    <sw-sales-channel-test-mode-modal
+        v-if="showTestModeModal"
+        :sales-channel="salesChannel"
+        @modal-close="onCloseTestModeModal"
+    />
+    {% endblock %}
+</mt-card>
+{% endblock %}

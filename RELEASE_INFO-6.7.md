@@ -1069,6 +1069,21 @@ A `translated` block without any listed field is dropped, and listing `translate
 MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
 A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
 
+## Features
+
+### Test orders
+
+Merchants can run through their checkout in a live shop without producing real orders.
+An order placed in a test session, or created in the Administration with the new "Test order" switch, is a test order: `order.isTest` is set.
+Test orders get normal order numbers, but they leave stock, sales, promotion redemptions and the customer's order statistics untouched, and their documents get numbers like `TEST-10001` instead of numbers from the document number ranges.
+The dashboard statistics, the usage data and the order telemetry metrics leave them out.
+Flows run as usual, mails about a test order get `[TEST]` in front of their subject, and the new flow rule "Test order" tells them apart.
+Payments are real unless the payment extension supports test orders: core only flags the order, and each payment extension decides whether to use its sandbox.
+In the Administration, the order list and a customer's order tab mark test orders with a "Test" badge, the order list can filter them, the order detail shows a badge, a banner and a "TEST ORDER" stamp, and the General tab of a Storefront sales channel opens the Storefront in a test session for each domain.
+The Storefront then shows a bar with an "End test session" button.
+Starting test sessions and creating test orders needs the new permission "Create test orders and start test sessions", which no existing role gets automatically.
+The decisions behind it are documented in `adr/2026-10-29-make-test-orders-a-core-order-property.md`.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API
@@ -1458,6 +1473,10 @@ The order list, its bulk edit modal, the order detail and a customer's order tab
 Overrides that replace `sw_order_list_grid_columns_order_number`, `sw_order_list_bulk_edit_grid_columns_order_number`, `sw_order_detail_header_title` or `sw_customer_detail_order_card_grid_columns_number` have to keep the new block inside them, otherwise test orders lose their mark there.
 In `sw-order-detail`, the content of the card view now sits in the new element `.sw-order-detail__content`.
 Order creation shows its "Test order" switch in the new block `sw_order_create_options_order_switch_test_order` and marks a test order in the new block `sw_order_create_smart_bar_header_label_test_order`.
+
+### Test sessions in the sales channel module
+
+The General tab of a saved Storefront sales channel shows the "Test session" card in the new block `sw_sales_channel_detail_base_test_mode`.
 
 ### Overrides of deprecated component members report a deprecation
 

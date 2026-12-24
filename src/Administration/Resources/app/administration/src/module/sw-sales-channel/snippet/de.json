@@ -447,6 +447,21 @@
                 "labelUnitSystem": "Einheitensystem",
                 "labelLengthUnit": "Längeneinheit",
                 "labelWeightUnit": "Gewichtseinheit"
+            },
+            "testMode": {
+                "cardTitle": "Testsitzung",
+                "description": "Öffne Deine Storefront in einer persönlichen Testsitzung: Bestellungen dort sind Testbestellungen und lassen Lagerbestand, Rabattaktionen und Kundenstatistiken unverändert. Andere Besucher sind nicht betroffen. Zahlungen sind echt, es sei denn, der Zahlungsanbieter unterstützt Testbestellungen.",
+                "buttonOpen": "Testsitzung starten",
+                "modal": {
+                    "title": "Testsitzung starten",
+                    "description": "Öffne eine Domain, um in einem neuen Tab eine Testsitzung zu starten. Alle Bestellungen darin sind Testbestellungen.",
+                    "infoPayments": "Zahlungen sind echt, es sei denn, der Zahlungsanbieter unterstützt Testbestellungen.",
+                    "validUntil": "Diese Links sind bis {date} gültig.",
+                    "infoNoDomains": "Dieser Verkaufskanal hat keine gespeicherte Domain. Füge eine hinzu und speichere den Verkaufskanal, um eine Testsitzung zu starten.",
+                    "infoInactive": "Dieser Verkaufskanal ist inaktiv. Aktiviere und speichere ihn, um eine Testsitzung zu starten.",
+                    "infoMaintenance": "Dieser Verkaufskanal ist im Wartungsmodus. Nur IP-Adressen auf seiner Allowlist können ihn öffnen.",
+                    "errorCreateSession": "Die Testsitzung konnte nicht erstellt werden. Schließe dieses Fenster und versuche es erneut."
+                }
             }
         },
         "sw-sales-channel-defaults-select": {

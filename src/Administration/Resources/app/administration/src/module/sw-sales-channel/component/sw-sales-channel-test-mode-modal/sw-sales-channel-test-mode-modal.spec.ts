@@ -1,0 +1,324 @@
+/**
+ * @sw-package checkout
+ */
+import { mount, type VueWrapper } from '@vue/test-utils';
+
+type SubmittedForm = {
+    action: string;
+    method: string;
+    target: string;
+    rel: string | null;
+    isConnected: boolean;
+    hiddenFields: Record<string, string>;
+};
+
+const TEST_SESSION = { token: 'test-session-token', expiresAt: '2026-12-01T12:15:00+00:00' };
+
+type DomainEntity = {
+    id: string;
+    url: string;
+    language?: { name: string };
+    currency?: { name: string; translated?: { name: string } };
+};
+
+const SAVED_DOMAINS: DomainEntity[] = [
+    {
+        id: 'domain-en',
+        url: 'https://shop.test/en/',
+        language: { name: 'English' },
+        currency: { name: 'Euro', translated: { name: 'Euro' } },
+    },
+    {
+        id: 'domain-de',
+        url: 'https://shop.test/de',
+        language: { name: 'Deutsch' },
+        currency: { name: 'Euro', translated: { name: 'Euro' } },
+    },
+];
+
+type WrapperOptions = {
+    domains?: DomainEntity[];
+    savedDomains?: DomainEntity[];
+    isSavedActive?: boolean;
+    isSavedInMaintenance?: boolean;
+    isInMaintenance?: boolean;
+    create?: jest.Mock;
+};
+
+async function createWrapper({
+    domains = SAVED_DOMAINS,
+    savedDomains = domains,
+    isSavedActive = true,
+    isSavedInMaintenance = false,
+    isInMaintenance = false,
+    create = jest.fn().mockResolvedValue(TEST_SESSION),
+}: WrapperOptions = {}) {
+    const salesChannel = {
+        id: 'sales-channel-id',
+        name: 'Storefront',
+        translated: { name: 'Storefront' },
+        active: true,
+        maintenance: isInMaintenance,
+        domains,
+        getOrigin: () => ({ active: isSavedActive, maintenance: isSavedInMaintenance, domains: savedDomains }),
+    };
+
+    const wrapper = mount(await wrapTestComponent('sw-sales-channel-test-mode-modal', { sync: true }), {
+        props: {
+            salesChannel: salesChannel as unknown as Entity<'sales_channel'>,
+        },
+        global: {
+            stubs: {
+                'mt-modal-root': {
+                    name: 'mt-modal-root',
+                    props: ['isOpen'],
+                    emits: ['change'],
+                    template:
+                        '<div v-if="isOpen"><slot /><button class="mt-modal-root__open" @click="$emit(\'change\', true)" /><button class="mt-modal-root__dismiss" @click="$emit(\'change\', false)" /></div>',
+                },
+                'mt-modal': {
+                    name: 'mt-modal',
+                    props: ['title', 'subtitle'],
+                    template: '<div><slot /><slot name="footer" /></div>',
+                },
+                'mt-modal-close': {
+                    template: '<button class="mt-modal-close"><slot /></button>',
+                },
+                'mt-loader': true,
+            },
+            mocks: {
+                $t: (key: string, params?: Record<string, string>) => [key, ...Object.values(params ?? {})].join(' '),
+            },
+            provide: {
+                testSessionApiService: { create },
+            },
+        },
+    });
+    await flushPromises();
+
+    return { wrapper, create };
+}
+
+function spyOnFormSubmit(): SubmittedForm[] {
+    const submittedForms: SubmittedForm[] = [];
+
+    jest.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function submit(this: HTMLFormElement) {
+        const inputs = Array.from(this.querySelectorAll('input'));
+
+        submittedForms.push({
+            action: this.action,
+            method: this.method,
+            target: this.target,
+            rel: this.getAttribute('rel'),
+            isConnected: this.isConnected,
+            hiddenFields: Object.fromEntries(
+                inputs.filter((input) => input.type === 'hidden').map((input) => [input.name, input.value]),
+            ),
+        });
+    });
+
+    return submittedForms;
+}
+
+function domainUrls(wrapper: VueWrapper): string[] {
+    return wrapper.findAll('.sw-sales-channel-test-mode-modal__domain-url').map((url) => url.text());
+}
+
+function domainLabels(wrapper: VueWrapper): string[] {
+    return wrapper.findAll('.sw-sales-channel-test-mode-modal__domain').map((domain) => {
+        const label = domain.find('.sw-sales-channel-test-mode-modal__domain-label');
+
+        return label.exists() ? label.text() : '';
+    });
+}
+
+async function openDomain(wrapper: VueWrapper, index: number): Promise<void> {
+    await wrapper.findAll('.sw-sales-channel-test-mode-modal__domain')[index].trigger('click');
+    await flushPromises();
+}
+
+describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    /**
+     * An admin action issues a token for the sales channel, which starts a test session on each of its domains.
+     * @behavior
+     * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
+     */
+    it('creates a test session for the sales channel and lists its domains by URL', async () => {
+        const { wrapper, create } = await createWrapper();
+
+        expect(create).toHaveBeenCalledTimes(1);
+        expect(create).toHaveBeenCalledWith('sales-channel-id');
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
+        expect(wrapper.findComponent({ name: 'mt-modal' }).props('subtitle')).toBe('Storefront');
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('warns above the domains that payments are real unless the payment provider supports test orders', async () => {
+        const { wrapper } = await createWrapper();
+
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__payments').text()).toBe(
+            'sw-sales-channel.detail.testMode.modal.infoPayments',
+        );
+    });
+
+    /** @characterization */
+    it('labels each domain with its language and currency, as the Domains card lists them', async () => {
+        const { wrapper } = await createWrapper();
+
+        expect(domainLabels(wrapper)).toEqual(['Deutsch · Euro', 'English · Euro']);
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
+    });
+
+    /** @characterization */
+    it('labels a domain by its saved language and currency, which the opened domain uses, not by an unsaved edit', async () => {
+        const { wrapper } = await createWrapper({
+            domains: [
+                { ...SAVED_DOMAINS[0], language: { name: 'Français' }, currency: { name: 'Swiss franc' } },
+                SAVED_DOMAINS[1],
+            ],
+            savedDomains: SAVED_DOMAINS,
+        });
+
+        expect(domainLabels(wrapper)).toEqual(['Deutsch · Euro', 'English · Euro']);
+    });
+
+    /** @characterization */
+    it('shows only the URL of a domain without a loaded language and currency', async () => {
+        const { wrapper } = await createWrapper({ domains: [{ id: 'domain-en', url: 'https://shop.test/en' }] });
+
+        expect(domainLabels(wrapper)).toEqual(['']);
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/en']);
+    });
+
+    /** @characterization */
+    it('lists only domains with a web URL', async () => {
+        const { wrapper } = await createWrapper({
+            domains: [{ id: 'domain-script', url: 'javascript:alert(1)' }, ...SAVED_DOMAINS],
+        });
+
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
+    });
+
+    /**
+     * The token travels in a form post to the start route of the domain, never in a URL.
+     * @behavior
+     * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
+     */
+    it('posts the token to the start route of each opened domain in a new tab', async () => {
+        const submittedForms = spyOnFormSubmit();
+        const { wrapper } = await createWrapper();
+
+        await openDomain(wrapper, 0);
+        await openDomain(wrapper, 1);
+
+        expect(submittedForms).toEqual(
+            ['https://shop.test/de/test-session/start', 'https://shop.test/en/test-session/start'].map((action) => ({
+                action,
+                method: 'post',
+                target: '_blank',
+                rel: 'noopener',
+                isConnected: true,
+                hiddenFields: { token: 'test-session-token' },
+            })),
+        );
+        expect(document.querySelector('form')).toBeNull();
+    });
+
+    /** @characterization */
+    it('shows until when the links are valid', async () => {
+        const { wrapper } = await createWrapper();
+
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__valid-until').text()).toBe(
+            `sw-sales-channel.detail.testMode.modal.validUntil ${Shopware.Utils.format.date(TEST_SESSION.expiresAt)}`,
+        );
+    });
+
+    /** @characterization */
+    it('shows a hint without creating a test session while the saved sales channel is inactive', async () => {
+        const { wrapper, create } = await createWrapper({ isSavedActive: false });
+
+        expect(create).not.toHaveBeenCalled();
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__inactive').text()).toBe(
+            'sw-sales-channel.detail.testMode.modal.infoInactive',
+        );
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').exists()).toBe(false);
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__payments').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('shows a hint without creating a test session while no domain of the sales channel is saved', async () => {
+        const { wrapper, create } = await createWrapper({ savedDomains: [] });
+
+        expect(create).not.toHaveBeenCalled();
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').text()).toBe(
+            'sw-sales-channel.detail.testMode.modal.infoNoDomains',
+        );
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__domain').exists()).toBe(false);
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__payments').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('shows the no-domain hint without creating a test session when no domain has a web URL', async () => {
+        const { wrapper, create } = await createWrapper({ domains: [{ id: 'domain-headless', url: 'default.headless0' }] });
+
+        expect(create).not.toHaveBeenCalled();
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').exists()).toBe(true);
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__valid-until').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('shows an error and no domains when the test session cannot be created', async () => {
+        const { wrapper } = await createWrapper({ create: jest.fn().mockRejectedValue(new Error('Forbidden')) });
+
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__error').text()).toBe(
+            'sw-sales-channel.detail.testMode.modal.errorCreateSession',
+        );
+        expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__domain').exists()).toBe(false);
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').exists()).toBe(false);
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__payments').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('hints that only IP addresses on the allowlist can open a sales channel in maintenance mode', async () => {
+        const { wrapper, create } = await createWrapper({ isSavedInMaintenance: true, isInMaintenance: true });
+
+        expect(create).toHaveBeenCalledTimes(1);
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__maintenance').text()).toBe(
+            'sw-sales-channel.detail.testMode.modal.infoMaintenance',
+        );
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
+    });
+
+    /** @characterization */
+    it('shows only the inactive hint for an inactive sales channel in maintenance mode', async () => {
+        const { wrapper } = await createWrapper({ isSavedActive: false, isSavedInMaintenance: true });
+
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__inactive').exists()).toBe(true);
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__maintenance').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('shows no maintenance hint while maintenance mode is switched on but not saved', async () => {
+        const { wrapper } = await createWrapper({ isSavedInMaintenance: false, isInMaintenance: true });
+
+        expect(wrapper.find('.sw-sales-channel-test-mode-modal__maintenance').exists()).toBe(false);
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
+    });
+
+    /** @characterization */
+    it('emits modal-close only when the modal root closes', async () => {
+        const { wrapper } = await createWrapper();
+
+        await wrapper.find('.mt-modal-root__open').trigger('click');
+        expect(wrapper.emitted('modal-close')).toBeUndefined();
+
+        await wrapper.find('.mt-modal-root__dismiss').trigger('click');
+        expect(wrapper.emitted('modal-close')).toHaveLength(1);
+    });
+});

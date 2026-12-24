@@ -8,7 +8,7 @@
                     "Order Management"
                 ],
                 "summary": "Create a test session token for a sales channel",
-                "description": "Issues a signed token that starts a test session in the given sales channel. Only sales channels with a checkout get test sessions. Orders placed in a test session are test orders, see `order.isTest`.\n\nIn a storefront, the token starts a test session when it is posted as form field `token` to the `startUrl` of a domain. A headless frontend sends it in the `sw-test-session` header of every Store API request instead; a Store API request with an invalid or expired token is rejected with status 401. The token can be used until it expires, its lifetime is configured with `shopware.checkout.test_session_token_ttl`.\n\nRequires the privilege `order:create:test`.",
+                "description": "Issues a signed token that starts a test session in the given sales channel. Only active sales channels with a checkout get test sessions. Orders placed in a test session are test orders, see `order.isTest`.\n\nIn a storefront, the token starts a test session when it is posted as form field `token` to `/test-session/start` on one of its domains. A headless frontend sends it in the `sw-test-session` header of every Store API request instead; a Store API request with an invalid or expired token is rejected with status 401. The token can be used until it expires, its lifetime is configured with `shopware.checkout.test_session_token_ttl`.\n\nRequires the privilege `order:create:test`.",
                 "operationId": "createTestSession",
                 "parameters": [
                     {
@@ -24,15 +24,14 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The test session token and, for a storefront, one start URL per domain.",
+                        "description": "The test session token and its expiry.",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "required": [
                                         "token",
-                                        "expiresAt",
-                                        "domains"
+                                        "expiresAt"
                                     ],
                                     "properties": {
                                         "token": {
@@ -43,35 +42,6 @@
                                             "description": "Expiry of the token.",
                                             "type": "string",
                                             "format": "date-time"
-                                        },
-                                        "domains": {
-                                            "description": "Domains of a Storefront sales channel with an http or https URL, sorted by URL. Empty for other sales channels.",
-                                            "type": "array",
-                                            "items": {
-                                                "type": "object",
-                                                "required": [
-                                                    "id",
-                                                    "url",
-                                                    "startUrl"
-                                                ],
-                                                "properties": {
-                                                    "id": {
-                                                        "description": "Identifier of the sales channel domain.",
-                                                        "type": "string",
-                                                        "pattern": "^[0-9a-f]{32}$"
-                                                    },
-                                                    "url": {
-                                                        "description": "URL of the sales channel domain.",
-                                                        "type": "string",
-                                                        "format": "uri"
-                                                    },
-                                                    "startUrl": {
-                                                        "description": "Storefront URL that starts the test session on this domain. Post the token to it as form field `token`.",
-                                                        "type": "string",
-                                                        "format": "uri"
-                                                    }
-                                                }
-                                            }
                                         }
                                     }
                                 }
@@ -90,7 +60,7 @@
                         "$ref": "#/components/responses/403"
                     },
                     "404": {
-                        "description": "The sales channel was not found (`CHECKOUT__TEST_SESSION_SALES_CHANNEL_NOT_FOUND`).",
+                        "description": "There is no active sales channel with this identifier (`CHECKOUT__TEST_SESSION_SALES_CHANNEL_NOT_FOUND`).",
                         "$ref": "#/components/responses/404"
                     }
                 }

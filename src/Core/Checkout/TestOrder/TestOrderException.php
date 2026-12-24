@@ -29,7 +29,7 @@ class TestOrderException extends HttpException
         return new self(
             Response::HTTP_NOT_FOUND,
             self::TEST_SESSION_SALES_CHANNEL_NOT_FOUND,
-            'The sales channel "{{ salesChannelId }}" was not found.',
+            'There is no active sales channel "{{ salesChannelId }}".',
             ['salesChannelId' => $salesChannelId],
         );
     }

@@ -34,6 +34,13 @@
                                 }
                             }
                         }
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "$ref": "#\/components\/responses\/403",
+                        "description": "The caller lacks the `system:system_check` privilege."
                     }
                 }
             }
@@ -70,7 +77,15 @@
                         "description": "The checks are queued"
                     },
                     "400": {
-                        "description": "No check has this name"
+                        "$ref": "#\/components\/responses\/400",
+                        "description": "A check in `checks` does not exist."
+                    },
+                    "401": {
+                        "$ref": "#\/components\/responses\/401"
+                    },
+                    "403": {
+                        "$ref": "#\/components\/responses\/403",
+                        "description": "The caller lacks the `system:system_check` privilege."
                     }
                 }
             }

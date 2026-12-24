@@ -991,6 +991,7 @@ A write through the Admin API or the Sync API that contains it fails with `400` 
 It needs the `order:create:test` privilege.
 Headless frontends send the token in the `sw-test-session` header on every Store API request, so the orders they place are test orders.
 An invalid or expired token fails the request with `401` and `CHECKOUT__TEST_SESSION_TOKEN_INVALID`, so fetch a new one when it expires.
+Store API requests that take their context from the Storefront session (`sw-context-source: session`) share the Storefront's test session.
 
 ### Admin API and Store API schemas mark computed and runtime fields as `readOnly`
 
@@ -1827,6 +1828,19 @@ Modals opened with `PseudoModalUtil` and every offcanvas now focus their first f
 An element with the `autofocus` attribute inside the dialog takes precedence.
 The same logic is available for custom dialogs with the new `window.focusHandler.setInitialFocus(container)`.
 JavaScript that sets its own focus after opening a modal or offcanvas keeps working, as it runs after the default focus.
+
+### Test session bar
+
+The new routes `frontend.test-session.start` and `frontend.test-session.end` start and end a test session in the Storefront.
+The cookie `sw-test-session` tells JavaScript on cached pages that a test session is active, and the new plugin `TestSessionBar` is only registered while it is set.
+The bar is rendered in the new block `base_test_session_bar` of `base.html.twig`, its colours come from the SCSS variables `$test-session-bar-bg` and `$test-session-bar-color`.
+While it shows, the custom property `--test-session-bar-height` on the root element holds its height, so themes can offset their own sticky elements.
+Test orders send no Google Analytics `purchase` event and no enhanced conversions data: `window.trackOrders` is empty on pages that show a test order.
+
+### Maintenance mode redirects a POST with 303
+
+In maintenance mode, the Storefront redirects requests other than `GET` to the maintenance page with `303` instead of `307`, as browsers repeated a `POST` there endlessly.
+The `MaintenanceRedirectEvent` of these requests carries no `redirectTo`, because their routes cannot be opened with `GET` afterwards.
 
 ### The spatial gallery viewers show scene states
 

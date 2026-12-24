@@ -1,0 +1,105 @@
+<?php declare(strict_types=1);
+
+namespace Shopware\Storefront\Checkout\TestOrder;
+
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
+use Shopware\Core\Framework\Log\Package;
+use Shopware\Storefront\Framework\Routing\NotFound\NotFoundSubscriber;
+use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\KernelEvents;
+
+/**
+ * Syncs the marker cookie with the session mark on every storefront response that no shared cache may store.
+ * Cached pages are shared by all visitors and never carry it, so their bar can lag until the next uncached response.
+ *
+ * @internal
+ */
+#[Package('checkout')]
+class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
+{
+    /**
+     * Whether the session is marked, absent while unknown.
+     */
+    private const ATTRIBUTE_MARKED = 'sw-test-session-marked';
+
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            // before the session is saved, since reading it later would start it again
+            StorefrontRouteScope::ID . '.scope.response' => 'readSessionMark',
+            // after the cache headers are set (-1500)
+            KernelEvents::RESPONSE => ['syncMarkerCookie', -1600],
+        ];
+    }
+
+    public function readSessionMark(ResponseEvent $event): void
+    {
+        $request = $event->getRequest();
+
+        if (!$event->isMainRequest() || !$request->hasSession(true)) {
+            return;
+        }
+
+        $session = $request->getSession();
+
+        // reading a closed session would start it again, so the cookie stays as it is
+        if (!$session->isStarted()) {
+            return;
+        }
+
+        $request->attributes->set(self::ATTRIBUTE_MARKED, $session->has(CheckoutTestMode::SESSION_KEY));
+    }
+
+    public function syncMarkerCookie(ResponseEvent $event): void
+    {
+        $request = $event->getRequest();
+        $marked = $request->attributes->get(self::ATTRIBUTE_MARKED);
+
+        if (!$event->isMainRequest() || !\is_bool($marked)) {
+            return;
+        }
+
+        $response = $event->getResponse();
+
+        // a cached response would hand the cookie to every visitor
+        if ($this->mayBeStoredBySharedCache($response)) {
+            return;
+        }
+
+        $hasCookie = $request->cookies->has(CheckoutTestMode::MARKER_COOKIE);
+
+        if ($marked && !$hasCookie) {
+            $response->headers->setCookie(Cookie::create(
+                CheckoutTestMode::MARKER_COOKIE,
+                '1',
+                secure: $request->isSecure(),
+                httpOnly: false,
+                sameSite: Cookie::SAMESITE_LAX,
+            ));
+        }
+
+        if (!$marked && $hasCookie) {
+            $response->headers->clearCookie(
+                CheckoutTestMode::MARKER_COOKIE,
+                secure: $request->isSecure(),
+                httpOnly: false,
+                sameSite: Cookie::SAMESITE_LAX,
+            );
+        }
+    }
+
+    /**
+     * Reverse proxies may also store public responses that {@see Response::isCacheable()} rejects,
+     * and {@see NotFoundSubscriber} keeps the rendered 404 page for all visitors.
+     */
+    private function mayBeStoredBySharedCache(Response $response): bool
+    {
+        return $response->isCacheable()
+            || $response->headers->hasCacheControlDirective('public')
+            || $response->getStatusCode() === Response::HTTP_NOT_FOUND;
+    }
+}

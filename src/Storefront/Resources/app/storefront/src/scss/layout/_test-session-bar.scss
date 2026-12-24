@@ -1,0 +1,26 @@
+/*
+Test session bar
+==============================================
+Tells a visitor in a test session that their orders become test orders.
+
+@sw-package checkout
+*/
+
+// fixed colours for text and button, theme colours could lose contrast on this background
+.test-session-bar {
+    background-color: $test-session-bar-bg;
+    color: $test-session-bar-color;
+    padding: 0.8125rem 0;
+}
+
+.test-session-bar-form .btn {
+    --#{$prefix}btn-font-size: #{$font-size-sm};
+    --#{$prefix}btn-color: #{$test-session-bar-color};
+    --#{$prefix}btn-border-color: #{$test-session-bar-color};
+    --#{$prefix}btn-hover-color: #{$test-session-bar-bg};
+    --#{$prefix}btn-hover-bg: #{$test-session-bar-color};
+    --#{$prefix}btn-hover-border-color: #{$test-session-bar-color};
+    --#{$prefix}btn-active-color: #{$test-session-bar-bg};
+    --#{$prefix}btn-active-bg: #{$test-session-bar-color};
+    --#{$prefix}btn-active-border-color: #{$test-session-bar-color};
+}

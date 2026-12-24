@@ -90,8 +90,10 @@ class StorefrontSubscriber implements EventSubscriberInterface
 
         if ($this->maintenanceModeResolver->shouldRedirect($request)) {
             $parameters = [];
+            // The maintenance page only answers GET, and only GET routes can be revisited afterwards
+            $isSafe = $request->isMethodSafe();
             $route = $request->attributes->get('_route');
-            if ($route !== null) {
+            if ($route !== null && $isSafe) {
                 $parameters['redirectTo'] = $route;
                 $requestParameters = $this->getRequestParameters($request);
 
@@ -100,7 +102,8 @@ class StorefrontSubscriber implements EventSubscriberInterface
                 }
             }
 
-            $redirectEvent = new MaintenanceRedirectEvent('frontend.maintenance.page', $parameters, Response::HTTP_TEMPORARY_REDIRECT);
+            $status = $isSafe ? Response::HTTP_TEMPORARY_REDIRECT : Response::HTTP_SEE_OTHER;
+            $redirectEvent = new MaintenanceRedirectEvent('frontend.maintenance.page', $parameters, $status);
             $this->eventDispatcher->dispatch($redirectEvent);
 
             $event->setResponse(

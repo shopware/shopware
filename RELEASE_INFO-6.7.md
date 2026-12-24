@@ -1037,6 +1037,12 @@ A `translated` block without any listed field is dropped, and listing `translate
 MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
 A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
 
+### Product stream preview requires `product:read`
+
+`POST /api/_admin/product-stream-preview/{salesChannelId}` now returns HTTP 403 for users and integrations without the `product:read` privilege.
+Add `product:read` to custom roles that use this route.
+The optional query parameter `ignoreVisibility` lists products regardless of their sales channel visibility and is `false` by default.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API

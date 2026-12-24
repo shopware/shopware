@@ -17,14 +17,11 @@ class TestOrderExceptionTest extends TestCase
 {
     public function testInvalidTestSessionToken(): void
     {
-        $previous = new \RuntimeException('Token expired');
-
-        $exception = TestOrderException::invalidTestSessionToken($previous);
+        $exception = TestOrderException::invalidTestSessionToken();
 
         static::assertSame(Response::HTTP_UNAUTHORIZED, $exception->getStatusCode());
         static::assertSame(TestOrderException::TEST_SESSION_TOKEN_INVALID, $exception->getErrorCode());
         static::assertSame('The test session token is invalid or has expired. Request a new one to continue the test session.', $exception->getMessage());
-        static::assertSame($previous, $exception->getPrevious());
     }
 
     public function testTestSessionSalesChannelNotFound(): void
@@ -33,7 +30,7 @@ class TestOrderExceptionTest extends TestCase
 
         static::assertSame(Response::HTTP_NOT_FOUND, $exception->getStatusCode());
         static::assertSame(TestOrderException::TEST_SESSION_SALES_CHANNEL_NOT_FOUND, $exception->getErrorCode());
-        static::assertSame('The sales channel "sales-channel-id" was not found.', $exception->getMessage());
+        static::assertSame('There is no active sales channel "sales-channel-id".', $exception->getMessage());
         static::assertSame(['salesChannelId' => 'sales-channel-id'], $exception->getParameters());
     }
 
@@ -45,15 +42,5 @@ class TestOrderExceptionTest extends TestCase
         static::assertSame(TestOrderException::TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT, $exception->getErrorCode());
         static::assertSame('The sales channel "sales-channel-id" has no checkout, so it gets no test session.', $exception->getMessage());
         static::assertSame(['salesChannelId' => 'sales-channel-id'], $exception->getParameters());
-    }
-
-    public function testTestOrderWithoutOrderNumber(): void
-    {
-        $exception = TestOrderException::testOrderWithoutOrderNumber('order-id');
-
-        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
-        static::assertSame(TestOrderException::TEST_ORDER_MISSING_ORDER_NUMBER, $exception->getErrorCode());
-        static::assertSame('The test order "order-id" has no order number to derive its document numbers from.', $exception->getMessage());
-        static::assertSame(['orderId' => 'order-id'], $exception->getParameters());
     }
 }

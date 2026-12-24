@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Checkout\TestOrder\Api;
 
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\TestOrder\TestOrderException;
 use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
@@ -20,12 +21,9 @@ class TestSessionControllerTest extends TestCase
     use AdminFunctionalTestBehaviour;
     use SalesChannelApiTestBehaviour;
 
-    public function testIssuesATokenOfTheSalesChannelWithAStartUrlPerDomain(): void
+    public function testIssuesATokenOfTheSalesChannel(): void
     {
-        $salesChannelId = $this->createSalesChannelWithDomains(Defaults::SALES_CHANNEL_TYPE_STOREFRONT, [
-            'https://test-session.example/en',
-            'https://test-session.example/de/',
-        ]);
+        $salesChannelId = $this->createStorefront();
 
         $this->getBrowser()->request('POST', '/api/_action/test-session/' . $salesChannelId);
 
@@ -33,21 +31,21 @@ class TestSessionControllerTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
 
         $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        static::assertSame(
-            [
-                ['url' => 'https://test-session.example/de/', 'startUrl' => 'https://test-session.example/de/test-session/start'],
-                ['url' => 'https://test-session.example/en', 'startUrl' => 'https://test-session.example/en/test-session/start'],
-            ],
-            array_map(static fn (array $domain): array => ['url' => $domain['url'], 'startUrl' => $domain['startUrl']], $body['domains']),
-        );
+        static::getContainer()->get(TestSessionTokenGenerator::class)->verify($body['token'], $salesChannelId);
+    }
 
-        $token = static::getContainer()->get(TestSessionTokenGenerator::class)->verify($body['token'], $salesChannelId);
-        static::assertSame($salesChannelId, $token->salesChannelId);
+    public function testAnInactiveSalesChannelGetsNoToken(): void
+    {
+        $this->getBrowser()->request('POST', '/api/_action/test-session/' . $this->createStorefront(active: false));
+
+        $response = $this->getBrowser()->getResponse();
+        static::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode(), (string) $response->getContent());
+        static::assertSame(TestOrderException::TEST_SESSION_SALES_CHANNEL_NOT_FOUND, $this->errorCode($response));
     }
 
     public function testRequiresThePrivilegeToCreateTestOrders(): void
     {
-        $salesChannelId = $this->createSalesChannelWithDomains(Defaults::SALES_CHANNEL_TYPE_STOREFRONT, ['https://test-session.example']);
+        $salesChannelId = $this->createStorefront();
 
         $browser = $this->createClient(permissions: ['order:create']);
         $browser->request('POST', '/api/_action/test-session/' . $salesChannelId);
@@ -61,19 +59,18 @@ class TestSessionControllerTest extends TestCase
         static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode(), (string) $browser->getResponse()->getContent());
     }
 
-    /**
-     * @param list<string> $urls
-     */
-    private function createSalesChannelWithDomains(string $typeId, array $urls): string
+    private function createStorefront(bool $active = true): string
     {
-        $domains = array_map(fn (string $url): array => [
-            'languageId' => Defaults::LANGUAGE_SYSTEM,
-            'currencyId' => Defaults::CURRENCY,
-            'snippetSetId' => $this->getSnippetSetIdForLocale('en-GB'),
-            'url' => $url,
-        ], $urls);
-
-        $salesChannel = $this->createSalesChannel(['typeId' => $typeId, 'domains' => $domains]);
+        $salesChannel = $this->createSalesChannel([
+            'typeId' => Defaults::SALES_CHANNEL_TYPE_STOREFRONT,
+            'active' => $active,
+            'domains' => [[
+                'languageId' => Defaults::LANGUAGE_SYSTEM,
+                'currencyId' => Defaults::CURRENCY,
+                'snippetSetId' => $this->getSnippetSetIdForLocale('en-GB'),
+                'url' => 'https://test-session.example',
+            ]],
+        ]);
         static::assertIsString($salesChannel['id']);
 
         return $salesChannel['id'];

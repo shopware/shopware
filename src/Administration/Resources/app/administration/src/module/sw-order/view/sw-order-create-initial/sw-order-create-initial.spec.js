@@ -77,6 +77,23 @@ describe('src/module/sw-order/view/sw-order-create-initial', () => {
     });
 
     /**
+     * The create dialog's switch writes to the store, which also outlives a cancelled or saved order.
+     * @behavior
+     * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
+     */
+    it.each([
+        ['the order list', null],
+        ['the customer page', '1234'],
+    ])('should start a new order from %s with the test order switch off', async (entry, customerId) => {
+        Shopware.Store.get('swOrder').setTestOrder(true);
+
+        wrapper = await createWrapper(customerId);
+        await flushPromises();
+
+        expect(Shopware.Store.get('swOrder').testOrder).toBe(false);
+    });
+
+    /**
      * The preselected customer was lost when creating an order from the customer view.
      * @regression
      * @see https://github.com/shopware/shopware/pull/4982

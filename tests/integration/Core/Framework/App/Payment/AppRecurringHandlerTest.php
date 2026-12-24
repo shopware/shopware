@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\App\Payment;
 
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\App\AppException;
@@ -21,10 +22,11 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('checkout')]
 class AppRecurringHandlerTest extends AbstractAppPaymentHandlerTestCase
 {
-    public function testRecurring(): void
+    #[DataProvider('orderModeProvider')]
+    public function testRecurring(bool $isTest): void
     {
         $paymentMethodId = $this->getPaymentMethodId('recurring');
-        $orderId = $this->createOrder($paymentMethodId, isTest: true);
+        $orderId = $this->createOrder($paymentMethodId, $isTest);
         $transactionId = $this->createTransaction($orderId, $paymentMethodId);
 
         $response = PaymentResponse::create([
@@ -58,7 +60,7 @@ class AppRecurringHandlerTest extends AbstractAppPaymentHandlerTestCase
             'appVersion' => '1.0.0',
             'inAppPurchases' => null,
         ], $content['source']);
-        static::assertTrue($content['order']['isTest']);
+        static::assertSame($isTest, $content['order']['isTest']);
 
         $this->assertOrderTransactionState(OrderTransactionStates::STATE_PAID, $transactionId);
     }

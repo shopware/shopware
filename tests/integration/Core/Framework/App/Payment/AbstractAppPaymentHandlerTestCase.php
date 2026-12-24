@@ -141,6 +141,15 @@ abstract class AbstractAppPaymentHandlerTestCase extends TestCase
         $this->resetHistory();
     }
 
+    /**
+     * @return \Generator<string, array{isTest: bool}>
+     */
+    public static function orderModeProvider(): \Generator
+    {
+        yield 'a live order' => ['isTest' => false];
+        yield 'a test order' => ['isTest' => true];
+    }
+
     protected function createCustomer(): string
     {
         $customerId = $this->ids->get('customer');

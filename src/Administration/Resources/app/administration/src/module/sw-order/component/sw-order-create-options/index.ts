@@ -21,7 +21,6 @@ export default Component.wrapComponentConfig({
     emits: [
         'auto-promotion-toggle',
         'send-order-confirmation-mail-toggle',
-        'test-order-toggle',
         'promotions-change',
         'shipping-cost-change',
     ],
@@ -43,12 +42,6 @@ export default Component.wrapComponentConfig({
             default: true,
         },
 
-        testOrder: {
-            type: Boolean,
-            required: false,
-            default: false,
-        },
-
         context: {
             type: Object as PropType<ContextSwitchParameters>,
             required: true,
@@ -68,6 +61,10 @@ export default Component.wrapComponentConfig({
     },
 
     computed: {
+        testOrder(): boolean {
+            return Store.get('swOrder').testOrder;
+        },
+
         canCreateTestOrders(): boolean {
             return this.acl.can('orders.create_test_orders');
         },
@@ -217,7 +214,7 @@ export default Component.wrapComponentConfig({
         },
 
         onToggleTestOrder(value: boolean): void {
-            this.$emit('test-order-toggle', value);
+            Store.get('swOrder').setTestOrder(value);
         },
 
         changePromotionCodes(value: string[]): void {

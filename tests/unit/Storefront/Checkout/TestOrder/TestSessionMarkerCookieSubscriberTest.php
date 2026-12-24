@@ -9,7 +9,6 @@ use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Adapter\Cache\Http\CacheResponseSubscriber;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RouteEventSubscriber;
-use Shopware\Core\PlatformRequest;
 use Shopware\Storefront\Checkout\TestOrder\TestSessionMarkerCookieSubscriber;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
@@ -27,10 +26,6 @@ use Symfony\Component\HttpKernel\KernelEvents;
 #[CoversClass(TestSessionMarkerCookieSubscriber::class)]
 class TestSessionMarkerCookieSubscriberTest extends TestCase
 {
-    private const SALES_CHANNEL_ID = '98432def39fc4624b33213a56b8c944d';
-
-    private const OTHER_SALES_CHANNEL_ID = '0b1f8a6c2c9b4a5f9d3e7f1a2b3c4d5e';
-
     /**
      * {@see RouteEventSubscriber} dispatches the storefront event at -10, the session is saved at -1000,
      * and {@see CacheResponseSubscriber::setResponseCache()} sets the cache headers at -1500.
@@ -44,9 +39,9 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     }
 
     #[DataProvider('markProvider')]
-    public function testTheCookieFollowsTheSessionMarkOnAnUncachedResponse(?string $mark, bool $cookieSent, ?string $expected): void
+    public function testTheCookieFollowsTheSessionMarkOnAnUncachedResponse(bool $marked, bool $cookieSent, ?string $expected): void
     {
-        $request = $this->storefrontRequest($mark, $cookieSent);
+        $request = $this->storefrontRequest($marked, $cookieSent);
 
         $response = $this->respond($request, new Response());
 
@@ -56,18 +51,16 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
 
     public static function markProvider(): \Generator
     {
-        yield 'a marked session without the cookie gets it' => [self::SALES_CHANNEL_ID, false, 'set'];
-        yield 'a marked session with the cookie keeps it' => [self::SALES_CHANNEL_ID, true, null];
-        yield 'an unmarked session with the cookie loses it' => [null, true, 'expired'];
-        yield 'an unmarked session without the cookie gets none' => [null, false, null];
-        yield 'a session marked for another sales channel loses the cookie' => [self::OTHER_SALES_CHANNEL_ID, true, 'expired'];
-        yield 'a session marked for another sales channel gets no cookie' => [self::OTHER_SALES_CHANNEL_ID, false, null];
+        yield 'a marked session without the cookie gets it' => [true, false, 'set'];
+        yield 'a marked session with the cookie keeps it' => [true, true, null];
+        yield 'an unmarked session with the cookie loses it' => [false, true, 'expired'];
+        yield 'an unmarked session without the cookie gets none' => [false, false, null];
     }
 
     #[DataProvider('uncacheableResponseProvider')]
     public function testTheCookieIsSetOnResponsesNoSharedCacheStores(Response $response): void
     {
-        $response = $this->respond($this->storefrontRequest(self::SALES_CHANNEL_ID, false), $response);
+        $response = $this->respond($this->storefrontRequest(true, false), $response);
 
         static::assertSame('set', $this->markerCookieState($response));
     }
@@ -85,8 +78,8 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     #[DataProvider('cacheableResponseProvider')]
     public function testCacheableResponsesNeverCarryTheCookie(Response $response): void
     {
-        $marked = $this->respond($this->storefrontRequest(self::SALES_CHANNEL_ID, false), clone $response);
-        $unmarked = $this->respond($this->storefrontRequest(null, true), clone $response);
+        $marked = $this->respond($this->storefrontRequest(true, false), clone $response);
+        $unmarked = $this->respond($this->storefrontRequest(false, true), clone $response);
 
         static::assertNull($this->markerCookieState($marked));
         static::assertNull($this->markerCookieState($unmarked));
@@ -98,6 +91,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
         yield 'the cacheable storefront policy' => [new Response(headers: ['Cache-Control' => 'public, max-age=0, s-maxage=7200'])];
         yield 'a public response a reverse proxy may keep' => [new Response(headers: ['Cache-Control' => 'public'])];
         yield 'a shared max age without public' => [new Response(headers: ['Cache-Control' => 's-maxage=7200'])];
+        yield 'the 404 page the storefront keeps for all visitors' => [new Response(status: Response::HTTP_NOT_FOUND)];
     }
 
     /**
@@ -106,7 +100,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     #[DataProvider('schemeProvider')]
     public function testTheMarkerIsAPlainSessionCookieForTheWholeShop(bool $secure): void
     {
-        $cookie = $this->markerCookie($this->respond($this->storefrontRequest(self::SALES_CHANNEL_ID, false, $secure), new Response()));
+        $cookie = $this->markerCookie($this->respond($this->storefrontRequest(true, false, $secure), new Response()));
 
         static::assertSame('1', $cookie->getValue());
         static::assertSame(0, $cookie->getExpiresTime());
@@ -120,7 +114,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
     #[DataProvider('schemeProvider')]
     public function testExpiringRemovesTheMarkerFromTheBrowser(bool $secure): void
     {
-        $cookie = $this->markerCookie($this->respond($this->storefrontRequest(null, true, $secure), new Response()));
+        $cookie = $this->markerCookie($this->respond($this->storefrontRequest(false, true, $secure), new Response()));
 
         static::assertTrue($cookie->isCleared());
         static::assertSame('/', $cookie->getPath());
@@ -136,7 +130,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
 
     public function testSubRequestsAreLeftAlone(): void
     {
-        $response = $this->respond($this->storefrontRequest(self::SALES_CHANNEL_ID, false), new Response(), HttpKernelInterface::SUB_REQUEST);
+        $response = $this->respond($this->storefrontRequest(true, false), new Response(), HttpKernelInterface::SUB_REQUEST);
 
         static::assertNull($this->markerCookieState($response));
     }
@@ -146,7 +140,7 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
      */
     public function testASessionThatIsNoLongerOpenKeepsTheCookie(): void
     {
-        $request = $this->storefrontRequest(null, true);
+        $request = $this->storefrontRequest(false, true);
         $request->getSession()->save();
 
         $response = $this->respond($request, new Response());
@@ -160,9 +154,6 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
         $sessionCreated = false;
         $request = new Request(
             cookies: [CheckoutTestMode::MARKER_COOKIE => '1'],
-            attributes: [
-                PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID => self::SALES_CHANNEL_ID,
-            ],
         );
         $request->setSessionFactory(static function () use (&$sessionCreated): Session {
             $sessionCreated = true;
@@ -176,21 +167,18 @@ class TestSessionMarkerCookieSubscriberTest extends TestCase
         static::assertFalse($sessionCreated);
     }
 
-    private function storefrontRequest(?string $mark, bool $cookieSent, bool $secure = false): Request
+    private function storefrontRequest(bool $marked, bool $cookieSent, bool $secure = false): Request
     {
         $request = new Request(
             cookies: $cookieSent ? [CheckoutTestMode::MARKER_COOKIE => '1'] : [],
-            attributes: [
-                PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID => self::SALES_CHANNEL_ID,
-            ],
             server: $secure ? ['HTTPS' => 'on'] : [],
         );
 
         $session = new Session(new MockArraySessionStorage());
         $session->start();
 
-        if ($mark !== null) {
-            $session->set(CheckoutTestMode::SESSION_KEY, $mark);
+        if ($marked) {
+            $session->set(CheckoutTestMode::SESSION_KEY, true);
         }
 
         $request->setSession($session);

@@ -36,7 +36,6 @@ data
   promotionCodes: any
   sendOrderConfirmationMail: any
   shippingCosts: any
-  testOrder: any
 
 computed
   cart: Cart
@@ -63,7 +62,6 @@ methods
   updatePromotion(promotions: string[]): void
   updateSendOrderConfirmationMail(value: boolean): void
   updateShippingCost(value: number): void
-  updateTestOrder(value: boolean): void
 
 blocks
   sw_order_create_modal

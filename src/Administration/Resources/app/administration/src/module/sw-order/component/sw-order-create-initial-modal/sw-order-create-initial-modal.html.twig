@@ -47,13 +47,11 @@
                     :disabled="!customer || undefined"
                     :disabled-auto-promotion="disabledAutoPromotion"
                     :send-order-confirmation-mail="sendOrderConfirmationMail"
-                    :test-order="testOrder"
                     :promotion-codes="promotionCodes"
                     :context="context"
                     @promotions-change="updatePromotion"
                     @auto-promotion-toggle="updateAutoPromotionToggle"
                     @send-order-confirmation-mail-toggle="updateSendOrderConfirmationMail"
-                    @test-order-toggle="updateTestOrder"
                     @shipping-cost-change="updateShippingCost"
                 />
                 {% endblock %}
@@ -134,13 +132,11 @@
                             :disabled="!customer || undefined"
                             :disabled-auto-promotion="disabledAutoPromotion"
                             :send-order-confirmation-mail="sendOrderConfirmationMail"
-                            :test-order="testOrder"
                             :promotion-codes="promotionCodes"
                             :context="context"
                             @promotions-change="updatePromotion"
                             @auto-promotion-toggle="updateAutoPromotionToggle"
                             @send-order-confirmation-mail-toggle="updateSendOrderConfirmationMail"
-                            @test-order-toggle="updateTestOrder"
                             @shipping-cost-change="updateShippingCost"
                         />
                     {% endblock %}

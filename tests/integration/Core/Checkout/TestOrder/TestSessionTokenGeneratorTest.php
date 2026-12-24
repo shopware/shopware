@@ -28,7 +28,7 @@ class TestSessionTokenGeneratorTest extends TestCase
 
         static::assertEqualsWithDelta(15 * 60, $expiresAt->getTimestamp() - $issuedAt, 2, 'shopware.checkout.test_session_token_ttl defaults to PT15M');
 
-        static::assertSame(TestDefaults::SALES_CHANNEL, $generator->verify($token, TestDefaults::SALES_CHANNEL)->salesChannelId);
+        $generator->verify($token, TestDefaults::SALES_CHANNEL);
     }
 
     public function testAnAdminApiAccessTokenStartsNoTestSession(): void

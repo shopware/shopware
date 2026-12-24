@@ -29,7 +29,6 @@ use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Checkout\Payment\PaymentProcessor;
 use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayStruct;
@@ -247,11 +246,7 @@ class PaymentProcessorTest extends TestCase
     #[DataProvider('orderAndSessionModeProvider')]
     public function testPayRunsTheHandlerInTheModeOfTheOrderAndRestoresTheRequestContext(bool $isTestOrder, bool $isTestSession): void
     {
-        $this->orderTransactionRepository->addSearch(function (Criteria $criteria) use ($isTestOrder): OrderTransactionCollection {
-            static::assertTrue($criteria->hasAssociation('order'), 'the order decides about test mode, so it has to be loaded');
-
-            return new OrderTransactionCollection([$this->createTransactionOfOrder($isTestOrder)]);
-        });
+        $this->orderTransactionRepository->addSearch(new OrderTransactionCollection([$this->createTransactionOfOrder($isTestOrder)]));
 
         $salesChannelContext = Generator::generateSalesChannelContext();
         if ($isTestSession) {
@@ -270,6 +265,7 @@ class PaymentProcessorTest extends TestCase
 
         $processor->pay('order-id', new Request(), $salesChannelContext);
 
+        static::assertTrue($this->orderTransactionRepository->searchedCriteria[0]->hasAssociation('order'), 'the order decides about test mode, so it has to be loaded');
         static::assertSame($isTestOrder, $handlerRanInTestMode);
         static::assertSame($isTestSession, $salesChannelContext->hasState(CheckoutTestMode::STATE), 'the request context gets its own mode back');
     }

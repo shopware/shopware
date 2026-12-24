@@ -988,7 +988,7 @@ A write through the Admin API or the Sync API that contains it fails with `400` 
 
 ### Test sessions in the Admin API and the Store API
 
-`POST /api/_action/test-session/{salesChannelId}` issues a test session token and, for a Storefront, a start URL per domain.
+`POST /api/_action/test-session/{salesChannelId}` issues a test session token for an active sales channel.
 It needs the `order:create:test` privilege.
 Headless frontends send the token in the `sw-test-session` header on every Store API request, so the orders they place are test orders.
 An invalid or expired token fails the request with `401` and `CHECKOUT__TEST_SESSION_TOKEN_INVALID`, so fetch a new one when it expires.
@@ -1473,7 +1473,6 @@ The order list, its bulk edit modal, the order detail and a customer's order tab
 Overrides that replace `sw_order_list_grid_columns_order_number`, `sw_order_list_bulk_edit_grid_columns_order_number`, `sw_order_detail_header_title` or `sw_customer_detail_order_card_grid_columns_number` have to keep the new block inside them, otherwise test orders lose their mark there.
 In `sw-order-detail`, the content of the card view now sits in the new element `.sw-order-detail__content`.
 Order creation shows its "Test order" switch in the new block `sw_order_create_options_order_switch_test_order` and marks a test order in the new block `sw_order_create_smart_bar_header_label_test_order`.
-Overrides that replace `sw_order_create_modal_tabs_content_options` or `sw_order_create_modal_mt_tabs_content_options` with their own `sw-order-create-options` have to bind `:test-order="testOrder"` and `@test-order-toggle="updateTestOrder"`, otherwise the switch has no effect and a live order is created.
 
 ### Test sessions in the sales channel module
 

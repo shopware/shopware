@@ -2,40 +2,28 @@
 
 namespace Shopware\Core\Checkout\TestOrder;
 
-use Lcobucci\JWT\Configuration;
-use Lcobucci\JWT\Validation\Constraint\RelatedTo;
-use Shopware\Core\Framework\JWT\JWTException;
-use Shopware\Core\Framework\JWT\SalesChannel\JWTGenerator;
+use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\DataValidationDefinition;
-use Shopware\Core\Framework\Validation\DataValidator;
-use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
-use Symfony\Component\Clock\DatePoint;
-use Symfony\Component\Validator\Constraints\NotBlank;
-use Symfony\Component\Validator\Constraints\Type;
+use Shopware\Core\Framework\Util\HmacSigner;
 
 /**
  * Signs and verifies the tokens that start test sessions, see {@see CheckoutTestMode}.
  * The lifetime comes from `shopware.checkout.test_session_token_ttl`.
  *
  * @internal
- *
- * @extends JWTGenerator<TestSessionToken>
  */
 #[Package('checkout')]
-class TestSessionTokenGenerator extends JWTGenerator
+class TestSessionTokenGenerator
 {
-    /**
-     * Tells test session tokens from others signed with the same key, payment tokens for example.
-     */
-    final public const SUBJECT = 'test-session';
+    private readonly HmacSigner $signer;
 
     public function __construct(
-        Configuration $configuration,
-        DataValidator $validator,
+        #[\SensitiveParameter]
+        string $appSecret,
+        private readonly ClockInterface $clock,
         private readonly string $tokenTtl,
     ) {
-        parent::__construct($configuration, $validator);
+        $this->signer = new HmacSigner($appSecret, $clock);
     }
 
     /**
@@ -44,44 +32,33 @@ class TestSessionTokenGenerator extends JWTGenerator
     public function create(string $salesChannelId): array
     {
         // not parsed in the constructor: a wrong lifetime must not fail every storefront and Store API request
-        $expiresAt = (new DatePoint())->add(new \DateInterval($this->tokenTtl));
-        $token = $this->encode(new TestSessionToken(['salesChannelId' => $salesChannelId, 'sub' => self::SUBJECT, 'exp' => $expiresAt]));
+        $expiresAt = $this->clock->now()->add(new \DateInterval($this->tokenTtl));
+        $expiry = (string) $expiresAt->getTimestamp();
 
-        return ['token' => $token, 'expiresAt' => $expiresAt];
+        return ['token' => $expiry . '.' . $this->signer->sign($this->signedData($salesChannelId, $expiry)), 'expiresAt' => $expiresAt];
     }
 
     /**
      * @throws TestOrderException when the token is malformed, not signed by this shop, not a test session token,
      *                            expired, or bound to another sales channel
      */
-    public function verify(string $token, string $salesChannelId): TestSessionToken
+    public function verify(string $token, string $salesChannelId): void
     {
-        try {
-            $jwt = $this->decode($token);
-        } catch (JWTException|ConstraintViolationException $e) {
-            throw TestOrderException::invalidTestSessionToken($e);
-        }
+        [$expiry, $signature] = explode('.', $token, 2) + ['', ''];
 
-        if ($jwt->salesChannelId !== $salesChannelId) {
+        if (!ctype_digit($expiry)
+            || !$this->signer->verify($this->signedData($salesChannelId, $expiry), $signature)
+            || $this->signer->isExpired((int) $expiry)
+        ) {
             throw TestOrderException::invalidTestSessionToken();
         }
-
-        return $jwt;
     }
 
-    protected function getJWTStructClass(): string
+    /**
+     * The label tells test session tokens from anything else signed with the same secret.
+     */
+    private function signedData(string $salesChannelId, string $expiry): string
     {
-        return TestSessionToken::class;
-    }
-
-    protected function getTokenValidationConstraints(): array
-    {
-        return [...parent::getTokenValidationConstraints(), new RelatedTo(self::SUBJECT)];
-    }
-
-    protected function getStructConstraints(): DataValidationDefinition
-    {
-        return parent::getStructConstraints()
-            ->add('salesChannelId', new NotBlank(), new Type('string'));
+        return 'test-session|' . $salesChannelId . '|' . $expiry;
     }
 }

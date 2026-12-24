@@ -15,14 +15,12 @@ class TestOrderException extends HttpException
 
     final public const TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT = 'CHECKOUT__TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT';
 
-    public static function invalidTestSessionToken(?\Throwable $previous = null): self
+    public static function invalidTestSessionToken(): self
     {
         return new self(
             Response::HTTP_UNAUTHORIZED,
             self::TEST_SESSION_TOKEN_INVALID,
             'The test session token is invalid or has expired. Request a new one to continue the test session.',
-            [],
-            $previous,
         );
     }
 

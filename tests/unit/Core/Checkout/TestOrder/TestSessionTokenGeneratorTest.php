@@ -2,24 +2,15 @@
 
 namespace Shopware\Tests\Unit\Core\Checkout\TestOrder;
 
-use Lcobucci\JWT\Configuration;
-use Lcobucci\JWT\Signer\Hmac\Sha256;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Validation\Constraint\SignedWith;
-use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Payment\Cart\Token\PaymentToken;
-use Shopware\Core\Checkout\Payment\Cart\Token\PaymentTokenGenerator;
 use Shopware\Core\Checkout\TestOrder\TestOrderException;
 use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\DataValidator;
-use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
-use Symfony\Component\Clock\ClockInterface;
-use Symfony\Component\Clock\Test\ClockSensitiveTrait;
-use Symfony\Component\Validator\Validation;
+use Shopware\Core\Framework\Util\HmacSigner;
+use Symfony\Component\Clock\MockClock;
 
 /**
  * @internal
@@ -28,152 +19,82 @@ use Symfony\Component\Validator\Validation;
 #[CoversClass(TestSessionTokenGenerator::class)]
 class TestSessionTokenGeneratorTest extends TestCase
 {
-    use ClockSensitiveTrait;
+    private const SECRET = 'app-secret';
 
     private const SALES_CHANNEL_ID = '98432def39fc4624b33213a56b8c944d';
 
-    private ClockInterface $clock;
+    private MockClock $clock;
 
     protected function setUp(): void
     {
-        $this->clock = self::mockTime('2026-12-23 12:00:00');
+        $this->clock = new MockClock('2026-12-23 12:00:00');
     }
 
-    public function testATokenStartsATestSessionInItsSalesChannel(): void
+    public function testATokenIsValidThroughTheLastSecondOfTheConfiguredLifetime(): void
     {
         $generator = $this->generator();
-
-        $token = $generator->create(self::SALES_CHANNEL_ID)['token'];
-
-        static::assertSame(self::SALES_CHANNEL_ID, $generator->verify($token, self::SALES_CHANNEL_ID)->salesChannelId);
-    }
-
-    public function testATokenExpiresAfterTheConfiguredLifetime(): void
-    {
-        $generator = $this->generator('PT15M');
         $created = $generator->create(self::SALES_CHANNEL_ID);
 
         $this->clock->sleep(15 * 60);
         static::assertEquals($this->clock->now(), $created['expiresAt']);
+        $generator->verify($created['token'], self::SALES_CHANNEL_ID);
 
+        $this->clock->sleep(1);
         $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
 
         $generator->verify($created['token'], self::SALES_CHANNEL_ID);
     }
 
-    public function testATokenWithoutExpiryIsRejected(): void
-    {
-        $now = $this->clock->now();
-        $key = InMemory::plainText(str_repeat('test-secret-', 6));
-        // signature only: a token without expiry passes the shop's time constraint as well
-        $configuration = Configuration::forSymmetricSigner(new Sha256(), $key)->withValidationConstraints(new SignedWith(new Sha256(), $key));
-
-        $token = $configuration->builder()
-            ->issuedAt($now)
-            ->canOnlyBeUsedAfter($now)
-            ->relatedTo(TestSessionTokenGenerator::SUBJECT)
-            ->withClaim('salesChannelId', self::SALES_CHANNEL_ID)
-            ->getToken($configuration->signer(), $configuration->signingKey())
-            ->toString();
-
-        $generator = new TestSessionTokenGenerator($configuration, new DataValidator(Validation::createValidator()), 'PT15M');
-
-        $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
-
-        $generator->verify($token, self::SALES_CHANNEL_ID);
-    }
-
-    public function testATokenOfAnotherSalesChannelIsRejected(): void
+    /**
+     * @param \Closure(string, string): string $forge gets the expiry and the signature of a valid token
+     */
+    #[DataProvider('invalidTokenProvider')]
+    public function testAnyOtherTokenIsRejected(\Closure $forge): void
     {
         $generator = $this->generator();
-        $token = $generator->create(self::SALES_CHANNEL_ID)['token'];
+        [$expiry, $signature] = explode('.', $generator->create(self::SALES_CHANNEL_ID)['token']);
 
         $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
 
-        $generator->verify($token, 'another-sales-channel-id');
+        $generator->verify($forge($expiry, $signature), self::SALES_CHANNEL_ID);
     }
 
-    public function testAPaymentTokenSignedWithTheSameKeyStartsNoTestSession(): void
+    public static function invalidTokenProvider(): \Generator
     {
-        $paymentTokens = new PaymentTokenGenerator($this->configuration(), new DataValidator(Validation::createValidator()), new StaticSystemConfigService());
-
-        $paymentToken = new PaymentToken();
-        $paymentToken->paymentMethodId = 'payment-method-id';
-        $paymentToken->transactionId = 'transaction-id';
-        $paymentToken->salesChannelId = self::SALES_CHANNEL_ID;
-
-        $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
-
-        $this->generator()->verify($paymentTokens->encode($paymentToken), self::SALES_CHANNEL_ID);
+        yield 'another sales channel' => [
+            static fn (): string => self::generatorWith(self::SECRET)->create('another-sales-channel-id')['token'],
+        ];
+        yield 'another secret' => [
+            static fn (): string => self::generatorWith('another-secret')->create(self::SALES_CHANNEL_ID)['token'],
+        ];
+        yield 'a later expiry' => [static fn (string $expiry, string $signature): string => ((int) $expiry + 60) . '.' . $signature];
+        yield 'a changed signature' => [static fn (string $expiry, string $signature): string => $expiry . '.' . $signature . 'x'];
+        yield 'the same secret signing for another purpose' => [
+            static fn (string $expiry): string => $expiry . '.' . (new HmacSigner(self::SECRET, new MockClock()))->sign(self::SALES_CHANNEL_ID . '|' . $expiry),
+        ];
+        yield 'nothing' => [static fn (): string => ''];
+        yield 'a word' => [static fn (): string => 'a'];
+        yield 'a dot' => [static fn (): string => '.'];
+        yield 'three parts' => [static fn (): string => '1.2.3'];
+        yield 'a huge number' => [static fn (string $expiry, string $signature): string => '99999999999999999999.' . $signature];
+        yield 'a negative number' => [static fn (string $expiry, string $signature): string => '-1.' . $signature];
     }
 
-    /**
-     * @param non-empty-string|null $subject
-     */
-    #[DataProvider('foreignSubjectProvider')]
-    public function testATokenSignedWithTheSameKeyForAnotherSubjectStartsNoTestSession(?string $subject): void
-    {
-        $now = $this->clock->now();
-        $configuration = $this->configuration();
-
-        // the claims a test session token needs, with another subject or none
-        $builder = $configuration->builder()
-            ->issuedAt($now)
-            ->canOnlyBeUsedAfter($now)
-            ->expiresAt($now->modify('+1 minute'))
-            ->withClaim('salesChannelId', self::SALES_CHANNEL_ID);
-
-        if ($subject !== null) {
-            $builder = $builder->relatedTo($subject);
-        }
-
-        $token = $builder->getToken($configuration->signer(), $configuration->signingKey())->toString();
-
-        $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
-
-        $this->generator()->verify($token, self::SALES_CHANNEL_ID);
-    }
-
-    /**
-     * @return iterable<string, array{non-empty-string|null}>
-     */
-    public static function foreignSubjectProvider(): iterable
-    {
-        yield 'a token of another kind' => ['payment'];
-        yield 'a token without subject' => [null];
-    }
-
-    public function testATamperedTokenIsRejected(): void
-    {
-        $generator = $this->generator();
-        $token = $generator->create(self::SALES_CHANNEL_ID)['token'];
-
-        $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
-
-        $generator->verify($token . 'x', self::SALES_CHANNEL_ID);
-    }
-
+    #[DoesNotPerformAssertions]
     public function testAWrongLifetimeStillVerifiesTokens(): void
     {
         $token = $this->generator()->create(self::SALES_CHANNEL_ID)['token'];
 
-        static::assertSame(self::SALES_CHANNEL_ID, $this->generator('15 minutes')->verify($token, self::SALES_CHANNEL_ID)->salesChannelId);
+        $this->generator('15 minutes')->verify($token, self::SALES_CHANNEL_ID);
     }
 
     private function generator(string $ttl = 'PT15M'): TestSessionTokenGenerator
     {
-        return new TestSessionTokenGenerator(
-            $this->configuration(),
-            new DataValidator(Validation::createValidator()),
-            $ttl,
-        );
+        return new TestSessionTokenGenerator(self::SECRET, $this->clock, $ttl);
     }
 
-    private function configuration(): Configuration
+    private static function generatorWith(string $secret): TestSessionTokenGenerator
     {
-        $key = InMemory::plainText(str_repeat('test-secret-', 6));
-
-        return Configuration::forSymmetricSigner(new Sha256(), $key)
-            ->withValidationConstraints(new SignedWith(new Sha256(), $key), new StrictValidAt($this->clock));
+        return new TestSessionTokenGenerator($secret, new MockClock('2026-12-23 12:00:00'), 'PT15M');
     }
 }

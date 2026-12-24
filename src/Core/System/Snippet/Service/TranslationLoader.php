@@ -58,6 +58,7 @@ class TranslationLoader extends AbstractTranslationLoader implements ResetInterf
         private readonly ClientInterface $client,
         private readonly TranslationConfig $config,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly TranslationSourceResolver $sourceResolver,
     ) {
     }
 
@@ -216,6 +217,7 @@ class TranslationLoader extends AbstractTranslationLoader implements ResetInterf
     private function prepareDownloads(string $locale): array
     {
         $destinationByUrl = [];
+        $repositoryUrl = $this->sourceResolver->getRepositoryUrl();
 
         foreach (TranslationFileMap::forLocale($this->config, $locale, $this->getLocalePath($locale)) as $remotePath => $destination) {
             $destinationDirectory = Path::getDirectory($destination);
@@ -224,7 +226,7 @@ class TranslationLoader extends AbstractTranslationLoader implements ResetInterf
                 $this->translationWriter->createDirectory($destinationDirectory);
             }
 
-            $destinationByUrl[$this->config->repositoryUrl . '/' . $remotePath] = $destination;
+            $destinationByUrl[$repositoryUrl . '/' . $remotePath] = $destination;
         }
 
         return $destinationByUrl;

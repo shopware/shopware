@@ -11,6 +11,8 @@ use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityDelivery;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -26,7 +28,10 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -112,6 +117,34 @@ class ZugferdBuilderTest extends TestCase
         }
     }
 
+    public function testBuildDocumentRemovesWhitespaceFromIbanAndBic(): void
+    {
+        $iban = "DE89 3704\u{00A0}0044\t0532\u{202F}0130 00";
+        $bic = " COBA\u{00A0}DE\tFF\u{202F}XXX ";
+        $documentConfig = $this->buildDocumentConfig();
+        $documentConfig->setBankIban($iban);
+        $documentConfig->setBankBic($bic);
+
+        $paymentMethod = new PaymentMethodEntity();
+        $paymentMethod->setTechnicalName('payment_invoicepayment');
+        $paymentMethod->setName('Invoice');
+
+        $transaction = new OrderTransactionEntity();
+        $transaction->setId(Uuid::randomHex());
+        $transaction->setPaymentMethod($paymentMethod);
+
+        $order = $this->buildOrder();
+        $order->setPrimaryOrderTransaction($transaction);
+        $order->setTransactions(new OrderTransactionCollection([$transaction]));
+
+        $xml = $this->createZugferdBuilder()->buildDocument($order, $documentConfig, Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:IBANID>DE89370400440532013000</ram:IBANID>', $xml);
+        static::assertStringContainsString('<ram:BICID>COBADEFFXXX</ram:BICID>', $xml);
+        static::assertSame($iban, $documentConfig->getBankIban());
+        static::assertSame($bic, $documentConfig->getBankBic());
+    }
+
     public function testHandleCreditLineItemByDocumentType(): void
     {
         $creditLabel = 'credit-item-label-' . Uuid::randomHex();
@@ -145,6 +178,45 @@ class ZugferdBuilderTest extends TestCase
         static::assertStringContainsString('TypeCode>' . ZugferdInvoiceType::INVOICE . '<', $invoiceXml);
         static::assertStringContainsString("Reason>$creditLabel<", $invoiceXml);
         static::assertStringNotContainsString("Name>$creditLabel<", $invoiceXml);
+    }
+
+    public function testAnIntraCommunityDeliveryIsStatedWithTheVatIdOfTheDocumentSettings(): void
+    {
+        $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getIntraCommunityDelivery')->willReturn(new IntraCommunityDelivery($this->getOrderAddress(), 'FR12345678901'));
+        $builder = $this->createZugferdBuilder($resolver);
+
+        $xml = $builder->buildDocument($this->buildTaxFreeOrder(), $this->buildDocumentConfig(), Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:CategoryCode>K</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('<ram:CategoryCode>Z</ram:CategoryCode>', $xml);
+        static::assertStringContainsString('<ram:ID schemeID="VA">FR12345678901</ram:ID>', $xml);
+
+        $xml = $builder->buildDocument($this->buildTaxFreeOrder(), $this->buildDocumentConfig(['vatId' => '']), Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:CategoryCode>Z</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('<ram:CategoryCode>K</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('FR12345678901', $xml);
+    }
+
+    public function testReverseChargeIsStatedWithTheVatIdOfTheDocumentSettings(): void
+    {
+        $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getReverseChargeVatId')->willReturn('NL123456789B01');
+        $builder = $this->createZugferdBuilder($resolver);
+
+        $xml = $builder->buildDocument($this->buildTaxFreeOrder(), $this->buildDocumentConfig(), Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:CategoryCode>AE</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('<ram:CategoryCode>Z</ram:CategoryCode>', $xml);
+        static::assertStringContainsString('<ram:ID schemeID="VA">NL123456789B01</ram:ID>', $xml);
+        static::assertStringNotContainsString('ShipToTradeParty', $xml);
+
+        $xml = $builder->buildDocument($this->buildTaxFreeOrder(), $this->buildDocumentConfig(['vatId' => '']), Context::createDefaultContext());
+
+        static::assertStringContainsString('<ram:CategoryCode>Z</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('<ram:CategoryCode>AE</ram:CategoryCode>', $xml);
+        static::assertStringNotContainsString('NL123456789B01', $xml);
     }
 
     #[DataProvider('discountLineItemProvider')]
@@ -314,18 +386,45 @@ class ZugferdBuilderTest extends TestCase
         return $order;
     }
 
-    private function createZugferdBuilder(): ZugferdBuilder
+    private function createZugferdBuilder(?IntraCommunityTaxResolver $intraCommunityTaxResolver = null): ZugferdBuilder
     {
         return new ZugferdBuilder(
             static::createStub(EventDispatcherInterface::class),
-            new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator())
+            new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator()),
+            $intraCommunityTaxResolver ?? static::createStub(IntraCommunityTaxResolver::class),
         );
     }
 
-    private function buildDocumentConfig(): DocumentConfiguration
+    private function buildTaxFreeOrder(): OrderEntity
     {
-        $overrides = [];
+        $product = $this->buildOrderLineItemEntity(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $product->setPrice(new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
 
+        $currency = new CurrencyEntity();
+        $currency->setIsoCode('EUR');
+
+        $address = $this->getOrderAddress();
+        $order = new OrderEntity();
+        $order->setTaxStatus(CartPrice::TAX_STATE_FREE);
+        $order->setLineItems(new OrderLineItemCollection([$product]));
+        $order->setOrderCustomer($this->getOrderCustomer());
+        $order->setBillingAddressId($address->getId());
+        $order->setAddresses(new OrderAddressCollection([$address]));
+        $order->setSalesChannelId(Uuid::randomHex());
+        $order->setAmountTotal(100.0);
+        $order->setAmountNet(100.0);
+        $order->setCurrency($currency);
+        $order->setPrice(new CartPrice(100.0, 100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_FREE));
+        $order->setDeliveries(new OrderDeliveryCollection());
+
+        return $order;
+    }
+
+    /**
+     * @param array<string, mixed> $overrides
+     */
+    private function buildDocumentConfig(array $overrides = []): DocumentConfiguration
+    {
         $country = new CountryEntity();
         $country->setId(Uuid::randomHex());
         $country->setIso('UK');
@@ -344,7 +443,7 @@ class ZugferdBuilderTest extends TestCase
             'taxNumber' => '0123456789',
             'vatId' => '012356789',
             'paymentDueDate' => '+30 day',
-        ], \array_filter($overrides, static fn ($key) => !str_starts_with($key, '_'), \ARRAY_FILTER_USE_KEY));
+        ], \array_filter($overrides, static fn ($key): bool => !str_starts_with($key, '_'), \ARRAY_FILTER_USE_KEY));
 
         $documentConfig = DocumentConfigurationFactory::createConfiguration($config);
         $documentConfig->setCompanyCountry($country);
@@ -400,10 +499,10 @@ class ZugferdBuilderTest extends TestCase
         $order->setAmountNet(1020);
         $order->setCurrency($currency);
         $order->setPrice(new CartPrice(
-            1000,
-            1190,
-            1190,
-            new CalculatedTaxCollection([new CalculatedTax(119, 19, 1190)]),
+            1020,
+            1213.8,
+            1213.8,
+            new CalculatedTaxCollection([new CalculatedTax(193.8, 19, 1213.8)]),
             new TaxRuleCollection(),
             'gross'
         ));

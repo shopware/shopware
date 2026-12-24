@@ -35,22 +35,25 @@ class Migration1728040169AddPrimaryOrderDelivery extends MigrationStep
         }
 
         $updateLimit = 1000;
+        $lastAutoIncrement = 0;
 
         do {
-            $ids = $connection->fetchFirstColumn(
-                'SELECT `id` FROM `order` WHERE `primary_order_delivery_id` IS NULL AND EXISTS (
+            $rows = $connection->fetchAllAssociative(
+                'SELECT `id`, `auto_increment` FROM `order` WHERE `auto_increment` > :lastAutoIncrement AND `primary_order_delivery_id` IS NULL AND EXISTS (
                  SELECT 1
                  FROM `order_delivery`
                  WHERE `order_delivery`.`order_id` = `order`.`id`
                    AND `order_delivery`.`order_version_id` = `order`.`version_id`
-             ) LIMIT :limit',
-                ['limit' => $updateLimit],
-                ['limit' => ParameterType::INTEGER]
+             ) ORDER BY `auto_increment` LIMIT :limit',
+                ['lastAutoIncrement' => $lastAutoIncrement, 'limit' => $updateLimit],
+                ['lastAutoIncrement' => ParameterType::INTEGER, 'limit' => ParameterType::INTEGER]
             );
 
-            if ($ids === []) {
+            if ($rows === []) {
                 break;
             }
+
+            $ids = array_column($rows, 'id');
 
             $connection->executeStatement(
                 'UPDATE `order`
@@ -71,6 +74,8 @@ class Migration1728040169AddPrimaryOrderDelivery extends MigrationStep
                 ['ids' => $ids],
                 ['ids' => ArrayParameterType::BINARY]
             );
-        } while (\count($ids) === $updateLimit);
+
+            $lastAutoIncrement = (int) $rows[array_key_last($rows)]['auto_increment'];
+        } while (\count($rows) === $updateLimit);
     }
 }

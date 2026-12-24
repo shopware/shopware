@@ -2,11 +2,15 @@
  * @sw-package framework
  * @private
  *
- * Keeps `src/core/deprecation-baseline.json` in step with the specs (see `deprecationBaseline.ts`). After a full,
+ * Keeps `src/core/deprecation-baseline.json`, or an extension's own baseline, in step with the specs (see
+ * `deprecationBaseline.ts`). After a full,
  * green run it fails on usages the baseline lists for this run that no spec needed, or with
- * `DEPRECATION_BASELINE=update` rewrites this run's markings from the usages the workers let pass.
+ * `DEPRECATION_BASELINE=update` rewrites this run's markings from the usages the workers let pass. A shard of a full
+ * run cannot check on its own: it writes its used entries for `checkDeprecationBaselineShards.js`.
  */
-const { readFileSync, writeFileSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } = require('node:fs');
+const { basename, dirname, join, relative, sep } = require('node:path');
 const { isBaselineUpdateRun } = require('./isBaselineUpdateRun');
 const {
     startCollectingUsedBaselineEntries,
@@ -17,12 +21,17 @@ const {
 class DeprecationBaselineReporter {
     /**
      * @param {object} globalConfig Jest's global config, to tell a full run from a filtered one.
-     * @param {{ baselinePath: string, run: 'default' | 'major' }} options `run`: whether the run activates a major.
+     * @param {{ baselinePath: string, run: 'default' | 'major', shardUsedEntriesDirectory?: string, updateCommand?: string }} options
+     *        `run`: whether the run activates a major. `shardUsedEntriesDirectory`: where a shard writes its used entries.
+     *        `updateCommand`: the command whose update run rewrites the markings of `run`, by default the composer
+     *        command of the platform's own run.
      */
-    constructor(globalConfig, { baselinePath, run }) {
+    constructor(globalConfig, { baselinePath, run, shardUsedEntriesDirectory, updateCommand }) {
         this.globalConfig = globalConfig;
         this.baselinePath = baselinePath;
         this.run = run;
+        this.shardUsedEntriesDirectory = shardUsedEntriesDirectory;
+        this.updateCommand = updateCommand ?? platformUpdateCommand(run);
     }
 
     onRunStart() {
@@ -39,8 +48,13 @@ class DeprecationBaselineReporter {
         if (!isFullRun(this.globalConfig)) {
             if (isUpdate) {
                 this.fail(
-                    `DEPRECATION_BASELINE=update needs a full run without filters: DEPRECATION_BASELINE=update ${updateCommand(this.run)}`,
+                    `DEPRECATION_BASELINE=update needs a full run without filters: DEPRECATION_BASELINE=update ${this.updateCommand}`,
                 );
+            } else if (this.shardUsedEntriesDirectory && isShardOfFullRun(this.globalConfig)) {
+                // A failed shard fails the run anyway, and its used entries are incomplete.
+                if (isGreen(results)) {
+                    this.writeShardUsedEntries(usedEntries);
+                }
             } else if (process.env.CI) {
                 // CI logs show the check did not run; locally, filtered runs are the norm.
                 this.log('Deprecation baseline: skipped the stale check, because the run is filtered.');
@@ -58,7 +72,8 @@ class DeprecationBaselineReporter {
             return;
         }
 
-        const baseline = JSON.parse(readFileSync(this.baselinePath, 'utf8'));
+        // An extension's first update run creates its baseline.
+        const baseline = existsSync(this.baselinePath) ? JSON.parse(readFileSync(this.baselinePath, 'utf8')) : {};
 
         if (isUpdate) {
             writeFileSync(this.baselinePath, `${JSON.stringify(markRun(baseline, usedEntries, this.run), null, 4)}\n`);
@@ -70,18 +85,36 @@ class DeprecationBaselineReporter {
         const stale = findStale(baseline, usedEntries, this.run);
 
         if (stale.length > 0) {
-            this.fail(
-                `The deprecation baseline lists usages no spec of the ${this.run} run needs anymore. ` +
-                    `Remove "${this.run}" from them in ${this.baselinePath}, or run:\n` +
-                    `    DEPRECATION_BASELINE=update ${updateCommand(this.run)}\n` +
-                    `Stale usages:\n${stale.join('\n')}`,
-            );
+            this.fail(staleMessage(this.run, this.baselinePath, this.updateCommand, stale));
 
             return;
         }
 
         this.log(
             `Deprecation baseline: checked the ${countListed(baseline, this.run)} usages listed for the ${this.run} run.`,
+        );
+    }
+
+    /**
+     * Writes the used entries of this shard, for the stale check across all shards, with the baseline they are for and
+     * the command that updates this run's markings.
+     */
+    writeShardUsedEntries(usedEntries) {
+        const { shardIndex, shardCount } = this.globalConfig.shard;
+
+        mkdirSync(this.shardUsedEntriesDirectory, { recursive: true });
+        const baseline = shardBaseline(this.shardUsedEntriesDirectory, this.baselinePath);
+        const file = join(
+            this.shardUsedEntriesDirectory,
+            shardUsedEntriesFileName(baseline, this.run, shardIndex, shardCount),
+        );
+
+        writeFileSync(
+            file,
+            `${JSON.stringify({ baseline, run: this.run, shardIndex, shardCount, updateCommand: this.updateCommand, usedEntries }, null, 4)}\n`,
+        );
+        this.log(
+            `Deprecation baseline: wrote the ${usedEntries.length} used entries of shard ${shardIndex}/${shardCount} to ${file}.`,
         );
     }
 
@@ -113,16 +146,63 @@ class DeprecationBaselineReporter {
  * isFullRun(globalConfig); // false for `jest src/app`
  */
 function isFullRun(globalConfig) {
-    return ![
+    return !globalConfig.shard && !isFilteredBesidesShard(globalConfig);
+}
+
+/**
+ * Whether the run is one shard of a full run: `--shard` is its only filter, so all shards together ran every spec.
+ *
+ * @example
+ * isShardOfFullRun(globalConfig); // true for `jest --shard=1/4`, false for `jest --shard=1/4 src/app`
+ */
+function isShardOfFullRun(globalConfig) {
+    return Boolean(globalConfig.shard) && !isFilteredBesidesShard(globalConfig);
+}
+
+/**
+ * Whether a filter other than `--shard` keeps specs out of the run.
+ *
+ * @example
+ * isFilteredBesidesShard(globalConfig); // true for `jest -t renders`
+ */
+function isFilteredBesidesShard(globalConfig) {
+    return [
         globalConfig.nonFlagArgs.length > 0,
         globalConfig.testPathPatterns.isSet(),
         globalConfig.testNamePattern,
         globalConfig.onlyChanged,
         globalConfig.onlyFailures,
-        globalConfig.shard,
         // Not in the global config: they filter the projects, or the spec files of a project.
         process.argv.some((arg) => /^--(test-?path-?ignore-?patterns|select-?projects)\b/i.test(arg)),
     ].some(Boolean);
+}
+
+/**
+ * The baseline at `baselinePath` as the shards in `directory` name it: its path relative to `directory`, which stays
+ * the same when CI checks the shards in another job, where the absolute paths differ. Both folders must exist.
+ *
+ * @example
+ * shardBaseline('/shop/build/artifacts/jest', '/shop/src/Administration/Resources/app/administration/src/core/deprecation-baseline.json');
+ * // '../../../src/Administration/Resources/app/administration/src/core/deprecation-baseline.json'
+ */
+function shardBaseline(directory, baselinePath) {
+    const realBaselinePath = join(realpathSync(dirname(baselinePath)), basename(baselinePath));
+
+    return relative(realpathSync(directory), realBaselinePath).split(sep).join('/');
+}
+
+/**
+ * The file a shard of `run` writes its used entries for `baseline` (see `shardBaseline`) to. The run and a hash of the
+ * baseline keep the shards of two runs or two baselines in one folder from overwriting each other.
+ *
+ * @example
+ * shardUsedEntriesFileName('baseline.json', 'major', 1, 4);
+ * // 'deprecation-baseline-used-entries-major-<8 hex digits>-1-of-4.json'
+ */
+function shardUsedEntriesFileName(baseline, run, shardIndex, shardCount) {
+    const baselineHash = createHash('sha256').update(baseline).digest('hex').slice(0, 8);
+
+    return `deprecation-baseline-used-entries-${run}-${baselineHash}-${shardIndex}-of-${shardCount}.json`;
 }
 
 /**
@@ -139,12 +219,12 @@ function isGreen(results) {
 }
 
 /**
- * The composer command whose update run rewrites the markings of `run`.
+ * The composer command whose update run rewrites the markings of `run` in the platform's own baseline.
  *
  * @example
- * updateCommand('major'); // 'composer admin:unit:major'
+ * platformUpdateCommand('major'); // 'composer admin:unit:major'
  */
-function updateCommand(run) {
+function platformUpdateCommand(run) {
     return run === 'major' ? 'composer admin:unit:major' : 'composer admin:unit';
 }
 
@@ -172,6 +252,22 @@ function findStale(baseline, usedEntries, run) {
  */
 function countListed(baseline, run) {
     return Object.values(baseline).flatMap((sites) => Object.values(sites).filter((runs) => runs.includes(run))).length;
+}
+
+/**
+ * The failure for the `stale` usages of `run`, which says where to remove them and which command does it.
+ *
+ * @example
+ * staleMessage('major', 'src/core/deprecation-baseline.json', 'composer admin:unit:major', ['sw-page: old() is deprecated.']);
+ * // 'The deprecation baseline lists usages no spec of the major run needs anymore. Remove "major" from them in ...'
+ */
+function staleMessage(run, baselinePath, updateCommand, stale) {
+    return (
+        `The deprecation baseline lists usages no spec of the ${run} run needs anymore. ` +
+        `Remove "${run}" from them in ${baselinePath}, or run:\n` +
+        `    DEPRECATION_BASELINE=update ${updateCommand}\n` +
+        `Stale usages:\n${stale.join('\n')}`
+    );
 }
 
 /**
@@ -222,3 +318,8 @@ function sorted(baseline) {
 }
 
 module.exports = DeprecationBaselineReporter;
+module.exports.findStale = findStale;
+module.exports.countListed = countListed;
+module.exports.staleMessage = staleMessage;
+module.exports.shardBaseline = shardBaseline;
+module.exports.shardUsedEntriesFileName = shardUsedEntriesFileName;

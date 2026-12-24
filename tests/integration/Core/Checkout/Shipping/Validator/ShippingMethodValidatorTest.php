@@ -15,16 +15,15 @@ use Shopware\Core\Framework\Api\Sync\SyncOperation;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\DeliveryTime\DeliveryTimeEntity;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
-use Symfony\Component\Validator\ConstraintViolationInterface;
 
 /**
  * @internal
@@ -60,13 +59,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        $exception = $this->deletePrices(['price']);
-
-        static::assertNotNull($exception);
-
-        $violation = $this->firstViolation($exception);
-        static::assertSame(ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE, $violation->getCode());
-        static::assertSame('/prices', $violation->getPropertyPath());
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn () => $this->deletePrices(['price']));
 
         static::assertSame([$this->ids->get('price')], $this->fetchPriceIds());
     }
@@ -75,7 +68,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price', 'price2']);
 
-        static::assertNull($this->deletePrices(['price']));
+        WriteViolations::assertAccepted(fn () => $this->deletePrices(['price']));
 
         static::assertSame([$this->ids->get('price2')], $this->fetchPriceIds());
     }
@@ -84,7 +77,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price', 'price2']);
 
-        static::assertNotNull($this->deletePrices(['price', 'price2']));
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn () => $this->deletePrices(['price', 'price2']));
 
         static::assertCount(2, $this->fetchPriceIds());
     }
@@ -93,7 +86,7 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: false, priceKeys: ['price']);
 
-        static::assertNull($this->deletePrices(['price']));
+        WriteViolations::assertAccepted(fn () => $this->deletePrices(['price']));
 
         static::assertSame([], $this->fetchPriceIds());
     }
@@ -102,12 +95,10 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        $exception = $this->write(fn () => $this->shippingMethodRepository->delete(
+        WriteViolations::assertAccepted(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->delete(
             [['id' => $this->ids->get('shipping')]],
             $this->context
         ));
-
-        static::assertNull($exception);
         static::assertSame([], $this->fetchPriceIds());
     }
 
@@ -131,10 +122,8 @@ class ShippingMethodValidatorTest extends TestCase
             ),
         ];
 
-        $exception = $this->write(fn () => static::getContainer()->get(SyncService::class)
+        WriteViolations::assertAccepted(fn () => static::getContainer()->get(SyncService::class)
             ->sync($operations, $this->context, new SyncBehavior()));
-
-        static::assertNull($exception);
         static::assertSame([$this->ids->get('replacement')], $this->fetchPriceIds());
     }
 
@@ -170,10 +159,8 @@ class ShippingMethodValidatorTest extends TestCase
             ),
         ];
 
-        $exception = $this->write(fn () => static::getContainer()->get(SyncService::class)
+        WriteViolations::assertAccepted(fn () => static::getContainer()->get(SyncService::class)
             ->sync($operations, $this->context, new SyncBehavior()));
-
-        static::assertNull($exception);
         static::assertSame([$this->ids->get('replacement')], $this->fetchPriceIds());
 
         $replacement = $this->shippingMethodPriceRepository
@@ -214,14 +201,8 @@ class ShippingMethodValidatorTest extends TestCase
             ),
         ];
 
-        $exception = $this->write(fn () => static::getContainer()->get(SyncService::class)
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn () => static::getContainer()->get(SyncService::class)
             ->sync($operations, $this->context, new SyncBehavior()));
-
-        static::assertNotNull($exception);
-        static::assertSame(
-            ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE,
-            $this->firstViolation($exception)->getCode()
-        );
         static::assertSame([$this->ids->get('price')], $this->fetchPriceIds());
     }
 
@@ -244,10 +225,8 @@ class ShippingMethodValidatorTest extends TestCase
             ),
         ];
 
-        $exception = $this->write(fn () => static::getContainer()->get(SyncService::class)
+        WriteViolations::assertAccepted(fn () => static::getContainer()->get(SyncService::class)
             ->sync($operations, $this->context, new SyncBehavior()));
-
-        static::assertNull($exception);
         static::assertSame([$this->ids->get('price')], $this->fetchPriceIds());
     }
 
@@ -255,13 +234,12 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        $exception = $this->write(fn () => $this->shippingMethodPriceRepository->upsert(
+        WriteViolations::assertAccepted(fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->upsert(
             [$this->pricePayload('replacement') + ['shippingMethodId' => $this->ids->get('shipping')]],
             $this->context
         ));
-        static::assertNull($exception);
 
-        static::assertNull($this->deletePrices(['price']));
+        WriteViolations::assertAccepted(fn () => $this->deletePrices(['price']));
         static::assertSame([$this->ids->get('replacement')], $this->fetchPriceIds());
     }
 
@@ -284,14 +262,8 @@ class ShippingMethodValidatorTest extends TestCase
             ),
         ];
 
-        $exception = $this->write(fn () => static::getContainer()->get(SyncService::class)
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn () => static::getContainer()->get(SyncService::class)
             ->sync($operations, $this->context, new SyncBehavior()));
-
-        static::assertNotNull($exception);
-        static::assertSame(
-            ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE,
-            $this->firstViolation($exception)->getCode()
-        );
         static::assertSame([$this->ids->get('price')], $this->fetchPriceIds());
     }
 
@@ -300,16 +272,10 @@ class ShippingMethodValidatorTest extends TestCase
         $this->createShippingMethod(active: true, priceKeys: ['price']);
         $this->createShippingMethod(active: true, priceKeys: [], key: 'target');
 
-        $exception = $this->write(fn () => $this->shippingMethodPriceRepository->update([[
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->update([[
             'id' => $this->ids->get('price'),
             'shippingMethodId' => $this->ids->get('target'),
         ]], $this->context));
-
-        static::assertNotNull($exception);
-        static::assertSame(
-            ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE,
-            $this->firstViolation($exception)->getCode()
-        );
         static::assertSame([$this->ids->get('price')], $this->fetchPriceIds());
         static::assertSame([], $this->fetchPriceIds('target'));
     }
@@ -318,43 +284,37 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: false, priceKeys: []);
 
-        $exception = $this->write(fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => true,
         ]], $this->context));
-
-        static::assertNotNull($exception);
-        static::assertSame(
-            ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE,
-            $this->firstViolation($exception)->getCode()
-        );
     }
 
     public function testActivatingAShippingMethodTogetherWithItsFirstPriceIsAllowed(): void
     {
         $this->createShippingMethod(active: false, priceKeys: []);
 
-        static::assertNull($this->write(fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertAccepted(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => true,
             'prices' => [$this->pricePayload('price')],
-        ]], $this->context)));
+        ]], $this->context));
     }
 
     public function testDeactivatingAShippingMethodWithoutPricesIsAllowed(): void
     {
         $this->createShippingMethod(active: false, priceKeys: []);
 
-        static::assertNull($this->write(fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertAccepted(fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => false,
-        ]], $this->context)));
+        ]], $this->context));
     }
 
     // Two-step creation is an established flow; the route keeps such a method out of the storefront
     public function testCreatingAnActiveShippingMethodWithoutPricesIsStillAllowed(): void
     {
-        static::assertNull($this->write(fn () => $this->createShippingMethod(active: true, priceKeys: [])));
+        WriteViolations::assertAccepted(fn () => $this->createShippingMethod(active: true, priceKeys: []));
     }
 
     public function testDeletingTheLastResolvingPriceIsRejectedWhileAPriceWithoutCurrencyValuesRemains(): void
@@ -362,13 +322,7 @@ class ShippingMethodValidatorTest extends TestCase
         $this->createShippingMethod(active: true, priceKeys: ['price']);
         $this->addPriceWithoutCurrencyValues('empty');
 
-        $exception = $this->deletePrices(['price']);
-
-        static::assertNotNull($exception);
-        static::assertSame(
-            ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE,
-            $this->firstViolation($exception)->getCode()
-        );
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn () => $this->deletePrices(['price']));
         static::assertCount(2, $this->fetchPriceIds());
     }
 
@@ -377,7 +331,7 @@ class ShippingMethodValidatorTest extends TestCase
         $this->createShippingMethod(active: true, priceKeys: ['price']);
         $this->addPriceWithoutCurrencyValues('empty');
 
-        static::assertNull($this->deletePrices(['empty']));
+        WriteViolations::assertAccepted(fn () => $this->deletePrices(['empty']));
 
         static::assertSame([$this->ids->get('price')], $this->fetchPriceIds());
     }
@@ -386,16 +340,10 @@ class ShippingMethodValidatorTest extends TestCase
     {
         $this->createShippingMethod(active: true, priceKeys: ['price']);
 
-        $exception = $this->write(fn () => $this->shippingMethodPriceRepository->update([[
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn (): EntityWrittenContainerEvent => $this->shippingMethodPriceRepository->update([[
             'id' => $this->ids->get('price'),
             'currencyPrice' => null,
         ]], $this->context));
-
-        static::assertNotNull($exception);
-        static::assertSame(
-            ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE,
-            $this->firstViolation($exception)->getCode()
-        );
     }
 
     public function testActivatingAShippingMethodWhoseOnlyPriceHasNoCurrencyValuesIsRejected(): void
@@ -403,16 +351,10 @@ class ShippingMethodValidatorTest extends TestCase
         $this->createShippingMethod(active: false, priceKeys: []);
         $this->addPriceWithoutCurrencyValues('empty');
 
-        $exception = $this->write(fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertRejectedAt(['/prices' => ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE], fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'active' => true,
         ]], $this->context));
-
-        static::assertNotNull($exception);
-        static::assertSame(
-            ShippingMethodValidator::VIOLATION_ACTIVE_WITHOUT_PRICE,
-            $this->firstViolation($exception)->getCode()
-        );
     }
 
     public function testRemovingTheTaxIdOfAShippingMethodWithFixedTaxIsRejected(): void
@@ -424,13 +366,10 @@ class ShippingMethodValidatorTest extends TestCase
             'taxId' => $this->getValidTaxId(),
         ]], $this->context);
 
-        $exception = $this->write(fn () => $this->shippingMethodRepository->update([[
+        WriteViolations::assertRejectedAt(['/0/taxId' => ShippingMethodValidator::VIOLATION_TAX_ID_REQUIRED], fn (): EntityWrittenContainerEvent => $this->shippingMethodRepository->update([[
             'id' => $this->ids->get('shipping'),
             'taxId' => null,
         ]], $this->context));
-
-        static::assertNotNull($exception);
-        static::assertSame(ShippingMethodValidator::VIOLATION_TAX_ID_REQUIRED, $this->firstViolation($exception)->getCode());
     }
 
     private function addPriceWithoutCurrencyValues(string $key, string $shippingMethodKey = 'shipping'): void
@@ -487,31 +426,12 @@ class ShippingMethodValidatorTest extends TestCase
     /**
      * @param list<string> $priceKeys
      */
-    private function deletePrices(array $priceKeys): ?WriteException
+    private function deletePrices(array $priceKeys): void
     {
-        return $this->write(fn () => $this->shippingMethodPriceRepository->delete(
-            array_map(fn (string $key) => ['id' => $this->ids->get($key)], $priceKeys),
+        $this->shippingMethodPriceRepository->delete(
+            array_map(fn (string $key): array => ['id' => $this->ids->get($key)], $priceKeys),
             $this->context
-        ));
-    }
-
-    private function write(callable $write): ?WriteException
-    {
-        try {
-            $write();
-        } catch (WriteException $exception) {
-            return $exception;
-        }
-
-        return null;
-    }
-
-    private function firstViolation(WriteException $exception): ConstraintViolationInterface
-    {
-        $inner = $exception->getExceptions()[0];
-        static::assertInstanceOf(WriteConstraintViolationException::class, $inner);
-
-        return $inner->getViolations()->get(0);
+        );
     }
 
     /**

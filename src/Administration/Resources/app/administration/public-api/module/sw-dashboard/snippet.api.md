@@ -9,6 +9,12 @@ snippets sw-dashboard
   source src/module/sw-dashboard/snippet/en.json
 
 keys
+  sw-dashboard.agenticCommerceCard.dismiss
+  sw-dashboard.agenticCommerceCard.headline
+  sw-dashboard.agenticCommerceCard.install
+  sw-dashboard.agenticCommerceCard.storeLoginRequired.login
+  sw-dashboard.agenticCommerceCard.storeLoginRequired.message
+  sw-dashboard.agenticCommerceCard.text
   sw-dashboard.feedbackCard.feedback
   sw-dashboard.feedbackCard.feedbackLink
   sw-dashboard.feedbackCard.headline

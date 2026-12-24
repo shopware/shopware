@@ -177,28 +177,22 @@ class CacheResponseSubscriber implements EventSubscriberInterface
             return;
         }
 
-        // No cache when dynamic calculation says so
-        if ($cacheHashEvent && !$cacheHashEvent->shouldResponseBeCached()) {
-            // Response is not cacheable because of dynamic calculation, giving a hint to the reverse proxy
+        $cacheHash = $cacheHashEvent?->getHash();
+        // No cache when client cache hash does not match the expected one. This protects from cache poisoning,
+        // e.g. a client with an expired session still sending the hash of a logged-in context
+        $clientHash = $request->headers->get(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE) ??
+            $request->cookies->get(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, '');
+        $expectedHash = $cacheHash ?? '';
+
+        if (($cacheHashEvent && !$cacheHashEvent->shouldResponseBeCached()) || $clientHash !== $expectedHash) {
             $response->headers->set(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS, '1');
+            if (!Feature::isActive('CACHE_REWORK')) {
+                // Replaces all directives an extension may have set before, e.g. max-age or stale-*
+                $response->headers->set('cache-control', 'no-store, private');
+            }
             $this->noCache($request, $response, $area);
 
             return;
-        }
-
-        $cacheHash = $cacheHashEvent?->getHash();
-        // No cache when client cache hash does not match the expected one. This protects from cache poisoning
-        if (Feature::isActive('CACHE_REWORK')) {
-            $clientHash = $request->headers->get(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE) ??
-                $request->cookies->get(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, '');
-            $expectedHash = $cacheHash ?? '';
-
-            if ($clientHash !== $expectedHash) {
-                $response->headers->set(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS, '1');
-                $this->noCache($request, $response, $area);
-
-                return;
-            }
         }
 
         /** @deprecated tag:v6.8.0 - can be removed when cache states are always empty */
@@ -323,7 +317,10 @@ class CacheResponseSubscriber implements EventSubscriberInterface
         if ($states === []) {
             if ($request->cookies->has(HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE)) {
                 $response->headers->removeCookie(HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE);
-                $response->headers->clearCookie(HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE);
+                $response->headers->clearCookie(
+                    name: HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE,
+                    secure: $request->isSecure(),
+                );
             }
 
             return [];

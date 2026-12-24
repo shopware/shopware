@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Migration\IndexerQueuer;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Util\Database\TableHelper;
 use Shopware\Core\Migration\V6_7\Migration1794315371AddSlotConfigMediaUsageTables;
+use Shopware\Core\Migration\V6_7\Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates;
 
 /**
  * @internal
@@ -39,7 +40,8 @@ class Migration1794315371AddSlotConfigMediaUsageTablesTest extends TestCase
     protected function tearDown(): void
     {
         (new Migration1794315371AddSlotConfigMediaUsageTables())->update($this->connection);
-        (new IndexerQueuer($this->connection))->finishIndexer(array_map(static fn (string $table) => $table . '.indexer', self::TABLES));
+        (new Migration1796032509RestrictTranslationMediaUsageForeignKeyUpdates())->update($this->connection);
+        (new IndexerQueuer($this->connection))->finishIndexer(array_map(static fn (string $table): string => $table . '.indexer', self::TABLES));
     }
 
     public function testGetCreationTimestamp(): void

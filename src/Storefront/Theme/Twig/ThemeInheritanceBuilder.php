@@ -20,7 +20,7 @@ class ThemeInheritanceBuilder implements ThemeInheritanceBuilderInterface
     /**
      * {@inheritdoc}
      *
-     * @param array<string, int> $bundles Bundle names mapped to their priority values (lower = higher priority)
+     * @param array<string, int> $bundles Bundle names mapped to their priority values (higher = higher precedence)
      * @param array<string, bool> $themes Active theme names mapped to their activation status
      *
      * @return array<string, int> Reordered bundles maintaining original priority values
@@ -55,10 +55,8 @@ class ThemeInheritanceBuilder implements ThemeInheritanceBuilderInterface
         }
 
         /*
-         * Double-reversal preserves plugin priority order:
-         * Input: ['Plugin1' => 0, 'Plugin2' => 1] (sorted by priority)
-         * After this reversal: ['Plugin2', 'Plugin1']
-         * After final reversal: ['Plugin1', 'Plugin2'] (original order restored)
+         * Reverse the wildcard group before reversing the flattened theme inheritance,
+         * so extensions retain their descending priority order.
          */
         $inheritance['@Plugins'] = array_reverse($inheritance['@Plugins']);
 
@@ -70,7 +68,7 @@ class ThemeInheritanceBuilder implements ThemeInheritanceBuilderInterface
             }
         }
 
-        // Reverse: last element = highest priority
+        // Theme views declare the highest-precedence slot last; template lookup checks the first entry first.
         $flat = array_reverse($flat);
 
         // Rebuild with original priority values

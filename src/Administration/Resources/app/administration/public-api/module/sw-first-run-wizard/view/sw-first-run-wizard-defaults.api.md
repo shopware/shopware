@@ -20,6 +20,7 @@ emits
   frw-set-title(...args: any[])  [private]
 
 data
+  aiDiscoverabilityLoading: any  [private]
   configData: object  [private]
     null: object  [private]
           active: any  [private]
@@ -42,8 +43,11 @@ methods
 
 blocks
   sw_first_run_wizard_defaults  [private]
+    sw_first_run_wizard_defaults_ai_discoverability  [private]
     sw_first_run_wizard_defaults_sales_channel_card  [private]
+    sw_first_run_wizard_defaults_sales_channel_title  [private]
 
 refs
+  aiDiscoverability  -> sw-first-run-wizard-ai-discoverability  block=sw_first_run_wizard_defaults_ai_discoverability  [private]
   defaultSalesChannelCard  -> sw-settings-listing-default-sales-channel  block=sw_first_run_wizard_defaults_sales_channel_card  [private]
 ```

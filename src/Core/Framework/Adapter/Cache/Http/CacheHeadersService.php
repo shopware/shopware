@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\SalesChannelRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
@@ -61,7 +62,10 @@ class CacheHeadersService
         if (!$isCacheHashRequired) {
             if ($request->cookies->has(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE)) {
                 $response->headers->removeCookie(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
-                $response->headers->clearCookie(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
+                $response->headers->clearCookie(
+                    name: HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE,
+                    secure: $request->isSecure(),
+                );
             }
 
             return null;
@@ -146,8 +150,13 @@ class CacheHeadersService
             return true;
         }
 
-        if ($salesChannelContext->getCurrencyId() !== $salesChannelContext->getSalesChannel()->getCurrencyId()) {
-            // cache hash is required for non-default currency
+        $defaultCurrencyId = $salesChannelContext->getSalesChannel()->getCurrencyId();
+        if (!Feature::isActive('CACHE_REWORK')) {
+            // The storefront domain already varies the cache by its configured currency.
+            $defaultCurrencyId = $request->attributes->getString(SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID) ?: $defaultCurrencyId;
+        }
+
+        if ($salesChannelContext->getCurrencyId() !== $defaultCurrencyId) {
             return true;
         }
 

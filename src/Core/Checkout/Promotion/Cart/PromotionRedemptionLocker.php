@@ -5,6 +5,8 @@ namespace Shopware\Core\Checkout\Promotion\Cart;
 use Shopware\Core\Checkout\Cart\Extension\CheckoutPlaceOrderExtension;
 use Shopware\Core\Checkout\Promotion\Cart\Extension\LockExtension;
 use Shopware\Core\Framework\Adapter\Lock\LockManager;
+use Shopware\Core\Checkout\Promotion\PromotionException;
+use Shopware\Core\Framework\Adapter\Database\ReplicaConnection;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -63,6 +65,12 @@ class PromotionRedemptionLocker implements EventSubscriberInterface
         if ($locks === []) {
             return;
         }
+
+        ReplicaConnection::ensurePrimary();
+
+        // Promotions cached before the lock can carry outdated redemption counts
+        $extension->getCart()->getData()->remove(PromotionCollector::CACHE_KEY_CODE);
+        $extension->getCart()->getData()->remove(PromotionCollector::CACHE_KEY_AUTO);
 
         $extension->addExtension(LockExtension::KEY, new LockExtension($locks));
     }

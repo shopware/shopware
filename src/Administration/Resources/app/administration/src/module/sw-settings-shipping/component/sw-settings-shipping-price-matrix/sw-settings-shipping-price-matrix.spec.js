@@ -179,6 +179,9 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
                     .findComponent('.sw-settings-shipping-price-matrix__column-calculation-rule-select')
                     .props('ruleFilter'),
             ).toBe(overriddenCriteria);
+            expect(deprecations).toHaveTriggered(
+                'Component.override(\'sw-settings-shipping-price-matrix\') overrides the deprecated computed "shippingRuleFilterCriteria", so the override stops working once "shippingRuleFilterCriteria" is removed with V6_8_0_0.',
+            );
         },
     );
 
@@ -287,6 +290,59 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
             await wrapper.find('tbody .sw-data-grid__row button').trigger('click');
 
             expect(remove).not.toHaveBeenCalled();
+        });
+    });
+
+    /**
+     * Clearing a rule select in a price matrix fetched the rule with an empty id, which the API rejects with a 400.
+     * A cleared custom rule left the matrix loading forever.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23684
+     */
+    describe('clearing a rule', () => {
+        /** @regression */
+        it('should remove the custom rule from the price without loading', async () => {
+            const wrapper = await createWrapper(
+                {},
+                {
+                    calculation: null,
+                    prices: [
+                        {
+                            id: 'rule-price',
+                            ruleId: 'ruleId',
+                            calculationRuleId: 'calculationRuleId',
+                            calculationRule: { id: 'calculationRuleId' },
+                            currencyPrice: null,
+                        },
+                    ],
+                },
+            );
+
+            await wrapper
+                .findComponent('.sw-settings-shipping-price-matrix__column-calculation-rule-select')
+                .vm.$emit('save-rule', null);
+            await flushPromises();
+
+            expect(wrapper.props('priceGroup').prices[0]).toMatchObject({
+                calculationRuleId: null,
+                calculationRule: null,
+            });
+            expect(wrapper.find('.mt-loader').exists()).toBe(false);
+        });
+
+        /** @regression */
+        it('should make the matrix unrestricted when no other matrix is', async () => {
+            const wrapper = await createWrapper();
+
+            await wrapper
+                .findComponent('.sw-settings-shipping-price-matrix__top-container-rule-select')
+                .vm.$emit('save-rule', null);
+            await flushPromises();
+
+            expect(wrapper.props('priceGroup').prices.map(({ ruleId, rule }) => [ruleId, rule])).toEqual([
+                [null, null],
+                [null, null],
+            ]);
         });
     });
 

@@ -25,6 +25,7 @@ data
   isSaveSuccessful: any
   mediaItem: any
   paymentMethod: any
+  paymentMethodId: any
   showDeleteModal: any
   uploadTag: any
 

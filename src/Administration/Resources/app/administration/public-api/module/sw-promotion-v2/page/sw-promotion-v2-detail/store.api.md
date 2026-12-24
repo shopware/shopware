@@ -16,4 +16,7 @@ state
   personaCustomerIdsDelete: any  [private]
   promotion: any  [private]
   setGroupIdsDelete: any  [private]
+
+getters
+  hasPendingSetGroupDeletions: any  [private]
 ```

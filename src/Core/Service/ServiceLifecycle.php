@@ -121,7 +121,7 @@ class ServiceLifecycle
             throw ServiceException::notFound('name', $entry->name);
         }
 
-        if ($service->version === $appInfo->revision) {
+        if ($this->isUpToDate($service, $appInfo)) {
             return;
         }
 
@@ -312,7 +312,7 @@ class ServiceLifecycle
 
     private function performUpdate(ServiceEntry $entry, AppInfo $appInfo, ServiceDto $service, Context $context): bool
     {
-        if ($service->version === $appInfo->revision) {
+        if ($this->isUpToDate($service, $appInfo)) {
             return true;
         }
 
@@ -335,7 +335,7 @@ class ServiceLifecycle
         try {
             $this->appManager->update(
                 $manifest,
-                new AppUpdateParameters(),
+                new AppUpdateParameters(activateOnInstall: $entry->activateOnInstall),
                 $service->app,
                 $context
             );
@@ -349,6 +349,15 @@ class ServiceLifecycle
 
             return false;
         }
+    }
+
+    /**
+     * The version is saved before the app registers, so it also matches after a registration that failed.
+     */
+    private function isUpToDate(ServiceDto $service, AppInfo $appInfo): bool
+    {
+        return $service->version === $appInfo->revision
+            && !$this->appManager->hasUnfinishedInstallation($service->app);
     }
 
     private function createManifest(string $manifestPath, string $host, AppInfo $appInfo): Manifest

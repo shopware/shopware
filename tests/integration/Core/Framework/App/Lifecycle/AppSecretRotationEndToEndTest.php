@@ -22,7 +22,9 @@ use Shopware\Core\Framework\App\Lifecycle\AppLifecycle;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
 use Shopware\Core\Framework\App\Lifecycle\AppManager;
 use Shopware\Core\Framework\App\Lifecycle\AppSecretRotationService;
+use Shopware\Core\Framework\App\Lifecycle\Parameters\AppUpdateParameters;
 use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
+use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Recovery\AppSecret;
 use Shopware\Core\Framework\App\Recovery\AppSecretStore;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
@@ -575,6 +577,124 @@ class AppSecretRotationEndToEndTest extends TestCase
             $connection->executeStatement('DELETE FROM app WHERE name = :name', ['name' => self::FIXTURE_APP_NAME]);
             $connection->executeStatement('DELETE FROM app_recovery WHERE app_name = :name', ['name' => self::FIXTURE_APP_NAME]);
         }
+    }
+
+    // §5 — Update of an app that never committed a secret: the update has to register it.
+
+    public function testUpdateThatRegistersTheAppHandsItWorkingIntegrationCredentials(): void
+    {
+        $app = $this->installApp();
+        $this->context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($app): void {
+            $this->appRepository->update([['id' => $app->getId(), 'appSecret' => null]], $context);
+        });
+
+        $this->enqueueReRegistrationAttempt(minting: 'first-secret', confirmResponse: new Response(200));
+
+        $installedEvents = $this->countInstalledEvents();
+        $this->updateApp($app->getId());
+
+        $updated = $this->getInstalledApp();
+        static::assertSame('first-secret', $updated->getAppSecret());
+        static::assertCount(0, $installedEvents, 'an app without a pending secret finished its installation long ago');
+        $this->assertLastConfirmCarriesWorkingCredentials($updated);
+    }
+
+    public function testUpdateCompletesAnInterruptedInstallation(): void
+    {
+        $app = $this->installApp();
+        $this->seedCrashedFirstRegistration($app->getId(), 'first-install-secret');
+        $this->appRepository->update([['id' => $app->getId(), 'active' => false]], $this->context);
+        $installedEvents = $this->countInstalledEvents();
+
+        // The app server is still failing: the first update must stay repeatable.
+        $this->enqueueReRegistrationAttempt(minting: 'second-secret', confirmResponse: new Response(500));
+
+        try {
+            $this->updateApp($app->getId(), activateOnInstall: true);
+            static::fail('An update whose registration fails must surface the failure.');
+        } catch (AppException $e) {
+            static::assertSame(AppException::APP_SECRET_RECOVERY_FAILED, $e->getErrorCode());
+        }
+
+        static::assertNull($this->getInstalledApp()->getAppSecret());
+        static::assertSame(['second-secret', 'first-install-secret'], $this->findUnconfirmedSecrets());
+        static::assertCount(0, $installedEvents);
+
+        // The app only trusts the secret of the first attempt, so the walk has to reach it.
+        $this->enqueueFailedHandshake(new Response(401));
+        $this->enqueueReRegistrationAttempt(minting: 'recovered-secret', confirmResponse: new Response(200));
+        $this->updateApp($app->getId(), activateOnInstall: true);
+
+        $recovered = $this->getInstalledApp();
+        static::assertSame('recovered-secret', $recovered->getAppSecret());
+        static::assertSame([], $this->findUnconfirmedSecrets());
+        static::assertTrue($recovered->isActive());
+        static::assertCount(1, $installedEvents);
+        $this->assertConfirmCarriesDualSignature(
+            $this->lastConfirm(),
+            newSecret: 'recovered-secret',
+            previousSecret: 'first-install-secret',
+        );
+        $this->assertLastConfirmCarriesWorkingCredentials($recovered);
+
+        // Nothing is left to complete, so another update neither registers nor announces the installation again.
+        $confirms = $this->confirmCount();
+        $this->updateApp($app->getId());
+        static::assertSame($confirms, $this->confirmCount());
+        static::assertCount(1, $installedEvents);
+    }
+
+    public function testUpdateRemovesAnAppWhoseServerRejectsItsFirstRegistration(): void
+    {
+        $app = $this->installApp();
+        $this->context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($app): void {
+            $this->appRepository->update([['id' => $app->getId(), 'appSecret' => null]], $context);
+        });
+        $this->enqueueReRegistrationAttempt(minting: 'rejected', confirmResponse: new Response(401));
+
+        try {
+            $this->updateApp($app->getId());
+            static::fail('A rejected registration must surface as a failure.');
+        } catch (AppException $e) {
+            static::assertSame(AppException::APP_SECRET_RECOVERY_FAILED, $e->getErrorCode());
+        }
+
+        static::assertCount(0, $this->appRepository->search(new Criteria([$app->getId()]), $this->context));
+    }
+
+    private function updateApp(string $appId, bool $activateOnInstall = false): void
+    {
+        static::getContainer()->get(AppLifecycle::class)->update(
+            Manifest::createFromXmlFile(self::FIXTURE_APP_DIR . '/manifest.xml'),
+            new AppUpdateParameters(activateOnInstall: $activateOnInstall),
+            ['id' => $appId],
+            $this->context
+        );
+    }
+
+    /**
+     * @return \ArrayObject<int, AppInstalledEvent>
+     */
+    private function countInstalledEvents(): \ArrayObject
+    {
+        $events = new \ArrayObject();
+        EventHookDispatcher::fromContainer(static::getContainer())->on(AppInstalledEvent::class, static function (AppInstalledEvent $event) use ($events): void {
+            $events->append($event);
+        });
+
+        return $events;
+    }
+
+    private function assertLastConfirmCarriesWorkingCredentials(AppEntity $app): void
+    {
+        $credentials = json_decode((string) $this->lastConfirm()->getBody(), true, 512, \JSON_THROW_ON_ERROR);
+        $integration = $app->getIntegration();
+        static::assertNotNull($integration);
+        static::assertSame($integration->getAccessKey(), $credentials['apiKey']);
+        static::assertTrue(
+            password_verify($credentials['secretKey'], $integration->getSecretAccessKey()),
+            'the confirm must carry the plaintext secret of the app\'s current integration'
+        );
     }
 
     private function installApp(): AppEntity

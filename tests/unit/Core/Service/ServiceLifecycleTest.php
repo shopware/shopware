@@ -633,6 +633,30 @@ class ServiceLifecycleTest extends TestCase
         $this->createLifecycle($this->buildAppRepository([$app]))->update('MyCoolService', Context::createDefaultContext());
     }
 
+    public function testUpdateRetriesTheSameVersionWhileTheInstallationIsUnfinished(): void
+    {
+        $app = AppFixture::createAppEntity(name: 'MyCoolService')->assign(['version' => '6.6.0.0-a1bcd']);
+        $this->registryReturnsEntry();
+        $this->fetchReturnsAppInfo();
+        $this->requirementsMet(true);
+
+        $this->sourceResolver->expects($this->once())->method('filesystemForVersion')->willReturn(new StaticFilesystem());
+        $this->manifestFactory->expects($this->once())->method('createFromXmlFile')->willReturn($this->createManifest());
+
+        $this->appManager->expects($this->atLeastOnce())->method('hasUnfinishedInstallation')->with($app)->willReturn(true);
+        $this->appManager->expects($this->once())
+            ->method('update')
+            ->with(
+                static::isInstanceOf(Manifest::class),
+                static::callback(fn (AppUpdateParameters $parameters): bool => $parameters->activateOnInstall === $this->entry->activateOnInstall),
+                $app
+            );
+        $this->eventDispatcher->expects($this->once())->method('dispatch');
+        $this->logger->expects($this->never())->method('warning');
+
+        $this->createLifecycle($this->buildAppRepository([$app]))->update('MyCoolService', Context::createDefaultContext());
+    }
+
     public function testUpdateLogsErrorIfAppCannotBeDownloaded(): void
     {
         $app = AppFixture::createAppEntity(name: 'MyCoolService')->assign(['version' => '6.0.0']);

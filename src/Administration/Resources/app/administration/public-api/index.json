@@ -45257,9 +45257,6 @@
         "sw-settings-system-check.app-system.reason.inactive": [
             "sw-settings-system-check"
         ],
-        "sw-settings-system-check.app-system.reason.no_app_activity": [
-            "sw-settings-system-check"
-        ],
         "sw-settings-system-check.app-system.reason.no_signal": [
             "sw-settings-system-check"
         ],

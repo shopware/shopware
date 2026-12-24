@@ -20,7 +20,6 @@ keys
   sw-settings-system-check.app-system.reason.credentials_rejected
   sw-settings-system-check.app-system.reason.delivery_failing
   sw-settings-system-check.app-system.reason.inactive
-  sw-settings-system-check.app-system.reason.no_app_activity
   sw-settings-system-check.app-system.reason.no_signal
   sw-settings-system-check.app-system.reason.registration_incomplete
   sw-settings-system-check.app-system.reason.webhooks_suspended

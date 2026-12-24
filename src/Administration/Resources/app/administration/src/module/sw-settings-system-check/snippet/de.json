@@ -176,7 +176,6 @@
                 "credentials_rejected": "App-Server lehnt den Shop ab",
                 "delivery_failing": "Webhook-Zustellungen schlagen fehl",
                 "webhooks_suspended": "Webhooks nach Fehlern ausgesetzt",
-                "no_app_activity": "Seit 7 Tagen keine API-Aktivität",
                 "no_signal": "Noch kein Signal"
             }
         }

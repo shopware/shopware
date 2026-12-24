@@ -174,7 +174,7 @@ final readonly class ProductExportPartialGenerationHandler
                 return null;
             }
 
-            fwrite($buffer, $exportResult->getContent());
+            $this->partialStorage->append($productExport, $buffer, $exportResult->getContent());
             $offset = $exportResult->getOffset();
 
             if (!$exportResult->hasNextBatch()) {

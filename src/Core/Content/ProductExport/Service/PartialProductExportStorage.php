@@ -2,11 +2,12 @@
 
 namespace Shopware\Core\Content\ProductExport\Service;
 
+use League\Flysystem\FileAttributes;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
-use League\Flysystem\StorageAttributes;
 use League\Flysystem\UnableToDeleteFile;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
+use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -52,6 +53,16 @@ final readonly class PartialProductExportStorage
     }
 
     /**
+     * @param resource $buffer
+     */
+    public function append(ProductExportEntity $productExport, $buffer, string $content): void
+    {
+        if (fwrite($buffer, $content) !== \strlen($content)) {
+            throw ProductExportException::incompleteFeed($productExport->getFileName());
+        }
+    }
+
+    /**
      * Removes all state of a previous, possibly aborted, run of the export.
      */
     public function reset(ProductExportEntity $productExport): void
@@ -90,29 +101,29 @@ final readonly class PartialProductExportStorage
     public function finalize(ProductExportEntity $productExport, string $headerContent, $lastContent, string $footerContent): void
     {
         $finalFilePath = $this->productExportFileHandler->getFilePath($productExport);
-        $chunkPaths = $this->getChunkPaths($productExport);
+        $chunks = $this->getChunks($productExport);
 
         // @deprecated tag:v6.8.0 - A run started before the update may still have written its first batches into a cumulative `.partial` file.
         $legacyPartialFilePath = $this->productExportFileHandler->getFilePath($productExport, true);
         if ($this->fileSystem->fileExists($legacyPartialFilePath)) {
-            array_unshift($chunkPaths, $legacyPartialFilePath);
+            array_unshift($chunks, new FileAttributes($legacyPartialFilePath, $this->fileSystem->fileSize($legacyPartialFilePath)));
         }
 
         $feed = $this->createBuffer();
 
         try {
-            fwrite($feed, $headerContent);
+            $this->append($productExport, $feed, $headerContent);
 
-            foreach ($chunkPaths as $chunkPath) {
-                $chunk = $this->fileSystem->readStream($chunkPath);
-                stream_copy_to_stream($chunk, $feed);
-                fclose($chunk);
+            foreach ($chunks as $chunk) {
+                $chunkContent = $this->fileSystem->readStream($chunk->path());
+                $this->copy($productExport, $chunkContent, $feed, $chunk->fileSize());
+                fclose($chunkContent);
             }
 
             rewind($lastContent);
-            stream_copy_to_stream($lastContent, $feed);
+            $this->copy($productExport, $lastContent, $feed);
 
-            fwrite($feed, $footerContent);
+            $this->append($productExport, $feed, $footerContent);
             rewind($feed);
 
             $this->replaceFile($finalFilePath, $feed);
@@ -135,19 +146,33 @@ final readonly class PartialProductExportStorage
     }
 
     /**
-     * @return list<string>
+     * @return list<FileAttributes>
      */
-    private function getChunkPaths(ProductExportEntity $productExport): array
+    private function getChunks(ProductExportEntity $productExport): array
     {
-        $chunkPaths = $this->fileSystem
-            ->listContents($this->getChunkDirectory($productExport), false)
-            ->filter(static fn (StorageAttributes $attributes): bool => $attributes->isFile())
-            ->map(static fn (StorageAttributes $attributes): string => $attributes->path())
-            ->toArray();
+        $chunks = [];
+        foreach ($this->fileSystem->listContents($this->getChunkDirectory($productExport), false) as $attributes) {
+            if ($attributes instanceof FileAttributes) {
+                $chunks[] = $attributes;
+            }
+        }
 
-        sort($chunkPaths, \SORT_STRING);
+        usort($chunks, static fn (FileAttributes $a, FileAttributes $b): int => strcmp($a->path(), $b->path()));
 
-        return $chunkPaths;
+        return $chunks;
+    }
+
+    /**
+     * @param resource $source
+     * @param resource $target
+     */
+    private function copy(ProductExportEntity $productExport, $source, $target, ?int $expectedSize = null): void
+    {
+        $copied = stream_copy_to_stream($source, $target);
+
+        if ($copied === false || ($expectedSize !== null && $copied !== $expectedSize)) {
+            throw ProductExportException::incompleteFeed($productExport->getFileName());
+        }
     }
 
     /**

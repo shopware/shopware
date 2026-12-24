@@ -10,6 +10,7 @@ use League\Flysystem\StorageAttributes;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
+use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
 use Shopware\Core\Framework\Log\Package;
@@ -85,6 +86,43 @@ class PartialProductExportStorageTest extends TestCase
 
         static::assertSame('<feed><a/><b/></feed>', $this->fileSystem->read('export/feed.xml'));
         static::assertSame(['export/feed.xml'], $this->listFiles());
+    }
+
+    public function testFinalizeKeepsThePublishedFeedWhenAChunkIsReadIncompletely(): void
+    {
+        $this->createStorage(new class extends InMemoryFilesystemAdapter {
+            public function readStream(string $path)
+            {
+                $stream = fopen('php://memory', 'w+b');
+                TestCase::assertIsResource($stream);
+                fwrite($stream, substr($this->read($path), 0, -1));
+                rewind($stream);
+
+                return $stream;
+            }
+        });
+        $this->fileSystem->write('export/feed.xml', '<feed><old/></feed>');
+        $this->storage->writeChunk($this->productExport, 0, $this->createBuffer('<a/>'));
+
+        try {
+            $this->storage->finalize($this->productExport, '<feed>', $this->createBuffer('<b/>'), '</feed>');
+            static::fail('An incomplete feed was published');
+        } catch (ProductExportException $exception) {
+            static::assertSame(ProductExportException::INCOMPLETE_FEED_EXCEPTION, $exception->getErrorCode());
+        }
+
+        static::assertSame('<feed><old/></feed>', $this->fileSystem->read('export/feed.xml'));
+        static::assertSame('<a/>', $this->fileSystem->read('export/feed.xml.chunks/00000000000000000000'));
+    }
+
+    public function testAppendFailsWhenTheContentIsNotWritten(): void
+    {
+        $readOnlyBuffer = fopen('php://temp', 'r');
+        static::assertIsResource($readOnlyBuffer);
+
+        $this->expectExceptionObject(ProductExportException::incompleteFeed('feed.xml'));
+
+        $this->storage->append($this->productExport, $readOnlyBuffer, '<a/>');
     }
 
     public function testResetRemovesChunksAndLegacyPartialFile(): void

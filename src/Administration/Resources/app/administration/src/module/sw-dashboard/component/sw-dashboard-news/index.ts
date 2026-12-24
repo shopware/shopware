@@ -1,4 +1,6 @@
+import type { AppModuleDefinition } from 'src/core/service/api/app-modules.service';
 import type { DashboardNewsItem } from 'src/core/service/api/dashboard-news.api.service';
+import { opensAppPage, resolveNewsLink, type DashboardNewsLink } from '../../helper/news-route.helper';
 import template from './sw-dashboard-news.html.twig';
 import './sw-dashboard-news.scss';
 
@@ -16,17 +18,24 @@ const MAX_DISMISSED = 200;
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: ['dashboardNewsService', 'userConfigService'],
+    inject: [
+        'dashboardNewsService',
+        'userConfigService',
+        'acl',
+        'appModulesService',
+    ],
 
     data(): {
         isLoading: boolean;
         items: DashboardNewsItem[];
         dismissedIds: string[];
+        apps: AppModuleDefinition[];
     } {
         return {
             isLoading: false,
             items: [],
             dismissedIds: [],
+            apps: [],
         };
     },
 
@@ -35,8 +44,24 @@ export default Shopware.Component.wrapComponentConfig({
             return Shopware.Feature.isActive('DASHBOARD_NEWS');
         },
 
+        // Resolved once with the apps known at load time, so apps loaded later cannot move the items
+        links(): Map<string, DashboardNewsLink> {
+            const links = new Map<string, DashboardNewsLink>();
+
+            this.items.forEach((item) => {
+                const link = resolveNewsLink(item.action, this.$router, this.acl, this.apps);
+
+                if (link) {
+                    links.set(item.id, link);
+                }
+            });
+
+            return links;
+        },
+
         visibleItems(): DashboardNewsItem[] {
-            return this.items.filter((item) => !this.dismissedIds.includes(item.id));
+            // An item whose Admin page is missing or not allowed makes room for the next one
+            return this.items.filter((item) => !this.dismissedIds.includes(item.id) && this.links.has(item.id));
         },
 
         highlights(): DashboardNewsItem[] {
@@ -70,12 +95,33 @@ export default Shopware.Component.wrapComponentConfig({
                     this.loadDismissedIds(),
                 ]);
 
+                this.apps = await this.loadApps(response.items);
                 this.dismissedIds = dismissedIds;
                 this.items = response.items;
             } catch {
                 // Without items the section stays hidden
             } finally {
                 this.isLoading = false;
+            }
+        },
+
+        async loadApps(items: DashboardNewsItem[]): Promise<AppModuleDefinition[]> {
+            const appsStore = Shopware.Store.get('shopwareApps');
+
+            if (appsStore.appsLoaded || !items.some((item) => opensAppPage(item.action))) {
+                return appsStore.apps;
+            }
+
+            // The admin menu has no apps yet, so ask for them
+            try {
+                const apps = await this.appModulesService.fetchAppModules();
+                appsStore.apps = apps;
+                appsStore.appsLoaded = true;
+
+                return apps;
+            } catch {
+                // Without the apps, the items that open the page of an app stay hidden
+                return [];
             }
         },
 

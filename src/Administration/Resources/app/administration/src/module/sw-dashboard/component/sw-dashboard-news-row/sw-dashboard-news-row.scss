@@ -1,27 +1,138 @@
 .sw-dashboard-news-row {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--scale-size-12);
-    padding: var(--scale-size-12) var(--scale-size-16);
-    border: 1px solid var(--color-border-primary-default);
-    border-radius: var(--border-radius-card);
-    background: var(--color-elevation-surface-raised);
 
-    &__body {
-        flex: 1 1 12rem;
+    & + & {
+        border-top: 1px solid var(--color-border-secondary-default);
+    }
+
+    &:hover {
+        background: var(--color-interaction-secondary-hover);
+    }
+
+    &__link {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: var(--scale-size-14);
+        min-width: 0;
+        padding: var(--scale-size-12) var(--scale-size-12) var(--scale-size-12) var(--scale-size-16);
+        color: var(--color-icon-primary-default);
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+        text-decoration: none;
+
+        &:focus-visible {
+            outline: 2px solid var(--color-border-brand-default);
+            outline-offset: -2px;
+        }
+    }
+
+    // The global style turns a link that opens a new tab into an underlined link with its own icon
+    & &__link[target="_blank"] {
+        display: flex;
+        color: var(--color-icon-primary-default);
+        text-decoration: none;
+
+        &::after {
+            content: none;
+        }
+    }
+
+    &__dismiss {
+        margin-right: var(--scale-size-12);
+    }
+
+    // With a mouse, the × shows only on hover and keyboard focus; touch screens always show it
+    @media (hover: hover) {
+        &:not(:hover, :focus-within) &__link {
+            padding-right: var(--scale-size-16);
+        }
+
+        &:not(:hover, :focus-within) &__dismiss {
+            display: none;
+        }
+    }
+
+    &__category {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: var(--scale-size-36);
+        height: var(--scale-size-36);
+        border-radius: var(--border-radius-m);
+        background: var(--color-background-tertiary-default);
+        color: var(--color-icon-secondary-default);
+
+        &--release {
+            background: var(--color-background-brand-default);
+            color: var(--color-icon-brand-default);
+        }
+
+        &--product {
+            background: var(--color-background-positive-default);
+            color: var(--color-icon-positive-default);
+        }
+
+        &--ai {
+            background: var(--color-background-accent-default);
+            color: var(--color-icon-accent-default);
+        }
+
+        &--event {
+            background: var(--color-pumpkin-50);
+            color: var(--color-pink-300);
+        }
+    }
+
+    // Narrow screens wrap the title and put the date on its own line, so both stay readable
+    &__heading {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
         min-width: 0;
     }
 
     &__title {
-        margin: 0;
-        font-size: var(--font-size-xs);
-        line-height: var(--font-line-height-xs);
-        font-weight: var(--font-weight-semibold);
+        // stylelint-disable-next-line value-no-vendor-prefix -- line clamping only works with the legacy box display
+        display: -webkit-box;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        color: var(--color-text-primary-default);
+        font-weight: var(--font-weight-medium);
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
     }
 
-    &__text {
-        margin: 0;
+    &__separator {
+        display: none;
+    }
+
+    &__separator,
+    &__date {
+        flex-shrink: 0;
         color: var(--color-text-secondary-default);
+    }
+
+    &__action {
+        flex-shrink: 0;
+    }
+
+    @media (min-width: 64rem) {
+        &__heading {
+            flex-direction: row;
+            gap: var(--scale-size-6);
+            white-space: nowrap;
+        }
+
+        &__title {
+            display: block;
+            text-overflow: ellipsis;
+        }
+
+        &__separator {
+            display: block;
+        }
     }
 }

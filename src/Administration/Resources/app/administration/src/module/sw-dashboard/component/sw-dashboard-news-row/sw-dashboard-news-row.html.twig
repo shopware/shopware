@@ -1,52 +1,65 @@
 {% block sw_dashboard_news_row %}
 <li class="sw-dashboard-news-row">
-    {% block sw_dashboard_news_row_body %}
-    <div class="sw-dashboard-news-row__body">
-        <h3 class="sw-dashboard-news-row__title">
-            {{ item.title }}
-        </h3>
-        <p class="sw-dashboard-news-row__text">
-            {{ item.text }}
-        </p>
-    </div>
-    {% endblock %}
+    {% block sw_dashboard_news_row_link %}
+    <component
+        :is="link.component"
+        v-bind="link.attributes"
+        class="sw-dashboard-news-row__link"
+    >
+        {% block sw_dashboard_news_row_category %}
+        <span
+            class="sw-dashboard-news-row__category"
+            :class="categoryClass"
+        >
+            <mt-icon
+                :name="categoryIcon"
+                size="var(--scale-size-18)"
+                decorative
+            />
+        </span>
+        {% endblock %}
 
-    {% block sw_dashboard_news_row_action %}
-    <mt-link
-        v-if="externalUrl"
-        as="a"
-        :to="externalUrl"
-        type="external"
-        target="_blank"
-    >
-        {{ item.ctaLabel ?? $t('sw-dashboard.news.defaultCtaLabel') }}
-    </mt-link>
-    <mt-button
-        v-else-if="adminRoute"
-        variant="secondary"
-        size="small"
-        @click="openRoute"
-    >
-        {{ item.ctaLabel ?? $t('sw-dashboard.news.defaultCtaLabel') }}
-    </mt-button>
+        {% block sw_dashboard_news_row_heading %}
+        <span class="sw-dashboard-news-row__heading">
+            <span class="sw-dashboard-news-row__title">{{ item.title }}</span>
+            <span
+                class="sw-dashboard-news-row__separator"
+                aria-hidden="true"
+            >·</span>
+            <span class="sw-dashboard-news-row__date">{{ date }}</span>
+        </span>
+        {% endblock %}
+
+        <mt-icon
+            :name="link.isExternal ? 'regular-external-link' : 'regular-long-arrow-right'"
+            class="sw-dashboard-news-row__action"
+            size="var(--scale-size-16)"
+            decorative
+        />
+        <span
+            v-if="link.isExternal"
+            class="visually-hidden"
+        >
+            {{ $t('sw-dashboard.news.opensInNewTab') }}
+        </span>
+    </component>
     {% endblock %}
 
     {% block sw_dashboard_news_row_dismiss %}
-    <mt-button
-        class="sw-dashboard-news-row__dismiss"
-        variant="secondary"
-        ghost
-        square
-        size="small"
-        :aria-label="$t('sw-dashboard.news.dismissLabel', { title: item.title })"
-        @click="$emit('dismiss', item.id)"
-    >
-        <mt-icon
-            name="regular-times-s"
-            size="16px"
-            decorative
-        />
-    </mt-button>
+    <div class="sw-dashboard-news-row__dismiss">
+        <mt-button
+            variant="tertiary"
+            size="x-small"
+            :aria-label="$t('sw-dashboard.news.dismissLabel', { title: item.title })"
+            @click="$emit('dismiss', item.id)"
+        >
+            <mt-icon
+                name="regular-times-s"
+                size="var(--scale-size-6)"
+                decorative
+            />
+        </mt-button>
+    </div>
     {% endblock %}
 </li>
 {% endblock %}

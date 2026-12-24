@@ -4752,9 +4752,10 @@
             "extends": null,
             "blocks": [
                 "sw_dashboard_news_row",
-                "sw_dashboard_news_row_action",
-                "sw_dashboard_news_row_body",
-                "sw_dashboard_news_row_dismiss"
+                "sw_dashboard_news_row_category",
+                "sw_dashboard_news_row_dismiss",
+                "sw_dashboard_news_row_heading",
+                "sw_dashboard_news_row_link"
             ]
         },
         "sw-dashboard-statistics": {
@@ -30027,6 +30028,9 @@
             "sw-dashboard"
         ],
         "sw-dashboard.news.headline": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.opensInNewTab": [
             "sw-dashboard"
         ],
         "sw-dashboard.todayStats.headline": [

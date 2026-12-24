@@ -13,11 +13,7 @@ describe('src/module/sw-sales-channel/service/test-session.api.service', () => {
 
     /** @characterization */
     it('creates a test session for the sales channel with the admin token', async () => {
-        const testSession = {
-            token: 'test-session-token',
-            expiresAt: '2026-12-01T12:15:00+00:00',
-            domains: [{ id: 'domain-id', url: 'https://shop.test', startUrl: 'https://shop.test/test-session/start' }],
-        };
+        const testSession = { token: 'test-session-token', expiresAt: '2026-12-01T12:15:00+00:00' };
         const httpClient = { post: jest.fn().mockResolvedValue({ data: testSession, headers: {} }) };
         const loginService = { getToken: () => 'admin-token' };
 

@@ -42,7 +42,7 @@
 
             {% block sw_sales_channel_test_mode_modal_no_domains %}
             <mt-banner
-                v-if="showNoDomains"
+                v-if="!domains.length"
                 class="sw-sales-channel-test-mode-modal__no-domains"
                 variant="info"
             >
@@ -52,7 +52,7 @@
 
             {% block sw_sales_channel_test_mode_modal_domains %}
             <div
-                v-if="showDomains"
+                v-if="session"
                 class="sw-sales-channel-test-mode-modal__result"
             >
                 {% block sw_sales_channel_test_mode_modal_payments %}
@@ -70,20 +70,20 @@
 
                 <ul class="sw-sales-channel-test-mode-modal__domains">
                     <li
-                        v-for="domain in session.domains"
+                        v-for="domain in domains"
                         :key="domain.id"
                     >
                         <button
                             type="button"
                             class="sw-sales-channel-test-mode-modal__domain"
-                            @click="onOpenDomain(domain, session.token)"
+                            @click="onOpenDomain(domain.url, session.token)"
                         >
                             <span class="sw-sales-channel-test-mode-modal__domain-text">
                                 <span
-                                    v-if="domainLabels[domain.id]"
+                                    v-if="domain.label"
                                     class="sw-sales-channel-test-mode-modal__domain-label"
                                 >
-                                    {{ domainLabels[domain.id] }}
+                                    {{ domain.label }}
                                 </span>
 
                                 <span class="sw-sales-channel-test-mode-modal__domain-url">

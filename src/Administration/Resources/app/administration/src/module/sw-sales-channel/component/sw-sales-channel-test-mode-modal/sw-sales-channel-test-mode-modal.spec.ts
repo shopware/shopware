@@ -2,7 +2,6 @@
  * @sw-package checkout
  */
 import { mount, type VueWrapper } from '@vue/test-utils';
-import type { TestSession } from '../../service/test-session.api.service';
 
 type SubmittedForm = {
     action: string;
@@ -13,27 +12,28 @@ type SubmittedForm = {
     hiddenFields: Record<string, string>;
 };
 
-function testSession(overrides: Partial<TestSession> = {}): TestSession {
-    return {
-        token: 'test-session-token',
-        expiresAt: '2026-12-01T12:15:00+00:00',
-        domains: [
-            { id: 'domain-en', url: 'https://shop.test/en', startUrl: 'https://shop.test/en/test-session/start' },
-            { id: 'domain-de', url: 'https://shop.test/de', startUrl: 'https://shop.test/de/test-session/start' },
-        ],
-        ...overrides,
-    };
-}
+const TEST_SESSION = { token: 'test-session-token', expiresAt: '2026-12-01T12:15:00+00:00' };
 
 type DomainEntity = {
     id: string;
+    url: string;
     language?: { name: string };
     currency?: { name: string; translated?: { name: string } };
 };
 
 const SAVED_DOMAINS: DomainEntity[] = [
-    { id: 'domain-en', language: { name: 'English' }, currency: { name: 'Euro', translated: { name: 'Euro' } } },
-    { id: 'domain-de', language: { name: 'Deutsch' }, currency: { name: 'Euro', translated: { name: 'Euro' } } },
+    {
+        id: 'domain-en',
+        url: 'https://shop.test/en/',
+        language: { name: 'English' },
+        currency: { name: 'Euro', translated: { name: 'Euro' } },
+    },
+    {
+        id: 'domain-de',
+        url: 'https://shop.test/de',
+        language: { name: 'Deutsch' },
+        currency: { name: 'Euro', translated: { name: 'Euro' } },
+    },
 ];
 
 type WrapperOptions = {
@@ -51,7 +51,7 @@ async function createWrapper({
     isSavedActive = true,
     isSavedInMaintenance = false,
     isInMaintenance = false,
-    create = jest.fn().mockResolvedValue(testSession()),
+    create = jest.fn().mockResolvedValue(TEST_SESSION),
 }: WrapperOptions = {}) {
     const salesChannel = {
         id: 'sales-channel-id',
@@ -143,16 +143,16 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
     });
 
     /**
-     * An admin action issues a token for the sales channel and a start URL per domain.
+     * An admin action issues a token for the sales channel, which starts a test session on each of its domains.
      * @behavior
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
      */
-    it('creates a test session for the sales channel and lists its domains', async () => {
+    it('creates a test session for the sales channel and lists its domains by URL', async () => {
         const { wrapper, create } = await createWrapper();
 
         expect(create).toHaveBeenCalledTimes(1);
         expect(create).toHaveBeenCalledWith('sales-channel-id');
-        expect(domainUrls(wrapper)).toEqual(['https://shop.test/en', 'https://shop.test/de']);
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
         expect(wrapper.findComponent({ name: 'mt-modal' }).props('subtitle')).toBe('Storefront');
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').exists()).toBe(false);
     });
@@ -170,42 +170,51 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
     it('labels each domain with its language and currency, as the Domains card lists them', async () => {
         const { wrapper } = await createWrapper();
 
-        expect(domainLabels(wrapper)).toEqual(['English · Euro', 'Deutsch · Euro']);
-        expect(domainUrls(wrapper)).toEqual(['https://shop.test/en', 'https://shop.test/de']);
+        expect(domainLabels(wrapper)).toEqual(['Deutsch · Euro', 'English · Euro']);
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
     });
 
     /** @characterization */
     it('labels a domain by its saved language and currency, which the opened domain uses, not by an unsaved edit', async () => {
         const { wrapper } = await createWrapper({
             domains: [
-                { id: 'domain-en', language: { name: 'Français' }, currency: { name: 'Swiss franc' } },
+                { ...SAVED_DOMAINS[0], language: { name: 'Français' }, currency: { name: 'Swiss franc' } },
                 SAVED_DOMAINS[1],
             ],
             savedDomains: SAVED_DOMAINS,
         });
 
-        expect(domainLabels(wrapper)).toEqual(['English · Euro', 'Deutsch · Euro']);
+        expect(domainLabels(wrapper)).toEqual(['Deutsch · Euro', 'English · Euro']);
     });
 
     /** @characterization */
-    it('shows only the URL of a domain that the saved sales channel does not list', async () => {
-        const { wrapper } = await createWrapper({ savedDomains: [SAVED_DOMAINS[1]] });
+    it('shows only the URL of a domain without a loaded language and currency', async () => {
+        const { wrapper } = await createWrapper({ domains: [{ id: 'domain-en', url: 'https://shop.test/en' }] });
 
-        expect(domainLabels(wrapper)).toEqual(['', 'Deutsch · Euro']);
-        expect(domainUrls(wrapper)).toEqual(['https://shop.test/en', 'https://shop.test/de']);
+        expect(domainLabels(wrapper)).toEqual(['']);
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/en']);
+    });
+
+    /** @characterization */
+    it('lists only domains with a web URL', async () => {
+        const { wrapper } = await createWrapper({
+            domains: [{ id: 'domain-script', url: 'javascript:alert(1)' }, ...SAVED_DOMAINS],
+        });
+
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
     });
 
     /**
-     * The token travels in a form post to the start URL, never in a URL.
+     * The token travels in a form post to the start route of the domain, never in a URL.
      * @behavior
      * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
      */
-    it('posts the token to the start URL of each opened domain in a new tab', async () => {
+    it('posts the token to the start route of each opened domain in a new tab', async () => {
         const submittedForms = spyOnFormSubmit();
         const { wrapper } = await createWrapper();
 
-        await openDomain(wrapper, 1);
         await openDomain(wrapper, 0);
+        await openDomain(wrapper, 1);
 
         expect(submittedForms).toEqual(
             ['https://shop.test/de/test-session/start', 'https://shop.test/en/test-session/start'].map((action) => ({
@@ -222,11 +231,10 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
 
     /** @characterization */
     it('shows until when the links are valid', async () => {
-        const session = testSession();
-        const { wrapper } = await createWrapper({ create: jest.fn().mockResolvedValue(session) });
+        const { wrapper } = await createWrapper();
 
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__valid-until').text()).toBe(
-            `sw-sales-channel.detail.testMode.modal.validUntil ${Shopware.Utils.format.date(session.expiresAt)}`,
+            `sw-sales-channel.detail.testMode.modal.validUntil ${Shopware.Utils.format.date(TEST_SESSION.expiresAt)}`,
         );
     });
 
@@ -255,12 +263,10 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
     });
 
     /** @characterization */
-    it('shows the no-domain hint when the test session lists no domain', async () => {
-        const { wrapper, create } = await createWrapper({
-            create: jest.fn().mockResolvedValue(testSession({ domains: [] })),
-        });
+    it('shows the no-domain hint without creating a test session when no domain has a web URL', async () => {
+        const { wrapper, create } = await createWrapper({ domains: [{ id: 'domain-headless', url: 'default.headless0' }] });
 
-        expect(create).toHaveBeenCalledTimes(1);
+        expect(create).not.toHaveBeenCalled();
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__no-domains').exists()).toBe(true);
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__valid-until').exists()).toBe(false);
     });
@@ -286,7 +292,7 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__maintenance').text()).toBe(
             'sw-sales-channel.detail.testMode.modal.infoMaintenance',
         );
-        expect(domainUrls(wrapper)).toEqual(['https://shop.test/en', 'https://shop.test/de']);
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
     });
 
     /** @characterization */
@@ -302,7 +308,7 @@ describe('src/module/sw-sales-channel/component/sw-sales-channel-test-mode-modal
         const { wrapper } = await createWrapper({ isSavedInMaintenance: false, isInMaintenance: true });
 
         expect(wrapper.find('.sw-sales-channel-test-mode-modal__maintenance').exists()).toBe(false);
-        expect(domainUrls(wrapper)).toEqual(['https://shop.test/en', 'https://shop.test/de']);
+        expect(domainUrls(wrapper)).toEqual(['https://shop.test/de', 'https://shop.test/en/']);
     });
 
     /** @characterization */

@@ -3,8 +3,6 @@ import type { TestSession } from '../../service/test-session.api.service';
 import template from './sw-sales-channel-test-mode-modal.html.twig';
 import './sw-sales-channel-test-mode-modal.scss';
 
-type TestSessionDomain = TestSession['domains'][number];
-
 /**
  * Starts a test session in the Storefront of a sales channel, on the domain the user opens.
  *
@@ -48,30 +46,16 @@ export default Shopware.Component.wrapComponentConfig({
             return !!this.salesChannel.getOrigin().maintenance;
         },
 
-        hasDomains(): boolean {
-            return !!this.salesChannel.getOrigin().domains?.length;
-        },
-
-        // The session lists only domains with a web URL
-        showNoDomains(): boolean {
-            return !this.isLoading && (!this.hasDomains || this.session?.domains.length === 0);
-        },
-
-        showDomains(): boolean {
-            return !this.isLoading && (this.session?.domains.length ?? 0) > 0;
-        },
-
-        // Language and currency of each saved domain by its id, as the Domains card shows them
-        domainLabels(): Record<string, string> {
-            const labels: Record<string, string> = {};
-
-            this.salesChannel.getOrigin().domains?.forEach((domain) => {
-                labels[domain.id] = [domain.language?.name, domain.currency?.translated?.name]
-                    .filter((part) => !!part)
-                    .join(' · ');
-            });
-
-            return labels;
+        // Only domains with a web URL open a Storefront, labelled with language and currency like in the Domains card
+        domains(): { id: string; url: string; label: string }[] {
+            return Array.from(this.salesChannel.getOrigin().domains ?? [])
+                .filter(({ url }) => /^https?:\/\//.test(url))
+                .sort((a, b) => a.url.localeCompare(b.url))
+                .map(({ id, url, language, currency }) => ({
+                    id,
+                    url,
+                    label: [language?.name, currency?.translated?.name].filter((part) => !!part).join(' · '),
+                }));
         },
 
         dateFilter() {
@@ -85,7 +69,7 @@ export default Shopware.Component.wrapComponentConfig({
 
     methods: {
         async createdComponent(): Promise<void> {
-            if (!this.isSalesChannelActive || !this.hasDomains) {
+            if (!this.isSalesChannelActive || !this.domains.length) {
                 return;
             }
 
@@ -106,10 +90,10 @@ export default Shopware.Component.wrapComponentConfig({
 
         // Posts the token in a form, so it never ends up in a URL, the browser history or access logs.
         // Submits right in the click, because browsers block new tabs that open later.
-        onOpenDomain(domain: TestSessionDomain, token: string): void {
+        onOpenDomain(domainUrl: string, token: string): void {
             const form = document.createElement('form');
             form.method = 'POST';
-            form.action = domain.startUrl;
+            form.action = `${domainUrl.replace(/\/+$/, '')}/test-session/start`;
             form.target = '_blank';
             form.setAttribute('rel', 'noopener');
 

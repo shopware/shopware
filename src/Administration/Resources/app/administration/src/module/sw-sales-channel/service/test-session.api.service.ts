@@ -18,15 +18,10 @@ declare global {
 export type TestSession = {
     token: string;
     expiresAt: string;
-    domains: {
-        id: string;
-        url: string;
-        startUrl: string;
-    }[];
 };
 
 /**
- * Issues a test session token with a start URL per domain.
+ * Issues the tokens that start test sessions.
  *
  * @private
  */

@@ -4,17 +4,14 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import type { TestSession } from '../../service/test-session.api.service';
 
-const TEST_SESSION: TestSession = {
-    token: 'test-session-token',
-    expiresAt: '2026-12-01T12:15:00+00:00',
-    domains: [{ id: 'domain-id', url: 'https://shop.test', startUrl: 'https://shop.test/test-session/start' }],
-};
+const TEST_SESSION: TestSession = { token: 'test-session-token', expiresAt: '2026-12-01T12:15:00+00:00' };
+const DOMAIN = { id: 'domain-id', url: 'https://shop.test' };
 
 async function createWrapper({
     privileges = ['orders.create_test_orders'],
     create = jest.fn().mockResolvedValue(TEST_SESSION),
     // the edited domains; the saved sales channel always has one
-    domains = [{ id: 'domain-id' }],
+    domains = [DOMAIN],
 } = {}) {
     const wrapper = mount(await wrapTestComponent('sw-sales-channel-detail-test-mode', { sync: true }), {
         props: {
@@ -22,7 +19,7 @@ async function createWrapper({
                 id: 'sales-channel-id',
                 name: 'Storefront',
                 domains,
-                getOrigin: () => ({ active: true, domains: [{ id: 'domain-id' }] }),
+                getOrigin: () => ({ active: true, domains: [DOMAIN] }),
             } as unknown as Entity<'sales_channel'>,
         },
         global: {

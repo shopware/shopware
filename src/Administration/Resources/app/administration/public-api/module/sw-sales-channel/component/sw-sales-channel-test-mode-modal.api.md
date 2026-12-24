@@ -27,18 +27,15 @@ data
 
 computed
   dateFilter: any  [private]
-  domainLabels: Record<string, string>  [private]
-  hasDomains: boolean  [private]
+  domains: { id: string; url: string; label: string }[]  [private]
   isSalesChannelActive: boolean  [private]
   isSalesChannelInMaintenance: boolean  [private]
-  showDomains: boolean  [private]
-  showNoDomains: boolean  [private]
 
 methods
   createSession(): Promise<void>  [private]
   createdComponent(): Promise<void>  [private]
   onModalRootChange(isOpen: boolean): void  [private]
-  onOpenDomain(domain: TestSessionDomain, token: string): void  [private]
+  onOpenDomain(domainUrl: string, token: string): void  [private]
 
 blocks
   sw_sales_channel_test_mode_modal  [private]

@@ -67,18 +67,7 @@ final readonly class ProductExportPartialGenerationHandler
         $offset = $productExportPartialGeneration->getOffset();
         $filePath = $this->productExportFileHandler->getFilePath($productExport, true);
 
-        try {
-            $exportResult = $this->runExport($productExport, $offset, $productExportPartialGeneration->isSparse(), $context);
-        } catch (ProductExportException $exception) {
-            if ($exception->getErrorCode() !== ProductExportException::PRODUCT_EXPORT_NOT_FOUND) {
-                throw $exception;
-            }
-
-            $this->productExportFileHandler->writeProductExportContent('', $filePath);
-            $this->finalizeExport($productExport, $filePath);
-
-            return;
-        }
+        $exportResult = $this->runExport($productExport, $offset, $productExportPartialGeneration->isSparse(), $context);
 
         if ($exportResult === null) {
             $this->finalizeExport($productExport, $filePath);
@@ -165,6 +154,7 @@ final readonly class ProductExportPartialGenerationHandler
                 generateHeader: false,
                 generateFooter: false,
                 offset: $offset,
+                allowEmpty: true,
                 sparse: $sparse
             )
         );

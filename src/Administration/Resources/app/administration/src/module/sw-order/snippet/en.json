@@ -31,6 +31,7 @@
       "titleSidebarItemFilterCampaignCode": "Campaign code",
       "textDeleteConfirm": "Do you really want to delete this order ({orderNumber})?",
       "labelManualOrder": "Created by admin",
+      "labelTestOrder": "Test",
       "tooltipCustomerComment": "Additional information: {comment}",
       "tooltipInternalComment": "Internal comment: {comment}"
     },
@@ -47,7 +48,10 @@
       "messageSaveError": "An error occurred during saving",
       "messageShippingNotAvailable": "Delivery to the selected country not possible.",
       "labelManualOrder": "Created by admin",
+      "labelTestOrder": "Test",
+      "stampTestOrder": "TEST ORDER",
       "textUnsavedOrderWarning": "There are unsaved changes. Please save the order before leaving this page.",
+      "textTestOrderInfo": "This is a test order. It leaves stock, promotions and customer statistics untouched, and its documents get TEST numbers. Payments are real unless the payment provider supports test orders.",
       "messageEmptyLineItems": "Could not save order. There are no line items."
     },
     "create": {
@@ -555,6 +559,12 @@
         "placeholder": "Select document status...",
         "textHasCriteria": "At least one document assigned",
         "textNoCriteria": "No documents assigned"
+      },
+      "testOrderFilter": {
+        "label": "Order type",
+        "optionRealOrders": "Real orders",
+        "optionTestOrders": "Test orders",
+        "placeholder": "Select order type..."
       },
       "orderDateFilter": {
         "label": "Order date",

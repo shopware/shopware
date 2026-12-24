@@ -27,6 +27,38 @@
         }
     }
 
+    // Anchors the stamp to the scrolling content; a short tab still fits it without a scrollbar.
+    &__content {
+        position: relative;
+        min-height: 100%;
+    }
+
+    // Above the data grid's sticky header cells (z-index up to 7), below loaders and overlays (300+).
+    &__test-order-stamp {
+        position: absolute;
+        z-index: 10;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        user-select: none;
+        container-type: size;
+    }
+
+    // Across the order status and the first line items, centered on a shorter tab.
+    // Sized by the content, so "TESTBESTELLUNG" isn't cut off next to the open menu or on a short tab.
+    &__test-order-stamp-text {
+        position: absolute;
+        left: 50%;
+        top: min(650px, 50%);
+        transform: translate(-50%, -50%) rotate(-30deg);
+        color: var(--color-border-secondary-default);
+        opacity: 0.5;
+        font-size: clamp(4rem, min(11cqi, 18cqb), 8rem);
+        font-weight: var(--font-weight-bold);
+        line-height: 100px;
+        white-space: nowrap;
+    }
+
     &__tab-warning-badge {
         color: var(--color-icon-attention-default);
         margin-left: var(--scale-size-6);

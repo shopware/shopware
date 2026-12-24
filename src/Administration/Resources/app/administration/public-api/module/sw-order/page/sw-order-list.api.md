@@ -92,6 +92,7 @@ blocks
               sw_order_list_bulk_edit_grid_columns_order_date  [scope: selection]
               sw_order_list_bulk_edit_grid_columns_order_number  [scope: selection]
                 sw_order_list_bulk_edit_grid_label_manual_order  [scope: item, selection]
+                sw_order_list_bulk_edit_grid_label_test_order  [after v-if] [scope: item, selection]
                 sw_order_list_bulk_edit_grid_order_number_link  [scope: item, selection]
               sw_order_list_bulk_edit_grid_columns_state  [scope: selection]
               sw_order_list_bulk_edit_grid_columns_transaction_state  [scope: selection]
@@ -112,6 +113,7 @@ blocks
             sw_order_list_grid_columns_order_date
             sw_order_list_grid_columns_order_number
               sw_order_list_grid_label_manual_order  [scope: item]
+              sw_order_list_grid_label_test_order  [after v-if] [scope: item]
               sw_order_list_grid_order_number_link  [scope: item]
             sw_order_list_grid_columns_state
             sw_order_list_grid_columns_transaction_state

@@ -191,10 +191,12 @@ keys
   sw-order.createBase.textPromotionDescription.setgroup.percentage  {groupId, value}
   sw-order.detail.buttonCancel
   sw-order.detail.labelManualOrder
+  sw-order.detail.labelTestOrder
   sw-order.detail.messageEmptyLineItems
   sw-order.detail.messageRecalculationError
   sw-order.detail.messageSaveError
   sw-order.detail.messageShippingNotAvailable
+  sw-order.detail.stampTestOrder
   sw-order.detail.tabDeliveries
   sw-order.detail.tabDetails
   sw-order.detail.tabDocuments
@@ -202,6 +204,7 @@ keys
   sw-order.detail.tabOrderDetails
   sw-order.detail.textHeadline
   sw-order.detail.textHeadlineNew
+  sw-order.detail.textTestOrderInfo
   sw-order.detail.textUnsavedOrderWarning
   sw-order.detailBase.addTrackingCode
   sw-order.detailBase.buttonAddBlankProduct
@@ -428,6 +431,10 @@ keys
   sw-order.filters.statusFilter.placeholder
   sw-order.filters.tagFilter.label
   sw-order.filters.tagFilter.placeholder
+  sw-order.filters.testOrderFilter.label
+  sw-order.filters.testOrderFilter.optionRealOrders
+  sw-order.filters.testOrderFilter.optionTestOrders
+  sw-order.filters.testOrderFilter.placeholder
   sw-order.general.descriptionTextModule
   sw-order.general.mainMenuItemGeneral
   sw-order.general.mainMenuItemList
@@ -497,6 +504,7 @@ keys
   sw-order.list.columnTransactionState
   sw-order.list.contextMenuConfirmPayment
   sw-order.list.labelManualOrder
+  sw-order.list.labelTestOrder
   sw-order.list.messageEmpty
   sw-order.list.orderDate
   sw-order.list.textDeleteConfirm  {orderNumber}

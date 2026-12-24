@@ -31,6 +31,7 @@ readonly class AppSecretStore
             'secret' => $secret->secret,
             'expires_at' => $secret->expiresAt?->format(Defaults::STORAGE_DATE_TIME_FORMAT),
             'payload' => $secret->payload === [] ? null : json_encode($secret->payload, \JSON_THROW_ON_ERROR),
+            'created_at' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
         ]);
     }
 

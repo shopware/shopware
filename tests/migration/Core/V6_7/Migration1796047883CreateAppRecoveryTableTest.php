@@ -14,6 +14,7 @@ use Shopware\Core\Migration\V6_6\Migration1765983627CreateDeletedAppsTable;
 use Shopware\Core\Migration\V6_7\Migration1782518400AddUnconfirmedAppSecretsToApp;
 use Shopware\Core\Migration\V6_7\Migration1786365555AddUnconfirmedSecretsToDeletedApps;
 use Shopware\Core\Migration\V6_7\Migration1796047883CreateAppRecoveryTable;
+use Shopware\Core\Migration\V6_7\Migration1798111147AddCreatedAtToAppRecovery;
 use Shopware\Tests\Integration\Core\Framework\App\AppFixture;
 
 /**
@@ -47,6 +48,7 @@ class Migration1796047883CreateAppRecoveryTableTest extends TestCase
         $this->restoreOldStorage();
         $this->connection->executeStatement('DELETE FROM deleted_apps');
         (new Migration1796047883CreateAppRecoveryTable())->update($this->connection);
+        (new Migration1798111147AddCreatedAtToAppRecovery())->update($this->connection);
         $this->connection->executeStatement('DELETE FROM app_recovery');
     }
 

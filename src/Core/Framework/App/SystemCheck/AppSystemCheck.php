@@ -34,13 +34,10 @@ class AppSystemCheck extends BaseCheck
     final public const REASON_CREDENTIALS_REJECTED = 'credentials_rejected';
     final public const REASON_DELIVERY_FAILING = 'delivery_failing';
     final public const REASON_WEBHOOKS_SUSPENDED = 'webhooks_suspended';
-    final public const REASON_NO_APP_ACTIVITY = 'no_app_activity';
     final public const REASON_NO_SIGNAL = 'no_signal';
 
     // a healthy registration confirm is in flight for seconds; unconfirmed secrets older than this are stuck
     private const STUCK_REGISTRATION_AFTER = '-5 minutes';
-
-    private const NO_APP_ACTIVITY_AFTER = '-7 days';
 
     private const CREDENTIALS_REJECTED_STATUS_CODES = [401, 403];
 
@@ -128,7 +125,6 @@ class AppSystemCheck extends BaseCheck
             \in_array($lastStatusCode, self::CREDENTIALS_REJECTED_STATUS_CODES, true) => [Status::ERROR, self::REASON_CREDENTIALS_REJECTED],
             $retry !== null || (int) ($webhooks['failing'] ?? 0) > 0 => [Status::WARNING, self::REASON_DELIVERY_FAILING],
             (int) ($webhooks['suspended'] ?? 0) > 0 => [Status::WARNING, self::REASON_WEBHOOKS_SUSPENDED],
-            (bool) $app['no_recent_activity'] => [Status::WARNING, self::REASON_NO_APP_ACTIVITY],
             (int) ($webhooks['total'] ?? 0) === 0 && $app['last_usage_at'] === null => [Status::UNKNOWN, self::REASON_NO_SIGNAL],
             default => [Status::OK, null],
         };
@@ -141,21 +137,25 @@ class AppSystemCheck extends BaseCheck
      */
     private function fetchApps(): array
     {
-        // every installed app with its registration state and when its integration last requested an Admin API token
+        // every app with an app server, its registration state and when its integration last requested an Admin API token;
+        // unconfirmed secrets stored before app_recovery had a created_at are old, so they count as stuck
         return $this->connection->fetchAllAssociative(
             'SELECT LOWER(HEX(app.id)) AS id,
                     app.name,
                     app.active,
-                    app.app_secret IS NOT NULL AS registered,
-                    COALESCE(EXISTS (SELECT 1 FROM app_recovery WHERE app_recovery.type = :unconfirmed AND app_recovery.app_name = app.name) AND COALESCE(app.updated_at, app.created_at) < :stuckBefore, 0) AS registration_stuck,
-                    COALESCE(integration.last_usage_at < :noActivityBefore, 0) AS no_recent_activity,
+                    EXISTS (
+                        SELECT 1 FROM app_recovery
+                        WHERE app_recovery.type = :unconfirmed
+                          AND app_recovery.app_name = app.name
+                          AND (app_recovery.created_at IS NULL OR app_recovery.created_at < :stuckBefore)
+                    ) AS registration_stuck,
                     integration.last_usage_at
              FROM app
-             INNER JOIN integration ON integration.id = app.integration_id',
+             INNER JOIN integration ON integration.id = app.integration_id
+             WHERE app.app_secret IS NOT NULL',
             [
                 'unconfirmed' => AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED,
                 'stuckBefore' => $this->dateTime(self::STUCK_REGISTRATION_AFTER),
-                'noActivityBefore' => $this->dateTime(self::NO_APP_ACTIVITY_AFTER),
             ]
         );
     }

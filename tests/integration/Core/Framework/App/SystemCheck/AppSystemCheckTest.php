@@ -52,21 +52,22 @@ class AppSystemCheckTest extends TestCase
 
     public function testStaleUnconfirmedSecretsMeanRegistrationIncomplete(): void
     {
-        $appId = $this->createApp(unconfirmedSecrets: true, updatedAt: '-6 minutes');
+        $appId = $this->createApp(unconfirmedSecretAt: '-6 minutes');
 
         $this->assertHealth($appId, Status::ERROR, AppSystemCheck::REASON_REGISTRATION_INCOMPLETE);
     }
 
-    public function testStaleUnconfirmedSecretsOfNeverUpdatedAppMeanRegistrationIncomplete(): void
+    public function testUnconfirmedSecretsFromBeforeTheUpdateAreStuck(): void
     {
-        $appId = $this->createApp(unconfirmedSecrets: true, createdAt: '-6 minutes', updatedAt: null);
+        $appId = $this->createApp(unconfirmedSecretAt: 'now');
+        $this->connection->executeStatement('UPDATE app_recovery SET created_at = NULL');
 
         $this->assertHealth($appId, Status::ERROR, AppSystemCheck::REASON_REGISTRATION_INCOMPLETE);
     }
 
-    public function testFreshUnconfirmedSecretsAreNotYetStuck(): void
+    public function testFreshUnconfirmedSecretsOfAnOldAppAreNotYetStuck(): void
     {
-        $appId = $this->createApp(unconfirmedSecrets: true, updatedAt: '-4 minutes');
+        $appId = $this->createApp(unconfirmedSecretAt: '-4 minutes', updatedAt: '-7 days');
         $this->createWebhook($appId);
 
         $this->assertHealth($appId, Status::OK, null);
@@ -163,17 +164,9 @@ class AppSystemCheckTest extends TestCase
         $this->assertHealth($appId, Status::WARNING, AppSystemCheck::REASON_WEBHOOKS_SUSPENDED);
     }
 
-    public function testStaleIntegrationUsageMeansNoAppActivity(): void
+    public function testOldIntegrationUsageIsOk(): void
     {
-        $appId = $this->createApp(lastUsageAt: '-8 days');
-        $this->createWebhook($appId);
-
-        $this->assertHealth($appId, Status::WARNING, AppSystemCheck::REASON_NO_APP_ACTIVITY);
-    }
-
-    public function testRecentIntegrationUsageIsOk(): void
-    {
-        $appId = $this->createApp(lastUsageAt: '-6 days');
+        $appId = $this->createApp(lastUsageAt: '-30 days');
         $this->createWebhook($appId);
 
         $this->assertHealth($appId, Status::OK, null);
@@ -193,9 +186,9 @@ class AppSystemCheckTest extends TestCase
         $this->assertHealth($appId, Status::OK, null);
     }
 
-    public function testStuckRegistrationWinsOverFailingWebhookAndStaleActivity(): void
+    public function testStuckRegistrationWinsOverFailingWebhook(): void
     {
-        $appId = $this->createApp(unconfirmedSecrets: true, updatedAt: '-10 minutes', lastUsageAt: '-30 days');
+        $appId = $this->createApp(unconfirmedSecretAt: '-10 minutes');
         $this->createRetryingDelivery($this->createWebhook($appId, errorCount: 2), 500);
 
         $this->assertHealth($appId, Status::ERROR, AppSystemCheck::REASON_REGISTRATION_INCOMPLETE);
@@ -203,7 +196,7 @@ class AppSystemCheckTest extends TestCase
 
     public function testInactiveWinsOverEverySignal(): void
     {
-        $appId = $this->createApp(active: false, unconfirmedSecrets: true, updatedAt: '-10 minutes');
+        $appId = $this->createApp(active: false, unconfirmedSecretAt: '-10 minutes');
         $this->createRetryingDelivery($this->createWebhook($appId), 401);
 
         $this->assertHealth($appId, Status::SKIPPED, AppSystemCheck::REASON_INACTIVE);
@@ -256,6 +249,16 @@ class AppSystemCheckTest extends TestCase
         static::assertSame(['SKIPPED'], array_column($result->extra['apps'], 'status'));
     }
 
+    public function testAppWithoutAnAppServerIsLeftOut(): void
+    {
+        $this->createApp(appSecret: null);
+
+        $result = $this->check->run();
+
+        static::assertSame(Status::OK, $result->status);
+        static::assertSame([], $result->extra);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -274,16 +277,15 @@ class AppSystemCheckTest extends TestCase
     private function createApp(
         bool $active = true,
         ?string $appSecret = 'app-secret',
-        bool $unconfirmedSecrets = false,
-        string $createdAt = '-1 minute',
-        ?string $updatedAt = '-1 minute',
+        ?string $unconfirmedSecretAt = null,
+        string $updatedAt = '-1 minute',
         ?string $lastUsageAt = null,
     ): string {
         $app = (new AppFixture(static::getContainer()->get('app.repository')))
             ->createAppFromData(['active' => $active, 'appSecret' => $appSecret]);
 
-        if ($unconfirmedSecrets) {
-            static::getContainer()->get(AppSecretStore::class)
+        if ($unconfirmedSecretAt !== null) {
+            (new AppSecretStore($this->connection, new MockClock($this->clock->now()->modify($unconfirmedSecretAt))))
                 ->add(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, new AppSecret($app->getName(), 'pending'));
         }
 
@@ -291,12 +293,11 @@ class AppSystemCheckTest extends TestCase
         $this->connection->executeStatement(
             'UPDATE app
              INNER JOIN integration ON integration.id = app.integration_id
-             SET app.created_at = :createdAt, app.updated_at = :updatedAt, integration.last_usage_at = :lastUsageAt
+             SET app.updated_at = :updatedAt, integration.last_usage_at = :lastUsageAt
              WHERE app.id = :id',
             [
                 'id' => Uuid::fromHexToBytes($app->getId()),
-                'createdAt' => $this->date($createdAt),
-                'updatedAt' => $updatedAt !== null ? $this->date($updatedAt) : null,
+                'updatedAt' => $this->date($updatedAt),
                 'lastUsageAt' => $lastUsageAt !== null ? $this->date($lastUsageAt) : null,
             ],
         );

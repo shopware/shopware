@@ -64,6 +64,16 @@ class AppSecretStoreTest extends TestCase
         static::assertFalse($this->appSecretStore->has('first-type', 'expired-app'));
     }
 
+    public function testTheTimeASecretWasAddedIsStored(): void
+    {
+        $this->appSecretStore->add('first-type', new AppSecret('test-app', 'secret-1'));
+
+        static::assertSame(
+            '2026-12-01 10:00:00.000',
+            $this->connection->fetchOne('SELECT created_at FROM app_recovery WHERE secret = :secret', ['secret' => 'secret-1'])
+        );
+    }
+
     public function testExpiryAndPayloadAreStoredWithTheSecret(): void
     {
         $secret = new AppSecret('test-app', 'secret-1', new \DateTimeImmutable('2026-12-04 10:00:00'), ['shopId' => 'shop-1']);

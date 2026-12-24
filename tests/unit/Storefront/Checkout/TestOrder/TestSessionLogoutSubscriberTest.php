@@ -3,7 +3,6 @@
 namespace Shopware\Tests\Unit\Storefront\Checkout\TestOrder;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
@@ -14,7 +13,6 @@ use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\Translator\StaticTranslator;
-use Shopware\Core\Test\TestDefaults;
 use Shopware\Storefront\Checkout\TestOrder\TestSessionLogoutSubscriber;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,8 +28,6 @@ use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 #[CoversClass(TestSessionLogoutSubscriber::class)]
 class TestSessionLogoutSubscriberTest extends TestCase
 {
-    private const OTHER_SALES_CHANNEL_ID = '0b1f8a6c2c9b4a5f9d3e7f1a2b3c4d5e';
-
     private const ENDED_BY_LOGOUT = 'Your test session ended when you logged out. New orders are real orders again.';
 
     public function testListensToCustomerLogouts(): void
@@ -47,7 +43,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
      */
     public function testALogoutEndsTheTestSessionAndTellsTheVisitor(): void
     {
-        $session = $this->session(mark: TestDefaults::SALES_CHANNEL);
+        $session = $this->session();
         $session->set('other', 'kept');
 
         $this->subscriber($this->request($session))->onCustomerLogout($this->logoutOf(guest: false));
@@ -59,7 +55,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
 
     public function testTheSessionOfTheMainRequestEndsTheTestSession(): void
     {
-        $session = $this->session(mark: TestDefaults::SALES_CHANNEL);
+        $session = $this->session();
 
         $this->subscriber($this->request($session), new Request())->onCustomerLogout($this->logoutOf(guest: false));
 
@@ -71,7 +67,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
      */
     public function testAStoreApiLogoutEndsTheTestSessionWithoutAMessage(): void
     {
-        $session = $this->session(mark: TestDefaults::SALES_CHANNEL);
+        $session = $this->session();
 
         $this->subscriber($this->request($session, StoreApiRouteScope::ID))->onCustomerLogout($this->logoutOf(guest: false));
 
@@ -79,23 +75,13 @@ class TestSessionLogoutSubscriberTest extends TestCase
         static::assertSame([], $session->getFlashBag()->peekAll());
     }
 
-    /**
-     * The bar shows only a test session of its own sales channel.
-     */
-    #[DataProvider('noTestSessionOfThisSalesChannelProvider')]
-    public function testALogoutWithoutATestSessionOfThisSalesChannelSaysNothing(?string $mark): void
+    public function testALogoutWithoutATestSessionSaysNothing(): void
     {
-        $session = $this->session($mark);
+        $session = $this->session(marked: false);
 
         $this->subscriber($this->request($session))->onCustomerLogout($this->logoutOf(guest: false));
 
         static::assertSame([], $session->getFlashBag()->peekAll());
-    }
-
-    public static function noTestSessionOfThisSalesChannelProvider(): \Generator
-    {
-        yield 'no test session' => [null];
-        yield 'a test session of another sales channel' => [self::OTHER_SALES_CHANNEL_ID];
     }
 
     public function testASessionWithoutFlashMessagesStillEndsTheTestSession(): void
@@ -104,7 +90,7 @@ class TestSessionLogoutSubscriberTest extends TestCase
         $session->expects($this->once())
             ->method('remove')
             ->with(CheckoutTestMode::SESSION_KEY)
-            ->willReturn(TestDefaults::SALES_CHANNEL);
+            ->willReturn(true);
 
         $this->subscriber($this->request($session))->onCustomerLogout($this->logoutOf(guest: false));
     }
@@ -138,11 +124,11 @@ class TestSessionLogoutSubscriberTest extends TestCase
      */
     public function testAGuestLogoutKeepsTheTestSession(): void
     {
-        $session = $this->session(mark: TestDefaults::SALES_CHANNEL);
+        $session = $this->session();
 
         $this->subscriber($this->request($session))->onCustomerLogout($this->logoutOf(guest: true));
 
-        static::assertSame(TestDefaults::SALES_CHANNEL, $session->get(CheckoutTestMode::SESSION_KEY));
+        static::assertTrue($session->has(CheckoutTestMode::SESSION_KEY));
         static::assertSame([], $session->getFlashBag()->peekAll());
     }
 
@@ -151,13 +137,13 @@ class TestSessionLogoutSubscriberTest extends TestCase
      */
     public function testACustomerImitationKeepsTheTestSession(): void
     {
-        $session = $this->session(mark: TestDefaults::SALES_CHANNEL);
+        $session = $this->session();
         $request = $this->request($session);
         $request->attributes->set('_route', 'frontend.account.login.imitate-customer');
 
         $this->subscriber($request)->onCustomerLogout($this->logoutOf(guest: false));
 
-        static::assertSame(TestDefaults::SALES_CHANNEL, $session->get(CheckoutTestMode::SESSION_KEY));
+        static::assertTrue($session->has(CheckoutTestMode::SESSION_KEY));
         static::assertSame([], $session->getFlashBag()->peekAll());
     }
 
@@ -169,12 +155,12 @@ class TestSessionLogoutSubscriberTest extends TestCase
         );
     }
 
-    private function session(?string $mark): Session
+    private function session(bool $marked = true): Session
     {
         $session = new Session(new MockArraySessionStorage());
 
-        if ($mark !== null) {
-            $session->set(CheckoutTestMode::SESSION_KEY, $mark);
+        if ($marked) {
+            $session->set(CheckoutTestMode::SESSION_KEY, true);
         }
 
         return $session;
@@ -188,9 +174,6 @@ class TestSessionLogoutSubscriberTest extends TestCase
         return $request;
     }
 
-    /**
-     * A logout in the {@see TestDefaults::SALES_CHANNEL}.
-     */
     private function logoutOf(bool $guest): CustomerLogoutEvent
     {
         $customer = new CustomerEntity();

@@ -40,17 +40,15 @@ class TestSessionController extends StorefrontController
     )]
     public function start(Request $request, SalesChannelContext $context): Response
     {
-        $salesChannelId = $context->getSalesChannelId();
-
         try {
-            $this->tokenGenerator->verify($request->request->getString('token'), $salesChannelId);
+            $this->tokenGenerator->verify($request->request->getString('token'), $context->getSalesChannelId());
         } catch (TestOrderException) {
             $this->addFlash(self::DANGER, $this->trans('checkout.testSession.startError'));
 
             return $this->redirectToRoute('frontend.home.page');
         }
 
-        $request->getSession()->set(CheckoutTestMode::SESSION_KEY, $salesChannelId);
+        $request->getSession()->set(CheckoutTestMode::SESSION_KEY, true);
 
         return $this->redirectToRoute('frontend.home.page');
     }

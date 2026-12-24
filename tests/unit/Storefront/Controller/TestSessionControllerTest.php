@@ -2,18 +2,12 @@
 
 namespace Shopware\Tests\Unit\Storefront\Controller;
 
-use Lcobucci\JWT\Configuration;
-use Lcobucci\JWT\Signer\Hmac\Sha256;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Validation\Constraint\SignedWith;
-use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
@@ -23,13 +17,12 @@ use Shopware\Storefront\Framework\Routing\RequestTransformer;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Shopware\Tests\Unit\Storefront\Controller\Stub\TestSessionControllerStub;
 use Symfony\Bundle\FrameworkBundle\Routing\AttributeRouteControllerLoader;
-use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
-use Symfony\Component\Validator\Validation;
 
 /**
  * @internal
@@ -38,8 +31,6 @@ use Symfony\Component\Validator\Validation;
 #[CoversClass(TestSessionController::class)]
 class TestSessionControllerTest extends TestCase
 {
-    use ClockSensitiveTrait;
-
     /**
      * The stub redirects to the route name instead of its URL.
      */
@@ -56,7 +47,7 @@ class TestSessionControllerTest extends TestCase
     protected function setUp(): void
     {
         $this->context = Generator::generateSalesChannelContext();
-        $this->tokenGenerator = $this->createTokenGenerator();
+        $this->tokenGenerator = new TestSessionTokenGenerator('test-secret', new NativeClock(), 'PT15M');
         $this->controller = new TestSessionControllerStub($this->tokenGenerator);
     }
 
@@ -81,13 +72,13 @@ class TestSessionControllerTest extends TestCase
         yield 'end' => ['frontend.test-session.end', '/test-session/end'];
     }
 
-    public function testAValidTokenStartsATestSessionInItsSalesChannel(): void
+    public function testAValidTokenStartsATestSession(): void
     {
         $request = $this->startRequest($this->tokenGenerator->create($this->context->getSalesChannelId())['token']);
 
         $response = $this->controller->start($request, $this->context);
 
-        static::assertSame($this->context->getSalesChannelId(), $request->getSession()->get(CheckoutTestMode::SESSION_KEY));
+        static::assertTrue($request->getSession()->has(CheckoutTestMode::SESSION_KEY));
         static::assertSame(self::HOME, $this->redirectTarget($response));
         static::assertSame([], $this->controller->recorder()->flashBag);
     }
@@ -123,7 +114,7 @@ class TestSessionControllerTest extends TestCase
         $request = Request::create('https://shop.test/test-session/end', Request::METHOD_POST, server: ['HTTP_REFERER' => 'https://shop.test/checkout/order']);
         $request->attributes->set(RequestTransformer::STOREFRONT_URL, 'https://shop.test');
         $request->setSession(new Session(new MockArraySessionStorage()));
-        $request->getSession()->set(CheckoutTestMode::SESSION_KEY, $this->context->getSalesChannelId());
+        $request->getSession()->set(CheckoutTestMode::SESSION_KEY, true);
         $request->getSession()->set('other', 'kept');
 
         $response = $this->controller->end($request);
@@ -133,16 +124,6 @@ class TestSessionControllerTest extends TestCase
         static::assertSame([StorefrontController::SUCCESS => ['checkout.testSession.endSuccess']], $this->controller->recorder()->flashBag);
         // the previous page may only answer a POST, like the confirm page after a cart error
         static::assertSame(self::HOME, $this->redirectTarget($response));
-    }
-
-    private function createTokenGenerator(): TestSessionTokenGenerator
-    {
-        $key = InMemory::plainText(str_repeat('test-secret-', 6));
-
-        $configuration = Configuration::forSymmetricSigner(new Sha256(), $key)
-            ->withValidationConstraints(new SignedWith(new Sha256(), $key), new StrictValidAt(self::mockTime()));
-
-        return new TestSessionTokenGenerator($configuration, new DataValidator(Validation::createValidator()), 'PT15M');
     }
 
     private function startRequest(?string $token): Request

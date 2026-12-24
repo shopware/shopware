@@ -54,10 +54,9 @@ class TestSessionLogoutSubscriber implements EventSubscriberInterface
         }
 
         $session = $request->getSession();
-        $markedSalesChannelId = $session->remove(CheckoutTestMode::SESSION_KEY);
 
         // the message belongs to the storefront that showed the bar, not to a later page after a Store API logout
-        if ($markedSalesChannelId !== $event->getSalesChannelId()
+        if (!$session->remove(CheckoutTestMode::SESSION_KEY)
             || !$this->isStorefrontRequest($request)
             || !$session instanceof FlashBagAwareSessionInterface
         ) {

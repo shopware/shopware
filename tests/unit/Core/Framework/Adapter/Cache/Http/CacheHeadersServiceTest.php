@@ -26,12 +26,14 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Test\TestCaseBase\EventDispatcherBehaviour;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\SalesChannelRequest;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\Tax\TaxCollection;
 use Shopware\Core\System\Tax\TaxEntity;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -422,6 +424,34 @@ class CacheHeadersServiceTest extends TestCase
         static::assertInstanceOf(HttpCacheCookieEvent::class, $event);
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement
+     */
+    #[DataProvider('legacyDomainCurrencyProvider')]
+    #[DisabledFeatures(['CACHE_REWORK', 'v6.8.0.0'])]
+    public function testLegacyCacheHashUsesTheDomainCurrencyAsDefault(string $currencyId, bool $requiresHash): void
+    {
+        $request = new Request(attributes: [SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID => 'domain-currency']);
+
+        $event = $this->cacheHeadersService->applyCacheHash(
+            $request,
+            $this->createCacheHashContext(Defaults::LANGUAGE_SYSTEM, currencyId: $currencyId),
+            new Cart('empty'),
+            new Response(),
+        );
+
+        static::assertSame($requiresHash, $event instanceof HttpCacheCookieEvent);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function legacyDomainCurrencyProvider(): iterable
+    {
+        yield 'configured domain currency needs no hash' => ['domain-currency', false];
+        yield 'sales channel currency differs from domain currency and needs a hash' => [Defaults::CURRENCY, true];
+    }
+
     public function testCurrencyChangeLeadsToDifferentCacheHash(): void
     {
         $request = new Request();
@@ -654,6 +684,7 @@ class CacheHeadersServiceTest extends TestCase
         string $paymentMethodId = 'payment-default',
         string $shippingMethodId = 'shipping-default',
         ?ProspectiveCustomer $prospectiveCustomer = null,
+        string $currencyId = Defaults::CURRENCY,
     ): SalesChannelContext {
         $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext->method('getCustomer')->willReturn(null);
@@ -661,7 +692,7 @@ class CacheHeadersServiceTest extends TestCase
         $salesChannelContext->method('getRuleIds')->willReturn([]);
         $salesChannelContext->method('getRuleIdsByAreas')->willReturn([]);
         $salesChannelContext->method('getVersionId')->willReturn(Defaults::LIVE_VERSION);
-        $salesChannelContext->method('getCurrencyId')->willReturn(Defaults::CURRENCY);
+        $salesChannelContext->method('getCurrencyId')->willReturn($currencyId);
         $salesChannelContext->method('getLanguageId')->willReturn($languageId);
         $salesChannelContext->method('getTaxState')->willReturn('gross');
         $salesChannelContext->method('getShippingLocation')->willReturn(self::createShippingLocation($shippingCountryId));

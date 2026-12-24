@@ -26,6 +26,8 @@ use Shopware\Core\Framework\Log\Package;
  * It only documents the decision and grants nothing at runtime: the tool executor has no privilege to check
  * for the tool, and the DAL keeps checking the ACL of every repository operation the tool performs.
  *
+ * On a subclass of a tool class it drops the #[McpToolRequires] the subclass would otherwise inherit.
+ *
  * @codeCoverageIgnore
  */
 #[Package('framework')]

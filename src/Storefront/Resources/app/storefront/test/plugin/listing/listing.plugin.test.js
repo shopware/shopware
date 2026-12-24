@@ -1424,4 +1424,18 @@ describe('ListingPlugin tests', () => {
             order: 'name-asc',
         });
     });
+
+    test('keeps the first page out of the browser URL', () => {
+        jest.spyOn(listingPlugin, '_scrollTopOfListing').mockImplementation(() => {});
+        const sendDataRequest = jest.spyOn(listingPlugin, 'sendDataRequest').mockImplementation(() => {});
+
+        listingPlugin._registry = [{ getValues: () => ({ p: 2 }) }];
+        listingPlugin.changeListing(true);
+        expect(window.location.search).toBe('?p=2');
+
+        listingPlugin._registry = [{ getValues: () => ({ p: 1, order: 'name-asc' }) }];
+        listingPlugin.changeListing(true);
+        expect(window.location.search).toBe('?order=name-asc');
+        expect(sendDataRequest.mock.lastCall[0].get('p')).toBe('1');
+    });
 });

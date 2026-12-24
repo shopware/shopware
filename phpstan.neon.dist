@@ -73,6 +73,11 @@ parameters:
                 - src/Core/Framework/Rule/RuleCollection.php
                 - src/Core/Framework/DataAbstractionLayer/CompiledFieldCollection.php
 
+        # declares the trait once for Symfony 7 and once for Symfony 8, Composer maps a trait name to one file
+        -
+            identifier: symplify.multipleClassLikeInFile
+            path: src/Core/Framework/DataAbstractionLayer/SymfonyLazyGhostTrait.php
+
         # allowed extension of internal classes with @final annotation only for specific classes
         -
             message: '#.*extends @final class Shopware\\Core\\Framework\\DataAbstractionLayer\\EntityRepository.#'

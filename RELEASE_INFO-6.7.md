@@ -187,8 +187,9 @@ A message then keeps rendering batches until the budget is used up.
 Keep the budget below the redelivery or visibility timeout of your message transport.
 The default `0` renders one batch per message as before.
 
-The scheduled export no longer calls `ProductExportFileHandlerInterface::writeProductExportContent()` with `$append = true` and `ProductExportFileHandlerInterface::finalizePartialProductExport()`.
-Both methods keep working, but decorators of them are no longer invoked for scheduled exports.
+The scheduled export no longer calls `ProductExportFileHandlerInterface::writeProductExportContent()` with `$append = true`.
+The method keeps working, but decorators of it are no longer invoked for scheduled exports.
+The feed is still published through `finalizePartialProductExport()`, which now receives the path of the assembled body inside the `<fileName>.chunks` directory as `$partialFilePath`.
 `getFilePath()` is still used to resolve the location of the feed and its chunks.
 
 ### Rule Builder: new "Item with longest and shortest side" condition

@@ -5,17 +5,15 @@ namespace Shopware\Core\Content\ProductExport\Service;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
-use League\Flysystem\UnableToDeleteFile;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Uuid\Uuid;
 
 /**
  * Stores the body of a scheduled product export as write-once chunks while it is generated,
- * and assembles them into the final feed once the last batch is rendered.
+ * and assembles them once the last batch is rendered, so the file handler can publish the feed.
  *
- * Every chunk is written exactly once and only read back when the feed is assembled,
+ * Every chunk is written exactly once and only read back when the body is assembled,
  * so the bytes written for a feed stay linear in its size instead of growing with every batch.
  *
  * @internal
@@ -29,6 +27,8 @@ final readonly class PartialProductExportStorage
     private const CHUNK_NAME_FORMAT = '%020d-%020d';
 
     private const CHUNK_DIRECTORY_SUFFIX = '.chunks';
+
+    private const ASSEMBLED_BODY_PATH = 'assembled/body.partial';
 
     private const BUFFER_MAX_MEMORY = 2 * 1024 * 1024;
 
@@ -92,39 +92,42 @@ final readonly class PartialProductExportStorage
     }
 
     /**
-     * Assembles header, stored chunks, the content of the last work unit and footer into the final feed,
-     * replaces the published feed with it and removes the chunks.
+     * Assembles the stored chunks and the content of the last work unit, publishes them through the file handler
+     * and removes the chunks.
      * Throws when the chunks do not cover everything before the last work unit.
      *
      * @param resource $lastContent
+     *
+     * @return bool false when the file handler did not finalize the export
      */
-    public function finalize(ProductExportEntity $productExport, string $headerContent, int $lastStartCursor, $lastContent, string $footerContent): void
+    public function finalize(ProductExportEntity $productExport, string $headerContent, int $lastStartCursor, $lastContent, string $footerContent): bool
     {
-        $finalFilePath = $this->productExportFileHandler->getFilePath($productExport);
+        $bodyPath = \sprintf('%s/%s', $this->getChunkDirectory($productExport), self::ASSEMBLED_BODY_PATH);
         $chunks = $this->getChunkChain($productExport, $lastStartCursor);
 
-        $feed = $this->createBuffer();
+        $body = $this->createBuffer();
 
         try {
-            $this->append($productExport, $feed, $headerContent);
-
             foreach ($chunks as $chunk) {
                 $chunkContent = $this->fileSystem->readStream($chunk->path());
-                $this->copy($productExport, $chunkContent, $feed, $chunk->fileSize());
+                $this->copy($productExport, $chunkContent, $body, $chunk->fileSize());
                 fclose($chunkContent);
             }
 
             rewind($lastContent);
-            $this->copy($productExport, $lastContent, $feed);
+            $this->copy($productExport, $lastContent, $body);
 
-            $this->append($productExport, $feed, $footerContent);
-            rewind($feed);
-
-            $this->replaceFile($finalFilePath, $feed);
+            rewind($body);
+            $this->fileSystem->writeStream($bodyPath, $body);
         } finally {
-            if (\is_resource($feed)) {
-                fclose($feed);
+            if (\is_resource($body)) {
+                fclose($body);
             }
+        }
+
+        $finalFilePath = $this->productExportFileHandler->getFilePath($productExport);
+        if (!$this->productExportFileHandler->finalizePartialProductExport($bodyPath, $finalFilePath, $headerContent, $footerContent)) {
+            return false;
         }
 
         // The feed is published at this point; leftovers are removed by the reset of the next run.
@@ -132,6 +135,8 @@ final readonly class PartialProductExportStorage
             $this->reset($productExport);
         } catch (FilesystemException) {
         }
+
+        return true;
     }
 
     private function getChunkDirectory(ProductExportEntity $productExport): string
@@ -212,28 +217,6 @@ final readonly class PartialProductExportStorage
 
         if ($copied === false || ($expectedSize !== null && $copied !== $expectedSize)) {
             throw ProductExportException::incompleteFeed($productExport->getFileName());
-        }
-    }
-
-    /**
-     * Writes the new feed next to the published one first, so the feed stays available while it is uploaded.
-     *
-     * @param resource $content
-     */
-    private function replaceFile(string $filePath, $content): void
-    {
-        $temporaryFilePath = $filePath . '.' . Uuid::randomHex() . '.tmp';
-
-        try {
-            $this->fileSystem->writeStream($temporaryFilePath, $content);
-            $this->fileSystem->move($temporaryFilePath, $filePath);
-        } catch (FilesystemException $exception) {
-            try {
-                $this->fileSystem->delete($temporaryFilePath);
-            } catch (UnableToDeleteFile) {
-            }
-
-            throw $exception;
         }
     }
 }

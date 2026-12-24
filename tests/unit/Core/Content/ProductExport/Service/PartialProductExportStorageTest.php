@@ -14,6 +14,7 @@ use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
+use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Clock\MockClock;
 
@@ -127,6 +128,63 @@ class PartialProductExportStorageTest extends TestCase
         static::assertSame(['export/feed.xml'], $this->listFiles());
     }
 
+    public function testFinalizePublishesThroughTheFileHandler(): void
+    {
+        $this->fileSystem->write('export/feed.xml', '<feed><old/></feed>');
+        $storage = $this->createStorageWithFinalize(function (string $partialFilePath, string $finalFilePath, string $header, string $footer): bool {
+            static::assertSame('export/feed.xml', $finalFilePath);
+            static::assertSame('<feed><a/><b/></feed>', $header . $this->fileSystem->read($partialFilePath) . $footer);
+            $this->fileSystem->delete($partialFilePath);
+
+            return true;
+        });
+        $storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<a/>'));
+
+        static::assertTrue($storage->finalize($this->productExport, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>'));
+
+        static::assertSame('<feed><old/></feed>', $this->fileSystem->read('export/feed.xml'));
+        static::assertSame(['export/feed.xml'], $this->listFiles());
+    }
+
+    public function testFinalizeKeepsTheChunksWhenTheFileHandlerDoesNotFinalize(): void
+    {
+        $storage = $this->createStorageWithFinalize(static fn (): bool => false);
+        $storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<a/>'));
+
+        static::assertFalse($storage->finalize($this->productExport, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>'));
+
+        static::assertContains('export/feed.xml.chunks/00000000000000000000-00000000000000000200', $this->listFiles());
+    }
+
+    #[DataProvider('retriedRunProvider')]
+    public function testRetryAfterAFailedPublicationDoesNotDuplicateProducts(?string $legacyPartialContent, int $chunkStart, string $expectedFeed): void
+    {
+        if ($legacyPartialContent !== null) {
+            $this->fileSystem->write('export/feed.xml.partial', $legacyPartialContent);
+        }
+        $this->storage->writeChunk($this->productExport, $chunkStart, 1200, $this->createBuffer('<b/>'));
+
+        $failingStorage = $this->createStorageWithFinalize(static fn (): bool => throw new \RuntimeException('publication failed'));
+
+        try {
+            $failingStorage->finalize($this->productExport, '<feed>', 1200, $this->createBuffer('<c/>'), '</feed>');
+            static::fail('The failure was swallowed');
+        } catch (\RuntimeException $exception) {
+            static::assertSame('publication failed', $exception->getMessage());
+        }
+
+        $this->storage->finalize($this->productExport, '<feed>', 1200, $this->createBuffer('<c/>'), '</feed>');
+
+        static::assertSame($expectedFeed, $this->fileSystem->read('export/feed.xml'));
+        static::assertSame(['export/feed.xml'], $this->listFiles());
+    }
+
+    public static function retriedRunProvider(): \Generator
+    {
+        yield 'run with chunks only' => [null, 0, '<feed><b/><c/></feed>'];
+        yield 'run started before the update' => ['<a/>', 950, '<feed><a/><b/><c/></feed>'];
+    }
+
     public function testFinalizeKeepsThePublishedFeedWhenAChunkIsReadIncompletely(): void
     {
         $this->createStorage(new class extends InMemoryFilesystemAdapter {
@@ -225,6 +283,20 @@ class PartialProductExportStorageTest extends TestCase
             $this->fileSystem,
             new ProductExportFileHandler($this->fileSystem, 'export', new MockClock())
         );
+    }
+
+    /**
+     * @param \Closure(string, string, string, string): bool $finalize
+     */
+    private function createStorageWithFinalize(\Closure $finalize): PartialProductExportStorage
+    {
+        $fileHandler = static::createStub(ProductExportFileHandlerInterface::class);
+        $fileHandler->method('getFilePath')->willReturnCallback(
+            static fn (ProductExportEntity $productExport, bool $partialGeneration = false): string => $partialGeneration ? 'export/feed.xml.partial' : 'export/feed.xml'
+        );
+        $fileHandler->method('finalizePartialProductExport')->willReturnCallback($finalize);
+
+        return new PartialProductExportStorage($this->fileSystem, $fileHandler);
     }
 
     /**

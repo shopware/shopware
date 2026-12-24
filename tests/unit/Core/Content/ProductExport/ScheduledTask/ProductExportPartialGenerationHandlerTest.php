@@ -18,6 +18,7 @@ use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGenera
 use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGenerationHandler;
 use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
+use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGeneratorInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRendererInterface;
 use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
@@ -243,6 +244,22 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
         static::assertSame('<feed><item>old</item></feed>', $this->fileSystem->read(self::FEED_PATH));
         static::assertCount(1, $this->productExportRepository->updates);
+    }
+
+    public function testExportStaysUnfinishedWhenTheFileHandlerDoesNotFinalize(): void
+    {
+        $fileHandler = static::createStub(ProductExportFileHandlerInterface::class);
+        $fileHandler->method('getFilePath')->willReturn(self::FEED_PATH);
+        $fileHandler->method('finalizePartialProductExport')->willReturn(false);
+        $this->partialStorage = new PartialProductExportStorage($this->fileSystem, $fileHandler);
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: false),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
+
+        static::assertCount(1, $this->productExportRepository->updates);
+        static::assertTrue($this->productExportRepository->updates[0][0]['isRunning']);
     }
 
     public function testNewRunDiscardsChunksOfAnAbortedRun(): void

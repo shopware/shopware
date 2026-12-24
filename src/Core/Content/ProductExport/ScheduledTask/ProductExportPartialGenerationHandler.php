@@ -247,7 +247,9 @@ final readonly class ProductExportPartialGenerationHandler
             $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
         }
 
-        $this->partialStorage->finalize($productExport, $headerContent, $lastStartOffset, $lastContent, $footerContent);
+        if (!$this->partialStorage->finalize($productExport, $headerContent, $lastStartOffset, $lastContent, $footerContent)) {
+            return;
+        }
 
         $this->productExportRepository->update(
             [

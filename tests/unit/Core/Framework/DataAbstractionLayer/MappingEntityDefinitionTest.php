@@ -18,14 +18,14 @@ class MappingEntityDefinitionTest extends TestCase
 {
     public function testGetCollectionClassThrowsForTheMappingEntity(): void
     {
-        $this->expectExceptionObject(MappingEntityClassesException::forEntity('product_category'));
+        $this->expectExceptionObject(new MappingEntityClassesException('product_category'));
 
         (new ProductCategoryDefinition())->getCollectionClass();
     }
 
     public function testGetEntityClassThrowsForTheMappingEntity(): void
     {
-        $this->expectExceptionObject(MappingEntityClassesException::forEntity('product_category'));
+        $this->expectExceptionObject(new MappingEntityClassesException('product_category'));
 
         (new ProductCategoryDefinition())->getEntityClass();
     }

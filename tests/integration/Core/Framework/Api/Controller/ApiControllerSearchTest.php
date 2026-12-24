@@ -272,6 +272,7 @@ class ApiControllerSearchTest extends TestCase
         $content = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
         static::assertSame('FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES', $content['errors'][0]['code']);
         static::assertStringContainsString('product_category', $content['errors'][0]['detail']);
+        static::assertSame(['entity' => 'product_category'], $content['errors'][0]['meta']['parameters']);
     }
 
     /**

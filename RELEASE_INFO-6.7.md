@@ -46,8 +46,10 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 ### Searching a mapping entity answers 400
 
 Searching or listing a mapping entity, such as `product_category`, through the API now answers HTTP 400 with the error code `FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES` instead of 500.
-The message names the entity and points to the association of the entity it links.
-The exception class `MappingEntityClassesException` is unchanged, so PHP callers keep catching it.
+The message names the entity and points to the association of the entity it links, and the error lists the entity name in `meta.parameters.entity`.
+PHP callers keep catching `MappingEntityClassesException`.
+Its constructor takes the entity name as a new optional first argument, read through `func_get_args()` until it becomes a real parameter in 6.8.
+Subclasses that override the constructor should accept it as well.
 
 ### MCP write results report the operation of every record
 

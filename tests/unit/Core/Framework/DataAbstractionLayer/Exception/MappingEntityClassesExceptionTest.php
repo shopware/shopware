@@ -25,12 +25,20 @@ class MappingEntityClassesExceptionTest extends TestCase
         static::assertSame('FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES', $exception->getErrorCode());
     }
 
-    public function testForEntityNamesTheEntity(): void
+    public function testDefaultConstructorHasNoParameters(): void
     {
-        $exception = MappingEntityClassesException::forEntity('product_category');
+        static::assertSame([], (new MappingEntityClassesException())->getParameters());
+    }
 
-        static::assertStringContainsString('"product_category"', $exception->getMessage());
-        static::assertStringContainsString('association', $exception->getMessage());
+    public function testEntityNameIsInMessageAndParameters(): void
+    {
+        $exception = new MappingEntityClassesException('product_category');
+
+        static::assertSame(
+            'Entity "product_category" is a mapping entity and has no entities of its own. Read it through the many-to-many association of the entity it links, or write to it with a sync operation.',
+            $exception->getMessage()
+        );
+        static::assertSame(['entity' => 'product_category'], $exception->getParameters());
         static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
         static::assertSame('FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES', $exception->getErrorCode());
     }

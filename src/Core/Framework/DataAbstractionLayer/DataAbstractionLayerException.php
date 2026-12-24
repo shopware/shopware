@@ -1441,7 +1441,7 @@ class DataAbstractionLayerException extends HttpException
 
     public static function mappingEntityHasNoClasses(string $entityName): MappingEntityClassesException
     {
-        return MappingEntityClassesException::forEntity($entityName);
+        return new MappingEntityClassesException($entityName);
     }
 
     /**

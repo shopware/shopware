@@ -71,7 +71,7 @@ class SystemCheckCommand extends Command
         $this->printOutput($input, $output, $verbose, $result, $format);
 
         foreach ($result as $check) {
-            if ($check->healthy !== true) {
+            if ($check->healthy === false) {
                 return Command::FAILURE;
             }
         }
@@ -98,7 +98,7 @@ class SystemCheckCommand extends Command
 
         $isJsonOutput = $format === 'json';
         $rows = array_map(
-            static fn (Result $result) => [
+            static fn (Result $result): array => [
                 'name' => $result->name,
                 'healthy' => $result->healthy,
                 'status' => $result->status->name,

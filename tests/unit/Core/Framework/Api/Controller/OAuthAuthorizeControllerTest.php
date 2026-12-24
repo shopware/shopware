@@ -28,6 +28,7 @@ use Shopware\Core\Framework\Mcp\McpAllowedHostsProvider;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -117,6 +118,18 @@ class OAuthAuthorizeControllerTest extends TestCase
         $this->authorizationServer->expects($this->never())->method('validateAuthorizationRequest');
 
         $this->expectException(ApiException::class);
+        $this->expectExceptionMessageMatches('/Auth throttled/');
+
+        $this->controller->authorize(Request::create('/api/oauth/authorize', 'GET', self::QUERY));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testAuthorizeIsThrottledWithNotificationCodeUntilNextMajor(): void
+    {
+        $this->rateLimiter->expects($this->once())->method('ensureAccepted')->willThrowException(new RateLimitExceededException(time() + 30));
+        $this->authorizationServer->expects($this->never())->method('validateAuthorizationRequest');
+
+        $this->expectException(ApiException::class);
         $this->expectExceptionMessageMatches('/Notification throttled/');
 
         $this->controller->authorize(Request::create('/api/oauth/authorize', 'GET', self::QUERY));
@@ -185,7 +198,7 @@ class OAuthAuthorizeControllerTest extends TestCase
         $authorizationRequest = new ShopwareAuthorizationRequest();
         $this->authorizationServer->expects($this->once())->method('validateAuthorizationRequest')->willReturn($authorizationRequest);
         $this->authorizationServer->expects($this->once())->method('completeAuthorizationRequest')
-            ->willReturnCallback(static function (ShopwareAuthorizationRequest $request) {
+            ->willReturnCallback(static function (ShopwareAuthorizationRequest $request): ResponseInterface {
                 static::assertSame('http://shop.example/api/_mcp', $request->getResource());
 
                 $response = new OAuthRedirectResponse();
@@ -340,7 +353,7 @@ class OAuthAuthorizeControllerTest extends TestCase
 
         $this->authorizationServer->expects($this->once())
             ->method('completeAuthorizationRequest')
-            ->willReturnCallback(function (AuthorizationRequest $request) use ($authorizationRequest, $userId) {
+            ->willReturnCallback(function (AuthorizationRequest $request) use ($authorizationRequest, $userId): ResponseInterface {
                 static::assertSame($authorizationRequest, $request);
                 static::assertSame($userId, $request->getUser()?->getIdentifier());
                 static::assertTrue($request->isAuthorizationApproved());

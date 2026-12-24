@@ -419,7 +419,7 @@ class MailDataSimulator
                     $mappingDefinition
                         ->getFields()
                         ->filter(
-                            fn (Field $field) => $field instanceof FkField && $field->getStorageName() === $associationField->getMappingReferenceColumn()
+                            fn (Field $field): bool => $field instanceof FkField && $field->getStorageName() === $associationField->getMappingReferenceColumn()
                         )
                         ->first();
                 \assert($fkField instanceof FkField);
@@ -496,8 +496,8 @@ class MailDataSimulator
                     Random::getInteger(100, 1000000) / 100,
                     new CalculatedTaxCollection([new CalculatedTax(
                         Random::getInteger(100, 100000) / 100,
-                        Random::getInteger(100, 1000000) / 100,
                         19.0,
+                        Random::getInteger(100, 1000000) / 100,
                     )]),
                     new TaxRuleCollection([new TaxRule(
                         19.0,
@@ -511,8 +511,8 @@ class MailDataSimulator
                     Random::getInteger(100, 1000000) / 100,
                     new CalculatedTaxCollection([new CalculatedTax(
                         Random::getInteger(100, 100000) / 100,
-                        Random::getInteger(100, 1000000) / 100,
                         19.0,
+                        Random::getInteger(100, 1000000) / 100,
                     )]),
                     new TaxRuleCollection([new TaxRule(
                         19.0,
@@ -597,7 +597,7 @@ class MailDataSimulator
                 return 'max.mustermann@example.com';
 
             case $field instanceof FloatField:
-                return Random::getInteger(100, 1000000) / 100;
+                return (float) Random::getInteger(100, 1000000) / 100;
 
             case $field instanceof IdField:
                 return Uuid::randomHex();

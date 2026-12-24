@@ -544,7 +544,7 @@ class ApiController extends AbstractController
         if ($association instanceof ManyToManyAssociationField) {
             // fetch inverse association definition for filter
             $reverse = $definition->getFields()->firstWhere(
-                static fn (Field $field) => $field instanceof ManyToManyAssociationField && $association->getMappingDefinition() === $field->getMappingDefinition()
+                static fn (Field $field): bool => $field instanceof ManyToManyAssociationField && $association->getMappingDefinition() === $field->getMappingDefinition()
             );
 
             // contains now the inverse side association: category.products
@@ -1004,7 +1004,7 @@ class ApiController extends AbstractController
     private function urlToCamelCase(string $name): string
     {
         $parts = explode('-', $name);
-        $parts = array_map('ucfirst', $parts);
+        $parts = array_map(ucfirst(...), $parts);
 
         return lcfirst(implode('', $parts));
     }

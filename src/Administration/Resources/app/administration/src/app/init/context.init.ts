@@ -146,6 +146,22 @@ export default function initializeContext(): void {
         };
     });
 
+    Shopware.ExtensionAPI.handle('contextAclToken', (_, { _event_ }) => {
+        const extension = Object.values(Shopware.Store.get('extensions').extensionsState).find((ext) => {
+            return isOriginOf(ext.baseUrl, _event_.origin);
+        });
+
+        if (!extension) {
+            return Promise.reject(new Error(`Could not find an extension with the given event origin "${_event_.origin}"`));
+        }
+
+        if (extension.type !== 'app') {
+            return Promise.reject(new Error(`Extension "${extension.name}" is not an app and cannot request an ACL token`));
+        }
+
+        return Shopware.Service('extensionSdkService').getAclToken(extension.name);
+    });
+
     const contextStore = Shopware.Store.get('context');
 
     watch(
@@ -207,4 +223,12 @@ export default function initializeContext(): void {
     Shopware.ExtensionAPI.handle('contextShopId', () => {
         return contextStore.app.config.shopId;
     });
+}
+
+function isOriginOf(baseUrl: string, origin: string): boolean {
+    try {
+        return new URL(baseUrl).origin === origin;
+    } catch {
+        return false;
+    }
 }

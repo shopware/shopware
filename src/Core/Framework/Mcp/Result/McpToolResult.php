@@ -64,6 +64,21 @@ final readonly class McpToolResult
     }
 
     /**
+     * The canonical failure for a denied call: the code `missing_privilege`, the message "Missing privilege: …"
+     * and the privileges in `details.privileges`, so a client can match on the code and read the list.
+     *
+     * @param non-empty-list<string> $privileges
+     */
+    public static function missingPrivileges(array $privileges): self
+    {
+        return self::failure(
+            \sprintf('Missing privilege: %s', implode(', ', $privileges)),
+            McpToolError::MISSING_PRIVILEGE,
+            ['privileges' => $privileges],
+        );
+    }
+
+    /**
      * @phpstan-assert-if-true !null $this->error
      *
      * @phpstan-assert-if-false null $this->error

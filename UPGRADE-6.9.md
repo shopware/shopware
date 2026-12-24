@@ -2,6 +2,22 @@
 
 # Core
 
+## Legacy cheapest-price storage removed
+
+The legacy `product.cheapest_price` column and its read fallback were removed.
+Update extensions that read serialized cheapest prices directly to use `product.cheapest_price_blob`; prefer product APIs and indexing for reads and writes.
+The JSON `cheapest_price_accessor` column was unchanged.
+
+The normal 6.9 migration copies remaining non-null legacy values into the blob column in bounded batches and clears the copied legacy values atomically.
+It preserves blob-only prices already migrated by 6.8 indexing and does not recalculate prices.
+Run product price indexing during 6.8 to reduce the work remaining at upgrade time; untouched products still require copying during the 6.9 upgrade.
+Keep storefront traffic stopped until `system:update:finish` completes and the remaining data is available in the blob column.
+
+The destructive migration was only scheduled after the normal copy completed successfully.
+A failed copy retained its source for retry and prevented destructive removal.
+The destructive step only removed the unused legacy column and preserved newer blob values.
+The default safe migration mode retains the unused legacy column for later removal.
+
 ## Drain legacy media indexing iterations before upgrading
 
 Shopware 6.8 workers acknowledged pending `media.indexer` iteration messages from 6.7 after the service was removed.
@@ -136,6 +152,69 @@ If `icon` or `subline` is not set, it passes the module icon or description that
 Usages with custom `icon` slot content, markup in the default slot, conditional `icon` or default slot templates or dynamic bindings are only reported and have to be migrated manually.
 Check the `TODO Codemod` comment the rule adds above each converted usage.
 It names removed props and bound values that no longer fall back to the module icon or description.
+
+## Product detail `showProductCard()` and `modeSettings` removed
+
+The product detail page always shows all tabs and cards since the advanced mode was removed in 6.8.
+These members, which still told which card to show, were removed without replacement:
+
+- `sw-product-detail-base` and `sw-product-detail-specifications`: the method `showProductCard()`
+- `sw-product-detail`: the computed property `modeSettings`
+- the `swProductDetail` store: the state `modeSettings` and the action `showProductCard()`
+
+Remove conditions on them from your overrides, for example `v-show="showProductCard('media')"`, because the content they guarded always shows.
+
+## `sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` removed
+
+The deprecated radio components were removed.
+Use the Meteor radio group instead:
+
+```html
+<!-- Before -->
+<sw-radio-field
+    v-model:value="shippingMode"
+    label="Shipping"
+    description="Applies to new orders"
+    :options="shippingModes"
+/>
+
+<!-- After -->
+<mt-radio-group-root
+    v-model="shippingMode"
+    label="Shipping"
+    hint="Applies to new orders"
+>
+    <mt-radio-group-list>
+        <mt-radio-group-item
+            v-for="(option, index) in shippingModes"
+            :id="`my-plugin-shipping-mode-${index}`"
+            :key="index"
+            :value="option.value"
+            :label="option.name"
+        />
+    </mt-radio-group-list>
+</mt-radio-group-root>
+```
+
+Each item needs an `id` that is unique on the page.
+Fields with `block` become `mt-radio-group-card-item`s, and so do options with a `description` or `helpText`, which the card item shows as its `description`.
+Options with custom content, which `sw-radio-field` rendered from its `custom-field-*` slots, become `mt-radio-group-custom-item`s, which render their default slot as the option.
+`bordered`, `required` and the inheritance props have no equivalent, and overrides of the `sw_radio_field*` and `sw_radio_panel*` Twig blocks no longer apply.
+
+`sw-boolean-radio-group` becomes a root with two items whose values are `true` and `false`.
+Each `sw-radio-panel` becomes an `mt-radio-group-card-item`, and the panels that share a `v-model` become one root.
+The `radio` type of `sw-form-field-renderer` and `sw-order-saveable-field` was removed, render the radio group yourself.
+
+The `sw-deprecation-rules/no-sw-radio-field-usage` ESLint rule of the Administration extension tooling converts most `sw-radio-field` usages automatically:
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --fix
+```
+
+Fields with `block` get `mt-radio-group-card-item`s, all others `mt-radio-group-item`s.
+Usages with slot content, dynamic bindings, a bound `block` or inheritance props, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
+Check the `TODO Codemod` comment the rule adds above each converted usage.
+It names the props and option fields the converted markup no longer renders.
 
 ## Legacy document components removed
 

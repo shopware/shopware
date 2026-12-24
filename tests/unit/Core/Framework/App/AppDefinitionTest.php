@@ -8,6 +8,7 @@ use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppDefinition;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -33,6 +34,24 @@ class AppDefinitionTest extends TestCase
     public function testFieldsAreDefined(): void
     {
         static::assertNotNull($this->createDefinition()->getFields()->get('id'));
+    }
+
+    public function testAppSettingsAreRequired(): void
+    {
+        $fields = $this->createDefinition()->getFields();
+
+        static::assertTrue($fields->get('sourceType')?->is(Required::class));
+        static::assertTrue($fields->get('selfManaged')?->is(Required::class));
+        static::assertTrue($fields->get('templateLoadPriority')?->is(Required::class));
+    }
+
+    public function testRequiredAppSettingsHaveDefaults(): void
+    {
+        $defaults = $this->createDefinition()->getDefaults();
+
+        static::assertSame('local', $defaults['sourceType']);
+        static::assertFalse($defaults['selfManaged']);
+        static::assertSame(0, $defaults['templateLoadPriority']);
     }
 
     private function createDefinition(): AppDefinition

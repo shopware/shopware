@@ -178,6 +178,22 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         static::assertCount(1, $this->messageBus->getMessages());
     }
 
+    public function testFirstBatchWithoutProductsReplacesTheFeedWithAnEmptyOne(): void
+    {
+        $this->fileSystem->write(self::FEED_PATH, '<feed><item>old</item></feed>');
+        $generator = $this->createGenerator([new ProductExportResult('', [])]);
+
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
+
+        static::assertSame('<feed></feed>', $this->fileSystem->read(self::FEED_PATH));
+        static::assertSame([], $this->messageBus->getMessages());
+
+        static::assertCount(2, $this->productExportRepository->updates);
+        static::assertTrue($this->productExportRepository->updates[0][0]['isRunning']);
+        static::assertFalse($this->productExportRepository->updates[1][0]['isRunning']);
+        static::assertInstanceOf(\DateTimeInterface::class, $this->productExportRepository->updates[1][0]['generatedAt']);
+    }
+
     public function testExportWithoutResultIsFinalizedWithHeaderAndFooter(): void
     {
         $generator = $this->createGenerator([null]);
@@ -303,6 +319,7 @@ class ProductExportGeneratorStub implements ProductExportGeneratorInterface
         TestCase::assertTrue($exportBehavior->batchMode());
         TestCase::assertFalse($exportBehavior->generateHeader());
         TestCase::assertFalse($exportBehavior->generateFooter());
+        TestCase::assertTrue($exportBehavior->allowEmpty());
 
         $this->requestedOffsets[] = $exportBehavior->offset();
         $this->clock->sleep($this->secondsPerBatch);

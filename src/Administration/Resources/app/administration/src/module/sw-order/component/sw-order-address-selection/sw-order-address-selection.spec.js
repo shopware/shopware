@@ -51,6 +51,43 @@ function createCustomerMock() {
     };
 }
 
+const repositorySave = jest.fn();
+
+function page() {
+    return new DOMWrapper(document.body);
+}
+
+async function openAddressSelect(wrapper) {
+    await wrapper.find('.sw-order-address-selection .sw-select__selection').trigger('click');
+    await flushPromises();
+}
+
+async function openNewAddressModal(wrapper) {
+    await openAddressSelect(wrapper);
+    await page().get('.sw-select-result__add-new-address').trigger('click');
+    await flushPromises();
+}
+
+async function openOrderAddressModal(wrapper) {
+    await openAddressSelect(wrapper);
+    await page().get('.sw-select-option--0 .sw-context-menu-item').trigger('click');
+    await flushPromises();
+}
+
+async function markAsDefault(wrapper, name, value = true) {
+    wrapper.findComponent('.sw-customer-address-form__options').vm.$emit('default-address-change', {
+        name,
+        id: 'newCustomerAddressId',
+        value,
+    });
+    await flushPromises();
+}
+
+async function clickModalButton(analyticsId) {
+    await page().get(`[data-analytics-id="sw-order-address-selection.${analyticsId}"]`).trigger('click');
+    await flushPromises();
+}
+
 async function createWrapper(propsData, customerResponse = createCustomerMock()) {
     // The customer is shared between all address selections of an order, so it is loaded through the store.
     jest.spyOn(Shopware.Store.get('swOrderDetail'), 'loadCustomer').mockImplementation(() => {
@@ -113,15 +150,14 @@ async function createWrapper(propsData, customerResponse = createCustomerMock())
             },
             provide: {
                 repositoryFactory: {
-                    create: () => ({
+                    create: (entityName) => ({
                         search: () => {
                             return Promise.resolve([]);
                         },
-                        save: () => {
-                            return Promise.resolve();
-                        },
+                        save: (entity) => repositorySave(entityName, entity),
                         create: () => ({
                             _isNew: true,
+                            id: 'newCustomerAddressId',
                             getEntityName: () => 'customer_address',
                         }),
                     }),
@@ -196,6 +232,12 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
                 customerId: '63e27affb5804538b5b06cb4e344b130',
             },
         };
+
+        // Modals and popovers are teleported to the body and would otherwise be found by the next test.
+        document.body.innerHTML = '';
+
+        repositorySave.mockReset();
+        repositorySave.mockResolvedValue();
 
         wrapper = await createWrapper();
     });
@@ -393,6 +435,142 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
             '63e27affb5804538b5b06cb4e344b130',
             true,
         );
+    });
+
+    it('should not touch the default addresses of the shared customer when canceling the address modal', async () => {
+        await flushPromises();
+        jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
+
+        const customer = Shopware.Store.get('swOrderDetail').customer;
+        customer.defaultBillingAddressId = 'original-billing-address';
+
+        await openNewAddressModal(wrapper);
+        await markAsDefault(wrapper, 'billing-address');
+
+        expect(customer.defaultBillingAddressId).toBe('original-billing-address');
+
+        await clickModalButton('cancel');
+
+        expect(page().find('.sw-modal').exists()).toBe(false);
+        expect(customer.defaultBillingAddressId).toBe('original-billing-address');
+
+        // The canceled selection must not leak into the next address that is saved.
+        await openNewAddressModal(wrapper);
+        await clickModalButton('save-address');
+
+        expect(repositorySave).toHaveBeenCalledTimes(1);
+        expect(repositorySave).toHaveBeenCalledWith('customer', customer);
+        expect(customer.defaultBillingAddressId).toBe('original-billing-address');
+    });
+
+    it('should only assign the selected default addresses right before saving the customer', async () => {
+        await flushPromises();
+        jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
+
+        const customer = Shopware.Store.get('swOrderDetail').customer;
+        customer.defaultBillingAddressId = 'original-billing-address';
+        customer.defaultShippingAddressId = 'original-shipping-address';
+
+        const savedDefaultAddressIds = [];
+        repositorySave.mockImplementation((entityName, savedCustomer) => {
+            savedDefaultAddressIds.push([savedCustomer.defaultBillingAddressId, savedCustomer.defaultShippingAddressId]);
+
+            return Promise.resolve();
+        });
+
+        await openNewAddressModal(wrapper);
+        await markAsDefault(wrapper, 'billing-address');
+        await markAsDefault(wrapper, 'shipping-address');
+        await markAsDefault(wrapper, 'shipping-address', false);
+
+        expect(customer.defaultBillingAddressId).toBe('original-billing-address');
+
+        await clickModalButton('save-address');
+
+        expect(savedDefaultAddressIds).toEqual([['newCustomerAddressId', 'original-shipping-address']]);
+    });
+
+    /**
+     * A rejected address stayed in the shared customer, so it was selectable and blocked every later save.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23624
+     */
+    it('should drop an address the server rejected and keep the modal open', async () => {
+        await flushPromises();
+        jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
+
+        const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+
+        orderDetailStore.loadCustomer.mockImplementation(() => {
+            orderDetailStore.customer = createCustomerMock();
+
+            return Promise.resolve(orderDetailStore.customer);
+        });
+
+        repositorySave.mockRejectedValue(new Error('ZIP_CODE_INVALID'));
+
+        await openNewAddressModal(wrapper);
+        await clickModalButton('save-address');
+
+        expect(createNotification).toHaveBeenCalledWith(
+            expect.objectContaining({ variant: 'error', message: 'sw-order.detail.messageSaveError' }),
+        );
+        expect(page().find('.sw-modal').exists()).toBe(true);
+        expect(orderDetailStore.customer.addresses.has('newCustomerAddressId')).toBe(false);
+        expect(wrapper.emitted('change-address')).toBeUndefined();
+    });
+
+    it('should not turn an order address into a default address of the customer', async () => {
+        await flushPromises();
+        jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
+
+        const customer = Shopware.Store.get('swOrderDetail').customer;
+        customer.defaultBillingAddressId = 'original-billing-address';
+
+        await openOrderAddressModal(wrapper);
+        await markAsDefault(wrapper, 'billing-address');
+        await clickModalButton('save-address');
+
+        expect(repositorySave).toHaveBeenCalledTimes(1);
+        expect(repositorySave).toHaveBeenCalledWith('order', Shopware.Store.get('swOrderDetail').order);
+        expect(customer.defaultBillingAddressId).toBe('original-billing-address');
+
+        // Saving a customer address afterwards must not persist the default checked on the order address.
+        await openNewAddressModal(wrapper);
+        await clickModalButton('save-address');
+
+        expect(repositorySave).toHaveBeenLastCalledWith('customer', customer);
+        expect(customer.defaultBillingAddressId).toBe('original-billing-address');
+    });
+
+    it('should keep addresses with different hashes even when their contents match', async () => {
+        await flushPromises();
+
+        Shopware.Store.get('swOrderDetail').customer.addresses.push({
+            street: 'Denesik Bridge',
+            zipcode: '05132',
+            city: 'Bernierstad',
+            company: 'Muster SE',
+            department: 'People & Culture',
+            id: 'same-content-different-hash',
+            hash: 'different-hash',
+            country: {
+                translated: {
+                    name: 'Buzbach',
+                },
+            },
+            getEntityName: () => 'customer_address',
+        });
+        await flushPromises();
+
+        await openAddressSelect(wrapper);
+
+        const matchingOptions = page()
+            .findAll('.sw-select-result-list__item-list .sw-select-result')
+            .filter((option) => option.text().includes('Denesik Bridge'));
+
+        expect(matchingOptions).toHaveLength(2);
     });
 
     /**
@@ -671,5 +849,91 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
 
         expect(selectedAddress.exists()).toBe(true);
         expect(selectedAddressContent.text()).toBe('Denesik Bridge, 05132 Bernierstad');
+    });
+
+    it('should load the customer of the new order when the order is replaced while the selection stays mounted', async () => {
+        await flushPromises();
+
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+        orderDetailStore.order = {
+            ...orderDetailStore.order,
+            id: 'second-order-id',
+            orderCustomer: {
+                customerId: '2b8f9d5e0c4a4b1f8e7d6c5b4a392817',
+            },
+        };
+        await flushPromises();
+
+        expect(orderDetailStore.loadCustomer).toHaveBeenLastCalledWith('2b8f9d5e0c4a4b1f8e7d6c5b4a392817');
+    });
+
+    it('should load the new customer when the customer of the same order changes', async () => {
+        await flushPromises();
+
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+        orderDetailStore.order = {
+            ...orderDetailStore.order,
+            orderCustomer: {
+                customerId: '2b8f9d5e0c4a4b1f8e7d6c5b4a392817',
+            },
+        };
+        await flushPromises();
+
+        expect(orderDetailStore.loadCustomer).toHaveBeenLastCalledWith('2b8f9d5e0c4a4b1f8e7d6c5b4a392817');
+    });
+
+    it('should load the customer again when the next order belongs to the same customer', async () => {
+        await flushPromises();
+
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+        orderDetailStore.loadCustomer.mockClear();
+
+        // the order detail page resets the customer before it loads the next order
+        orderDetailStore.resetCustomer();
+        orderDetailStore.order = { ...orderDetailStore.order, id: 'second-order-id' };
+        await flushPromises();
+
+        expect(orderDetailStore.loadCustomer).toHaveBeenCalledTimes(1);
+        expect(orderDetailStore.loadCustomer).toHaveBeenCalledWith('63e27affb5804538b5b06cb4e344b130');
+        expect(orderDetailStore.customer).not.toBeNull();
+    });
+
+    it('should drop the address state of the previous order when the order is replaced', async () => {
+        await flushPromises();
+        jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
+
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+        orderDetailStore.customer.defaultShippingAddressId = 'original-shipping-address';
+
+        await openNewAddressModal(wrapper);
+        await markAsDefault(wrapper, 'shipping-address');
+
+        orderDetailStore.order = {
+            ...orderDetailStore.order,
+            id: 'second-order-id',
+        };
+        await wrapper.setProps({ address: { ...wrapper.props('address'), id: 'second-order-address-id' } });
+        await flushPromises();
+
+        expect(wrapper.findComponent('.sw-customer-address-form__options').exists()).toBe(false);
+
+        await openAddressSelect(wrapper);
+        await page().get('.sw-select-option--1').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.emitted('change-address').at(-1)).toEqual([
+            {
+                orderAddressId: 'second-order-address-id',
+                customerAddressId: '652e9e571cc94bd898077f256dcf629f',
+                type: 'billing',
+                edited: false,
+            },
+        ]);
+
+        await openNewAddressModal(wrapper);
+        await clickModalButton('save-address');
+
+        expect(repositorySave).toHaveBeenLastCalledWith('customer', orderDetailStore.customer);
+        expect(orderDetailStore.customer.defaultShippingAddressId).toBe('original-shipping-address');
     });
 });

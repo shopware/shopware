@@ -163,7 +163,8 @@ final readonly class ProductExportPartialGenerationHandler
                     batchMode: true,
                     generateHeader: false,
                     generateFooter: false,
-                    offset: $offset
+                    offset: $offset,
+                    allowEmpty: true
                 )
             );
 

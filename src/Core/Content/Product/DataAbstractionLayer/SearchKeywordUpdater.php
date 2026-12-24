@@ -25,7 +25,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NandFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -49,16 +48,17 @@ class SearchKeywordUpdater implements ResetInterface
     /**
      * @internal
      *
-     * @param EntityRepository<LanguageCollection> $languageRepository
      * @param EntityRepository<ProductCollection> $productRepository
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
-        private readonly EntityRepository $languageRepository,
+        private readonly ProductIndexingLanguageLoader $languageLoader,
         private readonly EntityRepository $productRepository,
         private readonly ProductSearchKeywordAnalyzerInterface $analyzer,
         private readonly ClockInterface $clock,
         private readonly bool $searchKeywordIndexingEnabled = true,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
     ) {
     }
 
@@ -75,11 +75,7 @@ class SearchKeywordUpdater implements ResetInterface
             return;
         }
 
-        $criteria = new Criteria();
-        $criteria->addFilter(new NandFilter([new EqualsFilter('salesChannels.id', null)]));
-        $languages = $this->languageRepository->search($criteria, Context::createDefaultContext())->getEntities();
-
-        $languages = $this->sortLanguages($languages);
+        $languages = $this->sortLanguages($this->languageLoader->load());
 
         $products = [];
         foreach ($languages as $language) {
@@ -121,7 +117,7 @@ class SearchKeywordUpdater implements ResetInterface
         $criteria = new Criteria();
         $this->buildCriteria(array_column($configFields, 'field'), $criteria, $context);
 
-        foreach (array_chunk($ids, self::BATCH_SIZE) as $chunk) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunk) {
             $criteria->setIds($chunk);
             $products = $this->productRepository->search($criteria, $context);
             foreach ($products->getEntities() as $product) {
@@ -269,7 +265,7 @@ class SearchKeywordUpdater implements ResetInterface
         sort($ids);
 
         $locked = [];
-        foreach (array_chunk($ids, self::BATCH_SIZE) as $chunk) {
+        foreach (array_chunk($ids, $this->indexingBatchSize) as $chunk) {
             $locked = [...$locked, ...array_keys($this->connection->fetchAllKeyValue(
                 'SELECT LOWER(HEX(id)), id FROM product WHERE id IN (:ids) AND version_id = :version ORDER BY id FOR UPDATE',
                 ['ids' => $chunk, 'version' => $versionId],
@@ -379,7 +375,7 @@ class SearchKeywordUpdater implements ResetInterface
         foreach ($accessors as $accessor) {
             $fields = EntityDefinitionQueryHelper::getFieldsOfAccessor($definition, $accessor);
 
-            $fields = array_filter($fields, static fn (Field $field) => $field instanceof AssociationField);
+            $fields = array_filter($fields, static fn (Field $field): bool => $field instanceof AssociationField);
 
             if ($fields === []) {
                 continue;
@@ -387,7 +383,7 @@ class SearchKeywordUpdater implements ResetInterface
 
             $lastAssociationField = $fields[\count($fields) - 1];
 
-            $path = array_map(static fn (Field $field) => $field->getPropertyName(), $fields);
+            $path = array_map(static fn (Field $field): string => $field->getPropertyName(), $fields);
 
             $association = implode('.', $path);
             if ($association === 'parent') {
@@ -469,7 +465,7 @@ class SearchKeywordUpdater implements ResetInterface
         $criteria = new Criteria();
         $criteria->addFields(['name']);
 
-        foreach (array_chunk(array_keys($productsByParentId), self::BATCH_SIZE) as $chunk) {
+        foreach (array_chunk(array_keys($productsByParentId), $this->indexingBatchSize) as $chunk) {
             $criteria->setIds($chunk);
             $parentProducts = $this->productRepository->search($criteria, $context);
             foreach ($parentProducts->getEntities() as $parent) {
@@ -508,7 +504,7 @@ class SearchKeywordUpdater implements ResetInterface
         /** @var list<ConfigField> $all */
         $all = $query->executeQuery()->fetchAllAssociative();
 
-        $fields = array_filter($all, static fn (array $field) => $field['language_id'] === $languageId);
+        $fields = array_filter($all, static fn (array $field): bool => $field['language_id'] === $languageId);
 
         if ($fields !== []) {
             $this->config[$languageId] = $fields;
@@ -516,7 +512,7 @@ class SearchKeywordUpdater implements ResetInterface
             return $fields;
         }
 
-        $fields = array_filter($all, static fn (array $field) => $field['language_id'] === Defaults::LANGUAGE_SYSTEM);
+        $fields = array_filter($all, static fn (array $field): bool => $field['language_id'] === Defaults::LANGUAGE_SYSTEM);
         $this->config[$languageId] = $fields;
 
         return $fields;
@@ -535,7 +531,7 @@ class SearchKeywordUpdater implements ResetInterface
         return array_filter(array_merge(
             [$defaultLanguage],
             $languages->filterByProperty('parentId', null)->getElements(),
-            $languages->filter(static fn (LanguageEntity $language) => $language->getParentId() !== null)->getElements()
+            $languages->filter(static fn (LanguageEntity $language): bool => $language->getParentId() !== null)->getElements()
         ));
     }
 }

@@ -18,9 +18,23 @@ final class McpEntityIncludesStub
 {
     use McpEntityIncludes;
 
-    public function launchApplyDefaultIncludes(EntityDefinition $definition, Criteria $criteria): void
+    /**
+     * @return list<string>
+     */
+    public function launchApplyDefaultIncludes(EntityDefinition $definition, Criteria $criteria): array
     {
-        $this->applyDefaultIncludes($definition, $criteria);
+        return $this->applyDefaultIncludes($definition, $criteria);
+    }
+
+    /**
+     * @param array<string, mixed> $encoded
+     * @param list<string> $narrowedEntities
+     *
+     * @return array<string, mixed>
+     */
+    public function launchNarrowTranslated(array $encoded, EntityDefinition $definition, Criteria $criteria, array $narrowedEntities): array
+    {
+        return $this->narrowTranslated($encoded, $definition, $criteria, $narrowedEntities);
     }
 
     /**

@@ -256,7 +256,7 @@ class CartOrderRouteTest extends TestCase
         $data = new RequestDataBag();
         $data->set('hash', $cart->getHash());
 
-        $calculatedCart = new Cart('calculated');
+        $calculatedCart = clone $cart;
 
         $cartCalculator = $this->createMock(CartCalculator::class);
         $cartCalculator->expects($this->once())
@@ -336,6 +336,28 @@ class CartOrderRouteTest extends TestCase
         static::expectException(CartException::class);
 
         $this->buildRoute()->order($cart, $this->context, $data);
+    }
+
+    public function testHashMismatchExceptionWhenCartChangesWhileWaitingForTheLock(): void
+    {
+        $cart = new Cart('token');
+        $cart->setPrice(new CartPrice(55, 55, 55, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_FREE));
+        $cart->add(new LineItem('id', 'type'));
+
+        $data = new RequestDataBag();
+        $data->set('hash', $this->cartContextHasher->generate($cart, $this->context));
+
+        $calculatedCart = clone $cart;
+        $calculatedCart->setPrice(new CartPrice(90, 90, 90, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_FREE));
+
+        $this->cartCalculator->method('calculate')->willReturn($calculatedCart);
+
+        $orderPersister = $this->createMock(OrderPersister::class);
+        $orderPersister->expects($this->never())->method('persist');
+
+        $this->expectExceptionObject(CartException::hashMismatch('token'));
+
+        $this->buildRoute(orderPersister: $orderPersister)->order($cart, $this->context, $data);
     }
 
     public function testRouteUsesLock(): void

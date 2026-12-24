@@ -96,6 +96,7 @@ jobs:
   php:
     if: (github.repository == 'shopware/shopware' || github.event_name == 'workflow_dispatch') && github.ref_type != 'tag'
     permissions:
+      actions: read # php.yml downloads the code style result cache of trunk
       contents: read
       id-token: write
       pull-requests: read

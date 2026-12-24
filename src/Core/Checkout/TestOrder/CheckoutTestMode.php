@@ -29,6 +29,8 @@ final class CheckoutTestMode
     /**
      * Tells storefront JavaScript on cached pages that a test session is active.
      * Only a display hint: the session attribute decides whether an order becomes a test order.
+     *
+     * @internal
      */
     final public const MARKER_COOKIE = 'sw-test-session';
 

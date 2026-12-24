@@ -40,7 +40,12 @@ class AdminProductStreamController extends AbstractController
     ) {
     }
 
-    #[Route(path: '/api/_admin/product-stream-preview/{salesChannelId}', name: 'api.admin.product-stream-preview', methods: ['POST'])]
+    #[Route(
+        path: '/api/_admin/product-stream-preview/{salesChannelId}',
+        name: 'api.admin.product-stream-preview',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['product:read']],
+        methods: ['POST']
+    )]
     public function productStreamPreview(string $salesChannelId, Request $request, Context $context): JsonResponse
     {
         $salesChannelContext = $this->salesChannelContextService->get(

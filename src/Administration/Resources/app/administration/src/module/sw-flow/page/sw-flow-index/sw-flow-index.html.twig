@@ -53,26 +53,28 @@
                     position-identifier="sw-flow-listing"
                     :default-item="$route.name"
                     :items="flowTabs"
-                    :small="true"
+                    :small="false"
                 />
 
-                <template v-if="isLoading">
-                    <sw-skeleton />
-                    <sw-skeleton />
-                </template>
+                <div class="sw-flow-list__tab-content">
+                    <template v-if="isLoading">
+                        <sw-skeleton />
+                        <sw-skeleton />
+                    </template>
 
-                <template v-else>
-                    <router-view
-                        v-slot="{ Component }"
-                    >
-                        <component
-                            :is="Component"
-                            :is-loading="isLoading"
-                            :search-term="term"
-                            @on-update-total="onUpdateTotalFlow"
-                        />
-                    </router-view>
-                </template>
+                    <template v-else>
+                        <router-view
+                            v-slot="{ Component }"
+                        >
+                            <component
+                                :is="Component"
+                                :is-loading="isLoading"
+                                :search-term="term"
+                                @on-update-total="onUpdateTotalFlow"
+                            />
+                        </router-view>
+                    </template>
+                </div>
             </template>
 
             <sw-silence-deprecations

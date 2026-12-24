@@ -86,6 +86,11 @@ async function createWrapper(ruleId = null) {
                                 type: String,
                                 required: true,
                             },
+                            small: {
+                                type: Boolean,
+                                required: false,
+                                default: undefined,
+                            },
                         },
                         template: '<div class="mt-tabs"></div>',
                     },
@@ -219,6 +224,7 @@ describe('module/sw-flow/component/sw-flow-rule-modal', () => {
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
         expect(tabs.props('positionIdentifier')).toBe('sw-flow-rule-modal');
+        expect(tabs.props('small')).toBe(false);
         expect(tabs.props('defaultItem')).toBe('detail');
         expect(tabs.props('items')).toEqual([
             {

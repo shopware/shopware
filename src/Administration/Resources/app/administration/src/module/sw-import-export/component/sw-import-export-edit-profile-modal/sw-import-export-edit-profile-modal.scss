@@ -5,6 +5,10 @@
         margin-right: -30px;
     }
 
+    &__tab-content {
+        padding: var(--scale-size-20) 0;
+    }
+
     &__text {
         font-size: var(--font-size-xs);
         color: var(--color-text-primary-default);

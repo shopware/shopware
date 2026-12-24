@@ -91,6 +91,11 @@ async function createWrapper(
                                 type: String,
                                 required: true,
                             },
+                            small: {
+                                type: Boolean,
+                                required: false,
+                                default: undefined,
+                            },
                         },
                         template: '<div class="mt-tabs"></div>',
                     },
@@ -152,6 +157,7 @@ describe('module/sw-import-export/components/sw-import-export-edit-profile-modal
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
         expect(tabs.props('positionIdentifier')).toBe('sw-import-export-edit-profile-modal');
+        expect(tabs.props('small')).toBe(false);
         expect(tabs.props('defaultItem')).toBe('general');
         expect(tabs.props('items')).toEqual([
             {

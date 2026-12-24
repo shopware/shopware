@@ -23,13 +23,16 @@
                 position-identifier="sw-import-export-edit-profile-modal"
                 :default-item="activeTab"
                 :items="profileTabs"
-                :small="true"
+                :small="false"
                 @new-item-active="activeTab = $event"
             />
             {% endblock %}
 
             {% block sw_import_export_edit_profile_modal_mt_tabs_content %}
-            <template v-if="activeTab === 'general'">
+            <div
+                v-if="activeTab === 'general'"
+                class="sw-import-export-edit-profile-modal__tab-content"
+            >
                 <sw-import-export-edit-profile-general :profile="profile" />
 
                 <sw-import-export-edit-profile-field-indicators :profile="profile" />
@@ -40,9 +43,12 @@
                     :profile="profile"
                 />
                 {% endblock %}
-            </template>
+            </div>
 
-            <template v-if="activeTab === 'mappings'">
+            <div
+                v-if="activeTab === 'mappings'"
+                class="sw-import-export-edit-profile-modal__tab-content"
+            >
                 {% block sw_import_export_edit_profile_modal_mt_tabs_mappings %}
                 {% block sw_import_export_edit_profile_modal_mt_tabs_mappings_text %}
                 <p class="sw-import-export-edit-profile-modal__text">
@@ -58,9 +64,12 @@
                 />
                 {% endblock %}
                 {% endblock %}
-            </template>
+            </div>
 
-            <template v-if="activeTab === 'advanced' && profile.type !== 'export' && profile.config.updateEntities !== false">
+            <div
+                v-if="activeTab === 'advanced' && profile.type !== 'export' && profile.config.updateEntities !== false"
+                class="sw-import-export-edit-profile-modal__tab-content"
+            >
                 {% block sw_import_export_edit_profile_modal_mt_tabs_advanced %}
                 {% block sw_import_export_edit_profile_modal_mt_tabs_advanced_text %}
                 <p class="sw-import-export-edit-profile-modal__text">
@@ -74,13 +83,16 @@
                 />
                 {% endblock %}
                 {% endblock %}
-            </template>
+            </div>
 
-            <template v-if="activeTab === 'fieldIndicators'">
+            <div
+                v-if="activeTab === 'fieldIndicators'"
+                class="sw-import-export-edit-profile-modal__tab-content"
+            >
                 <p class="sw-import-export-edit-profile-modal__text">
                     {{ $t('sw-import-export.profile.csvDescriptionBlock') }}
                 </p>
-            </template>
+            </div>
             {% endblock %}
         </template>
 

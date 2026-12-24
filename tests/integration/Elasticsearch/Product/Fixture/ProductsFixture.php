@@ -542,7 +542,7 @@ class ProductsFixture
                 ->add('height', 9.3)
                 ->add('width', 1.3)
                 ->add('length', 2.3)
-                ->review('Title', 'Content', 4)
+                ->review(title: 'Title', content: 'Content', points: 4)
                 ->translation($secondLanguage, 'name', 'Second')
                 ->translation($thirdLanguage, 'name', 'Third')
                 ->build(),

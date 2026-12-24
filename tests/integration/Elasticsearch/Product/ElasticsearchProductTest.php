@@ -393,6 +393,22 @@ class ElasticsearchProductTest extends TestCase
     }
 
     #[DataProvider('nullableNumberFieldProvider')]
+    public function testNegatedLessThanFilterSkipsProductsWithoutValueLikeTheDatabase(string $field): void
+    {
+        $ids = self::$indexedIds;
+
+        $criteria = new Criteria([$ids->get('dal-1'), $ids->get('s-1')]);
+        $criteria->addFilter(new NotFilter(NotFilter::CONNECTION_AND, [new RangeFilter($field, [RangeFilter::LT => 1])]));
+
+        static::assertSame([$ids->get('dal-1')], $this->productRepository->searchIds($criteria, $this->context)->getIds());
+
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
+
+        static::assertSame([$ids->get('dal-1')], $result->getIds());
+    }
+
+    #[DataProvider('nullableNumberFieldProvider')]
     public function testSortingPlacesProductsWithoutValueLikeTheDatabase(string $field): void
     {
         $ids = self::$indexedIds;

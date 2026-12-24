@@ -902,10 +902,12 @@ class CriteriaParser
         }
 
         if (\count($filter->getQueries()) === 1) {
-            $bool->add(
-                $this->parseFilter($filter->getQueries()[0], $definition, $root, $context),
-                BoolQuery::MUST_NOT
-            );
+            $query = $filter->getQueries()[0];
+            $bool->add($this->parseFilter($query, $definition, $root, $context), BoolQuery::MUST_NOT);
+
+            if ($query instanceof RangeFilter && $this->getField($definition, $query->getField()) instanceof FloatField) {
+                $bool->add($this->parseFilter(new EqualsFilter($query->getField(), null), $definition, $root, $context), BoolQuery::MUST_NOT);
+            }
 
             return $bool;
         }
@@ -1247,7 +1249,7 @@ class CriteriaParser
             return new FieldSort($accessor, $sorting->getDirection(), null, ['unmapped_type' => 'double']);
         }
 
-        if ($field instanceof FloatField && $sorting->getDirection() === FieldSorting::ASCENDING) {
+        if ($field instanceof FloatField && strtoupper($sorting->getDirection()) === FieldSorting::ASCENDING) {
             return new FieldSort($accessor, $sorting->getDirection(), null, ['missing' => '_first']);
         }
 

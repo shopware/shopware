@@ -139,7 +139,7 @@ class ProductStreamDeliveryTimeTest extends TestCase
         $context = Context::createDefaultContext();
         $context->setConsiderInheritance(true);
 
-        return $this->toProductKeys(static::getContainer()->get('product.repository')->searchIds($criteria, $context));
+        return $this->mapToProductKeys(static::getContainer()->get('product.repository')->searchIds($criteria, $context));
     }
 
     /**
@@ -150,7 +150,7 @@ class ProductStreamDeliveryTimeTest extends TestCase
         $criteria->addFilter(new EqualsAnyFilter('id', $this->ids->getList(self::PRODUCTS)));
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
 
-        return $this->toProductKeys(
+        return $this->mapToProductKeys(
             $this->createEntitySearcher()->search(static::getContainer()->get(ProductDefinition::class), $criteria, $this->context)
         );
     }
@@ -158,7 +158,7 @@ class ProductStreamDeliveryTimeTest extends TestCase
     /**
      * @return list<string>
      */
-    private function toProductKeys(IdSearchResult $result): array
+    private function mapToProductKeys(IdSearchResult $result): array
     {
         return array_values(array_filter(self::PRODUCTS, fn (string $key): bool => $result->has($this->ids->get($key))));
     }

@@ -1466,9 +1466,31 @@ EOT,
         static::assertSame('weight', $ascending->getField());
         static::assertSame(['missing' => '_first'], $ascending->getParameters());
 
+        $lowercase = $parser->parseSorting(new FieldSorting('product.weight', 'asc'), $this->getDefinition(), Context::createDefaultContext());
+        static::assertSame(['missing' => '_first'], $lowercase->getParameters());
+
         $descending = $parser->parseSorting(new FieldSorting('product.weight', FieldSorting::DESCENDING), $this->getDefinition(), Context::createDefaultContext());
         static::assertSame('weight', $descending->getField());
         static::assertSame([], $descending->getParameters());
+    }
+
+    public function testNegatedRangeFilterLeavesOutEmptyNumbers(): void
+    {
+        $query = (new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        ))->parseFilter(
+            new NotFilter(NotFilter::CONNECTION_AND, [new RangeFilter('product.weight', [RangeFilter::LT => 5])]),
+            $this->getDefinition(),
+            ProductDefinition::ENTITY_NAME,
+            Context::createDefaultContext()
+        );
+
+        static::assertSame(['bool' => ['must_not' => [
+            ['range' => ['weight' => ['lt' => 5.0]]],
+            ['bool' => ['must_not' => [['exists' => ['field' => 'weight']]]]],
+        ]]], $query->toArray());
     }
 
     public function testPriceSortingFallsBackForUnmappedCurrency(): void

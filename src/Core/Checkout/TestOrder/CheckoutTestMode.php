@@ -20,6 +20,7 @@ final class CheckoutTestMode
 
     /**
      * Storefront session attribute that marks a test session.
+     * It covers every sales channel on the host, because they share the session and the marker cookie.
      *
      * @internal
      */
@@ -28,6 +29,8 @@ final class CheckoutTestMode
     /**
      * Tells storefront JavaScript on cached pages that a test session is active.
      * Only a display hint: the session attribute decides whether an order becomes a test order.
+     *
+     * @internal
      */
     final public const MARKER_COOKIE = 'sw-test-session';
 

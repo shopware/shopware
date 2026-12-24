@@ -9,7 +9,6 @@ use Shopware\Core\Checkout\DocumentV2\DocumentCollection;
 use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\Order\OrderEntity;
 use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
-use Shopware\Core\Checkout\TestOrder\TestOrderException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -62,16 +61,14 @@ class TestOrderDocumentNumberGeneratorTest extends TestCase
         static::assertSame('TEST-10001', $generator->generate($this->order($orderNumber), Context::createDefaultContext()));
     }
 
-    public function testAnOrderWithoutNumberIsRejected(): void
+    public function testAnOrderWithoutNumberIsNumberedByItsId(): void
     {
         $order = new OrderEntity();
         $order->setId('order-id');
 
-        $generator = new TestOrderDocumentNumberGenerator(new StaticEntityRepository([]));
+        $generator = new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection()]));
 
-        $this->expectExceptionObject(TestOrderException::testOrderWithoutOrderNumber('order-id'));
-
-        $generator->generate($order, Context::createDefaultContext());
+        static::assertSame('TEST-order-id', $generator->generate($order, Context::createDefaultContext()));
     }
 
     /**

@@ -4,7 +4,7 @@ namespace Shopware\Storefront\Checkout\TestOrder;
 
 use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\PlatformRequest;
+use Shopware\Storefront\Framework\Routing\NotFound\NotFoundSubscriber;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -22,7 +22,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
 {
     /**
-     * Whether the session is marked for the request's sales channel, absent while unknown.
+     * Whether the session is marked, absent while unknown.
      */
     private const ATTRIBUTE_MARKED = 'sw-test-session-marked';
 
@@ -51,12 +51,7 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $salesChannelId = $request->attributes->get(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID);
-
-        $request->attributes->set(
-            self::ATTRIBUTE_MARKED,
-            \is_string($salesChannelId) && $session->get(CheckoutTestMode::SESSION_KEY) === $salesChannelId,
-        );
+        $request->attributes->set(self::ATTRIBUTE_MARKED, $session->has(CheckoutTestMode::SESSION_KEY));
     }
 
     public function syncMarkerCookie(ResponseEvent $event): void
@@ -98,10 +93,13 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
     }
 
     /**
-     * Reverse proxies may also store public responses that {@see Response::isCacheable()} rejects.
+     * Reverse proxies may also store public responses that {@see Response::isCacheable()} rejects,
+     * and {@see NotFoundSubscriber} keeps the rendered 404 page for all visitors.
      */
     private function mayBeStoredBySharedCache(Response $response): bool
     {
-        return $response->isCacheable() || $response->headers->hasCacheControlDirective('public');
+        return $response->isCacheable()
+            || $response->headers->hasCacheControlDirective('public')
+            || $response->getStatusCode() === Response::HTTP_NOT_FOUND;
     }
 }

@@ -81,7 +81,7 @@ class TestSessionSubscriberTest extends TestCase
         $storage->setId('a-storefront-session-in-test-mode');
         $session = new Session($storage);
         $session->set(PlatformRequest::HEADER_CONTEXT_TOKEN, Random::getAlphanumericString(32));
-        $session->set(CheckoutTestMode::SESSION_KEY, TestDefaults::SALES_CHANNEL);
+        $session->set(CheckoutTestMode::SESSION_KEY, true);
         $request->setSession($session);
         $request->cookies->set($sessionName, 'a-storefront-session-in-test-mode');
 

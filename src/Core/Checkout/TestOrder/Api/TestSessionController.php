@@ -4,11 +4,10 @@ namespace Shopware\Core\Checkout\TestOrder\Api;
 
 use Shopware\Core\Checkout\TestOrder\TestOrderException;
 use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\PlatformRequest;
@@ -26,8 +25,6 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [ApiRouteScope::ID]])]
 final class TestSessionController extends AbstractController
 {
-    private const START_PATH = '/test-session/start';
-
     /**
      * @param EntityRepository<SalesChannelCollection> $salesChannelRepository
      */
@@ -39,7 +36,8 @@ final class TestSessionController extends AbstractController
     }
 
     /**
-     * Issues a token that starts a test session in the sales channel, with one start URL per domain of a storefront.
+     * Issues a token that starts a test session in the sales channel: a storefront takes it in its start route,
+     * the Store API as a header on every request.
      */
     #[Route(
         path: '/api/_action/test-session/{salesChannelId}',
@@ -49,8 +47,8 @@ final class TestSessionController extends AbstractController
     )]
     public function create(string $salesChannelId, Context $context): JsonResponse
     {
-        $criteria = new Criteria([$salesChannelId]);
-        $criteria->getAssociation('domains')->addSorting(new FieldSorting('url'));
+        // storefronts and the Store API only serve active sales channels
+        $criteria = (new Criteria([$salesChannelId]))->addFilter(new EqualsFilter('active', true));
 
         $salesChannel = $this->salesChannelRepository->search($criteria, $context)->getEntities()->get($salesChannelId);
 
@@ -64,27 +62,9 @@ final class TestSessionController extends AbstractController
 
         $token = $this->tokenGenerator->create($salesChannelId);
 
-        // only a storefront serves the start route; headless frontends send the token as a header
-        $domains = [];
-        if ($salesChannel->getTypeId() === Defaults::SALES_CHANNEL_TYPE_STOREFRONT) {
-            foreach ($salesChannel->getDomains() ?? [] as $domain) {
-                $url = $domain->getUrl();
-                if (!str_starts_with($url, 'https://') && !str_starts_with($url, 'http://')) {
-                    continue;
-                }
-
-                $domains[] = [
-                    'id' => $domain->getId(),
-                    'url' => $url,
-                    'startUrl' => rtrim($url, '/') . self::START_PATH,
-                ];
-            }
-        }
-
         return new JsonResponse([
             'token' => $token['token'],
             'expiresAt' => $token['expiresAt']->format(\DATE_ATOM),
-            'domains' => $domains,
         ]);
     }
 }

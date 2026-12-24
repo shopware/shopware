@@ -416,7 +416,7 @@ SELECT
     pp.product_number as parentProductNumber,
     p.sales,
     LOWER(HEX(p.manufacturer)) AS productManufacturerId,
-    LOWER(HEX(p.delivery_time_id)) as deliveryTimeId,
+    LOWER(HEX(p.deliveryTime)) as deliveryTimeId,
     IFNULL(p.shipping_free, pp.shipping_free) AS shippingFree,
     IFNULL(p.is_closeout, pp.is_closeout) AS isCloseout,
     LOWER(HEX(IFNULL(p.product_media_id, pp.product_media_id))) AS coverId,
@@ -499,7 +499,7 @@ FROM product p
     LEFT JOIN product_manufacturer_translation manufacturer ON manufacturer.product_manufacturer_id = p.manufacturer AND manufacturer.language_id = :languageId AND manufacturer.product_manufacturer_version_id = p.version_id AND manufacturer.name IS NOT NULL
     LEFT JOIN product_category ON (product_category.product_id = p.categories AND product_category.product_version_id = p.version_id)
     LEFT JOIN category_translation category ON category.category_id = product_category.category_id AND category.category_version_id = product_category.category_version_id AND category.name IS NOT NULL AND category.language_id = :languageId
-    LEFT JOIN delivery_time_translation ON delivery_time_translation.delivery_time_id = p.delivery_time_id AND delivery_time_translation.language_id = :languageId
+    LEFT JOIN delivery_time_translation ON delivery_time_translation.delivery_time_id = p.deliveryTime AND delivery_time_translation.language_id = :languageId
 
 WHERE p.id IN (:ids) AND p.version_id = :liveVersionId
 

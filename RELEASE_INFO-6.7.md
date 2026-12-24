@@ -668,6 +668,13 @@ For products that did not change, nothing is written to these tables and columns
 The indexed result is unchanged.
 If a database trigger, a binlog based replication or a CDC pipeline observes these tables for row churn, expect far fewer events: unchanged rows are no longer deleted and re-inserted on every run.
 
+### Orders know whether they are test orders
+
+Orders have a new field `isTest`, which only the system scope can write: the Admin API and the Sync API cannot change it in either direction.
+`OrderConverter::convertToOrder()` adds `isTest: true` while the sales channel context has the state `Shopware\Core\Checkout\TestOrder\CheckoutTestMode::STATE` (`test-mode`); live orders carry no `isTest` key.
+Code that writes converted order data itself, for example from a `CartConvertedEvent` listener, has to write in `Context::SYSTEM_SCOPE` when the key is present.
+`OrderConverter::assembleSalesChannelContext()` now takes the state from the order: it adds it for test orders and removes a caller's state for live orders.
+
 ### Cache values are read in the format they were written
 
 `CacheValueCompressor::uncompress()` detects whether a stored value is zstd compressed, gzip compressed or plain serialized data, and decodes it accordingly.
@@ -956,6 +963,11 @@ Deliveries and transactions of the Store API cart have a new `identifier` field 
 Order deliveries and order transactions in the Admin API and Store API have a new `identifier` field with the identifier of the cart delivery or transaction the order was placed from.
 It is `null` for order deliveries and order transactions that did not come from the cart, for example those of orders placed before this release or the transaction a payment method change adds after checkout.
 Recalculating such an order fills it with the id of the order delivery, or of the order transaction while the order is awaiting payment.
+
+### Orders have a read-only `isTest` field
+
+Orders in the Admin API and the Store API carry `isTest`, which marks a test order.
+A write through the Admin API or the Sync API that contains it fails with `400` and `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`, in both directions.
 
 ### Admin API and Store API schemas mark computed and runtime fields as `readOnly`
 
@@ -1822,6 +1834,11 @@ The conditions that decide whether the top action bar and the bottom pagination 
 Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
 ## Hosting & Configuration
+
+### New index on the order table
+
+The update adds the column `is_test` and the index `idx.order.is_test` to the `order` table.
+InnoDB builds the index online, but on shops with millions of orders the migration can take longer than usual.
 
 ### `translation:download` can load a specific translation package
 

@@ -72,6 +72,17 @@ class OrderEntityTest extends TestCase
         static::assertSame('grandchild', $grandChildren->first()?->getId());
     }
 
+    public function testIsTestIsFalseUntilTheFlagIsSet(): void
+    {
+        $order = new OrderEntity();
+
+        static::assertFalse($order->isTest());
+
+        $order->setIsTest(true);
+
+        static::assertTrue($order->isTest());
+    }
+
     public function testLineItemsGetterAndSetter(): void
     {
         $collection = new OrderLineItemCollection([$this->createLineItem('id', null, 1)]);

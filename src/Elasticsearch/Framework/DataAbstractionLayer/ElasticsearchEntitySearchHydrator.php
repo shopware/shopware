@@ -43,6 +43,7 @@ class ElasticsearchEntitySearchHydrator extends AbstractElasticsearchSearchHydra
         $data = [];
         foreach ($hits as $hit) {
             $id = $hit['_id'];
+            unset($hit['_source']['purchasePricesByCurrency']);
 
             $data[$id] = [
                 'primaryKey' => $id,

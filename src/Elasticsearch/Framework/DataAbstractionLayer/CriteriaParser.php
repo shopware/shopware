@@ -571,6 +571,17 @@ class CriteriaParser
             return $this->constructScriptQuery($scriptContent, $parameters);
         }
 
+        if ($this->isPurchasePriceField($filter->getField())) {
+            if ($filter->getValue() === null) {
+                $query = new BoolQuery();
+                $query->add(new ExistsQuery('purchasePricesByCurrency'), BoolQuery::MUST_NOT);
+
+                return $query;
+            }
+
+            return $this->createPurchasePriceQuery(['eq' => (float) $filter->getValue()], $context);
+        }
+
         $fieldName = $this->buildAccessor($definition, $filter->getField(), $context);
         $contextLanguageFieldName = $this->getTranslatedFieldName($fieldName, $context->getLanguageId());
 
@@ -794,6 +805,10 @@ class CriteriaParser
             return $this->constructScriptQuery($scriptContent, $parameters);
         }
 
+        if ($this->isPurchasePriceField($filter->getField())) {
+            return $this->createPurchasePriceQuery($this->getRangeParameters($filter), $context);
+        }
+
         $accessor = $this->buildAccessor($definition, $filter->getField(), $context);
 
         $field = $this->getField($definition, $filter->getField());
@@ -829,6 +844,33 @@ class CriteriaParser
         }
 
         return \in_array($field, $haystack, true);
+    }
+
+    private function isPurchasePriceField(string $field): bool
+    {
+        return \in_array($field, ['product.purchasePrices', 'purchasePrices'], true);
+    }
+
+    /**
+     * @param array<string, float> $conditions
+     */
+    private function createPurchasePriceQuery(array $conditions, Context $context): BoolQuery
+    {
+        $tax = $context->getTaxState() === CartPrice::TAX_STATE_GROSS ? 'gross' : 'net';
+
+        $accessors = [['key' => 'purchasePricesByCurrency.c_' . $context->getCurrencyId() . '.' . $tax, 'factor' => 1]];
+
+        if ($context->getCurrencyId() !== Defaults::CURRENCY) {
+            $accessors[] = ['key' => 'purchasePricesByCurrency.c_' . Defaults::CURRENCY . '.' . $tax, 'factor' => $context->getCurrencyFactor()];
+        }
+
+        $query = new BoolQuery();
+        $query->add(new ExistsQuery('purchasePricesByCurrency'), BoolQuery::FILTER);
+        $query->add($this->constructScriptQuery($this->getScript('cheapest_price_filter'), [
+            'params' => array_merge($conditions, $this->getCheapestPriceParameters($context), ['accessors' => $accessors]),
+        ]), BoolQuery::FILTER);
+
+        return $query;
     }
 
     /**

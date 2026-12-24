@@ -205,6 +205,75 @@ class CriteriaParserTest extends TestCase
         static::assertSame($expectedEsFilter, $esFilter->toArray());
     }
 
+    /**
+     * @param list<array{key: string, factor: float|int}> $expectedAccessors
+     * @param array<string, float> $expectedConditions
+     */
+    #[DataProvider('purchasePriceFilterProvider')]
+    public function testPurchasePriceFilterComparesTheRoundedPriceOfTheContext(
+        Filter $filter,
+        string $taxState,
+        string $currencyId,
+        array $expectedAccessors,
+        array $expectedConditions
+    ): void {
+        $context = new Context(new SystemSource(), [], $currencyId, [Defaults::LANGUAGE_SYSTEM], Defaults::LIVE_VERSION, 1.5, true, $taxState);
+
+        $query = (new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        ))->parseFilter($filter, $this->getDefinition(), ProductDefinition::ENTITY_NAME, $context)->toArray();
+
+        static::assertCount(2, $query['bool']['filter']);
+        static::assertSame(
+            ['exists' => ['field' => 'purchasePricesByCurrency']],
+            $query['bool']['filter'][0],
+            'A product without a purchase price must not match as if it cost nothing'
+        );
+
+        $params = $query['bool']['filter'][1]['script']['script']['params'];
+        static::assertSame($expectedAccessors, $params['accessors']);
+        static::assertSame($expectedConditions, array_intersect_key($params, array_flip(['eq', 'gt', 'gte', 'lt', 'lte'])));
+        static::assertSame(100, $params['decimals']);
+    }
+
+    public function testEmptyPurchasePriceFilterMatchesProductsWithoutAnyPurchasePrice(): void
+    {
+        $query = (new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        ))->parseFilter(new EqualsFilter('purchasePrices', null), $this->getDefinition(), ProductDefinition::ENTITY_NAME, Context::createDefaultContext());
+
+        static::assertSame(['bool' => ['must_not' => [['exists' => ['field' => 'purchasePricesByCurrency']]]]], $query->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{Filter, string, string, list<array{key: string, factor: float|int}>, array<string, float>}>
+     */
+    public static function purchasePriceFilterProvider(): iterable
+    {
+        yield 'gross price in the default currency' => [
+            new RangeFilter('purchasePrices', [RangeFilter::GTE => '5', RangeFilter::LTE => '15']),
+            CartPrice::TAX_STATE_GROSS,
+            Defaults::CURRENCY,
+            [['key' => 'purchasePricesByCurrency.c_' . Defaults::CURRENCY . '.gross', 'factor' => 1]],
+            ['gte' => 5.0, 'lte' => 15.0],
+        ];
+
+        yield 'net price in another currency falls back to the converted default price' => [
+            new EqualsFilter('product.purchasePrices', '20'),
+            CartPrice::TAX_STATE_NET,
+            'c0d2554b0ce847cd82f3ac9bd1c0dfca',
+            [
+                ['key' => 'purchasePricesByCurrency.c_c0d2554b0ce847cd82f3ac9bd1c0dfca.net', 'factor' => 1],
+                ['key' => 'purchasePricesByCurrency.c_' . Defaults::CURRENCY . '.net', 'factor' => 1.5],
+            ],
+            ['eq' => 20.0],
+        ];
+    }
+
     public function testParseUnsupportedFilter(): void
     {
         $definition = $this->getDefinition();

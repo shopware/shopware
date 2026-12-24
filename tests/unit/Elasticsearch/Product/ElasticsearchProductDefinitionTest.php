@@ -317,6 +317,10 @@ class ElasticsearchProductDefinitionTest extends TestCase
                     'type' => 'object',
                     'dynamic' => true,
                 ],
+                'purchasePricesByCurrency' => [
+                    'type' => 'object',
+                    'dynamic' => true,
+                ],
                 'parent' => [
                     'type' => 'nested',
                     'properties' => [
@@ -547,6 +551,13 @@ class ElasticsearchProductDefinitionTest extends TestCase
                 ],
                 ['price_fields' => [
                     'path_match' => 'price.*.*',
+                    'mapping' => [
+                        'type' => 'double',
+                    ],
+                ],
+                ],
+                ['purchase_price_fields' => [
+                    'path_match' => 'purchasePricesByCurrency.*.*',
                     'mapping' => [
                         'type' => 'double',
                     ],
@@ -871,6 +882,11 @@ class ElasticsearchProductDefinitionTest extends TestCase
                 'c_c0d2554b0ce847cd82f3ac9bd1c0dfca' => ['gross' => 20.0, 'net' => 16.0],
             ],
             $document['price']
+        );
+
+        static::assertSame(
+            ['c_b7d2554b0ce847cd82f3ac9bd1c0dfca' => ['gross' => 5.95, 'net' => 5.0]],
+            $document['purchasePricesByCurrency']
         );
 
         static::assertSame(
@@ -1304,6 +1320,7 @@ class ElasticsearchProductDefinitionTest extends TestCase
                     'childCount' => 0,
                     'cheapest_price_accessor' => '{"rule-1": {"b7d2554b0ce847cd82f3ac9bd1c0dfca": {"gross": 5, "net": 4}, "b7d2554b0ce847cd82f3ac9bd1c0dfc2": {"gross": 5, "net": 4, "percentage": {"gross": 1, "net": 2}}}}',
                     'price' => $price ?? '{"cb7d2554b0ce847cd82f3ac9bd1c0dfca": {"currencyId": "b7d2554b0ce847cd82f3ac9bd1c0dfca", "net": 8, "gross": 10}, "cc0d2554b0ce847cd82f3ac9bd1c0dfca": {"currencyId": "c0d2554b0ce847cd82f3ac9bd1c0dfca", "net": 16, "gross": 20}}',
+                    'purchasePrices' => '{"cb7d2554b0ce847cd82f3ac9bd1c0dfca": {"currencyId": "b7d2554b0ce847cd82f3ac9bd1c0dfca", "net": 5, "gross": 5.95}}',
                     'visibilities' => '[{"visibility": 20, "salesChannelId": "sc-2"}, {"visibility": 20, "salesChannelId": "sc-2"}, {"visibility": 20, "salesChannelId": "sc-2"}, {"visibility": 30, "salesChannelId": "sc-1"}, {"visibility": 30, "salesChannelId": "sc-1"}, {"visibility": 20, "salesChannelId": "sc-2"}]',
                     'propertyIds' => '["809c1844f4734243b6aa04aba860cd45", "e4a08f9dd88f4a228240de7107e4ae4b"]',
                     'optionIds' => '["809c1844f4734243b6aa04aba860cd45", "e4a08f9dd88f4a228240de7107e4ae4b"]',

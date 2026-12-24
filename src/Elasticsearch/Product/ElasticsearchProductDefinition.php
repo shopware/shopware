@@ -98,6 +98,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
             ]),
             'parentId' => self::KEYWORD_FIELD,
             'price' => ['type' => 'object', 'dynamic' => true],
+            'purchasePricesByCurrency' => ['type' => 'object', 'dynamic' => true],
             'active' => self::BOOLEAN_FIELD,
             'available' => self::BOOLEAN_FIELD,
             'isCloseout' => self::BOOLEAN_FIELD,
@@ -168,6 +169,12 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                     // without it a price is detected as a 32 bit float, which cannot hold every price to the cent
                     'price_fields' => [
                         'path_match' => 'price.*.*',
+                        'mapping' => ['type' => 'double'],
+                    ],
+                ],
+                [
+                    'purchase_price_fields' => [
+                        'path_match' => 'purchasePricesByCurrency.*.*',
                         'mapping' => ['type' => 'double'],
                     ],
                 ],
@@ -358,6 +365,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 'metaDescription' => ElasticsearchFieldMapper::translated(field: 'metaDescription', items: $translation),
                 'customSearchKeywords' => ElasticsearchFieldMapper::translated(field: 'customSearchKeywords', items: $translation),
                 'price' => $this->mapPrice(ElasticsearchIndexingUtils::parseJson($item, 'price')),
+                'purchasePricesByCurrency' => $this->mapPrice(ElasticsearchIndexingUtils::parseJson($item, 'purchasePrices')),
                 ...$this->mapCheapestPrice(ElasticsearchIndexingUtils::parseJson($item, 'cheapest_price_accessor')),
                 ...$visibilitiesFlatten,
             ];
@@ -432,6 +440,7 @@ SELECT
     p.display_group as displayGroup,
     IFNULL(p.cheapest_price_accessor, pp.cheapest_price_accessor) as cheapest_price_accessor,
     IFNULL(p.price, pp.price) as price,
+    IFNULL(p.purchase_prices, pp.purchase_prices) as purchasePrices,
     LOWER(HEX(p.parent_id)) as parentId,
     p.child_count as childCount,
     p.type#states#

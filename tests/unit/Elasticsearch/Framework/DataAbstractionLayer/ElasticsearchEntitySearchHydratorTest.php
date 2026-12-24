@@ -72,6 +72,28 @@ class ElasticsearchEntitySearchHydratorTest extends TestCase
         static::assertSame(['1', '2'], $idSearchResult->getIds());
     }
 
+    public function testHydrateDropsPurchasePrices(): void
+    {
+        $result = [
+            'hits' => [
+                'hits' => [
+                    [
+                        '_id' => '1',
+                        '_score' => 1.0,
+                        '_source' => [
+                            'field' => 'value',
+                            'purchasePricesByCurrency' => ['c_b7d2554b0ce847cd82f3ac9bd1c0dfca' => ['gross' => 5.95, 'net' => 5.0]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $idSearchResult = $this->hydrator->hydrate(static::createStub(ProductDefinition::class), new Criteria(), $this->context, $result);
+
+        static::assertArrayNotHasKey('purchasePricesByCurrency', $idSearchResult->getDataOfId('1'));
+    }
+
     public function testHydratePassesMatchedQueriesThroughInExplainMode(): void
     {
         $definition = static::createStub(ProductDefinition::class);

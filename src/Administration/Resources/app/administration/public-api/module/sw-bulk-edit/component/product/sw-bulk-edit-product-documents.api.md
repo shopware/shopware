@@ -12,8 +12,8 @@ component sw-bulk-edit-product-documents  private  ts  [private]
   visibility-source export  [private]
 
 inject
-  fileValidationService  [private]
   mediaDefaultFolderService  [private]
+  productDocumentApiService  [private]
   repositoryFactory  [private]
 
 props
@@ -33,6 +33,7 @@ data
   mediaFolderId: any  [private]
   showMediaModal: any  [private]
   showUploadModal: any  [private]
+  uploadSettings: any  [private]
 
 computed
   bannerText: string  [private]
@@ -50,10 +51,12 @@ computed
 
 methods
   addDocuments(mediaItems: Entity<'media'>[]): void  [private]
-  createdComponent(): Promise<any>  [private]
+  createdComponent(): Promise<void>  [private]
   getFileInfo(document: Entity<'product_document'>): string  [private]
   getTitleError(document: Entity<'product_document'>): { code: string; detail: string } | null  [private]
   isValidMedia(media: Entity<'media'>): boolean  [private]
+  loadMediaFolderId(): Promise<void>  [private]
+  loadUploadSettings(): Promise<void>  [private]
   onUploadFinished(arg0: DocumentUploadResult): Promise<void>  [private]
   removeDocument(document: Entity<'product_document'>): void  [private]
 

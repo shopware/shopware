@@ -117,6 +117,7 @@
                 @media-upload-sidebar-open="showMediaModal = true; showUploadModal = false"
             />
             <mt-text
+                v-if="uploadHint"
                 size="xs"
                 color="color-text-secondary-default"
                 class="sw-bulk-edit-product-documents__upload-hint"

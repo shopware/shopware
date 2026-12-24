@@ -8,24 +8,15 @@ import './sw-bulk-edit-product-documents.scss';
 
 const { Context, Store, Utils } = Shopware;
 
-type DocumentUploadRules = {
+type DocumentUploadSettings = {
     allowedExtensions: string[];
     allowedMimeTypesByExtension: Record<string, string[]>;
     maxFileSize: number;
-    fileAccept: string;
 };
 
+type DocumentUploadRules = DocumentUploadSettings & { fileAccept: string };
+
 type DocumentUploadResult = { targetId: EntityKey<'media'>; successAmount?: number; totalAmount?: number };
-
-const documentExtensions = [
-    'pdf',
-    'docx',
-    'jpg',
-    'jpeg',
-    'png',
-];
-
-const documentMaxFileSize = 20 * 1024 * 1024;
 
 /**
  * Lists the documents a bulk edit adds to or puts on the selected products.
@@ -37,7 +28,7 @@ export default Shopware.Component.wrapComponentConfig({
 
     inject: [
         'repositoryFactory',
-        'fileValidationService',
+        'productDocumentApiService',
         'mediaDefaultFolderService',
     ],
 
@@ -92,6 +83,7 @@ export default Shopware.Component.wrapComponentConfig({
             showUploadModal: false,
             showMediaModal: false,
             mediaFolderId: undefined as string | null | undefined,
+            uploadSettings: null as DocumentUploadSettings | null,
             mediaByDocumentId: {} as Record<string, Entity<'media'>>,
         };
     },
@@ -167,23 +159,26 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         uploadRules(): DocumentUploadRules {
-            const mimeTypes = Object.entries(this.fileValidationService.extensionByType);
-            const allowedMimeTypesByExtension = Object.fromEntries(
-                documentExtensions.map((extension) => [
-                    extension,
-                    mimeTypes.filter(([, extensions]) => extensions.includes(extension)).map(([mimeType]) => mimeType),
-                ]),
-            );
+            if (!this.uploadSettings) {
+                return {
+                    allowedExtensions: [],
+                    allowedMimeTypesByExtension: {},
+                    maxFileSize: Number.POSITIVE_INFINITY,
+                    fileAccept: '*/*',
+                };
+            }
 
             return {
-                allowedExtensions: documentExtensions,
-                allowedMimeTypesByExtension,
-                maxFileSize: documentMaxFileSize,
-                fileAccept: [...new Set(Object.values(allowedMimeTypesByExtension).flat())].join(','),
+                ...this.uploadSettings,
+                fileAccept: [...new Set(Object.values(this.uploadSettings.allowedMimeTypesByExtension).flat())].join(','),
             };
         },
 
         uploadHint(): string {
+            if (!this.uploadSettings) {
+                return '';
+            }
+
             return this.$t('sw-product.documentForm.uploadHint', {
                 extensions: this.uploadRules.allowedExtensions.join(', ').toUpperCase(),
                 size: Utils.format.fileSize(this.uploadRules.maxFileSize),
@@ -196,11 +191,23 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     methods: {
-        async createdComponent() {
+        async createdComponent(): Promise<void> {
+            await Promise.all([this.loadMediaFolderId(), this.loadUploadSettings()]);
+        },
+
+        async loadMediaFolderId(): Promise<void> {
             try {
                 this.mediaFolderId = await this.mediaDefaultFolderService.getDefaultFolderId('product_document');
             } catch {
                 this.mediaFolderId = null;
+            }
+        },
+
+        async loadUploadSettings(): Promise<void> {
+            try {
+                this.uploadSettings = await this.productDocumentApiService.getUploadSettings();
+            } catch {
+                this.uploadSettings = null;
             }
         },
 
@@ -260,9 +267,11 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         isValidMedia(media: Entity<'media'>): boolean {
+            const { allowedExtensions, maxFileSize } = this.uploadRules;
             const extension = media.fileExtension?.toLowerCase() ?? '';
             const isAllowedFile =
-                documentExtensions.includes(extension) && (media.fileSize ?? Infinity) <= documentMaxFileSize;
+                !this.uploadSettings ||
+                (allowedExtensions.includes(extension) && (media.fileSize ?? Infinity) <= maxFileSize);
             const isDuplicate = this.documents.some((document) => document.mediaId === media.id);
             if (isAllowedFile && !isDuplicate) {
                 return true;

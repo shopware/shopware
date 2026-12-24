@@ -4,7 +4,6 @@
 import { mount } from '@vue/test-utils';
 import type { ComponentPublicInstance } from 'vue';
 import repositoryFactory from 'test/_setup/_mocks_/repositoryFactory.service.mock';
-import fileValidationService from 'src/app/service/file-validation.service';
 
 const mockSnackbar = jest.fn<void, [{ message: string }]>();
 
@@ -19,13 +18,22 @@ function createMedia(fileName: string, fileExtension = 'pdf') {
     return media;
 }
 
-async function createWrapper(props: Record<string, unknown> = {}) {
+const uploadSettings = {
+    allowedExtensions: ['pdf'],
+    allowedMimeTypesByExtension: { pdf: ['application/pdf'] },
+    maxFileSize: 2048,
+};
+
+async function createWrapper(
+    props: Record<string, unknown> = {},
+    getUploadSettings = jest.fn().mockResolvedValue(uploadSettings),
+) {
     return mount(await wrapTestComponent('sw-bulk-edit-product-documents', { sync: true }), {
         props,
         global: {
             provide: {
                 repositoryFactory,
-                fileValidationService: fileValidationService(),
+                productDocumentApiService: { getUploadSettings },
                 mediaDefaultFolderService: { getDefaultFolderId: jest.fn().mockResolvedValue(null) },
             },
             stubs: {
@@ -154,19 +162,33 @@ describe('sw-bulk-edit-product-documents', () => {
     });
 
     /** @characterization */
-    it('rejects a file that is already listed or has an unsupported type', async () => {
+    it('rejects a file that is already listed or that the upload settings do not allow', async () => {
         const wrapper = await createWrapper();
         await flushPromises();
         const manual = createMedia('manual');
 
         await selectMedia(wrapper, [manual]);
-        await selectMedia(wrapper, [manual, createMedia('archive', 'zip')]);
+        const tooLarge = Object.assign(createMedia('catalog'), { fileSize: 2049 });
+        await selectMedia(wrapper, [manual, createMedia('photo', 'png'), tooLarge]);
 
         expect(wrapper.findAll('.sw-bulk-edit-product-documents__file')).toHaveLength(1);
         expect(mockSnackbar.mock.calls.map(([{ message }]) => message)).toEqual([
             'sw-product.documentForm.errorDocumentDuplicated',
             'sw-product.documentForm.uploadHint',
+            'sw-product.documentForm.uploadHint',
         ]);
+    });
+
+    /** @characterization */
+    it('accepts any file type and hides the upload hint when the upload settings cannot be loaded', async () => {
+        const wrapper = await createWrapper({}, jest.fn().mockRejectedValue(new Error('Request failed')));
+        await flushPromises();
+
+        await wrapper.get('.sw-bulk-edit-product-documents__add').trigger('click');
+        expect(wrapper.find('.sw-bulk-edit-product-documents__upload-hint').exists()).toBe(false);
+
+        await selectMedia(wrapper, [createMedia('archive', 'zip')]);
+        expect(wrapper.findAll('.sw-bulk-edit-product-documents__file')).toHaveLength(1);
     });
 
     /** @characterization */

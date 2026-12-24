@@ -7,6 +7,7 @@ use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Signer\Hmac\Sha256;
 use Lcobucci\JWT\Signer\Key\InMemory;
 use Lcobucci\JWT\Token\RegisteredClaims;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
 use Shopware\Core\Framework\JWT\SalesChannel\JWTGenerator;
@@ -75,6 +76,10 @@ class AppJWTGenerateRoute
 
         if (\in_array('shipping_method:read', $privileges, true)) {
             $claims['shippingMethodId'] = $context->getShippingMethod()->getId();
+        }
+
+        if ($context->hasState(CheckoutTestMode::STATE)) {
+            $claims[CheckoutTestMode::APP_SIGNAL] = true;
         }
 
         return new JsonResponse([

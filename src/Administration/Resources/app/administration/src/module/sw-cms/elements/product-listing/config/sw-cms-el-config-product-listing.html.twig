@@ -14,7 +14,10 @@
         {% endblock %}
 
         {% block sw_cms_element_product_listing_config_mt_tab_content %}
-        <template v-if="activeTab === 'content'">
+        <div
+            v-if="activeTab === 'content'"
+            class="mt-tabs__custom-content"
+        >
             {% block sw_cms_element_product_listing_config_mt_layout_select %}
             <sw-cms-inherit-wrapper
                 field="boxLayout"
@@ -57,11 +60,14 @@
                 {{ $t('sw-cms.elements.general.config.infoText.listingElement') }}
             </mt-banner>
             {% endblock %}
-        </template>
+        </div>
         {% endblock %}
 
         {% block sw_cms_element_product_listing_config_mt_tab_sorting %}
-        <template v-if="activeTab === 'sorting'">
+        <div
+            v-if="activeTab === 'sorting'"
+            class="mt-tabs__custom-content"
+        >
             {% block sw_cms_element_product_listing_config_mt_show_sorting %}
             <sw-cms-inherit-wrapper
                 field="showSorting"
@@ -187,11 +193,14 @@
                     {% endblock %}
                 </template>
             </sw-cms-inherit-wrapper>
-        </template>
+        </div>
         {% endblock %}
 
         {% block sw_cms_element_product_listing_config_mt_tab_filter %}
-        <template v-if="activeTab === 'filter'">
+        <div
+            v-if="activeTab === 'filter'"
+            class="mt-tabs__custom-content"
+        >
             <sw-cms-inherit-wrapper
                 field="filters"
                 :element="element"
@@ -345,7 +354,7 @@
                     {% endblock %}
                 </template>
             </sw-cms-inherit-wrapper>
-        </template>
+        </div>
         {% endblock %}
     </template>
 

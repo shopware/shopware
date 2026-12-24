@@ -16,7 +16,7 @@
         {% block sw_cms_element_cross_selling_config_mt_content %}
         <sw-container
             v-if="activeTab === 'content'"
-            class="sw-cms-el-config-cross-selling__tab-content"
+            class="sw-cms-el-config-cross-selling__tab-content mt-tabs__custom-content"
         >
             {% block sw_cms_element_cross_selling_config_mt_content_warning_text %}
             <mt-banner
@@ -83,7 +83,7 @@
         {% block sw_cms_element_cross_selling_config_mt_options %}
         <sw-container
             v-if="activeTab === 'options'"
-            class="sw-cms-el-config-cross-selling__tab-options"
+            class="sw-cms-el-config-cross-selling__tab-options mt-tabs__custom-content"
         >
             {% block sw_cms_element_cross_selling_config_mt_options_box_layout %}
             <sw-cms-inherit-wrapper

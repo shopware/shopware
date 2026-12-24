@@ -2,7 +2,7 @@ includes:
     - phpstan-baseline.php
     - phpstan-baseline-architecture.php
     # included here instead of by the extension installer, so the PHPStan fixture runs in tests/devops keep their own rule set
-    - vendor/tomasvotruba/cognitive-complexity/config/extension.neon
+    - vendor/shopwarelabs/phpstan-shopware/complexity.neon
     # computes the analysed paths with node_modules subtrees pruned, see the file header
     - phpstan-paths.php
     - src/Core/DevOps/StaticAnalyze/PHPStan/common.neon

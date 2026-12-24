@@ -23,6 +23,7 @@
             "vue": ["../node_modules/vue"],
             "@vue/*": ["../node_modules/@vue/*"],
             "src/*": ["../src/*"],
+            "test/_helper_/deprecations": ["../test/_helper_/deprecations.ts"],
             "vuex": ["../node_modules/vuex/types/index.d.ts"],
             "@shopware-ag/meteor-admin-sdk/es/*": ["../node_modules/@shopware-ag/meteor-admin-sdk/es/*"],
             "@shopware-ag/meteor-component-library/dist/*": ["../node_modules/@shopware-ag/meteor-component-library/dist/*"]

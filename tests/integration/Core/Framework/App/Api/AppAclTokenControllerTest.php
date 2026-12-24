@@ -16,7 +16,9 @@ use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -194,7 +196,10 @@ class AppAclTokenControllerTest extends TestCase
         $browser = $this->browserAuthorizedAsIntegration($app, $user->getUserId());
         $browser->jsonRequest('POST', $this->tokenUrl(self::APP_NAME));
 
-        $this->assertErrorResponse($browser, 403, MissingPrivilegeException::MISSING_PRIVILEGE_ERROR);
+        $expectedCode = Feature::isActive('v6.8.0.0')
+            ? RoutingException::MISSING_PRIVILEGE
+            : MissingPrivilegeException::MISSING_PRIVILEGE_ERROR;
+        $this->assertErrorResponse($browser, 403, $expectedCode);
     }
 
     public function testIntegrationOfAnotherAppIsRejected(): void

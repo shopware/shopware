@@ -21,6 +21,7 @@
         <ram:LineID>1</ram:LineID>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
+        <ram:GlobalID schemeID="0160">4012345001235</ram:GlobalID>
         <ram:SellerAssignedID>p0</ram:SellerAssignedID>
         <ram:Name>product 0</ram:Name>
       </ram:SpecifiedTradeProduct>

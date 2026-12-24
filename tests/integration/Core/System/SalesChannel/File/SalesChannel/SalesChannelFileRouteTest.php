@@ -7,9 +7,11 @@ use Shopware\Core\Defaults;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Controller\StoreApiMcpServerController;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\HttpFoundation\Response;
@@ -54,6 +56,7 @@ class SalesChannelFileRouteTest extends TestCase
 
     public function testAiCatalogInSubFolderListsTheStoreApiMcpServerOfTheHeadlessSalesChannel(): void
     {
+        $this->switchStoreApiMcp(true);
         $this->enableFile('.well-known/ai-catalog.json');
 
         $this->browser->request('GET', '/store-api/sales-channel-file/.well-known/ai-catalog.json');
@@ -67,6 +70,23 @@ class SalesChannelFileRouteTest extends TestCase
         static::assertIsArray($catalog);
         static::assertSame('urn:air:headless-frontend.test:server:store-api-mcp', $catalog['entries'][0]['identifier'] ?? null);
         static::assertSame($this->getAppUrl() . '/store-api/_mcp', $catalog['entries'][0]['url'] ?? null);
+    }
+
+    public function testAiCatalogDoesNotListTheStoreApiMcpServerWhenItIsSwitchedOffForTheSalesChannel(): void
+    {
+        $this->switchStoreApiMcp(false);
+        $this->enableFile('.well-known/ai-catalog.json');
+
+        $this->browser->request('GET', '/store-api/sales-channel-file/.well-known/ai-catalog.json');
+        $response = $this->browser->getResponse();
+        $content = (string) $response->getContent();
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), $content);
+
+        $catalog = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
+        static::assertIsArray($catalog);
+        static::assertSame([], $catalog['entries'] ?? null);
+        static::assertStringNotContainsString('/store-api/_mcp', $content);
     }
 
     public function testDisabledFileIsNotFound(): void
@@ -96,5 +116,14 @@ class SalesChannelFileRouteTest extends TestCase
                 'templateOverrides' => $templateOverrides,
             ],
         ], Context::createDefaultContext());
+    }
+
+    private function switchStoreApiMcp(bool $enabled): void
+    {
+        static::getContainer()->get(SystemConfigService::class)->set(
+            StoreApiMcpServerController::CONFIG_KEY_ENABLED,
+            $enabled,
+            $this->ids->get('headless-sales-channel'),
+        );
     }
 }

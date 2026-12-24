@@ -55,11 +55,12 @@
         />
         {% endblock %}
 
+        {# @deprecated tag:v6.8.0 - The `product_state_list` template will be removed and the next `v-else-if` becomes its `v-if`, product states are replaced by the product type #}
         <template v-if="!feature.isActive('v6.8.0.0') && fieldType === 'product_state_list'">
             <sw-single-select
                 ref="product-stream-state-options"
                 v-model:value="actualCondition.value"
-                :options="productStateOptions"
+                :options="deprecatedProductStateOptions"
                 :disabled="disabled"
             />
         </template>

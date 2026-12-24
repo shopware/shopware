@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\CacheTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\AppSystemTestBehaviour;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -92,6 +93,28 @@ class HttpCacheIntegrationTest extends TestCase
 
         $response = $kernel->handle($request);
         $this->assertCacheHeader('GET /: fresh', $response);
+    }
+
+    public function testCampaignVisitWithOrderAttributionIsServedFromTheCache(): void
+    {
+        static::getContainer()->get(SystemConfigService::class)->set('core.cart.orderAttributionEnabled', true);
+
+        $kernel = $this->getCacheKernel();
+
+        $appUrl = EnvironmentHelper::getVariable('APP_URL');
+        static::assertIsString($appUrl);
+
+        $response = $kernel->handle($this->createRequest($appUrl));
+        $this->assertCacheHeader('GET /: miss, store', $response);
+        static::assertStringContainsString('window.orderAttributionEnabled = true', (string) $response->getContent());
+
+        $request = $this->createRequest($appUrl . '/?utm_source=chatgpt.com&utm_campaign=summer');
+        $request->headers->set('Referer', 'https://chatgpt.com/');
+        $request->cookies->add(['order-attribution-enabled' => '1', 'order-attribution' => '{"utm_source":"google"}']);
+
+        $response = $kernel->handle($request);
+        static::assertStringEndsWith(': fresh', (string) $response->headers->get('x-symfony-cache'));
+        static::assertSame([], $response->headers->getCookies(), 'The visit must not start a session');
     }
 
     public function testCacheHashCookieChange(): void

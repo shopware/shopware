@@ -285,6 +285,14 @@
             {% endblock %}
         {% endif %}
 
+        {% if config('core.cart.orderAttributionEnabled') %}
+            {% block layout_head_javascript_order_attribution %}
+                <script>
+                    window.orderAttributionEnabled = true;
+                </script>
+            {% endblock %}
+        {% endif %}
+
         {# jQuery is removed from the default Storefront since tag:v6.5.0 - This block should be used to add jQuery as a `<script>` if needed. #}
         {% block layout_head_javascript_jquery %}
         {% endblock %}

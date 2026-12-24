@@ -1839,6 +1839,19 @@ To change how the state is fetched, for example to send credentials, override th
 
 The option is experimental and becomes stable with 6.8.0.
 
+### Campaigns and referring websites on orders
+
+Orders placed in the Storefront can store the UTM parameters and the website that brought the customer to the shop, for example a search engine or an AI assistant.
+Activate it per sales channel with "Save campaign and referring website on orders" (`core.cart.orderAttributionEnabled`) in the cart settings.
+It is off by default, because it adds the entry `order-attribution-enabled` to the statistics cookies and visitors are asked for their consent again.
+
+The latest campaign or referring website of the browser session is saved in the order custom fields `sw_utm_source`, `sw_utm_medium`, `sw_utm_campaign`, `sw_utm_term`, `sw_utm_content` and `sw_referrer`.
+`sw_referral_source` holds the campaign source, or the referring website if there is none. Known AI assistants get one name, for example `chatgpt` for both `chatgpt.com` and `chat.openai.com`.
+Links within the same host change nothing. Another domain or subdomain of the shop counts as a referring website.
+Other consent managers have to set the cookie `order-attribution-enabled` to `1` when the visitor agrees, and remove it when the visitor withdraws the consent.
+To apply the choice without a page load, they also publish `CookieConfiguration_Update` on `document.$emitter`, for example with `{ 'order-attribution-enabled': true }`.
+Orders placed through the Store API are not covered.
+
 ### The cart widget forwards affiliate tracking codes
 
 The `CartWidget` JavaScript plugin forwards `affiliateCode` and `campaignCode` from the page URL with its request to `frontend.checkout.info`.

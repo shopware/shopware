@@ -11,6 +11,7 @@ use Mcp\Schema\Request\CallToolRequest;
 use Mcp\Schema\Result\CallToolResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Telemetry\Instrumentation\ElapsedTimer;
+use Shopware\Core\Framework\Telemetry\Instrumentation\OperationResult;
 use Shopware\Core\Framework\Telemetry\Metrics\Config\MetricConfigProvider;
 use Shopware\Core\Framework\Telemetry\Metrics\Metric\ConfiguredMetric;
 use Shopware\Core\Framework\Telemetry\Telemetry;
@@ -44,9 +45,6 @@ class McpOperationTelemetrySubscriber implements EventSubscriberInterface
 {
     public const DURATION_METRIC = 'mcp.server.operation.duration';
     public const ERROR_METRIC = 'mcp.server.operation.error.count';
-
-    public const RESULT_SUCCESS = 'success';
-    public const RESULT_FAILED = 'failed';
 
     /**
      * The routes of {@see \Shopware\Core\Framework\Mcp\Controller\McpServerController} and
@@ -112,14 +110,14 @@ class McpOperationTelemetrySubscriber implements EventSubscriberInterface
 
         // A tool failure is a result with `isError`, not a JSON-RPC error, see the SDK's CallToolHandler.
         if (!$result instanceof CallToolResult || !$result->isError) {
-            $this->finish($request, self::RESULT_SUCCESS);
+            $this->finish($request, OperationResult::SUCCESS);
 
             return;
         }
 
         $errorType = $request instanceof CallToolRequest ? $this->recorder->errorCode($request) : null;
 
-        $this->finish($request, self::RESULT_FAILED, $errorType ?? 'tool_error');
+        $this->finish($request, OperationResult::FAILED, $errorType ?? 'tool_error');
     }
 
     public function onError(ErrorEvent $event): void
@@ -130,7 +128,7 @@ class McpOperationTelemetrySubscriber implements EventSubscriberInterface
             default => 'other',
         };
 
-        $this->finish($event->getRequest(), self::RESULT_FAILED, $errorType);
+        $this->finish($event->getRequest(), OperationResult::FAILED, $errorType);
     }
 
     private function finish(Request $request, string $result, ?string $errorType = null): void

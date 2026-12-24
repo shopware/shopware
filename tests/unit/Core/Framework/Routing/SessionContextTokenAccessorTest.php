@@ -3,7 +3,9 @@
 namespace Shopware\Tests\Unit\Core\Framework\Routing;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\TestOrder\CheckoutTestMode;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Routing\SessionContextTokenAccessor;
@@ -176,6 +178,28 @@ class SessionContextTokenAccessorTest extends TestCase
         ]);
 
         static::assertSame('channel-token', $this->accessor(self::BINDING_ENABLED)->read($request, self::SALES_CHANNEL));
+    }
+
+    /**
+     * The session is closed again after the read, so the context later only has the request to go by.
+     */
+    #[DataProvider('liveAndTestSessionProvider')]
+    public function testReadNotesATestSession(bool $marked): void
+    {
+        $request = $this->storeApiRequest([PlatformRequest::HEADER_CONTEXT_TOKEN => 'the-sessions-token']);
+        if ($marked) {
+            $request->getSession()->set(CheckoutTestMode::SESSION_KEY, true);
+        }
+
+        $this->accessor()->read($request, self::SALES_CHANNEL);
+
+        static::assertSame($marked, $request->attributes->getBoolean(SessionContextTokenAccessor::ATTRIBUTE_TEST_SESSION));
+    }
+
+    public static function liveAndTestSessionProvider(): \Generator
+    {
+        yield 'a test session' => [true];
+        yield 'a live session' => [false];
     }
 
     public function testRotateReturnsFalseWithoutAResumableSession(): void

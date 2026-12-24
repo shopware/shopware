@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Gives every sales channel context of a test session the {@see CheckoutTestMode::STATE} state:
- * the storefront session marked for the context's sales channel, or a valid token in the Store API header.
+ * a marked storefront session, or a valid token in the Store API header.
  *
  * @internal
  */
@@ -50,7 +50,7 @@ final readonly class TestSessionSubscriber implements EventSubscriberInterface
 
         $context = $event->getSalesChannelContext();
 
-        if ($this->isMarked($request, $context->getSalesChannelId())) {
+        if ($this->isMarked($request)) {
             $context->addState(CheckoutTestMode::STATE);
 
             return;
@@ -78,28 +78,16 @@ final readonly class TestSessionSubscriber implements EventSubscriberInterface
         }
     }
 
-    private function isMarked(Request $request, string $salesChannelId): bool
+    private function isMarked(Request $request): bool
     {
         // a session is never created for this: the Store API stays stateless
         $session = $request->hasSession(true) ? $request->getSession() : null;
 
-        if ($session === null) {
-            return false;
+        if ($session?->isStarted()) {
+            return $session->has(CheckoutTestMode::SESSION_KEY);
         }
 
-        if ($session->isStarted()) {
-            return $session->get(CheckoutTestMode::SESSION_KEY) === $salesChannelId;
-        }
-
-        // a Store API request with `sw-context-source: session` has closed the session after reading its token
-        if (!$request->attributes->getBoolean(SessionContextTokenAccessor::ATTRIBUTE_TOKEN_FROM_SESSION)) {
-            return false;
-        }
-
-        // reading reopened the session; save it, because an open session stays locked
-        $isMarked = $session->get(CheckoutTestMode::SESSION_KEY) === $salesChannelId;
-        $session->save();
-
-        return $isMarked;
+        // a Store API request with `sw-context-source: session` has closed its session again
+        return $request->attributes->getBoolean(SessionContextTokenAccessor::ATTRIBUTE_TEST_SESSION);
     }
 }

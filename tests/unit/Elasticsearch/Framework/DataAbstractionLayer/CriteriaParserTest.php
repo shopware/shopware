@@ -1454,6 +1454,23 @@ EOT,
         return $instanceRegistry->getByEntityName($entityName);
     }
 
+    public function testFloatFieldSortingPlacesMissingValuesLikeTheDatabase(): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        );
+
+        $ascending = $parser->parseSorting(new FieldSorting('product.weight', FieldSorting::ASCENDING), $this->getDefinition(), Context::createDefaultContext());
+        static::assertSame('weight', $ascending->getField());
+        static::assertSame(['missing' => '_first'], $ascending->getParameters());
+
+        $descending = $parser->parseSorting(new FieldSorting('product.weight', FieldSorting::DESCENDING), $this->getDefinition(), Context::createDefaultContext());
+        static::assertSame('weight', $descending->getField());
+        static::assertSame([], $descending->getParameters());
+    }
+
     public function testPriceSortingFallsBackForUnmappedCurrency(): void
     {
         $sorting = (new CriteriaParser(

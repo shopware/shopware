@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\FullText\MatchQuery;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
@@ -1057,6 +1058,43 @@ class ElasticsearchProductDefinitionTest extends TestCase
         static::assertSame([], $documents[$productId]['documents']);
     }
 
+    /**
+     * @return iterable<string, array{?string, ?float}>
+     */
+    public static function nullableNumberProvider(): iterable
+    {
+        yield 'a value is indexed as a number' => ['4.5', 4.5];
+        yield 'zero is a value' => ['0', 0.0];
+        yield 'no value stays empty' => [null, null];
+    }
+
+    #[DataProvider('nullableNumberProvider')]
+    public function testFetchingKeepsNumbersWithoutValueEmpty(?string $number, ?float $expected): void
+    {
+        $definition = $this->getDefinitionRegistry()->get(ProductDefinition::class);
+        static::assertInstanceOf(ProductDefinition::class, $definition);
+
+        $definition = new ElasticsearchProductDefinition(
+            $definition,
+            $this->getConnection(number: $number),
+            static::createStub(ProductSearchQueryBuilder::class),
+            static::createStub(ElasticsearchFieldBuilder::class),
+            static::createStub(ElasticsearchFieldMapper::class),
+            new StaticSalesChannelLanguageLoader([Defaults::LANGUAGE_SYSTEM => [TestDefaults::SALES_CHANNEL]]),
+            false,
+            'dev',
+            static::createStub(LanguageLoaderInterface::class)
+        );
+
+        $productId = $this->ids->get('product-1');
+        $document = $definition->fetch([$productId], Context::createDefaultContext())[$productId];
+
+        foreach (['weight', 'width', 'height', 'length', 'ratingAverage'] as $field) {
+            static::assertArrayHasKey($field, $document);
+            static::assertSame($expected, $document[$field], $field);
+        }
+    }
+
     public function testFetchingSkipsPriceNotKeyedByCurrency(): void
     {
         $registry = $this->getDefinitionRegistry();
@@ -1285,7 +1323,7 @@ class ElasticsearchProductDefinitionTest extends TestCase
         );
     }
 
-    private function getConnection(int $numberOfTranslations = 1, ?string $price = null): Stub&Connection
+    private function getConnection(int $numberOfTranslations = 1, ?string $price = null, ?string $number = '4'): Stub&Connection
     {
         $connection = static::createStub(Connection::class);
 
@@ -1304,13 +1342,13 @@ class ElasticsearchProductDefinitionTest extends TestCase
                     'markAsTopseller' => true,
                     'availableStock' => 5,
                     'tags' => '{}',
-                    'ratingAverage' => 4,
+                    'ratingAverage' => $number,
                     'sales' => 4,
                     'stock' => 4,
-                    'weight' => 4,
-                    'width' => 4,
-                    'height' => 4,
-                    'length' => 4,
+                    'weight' => $number,
+                    'width' => $number,
+                    'height' => $number,
+                    'length' => $number,
                     'productManufacturerId' => null,
                     'deliveryTimeId' => null,
                     'manufacturerNumber' => null,

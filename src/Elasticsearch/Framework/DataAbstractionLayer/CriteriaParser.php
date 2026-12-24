@@ -1247,6 +1247,10 @@ class CriteriaParser
             return new FieldSort($accessor, $sorting->getDirection(), null, ['unmapped_type' => 'double']);
         }
 
+        if ($field instanceof FloatField && $sorting->getDirection() === FieldSorting::ASCENDING) {
+            return new FieldSort($accessor, $sorting->getDirection(), null, ['missing' => '_first']);
+        }
+
         return new FieldSort($accessor, $sorting->getDirection());
     }
 

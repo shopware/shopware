@@ -362,6 +362,60 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function nullableNumberFieldProvider(): iterable
+    {
+        yield 'weight' => ['weight'];
+        yield 'width' => ['width'];
+        yield 'height' => ['height'];
+        yield 'length' => ['length'];
+        yield 'rating average' => ['ratingAverage'];
+    }
+
+    #[DataProvider('nullableNumberFieldProvider')]
+    public function testLessThanFilterSkipsProductsWithoutValueLikeTheDatabase(string $field): void
+    {
+        $ids = self::$indexedIds;
+
+        foreach ([RangeFilter::LT, RangeFilter::LTE] as $operator) {
+            $criteria = new Criteria([$ids->get('dal-1'), $ids->get('s-1')]);
+            $criteria->addFilter(new RangeFilter($field, [$operator => 100]));
+
+            static::assertSame([$ids->get('dal-1')], $this->productRepository->searchIds($criteria, $this->context)->getIds());
+
+            $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+            $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
+
+            static::assertSame([$ids->get('dal-1')], $result->getIds(), $operator);
+        }
+    }
+
+    #[DataProvider('nullableNumberFieldProvider')]
+    public function testSortingPlacesProductsWithoutValueLikeTheDatabase(string $field): void
+    {
+        $ids = self::$indexedIds;
+
+        $expected = [
+            FieldSorting::ASCENDING => [$ids->get('s-1'), $ids->get('dal-1')],
+            FieldSorting::DESCENDING => [$ids->get('dal-1'), $ids->get('s-1')],
+        ];
+
+        foreach ($expected as $direction => $expectedIds) {
+            $criteria = new Criteria();
+            $criteria->addFilter(new EqualsAnyFilter('id', $expectedIds));
+            $criteria->addSorting(new FieldSorting($field, $direction));
+
+            static::assertSame($expectedIds, $this->productRepository->searchIds($criteria, $this->context)->getIds());
+
+            $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+            $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
+
+            static::assertSame($expectedIds, $result->getIds(), $direction);
+        }
+    }
+
     public function testEqualsAnyFilter(): void
     {
         $data = self::$indexedIds;

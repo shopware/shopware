@@ -5,12 +5,11 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 
 let mountedWrapper: VueWrapper | undefined;
 
-async function createWrapper(testOrder = false) {
+async function createWrapper() {
     const wrapper = mount(await wrapTestComponent('sw-order-create-options', { sync: true }), {
         props: {
             promotionCodes: [],
             disabledAutoPromotion: false,
-            testOrder,
             context: {
                 languageId: 'english',
                 billingAddressId: '1',
@@ -43,6 +42,7 @@ describe('src/module/sw-order/component/sw-order-create-options test order switc
     afterEach(() => {
         mountedWrapper?.unmount();
         mountedWrapper = undefined;
+        Shopware.Store.get('swOrder').$reset();
         Object.assign(global, { activeAclRoles: [] });
     });
 
@@ -68,20 +68,20 @@ describe('src/module/sw-order/component/sw-order-create-options test order switc
     });
 
     /** @behavior */
-    it('should emit the new value when toggling the test order switch', async () => {
+    it('should write the test order switch to the order store', async () => {
         Object.assign(global, { activeAclRoles: ['orders.create_test_orders'] });
 
         const wrapper = await createWrapper();
         await wrapper.find('.sw-order-create-options__test-order input').setValue(true);
 
-        expect(wrapper.emitted('test-order-toggle')).toEqual([[true]]);
+        expect(Shopware.Store.get('swOrder').testOrder).toBe(true);
     });
 
     /** @characterization */
-    it('should show the test order value it receives', async () => {
-        Object.assign(global, { activeAclRoles: ['orders.create_test_orders'] });
+    it('should show the test order value of the order store', async () => {
+        Shopware.Store.get('swOrder').setTestOrder(true);
 
-        const wrapper = await createWrapper(true);
+        const wrapper = await createWrapper();
         const input = wrapper.find('.sw-order-create-options__test-order input').element as HTMLInputElement;
 
         expect(input.checked).toBe(true);

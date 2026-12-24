@@ -18,14 +18,12 @@ props
   disabledAutoPromotion: boolean
   promotionCodes: string[]
   sendOrderConfirmationMail?: boolean  default=true
-  testOrder?: boolean  default=false
 
 emits
   auto-promotion-toggle(...args: any[])
   promotions-change(...args: any[])
   send-order-confirmation-mail-toggle(...args: any[])
   shipping-cost-change(...args: any[])
-  test-order-toggle(...args: any[])
 
 data
   isSameAsBillingAddress: any
@@ -42,6 +40,7 @@ computed
   salesChannelCriteria: CriteriaType
   salesChannelId: EntityKey<'sales_channel'>
   shippingMethodCriteria: CriteriaType
+  testOrder: boolean
 
 methods
   changePromotionCodes(value: string[]): void

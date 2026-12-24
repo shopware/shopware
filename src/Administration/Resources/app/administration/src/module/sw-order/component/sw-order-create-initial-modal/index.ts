@@ -31,7 +31,6 @@ export default Component.wrapComponentConfig({
         isProductGridLoading: boolean;
         disabledAutoPromotion: boolean;
         sendOrderConfirmationMail: boolean;
-        testOrder: boolean;
         promotionCodes: string[];
         productItems: LineItem[];
         context: ContextSwitchParameters;
@@ -45,7 +44,6 @@ export default Component.wrapComponentConfig({
             isProductGridLoading: false,
             disabledAutoPromotion: false,
             sendOrderConfirmationMail: true,
-            testOrder: false,
             shippingCosts: null,
             activeTab: 'customer',
             context: {
@@ -155,7 +153,6 @@ export default Component.wrapComponentConfig({
 
             this.isLoading = true;
             Store.get('swOrder').setSendOrderConfirmationMail(this.sendOrderConfirmationMail);
-            Store.get('swOrder').setTestOrder(this.testOrder);
 
             promises.push(this.updateOrderContext());
 
@@ -229,10 +226,6 @@ export default Component.wrapComponentConfig({
 
         updateSendOrderConfirmationMail(value: boolean): void {
             this.sendOrderConfirmationMail = value;
-        },
-
-        updateTestOrder(value: boolean): void {
-            this.testOrder = value;
         },
 
         updateShippingCost(value: number): void {

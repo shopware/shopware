@@ -1875,6 +1875,14 @@ Override these blocks to change when the elements are rendered, without overridi
 
 ## Hosting & Configuration
 
+### Responses with a mismatching `sw-cache-hash` are no longer cacheable
+
+With `CACHE_REWORK` disabled, responses for a client hash that differs from the resolved context now carry `Cache-Control: private, no-store` and the `sw-dynamic-cache-bypass: 1` header.
+The same headers apply when a response is marked as non-cacheable, for example after displaying a flash message.
+This applies even when an extension has already set a shared max age.
+Cookie-free visits in the domain's configured currency remain cacheable when the context requires no hash for other reasons.
+Clear the HTTP cache after the update, for example with `bin/console cache:clear:http`, to remove entries that were stored before this change.
+
 ### `translation:download` can load a specific translation package
 
 `bin/console translation:download` got three options to load a specific state of the translations instead of the newest one.

@@ -81,6 +81,12 @@ export default {
 
     methods: {
         createdComponent() {
+            if (this.isTestOrder) {
+                this.documentConfig.documentDate = new Date().toISOString();
+
+                return;
+            }
+
             this.numberRangeService
                 .reserve(`document_${DOCUMENT_TYPES.CANCELLATION_INVOICE}`, this.order.salesChannelId, true)
                 .then((response) => {

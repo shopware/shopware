@@ -342,6 +342,7 @@ keys
   sw-order.documentCard.searchBarPlaceholder
   sw-order.documentModal.errorInvoiceMissingCreditItem
   sw-order.documentModal.fileInputLabel
+  sw-order.documentModal.hintTestOrderDocumentNumber
   sw-order.documentModal.labelCreate
   sw-order.documentModal.labelCreateDownload
   sw-order.documentModal.labelCreateDownloadPdf

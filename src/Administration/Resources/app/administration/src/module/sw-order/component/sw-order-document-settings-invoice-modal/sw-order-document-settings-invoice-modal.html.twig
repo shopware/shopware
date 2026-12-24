@@ -5,6 +5,8 @@
     class="sw-order-document-settings-invoice-modal__document-number"
     :label="$t('sw-order.documentModal.labelDocumentNumber')"
     :error="documentNumberErrorMessage"
-    required
+    :hint="documentNumberHint"
+    :disabled="isTestOrder"
+    :required="!isTestOrder"
 />
 {% endblock %}

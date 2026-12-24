@@ -68,16 +68,25 @@ export default {
     },
 
     computed: {
+        /** The server derives the document numbers of test orders from the order number. */
+        isTestOrder() {
+            return !!this.order?.isTest;
+        },
+
+        documentNumberHint() {
+            return this.isTestOrder ? this.$t('sw-order.documentModal.hintTestOrderDocumentNumber') : null;
+        },
+
         invalidInput() {
             return (
-                !this.documentConfig?.documentNumber ||
+                (!this.isTestOrder && !this.documentConfig?.documentNumber) ||
                 !this.documentConfig?.documentDate ||
                 !this.documentPreconditionsFulfilled
             );
         },
 
         documentNumberErrorMessage() {
-            if (!this.documentConfig?.documentNumber) {
+            if (!this.isTestOrder && !this.documentConfig?.documentNumber) {
                 return {
                     detail: this.$t('global.notification.notificationSaveErrorMessageRequiredField'),
                 };
@@ -125,8 +134,11 @@ export default {
 
     methods: {
         async createdComponent() {
-            this.documentConfig.documentNumber = await this.reserveDocumentNumber(true);
-            this.documentNumberPreview = this.documentConfig.documentNumber;
+            if (!this.isTestOrder) {
+                this.documentConfig.documentNumber = await this.reserveDocumentNumber(true);
+                this.documentNumberPreview = this.documentConfig.documentNumber;
+            }
+
             this.documentConfig.documentDate = new Date().toISOString();
         },
 

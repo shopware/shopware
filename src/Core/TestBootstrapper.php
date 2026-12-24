@@ -4,6 +4,8 @@ namespace Shopware\Core;
 
 use Composer\Autoload\ClassLoader;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\ConnectionException;
+use Doctrine\DBAL\Exception\TableNotFoundException;
 use Shopware\Core\DevOps\StaticAnalyze\StaticAnalyzeKernel;
 use Shopware\Core\Framework\Adapter\Kernel\KernelFactory;
 use Shopware\Core\Framework\Log\Package;
@@ -309,21 +311,18 @@ class TestBootstrapper
     {
         // Prefer the kernel plugin loader as it knows Composer-managed plugin paths once Shopware can access the kernel/database.
         // Some tooling calls getPluginPath()/getClassLoader() without bootstrapping the application, so keep the legacy filesystem fallback for local plugins.
-        $pluginPath = $this->getPluginPathFromKernelPluginLoader($pluginName);
-        if ($pluginPath !== null) {
-            return $pluginPath;
+        try {
+            $pluginPath = $this->getPluginPathFromKernelPluginLoader($pluginName);
+        } catch (\Throwable) {
+            $pluginPath = null;
         }
 
-        return $this->getPluginPathFromFilesystem($pluginName);
+        return $pluginPath ?? $this->getPluginPathFromFilesystem($pluginName);
     }
 
     private function getPluginPathFromKernelPluginLoader(string $pluginName): ?string
     {
-        try {
-            $pluginInfos = $this->getKernel()->getPluginLoader()->getPluginInfos();
-        } catch (\Throwable) {
-            return null;
-        }
+        $pluginInfos = $this->getKernel()->getPluginLoader()->getPluginInfos();
 
         foreach ($pluginInfos as $pluginInfo) {
             if ($pluginInfo['name'] !== $pluginName) {
@@ -380,9 +379,17 @@ class TestBootstrapper
     private function addPluginAutoloadDev(ClassLoader $classLoader): void
     {
         foreach ($this->activePlugins as $pluginName) {
-            $pluginPath = $this->getPluginPath($pluginName);
-            if (!$pluginPath) {
-                throw new \RuntimeException(\sprintf('Could not find plugin: %s', $pluginName));
+            $kernelPluginLookupError = null;
+            try {
+                $pluginPath = $this->getPluginPathFromKernelPluginLoader($pluginName);
+            } catch (\Throwable $exception) {
+                $pluginPath = null;
+                $kernelPluginLookupError = $exception;
+            }
+
+            $pluginPath ??= $this->getPluginPathFromFilesystem($pluginName);
+            if ($pluginPath === null) {
+                throw TestBootstrapperException::pluginNotFound($pluginName, $kernelPluginLookupError);
             }
             $plugin = json_decode((string) file_get_contents($pluginPath . '/composer.json'), true, 512, \JSON_THROW_ON_ERROR);
 
@@ -447,8 +454,12 @@ class TestBootstrapper
             $connection->executeQuery('SELECT 1 FROM `plugin` LIMIT 1')->fetchAllAssociative();
 
             return true;
-        } catch (\Throwable) {
+        } catch (TableNotFoundException|ConnectionException) {
+            // The test database or its schema does not exist yet, so it gets installed
             return false;
+        } catch (\Throwable $exception) {
+            // Anything else, e.g. a missing environment variable, must not be mistaken for a missing database, as installing drops it
+            throw TestBootstrapperException::installationCheckFailed($exception);
         }
     }
 

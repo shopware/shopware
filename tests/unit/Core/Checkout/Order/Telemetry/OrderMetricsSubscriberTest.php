@@ -111,6 +111,16 @@ class OrderMetricsSubscriberTest extends TestCase
         static::assertSame('swag_paypal_apple_pay', $labels['payment_method']);
     }
 
+    public function testEmitsNothingForTestOrders(): void
+    {
+        $order = $this->createOrder(lineItems: 2, paymentTechnicalName: 'payment_invoicepayment');
+        $order->setIsTest(true);
+
+        $this->createSubscriber()->emitOrderPlacedMetrics($this->createEvent($order));
+
+        static::assertCount(0, $this->meter->getMetrics());
+    }
+
     public function testLineItemsCountIsZeroWhenLineItemsNotLoaded(): void
     {
         $order = new OrderEntity();

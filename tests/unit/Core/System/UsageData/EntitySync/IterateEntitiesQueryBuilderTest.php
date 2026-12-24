@@ -8,14 +8,18 @@ use Doctrine\DBAL\Query\Expression\CompositeExpression;
 use Doctrine\DBAL\Query\Expression\ExpressionBuilder;
 use Doctrine\DBAL\Query\QueryBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\OneToManyAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentFkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
@@ -54,6 +58,10 @@ class IterateEntitiesQueryBuilderTest extends TestCase
             new IterableTestEntityDefinition(),
             new VersionAwareTestDefinition(),
             new TestMappingEntityDefinition(),
+            new TestOrderDefinition(),
+            new TestOrderTransactionDefinition(),
+            new TestOrderTransactionCaptureDefinition(),
+            new TestEntityWithItsOwnTestFlagDefinition(),
         ];
 
         new StaticDefinitionInstanceRegistry(
@@ -207,6 +215,45 @@ class IterateEntitiesQueryBuilderTest extends TestCase
 
         static::assertSame(Uuid::fromHexToBytes(Defaults::LIVE_VERSION), $queryBuilder->getParameter('versionId'));
     }
+
+    #[DataProvider('entityWithTestRecordsProvider')]
+    public function testLeavesOutTestRecords(string $entityName): void
+    {
+        $queryBuilder = $this->iteratorFactory->create($entityName, Operation::CREATE, new \DateTimeImmutable(), null);
+
+        static::assertStringContainsString(\sprintf('`%s`.`is_test` = 0', $entityName), $queryBuilder->getSQL());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function entityWithTestRecordsProvider(): iterable
+    {
+        yield 'test orders' => [TestOrderDefinition::ENTITY_NAME];
+        yield 'test records of another entity with its own isTest field' => [TestEntityWithItsOwnTestFlagDefinition::ENTITY_NAME];
+    }
+
+    public function testLeavesOutRowsThatBelongToATestOrderThroughTheirParents(): void
+    {
+        $queryBuilder = $this->iteratorFactory->create(TestOrderTransactionCaptureDefinition::ENTITY_NAME, Operation::CREATE, new \DateTimeImmutable(), null);
+
+        static::assertStringContainsString(
+            '(`order_transaction_capture`.`order_transaction_id` IS NULL OR `order_transaction_capture`.`order_transaction_id` NOT IN ('
+            . 'SELECT test_order_path_0.`id` FROM `order_transaction` test_order_path_0'
+            . ' INNER JOIN `order` test_order_path_1 ON test_order_path_1.`id` = test_order_path_0.`order_id`'
+            . ' WHERE (test_order_path_0.`version_id` = :testOrderVersionId) AND (test_order_path_1.`version_id` = :testOrderVersionId)'
+            . ' AND (test_order_path_1.`is_test` = 1)))',
+            $queryBuilder->getSQL()
+        );
+        static::assertSame(Uuid::fromHexToBytes(Defaults::LIVE_VERSION), $queryBuilder->getParameter('testOrderVersionId'));
+    }
+
+    public function testKeepsEveryRowOfAnEntityThatDoesNotBelongToAnOrder(): void
+    {
+        $queryBuilder = $this->iteratorFactory->create(VersionAwareTestDefinition::ENTITY_NAME, Operation::CREATE, new \DateTimeImmutable(), null);
+
+        static::assertStringNotContainsString('is_test', $queryBuilder->getSQL());
+    }
 }
 
 /**
@@ -267,5 +314,98 @@ class TestMappingEntityDefinition extends MappingEntityDefinition
     protected function defineFields(): FieldCollection
     {
         return new FieldCollection();
+    }
+}
+
+/**
+ * @internal
+ */
+class TestOrderDefinition extends EntityDefinition
+{
+    public const ENTITY_NAME = 'order';
+
+    public function getEntityName(): string
+    {
+        return self::ENTITY_NAME;
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            (new VersionField())->addFlags(new PrimaryKey(), new Required()),
+            new BoolField('is_test', 'isTest'),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class TestOrderTransactionDefinition extends EntityDefinition
+{
+    public const ENTITY_NAME = 'order_transaction';
+
+    public function getEntityName(): string
+    {
+        return self::ENTITY_NAME;
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            (new VersionField())->addFlags(new PrimaryKey(), new Required()),
+            new FkField('order_id', 'orderId', TestOrderDefinition::class),
+            new ReferenceVersionField(TestOrderDefinition::class),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class TestOrderTransactionCaptureDefinition extends EntityDefinition
+{
+    public const ENTITY_NAME = 'order_transaction_capture';
+
+    public function getEntityName(): string
+    {
+        return self::ENTITY_NAME;
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            (new VersionField())->addFlags(new PrimaryKey(), new Required()),
+            new FkField('order_transaction_id', 'orderTransactionId', TestOrderTransactionDefinition::class),
+            new ReferenceVersionField(TestOrderTransactionDefinition::class),
+            // refers to an entity the path search has already seen, like the parent of a line item
+            new ParentFkField(self::class),
+        ]);
+    }
+}
+
+/**
+ * Collected, and flags its test records with its own isTest field.
+ *
+ * @internal
+ */
+class TestEntityWithItsOwnTestFlagDefinition extends EntityDefinition
+{
+    public const ENTITY_NAME = 'media';
+
+    public function getEntityName(): string
+    {
+        return self::ENTITY_NAME;
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            new BoolField('is_test', 'isTest'),
+        ]);
     }
 }

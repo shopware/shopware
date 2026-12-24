@@ -4,10 +4,13 @@ namespace Shopware\Core\System\UsageData\EntitySync;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\Expression\CompositeExpression;
+use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
@@ -43,8 +46,8 @@ class IterateEntitiesQueryBuilder
         }
 
         return match ($operation) {
-            Operation::CREATE => $this->createQueryForCreatedEntities($definition, $currentRun, $lastRun),
-            Operation::UPDATE => $this->createQueryForUpdatedEntities($definition, $currentRun, $lastRun),
+            Operation::CREATE => $this->excludeTestRecords($definition, $this->createQueryForCreatedEntities($definition, $currentRun, $lastRun)),
+            Operation::UPDATE => $this->excludeTestRecords($definition, $this->createQueryForUpdatedEntities($definition, $currentRun, $lastRun)),
             Operation::DELETE => $this->createQueryForDeletedEntities($definition, $currentRun, $lastRun),
         };
     }
@@ -172,6 +175,108 @@ class IterateEntitiesQueryBuilder
         $queryBuilder->setFirstResult(0);
 
         return $this->checkLiveVersion($definition, $queryBuilder);
+    }
+
+    /**
+     * Leaves out rows flagged with `isTest` and rows that belong to a test order.
+     * Deleted rows skip this check, so their ids are still sent, see EntityDeleteSubscriber.
+     */
+    private function excludeTestRecords(EntityDefinition $definition, QueryBuilder $queryBuilder): QueryBuilder
+    {
+        $table = EntityDefinitionQueryHelper::escape($definition->getEntityName());
+        $isTest = EntityDefinitionQueryHelper::escape('is_test');
+
+        $isTestField = $definition->getField('isTest');
+        if ($isTestField instanceof BoolField) {
+            $queryBuilder->andWhere(\sprintf('%s.%s = 0', $table, EntityDefinitionQueryHelper::escape($isTestField->getStorageName())));
+
+            return $queryBuilder;
+        }
+
+        $path = $this->findPathToOrder($definition);
+
+        if ($path === null) {
+            return $queryBuilder;
+        }
+
+        // one list of all test rows: for NOT EXISTS, MySQL may look up the order of every row it reads or skips
+        $testRows = $this->createQueryBuilder();
+
+        $previousAlias = '';
+        foreach ($path as $index => $foreignKey) {
+            $reference = $foreignKey->getReferenceDefinition();
+            $referenceTable = EntityDefinitionQueryHelper::escape($reference->getEntityName());
+            $alias = 'test_order_path_' . $index;
+            $referenceField = \sprintf('%s.%s', $alias, EntityDefinitionQueryHelper::escape($foreignKey->getReferenceField()));
+
+            if ($index === 0) {
+                $testRows->select($referenceField);
+                $testRows->from($referenceTable, $alias);
+            } else {
+                $testRows->innerJoin($previousAlias, $referenceTable, $alias, \sprintf(
+                    '%s = %s.%s',
+                    $referenceField,
+                    $previousAlias,
+                    EntityDefinitionQueryHelper::escape($foreignKey->getStorageName()),
+                ));
+            }
+
+            // live rows belong to the live version of the order
+            if ($reference->isVersionAware()) {
+                $testRows->andWhere(\sprintf('%s.%s = :testOrderVersionId', $alias, EntityDefinitionQueryHelper::escape('version_id')));
+            }
+
+            $previousAlias = $alias;
+        }
+
+        $testRows->andWhere(\sprintf('%s.%s = 1', $previousAlias, $isTest));
+
+        $queryBuilder->andWhere(\sprintf(
+            '%1$s IS NULL OR %1$s NOT IN (%2$s)',
+            \sprintf('%s.%s', $table, EntityDefinitionQueryHelper::escape($path[0]->getStorageName())),
+            $testRows->getSQL(),
+        ));
+        $queryBuilder->setParameter('testOrderVersionId', Uuid::fromHexToBytes(Defaults::LIVE_VERSION));
+
+        return $queryBuilder;
+    }
+
+    /**
+     * Finds the shortest chain of foreign keys to the order, for example from a refund through its capture and transaction.
+     * It only passes through collected entities, so rows that reach an order only through other entities are still sent.
+     *
+     * @return non-empty-list<FkField>|null
+     */
+    private function findPathToOrder(EntityDefinition $definition): ?array
+    {
+        $visited = [$definition->getEntityName() => true];
+        $queue = [[$definition, []]];
+
+        while ($queue !== []) {
+            [$current, $path] = array_shift($queue);
+
+            foreach ($current->getFields() as $field) {
+                if (!$field instanceof FkField || $field instanceof VersionField || $field instanceof ReferenceVersionField) {
+                    continue;
+                }
+
+                $reference = $field->getReferenceDefinition();
+                $referenceName = $reference->getEntityName();
+
+                if ($referenceName === OrderDefinition::ENTITY_NAME) {
+                    return [...$path, $field];
+                }
+
+                if (isset($visited[$referenceName]) || $this->entityDefinitionService->getAllowedEntityDefinition($referenceName) === null) {
+                    continue;
+                }
+
+                $visited[$referenceName] = true;
+                $queue[] = [$reference, [...$path, $field]];
+            }
+        }
+
+        return null;
     }
 
     private function checkLiveVersion(EntityDefinition $definition, QueryBuilder $queryBuilder): QueryBuilder

@@ -75,13 +75,14 @@ methods
   convertMissingProductLineItems(): any
   createNewVersionId(): any
   createdComponent(): any
+  deprecatedOnChangeLanguage(languageId: any): any  [deprecated tag:v6.8.0] [private]
   handleCartErrors(response: any): any
   handleOrderAddressUpdate(addressMappings: any): Promise<any>
   onAskAndSaveEditsCancel(): any
   onAskAndSaveEditsConfirm(): Promise<any>
   onCancelEditing(): Promise<any>
   onChangeLanguage(): any  [deprecated tag:v6.8.0]
-  onError(error: any): any
+  onError(error: any, isRecalculation?: any = false): any
   onLeaveModalClose(): any
   onLeaveModalConfirm(): any
   onPageHide(event: any): any

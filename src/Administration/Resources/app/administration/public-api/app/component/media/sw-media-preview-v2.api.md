@@ -36,6 +36,8 @@ data
   width: any
 
 computed
+  aiOriginIsCompact: any
+  aiOriginIsVisible: any
   alt: any
   assetFilter: any
   canBeTransparent: any
@@ -84,6 +86,7 @@ methods
 
 blocks
   sw_media_preview_v2
+    sw_media_preview_v2_ai_origin
     sw_media_preview_v2_file_types  [after v-if]
       sw_media_preview_v2_file_type_check
         sw_media_preview_v2_file_type_audio

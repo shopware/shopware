@@ -54,6 +54,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Framework\Validation\DataValidator;
+use Shopware\Core\System\Language\LanguageLoader;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Twig\Environment;
@@ -88,6 +89,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.seo_url.twig'),
             service(TwigVariableParserFactory::class),
             service('logger'),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     $services->set(SeoUrlPersister::class)
@@ -250,7 +252,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(SeoUrlUpdater::class)
         ->args([
-            service('language.repository'),
+            service(LanguageLoader::class),
             service(SeoUrlRouteRegistry::class),
             service(SeoUrlGenerator::class),
             service(SeoUrlPersister::class),
@@ -280,6 +282,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SeoUrlRouteRegistry::class),
             service('messenger.default_bus'),
             tagged_iterator('shopware.entity.seo_url.route'),
+            param('shopware.dal.indexing_batch_size'),
         ])
         ->tag('messenger.message_handler');
 

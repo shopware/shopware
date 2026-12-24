@@ -80,12 +80,12 @@ final readonly class ProductExportPartialGenerationHandler
             $nextOffset = $this->runWorkUnit($productExport, $startOffset, $buffer);
 
             if ($nextOffset === null) {
-                $this->finalizeExport($productExport, $buffer);
+                $this->finalizeExport($productExport, $startOffset, $buffer);
 
                 return;
             }
 
-            $this->partialStorage->writeChunk($productExport, $startOffset, $buffer);
+            $this->partialStorage->writeChunk($productExport, $startOffset, $nextOffset, $buffer);
         } finally {
             if (\is_resource($buffer)) {
                 fclose($buffer);
@@ -202,7 +202,7 @@ final readonly class ProductExportPartialGenerationHandler
     /**
      * @param resource $lastContent
      */
-    private function finalizeExport(ProductExportEntity $productExport, $lastContent): void
+    private function finalizeExport(ProductExportEntity $productExport, int $lastStartOffset, $lastContent): void
     {
         if (!$this->refreshHeartbeat($productExport)) {
             return;
@@ -247,7 +247,7 @@ final readonly class ProductExportPartialGenerationHandler
             $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
         }
 
-        $this->partialStorage->finalize($productExport, $headerContent, $lastContent, $footerContent);
+        $this->partialStorage->finalize($productExport, $headerContent, $lastStartOffset, $lastContent, $footerContent);
 
         $this->productExportRepository->update(
             [

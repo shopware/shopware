@@ -24,9 +24,9 @@ use Shopware\Core\Framework\Uuid\Uuid;
 final readonly class PartialProductExportStorage
 {
     /**
-     * Wide enough for any unsigned BIGINT cursor, so the lexicographic order of the chunk names equals their numeric order.
+     * Start and end cursor, wide enough for any unsigned BIGINT, so the lexicographic order of the chunk names equals their numeric order.
      */
-    private const CURSOR_PAD_LENGTH = 20;
+    private const CHUNK_NAME_FORMAT = '%020d-%020d';
 
     private const CHUNK_DIRECTORY_SUFFIX = '.chunks';
 
@@ -77,17 +77,16 @@ final readonly class PartialProductExportStorage
     }
 
     /**
-     * Stores the content rendered from the given start cursor.
-     * Chunks are named after their start cursor, so a redelivered message overwrites its own chunk instead of duplicating it.
+     * Stores the content rendered between the given cursors.
      *
      * @param resource $content
      */
-    public function writeChunk(ProductExportEntity $productExport, int $startCursor, $content): void
+    public function writeChunk(ProductExportEntity $productExport, int $startCursor, int $endCursor, $content): void
     {
         rewind($content);
 
         $this->fileSystem->writeStream(
-            \sprintf('%s/%s', $this->getChunkDirectory($productExport), str_pad((string) $startCursor, self::CURSOR_PAD_LENGTH, '0', \STR_PAD_LEFT)),
+            \sprintf('%s/' . self::CHUNK_NAME_FORMAT, $this->getChunkDirectory($productExport), $startCursor, $endCursor),
             $content
         );
     }
@@ -95,19 +94,14 @@ final readonly class PartialProductExportStorage
     /**
      * Assembles header, stored chunks, the content of the last work unit and footer into the final feed,
      * replaces the published feed with it and removes the chunks.
+     * Throws when the chunks do not cover everything before the last work unit.
      *
      * @param resource $lastContent
      */
-    public function finalize(ProductExportEntity $productExport, string $headerContent, $lastContent, string $footerContent): void
+    public function finalize(ProductExportEntity $productExport, string $headerContent, int $lastStartCursor, $lastContent, string $footerContent): void
     {
         $finalFilePath = $this->productExportFileHandler->getFilePath($productExport);
-        $chunks = $this->getChunks($productExport);
-
-        // @deprecated tag:v6.8.0 - A run started before the update may still have written its first batches into a cumulative `.partial` file.
-        $legacyPartialFilePath = $this->productExportFileHandler->getFilePath($productExport, true);
-        if ($this->fileSystem->fileExists($legacyPartialFilePath)) {
-            array_unshift($chunks, new FileAttributes($legacyPartialFilePath, $this->fileSystem->fileSize($legacyPartialFilePath)));
-        }
+        $chunks = $this->getChunkChain($productExport, $lastStartCursor);
 
         $feed = $this->createBuffer();
 
@@ -143,6 +137,52 @@ final readonly class PartialProductExportStorage
     private function getChunkDirectory(ProductExportEntity $productExport): string
     {
         return $this->productExportFileHandler->getFilePath($productExport) . self::CHUNK_DIRECTORY_SUFFIX;
+    }
+
+    /**
+     * Returns the chunks that cover every cursor up to the given one exactly once.
+     * A redelivered message can end at another cursor than its first delivery, which leaves overlapping chunks behind.
+     *
+     * @return list<FileAttributes>
+     */
+    private function getChunkChain(ProductExportEntity $productExport, int $endCursor): array
+    {
+        $chunks = $this->getChunks($productExport);
+        $firstCursor = 0;
+        $chain = [];
+
+        // @deprecated tag:v6.8.0 - A run started before the update may still have written its first batches into a cumulative `.partial` file.
+        $legacyPartialFilePath = $this->productExportFileHandler->getFilePath($productExport, true);
+        if ($this->fileSystem->fileExists($legacyPartialFilePath)) {
+            $firstCursor = $chunks === [] ? $endCursor : $this->getCursors($chunks[0])[0];
+            $chain[] = new FileAttributes($legacyPartialFilePath, $this->fileSystem->fileSize($legacyPartialFilePath));
+        }
+
+        $chunksByEndCursor = [];
+        foreach ($chunks as $chunk) {
+            [$chunkStart, $chunkEnd] = $this->getCursors($chunk);
+            if ($chunkStart === $firstCursor || isset($chunksByEndCursor[$chunkStart])) {
+                $chunksByEndCursor[$chunkEnd] ??= $chunk;
+            }
+        }
+
+        $covered = [];
+        for ($cursor = $endCursor; $cursor !== $firstCursor; $cursor = $this->getCursors($chunk)[0]) {
+            $chunk = $chunksByEndCursor[$cursor] ?? throw ProductExportException::incompleteFeed($productExport->getFileName());
+            $covered[] = $chunk;
+        }
+
+        return [...$chain, ...array_reverse($covered)];
+    }
+
+    /**
+     * @return array{int, int}
+     */
+    private function getCursors(FileAttributes $chunk): array
+    {
+        [$startCursor, $endCursor] = explode('-', basename($chunk->path()));
+
+        return [(int) $startCursor, (int) $endCursor];
     }
 
     /**

@@ -9,6 +9,7 @@ use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\StorageAttributes;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
@@ -107,7 +108,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         static::assertInstanceOf(\DateTimeInterface::class, $finished['generatedAt']);
     }
 
-    public function testExhaustedWorkUnitStoresChunkAtItsStartCursorAndDispatchesContinuation(): void
+    public function testExhaustedWorkUnitStoresChunkWithItsCursorsAndDispatchesContinuation(): void
     {
         $generator = $this->createGenerator(
             [
@@ -122,8 +123,8 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
         // The budget is only checked between batches: the second batch starts inside the budget, the third does not
         static::assertSame([0, 100], $generator->requestedOffsets);
-        static::assertSame(['export/feed.xml.chunks/00000000000000000000'], $this->listChunks());
-        static::assertSame('<item>1</item><item>2</item>', $this->fileSystem->read('export/feed.xml.chunks/00000000000000000000'));
+        static::assertSame(['export/feed.xml.chunks/00000000000000000000-00000000000000000200'], $this->listChunks());
+        static::assertSame('<item>1</item><item>2</item>', $this->fileSystem->read('export/feed.xml.chunks/00000000000000000000-00000000000000000200'));
         static::assertFalse($this->fileSystem->fileExists(self::FEED_PATH));
 
         $messages = $this->messageBus->getMessages();
@@ -140,8 +141,8 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
     public function testLastWorkUnitAssemblesStoredChunksIntoTheFeedAndRemovesThem(): void
     {
-        $this->fileSystem->write('export/feed.xml.chunks/00000000000000000000', '<item>1</item>');
-        $this->fileSystem->write('export/feed.xml.chunks/00000000000000000100', '<item>2</item>');
+        $this->fileSystem->write('export/feed.xml.chunks/00000000000000000000-00000000000000000100', '<item>1</item>');
+        $this->fileSystem->write('export/feed.xml.chunks/00000000000000000100-00000000000000000200', '<item>2</item>');
         $generator = $this->createGenerator([
             new ProductExportResult('<item>3</item>', [], offset: 250, hasNextBatch: false),
         ]);
@@ -175,6 +176,33 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
         static::assertCount(1, $this->listChunks());
         static::assertCount(1, $this->messageBus->getMessages());
+    }
+
+    /**
+     * @param list<array{int, int}> $deliveries first and last offset of each handled message
+     */
+    #[DataProvider('redeliveryProvider')]
+    public function testRedeliveredMessageThatEndsElsewherePublishesEveryProductOnce(array $deliveries): void
+    {
+        $this->productExportRepository = new StaticEntityRepository(array_fill(0, \count($deliveries), new ProductExportCollection([$this->productExport])));
+
+        foreach ($deliveries as [$startOffset, $endOffset]) {
+            $results = [];
+            for ($offset = $startOffset; $offset < $endOffset; $offset += 100) {
+                $results[] = new ProductExportResult("<item>$offset</item>", [], offset: $offset + 100, hasNextBatch: $offset < 300);
+            }
+
+            $generator = $this->createGenerator($results, secondsPerBatch: 1);
+            $this->createHandler($generator, workUnitSeconds: \count($results))->__invoke($this->createMessage($startOffset));
+        }
+
+        static::assertSame('<feed><item>0</item><item>100</item><item>200</item><item>300</item></feed>', $this->fileSystem->read(self::FEED_PATH));
+    }
+
+    public static function redeliveryProvider(): \Generator
+    {
+        yield 'redelivery renders more batches' => [[[0, 100], [100, 200], [200, 300], [100, 300], [300, 400]]];
+        yield 'redelivery renders fewer batches' => [[[0, 100], [100, 300], [100, 200], [300, 400]]];
     }
 
     public function testContinuationOfAnEndedRunRendersNothing(): void
@@ -219,7 +247,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
     public function testNewRunDiscardsChunksOfAnAbortedRun(): void
     {
-        $this->fileSystem->write('export/feed.xml.chunks/00000000000000000500', '<item>stale</item>');
+        $this->fileSystem->write('export/feed.xml.chunks/00000000000000000500-00000000000000000600', '<item>stale</item>');
         $generator = $this->createGenerator([
             new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: false),
         ]);
@@ -238,7 +266,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
 
         static::assertSame([0], $generator->requestedOffsets);
-        static::assertSame(['export/feed.xml.chunks/00000000000000000000'], $this->listChunks());
+        static::assertSame(['export/feed.xml.chunks/00000000000000000000-00000000000000000100'], $this->listChunks());
         static::assertCount(1, $this->messageBus->getMessages());
     }
 

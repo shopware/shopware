@@ -3,7 +3,9 @@
 namespace Shopware\Tests\Unit\Core\Content\ProductExport\ScheduledTask;
 
 use Doctrine\DBAL\Connection;
+use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
+use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\StorageAttributes;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -70,11 +72,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         ]);
 
         $this->clock = new MockClock();
-        $this->fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
-        $this->partialStorage = new PartialProductExportStorage(
-            $this->fileSystem,
-            new ProductExportFileHandler($this->fileSystem, 'export', $this->clock)
-        );
+        $this->createPartialStorage(new InMemoryFilesystemAdapter());
         $this->messageBus = new CollectingMessageBus();
     }
 
@@ -153,6 +151,26 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         static::assertArrayNotHasKey('nextGenerationAt', $this->productExportRepository->updates[1][0]);
     }
 
+    public function testContinuationIsDispatchedWhenTheFilesystemClosesTheStream(): void
+    {
+        $this->createPartialStorage(new class extends InMemoryFilesystemAdapter {
+            public function writeStream(string $path, $contents, Config $config): void
+            {
+                parent::writeStream($path, $contents, $config);
+
+                fclose($contents);
+            }
+        });
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: true),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
+
+        static::assertCount(1, $this->listChunks());
+        static::assertCount(1, $this->messageBus->getMessages());
+    }
+
     public function testNewRunDiscardsChunksOfAnAbortedRun(): void
     {
         $this->fileSystem->write('export/feed.xml.chunks/00000000000000000500', '<item>stale</item>');
@@ -202,6 +220,15 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
         static::assertSame('<feed></feed>', $this->fileSystem->read(self::FEED_PATH));
         static::assertSame([], $this->messageBus->getMessages());
+    }
+
+    private function createPartialStorage(FilesystemAdapter $adapter): void
+    {
+        $this->fileSystem = new Filesystem($adapter);
+        $this->partialStorage = new PartialProductExportStorage(
+            $this->fileSystem,
+            new ProductExportFileHandler($this->fileSystem, 'export', $this->clock)
+        );
     }
 
     /**

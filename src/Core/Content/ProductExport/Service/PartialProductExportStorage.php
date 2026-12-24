@@ -117,7 +117,9 @@ final readonly class PartialProductExportStorage
 
             $this->replaceFile($finalFilePath, $feed);
         } finally {
-            fclose($feed);
+            if (\is_resource($feed)) {
+                fclose($feed);
+            }
         }
 
         // The feed is published at this point; leftovers are removed by the reset of the next run.

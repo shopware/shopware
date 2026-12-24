@@ -85,7 +85,9 @@ final readonly class ProductExportPartialGenerationHandler
 
             $this->partialStorage->writeChunk($productExport, $startOffset, $buffer);
         } finally {
-            fclose($buffer);
+            if (\is_resource($buffer)) {
+                fclose($buffer);
+            }
         }
 
         $this->messageBus->dispatch(

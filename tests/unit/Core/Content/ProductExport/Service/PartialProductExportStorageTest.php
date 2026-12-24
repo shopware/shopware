@@ -2,7 +2,9 @@
 
 namespace Shopware\Tests\Unit\Core\Content\ProductExport\Service;
 
+use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
+use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\StorageAttributes;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -28,11 +30,7 @@ class PartialProductExportStorageTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->fileSystem = new Filesystem(new InMemoryFilesystemAdapter());
-        $this->storage = new PartialProductExportStorage(
-            $this->fileSystem,
-            new ProductExportFileHandler($this->fileSystem, 'export', new MockClock())
-        );
+        $this->createStorage(new InMemoryFilesystemAdapter());
 
         $this->productExport = new ProductExportEntity();
         $this->productExport->setFileName('feed.xml');
@@ -78,6 +76,17 @@ class PartialProductExportStorageTest extends TestCase
         static::assertSame(['export/feed.xml'], $this->listFiles());
     }
 
+    public function testFinalizeSupportsFilesystemsThatCloseTheStream(): void
+    {
+        $this->createStorage(new StreamClosingFilesystemAdapter());
+        $this->storage->writeChunk($this->productExport, 0, $this->createBuffer('<a/>'));
+
+        $this->storage->finalize($this->productExport, '<feed>', $this->createBuffer('<b/>'), '</feed>');
+
+        static::assertSame('<feed><a/><b/></feed>', $this->fileSystem->read('export/feed.xml'));
+        static::assertSame(['export/feed.xml'], $this->listFiles());
+    }
+
     public function testResetRemovesChunksAndLegacyPartialFile(): void
     {
         $this->fileSystem->write('export/feed.xml', '<feed/>');
@@ -119,6 +128,15 @@ class PartialProductExportStorageTest extends TestCase
         static::assertSame('content', stream_get_contents($buffer));
     }
 
+    private function createStorage(FilesystemAdapter $adapter): void
+    {
+        $this->fileSystem = new Filesystem($adapter);
+        $this->storage = new PartialProductExportStorage(
+            $this->fileSystem,
+            new ProductExportFileHandler($this->fileSystem, 'export', new MockClock())
+        );
+    }
+
     /**
      * @return resource
      */
@@ -140,5 +158,20 @@ class PartialProductExportStorageTest extends TestCase
             ->filter(static fn (StorageAttributes $attributes): bool => $attributes->isFile())
             ->map(static fn (StorageAttributes $attributes): string => $attributes->path())
             ->toArray();
+    }
+}
+
+/**
+ * Closes the stream after the upload, like the Google Cloud Storage adapter.
+ *
+ * @internal
+ */
+class StreamClosingFilesystemAdapter extends InMemoryFilesystemAdapter
+{
+    public function writeStream(string $path, $contents, Config $config): void
+    {
+        parent::writeStream($path, $contents, $config);
+
+        fclose($contents);
     }
 }

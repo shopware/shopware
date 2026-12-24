@@ -39,6 +39,7 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\OrderCollection;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Flow\Dispatching\Action\GenerateDocumentAction;
 use Shopware\Core\Content\Flow\Dispatching\Aware\OrderDeliveryAware;
 use Shopware\Core\Content\Flow\Dispatching\StorableFlow;
@@ -427,7 +428,7 @@ class GenerateDocumentActionTest extends TestCase
                 new StaticDocumentDataProvider([DocumentType::INVOICE->value], DocumentMetaProvider::KEY),
             ]),
             $rendererRegistry,
-            new DocumentNumberGenerator($numberRangeValueGenerator),
+            new DocumentNumberGenerator($numberRangeValueGenerator, static::createStub(TestOrderDocumentNumberGenerator::class)),
             new DocumentPersister(
                 $documentRepository,
                 $documentFileRepository,

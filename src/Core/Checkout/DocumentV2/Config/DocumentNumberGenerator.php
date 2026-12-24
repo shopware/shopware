@@ -4,6 +4,7 @@ namespace Shopware\Core\Checkout\DocumentV2\Config;
 
 use Shopware\Core\Checkout\DocumentV2\Generation\DocumentGenerationRequest;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\NumberRange\ValueGenerator\NumberRangeValueGeneratorInterface;
@@ -22,6 +23,7 @@ final readonly class DocumentNumberGenerator
 
     public function __construct(
         private NumberRangeValueGeneratorInterface $numberRangeValueGenerator,
+        private TestOrderDocumentNumberGenerator $testOrderDocumentNumberGenerator,
     ) {
     }
 
@@ -31,6 +33,10 @@ final readonly class DocumentNumberGenerator
         Context $context,
         bool $preview = false,
     ): string {
+        if ($order->isTest()) {
+            return $this->testOrderDocumentNumberGenerator->generate($order, $context);
+        }
+
         $type = self::NUMBER_RANGE_DOCUMENT_TYPE_PREFIX . $generationRequest->documentType;
 
         return $this->numberRangeValueGenerator->getValue(

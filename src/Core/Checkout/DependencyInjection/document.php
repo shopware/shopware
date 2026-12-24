@@ -43,6 +43,7 @@ use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileNameBuilder;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileResolver;
 use Shopware\Core\Checkout\DocumentV2\Service\ReferenceInvoiceLoader;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Adapter\Translation\Translator;
 use Shopware\Core\Framework\Adapter\Twig\TemplateFinder;
@@ -134,6 +135,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(ZugferdEmbeddedService::class);
 
+    $services->set(TestOrderDocumentNumberGenerator::class)
+        ->args([service('document.repository')]);
+
     $services->set(InvoiceRenderer::class)
         ->args([
             service('order.repository'),
@@ -211,6 +215,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ClockInterface::class),
             service(DocumentFileResolver::class),
             service('event_dispatcher'),
+            service('order.repository'),
+            service(TestOrderDocumentNumberGenerator::class),
         ]);
 
     $services->set(DocumentMerger::class)

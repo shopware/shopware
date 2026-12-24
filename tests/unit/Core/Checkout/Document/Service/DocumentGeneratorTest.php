@@ -30,12 +30,16 @@ use Shopware\Core\Checkout\DocumentV2\DocumentEntity;
 use Shopware\Core\Checkout\DocumentV2\Event\DocumentGeneratedEvent;
 use Shopware\Core\Checkout\DocumentV2\Service\DocumentFileResolver;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderedDocument;
+use Shopware\Core\Checkout\Order\OrderCollection;
+use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Checkout\TestOrder\TestOrderDocumentNumberGenerator;
 use Shopware\Core\Content\Media\File\MediaFile;
 use Shopware\Core\Content\Media\MediaEntity;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -97,6 +101,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         $renderedDocument = $generator->readDocument($document->getId(), Context::createDefaultContext());
@@ -158,6 +164,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         static::assertNull($generator->readDocument($document->getId(), Context::createDefaultContext()));
@@ -223,6 +231,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         try {
@@ -276,6 +286,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         $renderedDocument = $generator->readDocument($document->getId(), $context, '', null);
@@ -335,6 +347,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         $document = $generator->preview('invoice', $operation, 'deepLinkCode', $context);
@@ -380,6 +394,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         $operation = new DocumentGenerateOperation($orderId, HtmlRenderer::FILE_EXTENSION, ['custom' => ['invoiceNumber' => 'INV-100']]);
@@ -427,6 +443,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         $this->expectExceptionObject(DocumentException::generationError('Some Error Message.'));
@@ -481,6 +499,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         try {
@@ -546,12 +566,139 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             $eventDispatcher,
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         $operation = new DocumentGenerateOperation($orderId, HtmlRenderer::FILE_EXTENSION);
         $operation->setOrderVersionId($orderVersionId);
 
         $generator->generate('invoice', [$orderId => $operation], $context);
+    }
+
+    public function testGenerateGivesTestOrdersWithoutNumberTheirTestNumber(): void
+    {
+        $testOrder = $this->createTestOrder();
+        $liveOrderId = Uuid::randomHex();
+        $numberedOrderId = Uuid::randomHex();
+
+        $renderer = $this->createMock(AbstractDocumentRenderer::class);
+        $renderer->method('supports')->willReturn('invoice');
+        $renderer->expects($this->once())->method('render')->willReturnCallback(
+            static function (array $operations) use ($testOrder, $liveOrderId, $numberedOrderId): RendererResult {
+                $configs = [];
+                foreach ($operations as $orderId => $operation) {
+                    static::assertInstanceOf(DocumentGenerateOperation::class, $operation);
+                    $configs[$orderId] = $operation->getConfig();
+                }
+
+                static::assertSame([
+                    $testOrder->getId() => ['documentNumber' => 'TEST-10001'],
+                    $liveOrderId => [],
+                    $numberedOrderId => ['documentNumber' => '1000'],
+                ], $configs);
+
+                return new RendererResult();
+            }
+        );
+
+        $orderRepository = new StaticEntityRepository([
+            static function (Criteria $criteria) use ($testOrder, $liveOrderId): OrderCollection {
+                // an operation that brings its number costs no lookup
+                static::assertSame([$testOrder->getId(), $liveOrderId], $criteria->getIds());
+                static::assertEquals([new EqualsFilter('isTest', true)], $criteria->getFilters());
+
+                return new OrderCollection([$testOrder]);
+            },
+        ]);
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')->willReturn(Uuid::randomHex());
+
+        $generator = new DocumentGenerator(
+            new DocumentRendererRegistry([$renderer]),
+            static::createStub(DocumentFileRendererRegistry::class),
+            static::createStub(MediaService::class),
+            new StaticEntityRepository([]),
+            $connection,
+            new NativeClock(),
+            $this->createDocumentFileResolver(),
+            static::createStub(EventDispatcherInterface::class),
+            $orderRepository,
+            new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection()])),
+        );
+
+        $generator->generate('invoice', [
+            $testOrder->getId() => new DocumentGenerateOperation($testOrder->getId(), config: ['documentNumber' => '']),
+            $liveOrderId => new DocumentGenerateOperation($liveOrderId),
+            $numberedOrderId => new DocumentGenerateOperation($numberedOrderId, config: ['documentNumber' => '1000']),
+        ], Context::createDefaultContext());
+    }
+
+    public function testPreviewGivesATestOrderItsTestNumber(): void
+    {
+        $testOrder = $this->createTestOrder();
+
+        $result = new RendererResult();
+        $result->addSuccess($testOrder->getId(), new RenderedDocument());
+
+        $renderer = $this->createMock(AbstractDocumentRenderer::class);
+        $renderer->method('supports')->willReturn('invoice');
+        $renderer->expects($this->once())->method('render')->willReturnCallback(
+            static function (array $operations) use ($testOrder, $result): RendererResult {
+                $operation = $operations[$testOrder->getId()] ?? null;
+                static::assertInstanceOf(DocumentGenerateOperation::class, $operation);
+                static::assertSame(['documentNumber' => 'TEST-10001'], $operation->getConfig());
+
+                return $result;
+            }
+        );
+
+        $generator = new DocumentGenerator(
+            new DocumentRendererRegistry([$renderer]),
+            static::createStub(DocumentFileRendererRegistry::class),
+            static::createStub(MediaService::class),
+            new StaticEntityRepository([]),
+            static::createStub(Connection::class),
+            new NativeClock(),
+            $this->createDocumentFileResolver(),
+            static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection([$testOrder])]),
+            new TestOrderDocumentNumberGenerator(new StaticEntityRepository([new DocumentCollection()])),
+        );
+
+        $generator->preview('invoice', new DocumentGenerateOperation($testOrder->getId()), 'deepLinkCode', Context::createDefaultContext());
+    }
+
+    public function testGenerateLooksUpNoOrderWhenEveryOperationBringsItsNumber(): void
+    {
+        $orderId = Uuid::randomHex();
+
+        $renderer = static::createStub(AbstractDocumentRenderer::class);
+        $renderer->method('supports')->willReturn('invoice');
+        $renderer->method('render')->willReturn(new RendererResult());
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')->willReturn(Uuid::randomHex());
+
+        $orderRepository = new StaticEntityRepository([]);
+
+        $generator = new DocumentGenerator(
+            new DocumentRendererRegistry([$renderer]),
+            static::createStub(DocumentFileRendererRegistry::class),
+            static::createStub(MediaService::class),
+            new StaticEntityRepository([]),
+            $connection,
+            new NativeClock(),
+            $this->createDocumentFileResolver(),
+            static::createStub(EventDispatcherInterface::class),
+            $orderRepository,
+            static::createStub(TestOrderDocumentNumberGenerator::class),
+        );
+
+        $generator->generate('invoice', [$orderId => new DocumentGenerateOperation($orderId, config: ['documentNumber' => '1000'])], Context::createDefaultContext());
+
+        static::assertSame([], $orderRepository->searchedCriteria);
     }
 
     public function testUploadDispatchesDocumentGeneratedEvent(): void
@@ -613,6 +760,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             $eventDispatcher,
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
         );
 
         $request = new Request(['fileName' => 'invoice'], [], [], [], [], ['HTTP_CONTENT_LENGTH' => '5'], 'hello');
@@ -677,6 +826,8 @@ class DocumentGeneratorTest extends TestCase
             new NativeClock(),
             $this->createDocumentFileResolver(),
             static::createStub(EventDispatcherInterface::class),
+            new StaticEntityRepository([new OrderCollection()]),
+            static::createStub(TestOrderDocumentNumberGenerator::class),
             $filesystem,
         );
 
@@ -834,5 +985,15 @@ class DocumentGeneratorTest extends TestCase
     private function createDocumentFileResolver(): DocumentFileResolver
     {
         return new DocumentFileResolver();
+    }
+
+    private function createTestOrder(): OrderEntity
+    {
+        $order = new OrderEntity();
+        $order->setId(Uuid::randomHex());
+        $order->setOrderNumber('10001');
+        $order->setIsTest(true);
+
+        return $order;
     }
 }

@@ -590,6 +590,10 @@ shopware:
         deep_link:
             expire_days: 30
 
+    checkout:
+        # lifetime of test session tokens, as ISO 8601 duration
+        test_session_token_ttl: "PT15M"
+
     number_range:
         # supported types: mysql, redis
         # for redis also the shopware.number_range.config.connection is required to point to a valid redis connection

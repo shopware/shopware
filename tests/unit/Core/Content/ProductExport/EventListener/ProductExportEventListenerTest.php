@@ -186,7 +186,6 @@ class ProductExportEventListenerTest extends TestCase
         $fileSystem->write('export/feed.xml.chunks/00000000000000000000-00000000000000000200', '<item/>');
         $fileHandler = new ProductExportFileHandler($fileSystem, 'export', new MockClock());
 
-        /** @var StaticEntityRepository<ProductExportCollection> $productExportRepository */
         $productExportRepository = new StaticEntityRepository([new ProductExportCollection([$entity])]);
 
         $listener = new ProductExportEventListener(

@@ -83,6 +83,12 @@ class EntityAggregatorTest extends TestCase
         yield 'quarter' => [DateHistogramAggregation::PER_QUARTER, '2019-01-05 10:00:00', '2019-03-20 10:00:00', '2019 1'];
         yield 'year' => [DateHistogramAggregation::PER_YEAR, '2019-01-05 10:00:00', '2019-11-20 10:00:00', '2019-01-01 00:00:00'];
         yield 'month with custom format' => [DateHistogramAggregation::PER_MONTH, '2019-01-05 10:00:00', '2019-01-20 10:00:00', 'January 2019', 'F Y'];
+        yield 'hour with a finer format is keyed by its first minute' => [DateHistogramAggregation::PER_HOUR, '2019-01-05 10:11:00', '2019-01-05 10:45:00', '2019-01-05 10:00', 'Y-m-d H:i'];
+        yield 'week with a finer format is keyed by its Monday' => [DateHistogramAggregation::PER_WEEK, '2019-01-13 10:00:00', '2019-01-09 10:00:00', '2019-01-07 00:00', 'Y-m-d H:i'];
+        yield 'week with a finer format that starts in the previous year' => [DateHistogramAggregation::PER_WEEK, '2021-01-01 10:00:00', '2021-01-03 10:00:00', '2020-12-28 00:00', 'Y-m-d H:i'];
+        yield 'month with a finer format is keyed by its first day' => [DateHistogramAggregation::PER_MONTH, '2019-01-05 10:00:00', '2019-01-20 10:00:00', '2019-01-01 00:00', 'Y-m-d H:i'];
+        yield 'quarter with a finer format is keyed by its first day' => [DateHistogramAggregation::PER_QUARTER, '2019-12-31 10:00:00', '2019-11-20 10:00:00', '2019-10-01 00:00', 'Y-m-d H:i'];
+        yield 'year with a finer format is keyed by its first day' => [DateHistogramAggregation::PER_YEAR, '2019-02-05 10:00:00', '2019-11-20 10:00:00', '2019-01-01 00:00', 'Y-m-d H:i'];
     }
 
     public function testDateHistogramHasNoBucketForRowsWithoutADate(): void

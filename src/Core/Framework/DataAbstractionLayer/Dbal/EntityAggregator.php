@@ -619,7 +619,6 @@ class EntityAggregator implements EntityAggregatorInterface
             $bucketKey = self::formatDate($aggregation->getInterval(), new \DateTime($value));
 
             $grouped[$bucketKey] ??= ['date' => $value, 'count' => 0, 'buckets' => []];
-            $grouped[$bucketKey]['date'] = min($grouped[$bucketKey]['date'], $value);
             $grouped[$bucketKey]['count'] += (int) $row[$aggregation->getName() . '.count'];
 
             if ($aggregation->getAggregation()) {
@@ -635,12 +634,24 @@ class EntityAggregator implements EntityAggregatorInterface
                 $nested = $this->hydrateResult($aggregation->getAggregation(), $definition, $group['buckets'], $context);
             }
 
-            $key = $aggregation->getFormat() ? (new \DateTime($group['date']))->format($aggregation->getFormat()) : $bucketKey;
+            $key = $aggregation->getFormat() ? self::getIntervalStart($aggregation->getInterval(), new \DateTime($group['date']))->format($aggregation->getFormat()) : $bucketKey;
 
             $buckets[] = new Bucket($key, $group['count'], $nested);
         }
 
         return new DateHistogramResult($aggregation->getName(), $buckets);
+    }
+
+    /**
+     * @param DateHistogramAggregation::PER_* $interval
+     */
+    private static function getIntervalStart(string $interval, \DateTime $date): \DateTime
+    {
+        return match ($interval) {
+            DateHistogramAggregation::PER_WEEK => $date->setISODate((int) $date->format('o'), (int) $date->format('W'))->setTime(0, 0),
+            DateHistogramAggregation::PER_QUARTER => $date->setDate((int) $date->format('Y'), intdiv((int) $date->format('n') - 1, 3) * 3 + 1, 1)->setTime(0, 0),
+            default => new \DateTime(self::formatDate($interval, $date)),
+        };
     }
 
     /**

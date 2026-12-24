@@ -11,26 +11,21 @@ component sw-dashboard-news-highlight  private  ts  [private]
   template src/module/sw-dashboard/component/sw-dashboard-news-highlight/sw-dashboard-news-highlight.html.twig  [private]
   visibility-source export  [private]
 
-inject
-  acl  [private]
-
 props
   item: DashboardNewsItem  [private]
+  link: DashboardNewsLink  [private]
+  wide?: boolean  default=false  [private]
 
 emits
   dismiss(...args: any[])  [private]
 
 computed
-  adminRoute: RouteLocationNamedRaw | null  [private]
-  externalUrl: string | null  [private]
-
-methods
-  openRoute(): any  [private]
+  sourceLine: string  [private]
 
 blocks
   sw_dashboard_news_highlight  [private]
     sw_dashboard_news_highlight_body  [after v-if] [private]
-      sw_dashboard_news_highlight_action  [private]
+      sw_dashboard_news_highlight_action  [after v-if] [private]
     sw_dashboard_news_highlight_dismiss  [private]
     sw_dashboard_news_highlight_image  [private]
 ```

@@ -1,16 +1,19 @@
 .sw-dashboard-news-highlight {
     position: relative;
     display: flex;
+    flex: 1;
     flex-direction: column;
+    min-width: 0;
     overflow: hidden;
-    border: 1px solid var(--color-border-primary-default);
+    border: 1px solid var(--color-border-secondary-default);
     border-radius: var(--border-radius-card);
-    background: var(--color-elevation-surface-raised);
+    background: var(--color-elevation-surface-default);
 
+    // Stacked cards show the whole banner in the 3.2 : 1 ratio of the design
     &__image {
         display: block;
         width: 100%;
-        max-height: 12rem;
+        aspect-ratio: 16 / 5;
         object-fit: cover;
     }
 
@@ -18,26 +21,145 @@
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        gap: var(--scale-size-8);
+        gap: var(--scale-size-6);
         padding: var(--scale-size-16);
     }
 
-    &__title {
+    &__source,
+    &__title,
+    &__text {
         margin: 0;
-        padding-right: var(--scale-size-32);
-        font-size: var(--font-size-s);
-        line-height: var(--font-line-height-s);
+        overflow-wrap: anywhere;
+    }
+
+    &__source {
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-2xs);
+        line-height: var(--font-line-height-2xs);
+    }
+
+    &__title,
+    &__text {
+        // stylelint-disable-next-line value-no-vendor-prefix -- line clamping only works with the legacy box display
+        display: -webkit-box;
+        overflow: hidden;
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    &__title {
+        color: var(--color-text-primary-default);
         font-weight: var(--font-weight-semibold);
     }
 
     &__text {
-        margin: 0;
         color: var(--color-text-secondary-default);
     }
 
-    & &__dismiss.mt-button {
+    &__action {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--scale-size-4);
+        margin-top: var(--scale-size-8);
+        color: var(--color-text-brand-default);
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+        font-weight: var(--font-weight-medium);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+
+        &:hover {
+            color: var(--color-text-brand-hover);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--color-border-brand-default);
+            outline-offset: 2px;
+            border-radius: var(--border-radius-xs);
+        }
+    }
+
+    &__action-icon {
+        flex-shrink: 0;
+    }
+
+    // The global style turns a link that opens a new tab into an underlined link with its own icon
+    & &__action[target="_blank"] {
+        display: inline-flex;
+        text-decoration: none;
+
+        &:hover {
+            color: var(--color-text-brand-hover);
+        }
+
+        &::after {
+            content: none;
+        }
+    }
+
+    &__dismiss {
         position: absolute;
         top: var(--scale-size-8);
         right: var(--scale-size-8);
+        overflow: hidden;
+        border-radius: var(--border-radius-l);
+        background: var(--color-elevation-surface-default);
+
+        // The wrapper hides the focus ring of the button, so it draws the same ring itself
+        &:has(:focus-visible) {
+            outline: var(--scale-size-2) solid var(--color-border-brand-default);
+            outline-offset: var(--scale-size-2);
+        }
+    }
+
+    // With a mouse, the × shows only on hover and keyboard focus; touch screens always show it
+    @media (hover: hover) {
+        &:not(:hover, :focus-within) &__dismiss {
+            opacity: 0;
+        }
+    }
+
+    @media (min-width: 64rem) {
+        // In the grid the banner keeps its design size and is centred in a wider card
+        &__image {
+            max-width: 24rem;
+            height: 7.5rem;
+            margin: 0 auto;
+        }
+
+        &--wide {
+            flex-direction: row;
+        }
+
+        &--wide &__image {
+            flex-shrink: 0;
+            height: auto;
+            aspect-ratio: auto;
+        }
+
+        &--wide &__body {
+            flex: 1;
+            justify-content: center;
+            gap: var(--scale-size-8);
+            min-width: 0;
+            padding: var(--scale-size-28) var(--scale-size-24) var(--scale-size-28) var(--scale-size-32);
+        }
+
+        &--wide &__title {
+            font-size: var(--font-size-m);
+            line-height: var(--font-line-height-m);
+        }
+
+        &--wide &__action {
+            margin-top: var(--scale-size-6);
+        }
+
+        &--wide &__dismiss {
+            position: static;
+            align-self: flex-start;
+            margin: var(--scale-size-12) var(--scale-size-12) 0 0;
+        }
     }
 }

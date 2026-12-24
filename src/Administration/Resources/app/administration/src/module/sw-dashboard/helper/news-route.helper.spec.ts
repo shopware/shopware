@@ -3,8 +3,9 @@
  */
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type AclService from 'src/app/service/acl.service';
+import type { AppModuleDefinition } from 'src/core/service/api/app-modules.service';
 import type { DashboardNewsAction } from 'src/core/service/api/dashboard-news.api.service';
-import resolveNewsRoute from './news-route.helper';
+import resolveNewsRoute, { opensAppPage, resolveNewsLink } from './news-route.helper';
 
 const router = createRouter({
     history: createMemoryHistory(),
@@ -42,6 +43,19 @@ const router = createRouter({
     ],
 });
 
+const apps: AppModuleDefinition[] = [
+    {
+        name: 'SwagExampleApp',
+        label: {},
+        mainModule: { source: 'https://example.com/main' },
+        modules: [
+            { name: 'start', label: {}, position: 1, source: 'https://example.com/start' },
+            { name: 'group', label: {}, position: 2 },
+        ],
+    },
+    { name: 'SwagModulesApp', label: {}, modules: [] },
+];
+
 function createAcl(privileges: string[]) {
     return { can: (privilege: string) => privileges.includes(privilege) } as AclService;
 }
@@ -61,13 +75,18 @@ describe('src/module/sw-dashboard/helper/news-route.helper', () => {
             ['app.SwagExampleApp'],
         ],
         [
+            'the main page of an app',
+            { route: 'sw.extension.module', params: { appName: 'SwagExampleApp' } },
+            ['app.SwagExampleApp'],
+        ],
+        [
             'a page that redirects to a page with a privilege',
             { route: 'sw.sales.channel.create', params: { typeId: 'storefront' } },
             ['sales_channel.creator'],
         ],
         ['a nested page that redirects to a page with a privilege', { route: 'sw.example.redirect' }, ['example.viewer']],
     ])('returns %s with its params', (_name, action, privileges) => {
-        expect(resolveNewsRoute(action, router, createAcl(privileges))).toEqual({
+        expect(resolveNewsRoute(action, router, createAcl(privileges), apps)).toEqual({
             name: action.route,
             params: action.params,
         });
@@ -91,7 +110,63 @@ describe('src/module/sw-dashboard/helper/news-route.helper', () => {
             { route: 'sw.extension.module', params: { appName: 'SwagExampleApp' } },
             ['app.SwagOtherApp'],
         ],
+        [
+            'the page of an app that is not installed',
+            { route: 'sw.extension.module', params: { appName: 'SwagMissingApp' } },
+            ['app.SwagMissingApp'],
+        ],
+        [
+            'a page an app does not have',
+            { route: 'sw.extension.module', params: { appName: 'SwagExampleApp', moduleName: 'missing' } },
+            ['app.SwagExampleApp'],
+        ],
+        [
+            'a page of an app without a source',
+            { route: 'sw.extension.module', params: { appName: 'SwagExampleApp', moduleName: 'group' } },
+            ['app.SwagExampleApp'],
+        ],
+        [
+            'the main page of an app without one',
+            { route: 'sw.extension.module', params: { appName: 'SwagModulesApp' } },
+            ['app.SwagModulesApp'],
+        ],
     ])('returns nothing for %s', (_name, action, privileges) => {
-        expect(resolveNewsRoute(action, router, createAcl(privileges))).toBeNull();
+        expect(resolveNewsRoute(action, router, createAcl(privileges), apps)).toBeNull();
+    });
+
+    /** @characterization */
+    it.each<[DashboardNewsAction, boolean]>([
+        [{ route: 'sw.extension.module', params: { appName: 'SwagExampleApp' } }, true],
+        [{ route: 'sw.product.index' }, false],
+        [{ url: 'https://www.shopware.com/' }, false],
+    ])('tells whether %j opens the page of an app', (action, expected) => {
+        expect(opensAppPage(action)).toBe(expected);
+    });
+
+    /** @characterization */
+    it('links a url to a new tab', () => {
+        expect(resolveNewsLink({ url: 'https://www.shopware.com/' }, router, createAcl([]), apps)).toEqual({
+            component: 'a',
+            attributes: { href: 'https://www.shopware.com/', target: '_blank', rel: 'noopener' },
+            isExternal: true,
+        });
+    });
+
+    /** @characterization */
+    it('links an Admin page with its params', () => {
+        const action = { route: 'sw.extension.config', params: { namespace: 'SwagPayPal' } };
+
+        expect(resolveNewsLink(action, router, createAcl(['system.plugin_maintain']), apps)).toEqual({
+            component: 'router-link',
+            attributes: { to: { name: 'sw.extension.config', params: { namespace: 'SwagPayPal' } } },
+            isExternal: false,
+        });
+    });
+
+    /** @characterization */
+    it('returns no link for an Admin page the user may not open', () => {
+        const action = { route: 'sw.extension.config', params: { namespace: 'SwagPayPal' } };
+
+        expect(resolveNewsLink(action, router, createAcl([]), apps)).toBeNull();
     });
 });

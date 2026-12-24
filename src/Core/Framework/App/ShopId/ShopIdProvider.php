@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\App\ShopId;
 
 use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
+use Shopware\Core\Framework\Adapter\Database\ReplicaConnection;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\Exception\ShopIdChangeSuggestedException;
 use Shopware\Core\Framework\App\Lifecycle\Registration\AppRegistrationService;
@@ -164,6 +165,7 @@ class ShopIdProvider implements ResetInterface
     {
         $lock = $this->lockFactory->createLock('app-shop-id-generation');
         $lock->acquire(true);
+        ReplicaConnection::ensurePrimary();
 
         try {
             return $this->findShopIdGeneratedMeanwhile() ?? $this->regenerateAndSetShopId();

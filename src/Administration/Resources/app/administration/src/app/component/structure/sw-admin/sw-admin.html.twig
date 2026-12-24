@@ -21,6 +21,7 @@
     </div>
 
     <sw-notifications ref="notifications" />
+    <sw-mfa-challenge />
     <sw-duplicated-media-v2 v-if="isLoggedIn" />
     <router-view />
     <sw-settings-cache-modal v-if="isLoggedIn" />

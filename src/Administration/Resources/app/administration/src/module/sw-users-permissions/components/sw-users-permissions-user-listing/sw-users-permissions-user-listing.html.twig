@@ -59,6 +59,14 @@
             </sw-context-menu-item>
             {% endblock %}
 
+            <sw-context-menu-item
+                v-if="currentUser?.admin && item.id !== currentUser.id"
+                :disabled="resetBusy || !!resetTicket"
+                @click="resetUser = item"
+            >
+                {{ $tc('sw-login.mfa.resetTitle') }}
+            </sw-context-menu-item>
+
             {% block sw_settings_user_list_actions_delete %}
             <sw-context-menu-item
                 class="sw-settings-user-list__user-delete-action"
@@ -85,6 +93,10 @@
         {% endblock %}
 
         {% block sw_settings_user_list_column_username %}
+        <template #column-mfa="{ item }">
+            {{ $tc('sw-login.mfa.' + (mfaStates ? (mfaStates[item.id] || 'disabled') : 'unknown')) }}
+        </template>
+
         <template #column-username="{ item }">
             {% block sw_settings_user_list_column_username_content %}
             <router-link
@@ -184,5 +196,34 @@
     </sw-data-grid>
     {% endblock %}
     {% endblock %}
+    <sw-modal
+        v-if="resetUser || resetTicket"
+        :title="$tc('sw-login.mfa.resetTitle')"
+        variant="small"
+        @modal-close="closeReset"
+    >
+        <template v-if="resetTicket">
+            <p>{{ $tc('sw-login.mfa.deliver', 1, { name: resetTicket.username }) }}</p>
+            <code>{{ resetTicket.ticket }}</code>
+        </template>
+        <template v-else-if="resetUser">
+            <p>{{ $tc('sw-login.mfa.warning', 1, { name: resetUser.username }) }}</p>
+            <sw-password-field
+                v-model:value="resetPassword"
+                :label="$tc('sw-login.mfa.password')"
+                autocomplete="current-password"
+            />
+        </template>
+        <template #modal-footer>
+            <sw-button
+                v-if="resetUser"
+                :disabled="!resetPassword || resetBusy"
+                variant="danger"
+                @click="confirmReset"
+            >
+                {{ $tc('sw-login.mfa.resetTitle') }}
+            </sw-button>
+        </template>
+    </sw-modal>
 </sw-card>
 {% endblock %}

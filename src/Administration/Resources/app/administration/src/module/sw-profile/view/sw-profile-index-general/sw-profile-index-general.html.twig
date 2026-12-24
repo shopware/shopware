@@ -145,5 +145,30 @@
         {% endblock %}
     </sw-card>
     {% endblock %}
+
+    <sw-card
+        position-identifier="sw-profile-index-general-mfa"
+        :title="$tc('sw-login.mfa.title')"
+    >
+        <p>{{ $tc('sw-login.mfa.' + mfaState) }}</p>
+        <p>{{ $tc('sw-login.mfa.help') }}</p>
+        <sw-alert
+            v-if="mfaFailed"
+            variant="error"
+        >
+            {{ $tc('sw-login.mfa.failed') }}
+        </sw-alert>
+        <sw-password-field
+            v-model:value="mfaPassword"
+            :label="$tc('sw-login.mfa.password')"
+            autocomplete="current-password"
+        />
+        <sw-button
+            :disabled="!mfaPassword || mfaBusy"
+            @click="setupMfa"
+        >
+            {{ mfaState === 'enabled' ? $tc('sw-login.mfa.replace') : $tc('sw-login.mfa.setup') }}
+        </sw-button>
+    </sw-card>
 </div>
 {% endblock %}

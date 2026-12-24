@@ -47,6 +47,7 @@
         <service id="Shopware\Core\Maintenance\System\Command\SystemUpdatePrepareCommand">
             <argument type="service" id="service_container"/>
             <argument>%kernel.shopware_version%</argument>
+            <argument type="service" id="Shopware\Core\Framework\Api\Mfa\TotpUpdateGuard"/>
             <tag name="console.command"/>
         </service>
 

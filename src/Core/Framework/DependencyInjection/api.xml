@@ -181,10 +181,42 @@
             </call>
         </service>
 
+        <service id="Shopware\Core\Framework\Api\Mfa\TotpSecrets">
+            <argument>%kernel.secret%</argument>
+        </service>
+
+        <service id="Shopware\Core\Framework\Api\Mfa\TotpAuthenticator"/>
+
+        <service id="Shopware\Core\Framework\Api\Mfa\TotpUpdateGuard">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <tag name="kernel.event_listener" event="Shopware\Core\Framework\Update\Event\UpdatePrePrepareEvent" method="onPrepare"/>
+        </service>
+
+        <service id="Shopware\Core\Framework\Api\Mfa\LocalMfa">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="clock"/>
+            <argument type="service" id="Shopware\Core\Framework\Api\Mfa\TotpAuthenticator"/>
+            <argument type="service" id="Shopware\Core\Framework\Api\Mfa\TotpSecrets"/>
+            <argument type="service" id="shopware.rate_limiter"/>
+            <argument type="service" id="logger"/>
+        </service>
+
+        <service id="Shopware\Core\Framework\Api\Mfa\ResetMfaCommand">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="Shopware\Core\Framework\Api\Mfa\LocalMfa"/>
+            <tag name="console.command"/>
+        </service>
+
+        <service id="Shopware\Core\Framework\Api\Controller\MfaController" public="true">
+            <argument type="service" id="Shopware\Core\Framework\Api\Mfa\LocalMfa"/>
+            <tag name="controller.service_arguments"/>
+        </service>
+
         <service id="Shopware\Core\Framework\Api\Controller\AuthController" public="true">
             <argument type="service" id="shopware.api.authorization_server"/>
             <argument type="service" id="Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory"/>
             <argument type="service" id="shopware.rate_limiter"/>
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
             <call method="setContainer">
                 <argument type="service" id="service_container"/>
             </call>
@@ -307,6 +339,7 @@
             <argument type="service" id="Shopware\Core\Framework\Api\OAuth\UserRepository"/>
             <argument type="service" id="Shopware\Core\Framework\Api\OAuth\RefreshTokenRepository"/>
             <argument type="service" id="Shopware\Core\Framework\Routing\RouteScopeRegistry"/>
+            <argument type="service" id="Shopware\Core\Framework\Api\Mfa\LocalMfa"/>
             <argument type="string">%shopware.api.access_token_ttl%</argument>
             <argument type="string">%shopware.api.refresh_token_ttl%</argument>
 

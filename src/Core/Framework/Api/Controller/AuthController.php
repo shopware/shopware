@@ -2,8 +2,10 @@
 
 namespace Shopware\Core\Framework\Api\Controller;
 
+use Doctrine\DBAL\Connection;
 use League\OAuth2\Server\AuthorizationServer;
 use Shopware\Core\Framework\Api\Controller\Exception\AuthThrottledException;
+use Shopware\Core\Framework\Api\Mfa\MfaChallenge;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
@@ -25,7 +27,8 @@ class AuthController extends AbstractController
     public function __construct(
         private readonly AuthorizationServer $authorizationServer,
         private readonly PsrHttpFactory $psrHttpFactory,
-        private readonly RateLimiter $rateLimiter
+        private readonly RateLimiter $rateLimiter,
+        private readonly Connection $connection,
     ) {
     }
 
@@ -52,7 +55,25 @@ class AuthController extends AbstractController
 
         $psr7Response = $this->psrHttpFactory->createResponse($response);
 
-        $response = $this->authorizationServer->respondToAccessTokenRequest($psr7Request, $psr7Response);
+        if (\in_array($request->request->getString('grant_type'), ['password', 'refresh_token'], true)) {
+            $this->connection->beginTransaction();
+            try {
+                $response = $this->authorizationServer->respondToAccessTokenRequest($psr7Request, $psr7Response);
+            } catch (\Throwable $exception) {
+                if ($exception instanceof MfaChallenge) {
+                    // Preserve pending setup and consumed codes across challenges.
+                    $this->connection->commit();
+
+                    return $exception->response();
+                }
+                $this->connection->rollBack();
+
+                throw $exception;
+            }
+            $this->connection->commit();
+        } else {
+            $response = $this->authorizationServer->respondToAccessTokenRequest($psr7Request, $psr7Response);
+        }
 
         $this->rateLimiter->reset(RateLimiter::OAUTH, $cacheKey);
 

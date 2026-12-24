@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Api\Exception\NoEntityClonedException;
 use Shopware\Core\Framework\Api\Exception\ResourceNotFoundException;
 use Shopware\Core\Framework\Api\Exception\UnsupportedEncoderInputException;
+use Shopware\Core\Framework\Api\Mfa\MfaChallenge;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\DefinitionNotFoundException;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\MissingReverseAssociation;
 use Shopware\Core\Framework\Feature;
@@ -65,6 +66,29 @@ class ApiException extends HttpException
     public const API_INVALID_IDS_PARAMETER = 'FRAMEWORK__API_INVALID_IDS_PARAMETER';
     public const API_EXPECTATION_NOT_SUPPORTED = 'FRAMEWORK__API_EXPECTATION_NOT_SUPPORTED';
     public const API_INVALID_CLONE_OVERWRITE = 'FRAMEWORK__API_INVALID_CLONE_OVERWRITE';
+
+    /**
+     * @internal
+     */
+    final public const INCOMPATIBLE_MFA_UPDATE = 'FRAMEWORK__INCOMPATIBLE_MFA_UPDATE';
+
+    /**
+     * @internal
+     */
+    public static function incompatibleMfaUpdate(): self
+    {
+        return new self(Response::HTTP_CONFLICT, self::INCOMPATIBLE_MFA_UPDATE, 'This update would allow password-only logins for protected users. Choose a Shopware release with local Administration TOTP support.');
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<string, string> $details
+     */
+    public static function mfaChallenge(string $challenge, #[\SensitiveParameter] array $details = []): MfaChallenge
+    {
+        return new MfaChallenge($challenge, $details);
+    }
 
     /**
      * @param list<array{pointer: string, entity: string}> $exceptions

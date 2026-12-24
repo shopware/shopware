@@ -222,6 +222,14 @@ shopware:
                       interval: '30 seconds'
                     - limit: 20
                       interval: '60 seconds'
+            oauth_mfa:
+                enabled: true
+                policy: 'time_backoff'
+                reset: '24 hours'
+                limits:
+                    # In 6.6 the final threshold includes the first throttled request.
+                    - limit: 6
+                      interval: '5 minutes'
             reset_password:
                 enabled: true
                 policy: 'time_backoff'

@@ -7,6 +7,8 @@ async function createWrapper(privileges = []) {
     return mount(await wrapTestComponent('sw-profile-index-general', { sync: true }), {
         global: {
             stubs: {
+                'sw-alert': true,
+                'sw-button': true,
                 'sw-card': await wrapTestComponent('sw-card'),
                 'sw-card-deprecated': await wrapTestComponent('sw-card-deprecated', { sync: true }),
                 'sw-container': await wrapTestComponent('sw-container'),
@@ -65,6 +67,8 @@ async function createWrapper(privileges = []) {
                 'sw-field-error': true,
             },
             provide: {
+                userService: { getMfaStates: async () => ({}) },
+                loginService: { loginByUsername: jest.fn() },
                 acl: {
                     can: (key) => {
                         if (!key) {
@@ -77,7 +81,7 @@ async function createWrapper(privileges = []) {
             },
         },
         props: {
-            user: {},
+            user: { username: 'Alice' },
             languages: [],
             newPassword: null,
             newPasswordConfirm: null,
@@ -101,6 +105,26 @@ async function createWrapper(privileges = []) {
 }
 
 describe('src/module/sw-profile/view/sw-profile-index-general', () => {
+    it('clears the password and only reports enrollment after confirmation', async () => {
+        const wrapper = await createWrapper(['user.update_profile']);
+        await flushPromises();
+        const login = wrapper.vm.loginService.loginByUsername;
+        login.mockRejectedValueOnce(new Error('Invalid credentials'));
+        await wrapper.setData({ mfaPassword: 'wrong' });
+        await wrapper.vm.setupMfa();
+        expect(wrapper.vm.mfaFailed).toBe(true);
+        expect(wrapper.vm.mfaState).not.toBe('enabled');
+        expect(wrapper.vm.mfaPassword).toBe('');
+
+        login.mockResolvedValueOnce({ access: 'confirmed' });
+        await wrapper.setData({ mfaPassword: 'password' });
+        await wrapper.vm.setupMfa();
+        expect(login).toHaveBeenLastCalledWith(wrapper.vm.user.username, 'password', true);
+        expect(wrapper.vm.mfaPassword).toBe('');
+        expect(wrapper.vm.mfaFailed).toBe(false);
+        expect(wrapper.vm.mfaState).toBe('enabled');
+    });
+
     it('should be able to change new password', async () => {
         const wrapper = await createWrapper(['user.update_profile']);
         await flushPromises();

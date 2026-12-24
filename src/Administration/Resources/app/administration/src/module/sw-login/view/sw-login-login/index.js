@@ -63,12 +63,15 @@ Component.register('sw-login-login', {
                 .loginByUsername(this.username, this.password)
                 .then(() => {
                     this.handleLoginSuccess();
-                    this.$emit('is-not-loading');
                 })
                 .catch((response) => {
                     this.password = '';
 
-                    this.handleLoginError(response);
+                    if (response?.name !== 'AbortError') {
+                        this.handleLoginError(response);
+                    }
+                })
+                .finally(() => {
                     this.$emit('is-not-loading');
                 });
         },
@@ -142,11 +145,23 @@ Component.register('sw-login-login', {
                 return;
             }
 
-            const url = response.config.url;
-            let error = response.response.data.errors;
+            const challenge = response.response.data?.error;
+            if (
+                [
+                    'mfa_expired',
+                    'mfa_throttled',
+                    'mfa_unavailable',
+                ].includes(challenge)
+            ) {
+                this.createNotificationError({ message: this.$tc(`sw-login.mfa.${  challenge}`) });
+                return;
+            }
+
+            const url = response.config?.url;
+            let error = response.response.data?.errors;
             error = Array.isArray(error) ? error[0] : error;
 
-            if (parseInt(error.status, 10) === 429) {
+            if (parseInt(error?.status, 10) === 429) {
                 const seconds = error?.meta?.parameters?.seconds;
                 this.loginAlertMessage = this.$tc('sw-login.index.messageAuthThrottled', 0, { seconds });
 
@@ -156,7 +171,7 @@ Component.register('sw-login-login', {
                 return;
             }
 
-            if (error.code?.length) {
+            if (error?.code?.length) {
                 const { message, title } = getErrorCode(parseInt(error.code, 10));
 
                 this.createNotificationError({

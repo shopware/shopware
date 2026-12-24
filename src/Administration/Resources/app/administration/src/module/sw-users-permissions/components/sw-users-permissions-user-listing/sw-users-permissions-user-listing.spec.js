@@ -21,7 +21,7 @@ async function createWrapper(privileges = []) {
                             return privileges.includes(identifier);
                         },
                     },
-                    userService: {},
+                    userService: { getMfaStates: async () => ({}) },
                     repositoryFactory: {
                         create: () => ({
                             search: () => Promise.resolve([]),
@@ -35,6 +35,7 @@ async function createWrapper(privileges = []) {
                 },
                 stubs: {
                     'sw-card': true,
+                    'sw-modal': { template: '<div><slot /><slot name="modal-footer" /></div>' },
                     'sw-container': true,
                     'sw-simple-search-field': true,
                     'sw-button': true,
@@ -71,6 +72,26 @@ describe('module/sw-users-permissions/components/sw-users-permissions-user-listi
 
     it('should be a Vue.js component', async () => {
         expect(wrapper.vm).toBeTruthy();
+    });
+
+    it('requires verified credentials for the selected user and clears the reset ticket', async () => {
+        const verify = jest.fn().mockRejectedValueOnce(new Error('cancelled')).mockResolvedValueOnce('verified');
+        const reset = jest.fn().mockResolvedValue('single-use');
+        wrapper.vm.loginService.verifyUserToken = verify;
+        wrapper.vm.userService.resetMfa = reset;
+        jest.spyOn(wrapper.vm, 'createNotificationError').mockImplementation(() => {});
+        const resetUser = { id: 'target', username: 'Alice' };
+        await wrapper.setData({ resetUser, resetPassword: 'wrong' });
+        await wrapper.vm.confirmReset();
+        expect(reset).not.toHaveBeenCalled();
+        expect(wrapper.vm.resetPassword).toBe('');
+        await wrapper.setData({ resetUser, resetPassword: 'password' });
+        await wrapper.vm.confirmReset();
+        expect(reset).toHaveBeenCalledWith('target', 'verified');
+        expect(wrapper.get('code').text()).toBe('single-use');
+        wrapper.vm.closeReset();
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('code').exists()).toBe(false);
     });
 
     it('the data-grid should show the right columns', async () => {

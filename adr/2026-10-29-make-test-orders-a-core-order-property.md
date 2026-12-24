@@ -24,7 +24,7 @@ The SaaS platform has had test orders for years, built around the platform's sho
 Everything else treats test orders as real: flows, mails, documents, stock, statistics.
 The admin cannot filter them, and the token is part of the HTTP cache key, so every admin login gets a private cache namespace and never warms the shared one.
 
-The core already has the pieces a cleaner version needs: states on the sales channel context, the storefront session, the shared JWT configuration, and Flow Builder rules on orders.
+The core already has the pieces a cleaner version needs: states on the sales channel context, the storefront session, a signer for short-lived tokens, and Flow Builder rules on orders.
 
 ## Decision
 
@@ -41,13 +41,15 @@ Cart processors and rules do not read it: a test checkout runs exactly like the 
 Should a test-only cart behaviour ever be needed, it is a checkout permission granted next to the state, not a check on the state.
 There are two ways to get the state:
 
-* **Test session in a live shop.** An admin action issues a signed token bound to one sales channel, and for a storefront a start URL per domain.
+* **Test session in a live shop.** An admin action issues a signed token bound to one active sales channel.
   The token is reusable until it expires; its lifetime is the config parameter `shopware.checkout.test_session_token_ttl`, 15 minutes by default.
   The Administration posts it to a storefront route in a form, like the customer imitation, so it never ends up in a URL, the browser history or access logs.
-  The route verifies it, marks the visitor's storefront session with the sales channel's ID and redirects home.
+  The route verifies it, marks the visitor's storefront session and redirects home.
+  The mark covers every sales channel on the host, because they share the session and the marker cookie, so the bar and the orders always agree.
   The session is the carrier, not the sales channel context, so the mark never travels with a customer account: login migrates the session and keeps the mark, a customer's logout removes it with a notice, "End test session" removes it.
   Logout removes it explicitly, because the storefront logout keeps the session's attributes and clears the site data only when configured.
   A guest's logout keeps it, because with `core.cart.logoutGuestAfterCheckout` the finish page logs every guest out, which would end the test session after each guest order.
+  The customer imitation keeps it too, although it logs the current customer out first.
   No iframe, no third-party cookie, works on custom domains.
   Headless frontends send the token in a `sw-test-session` header on every request, so their test session lasts as long as the token; a new one comes from the Admin API.
   An invalid or expired header token fails the request, so a headless checkout never silently places a live order.
@@ -56,7 +58,7 @@ There are two ways to get the state:
   No route name sniffing.
 
 Both need a dedicated ACL permission.
-A listener on context creation turns the session mark of the same sales channel or the header token into the state once per request.
+A listener on context creation turns the session mark or the header token into the state once per request.
 Assembling a context for an existing order adds or removes the state to match `order.isTest`, so recalculation, admin edits and payment finalization see the order's mode and the converter keeps writing the flag consistently.
 A payment that starts after the order, for example a retry from the customer account, runs in the request's context, so the payment processor aligns the state with the order while the handler's `pay()` runs.
 Recurring payments and refunds keep the caller's context.
@@ -140,7 +142,7 @@ The exchange route marks the visitor's session:
 public function start(Request $request, SalesChannelContext $context): Response
 {
     $this->tokenGenerator->verify($request->request->getString('token'), $context->getSalesChannelId());
-    $request->getSession()->set(CheckoutTestMode::SESSION_KEY, $context->getSalesChannelId());
+    $request->getSession()->set(CheckoutTestMode::SESSION_KEY, true);
 
     return $this->redirectToRoute('frontend.home.page');
 }
@@ -156,13 +158,13 @@ public function onContextCreated(SalesChannelContextCreatedEvent $event): void
     // a session is never created for this: the Store API stays stateless
     $session = $request?->hasSession(true) ? $request->getSession() : null;
 
-    if ($session?->isStarted() && $session->get(CheckoutTestMode::SESSION_KEY) === $context->getSalesChannelId()) {
+    if ($session?->isStarted() && $session->has(CheckoutTestMode::SESSION_KEY)) {
         $context->addState(CheckoutTestMode::STATE);
 
         return;
     }
 
-    $token = $request?->headers->get(CheckoutTestMode::HEADER);
+    $token = $request?->headers->get(PlatformRequest::HEADER_TEST_SESSION);
     if ($token !== null) {
         // throws for an invalid or expired token
         $this->tokenGenerator->verify($token, $context->getSalesChannelId());

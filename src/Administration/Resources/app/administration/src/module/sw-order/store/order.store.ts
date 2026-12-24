@@ -34,6 +34,7 @@ interface SwOrderState {
     cart: Cart;
     disabledAutoPromotion: boolean;
     sendOrderConfirmationMail: boolean;
+    testOrder: boolean;
     promotionCodes: PromotionCodeTag[];
     defaultSalesChannel: Entity<'sales_channel'> | null;
     context: SalesChannelContext;
@@ -85,6 +86,7 @@ const swOrderStore = Shopware.Store.register({
         promotionCodes: [],
         disabledAutoPromotion: false,
         sendOrderConfirmationMail: true,
+        testOrder: false,
     }),
 
     getters: {
@@ -159,6 +161,10 @@ const swOrderStore = Shopware.Store.register({
 
         setSendOrderConfirmationMail(sendOrderConfirmationMail: boolean) {
             this.sendOrderConfirmationMail = sendOrderConfirmationMail;
+        },
+
+        setTestOrder(testOrder: boolean) {
+            this.testOrder = testOrder;
         },
 
         selectExistingCustomer({ customer }: { customer: Entity<'customer'> | null }) {
@@ -263,6 +269,7 @@ const swOrderStore = Shopware.Store.register({
                 {},
                 {
                     sendOrderConfirmationMail: sendMail ?? this.sendOrderConfirmationMail,
+                    testOrder: this.testOrder,
                 },
             );
         },

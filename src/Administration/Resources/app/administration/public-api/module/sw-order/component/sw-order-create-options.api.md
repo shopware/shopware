@@ -10,6 +10,9 @@ component sw-order-create-options  public  ts
   source src/module/sw-order/component/sw-order-create-options/index.ts
   template src/module/sw-order/component/sw-order-create-options/sw-order-create-options.html.twig
 
+inject
+  acl
+
 props
   context: ContextSwitchParameters
   disabledAutoPromotion: boolean
@@ -28,6 +31,7 @@ data
   shippingCost: any
 
 computed
+  canCreateTestOrders: boolean
   cart: Cart
   cartDelivery: CartDelivery | null
   currency: Entity<'currency'>
@@ -36,6 +40,7 @@ computed
   salesChannelCriteria: CriteriaType
   salesChannelId: EntityKey<'sales_channel'>
   shippingMethodCriteria: CriteriaType
+  testOrder: boolean
 
 methods
   changePromotionCodes(value: string[]): void
@@ -44,6 +49,7 @@ methods
   onChangeShippingCost(value: number): void
   onToggleAutoPromotion(value: boolean): void
   onToggleSendOrderConfirmationMail(value: boolean): void
+  onToggleTestOrder(value: boolean): void
   updateCartContext(): Promise<void>
   updateOrderContext(): Promise<void>
   updateSameAsBillingAddressToggle(): void
@@ -59,6 +65,7 @@ blocks
         sw_order_create_options_order_headline
         sw_order_create_options_order_switch_disable_auto_promotion
         sw_order_create_options_order_switch_send_order_confirmation_mail
+        sw_order_create_options_order_switch_test_order
       sw_order_create_options_payment
         sw_order_create_options_payment_container
           sw_order_create_options_billing_address

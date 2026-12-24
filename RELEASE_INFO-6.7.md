@@ -984,6 +984,7 @@ Recalculating such an order fills it with the id of the order delivery, or of th
 
 Orders in the Admin API and the Store API carry `isTest`, which marks a test order.
 A write through the Admin API or the Sync API that contains it fails with `400` and `FRAMEWORK__WRITE_CONSTRAINT_VIOLATION`, in both directions.
+`POST /api/_proxy-order/{salesChannelId}` creates a test order with `"testOrder": true`, which needs the `order:create:test` privilege.
 
 ### Test sessions in the Admin API and the Store API
 
@@ -1456,6 +1457,7 @@ A document settings modal that extends `sw-order-document-settings-modal` and re
 The order list, its bulk edit modal, the order detail and a customer's order tab mark test orders in the new blocks `sw_order_list_grid_label_test_order`, `sw_order_list_bulk_edit_grid_label_test_order`, `sw_order_detail_header_label_test_order`, `sw_order_detail_content_test_order_alert`, `sw_order_detail_content_test_order_stamp` and `sw_customer_detail_order_card_grid_columns_number_test_order_label`.
 Overrides that replace `sw_order_list_grid_columns_order_number`, `sw_order_list_bulk_edit_grid_columns_order_number`, `sw_order_detail_header_title` or `sw_customer_detail_order_card_grid_columns_number` have to keep the new block inside them, otherwise test orders lose their mark there.
 In `sw-order-detail`, the content of the card view now sits in the new element `.sw-order-detail__content`.
+Order creation shows its "Test order" switch in the new block `sw_order_create_options_order_switch_test_order` and marks a test order in the new block `sw_order_create_smart_bar_header_label_test_order`.
 
 ### Overrides of deprecated component members report a deprecation
 

@@ -121,6 +121,7 @@ describe('src/module/sw-order/store/order.store', () => {
                 promotionCodes: [],
                 disabledAutoPromotion: false,
                 sendOrderConfirmationMail: true,
+                testOrder: false,
             }),
         );
     });
@@ -326,7 +327,13 @@ describe('src/module/sw-order/store/order.store', () => {
     it('saves order', async () => {
         await store.saveOrder({ salesChannelId: '1' as EntityKey<'sales_channel'>, contextToken: token });
 
-        expect(checkoutMock).toHaveBeenLastCalledWith('1', token, {}, {}, { sendOrderConfirmationMail: true });
+        expect(checkoutMock).toHaveBeenLastCalledWith(
+            '1',
+            token,
+            {},
+            {},
+            { sendOrderConfirmationMail: true, testOrder: false },
+        );
     });
 
     it('saves order without confirmation mail when disabled', async () => {
@@ -334,7 +341,31 @@ describe('src/module/sw-order/store/order.store', () => {
 
         await store.saveOrder({ salesChannelId: '1' as EntityKey<'sales_channel'>, contextToken: token });
 
-        expect(checkoutMock).toHaveBeenLastCalledWith('1', token, {}, {}, { sendOrderConfirmationMail: false });
+        expect(checkoutMock).toHaveBeenLastCalledWith(
+            '1',
+            token,
+            {},
+            {},
+            { sendOrderConfirmationMail: false, testOrder: false },
+        );
+    });
+
+    /**
+     * @behavior
+     * @see adr/2026-10-29-make-test-orders-a-core-order-property.md
+     */
+    it('saves a test order when the test order toggle is on', async () => {
+        store.setTestOrder(true);
+
+        await store.saveOrder({ salesChannelId: '1' as EntityKey<'sales_channel'>, contextToken: token });
+
+        expect(checkoutMock).toHaveBeenLastCalledWith(
+            '1',
+            token,
+            {},
+            {},
+            { sendOrderConfirmationMail: true, testOrder: true },
+        );
     });
 
     it('removes line items', async () => {

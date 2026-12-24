@@ -16,6 +16,8 @@ const { Criteria } = Shopware.Data;
 export default Component.wrapComponentConfig({
     template,
 
+    inject: ['acl'],
+
     emits: [
         'auto-promotion-toggle',
         'send-order-confirmation-mail-toggle',
@@ -59,6 +61,14 @@ export default Component.wrapComponentConfig({
     },
 
     computed: {
+        testOrder(): boolean {
+            return Store.get('swOrder').testOrder;
+        },
+
+        canCreateTestOrders(): boolean {
+            return this.acl.can('orders.create_test_orders');
+        },
+
         salesChannelId(): EntityKey<'sales_channel'> {
             return this.customer?.salesChannelId ?? Store.get('swOrder').context?.salesChannel?.id ?? '';
         },
@@ -201,6 +211,10 @@ export default Component.wrapComponentConfig({
 
         onToggleSendOrderConfirmationMail(value: boolean): void {
             this.$emit('send-order-confirmation-mail-toggle', value);
+        },
+
+        onToggleTestOrder(value: boolean): void {
+            Store.get('swOrder').setTestOrder(value);
         },
 
         changePromotionCodes(value: string[]): void {

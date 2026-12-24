@@ -145,7 +145,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(SeoUrlRouteRegistry::class),
             tagged_iterator('shopware.entity.seo_url.route'),
-            service(ClockInterface::class),
         ])
         ->tag('messenger.message_handler');
 

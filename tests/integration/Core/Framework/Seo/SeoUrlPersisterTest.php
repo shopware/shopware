@@ -431,25 +431,6 @@ class SeoUrlPersisterTest extends TestCase
         static::assertFalse($seoUrl->getIsDeleted());
     }
 
-    public function testRestoringSeoUrlsClearsTheOrphanedMark(): void
-    {
-        $foreignKey = Uuid::randomHex();
-        $this->persistOrphanedSeoUrl($foreignKey, 'fancy-path');
-
-        $this->updateSeoUrl($foreignKey, 'fancy-path');
-
-        static::assertSame([null], $this->getOrphanedMarks());
-    }
-
-    public function testTakingOverTheSeoUrlOfAnotherEntityClearsTheOrphanedMark(): void
-    {
-        $this->persistOrphanedSeoUrl(Uuid::randomHex(), 'fancy-path');
-
-        $this->updateSeoUrl(Uuid::randomHex(), 'fancy-path');
-
-        static::assertSame([null], $this->getOrphanedMarks());
-    }
-
     public function testUpdaterDoesNotTouchOtherUrlsFromOtherSalesChannels(): void
     {
         $category = $this->createCategory(true);
@@ -1091,31 +1072,6 @@ class SeoUrlPersisterTest extends TestCase
             ['' => ['old' => false, 'new' => true]],
             $this->getSeoPathInfosBySalesChannel($fk)
         );
-    }
-
-    private function persistOrphanedSeoUrl(string $foreignKey, string $seoPathInfo): void
-    {
-        $this->updateSeoUrl($foreignKey, $seoPathInfo);
-        static::getContainer()->get(Connection::class)->executeStatement('UPDATE seo_url SET orphaned_at = NOW(3)');
-    }
-
-    private function updateSeoUrl(string $foreignKey, string $seoPathInfo): void
-    {
-        $this->seoUrlPersister->updateSeoUrls(
-            Context::createDefaultContext(),
-            'foo.route',
-            [$foreignKey],
-            [['foreignKey' => $foreignKey, 'pathInfo' => 'normal/path', 'seoPathInfo' => $seoPathInfo, 'salesChannelId' => $this->salesChannel->getId(), 'isDeleted' => false]],
-            $this->salesChannel
-        );
-    }
-
-    /**
-     * @return list<mixed>
-     */
-    private function getOrphanedMarks(): array
-    {
-        return static::getContainer()->get(Connection::class)->fetchFirstColumn('SELECT orphaned_at FROM seo_url');
     }
 
     private function createLanguages(Context $context): void

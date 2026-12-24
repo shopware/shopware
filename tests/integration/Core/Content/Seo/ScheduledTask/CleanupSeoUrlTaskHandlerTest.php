@@ -19,7 +19,6 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
-use Symfony\Component\Clock\NativeClock;
 
 /**
  * @internal
@@ -73,7 +72,6 @@ class CleanupSeoUrlTaskHandlerTest extends TestCase
                 $existing[] = 'existing-hidden-' . $routeName;
             }
         }
-        $this->setOrphanedAt('-31 days');
 
         $this->handler->run();
 
@@ -93,15 +91,13 @@ class CleanupSeoUrlTaskHandlerTest extends TestCase
         ));
         $this->createSeoUrl('existing', $manufacturerId, 'extension.manufacturer.page');
         $this->createSeoUrl('deleted', Uuid::randomHex(), 'extension.manufacturer.page');
-        $this->setOrphanedAt('-31 days');
 
         (new CleanupSeoUrlTaskHandler(
             static::getContainer()->get('scheduled_task.repository'),
             new NullLogger(),
             $this->connection,
             new SeoUrlRouteRegistry([$route]),
-            [],
-            new NativeClock()
+            []
         ))->run();
 
         static::assertSame(['existing'], $this->fetchSeoPaths());
@@ -114,7 +110,6 @@ class CleanupSeoUrlTaskHandlerTest extends TestCase
         $this->handler->run();
 
         static::assertSame(['imprint'], $this->fetchSeoPaths());
-        static::assertNull($this->fetchOrphanedAt('imprint'));
     }
 
     public function testRemovesMoreSeoUrlsThanOneBatch(): void
@@ -122,56 +117,10 @@ class CleanupSeoUrlTaskHandlerTest extends TestCase
         for ($i = 0; $i < 1001; ++$i) {
             $this->createSeoUrl('deleted-' . $i, Uuid::randomHex(), 'frontend.detail.page');
         }
-        $this->setOrphanedAt('-31 days');
 
         $this->handler->run();
 
         static::assertSame([], $this->fetchSeoPaths());
-    }
-
-    public function testKeepsSeoUrlsDuringGracePeriod(): void
-    {
-        $this->createSeoUrl('deleted', Uuid::randomHex(), 'frontend.detail.page', isDeleted: true);
-
-        $this->handler->run();
-
-        static::assertSame(['deleted'], $this->fetchSeoPaths());
-        static::assertNotNull($this->fetchOrphanedAt('deleted'));
-
-        $this->setOrphanedAt('-29 days');
-        $orphanedAt = $this->fetchOrphanedAt('deleted');
-
-        $this->handler->run();
-
-        static::assertSame(['deleted'], $this->fetchSeoPaths());
-        static::assertSame($orphanedAt, $this->fetchOrphanedAt('deleted'));
-    }
-
-    public function testGracePeriodStartsAgainWhenProductIsRecreated(): void
-    {
-        $ids = new IdsCollection();
-        $this->createSeoUrl('recreated', $ids->get('recreated'), 'frontend.detail.page', isDeleted: true);
-        $this->setOrphanedAt('-31 days');
-
-        $product = (new ProductBuilder($ids, 'recreated'))->price(100)->build();
-        static::getContainer()->get('product.repository')->create([$product], Context::createDefaultContext());
-
-        $this->handler->run();
-
-        static::assertSame(['recreated'], $this->fetchSeoPaths());
-        static::assertNull($this->fetchOrphanedAt('recreated'));
-    }
-
-    private function setOrphanedAt(string $modifier): void
-    {
-        $this->connection->executeStatement('UPDATE seo_url SET orphaned_at = :orphanedAt', [
-            'orphanedAt' => (new \DateTimeImmutable($modifier))->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-        ]);
-    }
-
-    private function fetchOrphanedAt(string $path): mixed
-    {
-        return $this->connection->fetchOne('SELECT orphaned_at FROM seo_url WHERE seo_path_info = :path', ['path' => $path]);
     }
 
     private function createSeoUrl(string $path, string $foreignKey, string $routeName, bool $isCanonical = true, bool $isDeleted = false): void

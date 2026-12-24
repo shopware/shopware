@@ -884,9 +884,9 @@ This already works in 6.7.
 
 The new scheduled task `seo_url.cleanup` runs weekly and removes the SEO URLs of products, categories and landing pages that no longer exist.
 It also covers every entity for which an extension or app registers a SEO URL route.
-It deletes a SEO URL no earlier than 30 days after it first found the entity missing, so nothing is deleted in the first 30 days after the update.
+The first run follows directly after the update.
 SEO URLs of existing entities are kept, also when the entity is inactive or hidden.
-If an integration deletes entities and creates them again with the same IDs only after this period, manually edited SEO URLs and redirects of these entities are lost.
+If an integration deletes entities and creates them again with the same IDs, manually edited SEO URLs and redirects of these entities are lost if the task runs in between.
 Update the entities instead, or turn the task off with `bin/console scheduled-task:deactivate seo_url.cleanup`.
 
 If your extension registers a SEO URL route, the `foreign_key` of its SEO URLs must be the ID of the entity in the route config.

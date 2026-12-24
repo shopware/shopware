@@ -407,13 +407,9 @@ class SeoUrlPersister
             ->andWhere('route_name = :routeName')
             // skip rows that already hold the target value to reduce write amplification
             // and lock contention between concurrent url generations (see NEXT-22174)
-            ->andWhere($deleted ? 'is_deleted != 1' : '(is_deleted != 0 OR orphaned_at IS NOT NULL)')
+            ->andWhere('is_deleted != ' . ($deleted ? '1' : '0'))
             ->setParameter('fks', $ids, ArrayParameterType::BINARY)
             ->setParameter('routeName', $routeName);
-
-        if (!$deleted) {
-            $query->set('orphaned_at', 'NULL');
-        }
 
         if ($salesChannelId) {
             $query->andWhere('sales_channel_id = :salesChannelId');

@@ -5,11 +5,9 @@ namespace Shopware\Core\Content\Seo\ScheduledTask;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
-use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\EntitySeoUrlRouteInterface;
 use Shopware\Core\Content\Seo\SeoUrlRoute\SeoUrlRouteRegistry;
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -31,8 +29,6 @@ final class CleanupSeoUrlTaskHandler extends ScheduledTaskHandler
 {
     private const BATCH_SIZE = 1000;
 
-    private const GRACE_PERIOD_DAYS = 30;
-
     /**
      * @param EntityRepository<ScheduledTaskCollection> $repository
      * @param iterable<EntitySeoUrlRouteInterface> $entitySeoUrlRoutes
@@ -42,26 +38,19 @@ final class CleanupSeoUrlTaskHandler extends ScheduledTaskHandler
         LoggerInterface $logger,
         private readonly Connection $connection,
         private readonly SeoUrlRouteRegistry $seoUrlRouteRegistry,
-        private readonly iterable $entitySeoUrlRoutes,
-        private readonly ClockInterface $clock
+        private readonly iterable $entitySeoUrlRoutes
     ) {
         parent::__construct($repository, $logger);
     }
 
     public function run(): void
     {
-        $now = $this->clock->now();
-        $gracePeriodStart = $now->sub(new \DateInterval('P' . self::GRACE_PERIOD_DAYS . 'D'));
-
         foreach ($this->getRouteNamesByEntity() as $entityName => $routeNames) {
             $table = EntityDefinitionQueryHelper::escape($entityName);
             $lastId = '';
 
-            $this->unmarkSeoUrlsOfExistingEntities($table, $routeNames);
-
             while (($ids = $this->fetchOrphanedIds($table, $routeNames, $lastId)) !== []) {
-                $this->markAsOrphaned($ids, $now);
-                $this->deleteOrphanedBefore($table, $ids, $gracePeriodStart);
+                $this->deleteOrphaned($table, $ids);
 
                 $lastId = $ids[array_key_last($ids)];
             }
@@ -84,49 +73,16 @@ final class CleanupSeoUrlTaskHandler extends ScheduledTaskHandler
     }
 
     /**
-     * @param list<string> $routeNames
-     */
-    private function unmarkSeoUrlsOfExistingEntities(string $table, array $routeNames): void
-    {
-        RetryableQuery::retryable($this->connection, function () use ($table, $routeNames): void {
-            $this->connection->executeStatement(
-                'UPDATE seo_url
-                 SET orphaned_at = NULL
-                 WHERE orphaned_at IS NOT NULL
-                   AND route_name IN (:routeNames)
-                   AND EXISTS (SELECT 1 FROM ' . $table . ' entity WHERE entity.id = seo_url.foreign_key)',
-                ['routeNames' => $routeNames],
-                ['routeNames' => ArrayParameterType::STRING]
-            );
-        });
-    }
-
-    /**
      * @param list<string> $ids
      */
-    private function markAsOrphaned(array $ids, \DateTimeImmutable $now): void
+    private function deleteOrphaned(string $table, array $ids): void
     {
-        RetryableQuery::retryable($this->connection, function () use ($ids, $now): void {
-            $this->connection->executeStatement(
-                'UPDATE seo_url SET orphaned_at = :now WHERE id IN (:ids) AND orphaned_at IS NULL',
-                ['now' => $now->format(Defaults::STORAGE_DATE_TIME_FORMAT), 'ids' => $ids],
-                ['ids' => ArrayParameterType::BINARY]
-            );
-        });
-    }
-
-    /**
-     * @param list<string> $ids
-     */
-    private function deleteOrphanedBefore(string $table, array $ids, \DateTimeImmutable $gracePeriodStart): void
-    {
-        RetryableQuery::retryable($this->connection, function () use ($table, $ids, $gracePeriodStart): void {
+        RetryableQuery::retryable($this->connection, function () use ($table, $ids): void {
             $this->connection->executeStatement(
                 'DELETE FROM seo_url
                  WHERE id IN (:ids)
-                   AND orphaned_at < :gracePeriodStart
                    AND NOT EXISTS (SELECT 1 FROM ' . $table . ' entity WHERE entity.id = seo_url.foreign_key)',
-                ['ids' => $ids, 'gracePeriodStart' => $gracePeriodStart->format(Defaults::STORAGE_DATE_TIME_FORMAT)],
+                ['ids' => $ids],
                 ['ids' => ArrayParameterType::BINARY]
             );
         });

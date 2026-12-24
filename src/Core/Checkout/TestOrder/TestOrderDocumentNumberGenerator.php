@@ -33,13 +33,14 @@ class TestOrderDocumentNumberGenerator
 
     /**
      * Returns the first free one of `TEST-{orderNumber}`, `TEST-{orderNumber}-2`, `-3` and so on.
+     * An order without an order number counts with its id.
      * It counts across document types, because e-invoices share the numbers of invoices,
      * and across orders, because `10001` and `TEST-10001` share one sequence.
      * Nothing is reserved: until the document is saved, the next call returns the same number.
      */
     public function generate(OrderEntity $order, Context $context): string
     {
-        $orderNumber = $order->getOrderNumber() ?? throw TestOrderException::testOrderWithoutOrderNumber($order->getId());
+        $orderNumber = $order->getOrderNumber() ?? $order->getId();
         $base = str_starts_with($orderNumber, self::PREFIX) ? $orderNumber : self::PREFIX . $orderNumber;
 
         $criteria = (new Criteria())

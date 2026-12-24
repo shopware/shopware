@@ -94,11 +94,10 @@ class DeleteThemeFilesTaskHandlerTest extends TestCase
         ]);
 
         $cacheInvalidator = $this->createMock(CacheInvalidator::class);
-        $cacheInvalidator->expects($this->exactly(3))->method('invalidate')->willReturnMap([
-            [['theme_scripts_theme/unusedThemePathWithoutFiles']],
-            [['theme_scripts_theme/unusedThemePathOlderThanOneDay']],
-            [['theme_scripts_theme/themeOldId']],
-        ]);
+        $invalidatedTags = [];
+        $cacheInvalidator->expects($this->exactly(3))->method('invalidate')->willReturnCallback(function (array $tags) use (&$invalidatedTags): void {
+            $invalidatedTags[] = $tags;
+        });
 
         $themePathBuilder = $this->createMock(AbstractThemePathBuilder::class);
         $themePathBuilder->expects($this->exactly(2))->method('assemblePath')->willReturnMap([
@@ -116,5 +115,11 @@ class DeleteThemeFilesTaskHandlerTest extends TestCase
         );
 
         $handler->run();
+
+        static::assertSame([
+            ['theme_scripts_themeOldId'],
+            ['theme_scripts_unusedThemePathWithoutFiles'],
+            ['theme_scripts_unusedThemePathOlderThanOneDay'],
+        ], $invalidatedTags);
     }
 }

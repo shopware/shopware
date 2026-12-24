@@ -65,7 +65,7 @@ final class DeleteThemeFilesTaskHandler extends ScheduledTaskHandler
         foreach ($themeDirectories as $themeDirectory) {
             $themePath = $themeDirectory->path();
             $this->themeFileSystem->deleteDirectory($themePath);
-            $this->cacheInvalidator->invalidate(['theme_scripts_' . $themePath]);
+            $this->cacheInvalidator->invalidate(['theme_scripts_' . basename($themePath)]);
         }
     }
 

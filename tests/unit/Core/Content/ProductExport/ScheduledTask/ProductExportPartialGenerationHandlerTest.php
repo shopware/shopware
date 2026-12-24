@@ -9,6 +9,7 @@ use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\StorageAttributes;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
@@ -63,6 +64,10 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
     private CollectingMessageBus $messageBus;
 
+    private Connection&Stub $connection;
+
+    private bool $isRunning = true;
+
     protected function setUp(): void
     {
         $this->context = Context::createDefaultContext();
@@ -74,6 +79,8 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         $this->clock = new MockClock();
         $this->createPartialStorage(new InMemoryFilesystemAdapter());
         $this->messageBus = new CollectingMessageBus();
+        $this->connection = static::createStub(Connection::class);
+        $this->connection->method('fetchOne')->willReturnCallback(fn (): string => $this->isRunning ? '1' : '0');
     }
 
     public function testExportFinishedWithinOneWorkUnitIsWrittenDirectlyWithoutChunks(): void
@@ -146,9 +153,8 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         static::assertSame([], $this->messageBus->getMessages());
 
         // A continuation keeps the schedule of the run
-        static::assertCount(2, $this->productExportRepository->updates);
+        static::assertCount(1, $this->productExportRepository->updates);
         static::assertArrayNotHasKey('nextGenerationAt', $this->productExportRepository->updates[0][0]);
-        static::assertArrayNotHasKey('nextGenerationAt', $this->productExportRepository->updates[1][0]);
     }
 
     public function testContinuationIsDispatchedWhenTheFilesystemClosesTheStream(): void
@@ -169,6 +175,46 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
         static::assertCount(1, $this->listChunks());
         static::assertCount(1, $this->messageBus->getMessages());
+    }
+
+    public function testContinuationOfAnEndedRunRendersNothing(): void
+    {
+        $this->isRunning = false;
+        $generator = $this->createGenerator([]);
+
+        $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 200));
+
+        static::assertSame([], $generator->requestedOffsets);
+        static::assertFalse($this->fileSystem->fileExists(self::FEED_PATH));
+        static::assertSame([], $this->messageBus->getMessages());
+        static::assertSame([], $this->productExportRepository->updates);
+    }
+
+    public function testWorkUnitStopsBetweenBatchesWhenTheRunHasEnded(): void
+    {
+        $this->isRunning = false;
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: true),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 0));
+
+        static::assertSame([0], $generator->requestedOffsets);
+        static::assertFalse($this->fileSystem->fileExists(self::FEED_PATH));
+    }
+
+    public function testRunThatEndedDuringItsLastBatchIsNotPublished(): void
+    {
+        $this->isRunning = false;
+        $this->fileSystem->write(self::FEED_PATH, '<feed><item>old</item></feed>');
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: false),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
+
+        static::assertSame('<feed><item>old</item></feed>', $this->fileSystem->read(self::FEED_PATH));
+        static::assertCount(1, $this->productExportRepository->updates);
     }
 
     public function testNewRunDiscardsChunksOfAnAbortedRun(): void
@@ -273,7 +319,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
             static::createStub(AbstractTranslator::class),
             $salesChannelContextService,
             static::createStub(SalesChannelContextPersister::class),
-            static::createStub(Connection::class),
+            $this->connection,
             $languageLocaleProvider,
             $this->clock,
             $workUnitSeconds,

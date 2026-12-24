@@ -180,6 +180,7 @@ Larger batches reduce query round trips and increase peak memory per batch.
 Scheduled product exports no longer read and rewrite the whole `<fileName>.partial` file for every batch, which wrote a multiple of the feed size per run.
 Each message now stores its batch as one chunk in the `<fileName>.chunks` directory next to the feed, and the last message assembles the chunks into the feed.
 Exports that finish within the first message are written directly, without chunks.
+Editing an export while it is generated stops that run without publishing its feed, and the scheduler starts a new run with the changed settings.
 
 To reduce the number of messages and chunks per run, set `shopware.product_export.work_unit_seconds` to a time budget in seconds, for example `20`.
 A message then keeps rendering batches until the budget is used up.

@@ -1776,7 +1776,7 @@ class Configuration implements ConfigurationInterface
                     ->defaultValue(200)
                 ->end()
                 ->integerNode('work_unit_seconds')
-                    ->info('Time budget in seconds of one scheduled product export message. A message keeps rendering batches until the budget is used up and then hands over to the next message, which reduces the number of messages and chunks per run. Keep it below the redelivery or visibility timeout of the message transport and well below the stale detection threshold of 300 seconds. 0 renders one batch per message.')
+                    ->info('Time budget in seconds of one scheduled product export message. A message keeps rendering batches until the budget is used up and then hands over to the next message, which reduces the number of messages and chunks per run. Keep it below the redelivery or visibility timeout of the message transport. 0 renders one batch per message.')
                     ->min(0)
                     ->defaultValue(0)
                 ->end()

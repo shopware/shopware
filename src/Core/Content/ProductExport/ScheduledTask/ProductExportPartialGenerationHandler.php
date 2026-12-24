@@ -11,6 +11,7 @@ use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGeneratorInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRendererInterface;
 use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Translation\AbstractTranslator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -68,9 +69,10 @@ final readonly class ProductExportPartialGenerationHandler
 
         if ($startOffset === 0) {
             $this->partialStorage->reset($productExport);
+            $this->startRun($productExport, $context);
+        } elseif (!$this->refreshHeartbeat($productExport)) {
+            return;
         }
-
-        $this->markRunning($productExport, $startOffset, $context);
 
         $buffer = $this->partialStorage->createBuffer();
 
@@ -128,26 +130,38 @@ final readonly class ProductExportPartialGenerationHandler
         return $this->productExportRepository->search($criteria, $context)->getEntities()->first();
     }
 
-    private function markRunning(ProductExportEntity $productExport, int $offset, Context $context): void
+    private function startRun(ProductExportEntity $productExport, Context $context): void
     {
-        // Mark running on every work unit: this refreshes product_export.updated_at, which
-        // ProductExportGenerateTaskHandler::isStale() relies on as a heartbeat to detect a
-        // stuck export. Skipping it for later work units would make long exports look stale and
-        // get re-dispatched while still running.
-        $update = [
-            'id' => $productExport->getId(),
-            'isRunning' => true,
-        ];
-
-        if ($offset === 0) {
-            $update['nextGenerationAt'] = $this->clock->now()->modify(\sprintf('+%d seconds', $productExport->getInterval()));
-        }
-
-        $this->productExportRepository->update([$update], $context);
+        $this->productExportRepository->update([
+            [
+                'id' => $productExport->getId(),
+                'isRunning' => true,
+                'nextGenerationAt' => $this->clock->now()->modify(\sprintf('+%d seconds', $productExport->getInterval())),
+            ],
+        ], $context);
     }
 
     /**
-     * Renders batches into the buffer until the export is complete or the time budget of the work unit is used up.
+     * Refreshes product_export.updated_at, which ProductExportGenerateTaskHandler::isStale() relies on to detect a
+     * stuck export. Without it, long exports would look stale and get re-dispatched while still running.
+     *
+     * @return bool false when the run has ended in the meantime, for example because the export was edited
+     */
+    private function refreshHeartbeat(ProductExportEntity $productExport): bool
+    {
+        $id = Uuid::fromHexToBytes($productExport->getId());
+
+        $this->connection->update(
+            'product_export',
+            ['updated_at' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT)],
+            ['id' => $id, 'is_running' => 1]
+        );
+
+        return (bool) $this->connection->fetchOne('SELECT `is_running` FROM `product_export` WHERE `id` = :id', ['id' => $id]);
+    }
+
+    /**
+     * Renders batches into the buffer until the export is complete, the time budget of the work unit is used up or the run has ended.
      * The budget is only checked between batches, so a work unit always renders at least one batch.
      *
      * @param resource $buffer
@@ -180,7 +194,7 @@ final readonly class ProductExportPartialGenerationHandler
             if (!$exportResult->hasNextBatch()) {
                 return null;
             }
-        } while ($this->clock->now()->getTimestamp() < $deadline);
+        } while ($this->clock->now()->getTimestamp() < $deadline && $this->refreshHeartbeat($productExport));
 
         return $offset;
     }
@@ -190,6 +204,10 @@ final readonly class ProductExportPartialGenerationHandler
      */
     private function finalizeExport(ProductExportEntity $productExport, $lastContent): void
     {
+        if (!$this->refreshHeartbeat($productExport)) {
+            return;
+        }
+
         $domain = $productExport->getSalesChannelDomain();
 
         if ($domain === null) {

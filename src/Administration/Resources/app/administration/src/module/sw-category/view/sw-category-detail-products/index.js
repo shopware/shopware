@@ -37,18 +37,6 @@ export default {
             return Shopware.Store.get('swCategoryDetail').category;
         },
 
-        categoryIds() {
-            const parentIds = this.category.path?.split('|').filter(Boolean) ?? [];
-
-            return [...parentIds, this.category.id];
-        },
-
-        previewSalesChannelId() {
-            const { previewSalesChannel } = Shopware.Store.get('swCategoryDetail');
-
-            return previewSalesChannel?.categoryId === this.category.id ? previewSalesChannel?.id : null;
-        },
-
         productStreamRepository() {
             return this.repositoryFactory.create('product_stream');
         },
@@ -240,10 +228,6 @@ export default {
             }
 
             return null;
-        },
-
-        onPreviewSalesChannelChange(id) {
-            Shopware.Store.get('swCategoryDetail').previewSalesChannel = { categoryId: this.category.id, id };
         },
 
         onUpdateProductAssignmentType(value) {

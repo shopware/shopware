@@ -29,13 +29,11 @@ data
 computed
   assetFilter: any
   category: any
-  categoryIds: any
   categoryProductAssignmentTypeError: any
   categoryProductStreamIdError: any
   dynamicProductGroupHelpText: any
   manufacturerColumn: any
   nameColumn: any
-  previewSalesChannelId: any
   productAssignmentTypes: any
   productColumns: any
   productCriteria: any
@@ -51,7 +49,6 @@ methods
   getParentProducts(products: any): any
   loadProductStreamPreview(): any
   onPaginateManualProductAssignment(assignment: any): any
-  onPreviewSalesChannelChange(id: any): any
   onUpdateProductAssignmentType(value: any): any
 
 blocks

@@ -16,7 +16,7 @@ export default {
 
     inject: ['repositoryFactory', 'productStreamPreviewService'],
 
-    emits: ['selection-change', 'sales-channel-change'],
+    emits: ['selection-change'],
 
     props: {
         /**
@@ -52,30 +52,11 @@ export default {
             type: Boolean,
             default: true,
         },
-        /**
-         * Ids of the category and its parents. Preselects a sales channel that uses one of them as main navigation.
-         */
-        categoryIds: {
-            required: false,
-            type: Array,
-            default() {
-                return [];
-            },
-        },
-        /**
-         * The sales channel to start with. Without it, a matching one is preselected.
-         */
-        salesChannelId: {
-            required: false,
-            type: String,
-            default: null,
-        },
     },
 
     data() {
         return {
             products: [],
-            selectedSalesChannel: this.salesChannelId,
             systemCurrency: null,
             searchTerm: '',
             page: 1,
@@ -95,9 +76,9 @@ export default {
         },
 
         salesChannelCriteria() {
-            return new Criteria(1, 100)
+            return new Criteria(1, 1)
                 .addFilter(Criteria.not('OR', [Criteria.equals('typeId', Defaults.productComparisonTypeId)]))
-                .addSorting(Criteria.sort('name', 'ASC'));
+                .addSorting(Criteria.sort('type.iconName', 'ASC'));
         },
 
         defaultColumns() {
@@ -165,8 +146,6 @@ export default {
         async filters(filtersValue) {
             if (!filtersValue) {
                 this.total = 0;
-                this.selectedSalesChannel = null;
-                this.$emit('sales-channel-change', null);
                 return;
             }
 
@@ -210,35 +189,7 @@ export default {
                 });
         },
 
-        async preselectSalesChannel() {
-            const criteria = new Criteria(1, 100)
-                .addFilter(Criteria.not('OR', [Criteria.equals('typeId', Defaults.productComparisonTypeId)]))
-                .addSorting(Criteria.sort('createdAt', 'ASC'));
-            const salesChannels = await this.salesChannelRepository.search(criteria);
-            const categorySalesChannels = salesChannels.filter(({ navigationCategoryId }) => {
-                return this.categoryIds.includes(navigationCategoryId);
-            });
-            const candidates = categorySalesChannels.length ? categorySalesChannels : salesChannels;
-
-            // Products are often visible in the storefront only, a headless sales channel would show an empty preview
-            const salesChannel =
-                candidates.find(({ typeId }) => typeId === Defaults.storefrontSalesChannelTypeId) ?? candidates.at(0);
-
-            this.selectedSalesChannel = salesChannel?.id ?? null;
-        },
-
-        onSalesChannelChange() {
-            this.$emit('sales-channel-change', this.selectedSalesChannel);
-            this.page = 1;
-            this.isLoading = true;
-            this.loadProducts();
-        },
-
-        async loadProducts() {
-            if (!this.selectedSalesChannel) {
-                await this.preselectSalesChannel();
-            }
-
+        loadProducts() {
             this.criteria.term = this.searchTerm || null;
             this.criteria.filters = [...this.filters];
             this.criteria.limit = this.limit;
@@ -246,20 +197,26 @@ export default {
             this.criteria.addAssociation('manufacturer');
             this.criteria.addAssociation('options.group');
 
-            const result = await this.productStreamPreviewService.preview(
-                this.selectedSalesChannel,
-                this.criteria,
-                [],
-                {
-                    'sw-currency-id': Context.app.systemCurrencyId,
-                    'sw-inheritance': true,
-                },
-                this.displayAsGroup,
-            );
-
-            this.products = Object.values(result.elements);
-            this.total = result.total;
-            this.isLoading = false;
+            return this.salesChannelRepository
+                .searchIds(this.salesChannelCriteria)
+                .then(({ data }) => {
+                    return this.productStreamPreviewService.preview(
+                        data.at(0),
+                        this.criteria,
+                        [],
+                        {
+                            'sw-currency-id': Context.app.systemCurrencyId,
+                            'sw-inheritance': true,
+                        },
+                        this.displayAsGroup,
+                        true, // ignoreVisibility
+                    );
+                })
+                .then((result) => {
+                    this.products = Object.values(result.elements);
+                    this.total = result.total;
+                    this.isLoading = false;
+                });
         },
 
         onPageChange({ page = 1, limit = 25 }) {

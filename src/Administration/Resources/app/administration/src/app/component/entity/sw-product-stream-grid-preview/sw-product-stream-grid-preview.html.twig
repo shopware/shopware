@@ -2,35 +2,17 @@
 <div class="sw-product-stream-grid-preview">
     {% block sw_product_stream_grid_preview_search_field_label %}
     <div class="sw-product-stream-grid-preview__toolbar">
-        <sw-container
-            columns="2fr 1fr"
-            gap="20px"
-        >
-            {% block sw_product_stream_grid_preview_search_field %}
-            <sw-simple-search-field
-                v-model:value="searchTerm"
-                size="small"
-                variant="form"
-                :delay="750"
-                :disabled="!filters"
-                class="sw-product-stream-grid-preview__search-field"
-                @search-term-change="onSearchTermChange"
-            />
-            {% endblock %}
-
-            {% block sw_product_stream_grid_preview_sales_channel_field %}
-            <sw-entity-single-select
-                v-model:value="selectedSalesChannel"
-                entity="sales_channel"
-                class="sw-product-stream-grid-preview__sales-channel-field"
-                size="small"
-                :criteria="salesChannelCriteria"
-                :placeholder="$t('global.entity-components.productStreamPreview.placeholderSalesChannel')"
-                :disabled="!filters || isLoading"
-                @update:value="onSalesChannelChange"
-            />
-            {% endblock %}
-        </sw-container>
+        {% block sw_product_stream_grid_preview_search_field %}
+        <sw-simple-search-field
+            v-model:value="searchTerm"
+            size="small"
+            variant="form"
+            :delay="750"
+            :disabled="!filters"
+            class="sw-product-stream-grid-preview__search-field"
+            @search-term-change="onSearchTermChange"
+        />
+        {% endblock %}
     </div>
     {% endblock %}
 

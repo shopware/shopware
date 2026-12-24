@@ -231,16 +231,34 @@ class AdminProductStreamControllerTest extends TestCase
         static::assertSame(['v.1.2', 'v.2.2'], $names);
     }
 
+    public function testPreviewListsProductsHiddenInTheSalesChannelWhenVisibilityIsIgnored(): void
+    {
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'hidden'))->price(100)->build(),
+        ], Context::createDefaultContext());
+
+        $data = [
+            'page' => 1,
+            'limit' => 25,
+            'filter' => [
+                ['type' => 'equals', 'field' => 'id', 'value' => $this->ids->get('hidden')],
+            ],
+        ];
+
+        static::assertSame([], $this->fetchGroupedPreviewNames($data, 0));
+        static::assertSame(['hidden'], $this->fetchGroupedPreviewNames($data, 1, '&ignoreVisibility=1'));
+    }
+
     /**
      * @param array<string, mixed> $data
      *
      * @return list<string>
      */
-    private function fetchGroupedPreviewNames(array $data, int $expectedTotal = 1): array
+    private function fetchGroupedPreviewNames(array $data, int $expectedTotal = 1, string $additionalQuery = ''): array
     {
         $this->getBrowser()->jsonRequest(
             'POST',
-            '/api/_admin/product-stream-preview/' . TestDefaults::SALES_CHANNEL . '?displayAsGroup=1',
+            '/api/_admin/product-stream-preview/' . TestDefaults::SALES_CHANNEL . '?displayAsGroup=1' . $additionalQuery,
             $data
         );
         $response = $this->getBrowser()->getResponse();

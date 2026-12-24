@@ -215,8 +215,7 @@
       "productStreamPreview": {
         "emptyMessageNoStream": "No dynamic product group selected",
         "emptyMessageNoProducts": "No products found",
-        "emptyMessageNoSearchResults": "No products found for \"{term}\"",
-        "placeholderSalesChannel": "Select Sales Channel..."
+        "emptyMessageNoSearchResults": "No products found for \"{term}\""
       }
     },
     "accessibility": {

@@ -215,8 +215,7 @@
       "productStreamPreview": {
         "emptyMessageNoStream": "Keine dynamische Produktgruppe ausgewählt",
         "emptyMessageNoProducts": "Keine Produkte gefunden",
-        "emptyMessageNoSearchResults": "Keine Produkte gefunden für \"{term}\"",
-        "placeholderSalesChannel": "Verkaufskanal auswählen ..."
+        "emptyMessageNoSearchResults": "Keine Produkte gefunden für \"{term}\""
       }
     },
     "accessibility": {

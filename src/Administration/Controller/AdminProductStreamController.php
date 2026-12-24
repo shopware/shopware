@@ -71,6 +71,12 @@ class AdminProductStreamController extends AbstractController
         $queries = $availableFilter->getQueries();
         // remove query for active field as we also want to preview inactive products
         array_pop($queries);
+
+        // The category preview shows all products of the group, no matter in which sales channel they are visible
+        if ($request->query->getBoolean('ignoreVisibility')) {
+            $queries = [];
+        }
+
         $availableFilter->assign(['queries' => $queries]);
         $criteria->addFilter($availableFilter);
 

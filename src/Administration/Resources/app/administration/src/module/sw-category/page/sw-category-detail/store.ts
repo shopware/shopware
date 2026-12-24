@@ -21,7 +21,6 @@ const swCategoryDetailStore = Shopware.Store.register({
     state: () => ({
         landingPage: null as Entity<'landing_page'> | null,
         category: null as Entity<'category'> | null,
-        previewSalesChannel: null as { categoryId: string; id: string | null } | null,
         isCategoryColumn: false,
         customFieldSets: [],
         landingPagesToDelete: undefined,

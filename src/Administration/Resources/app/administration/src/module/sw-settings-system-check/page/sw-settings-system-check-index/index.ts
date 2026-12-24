@@ -32,6 +32,12 @@ export default Shopware.Component.wrapComponentConfig({
 
     inject: ['systemCheckApiService'],
 
+    metaInfo() {
+        return {
+            title: this.$createTitle(),
+        };
+    },
+
     data(): {
         checks: SystemCheck[];
         isLoading: boolean;

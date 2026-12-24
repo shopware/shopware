@@ -14,9 +14,6 @@ export type SystemCheckView = {
 
 /**
  * How the Administration shows each check. A check without an entry gets the default view.
- * Extensions register their checks the same way:
- *
- *     Shopware.Service('systemCheckRegistry').register('MyCheck', { component: 'my-check-result' });
  *
  * @private
  */

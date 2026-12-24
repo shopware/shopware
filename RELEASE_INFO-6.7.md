@@ -1222,6 +1222,9 @@ The category detail page follows these changes.
 Overrides of `setCategory()` should return the result of `$super`, so the refetch waits for them.
 
 The category tree follows the category changes that apps report and keeps its expanded categories and its selection.
+### System checks page
+
+The new page `Settings > System > System checks` shows the last result of each system check and runs outdated checks again in the background.
 
 ### User verification before sensitive actions through `userVerificationService`
 

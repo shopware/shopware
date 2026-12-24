@@ -231,6 +231,16 @@ describe('App Client Service', () => {
             expect(global.fetch.mock.calls[4][1].headers['shopware-app-token']).toBe('live-token');
         });
 
+        it('drops the live token too when it is reset', async () => {
+            window.sessionStorage.setItem('app-system.test', 'live');
+            window.sessionStorage.setItem('app-system.test.test-session', 'test');
+
+            document.cookie = 'sw-test-session=1; path=/';
+            new AppClientService('test').reset();
+
+            expect(window.sessionStorage.length).toBe(0);
+        });
+
         it('caches the token under the key of the session it was issued for', async () => {
             const expires = new Date(Date.now() + 60000).toISOString();
 

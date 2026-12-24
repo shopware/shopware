@@ -725,6 +725,32 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    public function testBucketAggregationsSortedByCount(): void
+    {
+        $criteria = new Criteria(self::$indexedIds->prefixed('product-'));
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->addAggregation(
+            new TermsAggregation('manufacturers', 'product.manufacturerId', 2, new FieldSorting('_count', FieldSorting::DESCENDING)),
+            new DateHistogramAggregation('releases', 'product.releaseDate', DateHistogramAggregation::PER_YEAR, new FieldSorting('_count', FieldSorting::DESCENDING)),
+        );
+
+        $aggregations = $this->createEntityAggregator()->aggregate($this->productDefinition, $criteria, $this->context);
+
+        $manufacturers = $aggregations->get('manufacturers');
+        static::assertInstanceOf(TermsResult::class, $manufacturers);
+        static::assertSame(
+            [[self::$indexedIds->get('m2'), 3], [self::$indexedIds->get('m3'), 2]],
+            array_map(static fn (Bucket $bucket): array => [$bucket->getKey(), $bucket->getCount()], $manufacturers->getBuckets())
+        );
+
+        $releases = $aggregations->get('releases');
+        static::assertInstanceOf(DateHistogramResult::class, $releases);
+        static::assertSame(
+            [['2019-01-01 00:00:00', 3], ['2021-01-01 00:00:00', 2], ['2020-01-01 00:00:00', 1], ['2024-01-01 00:00:00', 1]],
+            array_map(static fn (Bucket $bucket): array => [$bucket->getKey(), $bucket->getCount()], $releases->getBuckets())
+        );
+    }
+
     public function testTermsAggregationWithAvg(): void
     {
         $data = self::$indexedIds;

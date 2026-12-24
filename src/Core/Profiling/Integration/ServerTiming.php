@@ -46,10 +46,7 @@ class ServerTiming implements ProfilerInterface
     {
         $durations = [];
         foreach ($this->watch->getSectionEvents('__root__') as $title => $stopwatchEvent) {
-            $duration = array_sum(array_map(
-                static fn (StopwatchPeriod $period): float|int => $period->getDuration(),
-                $stopwatchEvent->getPeriods()
-            ));
+            $duration = self::coveredTime($stopwatchEvent->getPeriods());
 
             if ($duration <= 0) {
                 continue;
@@ -76,6 +73,28 @@ class ServerTiming implements ProfilerInterface
         if ($this->active) {
             $event->response->headers->set(self::HEADER, 'cache;desc=hit');
         }
+    }
+
+    /**
+     * @param array<StopwatchPeriod> $periods
+     */
+    private static function coveredTime(array $periods): float|int
+    {
+        usort($periods, static fn (StopwatchPeriod $a, StopwatchPeriod $b): int => $a->getStartTime() <=> $b->getStartTime());
+
+        $total = 0;
+        $coveredUntil = null;
+        foreach ($periods as $period) {
+            $start = $coveredUntil === null ? $period->getStartTime() : max($period->getStartTime(), $coveredUntil);
+            if ($period->getEndTime() <= $start) {
+                continue;
+            }
+
+            $total += $period->getEndTime() - $start;
+            $coveredUntil = $period->getEndTime();
+        }
+
+        return $total;
     }
 
     private static function toToken(string $title): string

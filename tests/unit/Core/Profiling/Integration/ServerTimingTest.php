@@ -54,6 +54,26 @@ class ServerTimingTest extends TestCase
         static::assertGreaterThanOrEqual(4.0, (float) substr((string) $header, \strlen('cart.process;dur=')));
     }
 
+    public function testCountsTheTimeOfNestedSpansWithTheSameNameOnce(): void
+    {
+        $serverTiming = new ServerTiming();
+        $startedAt = hrtime(true);
+        $serverTiming->start('cart::process', 'test', []);
+        usleep(20000);
+        $serverTiming->start('cart::process', 'test', []);
+        usleep(20000);
+        $serverTiming->stop('cart::process');
+        $serverTiming->stop('cart::process');
+        $elapsed = (hrtime(true) - $startedAt) / 1e6;
+
+        $header = $this->dispatchResponseEvent($serverTiming);
+
+        static::assertMatchesRegularExpression('/^cart\.process;dur=(\d+\.\d+)$/', (string) $header);
+        $duration = (float) substr((string) $header, \strlen('cart.process;dur='));
+        static::assertGreaterThanOrEqual(39.0, $duration);
+        static::assertLessThanOrEqual($elapsed + 1.0, $duration);
+    }
+
     public function testSanitisesSpanNamesToHeaderTokens(): void
     {
         $serverTiming = new ServerTiming();

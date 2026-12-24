@@ -141,6 +141,7 @@ class ElasticsearchFieldMapperTest extends TestCase
             'cf_html' => 'html',
             'cf_html_blocks' => 'html',
             'cf_html_entities' => 'html',
+            'cf_html_inline' => 'html',
         ]);
 
         $utils = new ElasticsearchIndexingUtils(
@@ -156,6 +157,7 @@ class ElasticsearchFieldMapperTest extends TestCase
                 'cf_html' => '<p><b>Replaces product number 501216</b></p>',
                 'cf_html_blocks' => '<p>first</p><p>second</p>',
                 'cf_html_entities' => '<p>AT&amp;T &nbsp; &quot;501216&quot;</p>',
+                'cf_html_inline' => '<p>H<sub>2</sub>O</p>',
             ],
         ], new Context(new SystemSource()));
 
@@ -164,6 +166,7 @@ class ElasticsearchFieldMapperTest extends TestCase
                 'cf_html' => 'Replaces product number 501216',
                 'cf_html_blocks' => 'first second',
                 'cf_html_entities' => 'AT&T "501216"',
+                'cf_html_inline' => 'H2O',
             ],
         ], $formatted);
     }

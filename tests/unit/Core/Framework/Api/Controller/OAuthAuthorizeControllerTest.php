@@ -28,6 +28,7 @@ use Shopware\Core\Framework\Mcp\McpAllowedHostsProvider;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -112,6 +113,18 @@ class OAuthAuthorizeControllerTest extends TestCase
     }
 
     public function testAuthorizeIsThrottled(): void
+    {
+        $this->rateLimiter->expects($this->once())->method('ensureAccepted')->willThrowException(new RateLimitExceededException(time() + 30));
+        $this->authorizationServer->expects($this->never())->method('validateAuthorizationRequest');
+
+        $this->expectException(ApiException::class);
+        $this->expectExceptionMessageMatches('/Auth throttled/');
+
+        $this->controller->authorize(Request::create('/api/oauth/authorize', 'GET', self::QUERY));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testAuthorizeIsThrottledWithNotificationCodeUntilNextMajor(): void
     {
         $this->rateLimiter->expects($this->once())->method('ensureAccepted')->willThrowException(new RateLimitExceededException(time() + 30));
         $this->authorizationServer->expects($this->never())->method('validateAuthorizationRequest');

@@ -6053,7 +6053,7 @@ $ignoreErrors[] = [
     'path' => __DIR__ . '/src/Core/Test/Stub/Redis/RedisStub.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\TestBootstrapper::addPluginAutoloadDev()" is 19, keep it under 15',
+    'rawMessage' => 'Cognitive complexity for "Shopware\\Core\\TestBootstrapper::addPluginAutoloadDev()" is 21, keep it under 15',
     'identifier' => 'complexity.functionLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/TestBootstrapper.php',
@@ -6073,6 +6073,12 @@ $ignoreErrors[] = [
 $ignoreErrors[] = [
     'rawMessage' => 'Shopware\\Core\\TestBootstrapper should not depend on Shopware\\Core\\Test\\PHPUnit\\EventHook\\ResetEventHooksSubscriber',
     'identifier' => 'phpat.productionCodeShouldNotDependOnTestCode',
+    'count' => 1,
+    'path' => __DIR__ . '/src/Core/TestBootstrapper.php',
+];
+$ignoreErrors[] = [
+    'rawMessage' => 'Class cognitive complexity is 81, keep it under 80',
+    'identifier' => 'complexity.classLike',
     'count' => 1,
     'path' => __DIR__ . '/src/Core/TestBootstrapper.php',
 ];

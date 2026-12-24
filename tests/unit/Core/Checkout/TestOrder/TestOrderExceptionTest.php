@@ -46,14 +46,4 @@ class TestOrderExceptionTest extends TestCase
         static::assertSame('The sales channel "sales-channel-id" has no checkout, so it gets no test session.', $exception->getMessage());
         static::assertSame(['salesChannelId' => 'sales-channel-id'], $exception->getParameters());
     }
-
-    public function testTestOrderWithoutOrderNumber(): void
-    {
-        $exception = TestOrderException::testOrderWithoutOrderNumber('order-id');
-
-        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
-        static::assertSame(TestOrderException::TEST_ORDER_MISSING_ORDER_NUMBER, $exception->getErrorCode());
-        static::assertSame('The test order "order-id" has no order number to derive its document numbers from.', $exception->getMessage());
-        static::assertSame(['orderId' => 'order-id'], $exception->getParameters());
-    }
 }

@@ -15,8 +15,6 @@ class TestOrderException extends HttpException
 
     final public const TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT = 'CHECKOUT__TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT';
 
-    final public const TEST_ORDER_MISSING_ORDER_NUMBER = 'CHECKOUT__TEST_ORDER_MISSING_ORDER_NUMBER';
-
     public static function invalidTestSessionToken(?\Throwable $previous = null): self
     {
         return new self(
@@ -45,16 +43,6 @@ class TestOrderException extends HttpException
             self::TEST_SESSION_SALES_CHANNEL_WITHOUT_CHECKOUT,
             'The sales channel "{{ salesChannelId }}" has no checkout, so it gets no test session.',
             ['salesChannelId' => $salesChannelId],
-        );
-    }
-
-    public static function testOrderWithoutOrderNumber(string $orderId): self
-    {
-        return new self(
-            Response::HTTP_BAD_REQUEST,
-            self::TEST_ORDER_MISSING_ORDER_NUMBER,
-            'The test order "{{ orderId }}" has no order number to derive its document numbers from.',
-            ['orderId' => $orderId],
         );
     }
 }

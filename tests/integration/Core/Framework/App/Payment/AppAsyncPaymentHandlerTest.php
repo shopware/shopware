@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\App\Payment;
 
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Psr7\Response;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Payment\Cart\Token\JWTFactoryV2;
@@ -341,9 +342,10 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
         }
     }
 
-    public function testPayFinalize(): void
+    #[DataProvider('orderModeProvider')]
+    public function testPayFinalize(bool $isTest): void
     {
-        $data = $this->prepareTransaction(isTest: true);
+        $data = $this->prepareTransaction(isTest: $isTest);
 
         $response = (new PaymentResponse())->assign([
             'status' => StateMachineTransitionActions::ACTION_AUTHORIZE,
@@ -377,7 +379,7 @@ class AppAsyncPaymentHandlerTest extends AbstractAppPaymentHandlerTestCase
             'appVersion' => '1.0.0',
             'inAppPurchases' => null,
         ], $content['source']);
-        static::assertTrue($content['order']['isTest']);
+        static::assertSame($isTest, $content['order']['isTest']);
         static::assertArrayHasKey('orderTransaction', $content);
         static::assertIsArray($content['orderTransaction']);
         static::assertNull($content['orderTransaction']['paymentMethod']['appPaymentMethod']['app']);

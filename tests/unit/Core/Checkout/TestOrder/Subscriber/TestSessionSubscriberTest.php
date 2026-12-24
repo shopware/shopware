@@ -2,13 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Checkout\TestOrder\Subscriber;
 
-use Lcobucci\JWT\Configuration;
-use Lcobucci\JWT\Signer\Hmac\Sha256;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Validation\Constraint\SignedWith;
-use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartContextHasher;
@@ -19,7 +13,6 @@ use Shopware\Core\Checkout\TestOrder\TestOrderException;
 use Shopware\Core\Checkout\TestOrder\TestSessionTokenGenerator;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\SessionContextTokenAccessor;
-use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Event\SalesChannelContextCreatedEvent;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
@@ -31,7 +24,6 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
-use Symfony\Component\Validator\Validation;
 
 /**
  * @internal
@@ -48,14 +40,7 @@ class TestSessionSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $key = InMemory::plainText(str_repeat('test-secret-', 6));
-
-        $this->tokenGenerator = new TestSessionTokenGenerator(
-            Configuration::forSymmetricSigner(new Sha256(), $key)
-                ->withValidationConstraints(new SignedWith(new Sha256(), $key), new StrictValidAt(new NativeClock())),
-            new DataValidator(Validation::createValidator()),
-            'PT15M',
-        );
+        $this->tokenGenerator = new TestSessionTokenGenerator('test-secret', new NativeClock(), 'PT15M');
         $this->requestStack = new RequestStack();
         $this->context = Generator::generateSalesChannelContext();
     }
@@ -92,10 +77,10 @@ class TestSessionSubscriberTest extends TestCase
         );
     }
 
-    public function testASessionMarkedForTheSalesChannelAddsTheState(): void
+    public function testAMarkedSessionAddsTheState(): void
     {
         $request = new Request();
-        $request->setSession($this->startedSession(TestDefaults::SALES_CHANNEL));
+        $request->setSession($this->startedSession(true));
         $this->requestStack->push($request);
 
         $this->createContext();
@@ -103,25 +88,15 @@ class TestSessionSubscriberTest extends TestCase
         static::assertTrue($this->context->hasState(CheckoutTestMode::STATE));
     }
 
-    #[DataProvider('foreignMarkProvider')]
-    public function testASessionMarkedForAnythingElseAddsNoState(mixed $mark): void
+    public function testAnUnmarkedSessionAddsNoState(): void
     {
         $request = new Request();
-        $request->setSession($this->startedSession($mark));
+        $request->setSession($this->startedSession(false));
         $this->requestStack->push($request);
 
         $this->createContext();
 
         static::assertFalse($this->context->hasState(CheckoutTestMode::STATE));
-    }
-
-    /**
-     * @return iterable<string, array{mixed}>
-     */
-    public static function foreignMarkProvider(): iterable
-    {
-        yield 'a test session of another sales channel' => ['0198b3e3a1b47a5fa3bc9e4e7c0d6f21'];
-        yield 'a mark that names no sales channel' => [true];
     }
 
     public function testARequestWithoutSessionOrTokenAddsNoState(): void
@@ -149,7 +124,7 @@ class TestSessionSubscriberTest extends TestCase
 
     public function testAClosedSessionIsNotReopened(): void
     {
-        $session = $this->startedSession(TestDefaults::SALES_CHANNEL);
+        $session = $this->startedSession(true);
         $session->save();
         $request = new Request();
         $request->setSession($session);
@@ -161,14 +136,14 @@ class TestSessionSubscriberTest extends TestCase
         static::assertFalse($this->context->hasState(CheckoutTestMode::STATE));
     }
 
-    public function testAStoreApiRequestThatTakesItsContextFromTheSessionReadsTheClosedSession(): void
+    public function testAStoreApiRequestThatTakesItsContextFromTheSessionUsesWhatWasNotedWhenItWasRead(): void
     {
         // the Store API closes the storefront session after reading the context token from it
-        $session = $this->startedSession(TestDefaults::SALES_CHANNEL);
+        $session = $this->startedSession(false);
         $session->save();
         $request = new Request();
         $request->setSession($session);
-        $request->attributes->set(SessionContextTokenAccessor::ATTRIBUTE_TOKEN_FROM_SESSION, true);
+        $request->attributes->set(SessionContextTokenAccessor::ATTRIBUTE_TEST_SESSION, true);
         $this->requestStack->push($request);
 
         $this->createContext();
@@ -181,10 +156,9 @@ class TestSessionSubscriberTest extends TestCase
     public function testAStoreApiRequestThatRotatedTheSessionKeepsItOpen(): void
     {
         // a login rotates the session and leaves it open, so the new session cookie is sent
-        $session = $this->startedSession(TestDefaults::SALES_CHANNEL);
+        $session = $this->startedSession(true);
         $request = new Request();
         $request->setSession($session);
-        $request->attributes->set(SessionContextTokenAccessor::ATTRIBUTE_TOKEN_FROM_SESSION, true);
         $this->requestStack->push($request);
 
         $this->createContext();
@@ -193,10 +167,10 @@ class TestSessionSubscriberTest extends TestCase
         static::assertTrue($session->isStarted());
     }
 
-    public function testASessionMarkedForTheSalesChannelIgnoresTheHeader(): void
+    public function testAMarkedSessionIgnoresTheHeader(): void
     {
         $request = new Request();
-        $request->setSession($this->startedSession(TestDefaults::SALES_CHANNEL));
+        $request->setSession($this->startedSession(true));
         $request->headers->set(PlatformRequest::HEADER_TEST_SESSION, 'not-a-token');
         $this->requestStack->push($request);
 
@@ -205,11 +179,10 @@ class TestSessionSubscriberTest extends TestCase
         static::assertTrue($this->context->hasState(CheckoutTestMode::STATE));
     }
 
-    #[DataProvider('sessionWithoutMarkProvider')]
-    public function testASessionNotMarkedForTheSalesChannelLeavesTheHeaderToDecide(?string $mark): void
+    public function testAnUnmarkedSessionLeavesTheHeaderToDecide(): void
     {
         $request = new Request();
-        $request->setSession($this->startedSession($mark));
+        $request->setSession($this->startedSession(false));
         $request->headers->set(PlatformRequest::HEADER_TEST_SESSION, $this->tokenGenerator->create(TestDefaults::SALES_CHANNEL)['token']);
         $this->requestStack->push($request);
 
@@ -218,26 +191,16 @@ class TestSessionSubscriberTest extends TestCase
         static::assertTrue($this->context->hasState(CheckoutTestMode::STATE));
     }
 
-    #[DataProvider('sessionWithoutMarkProvider')]
-    public function testASessionNotMarkedForTheSalesChannelDoesNotExcuseAnInvalidToken(?string $mark): void
+    public function testAnUnmarkedSessionDoesNotExcuseAnInvalidToken(): void
     {
         $request = new Request();
-        $request->setSession($this->startedSession($mark));
+        $request->setSession($this->startedSession(false));
         $request->headers->set(PlatformRequest::HEADER_TEST_SESSION, 'not-a-token');
         $this->requestStack->push($request);
 
         $this->expectExceptionObject(TestOrderException::invalidTestSessionToken());
 
         $this->createContext();
-    }
-
-    /**
-     * @return iterable<string, array{string|null}>
-     */
-    public static function sessionWithoutMarkProvider(): iterable
-    {
-        yield 'a session without test session' => [null];
-        yield 'a test session of another sales channel' => ['0198b3e3a1b47a5fa3bc9e4e7c0d6f21'];
     }
 
     public function testATokenOfTheSalesChannelInTheHeaderAddsTheState(): void
@@ -306,13 +269,13 @@ class TestSessionSubscriberTest extends TestCase
         return new CartContextHasher($dispatcher);
     }
 
-    private function startedSession(mixed $mark): Session
+    private function startedSession(bool $marked): Session
     {
         $session = new Session(new MockArraySessionStorage());
         $session->start();
 
-        if ($mark !== null) {
-            $session->set(CheckoutTestMode::SESSION_KEY, $mark);
+        if ($marked) {
+            $session->set(CheckoutTestMode::SESSION_KEY, true);
         }
 
         return $session;

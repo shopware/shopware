@@ -62,6 +62,7 @@ use Shopware\Core\System\StateMachine\StateMachineRegistry;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\env;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
@@ -284,8 +285,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     // test sessions
     $services->set(TestSessionTokenGenerator::class)
         ->args([
-            service('shopware.jwt_config'),
-            service(DataValidator::class),
+            env('APP_SECRET'),
+            service(ClockInterface::class),
             param('shopware.checkout.test_session_token_ttl'),
         ]);
 

@@ -20,6 +20,7 @@ final class CheckoutTestMode
 
     /**
      * Storefront session attribute that marks a test session.
+     * It covers every sales channel on the host, because they share the session and the marker cookie.
      *
      * @internal
      */

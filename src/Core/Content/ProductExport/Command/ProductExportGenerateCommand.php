@@ -74,7 +74,7 @@ class ProductExportGenerateCommand extends Command
 
         $this->productExportService->export(
             $salesChannelContext,
-            new ExportBehavior($forceGeneration, $includeInactive),
+            new ExportBehavior($forceGeneration, $includeInactive, allowEmpty: true),
             $productExportId
         );
 

@@ -228,6 +228,7 @@
     "vuex": "Vuex is deprecated and will be removed with Shopware 6.8.0"
   },
   "overrides": {
+    "parse5": "8.1.1",
     "@babel/plugin-transform-modules-systemjs": "7.29.4",
     "@babel/core": "$@babel/core",
     "@humanfs/node": "0.16.8",

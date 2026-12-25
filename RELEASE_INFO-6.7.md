@@ -1041,7 +1041,7 @@ A tool that only calls `applyDefaultIncludes()` keeps returning the whole `trans
 
 `POST /api/_admin/product-stream-preview/{salesChannelId}` now returns HTTP 403 for users and integrations without the `product:read` privilege.
 Add `product:read` to custom roles that use this route.
-The optional query parameter `ignoreVisibility` lists products regardless of their sales channel visibility and is `false` by default.
+The optional query parameter `ignoreVisibility` lists the products of every sales channel and is `false` by default.
 
 ## App System
 

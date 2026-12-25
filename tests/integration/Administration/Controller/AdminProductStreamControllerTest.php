@@ -8,6 +8,7 @@ use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Shopware\Core\Test\TestDefaults;
@@ -19,6 +20,7 @@ use Shopware\Core\Test\TestDefaults;
 class AdminProductStreamControllerTest extends TestCase
 {
     use AdminFunctionalTestBehaviour;
+    use SalesChannelApiTestBehaviour;
 
     private IdsCollection $ids;
 
@@ -231,22 +233,26 @@ class AdminProductStreamControllerTest extends TestCase
         static::assertSame(['v.1.2', 'v.2.2'], $names);
     }
 
-    public function testPreviewListsProductsHiddenInTheSalesChannelWhenVisibilityIsIgnored(): void
+    public function testPreviewListsProductsOfEverySalesChannelWhenVisibilityIsIgnored(): void
     {
+        $otherSalesChannelId = $this->ids->create('other-sales-channel');
+        $this->createSalesChannel(['id' => $otherSalesChannelId, 'domains' => [['url' => 'http://other-sales-channel.test']]]);
+
         static::getContainer()->get('product.repository')->create([
-            (new ProductBuilder($this->ids, 'hidden'))->price(100)->build(),
+            (new ProductBuilder($this->ids, 'other-channel'))->price(100)->visibility($otherSalesChannelId)->build(),
+            (new ProductBuilder($this->ids, 'no-channel'))->price(100)->build(),
         ], Context::createDefaultContext());
 
         $data = [
             'page' => 1,
             'limit' => 25,
             'filter' => [
-                ['type' => 'equals', 'field' => 'id', 'value' => $this->ids->get('hidden')],
+                ['type' => 'equalsAny', 'field' => 'id', 'value' => array_values($this->ids->getList(['other-channel', 'no-channel']))],
             ],
         ];
 
         static::assertSame([], $this->fetchGroupedPreviewNames($data, 0));
-        static::assertSame(['hidden'], $this->fetchGroupedPreviewNames($data, 1, '&ignoreVisibility=1'));
+        static::assertSame(['other-channel'], $this->fetchGroupedPreviewNames($data, 1, '&ignoreVisibility=1'));
     }
 
     public function testPreviewRequiresProductReadPrivilege(): void

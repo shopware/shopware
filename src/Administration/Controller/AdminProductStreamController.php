@@ -10,6 +10,7 @@ use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\RequestCriteriaBuilder;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
@@ -77,9 +78,13 @@ class AdminProductStreamController extends AbstractController
         // remove query for active field as we also want to preview inactive products
         array_pop($queries);
 
-        // The category preview shows all products of the group, no matter in which sales channel they are visible
+        // The category preview shows the products of every sales channel
         if ($request->query->getBoolean('ignoreVisibility')) {
             $queries = [];
+            // Products without a sales channel are not indexed in Elasticsearch, so they are never listed
+            $criteria->addFilter(new RangeFilter('product.visibilities.visibility', [
+                RangeFilter::GTE => ProductVisibilityDefinition::VISIBILITY_LINK,
+            ]));
         }
 
         $availableFilter->assign(['queries' => $queries]);

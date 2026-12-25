@@ -17,7 +17,7 @@ export default class ProductStreamPreviewService extends ApiService {
      * @param {Array} filter
      * @param {Object} additionalHeaders
      * @param {boolean} displayAsGroup
-     * @param {boolean} ignoreVisibility List products no matter in which sales channel they are visible
+     * @param {boolean} ignoreVisibility List the products of every sales channel
      *
      * @returns Object
      */

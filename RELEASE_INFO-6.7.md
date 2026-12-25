@@ -904,6 +904,7 @@ Live reads no longer return the links added in the draft.
 Links of an association with `CascadeDelete(false)` are not copied into a draft.
 In a draft, such an association is empty unless an indexer writes the links for that version, as the product indexer does for `product.categoriesRo`.
 This matches how filters on the association already work.
+
 ### SEO URLs of deleted entities are cleaned up
 
 The new scheduled task `seo_url.cleanup` runs weekly and removes the SEO URLs of products, categories and landing pages that no longer exist.

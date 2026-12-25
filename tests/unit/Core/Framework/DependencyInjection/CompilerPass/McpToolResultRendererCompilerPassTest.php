@@ -10,9 +10,11 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
 use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeReferenceHandler;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
+use Shopware\Core\Framework\Mcp\Telemetry\McpToolCallRecorder;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
@@ -39,6 +41,8 @@ class McpToolResultRendererCompilerPassTest extends TestCase
         static::assertEquals([new Reference('locator.admin')], $inner->getArguments());
         static::assertEquals(new Reference(McpToolResultRenderer::class), $wrapper->getArgument(1));
         static::assertEquals(new Reference(McpToolResultParser::class), $wrapper->getArgument(2));
+        static::assertEquals(new Reference(McpToolErrorMapper::class), $wrapper->getArgument(3));
+        static::assertEquals(new Reference(McpToolCallRecorder::class), $wrapper->getArgument(4));
     }
 
     public function testTheAdminServerChecksPrivilegesBeforeTheToolRuns(): void

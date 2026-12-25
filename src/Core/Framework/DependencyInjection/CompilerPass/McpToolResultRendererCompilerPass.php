@@ -11,6 +11,7 @@ use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
+use Shopware\Core\Framework\Mcp\Telemetry\McpToolCallRecorder;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -69,6 +70,7 @@ class McpToolResultRendererCompilerPass implements CompilerPassInterface
                 new Reference(McpToolResultRenderer::class),
                 new Reference(McpToolResultParser::class),
                 new Reference(McpToolErrorMapper::class),
+                new Reference(McpToolCallRecorder::class),
             ])]);
         }
     }

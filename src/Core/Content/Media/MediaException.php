@@ -77,6 +77,7 @@ class MediaException extends HttpException
     public const MEDIA_PRESIGNED_UPLOAD_FINALIZE_FAILED = 'CONTENT__MEDIA_PRESIGNED_UPLOAD_FINALIZE_FAILED';
     public const MEDIA_VIDEO_CAPTION_ALREADY_LINKED = 'CONTENT__MEDIA_VIDEO_CAPTION_ALREADY_LINKED';
     public const MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE = 'CONTENT__MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE';
+    public const MEDIA_INVALID_GENERATED_FILE_NAME = 'CONTENT__MEDIA_INVALID_GENERATED_FILE_NAME';
 
     /**
      * @internal tag:v6.8.0 - Will be removed once $context is required in event constructors
@@ -642,6 +643,16 @@ class MediaException extends HttpException
             self::MEDIA_VIDEO_CAPTION_DUPLICATE_LANGUAGE,
             'A video can only have one caption file per language, "{{ language }}" was given more than once.',
             ['language' => $language]
+        );
+    }
+
+    public static function invalidGeneratedFileName(string $providerClass, string $fileName, string $originalFileName): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::MEDIA_INVALID_GENERATED_FILE_NAME,
+            '"{{ providerClass }}::getNextFileName()" returned "{{ fileName }}". The name must start with "{{ originalFileName }}", for example "{{ originalFileName }}_(1)".',
+            ['providerClass' => $providerClass, 'fileName' => $fileName, 'originalFileName' => $originalFileName]
         );
     }
 

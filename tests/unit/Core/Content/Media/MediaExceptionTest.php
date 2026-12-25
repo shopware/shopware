@@ -643,6 +643,15 @@ class MediaExceptionTest extends TestCase
         static::assertSame($previousException, $exception->getPrevious());
     }
 
+    public function testInvalidGeneratedFileName(): void
+    {
+        $exception = MediaException::invalidGeneratedFileName('Foo', '1-invoice', 'invoice');
+
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $exception->getStatusCode());
+        static::assertSame(MediaException::MEDIA_INVALID_GENERATED_FILE_NAME, $exception->getErrorCode());
+        static::assertSame('"Foo::getNextFileName()" returned "1-invoice". The name must start with "invoice", for example "invoice_(1)".', $exception->getMessage());
+    }
+
     public function testMissingPrivileges(): void
     {
         $exception = MediaException::missingPrivileges(['media:create']);

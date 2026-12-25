@@ -636,6 +636,25 @@ Upgrade all remaining 6.7 instances and workers to a release with the blob read 
 Older releases that only read `cheapest_price` cannot read products whose legacy values have been cleared.
 Clearing legacy payloads allows InnoDB to reuse storage after purge, but does not automatically shrink its tablespace files.
 The remaining legacy values are copied without recalculating prices during the 6.9 upgrade, before removal of the legacy column.
+
+## Names from `FileNameProvider::getNextFileName()` must start with the original name
+
+When a media file name was already taken, `FileNameProvider` only looked up names that start with `$originalFileName`.
+Any other name returned by `getNextFileName()` threw a `MediaException` with the code `CONTENT__MEDIA_INVALID_GENERATED_FILE_NAME`.
+If you extend `FileNameProvider`, add your counter after the original name.
+
+Before:
+
+```php
+return $iteration === 0 ? $originalFileName : $iteration . '-' . $originalFileName;
+```
+
+After:
+
+```php
+return $iteration === 0 ? $originalFileName : $originalFileName . '-' . $iteration;
+```
+
 ## Removed the denormalized media thumbnail column
 
 The destructive migration removed `media.thumbnails_ro`.

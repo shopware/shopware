@@ -890,6 +890,15 @@ From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatche
 If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 This already works in 6.7.
 
+### Unique media file names are found with exact lookups
+
+`FileNameProvider::provide()` no longer scans all media with the same file extension to find a free name.
+Document generation with `DOCUMENT_GENERATION_REWORK` and media uploads are no longer slowed down by large media libraries.
+
+If you extend `FileNameProvider`, the first call to `getNextFileName()` receives an empty `$relatedMedia` collection.
+Returning a name that does not start with `$originalFileName` is deprecated when the original name is taken.
+It still works, but uses the slow search and will throw a `MediaException` in 6.8.
+
 ## API
 
 ### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8

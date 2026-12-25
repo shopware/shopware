@@ -742,6 +742,21 @@ class SearchCasesTest extends TestCase
         ];
 
         $ids = new IdsCollection();
+        yield 'query with a word ending in a one-letter stop word does not find its first part alone' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j9-target', 'DE-J9-1', 'CAT-6A Kabel'),
+                self::product($ids, 'j9-other', 'DE-J9-2', 'CAT 5 Kabel'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'cat-6a',
+            'expectedFirst' => 'j9-target',
+            'mustNotContainKeys' => ['j9-other'],
+        ];
+
+        $ids = new IdsCollection();
         yield 'query with a plus sign after a letter-digit word finds the word written without it' => [
             'ids' => $ids,
             'products' => [
@@ -921,6 +936,8 @@ class SearchCasesTest extends TestCase
         yield 'fraction with an inch mark' => ['PrimoFlex 3/4" 25 m', 'Schlauch PrimoFlex 3/4" 25 m', '25 m Schlauch 3/4" PrimoFlex'];
         yield 'fraction' => ['PrimoFlex 3/4 25 m', 'Schlauch PrimoFlex 3/4 25 m', '25 m Schlauch 3/4 PrimoFlex'];
         yield 'German: word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6', true];
+        yield 'word made only of stop words' => ['and/or switch', 'Relay and/or Switch Box', 'Switch Relay Box and/or'];
+        yield 'German: word made only of stop words' => ['ein/aus schalter', 'Ein/Aus Schalter Weiss', 'Schalter Weiss Ein/Aus', true];
     }
 
     protected function getDiContainer(): ContainerInterface

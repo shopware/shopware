@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\McpToolsetRegistry;
 use Shopware\Core\Framework\Mcp\McpToolsetSessionStorage;
@@ -27,6 +28,7 @@ class McpToolAnnotationsTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
     use SalesChannelApiTestBehaviour;
+    use StoreApiMcpTestBehaviour;
 
     private const READ_ONLY = ['readOnlyHint' => true, 'openWorldHint' => false];
 
@@ -38,6 +40,11 @@ class McpToolAnnotationsTest extends TestCase
     #[DataProvider('adminTools')]
     public function testAdminToolsListReturnsTheAnnotations(string $protocolVersion, string $toolName, array $expected): void
     {
+        if ($toolName === 'shopware-order-state') {
+            // The deprecated tool is removed with the major flag.
+            Feature::skipTestIfActive('v6.8.0.0', $this);
+        }
+
         $browser = $this->getBrowser();
         $sessionId = $this->initialize($browser, '/api/_mcp', $protocolVersion);
 
@@ -68,6 +75,7 @@ class McpToolAnnotationsTest extends TestCase
             'shopware-entity-delete' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
             'shopware-entity-sync' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
             'shopware-order-state' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
+            'shopware-state-transition' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => false],
             'shopware-system-config-write' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
             'shopware-theme-app' => self::READ_ONLY,
             'shopware-theme-template' => self::READ_ONLY,
@@ -87,7 +95,7 @@ class McpToolAnnotationsTest extends TestCase
     #[DataProvider('storeApiTools')]
     public function testStoreApiToolsListReturnsTheAnnotations(string $protocolVersion, string $toolName, array $expected): void
     {
-        $browser = $this->createSalesChannelBrowser();
+        $browser = $this->createStoreApiMcpBrowser();
         $sessionId = $this->initialize($browser, '/store-api/_mcp', $protocolVersion);
         $this->rpc($browser, '/store-api/_mcp', $sessionId, 'tools/call', [
             'name' => McpToolsetRegistry::ENABLE_TOOLSET_TOOL,

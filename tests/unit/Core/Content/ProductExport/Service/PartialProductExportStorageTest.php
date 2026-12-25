@@ -25,6 +25,10 @@ use Symfony\Component\Clock\MockClock;
 #[CoversClass(PartialProductExportStorage::class)]
 class PartialProductExportStorageTest extends TestCase
 {
+    private const RUN_ID = '018f6f36d2a0413497b334c53c53cc6f';
+
+    private const CHUNK_DIRECTORY = 'export/feed.xml.chunks/' . self::RUN_ID;
+
     private Filesystem $fileSystem;
 
     private PartialProductExportStorage $storage;
@@ -39,21 +43,21 @@ class PartialProductExportStorageTest extends TestCase
         $this->productExport->setFileName('feed.xml');
     }
 
-    public function testChunksAreNamedByTheirZeroPaddedCursors(): void
+    public function testChunksAreNamedByTheirZeroPaddedCursorsAndTheirSize(): void
     {
-        $this->storage->writeChunk($this->productExport, 950, 10000, $this->createBuffer('b'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 950, 10000, $this->createBuffer('b'));
 
-        static::assertSame('b', $this->fileSystem->read('export/feed.xml.chunks/00000000000000000950-00000000000000010000'));
+        static::assertSame('b', $this->fileSystem->read(self::CHUNK_DIRECTORY . '/00000000000000000950-00000000000000010000-1'));
     }
 
     public function testFinalizeAssemblesChunksInCursorOrder(): void
     {
         // Written out of order and with cursors of different length, which sort wrongly without padding
-        $this->storage->writeChunk($this->productExport, 10000, 10200, $this->createBuffer('<c/>'));
-        $this->storage->writeChunk($this->productExport, 0, 950, $this->createBuffer('<a/>'));
-        $this->storage->writeChunk($this->productExport, 950, 10000, $this->createBuffer('<b/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 10000, 10200, $this->createBuffer('<c/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 950, $this->createBuffer('<a/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 950, 10000, $this->createBuffer('<b/>'));
 
-        $this->storage->finalize($this->productExport, '<feed>', 10200, $this->createBuffer('<d/>'), '</feed>');
+        $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 10200, $this->createBuffer('<d/>'), '</feed>', $this->activeRun());
 
         static::assertSame('<feed><a/><b/><c/><d/></feed>', $this->fileSystem->read('export/feed.xml'));
         static::assertSame(['export/feed.xml'], $this->listFiles());
@@ -61,10 +65,10 @@ class PartialProductExportStorageTest extends TestCase
 
     public function testRedeliveredWorkUnitOverwritesItsOwnChunk(): void
     {
-        $this->storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<a/>'));
-        $this->storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<a/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<a/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<a/>'));
 
-        $this->storage->finalize($this->productExport, '<feed>', 200, $this->createBuffer(''), '</feed>');
+        $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 200, $this->createBuffer(''), '</feed>', $this->activeRun());
 
         static::assertSame('<feed><a/></feed>', $this->fileSystem->read('export/feed.xml'));
     }
@@ -72,15 +76,15 @@ class PartialProductExportStorageTest extends TestCase
     #[DataProvider('redeliveredWorkUnitProvider')]
     public function testRedeliveredWorkUnitWithAnotherEndDoesNotDuplicateProducts(int $lastStartCursor, string $lastContent): void
     {
-        $this->storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<a/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<a/>'));
 
         // The first delivery renders two batches, its redelivery one, and both continue
-        $this->storage->writeChunk($this->productExport, 200, 600, $this->createBuffer('<b/><c/>'));
-        $this->storage->writeChunk($this->productExport, 200, 400, $this->createBuffer('<b/>'));
-        $this->storage->writeChunk($this->productExport, 600, 800, $this->createBuffer('<d/>'));
-        $this->storage->writeChunk($this->productExport, 400, 700, $this->createBuffer('<c/><d1/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 200, 600, $this->createBuffer('<b/><c/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 200, 400, $this->createBuffer('<b/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 600, 800, $this->createBuffer('<d/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 400, 700, $this->createBuffer('<c/><d1/>'));
 
-        $this->storage->finalize($this->productExport, '<feed>', $lastStartCursor, $this->createBuffer($lastContent), '</feed>');
+        $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', $lastStartCursor, $this->createBuffer($lastContent), '</feed>', $this->activeRun());
 
         static::assertSame('<feed><a/><b/><c/><d/><e/></feed>', str_replace('<d1/><d2/>', '<d/>', $this->fileSystem->read('export/feed.xml')));
         static::assertSame(['export/feed.xml'], $this->listFiles());
@@ -95,10 +99,10 @@ class PartialProductExportStorageTest extends TestCase
     public function testFinalizeKeepsThePublishedFeedWhenChunksAreMissing(): void
     {
         $this->fileSystem->write('export/feed.xml', '<feed><old/></feed>');
-        $this->storage->writeChunk($this->productExport, 200, 400, $this->createBuffer('<b/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 200, 400, $this->createBuffer('<b/>'));
 
         try {
-            $this->storage->finalize($this->productExport, '<feed>', 400, $this->createBuffer('<c/>'), '</feed>');
+            $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 400, $this->createBuffer('<c/>'), '</feed>', $this->activeRun());
             static::fail('An incomplete feed was published');
         } catch (ProductExportException $exception) {
             static::assertSame(ProductExportException::INCOMPLETE_FEED_EXCEPTION, $exception->getErrorCode());
@@ -111,7 +115,7 @@ class PartialProductExportStorageTest extends TestCase
     {
         $this->fileSystem->write('export/feed.xml', '<feed><old/></feed>');
 
-        $this->storage->finalize($this->productExport, '<feed>', 0, $this->createBuffer('<new/>'), '</feed>');
+        $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 0, $this->createBuffer('<new/>'), '</feed>', $this->activeRun());
 
         static::assertSame('<feed><new/></feed>', $this->fileSystem->read('export/feed.xml'));
         static::assertSame(['export/feed.xml'], $this->listFiles());
@@ -120,9 +124,9 @@ class PartialProductExportStorageTest extends TestCase
     public function testFinalizeSupportsFilesystemsThatCloseTheStream(): void
     {
         $this->createStorage(new StreamClosingFilesystemAdapter());
-        $this->storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<a/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<a/>'));
 
-        $this->storage->finalize($this->productExport, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>');
+        $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>', $this->activeRun());
 
         static::assertSame('<feed><a/><b/></feed>', $this->fileSystem->read('export/feed.xml'));
         static::assertSame(['export/feed.xml'], $this->listFiles());
@@ -138,9 +142,9 @@ class PartialProductExportStorageTest extends TestCase
 
             return true;
         });
-        $storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<a/>'));
+        $storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<a/>'));
 
-        static::assertTrue($storage->finalize($this->productExport, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>'));
+        static::assertTrue($storage->finalize($this->productExport, self::RUN_ID, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>', $this->activeRun()));
 
         static::assertSame('<feed><old/></feed>', $this->fileSystem->read('export/feed.xml'));
         static::assertSame(['export/feed.xml'], $this->listFiles());
@@ -149,31 +153,32 @@ class PartialProductExportStorageTest extends TestCase
     public function testFinalizeKeepsTheChunksWhenTheFileHandlerDoesNotFinalize(): void
     {
         $storage = $this->createStorageWithFinalize(static fn (): bool => false);
-        $storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<a/>'));
+        $storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<a/>'));
 
-        static::assertFalse($storage->finalize($this->productExport, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>'));
+        static::assertFalse($storage->finalize($this->productExport, self::RUN_ID, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>', $this->activeRun()));
 
-        static::assertContains('export/feed.xml.chunks/00000000000000000000-00000000000000000200', $this->listFiles());
+        static::assertContains(self::CHUNK_DIRECTORY . '/00000000000000000000-00000000000000000200-4', $this->listFiles());
     }
 
     #[DataProvider('retriedRunProvider')]
     public function testRetryAfterAFailedPublicationDoesNotDuplicateProducts(?string $legacyPartialContent, int $chunkStart, string $expectedFeed): void
     {
+        $runId = $legacyPartialContent === null ? self::RUN_ID : null;
         if ($legacyPartialContent !== null) {
             $this->fileSystem->write('export/feed.xml.partial', $legacyPartialContent);
         }
-        $this->storage->writeChunk($this->productExport, $chunkStart, 1200, $this->createBuffer('<b/>'));
+        $this->storage->writeChunk($this->productExport, $runId, $chunkStart, 1200, $this->createBuffer('<b/>'));
 
         $failingStorage = $this->createStorageWithFinalize(static fn (): bool => throw new \RuntimeException('publication failed'));
 
         try {
-            $failingStorage->finalize($this->productExport, '<feed>', 1200, $this->createBuffer('<c/>'), '</feed>');
+            $failingStorage->finalize($this->productExport, $runId, '<feed>', 1200, $this->createBuffer('<c/>'), '</feed>', $this->activeRun());
             static::fail('The failure was swallowed');
         } catch (\RuntimeException $exception) {
             static::assertSame('publication failed', $exception->getMessage());
         }
 
-        $this->storage->finalize($this->productExport, '<feed>', 1200, $this->createBuffer('<c/>'), '</feed>');
+        $this->storage->finalize($this->productExport, $runId, '<feed>', 1200, $this->createBuffer('<c/>'), '</feed>', $this->activeRun());
 
         static::assertSame($expectedFeed, $this->fileSystem->read('export/feed.xml'));
         static::assertSame(['export/feed.xml'], $this->listFiles());
@@ -199,17 +204,67 @@ class PartialProductExportStorageTest extends TestCase
             }
         });
         $this->fileSystem->write('export/feed.xml', '<feed><old/></feed>');
-        $this->storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<a/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<a/>'));
 
         try {
-            $this->storage->finalize($this->productExport, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>');
+            $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 200, $this->createBuffer('<b/>'), '</feed>', $this->activeRun());
             static::fail('An incomplete feed was published');
         } catch (ProductExportException $exception) {
             static::assertSame(ProductExportException::INCOMPLETE_FEED_EXCEPTION, $exception->getErrorCode());
         }
 
         static::assertSame('<feed><old/></feed>', $this->fileSystem->read('export/feed.xml'));
-        static::assertSame('<a/>', $this->fileSystem->read('export/feed.xml.chunks/00000000000000000000-00000000000000000200'));
+        static::assertSame('<a/>', $this->fileSystem->read(self::CHUNK_DIRECTORY . '/00000000000000000000-00000000000000000200-4'));
+    }
+
+    public function testInterruptedChunkWriteIsIgnoredWhenTheRedeliveryEndsElsewhere(): void
+    {
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<a/>'));
+        $this->fileSystem->write(self::CHUNK_DIRECTORY . '/00000000000000000200-00000000000000000600-8', '<b/><');
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 200, 400, $this->createBuffer('<b/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 400, 600, $this->createBuffer('<c/>'));
+
+        $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 600, $this->createBuffer('<d/>'), '</feed>', $this->activeRun());
+
+        static::assertSame('<feed><a/><b/><c/><d/></feed>', $this->fileSystem->read('export/feed.xml'));
+    }
+
+    #[DataProvider('endedRunProvider')]
+    public function testFinalizeDoesNotPublishARunThatEndsWhileTheFeedIsAssembled(int $activeChecks): void
+    {
+        $this->fileSystem->write('export/feed.xml', '<feed><old/></feed>');
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<a/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 200, 400, $this->createBuffer('<b/>'));
+
+        $checks = 0;
+        $isRunActive = static function () use (&$checks, $activeChecks): bool {
+            return ++$checks <= $activeChecks;
+        };
+
+        static::assertFalse($this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 400, $this->createBuffer('<c/>'), '</feed>', $isRunActive));
+
+        static::assertSame($activeChecks + 1, $checks);
+        static::assertSame('<feed><old/></feed>', $this->fileSystem->read('export/feed.xml'));
+    }
+
+    public static function endedRunProvider(): \Generator
+    {
+        yield 'before the first chunk is read' => [0];
+        yield 'before the second chunk is read' => [1];
+        yield 'before the feed is published' => [2];
+    }
+
+    public function testFinalizeKeepsTheChunksOfAnotherRun(): void
+    {
+        $this->storage->writeChunk($this->productExport, '018f6f36d2a0413497b334c53c53cc70', 0, 200, $this->createBuffer('<new/>'));
+
+        $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 0, $this->createBuffer('<a/>'), '</feed>', $this->activeRun());
+
+        static::assertSame('<feed><a/></feed>', $this->fileSystem->read('export/feed.xml'));
+        static::assertEqualsCanonicalizing([
+            'export/feed.xml',
+            'export/feed.xml.chunks/018f6f36d2a0413497b334c53c53cc70/00000000000000000000-00000000000000000200-6',
+        ], array_values($this->listFiles()));
     }
 
     public function testAppendFailsWhenTheContentIsNotWritten(): void
@@ -222,11 +277,11 @@ class PartialProductExportStorageTest extends TestCase
         $this->storage->append($this->productExport, $readOnlyBuffer, '<a/>');
     }
 
-    public function testResetRemovesChunksAndLegacyPartialFile(): void
+    public function testResetRemovesTheChunksOfAllRunsAndLegacyPartialFile(): void
     {
         $this->fileSystem->write('export/feed.xml', '<feed/>');
         $this->fileSystem->write('export/feed.xml.partial', '<a/>');
-        $this->storage->writeChunk($this->productExport, 0, 200, $this->createBuffer('<b/>'));
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<b/>'));
 
         $this->storage->reset($this->productExport);
 
@@ -246,9 +301,9 @@ class PartialProductExportStorageTest extends TestCase
     public function testFinalizePrependsLegacyPartialFileOfARunStartedBeforeTheUpdate(): void
     {
         $this->fileSystem->write('export/feed.xml.partial', '<a/>');
-        $this->storage->writeChunk($this->productExport, 950, 1200, $this->createBuffer('<b/>'));
+        $this->storage->writeChunk($this->productExport, null, 950, 1200, $this->createBuffer('<b/>'));
 
-        $this->storage->finalize($this->productExport, '<feed>', 1200, $this->createBuffer('<c/>'), '</feed>');
+        $this->storage->finalize($this->productExport, null, '<feed>', 1200, $this->createBuffer('<c/>'), '</feed>', $this->activeRun());
 
         static::assertSame('<feed><a/><b/><c/></feed>', $this->fileSystem->read('export/feed.xml'));
         static::assertSame(['export/feed.xml'], $this->listFiles());
@@ -261,7 +316,7 @@ class PartialProductExportStorageTest extends TestCase
     {
         $this->fileSystem->write('export/feed.xml.partial', '<a/>');
 
-        $this->storage->finalize($this->productExport, '<feed>', 950, $this->createBuffer('<b/>'), '</feed>');
+        $this->storage->finalize($this->productExport, null, '<feed>', 950, $this->createBuffer('<b/>'), '</feed>', $this->activeRun());
 
         static::assertSame('<feed><a/><b/></feed>', $this->fileSystem->read('export/feed.xml'));
         static::assertSame(['export/feed.xml'], $this->listFiles());
@@ -297,6 +352,14 @@ class PartialProductExportStorageTest extends TestCase
         $fileHandler->method('finalizePartialProductExport')->willReturnCallback($finalize);
 
         return new PartialProductExportStorage($this->fileSystem, $fileHandler);
+    }
+
+    /**
+     * @return \Closure(): bool
+     */
+    private function activeRun(): \Closure
+    {
+        return static fn (): bool => true;
     }
 
     /**

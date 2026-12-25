@@ -22,9 +22,10 @@ use Shopware\Core\Framework\Log\Package;
 final readonly class PartialProductExportStorage
 {
     /**
-     * Start and end cursor, wide enough for any unsigned BIGINT, so the lexicographic order of the chunk names equals their numeric order.
+     * Start and end cursor, wide enough for any unsigned BIGINT, so the lexicographic order of the chunk names equals their numeric order,
+     * followed by the size in bytes, which tells a complete chunk from one whose write was interrupted.
      */
-    private const CHUNK_NAME_FORMAT = '%020d-%020d';
+    private const CHUNK_NAME_FORMAT = '%020d-%020d-%d';
 
     private const CHUNK_DIRECTORY_SUFFIX = '.chunks';
 
@@ -63,11 +64,11 @@ final readonly class PartialProductExportStorage
     }
 
     /**
-     * Removes all state of a previous, possibly aborted, run of the export.
+     * Removes the state of the given run, or of all previous, possibly aborted, runs of the export.
      */
-    public function reset(ProductExportEntity $productExport): void
+    public function reset(ProductExportEntity $productExport, ?string $runId = null): void
     {
-        $this->fileSystem->deleteDirectory($this->getChunkDirectory($productExport));
+        $this->fileSystem->deleteDirectory($this->getChunkDirectory($productExport, $runId));
 
         // @deprecated tag:v6.8.0 - Cumulative `.partial` files are no longer written. Remove the cleanup with the next major.
         $legacyPartialFilePath = $this->productExportFileHandler->getFilePath($productExport, true);
@@ -81,12 +82,13 @@ final readonly class PartialProductExportStorage
      *
      * @param resource $content
      */
-    public function writeChunk(ProductExportEntity $productExport, int $startCursor, int $endCursor, $content): void
+    public function writeChunk(ProductExportEntity $productExport, ?string $runId, int $startCursor, int $endCursor, $content): void
     {
+        $size = fstat($content)['size'] ?? 0;
         rewind($content);
 
         $this->fileSystem->writeStream(
-            \sprintf('%s/' . self::CHUNK_NAME_FORMAT, $this->getChunkDirectory($productExport), $startCursor, $endCursor),
+            \sprintf('%s/' . self::CHUNK_NAME_FORMAT, $this->getChunkDirectory($productExport, $runId), $startCursor, $endCursor, $size),
             $content
         );
     }
@@ -97,18 +99,30 @@ final readonly class PartialProductExportStorage
      * Throws when the chunks do not cover everything before the last work unit.
      *
      * @param resource $lastContent
+     * @param \Closure(): bool $isRunActive called before every chunk and before the feed is published
      *
-     * @return bool false when the file handler did not finalize the export
+     * @return bool false when the run has ended or the file handler did not finalize the export
      */
-    public function finalize(ProductExportEntity $productExport, string $headerContent, int $lastStartCursor, $lastContent, string $footerContent): bool
-    {
-        $bodyPath = \sprintf('%s/%s', $this->getChunkDirectory($productExport), self::ASSEMBLED_BODY_PATH);
-        $chunks = $this->getChunkChain($productExport, $lastStartCursor);
+    public function finalize(
+        ProductExportEntity $productExport,
+        ?string $runId,
+        string $headerContent,
+        int $lastStartCursor,
+        $lastContent,
+        string $footerContent,
+        \Closure $isRunActive
+    ): bool {
+        $bodyPath = \sprintf('%s/%s', $this->getChunkDirectory($productExport, $runId), self::ASSEMBLED_BODY_PATH);
+        $chunks = $this->getChunkChain($productExport, $runId, $lastStartCursor);
 
         $body = $this->createBuffer();
 
         try {
             foreach ($chunks as $chunk) {
+                if (!$isRunActive()) {
+                    return false;
+                }
+
                 $chunkContent = $this->fileSystem->readStream($chunk->path());
                 $this->copy($productExport, $chunkContent, $body, $chunk->fileSize());
                 fclose($chunkContent);
@@ -126,22 +140,24 @@ final readonly class PartialProductExportStorage
         }
 
         $finalFilePath = $this->productExportFileHandler->getFilePath($productExport);
-        if (!$this->productExportFileHandler->finalizePartialProductExport($bodyPath, $finalFilePath, $headerContent, $footerContent)) {
+        if (!$isRunActive() || !$this->productExportFileHandler->finalizePartialProductExport($bodyPath, $finalFilePath, $headerContent, $footerContent)) {
             return false;
         }
 
         // The feed is published at this point; leftovers are removed by the reset of the next run.
         try {
-            $this->reset($productExport);
+            $this->reset($productExport, $runId);
         } catch (FilesystemException) {
         }
 
         return true;
     }
 
-    private function getChunkDirectory(ProductExportEntity $productExport): string
+    private function getChunkDirectory(ProductExportEntity $productExport, ?string $runId): string
     {
-        return $this->productExportFileHandler->getFilePath($productExport) . self::CHUNK_DIRECTORY_SUFFIX;
+        $directory = $this->productExportFileHandler->getFilePath($productExport) . self::CHUNK_DIRECTORY_SUFFIX;
+
+        return $runId === null ? $directory : $directory . '/' . $runId;
     }
 
     /**
@@ -150,29 +166,29 @@ final readonly class PartialProductExportStorage
      *
      * @return list<FileAttributes>
      */
-    private function getChunkChain(ProductExportEntity $productExport, int $endCursor): array
+    private function getChunkChain(ProductExportEntity $productExport, ?string $runId, int $endCursor): array
     {
-        $chunks = $this->getChunks($productExport);
+        $chunks = $this->getChunks($productExport, $runId);
         $firstCursor = 0;
         $chain = [];
 
         // @deprecated tag:v6.8.0 - A run started before the update may still have written its first batches into a cumulative `.partial` file.
         $legacyPartialFilePath = $this->productExportFileHandler->getFilePath($productExport, true);
         if ($this->fileSystem->fileExists($legacyPartialFilePath)) {
-            $firstCursor = $chunks === [] ? $endCursor : $this->getCursors($chunks[0])[0];
+            $firstCursor = $chunks === [] ? $endCursor : $this->parseName($chunks[0])[0];
             $chain[] = new FileAttributes($legacyPartialFilePath, $this->fileSystem->fileSize($legacyPartialFilePath));
         }
 
         $chunksByEndCursor = [];
         foreach ($chunks as $chunk) {
-            [$chunkStart, $chunkEnd] = $this->getCursors($chunk);
+            [$chunkStart, $chunkEnd] = $this->parseName($chunk);
             if ($chunkStart === $firstCursor || isset($chunksByEndCursor[$chunkStart])) {
                 $chunksByEndCursor[$chunkEnd] ??= $chunk;
             }
         }
 
         $covered = [];
-        for ($cursor = $endCursor; $cursor !== $firstCursor; $cursor = $this->getCursors($chunk)[0]) {
+        for ($cursor = $endCursor; $cursor !== $firstCursor; $cursor = $this->parseName($chunk)[0]) {
             $chunk = $chunksByEndCursor[$cursor] ?? throw ProductExportException::incompleteFeed($productExport->getFileName());
             $covered[] = $chunk;
         }
@@ -181,24 +197,29 @@ final readonly class PartialProductExportStorage
     }
 
     /**
-     * @return array{int, int}
+     * @return array{int, int, int} start cursor, end cursor and size
      */
-    private function getCursors(FileAttributes $chunk): array
+    private function parseName(FileAttributes $chunk): array
     {
-        [$startCursor, $endCursor] = explode('-', basename($chunk->path()));
+        [$startCursor, $endCursor, $size] = explode('-', basename($chunk->path()));
 
-        return [(int) $startCursor, (int) $endCursor];
+        return [(int) $startCursor, (int) $endCursor, (int) $size];
     }
 
     /**
-     * @return list<FileAttributes>
+     * @return list<FileAttributes> the completely written chunks with the size they must have
      */
-    private function getChunks(ProductExportEntity $productExport): array
+    private function getChunks(ProductExportEntity $productExport, ?string $runId): array
     {
         $chunks = [];
-        foreach ($this->fileSystem->listContents($this->getChunkDirectory($productExport), false) as $attributes) {
-            if ($attributes instanceof FileAttributes) {
-                $chunks[] = $attributes;
+        foreach ($this->fileSystem->listContents($this->getChunkDirectory($productExport, $runId), false) as $attributes) {
+            if (!$attributes instanceof FileAttributes) {
+                continue;
+            }
+
+            $size = $this->parseName($attributes)[2];
+            if (\in_array($attributes->fileSize(), [$size, null], true)) {
+                $chunks[] = new FileAttributes($attributes->path(), $size);
             }
         }
 

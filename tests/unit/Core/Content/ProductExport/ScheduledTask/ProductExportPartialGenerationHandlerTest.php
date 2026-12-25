@@ -49,6 +49,8 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
     private const CHUNK_DIRECTORY = 'export/feed.xml.chunks';
 
+    private const RUN_ID = '018f6f36d2a0413497b334c53c53cc6f';
+
     private Context $context;
 
     private ProductExportEntity $productExport;
@@ -83,6 +85,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         $this->messageBus = new CollectingMessageBus();
         $this->connection = static::createStub(Connection::class);
         $this->connection->method('fetchOne')->willReturnCallback(fn (): string => $this->isRunning ? '1' : '0');
+        $this->connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure());
     }
 
     public function testExportFinishedWithinOneWorkUnitIsWrittenDirectlyWithoutChunks(): void
@@ -124,14 +127,16 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
         // The budget is only checked between batches: the second batch starts inside the budget, the third does not
         static::assertSame([0, 100], $generator->requestedOffsets);
-        static::assertSame(['export/feed.xml.chunks/00000000000000000000-00000000000000000200'], $this->listChunks());
-        static::assertSame('<item>1</item><item>2</item>', $this->fileSystem->read('export/feed.xml.chunks/00000000000000000000-00000000000000000200'));
         static::assertFalse($this->fileSystem->fileExists(self::FEED_PATH));
 
         $messages = $this->messageBus->getMessages();
         static::assertCount(1, $messages);
         $next = $messages[0]->getMessage();
         static::assertInstanceOf(ProductExportPartialGeneration::class, $next);
+        static::assertNotNull($next->getRunId());
+        $chunk = \sprintf('%s/%s/00000000000000000000-00000000000000000200-28', self::CHUNK_DIRECTORY, $next->getRunId());
+        static::assertSame([$chunk], $this->listChunks());
+        static::assertSame('<item>1</item><item>2</item>', $this->fileSystem->read($chunk));
         static::assertSame(200, $next->getOffset());
         static::assertSame($this->productExport->getId(), $next->getProductExportId());
         static::assertSame($this->productExport->getSalesChannelId(), $next->getSalesChannelId());
@@ -142,8 +147,8 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
     public function testLastWorkUnitAssemblesStoredChunksIntoTheFeedAndRemovesThem(): void
     {
-        $this->fileSystem->write('export/feed.xml.chunks/00000000000000000000-00000000000000000100', '<item>1</item>');
-        $this->fileSystem->write('export/feed.xml.chunks/00000000000000000100-00000000000000000200', '<item>2</item>');
+        $this->fileSystem->write(self::CHUNK_DIRECTORY . '/' . self::RUN_ID . '/00000000000000000000-00000000000000000100-14', '<item>1</item>');
+        $this->fileSystem->write(self::CHUNK_DIRECTORY . '/' . self::RUN_ID . '/00000000000000000100-00000000000000000200-14', '<item>2</item>');
         $generator = $this->createGenerator([
             new ProductExportResult('<item>3</item>', [], offset: 250, hasNextBatch: false),
         ]);
@@ -187,6 +192,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
     {
         $this->productExportRepository = new StaticEntityRepository(array_fill(0, \count($deliveries), new ProductExportCollection([$this->productExport])));
 
+        $runId = null;
         foreach ($deliveries as [$startOffset, $endOffset]) {
             $results = [];
             for ($offset = $startOffset; $offset < $endOffset; $offset += 100) {
@@ -194,7 +200,10 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
             }
 
             $generator = $this->createGenerator($results, secondsPerBatch: 1);
-            $this->createHandler($generator, workUnitSeconds: \count($results))->__invoke($this->createMessage($startOffset));
+            $this->createHandler($generator, workUnitSeconds: \count($results))->__invoke($this->createMessage($startOffset, $runId));
+
+            $next = ($this->messageBus->getMessages()[0] ?? null)?->getMessage();
+            $runId = $next instanceof ProductExportPartialGeneration ? $next->getRunId() : null;
         }
 
         static::assertSame('<feed><item>0</item><item>100</item><item>200</item><item>300</item></feed>', $this->fileSystem->read(self::FEED_PATH));
@@ -264,7 +273,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
     public function testNewRunDiscardsChunksOfAnAbortedRun(): void
     {
-        $this->fileSystem->write('export/feed.xml.chunks/00000000000000000500-00000000000000000600', '<item>stale</item>');
+        $this->fileSystem->write(self::CHUNK_DIRECTORY . '/' . self::RUN_ID . '/00000000000000000500-00000000000000000600-18', '<item>stale</item>');
         $generator = $this->createGenerator([
             new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: false),
         ]);
@@ -272,6 +281,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 0));
 
         static::assertSame('<feed><item>1</item></feed>', $this->fileSystem->read(self::FEED_PATH));
+        static::assertSame([], $this->listChunks());
     }
 
     public function testZeroSecondWorkUnitRendersOneBatchPerMessage(): void
@@ -283,7 +293,8 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
 
         static::assertSame([0], $generator->requestedOffsets);
-        static::assertSame(['export/feed.xml.chunks/00000000000000000000-00000000000000000100'], $this->listChunks());
+        static::assertCount(1, $this->listChunks());
+        static::assertStringEndsWith('/00000000000000000000-00000000000000000100-14', $this->listChunks()[0]);
         static::assertCount(1, $this->messageBus->getMessages());
     }
 
@@ -371,12 +382,13 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         );
     }
 
-    private function createMessage(int $offset): ProductExportPartialGeneration
+    private function createMessage(int $offset, ?string $runId = self::RUN_ID): ProductExportPartialGeneration
     {
         return new ProductExportPartialGeneration(
             $this->productExport->getId(),
             $this->productExport->getSalesChannelId(),
-            $offset
+            $offset,
+            $runId
         );
     }
 
@@ -386,7 +398,8 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
     private function listChunks(): array
     {
         return $this->fileSystem
-            ->listContents(self::CHUNK_DIRECTORY)
+            ->listContents(self::CHUNK_DIRECTORY, true)
+            ->filter(static fn (StorageAttributes $attributes): bool => $attributes->isFile())
             ->map(static fn (StorageAttributes $attributes): string => $attributes->path())
             ->toArray();
     }

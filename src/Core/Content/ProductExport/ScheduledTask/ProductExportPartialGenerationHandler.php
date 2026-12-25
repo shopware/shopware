@@ -14,6 +14,7 @@ use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Translation\AbstractTranslator;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
@@ -66,26 +67,27 @@ final readonly class ProductExportPartialGenerationHandler
         }
 
         $startOffset = $productExportPartialGeneration->getOffset();
+        $runId = $productExportPartialGeneration->getRunId();
 
         if ($startOffset === 0) {
+            $runId = $this->startRun($productExport, $context);
             $this->partialStorage->reset($productExport);
-            $this->startRun($productExport, $context);
-        } elseif (!$this->refreshHeartbeat($productExport)) {
+        } elseif (!$this->refreshHeartbeat($productExport, $runId)) {
             return;
         }
 
         $buffer = $this->partialStorage->createBuffer();
 
         try {
-            $nextOffset = $this->runWorkUnit($productExport, $startOffset, $buffer);
+            $nextOffset = $this->runWorkUnit($productExport, $runId, $startOffset, $buffer);
 
             if ($nextOffset === null) {
-                $this->finalizeExport($productExport, $startOffset, $buffer);
+                $this->finalizeExport($productExport, $runId, $startOffset, $buffer);
 
                 return;
             }
 
-            $this->partialStorage->writeChunk($productExport, $startOffset, $nextOffset, $buffer);
+            $this->partialStorage->writeChunk($productExport, $runId, $startOffset, $nextOffset, $buffer);
         } finally {
             if (\is_resource($buffer)) {
                 fclose($buffer);
@@ -96,7 +98,8 @@ final readonly class ProductExportPartialGenerationHandler
             new ProductExportPartialGeneration(
                 productExportId: $productExportPartialGeneration->getProductExportId(),
                 salesChannelId: $productExportPartialGeneration->getSalesChannelId(),
-                offset: $nextOffset
+                offset: $nextOffset,
+                runId: $runId
             )
         );
     }
@@ -130,8 +133,21 @@ final readonly class ProductExportPartialGenerationHandler
         return $this->productExportRepository->search($criteria, $context)->getEntities()->first();
     }
 
-    private function startRun(ProductExportEntity $productExport, Context $context): void
+    /**
+     * @return string the ID of the new run, which ends any run that is still active
+     */
+    private function startRun(ProductExportEntity $productExport, Context $context): string
     {
+        $runId = Uuid::randomHex();
+        $this->connection->update(
+            'product_export',
+            [
+                'run_id' => Uuid::fromHexToBytes($runId),
+                'run_heartbeat_at' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            ],
+            ['id' => Uuid::fromHexToBytes($productExport->getId())]
+        );
+
         $this->productExportRepository->update([
             [
                 'id' => $productExport->getId(),
@@ -139,25 +155,31 @@ final readonly class ProductExportPartialGenerationHandler
                 'nextGenerationAt' => $this->clock->now()->modify(\sprintf('+%d seconds', $productExport->getInterval())),
             ],
         ], $context);
+
+        return $runId;
     }
 
     /**
-     * Refreshes product_export.updated_at, which ProductExportGenerateTaskHandler::isStale() relies on to detect a
+     * Refreshes product_export.run_heartbeat_at, which ProductExportGenerateTaskHandler::isStale() relies on to detect a
      * stuck export. Without it, long exports would look stale and get re-dispatched while still running.
      *
-     * @return bool false when the run has ended in the meantime, for example because the export was edited
+     * @phpstan-impure
+     *
+     * @return bool false when the run has ended in the meantime, because the export was edited or another run was started
      */
-    private function refreshHeartbeat(ProductExportEntity $productExport): bool
+    private function refreshHeartbeat(ProductExportEntity $productExport, ?string $runId): bool
     {
-        $id = Uuid::fromHexToBytes($productExport->getId());
+        $run = [
+            'id' => Uuid::fromHexToBytes($productExport->getId()),
+            'runId' => $runId === null ? null : Uuid::fromHexToBytes($runId),
+        ];
 
-        $this->connection->update(
-            'product_export',
-            ['updated_at' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT)],
-            ['id' => $id, 'is_running' => 1]
+        $this->connection->executeStatement(
+            'UPDATE `product_export` SET `run_heartbeat_at` = :now WHERE `id` = :id AND `is_running` = 1 AND `run_id` <=> :runId',
+            ['now' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT), ...$run]
         );
 
-        return (bool) $this->connection->fetchOne('SELECT `is_running` FROM `product_export` WHERE `id` = :id', ['id' => $id]);
+        return (bool) $this->connection->fetchOne('SELECT `is_running` FROM `product_export` WHERE `id` = :id AND `run_id` <=> :runId', $run);
     }
 
     /**
@@ -168,7 +190,7 @@ final readonly class ProductExportPartialGenerationHandler
      *
      * @return int|null the offset to continue from, or null when the export is complete
      */
-    private function runWorkUnit(ProductExportEntity $productExport, int $offset, $buffer): ?int
+    private function runWorkUnit(ProductExportEntity $productExport, ?string $runId, int $offset, $buffer): ?int
     {
         $deadline = $this->clock->now()->getTimestamp() + $this->workUnitSeconds;
 
@@ -194,7 +216,7 @@ final readonly class ProductExportPartialGenerationHandler
             if (!$exportResult->hasNextBatch()) {
                 return null;
             }
-        } while ($this->clock->now()->getTimestamp() < $deadline && $this->refreshHeartbeat($productExport));
+        } while ($this->clock->now()->getTimestamp() < $deadline && $this->refreshHeartbeat($productExport, $runId));
 
         return $offset;
     }
@@ -202,9 +224,9 @@ final readonly class ProductExportPartialGenerationHandler
     /**
      * @param resource $lastContent
      */
-    private function finalizeExport(ProductExportEntity $productExport, int $lastStartOffset, $lastContent): void
+    private function finalizeExport(ProductExportEntity $productExport, ?string $runId, int $lastStartOffset, $lastContent): void
     {
-        if (!$this->refreshHeartbeat($productExport)) {
+        if (!$this->refreshHeartbeat($productExport, $runId)) {
             return;
         }
 
@@ -247,19 +269,26 @@ final readonly class ProductExportPartialGenerationHandler
             $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
         }
 
-        if (!$this->partialStorage->finalize($productExport, $headerContent, $lastStartOffset, $lastContent, $footerContent)) {
+        $isRunActive = fn (): bool => $this->refreshHeartbeat($productExport, $runId);
+        if (!$this->partialStorage->finalize($productExport, $runId, $headerContent, $lastStartOffset, $lastContent, $footerContent, $isRunActive)) {
             return;
         }
 
-        $this->productExportRepository->update(
-            [
+        RetryableTransaction::retryable($this->connection, function () use ($productExport, $context, $isRunActive): void {
+            if (!$isRunActive()) {
+                return;
+            }
+
+            $this->productExportRepository->update(
                 [
-                    'id' => $productExport->getId(),
-                    'generatedAt' => $this->clock->now(),
-                    'isRunning' => false,
+                    [
+                        'id' => $productExport->getId(),
+                        'generatedAt' => $this->clock->now(),
+                        'isRunning' => false,
+                    ],
                 ],
-            ],
-            $context->getContext()
-        );
+                $context->getContext()
+            );
+        });
     }
 }

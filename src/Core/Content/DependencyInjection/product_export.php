@@ -222,7 +222,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('product_export.repository'),
             service(ProductExportFileHandler::class),
             service('shopware.filesystem.private'),
-            service(PartialProductExportStorage::class),
         ])
         ->tag('kernel.event_subscriber');
 

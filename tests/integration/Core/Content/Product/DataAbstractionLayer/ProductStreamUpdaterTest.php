@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamMappingIndexingMessage;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -660,7 +661,7 @@ class ProductStreamUpdaterTest extends TestCase
             $productRepository,
             static::getContainer()->get('messenger.default_bus'),
             static::getContainer()->get(ManyToManyIdFieldUpdater::class),
-            $languageRepository,
+            new ProductIndexingLanguageLoader($languageRepository),
             true,
         );
     }

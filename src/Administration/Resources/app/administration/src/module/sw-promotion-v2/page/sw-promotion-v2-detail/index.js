@@ -1,6 +1,7 @@
 /**
  * @sw-package checkout
  */
+import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
 import template from './sw-promotion-v2-detail.html.twig';
 import errorConfig from './error-config.json';
 
@@ -49,6 +50,8 @@ export default {
             showCodeTypeChangeModal: false,
             isSaveSuccessful: false,
             saveCallbacks: [],
+            /** @private */
+            isSaving: false,
         };
     },
 
@@ -69,6 +72,11 @@ export default {
 
         isCreateMode() {
             return this.$route.name === 'sw.promotion.v2.create.base';
+        },
+
+        /** @private */
+        listingRoute() {
+            return { name: 'sw.promotion.v2.index' };
         },
 
         promotionCriteria() {
@@ -154,6 +162,16 @@ export default {
 
     created() {
         this.createdComponent();
+
+        useDetailPageEntityChange({
+            entity: 'promotion',
+            getId: () => this.promotionId,
+            reload: () => this.loadEntityData(),
+            hasUnsavedChanges: () => this.hasUnsavedChanges(),
+            // Waits for any running save or load, then reloads: a load started before the app's write may be stale
+            isSaving: () => this.isSaving || this.isLoading,
+            listingRoute: this.listingRoute,
+        });
     },
 
     beforeRouteLeave() {
@@ -191,14 +209,21 @@ export default {
                 return Promise.resolve();
             }
 
+            this.isLoading = true;
+
             return this.promotionRepository
                 .get(this.promotionId, Shopware.Context.api, this.promotionCriteria)
                 .then((promotion) => {
                     if (promotion === null) {
+                        this.onPromotionNotFound();
+
                         return;
                     }
 
                     this.promotion = promotion;
+                    // Pending set group deletions and code clean-ups belong to the replaced promotion
+                    Shopware.Store.get('swPromotionDetail').setGroupIdsDelete = [];
+                    this.cleanUpCodes(false, false);
 
                     if (!this.promotion || !this.promotion.discounts || this.promotion.length < 1) {
                         return;
@@ -212,6 +237,27 @@ export default {
                 .finally(() => {
                     this.isLoading = false;
                 });
+        },
+
+        /** @private */
+        onPromotionNotFound() {
+            this.createNotificationError({
+                message: this.$t('sw-promotion-v2.detail.messagePromotionNotFound'),
+            });
+
+            void this.$router.push(this.listingRoute);
+        },
+
+        /** @private */
+        hasUnsavedChanges() {
+            if (!this.promotion) {
+                return false;
+            }
+
+            return (
+                Shopware.Store.get('swPromotionDetail').hasPendingSetGroupDeletions ||
+                this.promotionRepository.hasChanges(this.promotion)
+            );
         },
 
         onChangeLanguage() {
@@ -245,6 +291,7 @@ export default {
 
         async savePromotion() {
             this.isLoading = true;
+            this.isSaving = true;
 
             if (this.cleanUpIndividualCodes === true) {
                 this.promotion.individualCodes = this.promotion.individualCodes.filter(() => false);
@@ -292,6 +339,7 @@ export default {
                     ),
                 });
             } finally {
+                this.isSaving = false;
                 this.cleanUpCodes(false, false);
             }
         },
@@ -315,7 +363,7 @@ export default {
         },
 
         onCancel() {
-            this.$router.push({ name: 'sw.promotion.v2.index' });
+            this.$router.push(this.listingRoute);
         },
 
         onCleanUpCodes(cleanUpIndividual, cleanUpFixed) {

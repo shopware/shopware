@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\System\SalesChannel\File\Rendering;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandler;
@@ -36,8 +37,11 @@ use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Twig\Environment;
+use Twig\Error\LoaderError;
 use Twig\Loader\ArrayLoader;
 use Twig\Loader\ChainLoader;
+use Twig\Loader\LoaderInterface;
+use Twig\Source;
 
 /**
  * @internal
@@ -143,6 +147,135 @@ class SalesChannelFileRendererTest extends TestCase
         static::assertSame('plugin + merchant core', $renderer->render($file, $this->createSalesChannelContext(), [
             'Framework' => '{% block content %}merchant core{% endblock %}',
         ]));
+    }
+
+    /**
+     * @param array<string, string> $templates
+     */
+    #[DataProvider('caseVariantTemplateProvider')]
+    public function testCaseVariantTemplatesRenderEachExtensionOnce(array $templates, bool $caseInsensitiveFileSystem, string $expected): void
+    {
+        // sw_extends resolves the parent at compile time, and compiled classes outlive a data set within one process.
+        // A unique comment keeps a template shared by two setups from reusing the parent of the other setup.
+        $setup = Uuid::randomHex();
+        $templates = array_map(static fn (string $code): string => $code . '{# ' . $setup . ' #}', $templates);
+
+        $templateOverrideLoader = new SalesChannelFileTemplateOverrideLoader();
+        $loader = new ChainLoader([
+            $templateOverrideLoader,
+            $caseInsensitiveFileSystem ? new SalesChannelFileRendererTestCaseInsensitiveLoader($templates) : new ArrayLoader($templates),
+        ]);
+        $twig = new Environment($loader);
+
+        $hierarchy = [];
+        $templatePaths = [];
+        foreach (array_keys($templates) as $templateName) {
+            [$namespace, $templatePath] = explode('/', mb_substr($templateName, 1), 2);
+            $hierarchy[$namespace] = -\count($hierarchy);
+            $templatePaths[$templatePath] = $templatePath;
+        }
+        ksort($templatePaths, \SORT_STRING);
+        $templatePaths = array_values($templatePaths);
+
+        $templateFinder = $this->createTemplateFinder($twig, $loader, $hierarchy);
+        $renderer = new SalesChannelFileRenderer(
+            $twig,
+            $this->createTemplateResolver($templateFinder, $loader, $hierarchy),
+            $templateOverrideLoader,
+            $this->createSeoUrlPlaceholderHandler(),
+            $this->createSalesChannelRepository(),
+            $this->createExtensionDispatcher()
+        );
+
+        $file = new SalesChannelFile(
+            'agentic',
+            'AGENTS.md',
+            $templatePaths[0],
+            'text/markdown; charset=utf-8',
+            $templatePaths[0],
+            [],
+            $templatePaths,
+        );
+
+        static::assertSame($expected, $renderer->render($file, $this->createSalesChannelContext()));
+    }
+
+    /**
+     * Templates are listed from the highest to the lowest namespace priority.
+     *
+     * @return iterable<string, array{array<string, string>, bool, string}>
+     */
+    public static function caseVariantTemplateProvider(): iterable
+    {
+        $core = '{% block content %}core{% endblock %}';
+        $extending = static fn (string $name, string $parent): string => \sprintf(
+            '{%% sw_extends \'files/agentic/%s\' %%}{%% block content %%}%s + {{ parent() }}{%% endblock %%}',
+            $parent,
+            $name,
+        );
+
+        foreach ([true, false] as $caseInsensitiveFileSystem) {
+            $fileSystem = $caseInsensitiveFileSystem ? 'case-insensitive' : 'case-sensitive';
+
+            yield 'lower-case extension extends its own spelling, ' . $fileSystem => [
+                [
+                    '@Ucp/files/agentic/agents.md.twig' => $extending('ucp', 'agents.md.twig'),
+                    '@Framework/files/agentic/AGENTS.md.twig' => $core,
+                ],
+                $caseInsensitiveFileSystem,
+                'ucp + core',
+            ];
+
+            yield 'lower-case extension extends the core spelling, ' . $fileSystem => [
+                [
+                    '@Ucp/files/agentic/agents.md.twig' => $extending('ucp', 'AGENTS.md.twig'),
+                    '@Framework/files/agentic/AGENTS.md.twig' => $core,
+                ],
+                $caseInsensitiveFileSystem,
+                'ucp + core',
+            ];
+
+            yield 'lower-case extension above an upper-case extension, ' . $fileSystem => [
+                [
+                    '@Ucp/files/agentic/agents.md.twig' => $extending('ucp', 'agents.md.twig'),
+                    '@Second/files/agentic/AGENTS.md.twig' => $extending('second', 'AGENTS.md.twig'),
+                    '@Framework/files/agentic/AGENTS.md.twig' => $core,
+                ],
+                $caseInsensitiveFileSystem,
+                'ucp + second + core',
+            ];
+        }
+
+        // A case-sensitive file system still drops a template in the next setups, see the issue linked in the PR.
+        yield 'upper-case extension above a lower-case extension, case-insensitive' => [
+            [
+                '@Second/files/agentic/AGENTS.md.twig' => $extending('second', 'AGENTS.md.twig'),
+                '@Ucp/files/agentic/agents.md.twig' => $extending('ucp', 'agents.md.twig'),
+                '@Framework/files/agentic/AGENTS.md.twig' => $core,
+            ],
+            true,
+            'second + ucp + core',
+        ];
+
+        yield 'folder case variant above the core spelling, case-insensitive' => [
+            [
+                '@Second/files/agentic/.Well-Known/ai-catalog.json.twig' => $extending('second', '.Well-Known/ai-catalog.json.twig'),
+                '@Ucp/files/agentic/.well-known/ai-catalog.json.twig' => $extending('ucp', '.well-known/ai-catalog.json.twig'),
+                '@Framework/files/agentic/.well-known/ai-catalog.json.twig' => $core,
+            ],
+            true,
+            'second + ucp + core',
+        ];
+
+        yield 'folder case variant below the core spelling, case-insensitive' => [
+            [
+                '@Ucp/files/agentic/.well-known/ai-catalog.json.twig' => $extending('ucp', '.well-known/ai-catalog.json.twig'),
+                '@Second/files/agentic/.Well-Known/ai-catalog.json.twig' => $extending('second', '.Well-Known/ai-catalog.json.twig'),
+                '@Framework/files/agentic/.well-known/ai-catalog.json.twig' => $core,
+            ],
+            true,
+            'ucp + second + core',
+        ];
     }
 
     public function testRenderEntryIsResolvedThroughTemplateFinderInsteadOfDiscoveredSourceOrder(): void
@@ -684,6 +817,52 @@ final readonly class SalesChannelFileRendererTestHierarchyBuilder implements Tem
     public function buildNamespaceHierarchy(array $namespaceHierarchy): array
     {
         return $this->hierarchy + $namespaceHierarchy;
+    }
+}
+
+/**
+ * @internal
+ *
+ * Behaves like Twig's filesystem loader on a case-insensitive file system: a template exists under any spelling
+ * of its path, every spelling loads the same file, and it is compiled separately for each requested spelling.
+ */
+final readonly class SalesChannelFileRendererTestCaseInsensitiveLoader implements LoaderInterface
+{
+    /**
+     * @var array<string, string>
+     */
+    private array $templates;
+
+    /**
+     * @param array<string, string> $templates
+     */
+    public function __construct(array $templates)
+    {
+        $this->templates = array_change_key_case($templates, \CASE_LOWER);
+    }
+
+    public function getSourceContext(string $name): Source
+    {
+        $code = $this->templates[mb_strtolower($name)] ?? throw new LoaderError(\sprintf('Template "%s" is not defined.', $name));
+
+        // The lower-case name stands for the one file behind every spelling
+        return new Source($code, $name, mb_strtolower($name));
+    }
+
+    public function getCacheKey(string $name): string
+    {
+        // Keyed by the requested spelling like a file path, and by the source like in Twig's ArrayLoader.
+        return $name . ':' . $this->getSourceContext($name)->getCode();
+    }
+
+    public function isFresh(string $name, int $time): bool
+    {
+        return true;
+    }
+
+    public function exists(string $name): bool
+    {
+        return \array_key_exists(mb_strtolower($name), $this->templates);
     }
 }
 

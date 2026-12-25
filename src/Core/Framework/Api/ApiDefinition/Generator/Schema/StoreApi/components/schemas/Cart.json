@@ -15,6 +15,10 @@
                         "description": "Context token identifying the cart and the user session",
                         "type": "string"
                     },
+                    "hash": {
+                        "description": "Hash of the calculated cart and its context. Pass it to the order route to reject the order when the cart changed since it was shown to the customer.",
+                        "type": "string"
+                    },
                     "price": {
                         "$ref": "#/components/schemas/CartPrice"
                     },

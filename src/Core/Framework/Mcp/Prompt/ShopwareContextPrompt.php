@@ -36,7 +36,8 @@ You are interacting with a Shopware 6 e-commerce platform via MCP tools.
 - `shopware-entity-sync`: operations (string JSON, Admin API sync format), dryRun (bool, default true), indexingBehavior, skipTriggerFlow. Bulk writes: many upserts and deletes, also on several entities, in one call
 - `shopware-system-config-read`: key (string), salesChannelId (string, optional)
 - `shopware-system-config-write`: key (string), value (string), salesChannelId (string, optional), dryRun (bool, default true)
-- `shopware-order-state`: orderNumber or orderId, orderAction / transactionAction / deliveryAction, dryRun (bool, default true)
+- `shopware-order-state` (deprecated, prefer `shopware-state-transition`): orderNumber or orderId, orderAction / transactionAction / deliveryAction, dryRun (bool, default true)
+- `shopware-state-transition`: transitions (string JSON array of {entity, id, action, stateField?}), dryRun (bool, default true)
 - `shopware-media-upload`: url (string), fileName (string, optional), mediaFolderId (string, optional), productId (string, optional)
 - `shopware-theme-config`: salesChannelId (string, UUID or sales channel name), action ("get" or "update"), config (string JSON, optional), dryRun (bool, default true)
 
@@ -55,7 +56,7 @@ You are interacting with a Shopware 6 e-commerce platform via MCP tools.
 - `shopware-entity-search` accepts Admin API criteria JSON: filter, sort, limit, page, associations, aggregations, includes, fields.
 - All write tools default to dryRun=true. Always preview before committing.
 - Many-to-many links (product categories, product properties, ...) are rows of a mapping entity, as in the Admin API sync endpoint. `shopware-entity-upsert` can only ADD links. To REMOVE one, delete the mapping row with `shopware-entity-delete`; this removes only the link, never the category or option itself. There is no "remove" or "delete" flag inside an upsert payload: every field sent on an associated record is written to that record.
-- State transitions via `shopware-order-state` apply to the order, its transactions, and its deliveries independently.
+- State transitions via `shopware-state-transition` apply to the order, its transactions, and its deliveries independently: each record needs its own entry (entity `order`, `order_transaction` or `order_delivery`).
 
 ## Common entity names
 product, category, customer, order, order_line_item, order_delivery, order_transaction, media, sales_channel, currency, language, tax, property_group, property_group_option, manufacturer, cms_page, rule
@@ -83,6 +84,7 @@ Field selection: `{"includes": {"product": ["id", "name", "productNumber", "pric
 - `shopware://business-events` — events that can trigger flows
 - `shopware://flow-actions` — flow actions available in Flow Builder
 - `shopware://extensions` — optional plugins with additional MCP tools; includes install commands
+- `shopware://openapi/admin/entity/{entity}` — the Admin API OpenAPI schema of one entity (for example `shopware://openapi/admin/entity/category`): field types, descriptions, allowed values and read-only fields. Read it when `shopware-entity-schema` is not detailed enough. Entities you may not read are not available.
 
 ## Entity relationships
 - order → lineItems, transactions (payment), deliveries (shipping), customer, stateMachineState
@@ -106,7 +108,7 @@ Add with `shopware-entity-upsert` on `product`; remove with `shopware-entity-del
 ### Transition an order state
 1. `shopware-entity-search` on `order` to find the order and its current stateMachineState
 2. Read `shopware://state-machines` to confirm the valid transition
-3. `shopware-order-state` with orderNumber and the desired action(s), dryRun=true to preview
+3. `shopware-state-transition` with entity `order`, the order id and the desired action, dryRun=true to preview
 4. Set dryRun=false to execute
 
 ### Update system configuration
@@ -117,6 +119,7 @@ Add with `shopware-entity-upsert` on `product`; remove with `shopware-entity-del
 ## Error recovery
 - 0 results: check entity name via `shopware://entities`, broaden filters, or try a term search
 - Upsert "missing field": call `shopware-entity-schema` to check required fields
+- Unsure which values a field accepts: `shopware-entity-schema` lists them, and `shopware://openapi/admin/entity/{entity}` holds the full OpenAPI schema of the entity
 - State transition rejected: read `shopware://state-machines` for valid transitions from the current state
 - Permission denied: the integration lacks the required ACL privilege (e.g. `product:read`, `order:update`)
 
@@ -152,9 +155,9 @@ Add with `shopware-entity-upsert` on `product`; remove with `shopware-entity-del
 - "What fields does entity X have?" → `shopware-entity-schema`
 
 ### Available payment and shipping methods
-- "What payment methods are available?" → `merchant-checkout-methods` (if installed), NOT `shopware-order-state`
-- "What shipping methods are available?" → `merchant-checkout-methods` (if installed), NOT `shopware-order-state`
-- Note: `shopware-order-state` transitions the state of an existing order — it does NOT list available methods
+- "What payment methods are available?" → `merchant-checkout-methods` (if installed), NOT `shopware-state-transition`
+- "What shipping methods are available?" → `merchant-checkout-methods` (if installed), NOT `shopware-state-transition`
+- Note: `shopware-state-transition` transitions the state of an existing order — it does NOT list available methods
 
 ### Uploading media
 - "Upload this image as a product cover: [URL]" → `shopware-media-upload` with url only — call immediately, do NOT ask for productId first
@@ -184,7 +187,7 @@ DISCOVERY;
 ## Tool discovery (start here)
 - `tools/list` advertises `shopware-tool-search`, plus the tools of any toolsets selected in the connect URL (`?toolsets=`). Domain tools that are not advertised can still be called.
 - If an advertised tool fits the task, call it directly. Otherwise call `shopware-tool-search` with the capability you need, then call the matched tool by name with `tools/call`.
-- If your client only calls advertised tools, reconnect to the MCP endpoint URL with the toolset of the match in the query, for example `?toolsets=order,media`. Each `shopware-tool-search` match names its toolset. The allowlist and ACL permissions remain the security boundary.
+- If your client only calls advertised tools, reconnect to the MCP endpoint URL with the toolset of the match in the query, for example `?toolsets=state,media`. Each `shopware-tool-search` match names its toolset. The allowlist and ACL permissions remain the security boundary.
 DISCOVERY;
 
     /**

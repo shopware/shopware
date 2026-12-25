@@ -15,8 +15,11 @@ use Shopware\Core\Content\Product\Aggregate\ProductCategory\ProductCategoryDefin
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
+use Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilter;
+use Shopware\Core\Content\Product\SalesChannel\ProductCloseoutFilterFactory;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+use Shopware\Core\Content\ProductExport\Event\ProductExportLoggingEvent;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGenerator;
@@ -53,6 +56,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 use Twig\Environment;
@@ -97,6 +101,8 @@ class ProductExportGeneratorTest extends TestCase
 
     private MockObject&CategoryBreadcrumbBuilder $breadcrumbBuilder;
 
+    private StaticSystemConfigService $systemConfigService;
+
     protected function setUp(): void
     {
         $registry = new StaticDefinitionInstanceRegistry(
@@ -123,6 +129,7 @@ class ProductExportGeneratorTest extends TestCase
         $this->languageLocaleProvider = $this->createMock(LanguageLocaleCodeProvider::class);
         $this->parserFactory = $this->createMock(TwigVariableParserFactory::class);
         $this->breadcrumbBuilder = $this->createMock(CategoryBreadcrumbBuilder::class);
+        $this->systemConfigService = new StaticSystemConfigService();
     }
 
     public function testGenerateWithInvalidProductExportId(): void
@@ -168,12 +175,61 @@ class ProductExportGeneratorTest extends TestCase
             $this->productDefinition,
             $this->languageLocaleProvider,
             $this->parserFactory,
-            $this->breadcrumbBuilder
+            $this->breadcrumbBuilder,
+            $this->systemConfigService,
+            new ProductCloseoutFilterFactory()
         );
 
         $this->expectExceptionObject(ProductExportException::productExportNotFound($productExport->getId()));
 
         $generator->generate($productExport, new ExportBehavior());
+    }
+
+    #[DataProvider('emptyExportProvider')]
+    public function testGenerateRendersOnlyHeaderAndFooterWithoutProductsWhenEmptyExportsAreAllowed(string $header, string $footer): void
+    {
+        $productExport = $this->getProductExportEntity();
+        $productExport->setEncoding(ProductExportEntity::ENCODING_UTF8);
+        $productExport->setFileFormat(ProductExportEntity::FILE_FORMAT_CSV);
+        $productExport->setBodyTemplate('{{ product.id }}');
+
+        $context = $this->createSalesChannelContext();
+
+        $this->prepareGeneratorDependencies($context, '{{ product.id }}');
+        $this->productRepository->expects($this->once())
+            ->method('search')
+            ->willReturn($this->createEmptyProductSearchResult($context));
+
+        $this->productExportRender->expects($this->once())->method('renderHeader')->willReturn($header);
+        $this->productExportRender->expects($this->never())->method('renderBody');
+        $this->productExportRender->expects($this->once())->method('renderFooter')->willReturn($footer);
+        $this->seoUrlPlaceholderHandler->expects($this->once())->method('replace')->with($header . $footer, '', $context)->willReturnArgument(0);
+        $this->productExportValidator->expects($this->never())->method('validate');
+        $this->connection->expects($this->once())->method('delete');
+        $this->breadcrumbBuilder->expects($this->never())->method('getProductSeoCategory');
+
+        $loggedExceptions = [];
+        $this->eventDispatcher->addListener(ProductExportLoggingEvent::class, static function (ProductExportLoggingEvent $event) use (&$loggedExceptions): void {
+            $loggedExceptions[] = $event->getThrowable();
+        });
+
+        $result = $this->createGenerator()->generate($productExport, new ExportBehavior(allowEmpty: true));
+
+        static::assertNotNull($result);
+        static::assertSame($header . $footer, $result->getContent());
+        static::assertSame([], $result->getErrors());
+        static::assertCount(1, $loggedExceptions);
+        static::assertInstanceOf(ProductExportException::class, $loggedExceptions[0]);
+        static::assertSame(ProductExportException::PRODUCT_EXPORT_NOT_FOUND, $loggedExceptions[0]->getErrorCode());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function emptyExportProvider(): iterable
+    {
+        yield 'feed keeps its header and footer' => ['header', 'footer'];
+        yield 'feed without header and footer templates is empty' => ['', ''];
     }
 
     public function testGenerateWithInvalidTemplate(): void
@@ -216,7 +272,9 @@ class ProductExportGeneratorTest extends TestCase
             $this->productDefinition,
             $this->languageLocaleProvider,
             $this->parserFactory,
-            $this->breadcrumbBuilder
+            $this->breadcrumbBuilder,
+            $this->systemConfigService,
+            new ProductCloseoutFilterFactory()
         );
 
         $this->expectExceptionObject(ProductExportException::renderProductException($errorMessage));
@@ -265,7 +323,9 @@ class ProductExportGeneratorTest extends TestCase
             $this->productDefinition,
             $this->languageLocaleProvider,
             $this->parserFactory,
-            $this->breadcrumbBuilder
+            $this->breadcrumbBuilder,
+            $this->systemConfigService,
+            new ProductCloseoutFilterFactory()
         );
 
         // Reaching the "not found" result (no products resolve) proves the interface-only builder was routed
@@ -749,6 +809,58 @@ class ProductExportGeneratorTest extends TestCase
         ];
     }
 
+    #[DataProvider('hideCloseoutProductsProvider')]
+    public function testGenerateFiltersSoldOutCloseoutProductsOnlyWhenTheStorefrontHidesThem(bool $hideCloseoutProducts): void
+    {
+        $productExport = $this->getProductExportEntity();
+        $productExport->setFileFormat(ProductExportEntity::FILE_FORMAT_CSV);
+        $productExport->setEncoding(ProductExportEntity::ENCODING_UTF8);
+        $productExport->setBodyTemplate('{{ product.id }}');
+
+        $this->systemConfigService->set('core.listing.hideCloseoutProductsWhenOutOfStock', $hideCloseoutProducts, 'storefrontSalesChannelId');
+
+        $context = $this->createSalesChannelContext();
+
+        $this->prepareGeneratorDependencies($context, '{{ product.id }}');
+
+        $closeoutFilter = new OrFilter([
+            new RangeFilter('childCount', [RangeFilter::GT => 0]),
+            new ProductCloseoutFilter(),
+        ]);
+        $results = [
+            $this->createProductSearchResult($this->createProduct('product-id'), $context),
+            $this->createEmptyProductSearchResult($context),
+        ];
+        $this->productRepository->expects($this->exactly(2))
+            ->method('search')
+            ->willReturnCallback(function (Criteria $criteria) use (&$results, $closeoutFilter, $hideCloseoutProducts): EntitySearchResult {
+                if ($hideCloseoutProducts) {
+                    static::assertContainsEquals($closeoutFilter, $criteria->getFilters());
+                } else {
+                    static::assertNotContainsEquals($closeoutFilter, $criteria->getFilters());
+                }
+
+                $next = array_shift($results);
+                \assert($next instanceof EntitySearchResult);
+
+                return $next;
+            });
+
+        $this->productExportRender->expects($this->once())->method('renderBody')->willReturn('product');
+        $this->seoUrlPlaceholderHandler->expects($this->once())->method('replace')->willReturnArgument(0);
+        $this->productExportValidator->expects($this->once())->method('validate')->willReturn([]);
+        $this->connection->expects($this->once())->method('delete');
+        $this->breadcrumbBuilder->expects($this->never())->method('getProductSeoCategory');
+
+        $this->createGenerator()->generate($productExport, new ExportBehavior(false, false, false, false, false));
+    }
+
+    public static function hideCloseoutProductsProvider(): \Generator
+    {
+        yield 'storefront hides sold-out closeouts' => [true];
+        yield 'storefront shows sold-out closeouts' => [false];
+    }
+
     public function testGenerateJsonlSkipsParentProductsAndAddsLineSeparators(): void
     {
         $productExport = $this->getProductExportEntity();
@@ -1050,7 +1162,9 @@ class ProductExportGeneratorTest extends TestCase
             $this->productDefinition,
             $this->languageLocaleProvider,
             $this->parserFactory,
-            $this->breadcrumbBuilder
+            $this->breadcrumbBuilder,
+            $this->systemConfigService,
+            new ProductCloseoutFilterFactory()
         );
     }
 

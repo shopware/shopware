@@ -9,6 +9,9 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
 use Shopware\Core\Framework\RateLimiter\RateLimiterException;
 use Shopware\Core\Framework\RateLimiter\RateLimiterFactory;
+use Symfony\Component\Clock\Clock;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\RateLimiter\Policy\FixedWindowLimiter;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 
@@ -19,6 +22,11 @@ use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 #[CoversClass(RateLimiter::class)]
 class RateLimiterTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        Clock::set(new NativeClock());
+    }
+
     public function testExceptionIsThrownForUnknownRoute(): void
     {
         static::expectExceptionObject(RateLimiterException::factoryNotFound('some-route'));
@@ -36,6 +44,9 @@ class RateLimiterTest extends TestCase
         $rateLimiter = new RateLimiter();
         $rateLimiter->registerLimiterFactory('some-route', $factory);
         $rateLimiter->ensureAccepted('some-route', 'some-key');
+
+        // The wait time in the message is computed from the clock; freeze it so both exceptions read the same second.
+        Clock::set(new MockClock());
 
         static::expectExceptionObject(RateLimiterException::limitExceeded($limiter->consume(0)->getRetryAfter()->getTimestamp()));
 

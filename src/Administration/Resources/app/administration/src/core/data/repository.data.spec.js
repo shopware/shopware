@@ -5,6 +5,7 @@
 import ChangesetGenerator from 'src/core/data/changeset-generator.data';
 import RepositoryData from 'src/core/data/repository.data';
 import IdCollection from 'test/_helper_/id.collection';
+import Entity from 'src/core/data/entity.data';
 import EntityCollection from 'src/core/data/entity-collection.data';
 import Criteria from 'src/core/data/criteria.data';
 import CacheService from 'src/app/service/cache.service';
@@ -443,6 +444,29 @@ describe('repository.data.ts', () => {
 
                 expect(Shopware.Store.get('error').api).toEqual({});
             });
+        });
+
+        /** @characterization */
+        it('should reject with the API error and store it when saving deletes an association', async () => {
+            const error = { code: 'FRAMEWORK__DELETE_RESTRICTED', detail: 'Still in use' };
+            const route = '/order/order-id/line-items';
+            responses.addResponse({
+                method: 'DELETE',
+                url: `${route}/${newId}`,
+                status: 400,
+                response: { errors: [error] },
+            });
+
+            const order = new Entity('order-id', 'order', {
+                extensions: {},
+                lineItems: new EntityCollection(route, 'order_line_item', null, null, [{ id: newId }]),
+            });
+            order.lineItems.remove(newId);
+
+            await expect(repositoryFactory.create('order').save(order)).rejects.toMatchObject({
+                response: { data: { errors: [error] } },
+            });
+            expect(Shopware.Store.get('error').getErrorsForEntity('order_line_item', newId)).toMatchObject(error);
         });
 
         it('should keep old api errors on delete when keepApiErrors is set', async () => {

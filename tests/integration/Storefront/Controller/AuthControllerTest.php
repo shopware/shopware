@@ -610,6 +610,7 @@ class AuthControllerTest extends TestCase
     {
         $this->request('POST', '/account/recover/password', [
             'password' => [
+                'hash' => 'valid-hash',
                 'newPassword' => 'kek12345',
                 'newPasswordConfirm' => 'kek12345!',
             ],

@@ -7,13 +7,13 @@
 
 ```
 sw-[module]/
-├── index.js          # Module registration (REQUIRED)
-├── acl/index.js      # Privileges
+├── index.ts          # Module registration (REQUIRED)
+├── acl/index.ts      # Privileges
 ├── page/             # List/detail pages
 ├── view/             # Detail tabs
 ├── component/        # Module components
 ├── snippet/          # Translations
-└── default-search-configuration.js
+└── default-search-configuration.ts
 ```
 
 ## Registration Pattern

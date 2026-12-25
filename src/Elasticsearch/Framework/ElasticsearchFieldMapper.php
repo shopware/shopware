@@ -205,6 +205,14 @@ class ElasticsearchFieldMapper
                 continue;
             }
 
+            if ($type === CustomFieldTypes::HTML) {
+                if (\is_string($customField) && $customField !== '') {
+                    $customFields[$name] = ElasticsearchIndexingUtils::stripHtml($customField);
+                }
+
+                continue;
+            }
+
             if ($type === CustomFieldTypes::BOOL) {
                 $customFields[$name] = (bool) $customField;
             } elseif ($this->isNumberType($type) && \is_numeric($customField)) {

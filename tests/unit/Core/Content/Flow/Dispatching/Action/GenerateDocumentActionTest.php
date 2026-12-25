@@ -185,7 +185,7 @@ class GenerateDocumentActionTest extends TestCase
             ->willReturn($createdOrderVersionId);
 
         $orderRepository
-            ->expects($this->exactly(3))
+            ->expects($this->exactly(2))
             ->method('search')
             ->willReturnCallback(function (
                 Criteria $criteria,
@@ -193,7 +193,7 @@ class GenerateDocumentActionTest extends TestCase
             ) use ($order, $orderId, $createdOrderVersionId, $context): EntitySearchResult {
                 static::assertSame([$orderId], $criteria->getIds());
                 static $searchCount = 0;
-                static::assertSame(++$searchCount === 3 ? $createdOrderVersionId : $context->getVersionId(), $searchContext->getVersionId());
+                static::assertSame(++$searchCount === 2 ? $createdOrderVersionId : $context->getVersionId(), $searchContext->getVersionId());
 
                 return new EntitySearchResult(
                     OrderDefinition::ENTITY_NAME,

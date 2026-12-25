@@ -156,17 +156,15 @@ readonly class DocumentGenerator
             $apiContext,
         );
 
-        [$orderVersionContext, $languageAwareContext] = $this->createGenerationContexts(
+        [$orderVersionContext, $languageAwareContext, $salesChannelId] = $this->createGenerationContexts(
             $generationRequest->orderId,
             $orderVersionId,
             $apiContext,
         );
 
-        $order = $this->loadOrder($criteria, $generationRequest->orderId, $orderVersionContext);
-
         $this->documentConfigLoader->load(
             $generationRequest->documentType,
-            $order->getSalesChannelId(),
+            $salesChannelId,
             $languageAwareContext,
         );
 
@@ -176,9 +174,11 @@ readonly class DocumentGenerator
                 $apiContext,
                 'document',
             );
+
             $orderVersionContext = $orderVersionContext->createWithVersionId($orderVersionId);
-            $order = $this->loadOrder($criteria, $generationRequest->orderId, $orderVersionContext);
         }
+
+        $order = $this->loadOrder($criteria, $generationRequest->orderId, $orderVersionContext);
 
         $documentNumber = $generationRequest->documentNumber ?? $this->documentNumberGenerator->generate(
             $generationRequest,
@@ -308,7 +308,7 @@ readonly class DocumentGenerator
     /**
      * @throws DocumentV2Exception
      *
-     * @return array{0: Context, 1: Context}
+     * @return array{0: Context, 1: Context, 2: string}
      */
     private function createGenerationContexts(
         string $orderId,
@@ -318,9 +318,9 @@ readonly class DocumentGenerator
         $orderVersionContext = $apiContext->createWithVersionId($orderVersionId);
         $languageAwareContext = clone $apiContext;
 
-        $langChain = [
-            'languageIdChain' => $this->loadOrderLanguageIdChain($orderId, $orderVersionContext),
-        ];
+        [$languageIdChain, $salesChannelId] = $this->loadOrderLanguageIdChainAndSalesChannelId($orderId, $orderVersionContext);
+
+        $langChain = ['languageIdChain' => $languageIdChain];
 
         $orderVersionContext->assign($langChain);
         $languageAwareContext->assign($langChain);
@@ -328,6 +328,7 @@ readonly class DocumentGenerator
         return [
             $orderVersionContext,
             $languageAwareContext,
+            $salesChannelId,
         ];
     }
 
@@ -353,13 +354,13 @@ readonly class DocumentGenerator
     /**
      * @throws DocumentV2Exception
      *
-     * @return list<string>
+     * @return array{0: list<string>, 1: string}
      */
-    private function loadOrderLanguageIdChain(string $orderId, Context $context): array
+    private function loadOrderLanguageIdChainAndSalesChannelId(string $orderId, Context $context): array
     {
         $criteria = (new Criteria([$orderId]))
             ->setTitle('document-v2-generator::load-order-language')
-            ->addFields(['languageId', 'language.parentId']);
+            ->addFields(['languageId', 'language.parentId', 'salesChannelId']);
 
         $order = $this->orderRepository
             ->search($criteria, $context)
@@ -367,18 +368,21 @@ readonly class DocumentGenerator
             ->first();
 
         $languageId = $order?->get('languageId');
+        $salesChannelId = $order?->get('salesChannelId');
 
-        if ($order === null || !\is_string($languageId)) {
+        if ($order === null || !\is_string($languageId) || !\is_string($salesChannelId)) {
             throw DocumentV2Exception::orderNotFound($orderId);
         }
 
         $language = $order->get('language');
         $parentId = $language instanceof Entity ? $language->get('parentId') : null;
 
-        return array_values(array_unique(array_filter(
+        $languageIdChain = array_values(array_unique(array_filter(
             [$languageId, $parentId, Defaults::LANGUAGE_SYSTEM],
             \is_string(...),
         )));
+
+        return [$languageIdChain, $salesChannelId];
     }
 
     /**

@@ -93,7 +93,7 @@ class DocumentGeneratorTest extends TestCase
             ->willReturn($createdOrderVersionId);
 
         $orderRepository
-            ->expects($this->exactly(3))
+            ->expects($this->exactly(2))
             ->method('search')
             ->willReturnCallback(function (
                 Criteria $criteria,
@@ -101,7 +101,7 @@ class DocumentGeneratorTest extends TestCase
             ) use ($order, $orderId, $createdOrderVersionId, $sourceVersionId): EntitySearchResult {
                 static::assertSame([$orderId], $criteria->getIds());
                 static $searchCount = 0;
-                static::assertSame(++$searchCount === 3 ? $createdOrderVersionId : $sourceVersionId, $searchContext->getVersionId());
+                static::assertSame(++$searchCount === 2 ? $createdOrderVersionId : $sourceVersionId, $searchContext->getVersionId());
 
                 return new EntitySearchResult(
                     OrderDefinition::ENTITY_NAME,
@@ -170,7 +170,7 @@ class DocumentGeneratorTest extends TestCase
         $order->setSalesChannelId(Uuid::randomHex());
         $order->setLanguageId(Uuid::randomHex());
 
-        $orderRepository = $this->createOrderRepository($order, $order->getId(), Defaults::LIVE_VERSION, $order->getLanguageId());
+        $orderRepository = $this->createOrderRepository($order, $order->getId(), Defaults::LIVE_VERSION, $order->getLanguageId(), expectedSearches: 1);
         $numberGenerator = $this->createMock(NumberRangeValueGeneratorInterface::class);
         $numberGenerator->expects($this->never())->method('getValue');
 
@@ -534,7 +534,7 @@ class DocumentGeneratorTest extends TestCase
             ->willReturn($createdOrderVersionId);
 
         $orderRepository
-            ->expects($this->exactly(3))
+            ->expects($this->exactly(2))
             ->method('search')
             ->willReturnCallback(function (
                 Criteria $criteria,
@@ -542,7 +542,7 @@ class DocumentGeneratorTest extends TestCase
             ) use ($order, $orderId, $createdOrderVersionId): EntitySearchResult {
                 static::assertSame([$orderId], $criteria->getIds());
                 static $searchCount = 0;
-                static::assertSame(++$searchCount === 3 ? $createdOrderVersionId : Defaults::LIVE_VERSION, $searchContext->getVersionId());
+                static::assertSame(++$searchCount === 2 ? $createdOrderVersionId : Defaults::LIVE_VERSION, $searchContext->getVersionId());
 
                 return new EntitySearchResult(
                     OrderDefinition::ENTITY_NAME,
@@ -748,6 +748,7 @@ class DocumentGeneratorTest extends TestCase
         string $expectedVersionId,
         string $orderLanguageId,
         ?array $expectedLanguageIdChain = null,
+        int $expectedSearches = 2,
     ): EntityRepository {
         $expectedLanguageIdChain ??= [$orderLanguageId, Defaults::LANGUAGE_SYSTEM];
 
@@ -758,7 +759,7 @@ class DocumentGeneratorTest extends TestCase
             ->method('createVersion');
 
         $orderRepository
-            ->expects($this->exactly(2))
+            ->expects($this->exactly($expectedSearches))
             ->method('search')
             ->willReturnCallback(function (
                 Criteria $criteria,
@@ -768,7 +769,7 @@ class DocumentGeneratorTest extends TestCase
                 static::assertSame($expectedVersionId, $searchContext->getVersionId());
 
                 if ($criteria->getTitle() === 'document-v2-generator::load-order-language') {
-                    static::assertSame(['languageId', 'language.parentId'], $criteria->getFields());
+                    static::assertSame(['languageId', 'language.parentId', 'salesChannelId'], $criteria->getFields());
                 } else {
                     static::assertSame('document-v2-generator::load-order', $criteria->getTitle());
                     static::assertSame($expectedLanguageIdChain, $searchContext->getLanguageIdChain());

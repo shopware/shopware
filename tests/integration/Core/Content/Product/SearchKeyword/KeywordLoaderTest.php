@@ -24,6 +24,8 @@ class KeywordLoaderTest extends TestCase
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
 
+    private const OTHER_KEYWORDS = ['apple', 'banana', 'cherry', 'date', 'elderberry', 'fig', 'grape', 'honeydew', 'kiwi', 'lemon', 'mango'];
+
     private Connection $connection;
 
     protected function setUp(): void
@@ -82,6 +84,29 @@ class KeywordLoaderTest extends TestCase
                 ['sw-100.2', '0', '1', '1'],
                 ['x_steel', '1', '0', '0'],
                 ['zinc steel', '1', '0', '0'],
+            ],
+        ];
+
+        yield 'a number before a word' => [
+            [100 => ['normal' => ['%100%'], 'reversed' => []], 'lamp' => $lamp],
+            [
+                ['lamp', '0', '1'],
+                ['lamp 100', '1', '1'],
+                ['oak lamp', '0', '1'],
+                ['steel 100', '1', '0'],
+                ['sw-100.2', '1', '0'],
+            ],
+        ];
+
+        yield 'words with the same start' => [
+            ['st' => ['normal' => ['st%'], 'reversed' => ['st%']], 'steel' => $steel, 'steel 1' => ['normal' => ['steel_1%'], 'reversed' => ['1_leets%']]],
+            [
+                ['Ökosteel', '0', '1', '0'],
+                ['steel', '1', '1', '0'],
+                ['steel 100', '1', '1', '1'],
+                ['steel_x', '1', '1', '0'],
+                ['x_steel', '0', '1', '0'],
+                ['zinc steel', '0', '1', '0'],
             ],
         ];
 
@@ -144,21 +169,38 @@ class KeywordLoaderTest extends TestCase
         ));
     }
 
+    public function testFetchFindsCharactersOutsideTheBasicMultilingualPlaneWithEscapedPatterns(): void
+    {
+        $this->insertKeywords(['st😀', '😀st', 'steel', ...self::OTHER_KEYWORDS]);
+        $loader = static::getContainer()->get(KeywordLoader::class);
+
+        $expected = [['steel', '1'], ['st😀', '1'], ['😀st', '1']];
+
+        static::assertSame($expected, $loader->fetch(
+            ['\st' => ['normal' => ['\st%'], 'reversed' => ['ts%']]],
+            Context::createDefaultContext()
+        ));
+        static::assertSame($expected, $loader->fetch(
+            ['\st' => ['normal' => ['\st%'], 'reversed' => ['\ts%']]],
+            Context::createDefaultContext()
+        ));
+    }
+
     public function testFetchSortsControlCharactersBeforeTheEndOfAKeyword(): void
     {
-        $this->insertKeywords(['lamp', "lamp\tred", 'lamp red']);
+        $this->insertKeywords(['lamp', "lamp\tred", "lamp\t\tred", 'lamp red']);
 
         $rows = static::getContainer()->get(KeywordLoader::class)->fetch(
             ['lamp' => ['normal' => ['lamp%'], 'reversed' => ['pmal%']]],
             Context::createDefaultContext()
         );
 
-        static::assertSame([["lamp\tred", '1'], ['lamp', '1'], ['lamp red', '1']], $rows);
+        static::assertSame([["lamp\t\tred", '1'], ["lamp\tred", '1'], ['lamp', '1'], ['lamp red', '1']], $rows);
     }
 
-    public function testFetchReadsOnlyTheIndexesForWords(): void
+    public function testFetchReadsOneIndexRangeForWordsWithTheSameStart(): void
     {
-        $this->insertKeywords(['steel', 'zinc steel']);
+        $this->insertKeywords(['steel', 'zinc steel', 'stone', ...self::OTHER_KEYWORDS]);
 
         $plan = [];
         $connection = $this->createMock(Connection::class);
@@ -172,17 +214,21 @@ class KeywordLoaderTest extends TestCase
             });
 
         $rows = (new KeywordLoader($connection))->fetch(
-            ['steel' => ['normal' => ['steel%', 'st_el%'], 'reversed' => ['leets%', 'le_ts%']]],
+            [
+                'steel' => ['normal' => ['steel%', 'st_el%'], 'reversed' => ['leets%', 'le_ts%']],
+                'stone' => ['normal' => ['stone%'], 'reversed' => ['enots%']],
+            ],
             Context::createDefaultContext()
         );
 
-        static::assertSame([['steel', '1'], ['zinc steel', '1']], $rows);
+        static::assertSame([['steel', '1', '0'], ['stone', '0', '1'], ['zinc steel', '1', '0']], $rows);
         static::assertSame(
             [
-                'uniq.language_id_keyword' => 'uniq.language_id_keyword',
-                'idx.product_keyword_dictionary.language_id_reversed' => 'idx.product_keyword_dictionary.language_id_reversed',
+                ['uniq.language_id_keyword', 'uniq.language_id_keyword', 'range'],
+                ['idx.product_keyword_dictionary.language_id_reversed', 'idx.product_keyword_dictionary.language_id_reversed', 'range'],
+                ['idx.product_keyword_dictionary.language_id_reversed', 'idx.product_keyword_dictionary.language_id_reversed', 'range'],
             ],
-            array_column($plan, 'key', 'possible_keys')
+            array_map(static fn (array $select): array => [$select['possible_keys'], $select['key'], $select['type']], $plan)
         );
     }
 

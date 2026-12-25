@@ -38,7 +38,7 @@ class KeywordLoader
         $keywordSlops = array_filter(array_column($tokenSlops, 'normal'));
         $reversedSlops = array_filter(array_column($tokenSlops, 'reversed'));
 
-        if ($reversedSlops === [] || $this->filterFullScans($reversedSlops) !== []) {
+        if ($reversedSlops === [] || preg_grep('/^[%_]/', array_merge(...$reversedSlops)) !== []) {
             return $this->fetchByTableScan($tokenSlops, $context);
         }
 
@@ -64,11 +64,11 @@ class KeywordLoader
         $params = ['language' => Uuid::fromHexToBytes($context->getLanguageId())];
 
         $selects = [];
-        foreach ($this->groupByScan($keywordSlops) as $slops) {
-            $selects[] = $this->buildSelect('uniq.language_id_keyword', 'keyword', 'keyword', $slops, $params);
+        foreach ($this->groupByPrefix($keywordSlops) as $prefix => $slops) {
+            $selects[] = $this->buildSelect('uniq.language_id_keyword', 'keyword', 'keyword', (string) $prefix, $slops, $params);
         }
-        foreach ($reversedSlops as $token => $slops) {
-            $selects[] = $this->buildSelect('idx.product_keyword_dictionary.language_id_reversed', 'reversed', 'REVERSE(reversed)', [$token => $slops], $params);
+        foreach ($this->groupByPrefix($reversedSlops) as $prefix => $slops) {
+            $selects[] = $this->buildSelect('idx.product_keyword_dictionary.language_id_reversed', 'reversed', 'REVERSE(reversed)', (string) $prefix, $slops, $params);
         }
 
         /** @var \Traversable<int, array{string, string, string}> $matches */
@@ -94,7 +94,7 @@ class KeywordLoader
      * @param non-empty-array<int, non-empty-list<string>> $slops
      * @param array<string, string> $params
      */
-    private function buildSelect(string $index, string $column, string $keyword, array $slops, array &$params): string
+    private function buildSelect(string $index, string $column, string $keyword, string $prefix, array $slops, array &$params): string
     {
         $conditions = [];
         foreach ($slops as $token => $tokenSlops) {
@@ -105,29 +105,22 @@ class KeywordLoader
             $conditions[$token] = implode(' OR ', $likes);
         }
 
-        $token = array_key_first($slops);
-        $tokens = '\'' . $token . '\'';
-        $where = '(' . implode(' OR ', $conditions) . ')';
-
+        $tokens = '\'' . array_key_first($slops) . '\'';
         if (\count($slops) > 1) {
             $flags = [];
-            foreach ($conditions as $conditionToken => $condition) {
-                $flags[] = \sprintf('IF (%s, \'%d\', NULL)', $condition, $conditionToken);
+            foreach ($conditions as $token => $condition) {
+                $flags[] = \sprintf('IF (%s, \'%d\', NULL)', $condition, $token);
             }
             $tokens = 'CONCAT_WS(\',\', ' . implode(', ', $flags) . ')';
         }
 
-        $prefix = \count($slops) === 1 ? $this->getLiteralPrefix($slops[$token]) : '';
-        if ($prefix !== '') {
-            $where = $this->buildRange($column, $prefix, $params) . ' AND IF (' . $where . ', 1, 0)';
-        }
-
         return \sprintf(
-            'SELECT WEIGHT_STRING(CONCAT(%1$s, \' \')), %1$s, %2$s FROM product_keyword_dictionary FORCE INDEX (`%3$s`) WHERE language_id = :language AND %4$s',
+            'SELECT WEIGHT_STRING(CONCAT(%1$s, \' \')), %1$s, %2$s FROM product_keyword_dictionary FORCE INDEX (`%3$s`) WHERE language_id = :language%4$s AND IF (%5$s, 1, 0)',
             $keyword,
             $tokens,
             $index,
-            $where
+            $prefix === '' ? '' : ' AND ' . $this->buildRange($column, $prefix, $params),
+            implode(' OR ', $conditions)
         );
     }
 
@@ -160,28 +153,23 @@ class KeywordLoader
     /**
      * @param array<int, non-empty-list<string>> $slops
      *
-     * @return list<non-empty-array<int, non-empty-list<string>>>
+     * @return array<array-key, non-empty-array<int, non-empty-list<string>>>
      */
-    private function groupByScan(array $slops): array
+    private function groupByPrefix(array $slops): array
     {
-        $fullScans = $this->filterFullScans($slops);
+        $prefixes = array_map($this->getLiteralPrefix(...), $slops);
+        asort($prefixes, \SORT_STRING);
 
-        $groups = $fullScans === [] ? [] : [$fullScans];
-        foreach (array_diff_key($slops, $fullScans) as $token => $tokenSlops) {
-            $groups[] = [$token => $tokenSlops];
+        $groups = [];
+        $groupPrefix = null;
+        foreach ($prefixes as $token => $prefix) {
+            if ($groupPrefix === null || !str_starts_with($prefix, $groupPrefix)) {
+                $groupPrefix = $prefix;
+            }
+            $groups[$groupPrefix][$token] = $slops[$token];
         }
 
         return $groups;
-    }
-
-    /**
-     * @param array<int, non-empty-list<string>> $slops
-     *
-     * @return array<int, non-empty-list<string>>
-     */
-    private function filterFullScans(array $slops): array
-    {
-        return array_filter($slops, fn (array $tokenSlops): bool => $this->getLiteralPrefix($tokenSlops) === '');
     }
 
     /**

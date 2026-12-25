@@ -486,6 +486,17 @@ The default templates derive availability from stock only, so an inactive produc
 Plugins that add their own `ProductAvailableFilter` in a `ProductExportProductCriteriaEvent` subscriber to export inactive products can use the switch instead.
 The `--include-inactive` option of `product-export:generate` is unchanged: it still only selects exports of inactive sales channels.
 
+### Product comparison exports without products
+
+`product-export:generate` now writes a feed with only the header and footer for an export whose dynamic product group matches no products, instead of failing with `CONTENT__PRODUCT_EXPORT_EMPTY`.
+The feed replaces the previous file, and the command goes on with the remaining exports.
+The export still logs a warning that it found no products.
+`ExportBehavior` has a new `allowEmpty` option for this: when it is set, `ProductExportGenerator::generate()` returns the header and footer instead of throwing.
+The command, the scheduled task and the Store API route below set it.
+The feed without products is not validated, so checks that need at least one product, such as the one for the provider `google`, do not reject it.
+The preview in the Administration does not set `allowEmpty` and still reports an export without products as an error.
+Decorators of `ProductExportGeneratorInterface` should handle the option in the same way.
+
 ### Regenerating a document keeps its deep link and its stored files
 
 `DocumentGenerator::generate()` with the id of an existing document now keeps the document's deep link code and its stored PDF and HTML files, and renders only the file type that is missing.
@@ -599,6 +610,16 @@ The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPr
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
 
+### Storefront search aggregations skip the score calculation
+
+When the product search runs on MySQL with OR logic, the listing aggregations of the search result no longer repeat the score calculation.
+For this, the search now only matches search keywords with a ranking of at least 1.
+This does not apply when the criteria has a `term` or score queries that the product search did not add, for example a boost of an extension: then the search and its aggregations work as before.
+Rankings in the search configuration are whole numbers, so keywords with a positive ranking from the configuration still match.
+Keywords with a ranking of 0 never added to the score, so for them the search results stay the same.
+Keywords with a negative ranking no longer lower the score, so a negative ranking in the search configuration no longer moves products down or out of the search result.
+A custom keyword analyzer that writes rankings between 0 and 1 must scale them to at least 1, or the search no longer finds products by those keywords.
+
 ### Twig `set` values with a ternary or fallback resolve each path separately
 
 The Twig variable parser for product export and SEO URL templates joined all paths of a `{% set %}` value into one path.
@@ -641,6 +662,18 @@ Converting a cart that holds two deliveries or two transactions with the same id
 The Google body templates now export the price of the first quantity tier in `<g:price>`, the price of the minimum purchase quantity, instead of the last tier.
 A migration updates stored Google templates that are unmodified shipped versions.
 If you customised your Google body template, replace `product.calculatedPrices.last` with `product.calculatedPrices.first`.
+
+### Feed URLs of cron-generated product exports no longer run the export
+
+When a product export has "Generate via scheduler" enabled and its feed file does not exist yet, the feed URL no longer generates the export inside the request.
+It responds with `404` and the error code `CONTENT__PRODUCT_EXPORT_NOT_GENERATED` until the scheduled task has generated the file.
+Make sure that the scheduled tasks and the message queue run, or run `bin/console product-export:generate --force <storefront-sales-channel-id> <product-export-id>` once after you create such an export.
+The scheduled task now also generates these exports when their storefront sales channel is inactive.
+Changing such an export no longer deletes its feed file, unless you change its file name, access key, encoding or file format.
+The feed URL serves the previous file until the scheduled task has generated the new one.
+If the export contains no products, the scheduled task writes a feed file with only the header and footer, instead of keeping the previous file.
+Exports with the interval "Live" are still generated on every request.
+On large catalogs, the export could not finish within a request, and every attempt put load on the database.
 
 ### `AbstractProductStreamBuilder` can be autowired
 
@@ -825,6 +858,11 @@ It used to count every value, so the result can be smaller than before when valu
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
+### Lazy ghost methods of `EntityRepository` are removed with 6.8
+
+From 6.8, `EntityRepository` no longer has `createLazyGhost()`, `initializeLazyObject()`, `isLazyObjectInitialized()` and `resetLazyObject()`.
+Use the native lazy objects of PHP instead, for example `ReflectionClass::newLazyGhost()`.
+Native lazy objects require PHP 8.4, so extensions that still support PHP 8.2 or 8.3 cannot switch unconditionally until 6.8.
 ### MCP tool `shopware-state-transition` and the `state` toolset
 
 The new MCP tool `shopware-state-transition` moves any record with a state machine to another state, for example an order, an order transaction or an order delivery, and replaces `shopware-order-state`, which is deprecated.
@@ -866,8 +904,28 @@ Live reads no longer return the links added in the draft.
 Links of an association with `CascadeDelete(false)` are not copied into a draft.
 In a draft, such an association is empty unless an indexer writes the links for that version, as the product indexer does for `product.categoriesRo`.
 This matches how filters on the association already work.
+### SEO URLs of deleted entities are cleaned up
+
+The new scheduled task `seo_url.cleanup` runs weekly and removes the SEO URLs of products, categories and landing pages that no longer exist.
+It also covers every entity for which an extension or app registers a SEO URL route.
+The first run follows directly after the update.
+SEO URLs of existing entities are kept, also when the entity is inactive or hidden.
+If an integration deletes entities and creates them again with the same IDs, manually edited SEO URLs and redirects of these entities are lost if the task runs in between.
+Update the entities instead, or turn the task off with `bin/console scheduled-task:deactivate seo_url.cleanup`.
+
+If your extension registers a SEO URL route, the `foreign_key` of its SEO URLs must be the ID of the entity in the route config.
+Otherwise, the task treats these SEO URLs as orphaned.
 
 ## API
+
+### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8
+
+Since 6.7.2.0, a throttled request to `/api/oauth/token` returns the error code `FRAMEWORK__NOTIFICATION_THROTTLED` with the message "Notification throttled for N seconds.", and so does `/api/oauth/authorize`.
+With 6.8, both endpoints return `FRAMEWORK__AUTH_THROTTLED` with the message "Auth throttled for N seconds.".
+The status code `429` and the wait time in `meta.parameters.seconds` stay the same.
+If your API client checks the error code of these endpoints, also accept `FRAMEWORK__AUTH_THROTTLED`.
+Activate the `v6.8.0.0` feature flag to get the new error code now.
+`ApiException::notificationThrottled()` and `ApiException::API_NOTIFICATION_THROTTLED` are deprecated, use `ApiException::authThrottled()` and `ApiException::API_AUTH_THROTTLED` instead.
 
 ### App template priority requires a value when set explicitly
 
@@ -885,6 +943,11 @@ Headless frontends that render the cookie consent from this response should not 
 
 With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.
 Read the rendered export from `content` and the validation messages from `errors[].message`.
+
+### Product comparison feeds without products return HTTP 200
+
+`GET /store-api/product-export/{accessKey}/{fileName}` now returns HTTP 200 with a feed that contains only the header and footer when the export's dynamic product group matches no products.
+Before, it returned HTTP 404 with `CONTENT__PRODUCT_EXPORT_EMPTY` for exports with the interval "Live", and for exports with another interval when the route generated a missing feed file.
 
 ### Sales channel short name validation
 
@@ -1655,6 +1718,49 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
+### Extension Jest runs on the shared config fail on unasserted deprecations (experimental)
+
+An extension that uses the shared Jest config, `extension-tooling/jest.mjs`, also uses its deprecation baseline `.shopware-admin-deprecation-baseline.json` in the config's `rootDir`: a test fails on a deprecation it neither asserts nor finds in the baseline.
+Create or update the baseline with:
+
+```bash
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin                              # platform checkout
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin                  # Composer install
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
+### Detail pages load the new entity when the id in the URL changes
+
+When a user switches from one entity to another without leaving the page, for example through the global search or browser back, these components now call `createdComponent()` again.
+Before, they kept showing and saving the previous entity.
+
+If your plugin overrides `createdComponent()` of one of them, the override now runs on every switch, not only once.
+Make sure that it can run several times, for example without adding the same event listener again, and that it resets data your plugin keeps for the previous entity.
+
+Affected components:
+
+- `sw-generic-custom-entity-detail`
+- `sw-newsletter-recipient-detail`
+- `sw-order-details-state-card`
+- `sw-settings-country-detail`
+- `sw-settings-currency-detail`
+- `sw-settings-custom-field-set-detail`
+- `sw-settings-customer-group-detail`
+- `sw-settings-delivery-time-detail`
+- `sw-settings-document-detail`
+- `sw-settings-listing-option-base`
+- `sw-settings-number-range-detail`
+- `sw-settings-payment-detail`
+- `sw-settings-product-feature-sets-detail`
+- `sw-settings-salutation-detail`
+- `sw-settings-snippet-detail`
+- `sw-settings-tax-detail`
+- `sw-settings-tax-provider-detail`
+- `sw-sso-users-permission-user-detail`
+- `sw-users-permissions-role-detail`
+- `sw-users-permissions-user-detail`
+
 ## Storefront
 
 ### Storefront sliders respect reduced motion
@@ -1794,6 +1900,14 @@ The conditions that decide whether the top action bar and the bottom pagination 
 Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
 ## Hosting & Configuration
+
+### Responses with a mismatching `sw-cache-hash` are no longer cacheable
+
+With `CACHE_REWORK` disabled, responses for a client hash that differs from the resolved context now carry `Cache-Control: private, no-store` and the `sw-dynamic-cache-bypass: 1` header.
+The same headers apply when a response is marked as non-cacheable, for example after displaying a flash message.
+This applies even when an extension has already set a shared max age.
+Cookie-free visits in the domain's configured currency remain cacheable when the context requires no hash for other reasons.
+Clear the HTTP cache after the update, for example with `bin/console cache:clear:http`, to remove entries that were stored before this change.
 
 ### `translation:download` can load a specific translation package
 

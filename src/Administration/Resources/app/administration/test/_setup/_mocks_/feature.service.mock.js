@@ -5,7 +5,12 @@
 import Feature from 'src/core/feature';
 import FeatureService from 'src/app/service/feature.service';
 import { isSameFlag } from '../../../scripts/feature-flags';
-import { recordDeprecation, shouldHandleDeprecationsThroughMock } from '../../_helper_/deprecations';
+import {
+    isBaselinedOutsideTest,
+    recordDeprecation,
+    shouldHandleDeprecationsThroughMock,
+    withBaselineUpdateHintOutsideTest,
+} from '../../_helper_/deprecations';
 
 global.activeFeatureFlags = global.activeFeatureFlags ?? [];
 
@@ -37,8 +42,20 @@ function triggerDeprecationOrThrow(majorFlag, message, options) {
         return;
     }
 
+    // Outside a test, e.g. while a spec file imports an extension's modules, nothing records the deprecation.
+    if (
+        this.isKnownMajor(majorFlag) &&
+        isBaselinedOutsideTest(message, options?._blame, () => feature.isSilenced(majorFlag))
+    ) {
+        return;
+    }
+
     // The production guard checks the silencing itself, after its once-per-message check.
-    productionTriggerDeprecationOrThrow.call(feature, majorFlag, message, options);
+    try {
+        productionTriggerDeprecationOrThrow.call(feature, majorFlag, message, options);
+    } catch (error) {
+        throw withBaselineUpdateHintOutsideTest(error);
+    }
 }
 
 Feature.triggerDeprecationOrThrow = triggerDeprecationOrThrow;

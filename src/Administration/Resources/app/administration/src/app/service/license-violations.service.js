@@ -48,6 +48,10 @@ export default function createLicenseViolationsService(storeService) {
             other: [],
         });
 
+        if (!Shopware.Service('acl').can('system.plugin_maintain')) {
+            return emptyViolationsResponse;
+        }
+
         if (hostname === '[::1]' || hostname === '127.0.0.1') {
             return emptyViolationsResponse;
         }

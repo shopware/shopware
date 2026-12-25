@@ -43,6 +43,12 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Entity loaded events contain a shared entity once
+
+When several loaded entities reference the same to-one association, for example many order line items of one order, the DAL assigns them one shared object.
+The `*.loaded` events now contain such an entity once instead of once per reference, and the entities below it are collected once.
+Before, a read of many line items with a deep association tree on their shared order could spend most of its time collecting the events.
+
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.

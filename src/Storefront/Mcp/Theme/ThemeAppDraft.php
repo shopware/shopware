@@ -122,11 +122,13 @@ final readonly class ThemeAppDraft
         if ($this->stylesheet !== '') {
             $theme['asset'][] = 'app/storefront/src/assets';
             $files['Resources/app/storefront/src/assets/theme-design.css'] = $this->stylesheet;
-            $files['Resources/views/storefront/layout/meta.html.twig'] = <<<'TWIG'
+            // The query string refreshes cached styles. A hashed file name would break cached pages, because theme compilation deletes the previous file.
+            $fingerprint = Hasher::hash($this->stylesheet);
+            $files['Resources/views/storefront/layout/meta.html.twig'] = <<<TWIG
                 {% sw_extends '@Storefront/storefront/layout/meta.html.twig' %}
                 {% block layout_head_stylesheet %}
                     {{ parent() }}
-                    <link rel="stylesheet" href="{{ asset('assets/theme-design.css', 'theme') }}">
+                    <link rel="stylesheet" href="{{ asset('assets/theme-design.css?v={$fingerprint}', 'theme') }}">
                 {% endblock %}
                 TWIG;
         }

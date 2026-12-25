@@ -25,6 +25,19 @@ class ThemeAppDraftTest extends TestCase
         static::assertStringContainsString('<version>1.1.0</version>', $revised->files()['manifest.xml']);
     }
 
+    public function testTheStylesheetUrlChangesOnlyWithItsContent(): void
+    {
+        $meta = 'Resources/views/storefront/layout/meta.html.twig';
+        $first = (new ThemeAppDraft('Store', '.hero { display: grid; }', []))->files();
+        $sameStyles = (new ThemeAppDraft('Store', '.hero { display: grid; }', [], version: '1.1.0'))->files();
+        $newStyles = (new ThemeAppDraft('Store', '.hero { display: flex; }', [], version: '1.1.0'))->files();
+
+        static::assertMatchesRegularExpression('~asset\(\'assets/theme-design\.css\?v=[a-f0-9]+\', \'theme\'\)~', $first[$meta]);
+        static::assertSame($first[$meta], $sameStyles[$meta]);
+        static::assertNotSame($first[$meta], $newStyles[$meta]);
+        static::assertSame(array_keys($first), array_keys($newStyles));
+    }
+
     public function testThemeContainsTheAuthoredMarkupAndStyles(): void
     {
         $path = 'storefront/layout/header/header.html.twig';

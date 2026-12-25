@@ -18,6 +18,7 @@ Core MCP tools live in `src/Core/Framework/Mcp/Tool/` and only depend on Core se
   A human reviews the archive, uploads it through Administration and assigns the theme.
   Reuse the label and increment the version to update the same app.
   Custom CSS is served as a static asset.
+  Its URL carries a content fingerprint, so changed CSS reaches shoppers even without the last-modified version strategy.
 
 For `shopware-theme-config`, the `salesChannelId` parameter accepts either a UUID or the sales channel name. Agents usually know the name, not the ID, so requiring a UUID made the tool fail on the most natural input. Both are matched in a single query (`sales_channel.id` OR `sales_channel_translation.name`, the latter case-insensitive via the column collation), so neither form shadows the other.
 

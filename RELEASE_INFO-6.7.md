@@ -901,6 +901,7 @@ Align the foreign key with the flag in a migration: `CASCADE` for `CascadeDelete
 A direct SQL delete of a `user` or `integration` that still owns webhooks now fails with foreign key error 1451.
 Before, the database deleted the webhooks together with their owner.
 If your code deletes these rows with SQL, delete their webhooks first.
+
 ### SEO URLs of deleted entities are cleaned up
 
 The new scheduled task `seo_url.cleanup` runs weekly and removes the SEO URLs of products, categories and landing pages that no longer exist.

@@ -95,7 +95,7 @@ class PluginLifecycleService
         private readonly RequirementsValidator $requirementValidator,
         private readonly CacheItemPoolInterface $restartSignalCachePool,
         private readonly string $shopwareVersion,
-        private readonly SystemConfigService $systemConfigService,
+        private SystemConfigService $systemConfigService,
         private readonly CustomEntityPersister $customEntityPersister,
         private readonly CustomEntitySchemaUpdater $customEntitySchemaUpdater,
         private readonly PluginService $pluginService,
@@ -704,6 +704,9 @@ class PluginLifecycleService
 
         $this->container = $newContainer;
         $this->eventDispatcher = $newContainer->get('event_dispatcher');
+        // Symfony 8 empties the old container on reboot.
+        // Lazy services that were not used yet and depend on the synthetic kernel can no longer be created from it.
+        $this->systemConfigService = $newContainer->get(SystemConfigService::class);
     }
 
     private function clearEntityExtensions(string $pluginNamespace): void

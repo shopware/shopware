@@ -129,6 +129,53 @@ export interface ExtensionToolingManifest {
         optedOut: boolean;
     };
     projects: ExtensionToolingProject[];
+    /** The major that `public-api.json` describes, `null` when setup could not build it. Absent before it existed. */
+    publicApi?: PublicApiTarget | null;
+}
+
+/** The next major of the installed Administration, as `v6.8.0.0` and `v6.8.0`. */
+export interface PublicApiTarget {
+    majorFlag: string;
+    majorVersion: string;
+}
+
+/** The major as `check --target` names it: `v6.8.0` is `6.8`. */
+export function apiTargetName({ majorVersion }: PublicApiTarget): string {
+    return majorVersion.slice(1).split('.').slice(0, 2).join('.');
+}
+
+/** The environment variable through which `--target` switches the public API rule of the preset on. */
+export const API_TARGET_ENV = 'SHOPWARE_ADMIN_API_TARGET';
+
+/**
+ * The major that `--target` names, as `6.8`, none without the flag. It must be
+ * the next major of the installed Administration, which the public API data of
+ * setup describes, and may be written as `6.8`, `v6.8` or `6.8.0`.
+ */
+export function resolveApiTarget(
+    value: string | undefined,
+    publicApi: PublicApiTarget | null | undefined,
+): { target: (PublicApiTarget & { name: string }) | undefined } | { error: string } {
+    if (value === undefined) {
+        return { target: undefined };
+    }
+
+    if (!publicApi) {
+        return {
+            error: '--target needs the public API data of the Administration, which setup could not build (see the warning).',
+        };
+    }
+
+    const name = apiTargetName(publicApi);
+    const [, major, minor] = /^v?(\d+)\.(\d+)(?:\.0)?$/.exec(value.trim()) ?? [];
+
+    if (`${major}.${minor}` !== name) {
+        return {
+            error: `--target accepts only the next major of the installed Administration, ${name}. Got "${value}".`,
+        };
+    }
+
+    return { target: { ...publicApi, name } };
 }
 
 /** Defensive disk read of the last run's manifest — null on absence, garbage, or a version mismatch. */
@@ -273,6 +320,8 @@ export interface ToolingCommands {
     check: string;
     /** e.g. `composer admin:upgrade-extensions` or `bin/console administration:upgrade-extensions`. */
     upgrade: string;
+    /** e.g. `composer admin:test-extensions` or `bin/console administration:test-extensions`. */
+    test: string;
 }
 
 /** The platform-checkout invocations — the safe default when the layout is unknown (e.g. in unit fixtures). */
@@ -281,6 +330,7 @@ export const DEFAULT_TOOLING_COMMANDS: ToolingCommands = {
     generateSchema: 'composer admin:generate-entity-schema-types',
     check: 'composer admin:check-extensions',
     upgrade: 'composer admin:upgrade-extensions',
+    test: 'composer admin:test-extensions',
 };
 
 const CONSOLE_TOOLING_COMMANDS: ToolingCommands = {
@@ -288,12 +338,28 @@ const CONSOLE_TOOLING_COMMANDS: ToolingCommands = {
     generateSchema: 'bin/console administration:generate-entity-schema-types',
     check: 'bin/console administration:check-extensions',
     upgrade: 'bin/console administration:upgrade-extensions',
+    test: 'bin/console administration:test-extensions',
 };
 
 export function resolveToolingCommands(projectRoot: string, administrationRoot: string): ToolingCommands {
     // The Administration living under vendor/ is the Composer/Flex install signal
     // — the composer scripts exist only in a platform checkout.
     return relativePosix(projectRoot, administrationRoot).startsWith('vendor/')
+        ? CONSOLE_TOOLING_COMMANDS
+        : DEFAULT_TOOLING_COMMANDS;
+}
+
+/**
+ * The commands of the install layout when only the Administration root is known, as in a Jest run of an extension
+ * that `test-extensions` did not start. Composer installs the Administration in `vendor/shopware/administration`; any
+ * other root, such as a platform checkout or a package a path repository links in, gets the platform's commands.
+ *
+ * @example
+ * toolingCommandsOfAdministration('/shop/vendor/shopware/administration/Resources/app/administration').test;
+ * // 'bin/console administration:test-extensions'
+ */
+export function toolingCommandsOfAdministration(administrationRoot: string): ToolingCommands {
+    return toPosix(path.resolve(administrationRoot)).endsWith('/vendor/shopware/administration/Resources/app/administration')
         ? CONSOLE_TOOLING_COMMANDS
         : DEFAULT_TOOLING_COMMANDS;
 }
@@ -319,6 +385,30 @@ export function isWithin(candidate: string, parent: string): boolean {
         relativePath === '' ||
         (!relativePath.startsWith(`..${path.sep}`) && relativePath !== '..' && !path.isAbsolute(relativePath))
     );
+}
+
+/**
+ * The folder of a bundle and of its Administration sources, `null` when the bundle has none or they lie outside
+ * the project. var/plugins.json is only semi-trusted (it mirrors installed plugin composer data). An absolute or
+ * `../`-traversing basePath must not let the tooling read, type-check, lint, or print files outside the project.
+ * Both sides are canonicalized so a symlinked project root (e.g. macOS /var → /private/var) does not reject
+ * legitimate in-project targets.
+ */
+export function bundleAdministrationSource(
+    projectRoot: string,
+    bundle: BundleConfig,
+): { bundleBasePath: string; sourcePath: string } | null {
+    const administrationPath = bundle.administration?.path;
+
+    if (!administrationPath) {
+        return null;
+    }
+
+    const bundleBasePath = path.resolve(projectRoot, bundle.basePath);
+    const sourcePath = path.resolve(bundleBasePath, administrationPath);
+    const isInProject = fs.existsSync(sourcePath) && isWithin(canonicalizePath(sourcePath), canonicalizePath(projectRoot));
+
+    return isInProject ? { bundleBasePath, sourcePath } : null;
 }
 
 /**

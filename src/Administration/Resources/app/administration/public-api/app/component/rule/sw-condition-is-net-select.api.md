@@ -5,7 +5,7 @@
 API report of component `sw-condition-is-net-select` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-condition-is-net-select  public  js
+component sw-condition-is-net-select  public  js  [deprecated tag:v6.8.0]
   extends sw-condition-operator-select
   registered src/app/component/index.ts
   source src/app/component/rule/sw-condition-is-net-select/index.js

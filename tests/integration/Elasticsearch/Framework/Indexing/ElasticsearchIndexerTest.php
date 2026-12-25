@@ -35,18 +35,20 @@ class ElasticsearchIndexerTest extends TestCase
         $this->clearElasticsearch();
     }
 
-    public function testFirstIndexDoesNotCreateTask(): void
+    public function testFirstIndexCreatesTaskForTheAliasedIndex(): void
     {
         $c = static::getContainer()->get(Connection::class);
-        $beforeResult = $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task');
-        static::assertSame([], $beforeResult);
+        $client = static::getContainer()->get(Client::class);
+        static::assertSame([], $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task'));
 
         $indexer = static::getContainer()->get(ElasticsearchIndexer::class);
         static::assertNotNull($indexer);
         $indexer->iterate(null);
 
-        $afterResult = $c->fetchAllAssociative('SELECT * FROM elasticsearch_index_task');
-        static::assertSame([], $afterResult);
+        $task = $c->fetchAssociative('SELECT `index`, `alias`, `doc_count`, `total_count` FROM elasticsearch_index_task WHERE `entity` = :entity', ['entity' => 'product']);
+        static::assertIsArray($task);
+        static::assertSame($task['total_count'], $task['doc_count']);
+        static::assertSame([$task['index']], array_keys($client->indices()->getAlias(['name' => $task['alias']])));
     }
 
     public function testCreateIndicesCreatesAliasWithoutIndexTask(): void

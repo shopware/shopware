@@ -38,6 +38,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Filesystem\Filesystem;
@@ -49,6 +50,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 #[Package('after-sales')]
 #[CoversClass(DocumentGenerator::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class DocumentGeneratorTest extends TestCase
 {
     public function testReadDocumentFallsBackToV2FileWhenLegacyFileIsUnavailable(): void

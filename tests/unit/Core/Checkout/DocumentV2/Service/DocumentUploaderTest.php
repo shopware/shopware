@@ -39,6 +39,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Tests\Unit\Core\Checkout\DocumentV2\Fixtures\StaticDocumentType;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -48,6 +49,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  */
 #[Package('after-sales')]
 #[CoversClass(DocumentUploader::class)]
+#[DisabledFeatures(['v6.9.0.0'])]
 class DocumentUploaderTest extends TestCase
 {
     /**

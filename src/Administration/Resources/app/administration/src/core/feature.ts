@@ -14,7 +14,7 @@ import deprecationBaseline from 'src/core/deprecation-baseline.json';
  *
  * @private
  */
-export const UNREGISTERED_UPCOMING_MAJORS = ['V6_9_0_0'];
+export const UNREGISTERED_UPCOMING_MAJORS: string[] = [];
 
 /**
  * Who is at fault for a deprecation, read only by the Jest deprecation recorder to name the usage site.
@@ -115,7 +115,7 @@ export default class Feature {
      *
      * @private
      * @example
-     * Feature.isKnownMajor('V6_9_0_0'); // true, upcoming
+     * Feature.isKnownMajor('V6_9_0_0'); // true, registered
      */
     static isKnownMajor(majorFlag: string): boolean {
         return this.isRegistered(majorFlag) || UNREGISTERED_UPCOMING_MAJORS.includes(majorFlag.toUpperCase());

@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -72,6 +73,7 @@ class DocumentBaseConfigSyncSubscriberTest extends TestCase
         $subscriber->syncDocumentBaseConfig(EntityWriteEvent::create(WriteContext::createFromContext(Context::createDefaultContext()), []));
     }
 
+    #[DisabledFeatures(['v6.9.0.0'])]
     public function testSkipDeleteCommands(): void
     {
         $command = $this->createMock(DeleteCommand::class);
@@ -84,6 +86,7 @@ class DocumentBaseConfigSyncSubscriberTest extends TestCase
         $subscriber->syncDocumentBaseConfig($event);
     }
 
+    #[DisabledFeatures(['v6.9.0.0'])]
     public function testIgnoresEventWithoutDocumentBaseConfigCommands(): void
     {
         $connection = $this->createMock(Connection::class);
@@ -94,6 +97,7 @@ class DocumentBaseConfigSyncSubscriberTest extends TestCase
         $subscriber->syncDocumentBaseConfig($event);
     }
 
+    #[DisabledFeatures(['v6.9.0.0'])]
     public function testSkipsCommandWithNeitherColumnNorConfigPayload(): void
     {
         $command = $this->createInsertCommand(['name' => 'invoice']);
@@ -109,6 +113,7 @@ class DocumentBaseConfigSyncSubscriberTest extends TestCase
      * @param array<string, mixed> $expected
      * @param list<string> $absentKeys
      */
+    #[DisabledFeatures(['v6.9.0.0'])]
     #[DataProvider('provideSyncCases')]
     public function testSync(
         string $commandClass,

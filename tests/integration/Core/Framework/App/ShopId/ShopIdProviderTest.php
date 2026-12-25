@@ -114,7 +114,7 @@ class ShopIdProviderTest extends TestCase
         }
     }
 
-    public function testUpdatesShopIdIfFingerprintsHaveChangedButHasNoAppsRegisteredAtAppServers(): void
+    public function testAShopWithoutRegisteredAppsGetsANewShopIdWhenItsFingerprintsChange(): void
     {
         /** @var string $appUrlBeforeUpdate */
         $appUrlBeforeUpdate = EnvironmentHelper::getVariable('APP_URL');
@@ -126,7 +126,7 @@ class ShopIdProviderTest extends TestCase
 
         $this->setEnvVars(['APP_URL' => $newAppUrl = 'https://new.url']);
         $shopIdAfterUpdate = $this->shopIdProvider->getShopId()->id;
-        static::assertSame($shopIdBeforeUpdate, $shopIdAfterUpdate);
+        static::assertNotSame($shopIdBeforeUpdate, $shopIdAfterUpdate);
         $shopIdConfigAfterUpdate = $this->systemConfigService->get(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY_V2);
         static::assertSame($newAppUrl, $shopIdConfigAfterUpdate['fingerprints'][AppUrl::IDENTIFIER] ?? null);
     }
@@ -160,6 +160,15 @@ class ShopIdProviderTest extends TestCase
             new AppSecret('test', 'pending-secret', $expiresAt, ['shopId' => $shopId]),
             new AppSecret('test', TestAppServer::APP_SECRET, $expiresAt, ['shopId' => $shopId]),
         ], $appSecretStore->find(ShopIdProvider::APP_SECRET_TYPE_RECOVERY, 'test'));
+    }
+
+    public function testAChangeWithoutRegisteredAppsRequiresNoResolution(): void
+    {
+        $shopId = $this->shopIdProvider->getShopId();
+
+        $this->setEnvVars(['APP_URL' => 'https://new.url']);
+
+        static::assertFalse($this->shopIdProvider->requiresResolution($shopId));
     }
 
     /**

@@ -19,6 +19,8 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\EventDispatcher\CollectingEventDispatcher;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\InMemoryStore;
 
 /**
  * @internal
@@ -30,16 +32,16 @@ class ShopIdProviderTest extends TestCase
     public function testGeneratesNewShopIdV2WhenNoOldShopIdPresent(): void
     {
         $systemConfigService = $this->createMock(SystemConfigService::class);
-        $systemConfigService->expects($matcher = $this->exactly(6))
+        $systemConfigService->expects($matcher = $this->exactly(4))
             ->method('get')
             ->willReturnCallback(static function (...$parameters) use ($matcher): null {
-                if ($matcher->numberOfInvocations() === 1 || $matcher->numberOfInvocations() === 3 || $matcher->numberOfInvocations() === 5) {
+                if ($matcher->numberOfInvocations() === 1 || $matcher->numberOfInvocations() === 3) {
                     static::assertSame(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY_V2, $parameters[0]);
 
                     return null;
                 }
 
-                if ($matcher->numberOfInvocations() === 2 || $matcher->numberOfInvocations() === 4 || $matcher->numberOfInvocations() === 6) {
+                if ($matcher->numberOfInvocations() === 2 || $matcher->numberOfInvocations() === 4) {
                     static::assertSame(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY, $parameters[0]);
 
                     return null;
@@ -47,7 +49,7 @@ class ShopIdProviderTest extends TestCase
 
                 static::fail(\sprintf('SystemConfigService was not expected to be called more than %s times', $matcher->numberOfInvocations()));
             });
-        $systemConfigService->expects($this->exactly(2))
+        $systemConfigService->expects($this->once())
             ->method('set')
             ->with(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY_V2, static::callback(static function (array $config): bool {
                 static::assertSame(2, $config['version'] ?? null);
@@ -56,18 +58,22 @@ class ShopIdProviderTest extends TestCase
                 return true;
             }));
 
+        $fingerprintGenerator = static::createStub(FingerprintGenerator::class);
+        $fingerprintGenerator->method('matchFingerprints')->willReturn(new FingerprintComparisonResult([], [], 75));
+
         $provider = new ShopIdProvider(
             $systemConfigService,
             $eventDispatcher = new CollectingEventDispatcher(),
             static::createStub(Connection::class),
-            static::createStub(FingerprintGenerator::class),
+            $fingerprintGenerator,
             static::createStub(AppSecretStore::class),
             new MockClock(),
+            new LockFactory(new InMemoryStore()),
         );
 
         $shopId = $provider->getShopId();
 
-        static::assertCount(2, $eventDispatcher->getEvents());
+        static::assertCount(1, $eventDispatcher->getEvents());
 
         $shopIdChangedEvent = $eventDispatcher->getEvents()[0] ?? null;
         static::assertInstanceOf(ShopIdChangedEvent::class, $shopIdChangedEvent);
@@ -89,16 +95,16 @@ class ShopIdProviderTest extends TestCase
         ];
 
         $systemConfigService = $this->createMock(SystemConfigService::class);
-        $systemConfigService->expects($matcher = $this->exactly(6))
+        $systemConfigService->expects($matcher = $this->exactly(4))
             ->method('get')
             ->willReturnCallback(static function (...$parameters) use ($matcher, $shopIdV1Config): ?array {
-                if ($matcher->numberOfInvocations() === 1 || $matcher->numberOfInvocations() === 3 || $matcher->numberOfInvocations() === 5) {
+                if ($matcher->numberOfInvocations() === 1 || $matcher->numberOfInvocations() === 3) {
                     static::assertSame(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY_V2, $parameters[0]);
 
                     return null;
                 }
 
-                if ($matcher->numberOfInvocations() === 2 || $matcher->numberOfInvocations() === 4 || $matcher->numberOfInvocations() === 6) {
+                if ($matcher->numberOfInvocations() === 2 || $matcher->numberOfInvocations() === 4) {
                     static::assertSame(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY, $parameters[0]);
 
                     return $shopIdV1Config;
@@ -106,17 +112,21 @@ class ShopIdProviderTest extends TestCase
 
                 static::fail(\sprintf('SystemConfigService was not expected to be called more than %s times', $matcher->numberOfInvocations()));
             });
-        $systemConfigService->expects($this->exactly(2))
+        $systemConfigService->expects($this->once())
             ->method('set')
             ->with(ShopIdProvider::SHOP_ID_SYSTEM_CONFIG_KEY_V2, $shopIdV2Config);
+
+        $fingerprintGenerator = static::createStub(FingerprintGenerator::class);
+        $fingerprintGenerator->method('matchFingerprints')->willReturn(new FingerprintComparisonResult([], [], 75));
 
         $provider = new ShopIdProvider(
             $systemConfigService,
             $eventDispatcher = new CollectingEventDispatcher(),
             static::createStub(Connection::class),
-            static::createStub(FingerprintGenerator::class),
+            $fingerprintGenerator,
             static::createStub(AppSecretStore::class),
             new MockClock(),
+            new LockFactory(new InMemoryStore()),
         );
 
         $upgradedShopId = $provider->getShopId();
@@ -163,6 +173,7 @@ class ShopIdProviderTest extends TestCase
             $fingerprintGenerator,
             static::createStub(AppSecretStore::class),
             new MockClock(),
+            new LockFactory(new InMemoryStore()),
         );
 
         static::expectException(ShopIdChangeSuggestedException::class);
@@ -199,6 +210,7 @@ class ShopIdProviderTest extends TestCase
             $fingerprintGenerator,
             static::createStub(AppSecretStore::class),
             new MockClock(),
+            new LockFactory(new InMemoryStore()),
         );
 
         try {
@@ -211,7 +223,7 @@ class ShopIdProviderTest extends TestCase
         $provider->getShopId();
     }
 
-    public function testUpdatesShopIdIfFingerprintsHaveChangedButHasNoAppsRegisteredAtAppServers(): void
+    public function testAShopWithoutRegisteredAppsGetsANewShopIdWhenItsFingerprintsChange(): void
     {
         $shopId = ShopId::v2('1234567890', [
             AppUrl::IDENTIFIER => 'https://old.url',
@@ -224,12 +236,12 @@ class ShopIdProviderTest extends TestCase
             ->willReturnOnConsecutiveCalls((array) $shopId, (array) $shopId);
 
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->once())
+        $connection->expects($this->exactly(2))
             ->method('fetchOne')
-            ->willReturn(0);
+            ->willReturnOnConsecutiveCalls(0, json_encode(['_value' => $shopId->toArray()]));
 
         $fingerprintGenerator = $this->createMock(FingerprintGenerator::class);
-        $fingerprintGenerator->expects($this->once())
+        $fingerprintGenerator->expects($this->exactly(2))
             ->method('matchFingerprints')
             ->willReturn(new FingerprintComparisonResult(
                 [],
@@ -256,11 +268,17 @@ class ShopIdProviderTest extends TestCase
             $fingerprintGenerator,
             static::createStub(AppSecretStore::class),
             new MockClock(),
+            new LockFactory(new InMemoryStore()),
         );
 
-        static::assertSame($shopId->id, $provider->getShopId()->id);
-        // Fingerprints changed but the id is reused, so this is not a shop identity change.
-        static::assertCount(0, $eventDispatcher->getEvents());
+        $newShopId = $provider->getShopId();
+
+        static::assertNotSame($shopId->id, $newShopId->id);
+        static::assertCount(1, $eventDispatcher->getEvents());
+        $shopIdChangedEvent = $eventDispatcher->getEvents()[0];
+        static::assertInstanceOf(ShopIdChangedEvent::class, $shopIdChangedEvent);
+        static::assertSame($shopId->id, $shopIdChangedEvent->oldShopId?->id);
+        static::assertSame($newShopId->id, $shopIdChangedEvent->newShopId->id);
     }
 
     public function testDeletesShopId(): void
@@ -285,6 +303,7 @@ class ShopIdProviderTest extends TestCase
             static::createStub(FingerprintGenerator::class),
             static::createStub(AppSecretStore::class),
             new MockClock(),
+            new LockFactory(new InMemoryStore()),
         );
 
         $provider->deleteShopId();
@@ -314,6 +333,7 @@ class ShopIdProviderTest extends TestCase
             $fingerprintGenerator,
             $appSecretStore,
             new MockClock(),
+            new LockFactory(new InMemoryStore()),
         );
 
         $provider->deleteShopId();
@@ -337,8 +357,109 @@ class ShopIdProviderTest extends TestCase
             static::createStub(FingerprintGenerator::class),
             $appSecretStore,
             new MockClock(),
+            new LockFactory(new InMemoryStore()),
         );
 
         $provider->deleteShopId();
+    }
+
+    public function testMatchingFingerprintsRequireNoResolution(): void
+    {
+        $fingerprintGenerator = static::createStub(FingerprintGenerator::class);
+        $fingerprintGenerator->method('matchFingerprints')->willReturn(new FingerprintComparisonResult([], [], 75));
+
+        $provider = new ShopIdProvider(
+            static::createStub(SystemConfigService::class),
+            new CollectingEventDispatcher(),
+            static::createStub(Connection::class),
+            $fingerprintGenerator,
+            static::createStub(AppSecretStore::class),
+            new MockClock(),
+            new LockFactory(new InMemoryStore()),
+        );
+
+        static::assertFalse($provider->requiresResolution(ShopId::v2('1234567890')));
+    }
+
+    public function testAChangeWithARegisteredAppRequiresResolution(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')->willReturn(1);
+
+        $fingerprintGenerator = static::createStub(FingerprintGenerator::class);
+        $fingerprintGenerator->method('matchFingerprints')
+            ->willReturn(new FingerprintComparisonResult(
+                [],
+                [
+                    AppUrl::IDENTIFIER => new FingerprintMismatch(
+                        AppUrl::IDENTIFIER,
+                        'https://old.url',
+                        'https://new.url',
+                        100,
+                    ),
+                ],
+                75,
+            ));
+
+        $provider = new ShopIdProvider(
+            static::createStub(SystemConfigService::class),
+            new CollectingEventDispatcher(),
+            $connection,
+            $fingerprintGenerator,
+            static::createStub(AppSecretStore::class),
+            new MockClock(),
+            new LockFactory(new InMemoryStore()),
+        );
+
+        static::assertTrue($provider->requiresResolution(ShopId::v2('1234567890')));
+    }
+
+    public function testARequestThatWaitedForTheLockUsesTheShopIdAnotherRequestGenerated(): void
+    {
+        $storedShopId = ShopId::v2('1234567890', [
+            AppUrl::IDENTIFIER => 'https://old.url',
+        ]);
+        $generatedShopId = ShopId::v2('generatedMeanwhile', [
+            AppUrl::IDENTIFIER => 'https://new.url',
+        ]);
+
+        $systemConfigService = $this->createMock(SystemConfigService::class);
+        $systemConfigService->method('get')->willReturn((array) $storedShopId);
+        $systemConfigService->expects($this->never())->method('set');
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchOne')
+            ->willReturnOnConsecutiveCalls(0, json_encode(['_value' => $generatedShopId->toArray()]));
+
+        $fingerprintGenerator = static::createStub(FingerprintGenerator::class);
+        $fingerprintGenerator->method('matchFingerprints')
+            ->willReturnOnConsecutiveCalls(
+                new FingerprintComparisonResult(
+                    [],
+                    [
+                        AppUrl::IDENTIFIER => new FingerprintMismatch(
+                            AppUrl::IDENTIFIER,
+                            'https://old.url',
+                            'https://new.url',
+                            100,
+                        ),
+                    ],
+                    75,
+                ),
+                new FingerprintComparisonResult([], [], 75),
+            );
+
+        $provider = new ShopIdProvider(
+            $systemConfigService,
+            $eventDispatcher = new CollectingEventDispatcher(),
+            $connection,
+            $fingerprintGenerator,
+            static::createStub(AppSecretStore::class),
+            new MockClock(),
+            new LockFactory(new InMemoryStore()),
+        );
+
+        static::assertSame('generatedMeanwhile', $provider->getShopId()->id);
+        static::assertCount(0, $eventDispatcher->getEvents());
     }
 }

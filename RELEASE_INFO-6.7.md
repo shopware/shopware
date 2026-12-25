@@ -1605,6 +1605,14 @@ The `listing` mixin, the `term` data property and the `getList()` method of `sw-
 This reverses their removal announced in 6.7.7.0.
 In the tabbed layout of 6.8, the mixin writes the search term into the route, where the list of the open tab reads it.
 
+### Custom fields in address formats
+
+The address format editor in `Settings > Countries > Address handling` offers active text and number fields from custom field sets assigned to customer or order addresses.
+Their values are shown wherever the address format is used: in the Storefront, in documents and in the Administration.
+In a format they are stored as `custom_fields/<technical name>`, for example `custom_fields/floor`.
+
+A format whose last lines render empty no longer ends with a line break.
+
 ### SFC migration converts components registered with their options
 
 `codemod:sfc-migration` and `--with=sfc-migration` of `administration:upgrade-extensions` now also convert components registered with an options object, `Component.register('swag-foo', { … })`.

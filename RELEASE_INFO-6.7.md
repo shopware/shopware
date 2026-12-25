@@ -1799,6 +1799,18 @@ The notice SVGs are now `aria-hidden`, and the notice link is described by the n
 The link's `aria-label` uses the new snippet `checkout.confirmLegalGuaranteeNoticeYourEuropeLink`, which says that it opens a new tab.
 Theme overrides of the notice templates should keep the link's `aria-label` and `aria-describedby` and the hidden text.
 
+### Legacy cookie providers are reported at container build
+
+Decorators of the deprecated `CookieProviderInterface` keep working through a compatibility listener in the Storefront.
+The listener runs first for `CookieGroupCollectEvent` and builds the cookie groups from the legacy provider chain with the same conversion as before,
+so the Store API response and the cookie configuration hash stay unchanged.
+Listeners of `CookieGroupCollectEvent` see the converted groups and keep their changes.
+The listener runs on every cookie group request of a shop with the Storefront bundle, as the conversion did before.
+
+Each service that decorates or replaces `CookieProviderInterface` is now reported once as a container build deprecation.
+Run `bin/console debug:container --deprecations` in debug mode to list the affected extensions.
+The report names the service and class, so you can see which extension needs a migration before 6.9.
+
 ### YouTube and Vimeo cookie entries can be hidden per sales channel
 
 Two new settings in Basic information > Legal and compliance hide the "YouTube video" and "Vimeo video" entries from the cookie consent of a sales channel: `core.basicInformation.hideYoutubeVideoCookieEntry` and `core.basicInformation.hideVimeoVideoCookieEntry`.

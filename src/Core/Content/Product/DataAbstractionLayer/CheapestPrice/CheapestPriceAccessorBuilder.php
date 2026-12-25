@@ -6,12 +6,12 @@ use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\FieldAccessorBuilderInterface;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\NonInheritedFieldAccessorBuilderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\Log\Package;
 
 #[Package('framework')]
-class CheapestPriceAccessorBuilder implements FieldAccessorBuilderInterface
+class CheapestPriceAccessorBuilder implements NonInheritedFieldAccessorBuilderInterface
 {
     /**
      * @internal
@@ -28,7 +28,6 @@ class CheapestPriceAccessorBuilder implements FieldAccessorBuilderInterface
             return null;
         }
 
-        // cheapest price is only indexed for parent product
         $keys = $context->getRuleIds();
         if (\count($keys) > $this->maxRulePrices) {
             $this->logger->warning(\sprintf('More than %d rules are active, only the first %d rules are considered for the cheapest price calculation', $this->maxRulePrices, $this->maxRulePrices));

@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Exception\UnmappedFieldException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\JsonFieldAccessorBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldAccessorBuilder\NonInheritedFieldAccessorBuilderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\FieldResolver\FieldResolverContext;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\AssociationField;
@@ -930,6 +931,10 @@ class EntityDefinitionQueryHelper
         $select = $this->buildFieldSelector($root, $field, $context, $original);
 
         if (!$field->is(Inherited::class) || !$context->considerInheritance()) {
+            return $select;
+        }
+
+        if ($field->getAccessorBuilder() instanceof NonInheritedFieldAccessorBuilderInterface) {
             return $select;
         }
 

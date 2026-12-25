@@ -1673,6 +1673,21 @@ Core marks a privilege `@private` or `@deprecated` in the comment above its role
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
 
+### Reads of tag viewers on other areas are deprecated
+
+The reads that `tag.viewer` grants on products, media, customers, orders, shipping methods, newsletter recipients and landing pages, and on their tag mapping tables, are deprecated and will be removed in 6.8.
+They exist only to count and list the assignments of a tag.
+The tag list now counts, sorts and filters only the assignments in areas the user can read, and names the areas it skipped.
+Before, the list failed for a tag viewer without category and rule reads, because the search asked for every area at once.
+The *Assignments* tab of a tag offers only the readable areas.
+Merging tags is only offered when the user can read every area, because a merge deletes the merged tags with all their assignments.
+Extensions that rely on these reads through `tag.viewer` should request them in their own privilege mapping.
+
+### Tag filter IDs check association privileges
+
+`POST /api/_admin/tag-filter-ids` now checks the criteria like the generic search does.
+A filter, sorting or aggregation on an association the user cannot read returns 403 instead of a result.
+
 ### The public API snapshot shows when a component is deprecated
 
 The report of a component in `public-api/` now shows the `@deprecated` or `@bc-change` marker of the component on its `component` line, for example `component sw-order-user-card  public  js  [deprecated tag:v6.8.0]`.

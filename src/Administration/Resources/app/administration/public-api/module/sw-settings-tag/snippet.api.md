@@ -23,6 +23,7 @@ keys
   sw-settings-tag.detail.assignments.selected
   sw-settings-tag.detail.assignments.shippingMethods
   sw-settings-tag.detail.assignments.showSelected
+  sw-settings-tag.detail.assignments.textUncheckedAreas  {areas}
   sw-settings-tag.detail.assignmentsTab
   sw-settings-tag.detail.editTitle  {name}
   sw-settings-tag.detail.generalTab
@@ -56,6 +57,7 @@ keys
   sw-settings-tag.list.assignments.header.rules
   sw-settings-tag.list.assignments.header.shippingMethods
   sw-settings-tag.list.bulkMerge
+  sw-settings-tag.list.bulkMergeDisabledTooltip
   sw-settings-tag.list.bulkMergeInto
   sw-settings-tag.list.bulkMergeMessage
   sw-settings-tag.list.bulkMergeMessageAnd
@@ -83,5 +85,6 @@ keys
   sw-settings-tag.list.searchPlaceholder
   sw-settings-tag.list.textDeleteConfirm  {name}
   sw-settings-tag.list.textHeadline
+  sw-settings-tag.list.textUncheckedAreas  {areas}
   sw-settings-tag.list.titleEmptyStateList
 ```

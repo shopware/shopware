@@ -43,12 +43,18 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'product_stream:read',
                 'product_property:read',
                 'delivery_time:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
                 'mail_template_media:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
                 'mail_template:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
                 'document_base_config:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
                 'user:read',
                 'product_stream_filter:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
                 'payment_method:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. The media usage sidebar checks only the areas the user can read. */
                 'shipping_method:read',
                 'product_tag:read',
                 'product_feature_set:read',

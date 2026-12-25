@@ -111,6 +111,91 @@ const ACCEPTED_OPTIONS = new Set([
 ]);
 
 /**
+ * The run of an extension's deprecation baseline this Jest run checks or rewrites, with the command whose update
+ * run rewrites its markings. The command is the one of the install layout, and names the extension that
+ * `test-extensions` runs. When Jest runs without it, the command keeps the `<extension>` placeholder.
+ *
+ * @example
+ * extensionBaselineRun(); // { run: 'major', updateCommand: '… --only=MyPlugin --target=6.8' }
+ *
+ * @returns {{ run: 'default' | 'major', updateCommand: string }}
+ */
+function extensionBaselineRun() {
+    const { createJiti } = require('jiti');
+    const jiti = createJiti(import.meta.url);
+    const { isMajorRun, loadFeatureConfig, majorFlagsOf, versionOfFlag } = jiti(
+        fromAdministration('scripts', 'feature-flags.ts'),
+    );
+    const featureConfig = loadFeatureConfig();
+    const extension = process.env.SHOPWARE_ADMIN_EXTENSION_NAME || '<extension>';
+    const command = `${extensionTestCommand(jiti)} -- --only=${extension}`;
+
+    if (!isMajorRun(featureConfig, process.env)) {
+        return { run: 'default', updateCommand: command };
+    }
+
+    // Whichever flags made this run a major one, `--target` updates the major run with the next major switched on.
+    const nextMajor = versionOfFlag(majorFlagsOf(featureConfig)[0]).join('.');
+
+    return { run: 'major', updateCommand: `${command} --target=${nextMajor}` };
+}
+
+/**
+ * The command that runs an extension's specs in this install layout: the one `test-extensions` resolved from the
+ * project, or, when Jest runs without it, the one the location of the Administration tells.
+ *
+ * @example
+ * extensionTestCommand(jiti); // 'bin/console administration:test-extensions' in a Composer install
+ *
+ * @param {(id: string) => any} jiti Loads the TypeScript tooling of the Administration.
+ * @returns {string}
+ */
+function extensionTestCommand(jiti) {
+    if (process.env.SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND) {
+        return process.env.SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND;
+    }
+
+    const { toolingCommandsOfAdministration } = jiti(fromAdministration('scripts', 'extensionTooling', 'shared.ts'));
+
+    return toolingCommandsOfAdministration(administrationRoot).test;
+}
+
+/**
+ * Adds to `reporters` the reporter that checks or rewrites the markings of `baselineRun` in the extension's own
+ * deprecation baseline at `baselinePath`. The Administration's own config adds core's.
+ * A shard of a full run writes the usages it needed to `DEPRECATION_BASELINE_SHARD_DIRECTORY`, relative to the
+ * baseline's folder, for the stale check across all shards.
+ *
+ * @example
+ * withDeprecationBaselineReporter(['default'], baselinePath, extensionBaselineRun());
+ * // ['default', ['<administration>/test/_helper_/deprecationBaselineReporter.js', { baselinePath, run, updateCommand, … }]]
+ *
+ * @param {import('jest').Config['reporters']} reporters
+ * @param {string} baselinePath
+ * @param {{ run: 'default' | 'major', updateCommand: string }} baselineRun
+ * @returns {import('jest').Config['reporters']}
+ */
+function withDeprecationBaselineReporter(reporters, baselinePath, { run, updateCommand }) {
+    const shardDirectory = process.env.DEPRECATION_BASELINE_SHARD_DIRECTORY;
+
+    return [
+        ...reporters,
+        [
+            fromAdministration('test', '_helper_', 'deprecationBaselineReporter.js'),
+            {
+                baselinePath,
+                run,
+                updateCommand,
+                // A shard writes its used entries here, and `checkDeprecationBaselineShards.js` checks all shards together.
+                shardUsedEntriesDirectory: shardDirectory
+                    ? path.resolve(path.dirname(baselinePath), shardDirectory)
+                    : undefined,
+            },
+        ],
+    ];
+}
+
+/**
  * Fails early with the command that generates a missing file, instead of
  * letting the first spec die on an unresolved import.
  *
@@ -239,6 +324,16 @@ export function shopwareAdminJest(options = {}) {
     // to a test failure by the console.warn guard in prepare_environment.js once the lockfile data ages 6 months.
     process.env.BROWSERSLIST_IGNORE_OLD_DATA = process.env.BROWSERSLIST_IGNORE_OLD_DATA || 'true';
 
+    // An extension's specs fail on unasserted deprecations its own baseline does not list, see
+    // `extensionDeprecationBaseline.js`.
+    const {
+        findExtensionDeprecationBaseline,
+        useExtensionDeprecationBaseline,
+    } = require('../test/_helper_/extensionDeprecationBaseline.js');
+    const deprecationBaseline = findExtensionDeprecationBaseline(rootDir, administrationRoot);
+    const deprecationBaselineRun = deprecationBaseline ? extensionBaselineRun() : undefined;
+    useExtensionDeprecationBaseline(deprecationBaseline, deprecationBaselineRun?.updateCommand);
+
     return {
         rootDir,
         moduleFileExtensions: [
@@ -263,6 +358,14 @@ export function shopwareAdminJest(options = {}) {
         transformIgnorePatterns: [],
 
         ...replaced,
+
+        ...(deprecationBaseline && {
+            reporters: withDeprecationBaselineReporter(
+                replaced.reporters ?? ['default'],
+                deprecationBaseline,
+                deprecationBaselineRun,
+            ),
+        }),
 
         // Bare imports an extension does not install itself resolve from the Administration.
         moduleDirectories: [
@@ -340,6 +443,8 @@ export function shopwareAdminJest(options = {}) {
         moduleNameMapper: withPriority(moduleNameMapper, {
             '\\.(css|less|scss)$': fromAdministration('test', '_mocks_', 'styleMock.js'),
             '^src/(.*)$': `${fromAdministration('src')}/$1`,
+            // The deprecation failures name it, to assert a deprecation with `expect(deprecations).toHaveTriggered()`.
+            '^test/_helper_/deprecations$': fromAdministration('test', '_helper_', 'deprecations.ts'),
             '^@shopware-ag/admin-extension-sdk/es/(.*)': `${fromNodeModules('@shopware-ag/admin-extension-sdk/umd')}/$1`,
             '^@shopware-ag/meteor-admin-sdk/es/(.*)': `${fromNodeModules('@shopware-ag/meteor-admin-sdk/umd')}/$1`,
             '^@shopware-ag/meteor-component-library$': fromNodeModules(

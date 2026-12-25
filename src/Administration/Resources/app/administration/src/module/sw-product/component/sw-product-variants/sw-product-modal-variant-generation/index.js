@@ -58,7 +58,7 @@ export default {
             variantsNumber: 0,
             variantsGenerator: null,
             showUploadModal: false,
-            variantGenerationQueue: { createQueue: [], deleteQueue: [] },
+            variantGenerationQueue: { createQueue: [], deleteQueue: [], extendQueue: [] },
             term: '',
             paginatedVariantArray: [],
             disableRouteParams: true,
@@ -356,6 +356,7 @@ export default {
 
             const queues = {
                 deleteQueue: this.variantGenerationQueue.deleteQueue,
+                extendQueue: this.variantGenerationQueue.extendQueue ?? [],
                 createQueue: this.variantGenerationQueue.createQueue.map((item) => {
                     const variant = {
                         ...item,
@@ -384,7 +385,7 @@ export default {
             ];
 
             this.variantsGenerator
-                .saveConfiguratorSettings(configuratorSettings, queues.createQueue)
+                .saveConfiguratorSettings(configuratorSettings, [...queues.extendQueue, ...queues.createQueue])
                 .then(() => {
                     return this.variantsGenerator.saveVariantRestrictions();
                 })

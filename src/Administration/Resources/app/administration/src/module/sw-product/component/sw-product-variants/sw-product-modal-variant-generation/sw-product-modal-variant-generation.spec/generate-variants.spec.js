@@ -177,6 +177,35 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(wrapper.emitted('variations-finish-generate')).toHaveLength(1);
     });
 
+    /**
+     * Adding a new property recreated all existing variants and lost their individual data.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16252
+     */
+    it('should announce and save the existing variants extended with a new property', async () => {
+        const wrapper = await createWrapper(createConfiguratorSettings(), createTranslateMocks());
+        const variantsGenerator = createVariantsGenerator([], jest.fn().mockResolvedValue());
+        const saveConfiguratorSettings = jest.spyOn(variantsGenerator, 'saveConfiguratorSettings');
+        const saveVariants = jest.spyOn(variantsGenerator, 'saveVariants');
+        const extendQueue = [{ id: 'red-variant-id', options: [{ id: 'small-id' }] }];
+
+        await wrapper.setData({
+            showUploadModal: true,
+            variantGenerationQueue: { createQueue: [], deleteQueue: [], extendQueue },
+            variantsGenerator,
+        });
+
+        expect(wrapper.get('.sw-product-modal-variant-generation__extend-info').text()).toBe(
+            '1 existing variant will be kept and extended with the new properties.',
+        );
+
+        await wrapper.get('.sw-product-variant-generation__generate-action').trigger('click');
+        await flushPromises();
+
+        expect(saveConfiguratorSettings.mock.calls[0][1]).toEqual(extendQueue);
+        expect(saveVariants.mock.calls[0][0].extendQueue).toEqual(extendQueue);
+    });
+
     it('should send only the ids of the variant options', async () => {
         const wrapper = await createWrapper();
         const saveVariants = jest.fn().mockResolvedValue();

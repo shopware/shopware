@@ -459,6 +459,7 @@
         "uploadInfoBoxCount": "{count} Variante | {count} Varianten",
         "uploadInfoBoxCreateLabel": "wird erstellt, | werden erstellt,",
         "uploadInfoBoxDeleteLabel": "wird gelöscht. | werden gelöscht.",
+        "uploadInfoBoxExtendLabel": "{count} bestehende Variante bleibt erhalten und wird um die neuen Eigenschaften ergänzt. | {count} bestehende Varianten bleiben erhalten und werden um die neuen Eigenschaften ergänzt.",
         "selectOptions": "Ausprägungsauswahl",
         "selectOptionsExplanation": "Wähle Eigenschaftsausprägungen, aus denen die Varianten generiert werden sollen.",
         "selectRestrictionsExplanation": "Wähle Eigenschaftsausprägungen, die von der Varianten-Generierung ausgeschlossen werden sollen.",

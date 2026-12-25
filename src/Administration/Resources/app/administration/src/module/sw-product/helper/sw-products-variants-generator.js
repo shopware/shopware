@@ -48,7 +48,7 @@ export default class VariantsGenerator extends EventEmitter {
      * Only upserts are performed, no deletions.
      *
      * @param {EntityCollection} configuratorSettings - The configurator settings to save
-     * @param {Array} createQueue - Queue of new variants to be created (used to determine truly new options)
+     * @param {Array} createQueue - Queue of variants to be created or extended (used to determine truly new options)
      * @returns {Promise}
      */
     saveConfiguratorSettings(configuratorSettings, createQueue = []) {
@@ -194,15 +194,17 @@ export default class VariantsGenerator extends EventEmitter {
             // send api calls for delete
             this.processQueue('delete', mapped, 0, CHUNK_SIZE, resolveDelete, rejectDelete);
         }).then(() => {
+            const upsertQueue = [...(queues.extendQueue ?? []), ...queues.createQueue];
+
             // notify view to refresh progress
             this.emit('progress-max', {
                 type: 'upsert',
-                progress: queues.createQueue.length,
+                progress: upsertQueue.length,
             });
 
             return new Promise((resolve, reject) => {
-                // send api calls for create
-                this.processQueue('upsert', queues.createQueue, 0, CHUNK_SIZE, resolve, reject);
+                // send api calls for extend and create
+                this.processQueue('upsert', upsertQueue, 0, CHUNK_SIZE, resolve, reject);
             });
         });
     }
@@ -235,6 +237,7 @@ export default class VariantsGenerator extends EventEmitter {
                     this.emit('queues', {
                         createQueue: [],
                         deleteQueue: isAddOnly ? [] : deleteArray,
+                        extendQueue: [],
                     });
                 });
                 return;
@@ -324,13 +327,24 @@ export default class VariantsGenerator extends EventEmitter {
                 }
             });
 
+            const { extendQueue, claimedVariations } = this.extendExistingVariants(
+                deleteQueue,
+                variationOnServer,
+                newVariationsSorted.filter((variation) => {
+                    return (
+                        !this.isVariationRestricted(variation, validRestrictions) &&
+                        hashed[md5(JSON.stringify(variation))] === undefined
+                    );
+                }),
+            );
+
             Object.keys(deleteQueue).forEach((hash) => {
                 delete numbers[numberMap[hash]];
             });
 
             // Check if the new variation exists on the server.
             newVariationsSorted.forEach((variation) => {
-                if (this.isVariationRestricted(variation, validRestrictions)) {
+                if (claimedVariations.has(variation) || this.isVariationRestricted(variation, validRestrictions)) {
                     return;
                 }
 
@@ -444,9 +458,45 @@ export default class VariantsGenerator extends EventEmitter {
             // filter the create queue with the new restrictions
             const filteredCreateQueue = this.filterRestrictions(createQueue);
 
-            // return the delete and create queue
-            resolve({ deleteQueue, createQueue: filteredCreateQueue });
+            // return the delete, create and extend queue
+            resolve({ deleteQueue, createQueue: filteredCreateQueue, extendQueue });
         });
+    }
+
+    /**
+     * Keeps variants that only lack options of newly added property groups. Each one takes over the first free
+     * new variation that contains all its options and is removed from the given delete queue.
+     *
+     * @private
+     */
+    extendExistingVariants(deleteQueue, variationOnServer, missingVariations) {
+        const extendQueue = [];
+        const claimedVariations = new Set();
+
+        // Variants with more options fit fewer variations, so they choose first
+        const candidates = Object.entries(deleteQueue).sort(([, firstId], [, secondId]) => {
+            return variationOnServer[secondId].options.length - variationOnServer[firstId].options.length;
+        });
+
+        candidates.forEach(([hash, id]) => {
+            const { options } = variationOnServer[id];
+            const match = missingVariations.find((variation) => {
+                return !claimedVariations.has(variation) && options.every((optionId) => variation.includes(optionId));
+            });
+
+            if (!match) {
+                return;
+            }
+
+            claimedVariations.add(match);
+            extendQueue.push({
+                id,
+                options: match.filter((optionId) => !options.includes(optionId)).map((optionId) => ({ id: optionId })),
+            });
+            delete deleteQueue[hash];
+        });
+
+        return { extendQueue, claimedVariations };
     }
 
     createNumber(prefix, increment, numbers) {

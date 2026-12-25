@@ -73,4 +73,22 @@ describe('src/module/sw-product/helper/sw-products-variants-generator saveVarian
             expect(headers).toEqual({ 'indexing-behavior': 'use-queue-indexing' });
         });
     });
+
+    /**
+     * Adding a new property recreated all existing variants and lost their individual data.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16252
+     */
+    it('should send only the added options of extended variants', async () => {
+        const generator = new VariantsGenerator();
+        const sync = jest.fn(() => Promise.resolve({ data: {}, deleted: {} }));
+        generator.syncService = { sync };
+        const extendedVariant = { id: 'red-variant-id', options: [{ id: 'small-id' }] };
+
+        await generator.saveVariants({ deleteQueue: [], createQueue: [], extendQueue: [extendedVariant] });
+
+        expect(sync.mock.calls.map(([operations]) => operations)).toEqual([
+            [{ action: 'upsert', entity: 'product', payload: [extendedVariant] }],
+        ]);
+    });
 });

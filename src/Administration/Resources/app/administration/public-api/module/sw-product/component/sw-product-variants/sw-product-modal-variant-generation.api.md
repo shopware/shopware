@@ -49,6 +49,7 @@ data
   variantGenerationQueue: object
     createQueue: any
     deleteQueue: any
+    extendQueue: any
   variantsGenerator: any
   variantsNumber: any
 

@@ -76,15 +76,27 @@ class StockStorage extends AbstractStockStorage
     }
 
     /**
+     * @param list<string> $productIds
+     */
+    public function index(array $productIds, Context $context): void
+    {
+        if ($context->getVersionId() !== Defaults::LIVE_VERSION) {
+            return;
+        }
+
+        $this->updateAvailableFlag($productIds, $context);
+    }
+
+    /**
      * Lock all ordered products in primary key order. Only closeout products restrict the quantity.
      *
-     * @param array<string, int> $quantities
+     * @param list<string> $ids
      *
-     * @return list<string>
+     * @return array<string, array{stock: int, isCloseout: bool}>
      */
-    public function lockForOrder(array $quantities, Context $context): array
+    protected function lockProducts(array $ids, SalesChannelContext $context): array
     {
-        if ($quantities === [] || $context->getVersionId() !== Defaults::LIVE_VERSION) {
+        if ($ids === [] || $context->getContext()->getVersionId() !== Defaults::LIVE_VERSION) {
             return [];
         }
 
@@ -104,30 +116,16 @@ class StockStorage extends AbstractStockStorage
                 ORDER BY product.id
                 FOR UPDATE
             SQL,
-            ['ids' => Uuid::fromHexToBytesList(array_keys($quantities)), 'version' => $version],
+            ['ids' => Uuid::fromHexToBytesList($ids), 'version' => $version],
             ['ids' => ArrayParameterType::BINARY]
         );
 
-        $insufficient = [];
+        $locked = [];
         foreach ($products as $product) {
-            if ($product['is_closeout'] && (int) $product['stock'] < $quantities[$product['id']]) {
-                $insufficient[] = $product['id'];
-            }
+            $locked[$product['id']] = ['stock' => (int) $product['stock'], 'isCloseout' => (bool) $product['is_closeout']];
         }
 
-        return $insufficient;
-    }
-
-    /**
-     * @param list<string> $productIds
-     */
-    public function index(array $productIds, Context $context): void
-    {
-        if ($context->getVersionId() !== Defaults::LIVE_VERSION) {
-            return;
-        }
-
-        $this->updateAvailableFlag($productIds, $context);
+        return $locked;
     }
 
     /**

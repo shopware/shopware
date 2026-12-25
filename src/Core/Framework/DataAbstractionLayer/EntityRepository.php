@@ -140,13 +140,28 @@ class EntityRepository
      */
     public function create(array $data, Context $context): EntityWrittenContainerEvent
     {
-        ReplicaConnection::ensurePrimary();
-
-        $affected = $this->versionManager->insert($this->definition, $data, WriteContext::createFromContext($context));
-        $event = EntityWrittenContainerEvent::createWithWrittenEvents($affected, $context, []);
+        $event = $this->insert($data, $context);
         $this->dispatchWritten($event, $context);
 
         return $event;
+    }
+
+    /**
+     * Insert now and let the transaction owner dispatch the written events after commit.
+     *
+     * @internal
+     *
+     * @param array<array<string, mixed|null>> $data
+     *
+     * @return \Closure(): void
+     */
+    public function createWithDeferredEvents(array $data, Context $context): \Closure
+    {
+        $event = $this->insert($data, $context);
+
+        return function () use ($event, $context): void {
+            $this->dispatchWritten($event, $context);
+        };
     }
 
     /**
@@ -215,6 +230,18 @@ class EntityRepository
         $this->dispatchWritten($event, $context);
 
         return $event;
+    }
+
+    /**
+     * @param array<array<string, mixed|null>> $data
+     */
+    private function insert(array $data, Context $context): EntityWrittenContainerEvent
+    {
+        ReplicaConnection::ensurePrimary();
+
+        $affected = $this->versionManager->insert($this->definition, $data, WriteContext::createFromContext($context));
+
+        return EntityWrittenContainerEvent::createWithWrittenEvents($affected, $context, []);
     }
 
     /**

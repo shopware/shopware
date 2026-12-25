@@ -64,15 +64,13 @@ class OrderPersister implements OrderPersisterInterface
 
         $order = $this->converter->convertToOrder($cart, $context, new OrderConversionContext());
 
-        // Stock is locked and checked in the transaction that writes the order and decrements the stock,
-        // so concurrent checkouts cannot take the same last units.
-        RetryableWriteTransaction::retryable($this->connection, function () use ($order, $cart, $context): void {
+        // The stock decrement runs in the write success callback. Only notify order listeners after commit.
+        $dispatch = RetryableWriteTransaction::retryable($this->connection, function () use ($order, $cart, $context): \Closure {
             $this->assertStock($cart, $context);
 
-            $context->getContext()->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($order): void {
-                $this->orderRepository->create([$order], $context);
-            });
+            return $context->getContext()->scope(Context::SYSTEM_SCOPE, fn (Context $context): \Closure => $this->orderRepository->createWithDeferredEvents([$order], $context));
         });
+        $dispatch();
 
         return $order['id'];
     }
@@ -95,7 +93,7 @@ class OrderPersister implements OrderPersisterInterface
             return;
         }
 
-        $insufficient = $this->stockStorage->lockForOrder($quantities, $context->getContext());
+        $insufficient = $this->stockStorage->lockForOrder($quantities, $context);
         if ($context->hasPermission(CheckoutPermissions::SKIP_PRODUCT_STOCK_VALIDATION)) {
             return;
         }

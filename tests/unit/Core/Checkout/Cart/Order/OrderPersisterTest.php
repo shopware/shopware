@@ -51,8 +51,9 @@ class OrderPersisterTest extends TestCase
         $repo = $this->createMock(EntityRepository::class);
         $repo
             ->expects($this->once())
-            ->method('create')
-            ->with([['id' => $order->getId()]], $context->getContext());
+            ->method('createWithDeferredEvents')
+            ->with([['id' => $order->getId()]], $context->getContext())
+            ->willReturn(static function (): void {});
 
         $persister = new OrderPersister($repo, $orderConverter, static::createStub(CartSerializationCleaner::class), $this->createTransactionalConnection(), static::createStub(AbstractStockStorage::class));
         $id = $persister->persist($cart, $context);
@@ -70,13 +71,13 @@ class OrderPersisterTest extends TestCase
 
         $storage = $this->createMock(AbstractStockStorage::class);
         $storage->expects($this->once())->method('lockForOrder')
-            ->with([$productId => 1], $context->getContext())
+            ->with([$productId => 1], $context)
             ->willReturn([$productId]);
 
         $converter = static::createStub(OrderConverter::class);
         $converter->method('convertToOrder')->willReturn(['id' => 'order-id']);
         $repo = $this->createMock(EntityRepository::class);
-        $repo->expects($this->once())->method('create');
+        $repo->expects($this->once())->method('createWithDeferredEvents')->willReturn(static function (): void {});
 
         $persister = new OrderPersister($repo, $converter, static::createStub(CartSerializationCleaner::class), $this->createTransactionalConnection(), $storage);
         static::assertSame('order-id', $persister->persist($cart, $context));
@@ -183,8 +184,10 @@ class OrderPersisterTest extends TestCase
             ->method('convertToOrder')
             ->willReturn(['id' => $order->getId()]);
 
+        $repo = static::createStub(EntityRepository::class);
+        $repo->method('createWithDeferredEvents')->willReturn(static function (): void {});
         $persister = new OrderPersister(
-            static::createStub(EntityRepository::class),
+            $repo,
             $orderConverter,
             $cartSerializationCleaner,
             $this->createTransactionalConnection(),

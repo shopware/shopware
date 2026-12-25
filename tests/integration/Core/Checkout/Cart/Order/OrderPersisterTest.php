@@ -91,7 +91,7 @@ class OrderPersisterTest extends TestCase
 
         $repository = $this->createMock(EntityRepository::class);
         $repository->expects($this->once())
-            ->method('create')
+            ->method('createWithDeferredEvents')
             ->with(
                 static::callback(static function (array $payload) use ($positionByIdentifier): bool {
                     foreach ($payload[0]['lineItems'] as $lineItem) {
@@ -102,7 +102,7 @@ class OrderPersisterTest extends TestCase
 
                     return true;
                 })
-            );
+            )->willReturn(static function (): void {});
         $order = new OrderEntity();
         $order->setUniqueIdentifier(Uuid::randomHex());
         $repository->method('search')->willReturn(
@@ -151,14 +151,14 @@ class OrderPersisterTest extends TestCase
         static::assertStringContainsString('Line item "test" incomplete. Property "label" missing.', $exception->getMessage());
     }
 
-    public function testConcurrentOrdersCannotOversellCloseoutProduct(): void
+    public function testStaleCartCannotOversellCloseoutProduct(): void
     {
         $productId = $this->createProduct(['stock' => 1, 'isCloseout' => true]);
 
         $this->assertSecondOrderRejected($productId);
     }
 
-    public function testConcurrentOrdersCannotOversellVariantInheritingCloseout(): void
+    public function testStaleCartCannotOversellVariantInheritingCloseout(): void
     {
         $parentId = $this->createProduct(['stock' => 10, 'isCloseout' => true]);
         $variantId = $this->createProduct(['parentId' => $parentId, 'stock' => 1]);
@@ -170,7 +170,7 @@ class OrderPersisterTest extends TestCase
     {
         $productId = $this->createProduct(['stock' => 1, 'isCloseout' => false]);
 
-        [$first, $second] = $this->calculateConcurrentCarts($productId);
+        [$first, $second] = $this->calculateCartsBeforeCheckout($productId);
 
         $this->orderPersister->persist(...$first);
         $this->orderPersister->persist(...$second);
@@ -181,7 +181,7 @@ class OrderPersisterTest extends TestCase
 
     private function assertSecondOrderRejected(string $productId): void
     {
-        [$first, $second] = $this->calculateConcurrentCarts($productId);
+        [$first, $second] = $this->calculateCartsBeforeCheckout($productId);
 
         $this->orderPersister->persist(...$first);
 
@@ -202,7 +202,7 @@ class OrderPersisterTest extends TestCase
      *
      * @return list<array{Cart, SalesChannelContext}>
      */
-    private function calculateConcurrentCarts(string $productId): array
+    private function calculateCartsBeforeCheckout(string $productId): array
     {
         $this->addCountriesToSalesChannel();
         $cartService = static::getContainer()->get(CartService::class);

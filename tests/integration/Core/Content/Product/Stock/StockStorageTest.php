@@ -22,6 +22,11 @@ use Shopware\Core\Content\Product\Events\ProductNoLongerAvailableEvent;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\ProductEntity;
+use Shopware\Core\Content\Product\Stock\AbstractStockStorage;
+use Shopware\Core\Content\Product\Stock\StockData;
+use Shopware\Core\Content\Product\Stock\StockDataCollection;
+use Shopware\Core\Content\Product\Stock\StockLoadRequest;
+use Shopware\Core\Content\Product\Stock\StockStorage;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
@@ -101,6 +106,31 @@ class StockStorageTest extends TestCase
             [
                 SalesChannelContextService::CUSTOMER_ID => $this->createCustomer(),
             ]
+        );
+    }
+
+    public function testOrderUsesDecoratedStockAndCloseoutFlag(): void
+    {
+        $ids = new IdsCollection();
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'external', stock: 0))->price(10)->closeout()->build(),
+            (new ProductBuilder($ids, 'restricted', stock: 5))->price(10)->closeout(false)->build(),
+            (new ProductBuilder($ids, 'local', stock: 0))->price(10)->closeout()->build(),
+        ], $this->context->getContext());
+
+        $quantities = [$ids->get('external') => 1, $ids->get('restricted') => 1, $ids->get('local') => 1];
+        $decorator = $this->createPartialMock(AbstractStockStorage::class, ['getDecorated', 'load', 'alter', 'index']);
+        $decorator->method('getDecorated')->willReturn(static::getContainer()->get(StockStorage::class));
+        $decorator->expects($this->once())->method('load')
+            ->with(new StockLoadRequest(array_keys($quantities)), static::identicalTo($this->context))
+            ->willReturn(new StockDataCollection([
+                new StockData($ids->get('external'), stock: 2, available: true),
+                new StockData($ids->get('restricted'), stock: 0, available: false, isCloseout: true),
+            ]));
+
+        static::assertEqualsCanonicalizing(
+            [$ids->get('restricted'), $ids->get('local')],
+            $decorator->lockForOrder($quantities, $this->context)
         );
     }
 

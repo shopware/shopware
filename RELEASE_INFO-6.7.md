@@ -43,15 +43,11 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
-### Closeout stock is locked when an order is placed
+### Closeout stock is checked again at order placement
 
-Two checkouts could both order the last units of a closeout product and drive its stock below zero.
-`OrderPersister` now writes the order in a transaction and calls the new `AbstractStockStorage::lockForOrder()` before the order is written.
-The default `StockStorage` locks all ordered products in primary key order. Normal products can still be oversold.
-If a closeout product has insufficient stock, `OrderPersister` rejects the order with a `ProductOutOfStockError` unless the context grants `CheckoutPermissions::SKIP_PRODUCT_STOCK_VALIDATION`.
-Decorators of `AbstractStockStorage` inherit the behaviour from the decorated storage.
-Replacements that do not decorate the core storage can override `lockForOrder()` to reserve stock in their own inventory.
-Clients placing orders should handle this error by reloading the cart.
+If another checkout takes the last units, API clients should reload the cart on a `ProductOutOfStockError`.
+Stock decorators should return current stock from `load()`, which now also runs at order placement.
+Extensions that manage their own inventory can override `AbstractStockStorage::lockForOrder()` to reserve stock.
 
 ### MCP write results report the operation of every record
 

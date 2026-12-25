@@ -18,6 +18,7 @@ abstract class AbstractStockStorage
      * This method is called when loading products via:
      * * \Shopware\Core\Content\Product\SalesChannel\Detail\AvailableCombinationLoader
      * * \Shopware\Core\Content\Product\Stock\LoadProductStockSubscriber
+     * * self::lockForOrder()
      *
      * This data will be set directly on the products, overwriting their existing values. Furthermore, the keys specified below and any extra data will be added
      * as an array extension to the product under the key `stock_data`.
@@ -47,13 +48,43 @@ abstract class AbstractStockStorage
      *
      * @return list<string>
      */
-    public function lockForOrder(array $quantities, Context $context): array
+    public function lockForOrder(array $quantities, SalesChannelContext $context): array
     {
-        try {
-            return $this->getDecorated()->lockForOrder($quantities, $context);
-        } catch (DecorationPatternException) {
-            // Replacements of the core storage manage their stock on their own
+        $ids = array_keys($quantities);
+        $products = $this->lockProducts($ids, $context);
+        if ($products === []) {
             return [];
         }
+
+        // Read through the outermost decorator after acquiring the locks, just as the cart loads stock.
+        $stocks = $this->load(new StockLoadRequest($ids), $context);
+        $insufficient = [];
+        foreach ($products as $id => $product) {
+            $override = $stocks->getStockForProductId($id);
+            $closeout = $override->isCloseout ?? $product['isCloseout'];
+            $stock = $override->stock ?? $product['stock'];
+            if ($closeout && $stock < $quantities[$id]) {
+                $insufficient[] = $id;
+            }
+        }
+
+        return $insufficient;
+    }
+
+    /**
+     * @param list<string> $ids
+     *
+     * @return array<string, array{stock: int, isCloseout: bool}>
+     */
+    protected function lockProducts(array $ids, SalesChannelContext $context): array
+    {
+        try {
+            $decorated = $this->getDecorated();
+        } catch (DecorationPatternException) {
+            // Replacements of the core storage manage their stock on their own.
+            return [];
+        }
+
+        return $decorated->lockProducts($ids, $context);
     }
 }

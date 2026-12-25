@@ -78,6 +78,7 @@ use Shopware\Core\Content\Product\DataAbstractionLayer\ProductDescriptionTeaserB
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductDescriptionTeaserIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductExceptionHandler;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\RatingAverageUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\SearchKeywordUpdater;
@@ -142,6 +143,7 @@ use Shopware\Core\Content\Product\SearchKeyword\ProductSearchBuilder;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchBuilderInterface;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchKeywordAnalyzer;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchTermInterpreter;
+use Shopware\Core\Content\Product\SearchKeyword\ScoredMatchesAggregationSubscriber;
 use Shopware\Core\Content\Product\Stock\AvailableStockMirrorSubscriber;
 use Shopware\Core\Content\Product\Stock\LoadProductStockSubscriber;
 use Shopware\Core\Content\Product\Stock\OrderStockSubscriber;
@@ -609,6 +611,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopware.product.search_keyword.indexing'),
         ]);
 
+    $services->set(ScoredMatchesAggregationSubscriber::class)
+        ->tag('kernel.event_subscriber');
+
     $services->set(ProductLineItemCommandValidator::class)
         ->args([
             service(WriteOutcome::class),
@@ -713,7 +718,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('product.repository'),
             service('messenger.default_bus'),
             service(ManyToManyIdFieldUpdater::class),
-            service('language.repository'),
+            service(ProductIndexingLanguageLoader::class),
             param('shopware.product_stream.indexing'),
             service('parameter_bag'),
             param('shopware.dal.indexing_batch_size'),
@@ -767,10 +772,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('shopware.dal.indexing_batch_size'),
         ]);
 
+    $services->set(ProductIndexingLanguageLoader::class)
+        ->args([
+            service('language.repository'),
+        ])
+        ->tag('kernel.event_subscriber')
+        ->tag('kernel.reset', ['method' => 'reset']);
+
     $services->set(SearchKeywordUpdater::class)
         ->args([
             service(Connection::class),
-            service('language.repository'),
+            service(ProductIndexingLanguageLoader::class),
             service('product.repository'),
             service(ProductSearchKeywordAnalyzer::class),
             service(ClockInterface::class),

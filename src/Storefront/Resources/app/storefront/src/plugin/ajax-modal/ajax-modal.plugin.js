@@ -105,8 +105,10 @@ export default class AjaxModalPlugin extends Plugin {
      * @private
      */
     _openModal(pseudoModalUtil) {
-        const modalClasses = [this.el.getAttribute(this.options.modalClassAttribute), this.options.modalClass];
+        const modalClasses = [this.el.getAttribute(this.options.modalClassAttribute), this.options.modalClass].filter(Boolean);
         pseudoModalUtil.open(this._onModalOpen.bind(this, pseudoModalUtil, modalClasses), 0);
+
+        pseudoModalUtil.getModal().classList.add(...modalClasses);
     }
 
     /**

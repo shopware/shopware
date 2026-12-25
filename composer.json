@@ -214,7 +214,7 @@
         "rector/type-perfect": "2.2.0",
         "shipmonk/composer-dependency-analyser": "^1.8",
         "shopware/dev-tools": "^1.5.1",
-        "shopwarelabs/phpstan-shopware": "0.2.5",
+        "shopwarelabs/phpstan-shopware": "0.3.0",
         "smalot/pdfparser": "^2.2.2",
         "symfony/browser-kit": "~7.4.0",
         "symfony/doctrine-bridge": "~7.4.14",

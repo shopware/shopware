@@ -5,12 +5,13 @@ namespace Shopware\Core\Framework\Mcp\Feedback;
 use Shopware\Core\Framework\Log\Package;
 
 /**
- * Removes everything that could identify a shop or a person from free text an agent wrote, before the text
- * becomes part of a feedback report. The report travels to Google in the link to the feedback form, so this
+ * Removes what a pattern can recognise as identifying a shop or a person from free text an agent wrote, before
+ * the text becomes part of a feedback report. The report travels to Google in the link to the feedback form, so this
  * runs on the shop, before the link is built: a rule missing here means the text leaves the shop.
  *
- * The rules favour removing too much over removing too little. Text that survives is only what none of the
- * rules recognises. The placeholders use square brackets, which read well in the form and the sheet and are
+ * The rules favour removing too much over removing too little, but the result is not anonymous: names of people
+ * and postal addresses have no pattern, so they survive unless they are the value of an error parameter. The user
+ * has to check the report for them before opening the link. The placeholders use square brackets, which read well in the form and the sheet and are
  * not mistaken for an HTML tag such as `<id>`.
  *
  * See "Feedback tool" in Mcp/Tool/AGENTS.md for the list of rules and what they leave alone.
@@ -111,9 +112,10 @@ class McpFeedbackScrubber
 
     /**
      * Names of an error's parameters. The values are never part of a report, so only the names are returned,
-     * each scrubbed like any other text, without duplicates and in the order they were given.
+     * each scrubbed like any other text, without duplicates and in the order they were given. An entry without a
+     * name is skipped, because it can be a value.
      *
-     * @param array<array-key, mixed> $parameters a map of name to value, or a list of names
+     * @param array<array-key, mixed> $parameters
      *
      * @return list<string>
      */
@@ -121,9 +123,8 @@ class McpFeedbackScrubber
     {
         $names = [];
 
-        foreach ($parameters as $key => $value) {
-            $name = \is_string($key) ? $key : (\is_string($value) ? $value : '');
-            $name = $this->scrub($name, $maxNameLength);
+        foreach (array_filter(array_keys($parameters), \is_string(...)) as $key) {
+            $name = $this->scrub($key, $maxNameLength);
 
             if ($name === '' || \in_array($name, $names, true)) {
                 continue;
@@ -141,8 +142,7 @@ class McpFeedbackScrubber
 
     /**
      * Scalar values of an error's parameters, also those nested in arrays, as literals for {@see self::scrub()}.
-     * They are what the error message most likely repeats. A top-level entry without a name is a parameter name
-     * (see {@see self::parameterNames()}), not a value, so it is left out.
+     * They are what the error message most likely repeats.
      *
      * @param array<array-key, mixed> $parameters
      *
@@ -151,7 +151,6 @@ class McpFeedbackScrubber
     public function parameterValues(array $parameters): array
     {
         $values = [];
-        $parameters = array_filter($parameters, static fn (int|string $key): bool => \is_string($key), \ARRAY_FILTER_USE_KEY);
 
         array_walk_recursive($parameters, static function (mixed $value) use (&$values): void {
             if (\is_string($value) || \is_int($value) || \is_float($value)) {
@@ -408,6 +407,13 @@ class McpFeedbackScrubber
             $text,
         );
 
-        return (string) preg_replace('~\d{6,}~', self::PLACEHOLDER_NUMBER, $text);
+        // Five digits, because the default number ranges for orders and customers start at 10000. Three technical
+        // values of that length stay readable: a version (`1.0.28790`), a JSON-RPC error code (`-32602`) and an
+        // SQLSTATE (`SQLSTATE[23000]`).
+        return (string) preg_replace(
+            '~(?:(?<![\w.])v?\d{1,5}(?:\.\d{1,5}){2,}(?!\w|\.\d)|(?<![\w-])-32\d{3}(?!\d)|\bSQLSTATE\[\d{5}\])(*SKIP)(*FAIL)|\d{5,}~',
+            self::PLACEHOLDER_NUMBER,
+            $text,
+        );
     }
 }

@@ -1029,11 +1029,12 @@ Recalculating such an order fills it with the id of the order delivery, or of th
 ### MCP feedback tool
 
 The Admin API MCP endpoint has a new tool, `shopware-mcp-feedback`, that is listed on the first `tools/list`.
-An agent that is stuck calls it to get an anonymised report and a link to a prefilled feedback form of the Shopware MCP team.
+An agent that is stuck calls it to get a scrubbed report and a link to a prefilled feedback form of the Shopware MCP team.
 The tool sends nothing: the user opens the link, reviews the form and submits it without an account.
 The form is a Google Form, and the link carries the report, so Google receives the report when the link is opened, before the form is submitted.
 The tool description and its result tell the agent to show the report to the user first and to say so.
-Ids, emails, URLs, hosts, IP addresses and long numbers are removed from the report on the shop.
+Ids, emails, URLs, hosts, IP addresses and numbers of five or more digits, such as order and customer numbers, are removed from the report on the shop.
+Names of people and postal addresses cannot be detected, so the user has to check the report for them before opening the link.
 The report names the plugins and apps that own the tools involved, with their tools and toolsets, so the user sees these names before opening the link.
 
 Integrations with an MCP allowlist have to add the tool to be able to use it.

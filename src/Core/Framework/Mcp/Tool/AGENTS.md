@@ -437,7 +437,9 @@ It is rejected instead of only logged because the app developer fixes the manife
 
 An agent that is stuck calls `FeedbackTool` (a tool error it cannot resolve, a loop without progress, no tool that fits, an unclear tool description, or the user asks for it).
 The tool **sends nothing**.
-It returns an anonymised report and a link to a prefilled Google Form of the MCP team.
+It returns a scrubbed report and a link to a prefilled Google Form of the MCP team.
+The report is **not anonymous**: names of people and postal addresses cannot be detected by a pattern, so they stay unless they are the value of an error parameter.
+The tool result therefore tells the agent to ask the user to check the report for them before opening the link.
 The user opens the link, reviews the form and submits it without an account, so nothing leaves the shop without a human seeing it and the shop holds no token.
 
 The report travels to Google in the query string of the link, and submitted reports land in a Google Sheet the MCP team triages.
@@ -448,6 +450,7 @@ Add a test case there for every rule you add or change.
   `shopware.mcp.feedback_tool_enabled` (default `true`) removes it at compile time when set to `false`.
 - **Input.** Structured fields only: `category` (`error`, `loop`, `missing_capability`, `unclear_tool`, `other`), `goal`, `steps` (tool and outcome), `errors` (code, message, tool, parameters), `expected`, `actual`.
   The schema of `parameters` allows an object and a list, because the SDK decodes `{}` into an empty PHP array, which its schema check takes for a list.
+  A list with entries is refused by the tool, because an entry without a name can be a value such as the name of a customer.
   Tool names in `steps` and `errors` must be tools the caller can use; anything else is refused, so the field cannot carry free text.
   An error code is any string.
   It is scrubbed and capped like text, not checked against `McpToolError`, because the set of codes grows with the structured tool errors.
@@ -463,19 +466,20 @@ Add a test case there for every rule you add or change.
   - IPv4 and IPv6 addresses, with port and zone: `[ip]`
   - host names ending in a common top-level domain (`example.com`, `localhost`, `my-shop.de:8443`), internationalised labels included (`müller-shop.de`), and every host with a top-level domain outside ASCII (`пример.рф`) or in punycode: `[host]`
   - bearer tokens, JWTs, Shopware access keys (`SWIA...`, `SWUA...`, `SWSC...`, `SWPE...`) and words of 20 or more characters that mix letters and digits: `[token]`
-  - numbers of 6 or more digits, and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
+  - numbers of 5 or more digits, which covers order and customer numbers of the default number ranges (they start at 10000), and digit groups of 9 or more digits such as phone numbers or an IBAN: `[number]`
   - `@name` mentions, also with letters outside ASCII (`@jörg`): `[mention]`
   - the value after `key=` or `key: ` when the key names a secret (`password`, `passwd`, `secret`, `token`, `api_key`, `access_key`, `private_key`, `signature`, `credentials`, also with a prefix such as `client_secret` or `x-api-key`): `[redacted]`.
     A quoted value goes up to its closing quote, and a quote that is never closed takes the rest of the text.
     The value of an `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie` header takes the rest of the text, since the text has no line breaks any more.
     A value that an earlier rule already replaced stays as it is, so `Authorization: [token]` keeps its placeholder.
   - the shop hosts and the values of the errors' parameters, also nested ones, in every field: `[redacted]`.
-    Parameters given as a list of names have no values, so nothing is removed for them.
     These literals are normalised like the text and matched before the cut and before the rules above, so a value with a line break, compatibility characters or an email address inside is still removed as a whole.
     They match case-insensitively with full Unicode case folding, so `JÖRG MÜLLER` matches the literal `Jörg Müller` and `STRASSE` matches `Straße`.
     A match that starts or ends inside a character that folds into several (`ß` into `ss`) takes that whole character.
   - Error parameters keep their names and lose their values.
-- **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, short numbers, dates and times.
+- **What it leaves alone.** Dotted field paths (`product.manufacturer.name`), file names, numbers of up to 4 digits such as line numbers and HTTP status codes, dates and times.
+  Three kinds of 5-digit numbers stay as well: a part of a version (`1.0.28790`), a JSON-RPC error code (`-32602`) and an SQLSTATE (`SQLSTATE[23000]`).
+  Names of people and postal addresses stay, see above.
   Top-level domains that are also common field endings (`id`, `to`, `in`, `is`, `it`, `no`, `at`, `me`) are not treated as hosts.
   A four-part version number is taken for an IPv4 address, which is why the report carries the Shopware version itself.
 - **Caps.** Goal, expected and actual 500 characters; at most 20 steps with 200 characters per outcome; at most 10 errors with code 64, message 300 and 20 parameter names of 64.

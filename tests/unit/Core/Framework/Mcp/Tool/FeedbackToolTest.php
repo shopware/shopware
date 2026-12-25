@@ -89,6 +89,8 @@ class FeedbackToolTest extends TestCase
         static::assertStringStartsWith(McpFeedbackFormLink::FORM_URL . '?usp=pp_url&', $result->data['feedbackUrl']);
         static::assertStringContainsString('Nothing has been sent', (string) $result->summary);
         // The user has to know where the report goes and that opening the link already sends it there.
+        static::assertStringContainsString('names of people and postal addresses cannot be detected', (string) $result->summary);
+        static::assertStringContainsString('check it for names and addresses before opening the link', (string) $result->summary);
         static::assertStringContainsString('Google Form', (string) $result->summary);
         static::assertStringContainsString('opening it transfers the report to Google, before the form is submitted', (string) $result->summary);
     }
@@ -189,13 +191,14 @@ class FeedbackToolTest extends TestCase
         static::assertSame(['unprocessable_entity', 'code-[id]'], array_column($result->data['report']['errors'], 'code'));
     }
 
-    public function testAcceptsErrorParametersAsAListOfNames(): void
+    public function testRefusesErrorParametersWithoutNamesBecauseTheyCanBeValues(): void
     {
-        $result = $this->tool()(category: 'error', goal: 'Set the limit and the filters', errors: [['code' => 'invalid_arguments', 'message' => 'm', 'parameters' => ['filters', 'limit']]]);
+        $result = $this->tool()(category: 'error', goal: 'Rename a customer', errors: [['code' => 'invalid_arguments', 'message' => 'm', 'parameters' => ['Jörg Müller']]]);
 
-        static::assertIsArray($result->data);
-        static::assertSame(['filters', 'limit'], $result->data['report']['errors'][0]['parameters']);
-        static::assertSame('Set the limit and the filters', $result->data['report']['goal'], 'names are no values, so they stay');
+        static::assertTrue($result->isError());
+        static::assertSame(McpToolError::INVALID_ARGUMENTS, $result->error->code);
+        static::assertStringContainsString('object of name to value, not a list', $result->error->message);
+        static::assertStringNotContainsString('Müller', $result->error->message);
     }
 
     public function testKeepsTheNamesOfCustomPluginToolsAndTheirPlugin(): void

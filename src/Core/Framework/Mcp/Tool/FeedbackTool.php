@@ -19,8 +19,9 @@ use Shopware\Core\Framework\Mcp\Result\McpToolResult;
 /**
  * @experimental stableVersion:v6.8.0
  *
- * Sends nothing. It turns what an agent reports into a scrubbed, anonymous report and a prefilled link to the
- * MCP feedback form. The user opens the link, reviews the form and submits it, without an account.
+ * Sends nothing. It turns what an agent reports into a scrubbed report and a prefilled link to the MCP feedback
+ * form. The report is not anonymous: names of people and postal addresses cannot be detected, so the user has to
+ * check it before opening the link. The user then reviews the form and submits it, without an account.
  * See "Feedback tool" in Tool/AGENTS.md for the privacy rules and the form.
  */
 #[Package('framework')]
@@ -98,8 +99,8 @@ class FeedbackTool extends McpToolResponse
                     'message' => ['type' => 'string', 'description' => 'The error message.'],
                     'tool' => ['type' => 'string', 'description' => 'The tool that returned it.'],
                     // A list as well, because the SDK decodes an empty object `{}` into an empty PHP array, which
-                    // the schema check then takes for a list.
-                    'parameters' => ['type' => ['object', 'array'], 'description' => 'The reported parameters, name to value. Only the names are shared.'],
+                    // the schema check then takes for a list. parseErrors() refuses a list with entries.
+                    'parameters' => ['type' => ['object', 'array'], 'description' => 'The reported parameters as an object, name to value. Only the names are shared.'],
                 ],
                 'required' => ['code', 'message'],
             ],
@@ -166,7 +167,7 @@ class FeedbackTool extends McpToolResponse
             'report' => $report,
             'feedbackUrl' => $link['url'],
             'feedbackUrlTruncated' => $link['truncated'],
-        ], [], 'Nothing has been sent yet. Show the report to the user and tell them that feedbackUrl opens a Google Form of the Shopware MCP team: the link carries the report, so opening it transfers the report to Google, before the form is submitted. Only the user opens it, if they agree, and reviews and submits the form. No account is needed.' . ($link['truncated'] ? ' The link carries a shortened report because of its size; the report above is complete.' : ''));
+        ], [], 'Nothing has been sent yet. Ids, numbers and hosts were removed, but names of people and postal addresses cannot be detected. Show the report to the user, ask them to check it for names and addresses before opening the link, and tell them that feedbackUrl opens a Google Form of the Shopware MCP team: the link carries the report, so opening it transfers the report to Google, before the form is submitted. Only the user opens it, if they agree, and reviews and submits the form. No account is needed.' . ($link['truncated'] ? ' The link carries a shortened report because of its size; the report above is complete.' : ''));
     }
 
     /**
@@ -207,6 +208,11 @@ class FeedbackTool extends McpToolResponse
             $parameters = $error['parameters'] ?? [];
             if (($tool !== null && !\is_string($tool)) || !\is_array($parameters)) {
                 return $this->errorResult('An error\'s "tool" has to be a tool name and its "parameters" an object.', McpToolError::INVALID_ARGUMENTS);
+            }
+
+            // An entry without a name can be a value, such as the name of a customer, and values are never shared.
+            if (array_filter(array_keys($parameters), \is_int(...)) !== []) {
+                return $this->errorResult('The "parameters" of an error have to be an object of name to value, not a list. Only the names are shared.', McpToolError::INVALID_ARGUMENTS);
             }
 
             $parsed[] = ['code' => $error['code'], 'message' => $error['message'], 'tool' => $tool === '' ? null : $tool, 'parameters' => $parameters];

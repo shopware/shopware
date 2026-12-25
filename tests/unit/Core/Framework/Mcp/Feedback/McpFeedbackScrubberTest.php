@@ -125,6 +125,18 @@ class McpFeedbackScrubberTest extends TestCase
             'Order 10000234567 not found',
             'Order [number] not found',
         ];
+        yield 'order and customer number of the default number ranges' => [
+            'order 10023 of customer 10511 failed',
+            'order [number] of customer [number] failed',
+        ];
+        yield 'order number with a prefix' => [
+            'Order SW10023, #10024 and order-10025.',
+            'Order SW[number], #[number] and order-[number].',
+        ];
+        yield 'five digits that only resemble a version or an error code' => [
+            'Paid 10023.50 for order 1-32602',
+            'Paid [number].50 for order 1-[number]',
+        ];
         yield 'phone number written in groups' => [
             'Call +49 170 1234567 for it',
             'Call [number] for it',
@@ -265,6 +277,10 @@ class McpFeedbackScrubberTest extends TestCase
         yield 'dotted path ending in a short top-level domain' => ['Association product.id is not readable'];
         yield 'file name' => ['Opened index.php and config.json'];
         yield 'short numbers and status codes' => ['HTTP 404 after 3 retries, page 12 of 40'];
+        yield 'line numbers' => ['Exception in ProductController.php:4321, called on line 1234'];
+        yield 'versions with a five-digit part' => ['Client 1.0.28790 replaced v2.1.10345.'];
+        yield 'json-rpc error code' => ['MCP error -32602: Invalid params'];
+        yield 'sqlstate' => ['SQLSTATE[23000]: Integrity constraint violation: 1452'];
         yield 'date' => ['Created on 2026-12-03'];
         yield 'time' => ['Failed at 12:30:45 sharp'];
         yield 'long tool name without digits' => ['Used shopware-entity-upsert-and-delete-everything first'];
@@ -404,9 +420,9 @@ class McpFeedbackScrubberTest extends TestCase
         static::assertSame(['productId', 'email', 'limit'], $names);
     }
 
-    public function testParameterNamesAcceptAListOfNames(): void
+    public function testParameterNamesSkipEntriesWithoutAName(): void
     {
-        static::assertSame(['productId', 'limit'], $this->scrubber->parameterNames(['productId', 'limit', 'productId', ''], 10, 64));
+        static::assertSame(['productId'], $this->scrubber->parameterNames(['Jörg Müller', 'productId' => 'x'], 10, 64));
     }
 
     public function testParameterNamesAreScrubbedCappedAndLimited(): void
@@ -428,8 +444,8 @@ class McpFeedbackScrubberTest extends TestCase
         );
     }
 
-    public function testParameterNamesGivenAsAListAreNoValues(): void
+    public function testParameterValuesIncludeEntriesWithoutAName(): void
     {
-        static::assertSame([], $this->scrubber->parameterValues(['filters', 'limit']));
+        static::assertSame(['Jörg Müller'], $this->scrubber->parameterValues(['Jörg Müller']));
     }
 }

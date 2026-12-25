@@ -31,7 +31,7 @@ class FeedbackToolIntegrationTest extends TestCase
         static::assertTrue(static::getContainer()->getParameter('shopware.mcp.feedback_tool_enabled'));
     }
 
-    public function testReturnsAnAnonymousReportWithTheServerSideEnvironment(): void
+    public function testReturnsAScrubbedReportWithTheServerSideEnvironment(): void
     {
         $browser = $this->getBrowser();
         $sessionId = $this->initialize($browser);

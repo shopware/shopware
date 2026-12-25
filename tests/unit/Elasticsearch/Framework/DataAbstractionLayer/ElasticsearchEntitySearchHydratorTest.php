@@ -72,28 +72,6 @@ class ElasticsearchEntitySearchHydratorTest extends TestCase
         static::assertSame(['1', '2'], $idSearchResult->getIds());
     }
 
-    public function testHydrateDropsPurchasePrices(): void
-    {
-        $result = [
-            'hits' => [
-                'hits' => [
-                    [
-                        '_id' => '1',
-                        '_score' => 1.0,
-                        '_source' => [
-                            'field' => 'value',
-                            'purchasePricesByCurrency' => ['c_b7d2554b0ce847cd82f3ac9bd1c0dfca' => ['gross' => 5.95, 'net' => 5.0]],
-                        ],
-                    ],
-                ],
-            ],
-        ];
-
-        $idSearchResult = $this->hydrator->hydrate(static::createStub(ProductDefinition::class), new Criteria(), $this->context, $result);
-
-        static::assertArrayNotHasKey('purchasePricesByCurrency', $idSearchResult->getDataOfId('1'));
-    }
-
     public function testHydratePassesMatchedQueriesThroughInExplainMode(): void
     {
         $definition = static::createStub(ProductDefinition::class);
@@ -147,6 +125,38 @@ class ElasticsearchEntitySearchHydratorTest extends TestCase
         $idSearchResult = $this->hydrator->hydrate($definition, $criteria, $this->context, $result);
 
         static::assertNull($idSearchResult->getDataFieldOfId('1', 'matched_queries'));
+    }
+
+    public function testHydrateKeepsOnlyTheSearchMetadataOfTheIndexedDocument(): void
+    {
+        $definition = static::createStub(ProductDefinition::class);
+        $criteria = new Criteria();
+        $result = [
+            'hits' => [
+                'hits' => [
+                    [
+                        '_id' => '1',
+                        '_score' => 1.5,
+                        '_source' => [
+                            'id' => '1',
+                            'autoIncrement' => 42,
+                            'name' => ['2fbb5fe2e29a4d70aa5854ce7ce3e20b' => 'Product'],
+                            'stock' => 10,
+                        ],
+                    ],
+                    [
+                        '_id' => '2',
+                        '_score' => 0.5,
+                        '_source' => ['name' => ['2fbb5fe2e29a4d70aa5854ce7ce3e20b' => 'Other product']],
+                    ],
+                ],
+            ],
+        ];
+
+        $idSearchResult = $this->hydrator->hydrate($definition, $criteria, $this->context, $result);
+
+        static::assertSame(['autoIncrement' => 42, 'id' => '1', '_score' => 1.5], $idSearchResult->getDataOfId('1'));
+        static::assertSame(['id' => '2', '_score' => 0.5], $idSearchResult->getDataOfId('2'));
     }
 
     public function testHydrateWithoutTotal(): void

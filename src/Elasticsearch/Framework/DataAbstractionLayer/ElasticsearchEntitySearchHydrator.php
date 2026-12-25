@@ -43,12 +43,12 @@ class ElasticsearchEntitySearchHydrator extends AbstractElasticsearchSearchHydra
         $data = [];
         foreach ($hits as $hit) {
             $id = $hit['_id'];
-            unset($hit['_source']['purchasePricesByCurrency']);
+            $source = $hit['_source'] ?? [];
 
             $data[$id] = [
                 'primaryKey' => $id,
                 'data' => array_merge(
-                    $hit['_source'] ?? [],
+                    \array_key_exists('autoIncrement', $source) ? ['autoIncrement' => $source['autoIncrement']] : [],
                     ['id' => $id, '_score' => $hit['_score']],
                     // Explain mode only: pass the per-clause scores through for the admin
                     // live-search preview; normal searches must not leak clause lists.

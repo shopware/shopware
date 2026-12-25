@@ -360,7 +360,10 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                     '_count' => 1,
                     'name' => $parentNames,
                 ] : null,
-                'description' => ElasticsearchFieldMapper::translated(field: 'description', items: $translation),
+                'description' => array_map(
+                    static fn (?string $description): ?string => $description === null ? null : ElasticsearchIndexingUtils::stripHtml($description),
+                    ElasticsearchFieldMapper::translated(field: 'description', items: $translation, stripText: false),
+                ),
                 'metaTitle' => ElasticsearchFieldMapper::translated(field: 'metaTitle', items: $translation),
                 'metaDescription' => ElasticsearchFieldMapper::translated(field: 'metaDescription', items: $translation),
                 'customSearchKeywords' => ElasticsearchFieldMapper::translated(field: 'customSearchKeywords', items: $translation),

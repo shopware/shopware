@@ -151,13 +151,19 @@ export default class GoogleAnalyticsPlugin extends Plugin
             return;
         }
 
-        if (analyticsEnabled || adsEnabled) {
+        // The update only contains changed cookies, so the stored value applies to the others
+        const trackingEnabled = (analyticsEnabled ?? CookieStorageHelper.getItem(this.cookieEnabledName))
+            || (adsEnabled ?? CookieStorageHelper.getItem(this.cookieAdsEnabledName));
+
+        if (trackingEnabled) {
             this.startGoogleAnalytics();
-            return;
+        } else {
+            this.disableEvents();
         }
 
-        this.removeCookies();
-        this.disableEvents();
+        if (!trackingEnabled || analyticsEnabled === false) {
+            this.removeCookies();
+        }
     }
 
     removeCookies() {

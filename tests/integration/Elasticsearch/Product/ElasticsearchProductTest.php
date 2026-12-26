@@ -2484,6 +2484,51 @@ class ElasticsearchProductTest extends TestCase
         static::assertSame('2019-01-01T10:11:00+00:00', $product['releaseDate']);
     }
 
+    public function testDateMetricAggregationsReturnTheSameFormatAsTheDal(): void
+    {
+        $criteria = new Criteria(self::$indexedIds->getList(['product-1', 'product-2']));
+        $criteria->addAggregation(new MaxAggregation('max-created-at', 'product.createdAt'));
+        $criteria->addAggregation(new MinAggregation('min-created-at', 'product.createdAt'));
+        $criteria->addAggregation(new StatsAggregation('release-date-stats', 'product.releaseDate'));
+
+        $esCriteria = clone $criteria;
+        $esCriteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+
+        $results = [
+            'DAL' => $this->productRepository->aggregate($criteria, $this->context),
+            'Elasticsearch' => $this->createEntityAggregator()->aggregate($this->productDefinition, $esCriteria, $this->context),
+        ];
+
+        foreach ($results as $source => $aggregations) {
+            $maxCreatedAt = $aggregations->get('max-created-at');
+            static::assertInstanceOf(MaxResult::class, $maxCreatedAt);
+            static::assertSame('2019-01-02 10:11:00.000', $maxCreatedAt->getMax(), $source);
+
+            $minCreatedAt = $aggregations->get('min-created-at');
+            static::assertInstanceOf(MinResult::class, $minCreatedAt);
+            static::assertSame('2019-01-01 10:11:00.000', $minCreatedAt->getMin(), $source);
+
+            $releaseDateStats = $aggregations->get('release-date-stats');
+            static::assertInstanceOf(StatsResult::class, $releaseDateStats);
+            static::assertSame('2019-01-01 10:11:00.000', $releaseDateStats->getMin(), $source);
+            static::assertSame('2019-01-01 10:13:00.000', $releaseDateStats->getMax(), $source);
+        }
+    }
+
+    public function testBooleanMaxAggregationKeepsTheNumericValue(): void
+    {
+        $criteria = new Criteria(self::$indexedIds->getList(['product-1', 'product-2']));
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->addAggregation(new MaxAggregation('max-shipping-free', 'product.shippingFree'));
+
+        $result = $this->createEntityAggregator()
+            ->aggregate($this->productDefinition, $criteria, $this->context)
+            ->get('max-shipping-free');
+
+        static::assertInstanceOf(MaxResult::class, $result);
+        static::assertSame(0.0, $result->getMax());
+    }
+
     public function testProductSizeWidthHeightStockSales(): void
     {
         $ids = self::$indexedIds;

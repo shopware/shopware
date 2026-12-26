@@ -238,6 +238,31 @@ class CheapestPriceUpdaterTest extends TestCase
         );
     }
 
+    #[TestDox('Only variants that are closeout and unavailable themselves are stored as hidden, the parent flags are ignored')]
+    public function testUpdateStoresHiddenCloseoutVariantIdsFromTheVariantsOwnFlags(): void
+    {
+        $parentId = Uuid::randomHex();
+        $hiddenVariantId = Uuid::randomHex();
+        $availableVariantId = Uuid::randomHex();
+
+        $updater = $this->createMockedUpdater([], [], null, [
+            $this->createDefaultRow($parentId, $parentId, self::PRICE_JSON, 2, true, false),
+            $this->createDefaultRow($parentId, $hiddenVariantId, null, 0, true, false),
+            $this->createDefaultRow($parentId, $availableVariantId, null, 0, true, true),
+        ]);
+        $capturedPrices = $this->captureWrittenCheapestPrices();
+
+        $updater->update([$parentId], Context::createDefaultContext());
+
+        $writtenPrices = $capturedPrices->getArrayCopy();
+        static::assertCount(1, $writtenPrices);
+        $container = Serialization::assertUnserializedInstanceOf(CheapestPriceContainer::class, $writtenPrices[0]);
+
+        static::assertSame([$hiddenVariantId => true], $container->getVars()['hiddenCloseoutVariantIds']);
+        static::assertSame([$hiddenVariantId, $availableVariantId], $container->getVariantIds());
+        static::assertArrayNotHasKey('is_closeout', $container->getDefault() ?? []);
+    }
+
     #[TestDox('A container whose stored hash is unchanged is not written again')]
     public function testUnchangedContainerIsNotWrittenAgain(): void
     {
@@ -443,15 +468,16 @@ class CheapestPriceUpdaterTest extends TestCase
     /**
      * @param array<int, array<string, mixed>> $dataResults
      * @param array<int, array<string, mixed>> $visibilityResults
+     * @param array<int, array<string, mixed>> $defaultResults
      * @param positive-int $indexingBatchSize
      */
-    private function createMockedUpdater(array $dataResults, array $visibilityResults, ?EventDispatcherInterface $dispatcher = null, int $indexingBatchSize = 500): CheapestPriceUpdater
+    private function createMockedUpdater(array $dataResults, array $visibilityResults, ?EventDispatcherInterface $dispatcher = null, array $defaultResults = [], int $indexingBatchSize = 500): CheapestPriceUpdater
     {
         $result1 = static::createStub(Result::class);
         $result1->method('fetchAllAssociative')->willReturn($dataResults);
 
         $result2 = static::createStub(Result::class);
-        $result2->method('fetchAllAssociative')->willReturn([]);
+        $result2->method('fetchAllAssociative')->willReturn($defaultResults);
 
         $this->queryBuilder->method('executeQuery')->willReturnOnConsecutiveCalls($result1, $result2);
 
@@ -485,6 +511,27 @@ class CheapestPriceUpdaterTest extends TestCase
             'purchase_unit' => null,
             'reference_unit' => null,
             'child_count' => null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function createDefaultRow(string $parentId, string $variantId, ?string $priceJson, int $childCount, bool $isCloseout, bool $available): array
+    {
+        return [
+            'parent_id' => $parentId,
+            'variant_id' => $variantId,
+            'rule_id' => null,
+            'is_ranged' => 0,
+            'price' => $priceJson,
+            'min_purchase' => 1,
+            'unit_id' => null,
+            'purchase_unit' => null,
+            'reference_unit' => null,
+            'is_closeout' => (int) $isCloseout,
+            'available' => (int) $available,
+            'child_count' => $childCount,
         ];
     }
 }

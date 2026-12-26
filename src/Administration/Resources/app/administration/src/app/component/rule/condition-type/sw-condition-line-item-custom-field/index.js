@@ -1,6 +1,7 @@
 import template from './sw-condition-line-item-custom-field.html.twig';
 import './sw-condition-line-item-custom-field.scss';
 import { RULE_BETWEEN_OPERATOR_MIXIN_NAME } from 'src/app/mixin/rule-between-operator.mixin';
+import CustomFieldLabelSearchCriteria from 'src/app/component/rule/condition-type/custom-field-label-search-criteria';
 
 const { Filter, Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -16,7 +17,10 @@ export default {
 
     computed: {
         customFieldCriteria() {
-            return new Criteria(1, 25)
+            return new CustomFieldLabelSearchCriteria(1, 25, [
+                this.swInlineSnippetLocale,
+                this.swInlineSnippetFallbackLocale,
+            ])
                 .addAssociation('customFieldSet')
                 .addFilter(Criteria.equals('customFieldSet.relations.entityName', 'product'))
                 .addSorting(Criteria.sort('customFieldSet.name', 'ASC'));

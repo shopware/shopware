@@ -49,6 +49,8 @@ const mockCustomFields = new EntityCollection(
     null,
 );
 
+const customFieldSearch = jest.fn(() => Promise.resolve(mockCustomFields));
+
 const defaultProps = () => ({
     condition: { value: { renderedField: '' } },
 });
@@ -108,7 +110,7 @@ async function createWrapper(props = defaultProps()) {
                         create: (param) => {
                             if (param === 'custom_field') {
                                 return {
-                                    search: () => Promise.resolve(mockCustomFields),
+                                    search: customFieldSearch,
                                 };
                             }
 
@@ -288,5 +290,43 @@ describe('components/rule/condition-type/sw-condition-customer-custom-field', ()
         const description = document.body.querySelector('.sw-select-result__result-item-description').textContent;
         expect(description).toHaveLength(20);
         expect(description.endsWith('...')).toBe(true);
+    });
+
+    /**
+     * Custom fields could only be found by their technical name, not by the label merchants see.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23792
+     */
+    it('should search custom fields by their label', async () => {
+        const session = Shopware.Store.get('session');
+        const previousLocale = session.currentLocale;
+        const previousFallbackLocale = Shopware.Context.app.fallbackLocale;
+        session.currentLocale = 'de-DE';
+        Shopware.Context.app.fallbackLocale = 'en-GB';
+
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        await wrapper.find('.sw-entity-single-select .sw-select__selection').trigger('click');
+        await wrapper.find('.sw-entity-single-select input').setValue('Treue');
+        await (await wrapTestComponent('sw-entity-single-select')).methods.debouncedSearch.flush();
+        await flushPromises();
+
+        session.currentLocale = previousLocale;
+        Shopware.Context.app.fallbackLocale = previousFallbackLocale;
+
+        const [criteria] = customFieldSearch.mock.calls.at(-1);
+        expect(criteria.parse()).toEqual(
+            expect.objectContaining({
+                term: 'Treue',
+                filter: [
+                    Shopware.Data.Criteria.equals('customFieldSet.relations.entityName', 'customer'),
+                ],
+                query: [
+                    { score: 250, query: Shopware.Data.Criteria.contains('config.label.de-DE', 'Treue') },
+                    { score: 250, query: Shopware.Data.Criteria.contains('config.label.en-GB', 'Treue') },
+                ],
+            }),
+        );
     });
 });

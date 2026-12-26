@@ -1,3 +1,5 @@
+import type { WhatsNewPlugin } from './whats-new.store';
+
 const { hasOwnProperty } = Shopware.Utils.object;
 
 /**
@@ -10,6 +12,7 @@ export interface SettingsItem {
     id?: string;
     label?: string;
     since?: string;
+    plugin?: WhatsNewPlugin;
     to?:
         | {
               name: string;

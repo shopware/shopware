@@ -49,6 +49,12 @@ export interface ContextState {
                 recordedAt: string;
                 type: 'install' | 'update';
             }[];
+            pluginUpdateHistory?: {
+                plugin: string;
+                from: string;
+                to: string;
+                recordedAt: string;
+            }[];
             shopId: null | string;
             appUrl: null | string;
         };

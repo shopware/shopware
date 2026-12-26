@@ -226,7 +226,8 @@ class InfoController extends AbstractController
                 'minSearchTermLength' => $this->systemConfigService->getInt('core.search.minSearchTermLength') ?: 2,
             ],
             'inAppPurchases' => $this->inAppPurchase->all(),
-            'versionHistory' => $this->versionHistory->all(),
+            'versionHistory' => $this->versionHistory->shopwareVersions(),
+            'pluginUpdateHistory' => $this->versionHistory->pluginUpdates(),
         ];
 
         $config = $this->eventDispatcher->dispatch(new AdminInfoConfigEvent($config))->getConfig();

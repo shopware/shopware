@@ -188,6 +188,9 @@ class AppManager
     {
         $this->validateApp($manifest, $context);
 
+        // Registering clears the pending secret, the only marker that the installation never finished.
+        $completesInstallation = $manifest->getSetup() !== null && $this->hasUnfinishedInstallation($app);
+
         $defaultLocale = $this->getDefaultLocale($context);
         $metadata = $manifest->getMetadata()->toArray($defaultLocale);
         $appEntity = $this->persistApp(
@@ -200,11 +203,29 @@ class AppManager
             false
         );
 
+        if ($completesInstallation) {
+            $this->completeInstallation(
+                $appEntity,
+                $manifest,
+                new AppInstallParameters(activate: $parameters->activateOnInstall),
+                $context
+            );
+        }
+
         $this->activeAppsLoader->reset();
 
         $event = new AppUpdatedEvent($appEntity, $manifest, $context);
         $this->eventDispatcher->dispatch($event);
         $this->scriptExecutor->execute(new AppUpdatedHook($event));
+    }
+
+    /**
+     * The first registration never confirmed: the app has no secret, only a pending one its server may already hold.
+     */
+    public function hasUnfinishedInstallation(AppEntity $app): bool
+    {
+        return !$app->getAppSecret()
+            && $this->appSecretStore->has(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $app->getName());
     }
 
     /**
@@ -423,9 +444,6 @@ class AppManager
         Context $context,
         bool $install
     ): AppEntity {
-        // accessToken is not set on update, but in that case we don't run registration, so we won't need it
-        $secretAccessKey = $metadata['accessToken'] ?? '';
-
         $app = $this->persistAppMetadata($manifest, $parameters, $metadata, $id, $context);
 
         // If the app has no secret yet, but now specifies setup data we do a registration to get an app secret
@@ -434,8 +452,17 @@ class AppManager
         // in that case we still need to run the registration to rotate that secret
         if ((!$app->getAppSecret() || $install) && $manifest->getSetup()) {
             try {
-                $this->registrationService->registerApp($manifest, $id, $secretAccessKey, $context);
-            } catch (AppRegistrationException $e) {
+                if ($install) {
+                    $this->registrationService->registerApp($manifest, $id, $metadata['accessToken'], $context);
+                } else {
+                    // Only the hash of the integration secret is stored, so an update has to issue new credentials.
+                    $this->appSecretRotationService->rotateNow($id, $context, AppSecretRotationService::TRIGGER_RECOVERY);
+                }
+            } catch (AppException $e) {
+                if (!$e instanceof AppRegistrationException && $e->getErrorCode() !== AppException::APP_SECRET_RECOVERY_FAILED) {
+                    throw $e;
+                }
+
                 // An ambiguous failure leaves an unconfirmed secret the app may already hold, so deleting
                 // the app would lose it — keep the half-installed app for a later installation repair.
                 if (!$this->appSecretStore->has(AppRegistrationService::APP_SECRET_TYPE_UNCONFIRMED, $app->getName())) {

@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\App\Url\AppUrlVerifier;
 use Shopware\Core\Framework\App\Url\VerificationState;
 use Shopware\Core\Framework\App\Url\VerificationStatus;
@@ -36,7 +37,7 @@ class AppUrlVerifierTest extends TestCase
         $http = new MockHttpClient(new MockResponse('', ['http_code' => 204]));
         $lockFactory = new LockFactory(new InMemoryStore());
 
-        $verifier = new AppUrlVerifier('dev', '6.7.1.0', $cache, $http, $lockFactory, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('dev', '6.7.1.0', $cache, $http, new LockManager($lockFactory), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
         static::assertTrue($verifier->verify());
     }
 
@@ -52,7 +53,7 @@ class AppUrlVerifierTest extends TestCase
         $lockFactory = static::createStub(LockFactory::class);
         $lockFactory->method('createLock')->willReturn($lock);
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $lockFactory, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($lockFactory), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         static::assertTrue($verifier->verify());
     }
@@ -70,7 +71,7 @@ class AppUrlVerifierTest extends TestCase
         $lockFactory = static::createStub(LockFactory::class);
         $lockFactory->method('createLock')->willReturn($lock);
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $lockFactory, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($lockFactory), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         static::assertTrue($verifier->verify());
     }
@@ -88,7 +89,7 @@ class AppUrlVerifierTest extends TestCase
         $clock = new MockClock();
         $locks = new LockFactory(new InMemoryStore());
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, new MockHttpClient($responseFactory), $locks, static::createStub(LoggerInterface::class), $clock, appUrl: $url, appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, new MockHttpClient($responseFactory), new LockManager($locks), static::createStub(LoggerInterface::class), $clock, appUrl: $url, appUrlCheckDisabled: false);
         $result = $verifier->verify();
         $state = $verifier->getCurrentState();
 
@@ -211,7 +212,7 @@ class AppUrlVerifierTest extends TestCase
             )
         );
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $locks, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($locks), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
         foreach ($steps as $step) {
             if ($step['sleep'] > 0) {
                 $clock->sleep($step['sleep']);
@@ -273,7 +274,7 @@ class AppUrlVerifierTest extends TestCase
 
         $http = new MockHttpClient(new MockResponse('server error', ['http_code' => 500]));
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $locks, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($locks), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
         $result = $verifier->verify();
         $state = $verifier->getCurrentState();
 
@@ -298,7 +299,7 @@ class AppUrlVerifierTest extends TestCase
             new MockResponse('server error', ['http_code' => 500]),
         ]);
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $locks, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($locks), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
         $verifier->verify();
         static::assertSame(1, $http->getRequestsCount());
 
@@ -322,7 +323,7 @@ class AppUrlVerifierTest extends TestCase
             new MockResponse('', ['http_code' => 204]),
         ]);
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $locks, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($locks), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
         $result = $verifier->verify();
         $state = $verifier->getCurrentState();
         static::assertTrue($result);
@@ -357,7 +358,7 @@ class AppUrlVerifierTest extends TestCase
         $cache->save($item);
 
         $http = new MockHttpClient(new MockResponse('server error', ['http_code' => 500]));
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $locks, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($locks), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
         $result = $verifier->verify();
         $state = $verifier->getCurrentState();
         static::assertTrue($result);
@@ -400,7 +401,7 @@ class AppUrlVerifierTest extends TestCase
         $cache->save($item);
 
         $http = new MockHttpClient(new MockResponse('', ['http_code' => 204]));
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $locks, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($locks), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
         $state = $verifier->getCurrentState();
         self::assertState(['status' => VerificationStatus::SOFT_FAIL, 'tries' => 2], $state);
 
@@ -418,7 +419,7 @@ class AppUrlVerifierTest extends TestCase
         $locks = new LockFactory(new InMemoryStore());
 
         $http = new MockHttpClient(new MockResponse('', ['http_code' => 204]));
-        $verifier = new AppUrlVerifier('dev', '6.7.1.0', $cache, $http, $locks, static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('dev', '6.7.1.0', $cache, $http, new LockManager($locks), static::createStub(LoggerInterface::class), $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
         $result = $verifier->forceVerify();
         self::assertState(['status' => VerificationStatus::PASS, 'tries' => 1, 'at' => $clock->now()], $result);
         static::assertSame(1, $http->getRequestsCount());
@@ -438,7 +439,7 @@ class AppUrlVerifierTest extends TestCase
         ));
 
         $http = new MockHttpClient();
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $lockFactory, static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($lockFactory), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         $state = $verifier->forceVerify();
 
@@ -457,7 +458,7 @@ class AppUrlVerifierTest extends TestCase
         $lockFactory->method('createLock')->willReturn($lock);
 
         $http = new MockHttpClient(new MockResponse('', ['http_code' => 204]));
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, $lockFactory, static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockManager($lockFactory), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         $state = $verifier->forceVerify();
 
@@ -467,7 +468,7 @@ class AppUrlVerifierTest extends TestCase
     public function testVerifyNowReusesAPass(): void
     {
         $http = new MockHttpClient(new MockResponse('', ['http_code' => 204]));
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockManager(new LockFactory(new InMemoryStore())), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
         $first = $verifier->forceVerify();
         $second = $verifier->forceVerify();
 
@@ -482,7 +483,7 @@ class AppUrlVerifierTest extends TestCase
             new MockResponse('not found', ['http_code' => 404]),
             new MockResponse('', ['http_code' => 204]),
         ]);
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockManager(new LockFactory(new InMemoryStore())), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
         self::assertState(['status' => VerificationStatus::HARD_FAIL], $verifier->forceVerify());
         self::assertState(['status' => VerificationStatus::PASS], $verifier->forceVerify());
         static::assertSame(2, $http->getRequestsCount());
@@ -494,7 +495,7 @@ class AppUrlVerifierTest extends TestCase
             new MockResponse('', ['http_code' => 204]),
             new MockResponse('not found', ['http_code' => 404]),
         ]);
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockManager(new LockFactory(new InMemoryStore())), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
         self::assertState(['status' => VerificationStatus::PASS], $verifier->forceVerify());
 
         $verifier->reset();
@@ -507,7 +508,7 @@ class AppUrlVerifierTest extends TestCase
     {
         $http = new MockHttpClient(new MockResponse('', ['http_code' => 404]));
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockManager(new LockFactory(new InMemoryStore())), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         static::assertFalse($verifier->verifyForAdministration());
     }
@@ -516,7 +517,7 @@ class AppUrlVerifierTest extends TestCase
     {
         $http = new MockHttpClient(new MockResponse('', ['http_code' => 404]));
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: true);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', new ArrayAdapter(), $http, new LockManager(new LockFactory(new InMemoryStore())), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: true);
 
         static::assertTrue($verifier->verifyForAdministration());
         static::assertSame(0, $http->getRequestsCount());
@@ -525,7 +526,7 @@ class AppUrlVerifierTest extends TestCase
     public function testGetCurrentStateReturnsNullWhenCacheEmpty(): void
     {
         $cache = new ArrayAdapter();
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, new MockHttpClient(), new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, new MockHttpClient(), new LockManager(new LockFactory(new InMemoryStore())), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         static::assertNull($verifier->getCurrentState());
     }
@@ -533,7 +534,7 @@ class AppUrlVerifierTest extends TestCase
     public function testGetCurrentState(): void
     {
         $cache = new ArrayAdapter();
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, new MockHttpClient(), new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, new MockHttpClient(), new LockManager(new LockFactory(new InMemoryStore())), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         $state = new VerificationState(
             'https://example.com',
@@ -554,7 +555,7 @@ class AppUrlVerifierTest extends TestCase
     #[DataProvider('completeVerificationProvider')]
     public function testCompleteVerification(ArrayAdapter $cache, string $runId, string $token, bool $expectedResult): void
     {
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, new MockHttpClient(), new LockFactory(new InMemoryStore()), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, new MockHttpClient(), new LockManager(new LockFactory(new InMemoryStore())), static::createStub(LoggerInterface::class), new MockClock(), appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         $result = $verifier->completeVerification($runId, $token);
 
@@ -627,7 +628,7 @@ class AppUrlVerifierTest extends TestCase
                 ['info' => 'Unexpected response from APP_URL verification endpoint: HTTP code: "404" body: "not found"', 'numTries' => 1]
             );
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $locks, $logger, $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($locks), $logger, $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         $result = $verifier->verify();
         static::assertFalse($result);
@@ -648,7 +649,7 @@ class AppUrlVerifierTest extends TestCase
                 ['info' => 'Unexpected response from APP_URL verification endpoint: HTTP code: "500" body: "server error"', 'numTries' => 1]
             );
 
-        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, $locks, $logger, $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
+        $verifier = new AppUrlVerifier('prod', '6.7.1.0', $cache, $http, new LockManager($locks), $logger, $clock, appUrl: 'https://example.com', appUrlCheckDisabled: false);
 
         $result = $verifier->verify();
         static::assertTrue($result);

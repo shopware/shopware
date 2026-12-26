@@ -5,11 +5,11 @@ namespace Shopware\Core\Framework\App\Url;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
+use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Lock\Exception\ExceptionInterface as LockException;
-use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\LockInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
@@ -40,7 +40,7 @@ class AppUrlVerifier implements ResetInterface
         private readonly string $shopwareVersion,
         private readonly CacheItemPoolInterface&CacheInterface $cache,
         private readonly HttpClientInterface $httpClient,
-        private readonly LockFactory $lockFactory,
+        private readonly LockManager $lockManager,
         private readonly LoggerInterface $logger,
         private readonly ClockInterface $clock,
         private readonly string $appUrl,
@@ -69,10 +69,8 @@ class AppUrlVerifier implements ResetInterface
             return $this->pass;
         }
 
-        $lock = $this->lockFactory->createLock('app-url-verification-force', 10);
-
         try {
-            $lock->acquire(true);
+            $lock = $this->lockManager->waitAndAcquire('app-url-verification-force', ttl: 10);
         } catch (LockException $e) {
             return $this->recordLockFailure($e);
         }
@@ -102,15 +100,15 @@ class AppUrlVerifier implements ResetInterface
             return true;
         }
 
-        $lock = $this->lockFactory->createLock('app-url-verification', 10);
-
         try {
-            if (!$lock->acquire()) {
-                // another verification is running, let app communications continue
-                return true;
-            }
+            $lock = $this->lockManager->acquireIfFree('app-url-verification', ttl: 10);
         } catch (LockException $e) {
             return $this->recordLockFailure($e)->isNotHardFail();
+        }
+
+        if ($lock === null) {
+            // another verification is running, let app communications continue
+            return true;
         }
 
         try {

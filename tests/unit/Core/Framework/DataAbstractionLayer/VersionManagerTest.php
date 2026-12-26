@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Api\Acl\AclWriteValidator;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
@@ -188,7 +189,7 @@ class VersionManagerTest extends TestCase
 
         $this->versionManager = $this->createVersionManager([
             'registry' => $registry,
-            'lockFactory' => $lockFactory,
+            'lockManager' => new LockManager($lockFactory),
         ]);
 
         $versionId = 'version-id';
@@ -215,7 +216,7 @@ class VersionManagerTest extends TestCase
 
         $versionManager = $this->createVersionManager([
             'entitySearcher' => $entitySearcherMock,
-            'lockFactory' => $lockFactory,
+            'lockManager' => new LockManager($lockFactory),
         ]);
 
         $versionId = 'non-existent-version-id';
@@ -241,7 +242,7 @@ class VersionManagerTest extends TestCase
             'versionCommitDefinition' => static::createStub(VersionCommitDefinition::class),
             'versionCommitDataDefinition' => static::createStub(VersionCommitDataDefinition::class),
             'versionDefinition' => static::createStub(VersionDefinition::class),
-            'lockFactory' => static::createStub(LockFactory::class),
+            'lockManager' => new LockManager(static::createStub(LockFactory::class)),
             'clock' => new NativeClock(),
             'clonePayloadBuilder' => new ClonePayloadBuilder(new NativeClock()),
             'writeCommandExtractor' => static::createStub(WriteCommandExtractor::class),
@@ -262,7 +263,7 @@ class VersionManagerTest extends TestCase
             $params['versionCommitDefinition'],
             $params['versionCommitDataDefinition'],
             $params['versionDefinition'],
-            $params['lockFactory'],
+            $params['lockManager'],
             $params['clock'],
             $params['clonePayloadBuilder'],
             $params['writeCommandExtractor'],

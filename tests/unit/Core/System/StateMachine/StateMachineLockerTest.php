@@ -5,12 +5,12 @@ namespace Shopware\Tests\Unit\Core\System\StateMachine;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateCollection;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\System\StateMachine\StateMachineEntity;
-use Shopware\Core\System\StateMachine\StateMachineException;
 use Shopware\Core\System\StateMachine\StateMachineLocker;
 use Shopware\Core\System\StateMachine\StateMachineTransitionResult;
 use Shopware\Core\System\StateMachine\Transition;
@@ -32,7 +32,7 @@ class StateMachineLockerTest extends TestCase
     protected function setUp(): void
     {
         $this->lockFactory = new LockFactory(new InMemoryStore());
-        $this->locker = new StateMachineLocker($this->lockFactory);
+        $this->locker = new StateMachineLocker(new LockManager($this->lockFactory));
     }
 
     public function testLockedExecutesClosure(): void
@@ -93,7 +93,7 @@ class StateMachineLockerTest extends TestCase
         $context = Context::createDefaultContext();
         $lockFactory = $this->createMock(LockFactory::class);
         $lock = $this->createMock(SharedLockInterface::class);
-        $locker = new StateMachineLocker($lockFactory);
+        $locker = new StateMachineLocker(new LockManager($lockFactory));
 
         $lockFactory->expects($this->once())
             ->method('createLock')
@@ -120,36 +120,6 @@ class StateMachineLockerTest extends TestCase
         );
 
         static::assertSame($transitionResult, $result);
-    }
-
-    public function testLockedThrowsExceptionOnFailure(): void
-    {
-        $transition = $this->createTransition();
-        $context = Context::createDefaultContext();
-        $lockFactory = $this->createMock(LockFactory::class);
-        $lock = $this->createMock(SharedLockInterface::class);
-        $locker = new StateMachineLocker($lockFactory);
-
-        $lockFactory->expects($this->once())
-            ->method('createLock')
-            ->with($locker->getLockKey($transition, $context), 5.0, true)
-            ->willReturn($lock);
-
-        $lock->expects($this->once())
-            ->method('acquire')
-            ->with(true)
-            ->willReturn(false);
-
-        $lock->expects($this->never())
-            ->method('release');
-
-        $this->expectExceptionObject(StateMachineException::stateMachineTransitionLocked('order_transaction', '018f7bb26244728091f5077b7c20f8ca'));
-
-        $locker->locked(
-            $transition,
-            $context,
-            fn (): StateMachineTransitionResult => $this->createTransitionResult()
-        );
     }
 
     public function testGetLockKey(): void
@@ -180,12 +150,12 @@ class StateMachineLockerTest extends TestCase
         $lockFactory = $this->createMock(LockFactory::class);
         $firstLock = $this->createMock(SharedLockInterface::class);
         $secondLock = $this->createMock(SharedLockInterface::class);
-        $locker = new StateMachineLocker($lockFactory);
+        $locker = new StateMachineLocker(new LockManager($lockFactory));
         $transitionResult = $this->createTransitionResult();
 
         $lockFactory->expects($this->exactly(2))
             ->method('createLock')
-            ->with($locker->getLockKey($transition, $context), 5.0, true)
+            ->with($locker->getLockKey($transition, $context), 5.0)
             ->willReturnOnConsecutiveCalls($firstLock, $secondLock);
 
         $firstLock->expects($this->once())

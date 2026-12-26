@@ -6,8 +6,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema;
+use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Log\Package;
-use Symfony\Component\Lock\LockFactory;
 
 /**
  * @internal
@@ -25,7 +25,7 @@ class CustomEntitySchemaUpdater
 
     public function __construct(
         private readonly Connection $connection,
-        private readonly LockFactory $lockFactory,
+        private readonly LockManager $lockManager,
         private readonly SchemaUpdater $schemaUpdater
     ) {
     }
@@ -45,13 +45,7 @@ class CustomEntitySchemaUpdater
 
     private function lock(\Closure $closure): void
     {
-        $lock = $this->lockFactory->createLock('custom-entity::schema-update', 30);
-
-        if ($lock->acquire(true)) {
-            $closure();
-
-            $lock->release();
-        }
+        $this->lockManager->waitAndRun('custom-entity::schema-update', $closure, ttl: 30);
     }
 
     private function applyNewSchema(Schema $baseSchema, Schema $update): void

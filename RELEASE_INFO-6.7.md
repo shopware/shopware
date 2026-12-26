@@ -76,6 +76,16 @@ A subclass that overrides `__invoke()` must keep the parameters an inherited `#[
 Rename the parameter back, or declare the subclass's own `#[McpToolRequires]`.
 Store API tools do not inherit `#[McpToolRequires]`, because the Store API does not check Admin ACL privileges.
 
+### Lock helper `LockManager`
+
+The new service `Shopware\Core\Framework\Adapter\Lock\LockManager` wraps the lock workflows that core services repeated on top of `LockFactory`.
+It is experimental until 6.8, so method names and signatures may still change in a minor release.
+`runIfFree()` and `waitAndRun()` run a callback while holding a lock and always release it, also when the callback throws.
+`acquireIfFree()` and `waitAndAcquire()` hand the lock to the caller, who releases it.
+The `wait*` variants block until the lock is free; the `*IfFree` variants return `null` or run a fallback when the lock is held elsewhere.
+Core services that used `LockFactory` directly now take the `LockManager`; their lock keys, TTLs and blocking behavior are unchanged.
+`PromotionException::promotionUsageLocked()` and `StateMachineException::stateMachineTransitionLocked()` were deprecated, because the blocking lock acquisition never threw them.
+
 ### `WriteTypeIntendException` names the record that does not match
 
 When a DAL `create()` or `update()` meets a record that already exists or does not exist, the thrown `WriteTypeIntendException` now names that record.

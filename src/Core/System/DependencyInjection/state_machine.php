@@ -3,6 +3,7 @@
 namespace Shopware\Core\System\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
+use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriter;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineHistory\StateMachineHistoryDefinition;
@@ -57,7 +58,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(StateMachineLocker::class)
         ->args([
-            service('lock.factory'),
+            service(LockManager::class),
         ])
         ->tag('kernel.reset', ['method' => 'reset']);
 

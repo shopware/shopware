@@ -1758,6 +1758,12 @@ Affected components:
 - `sw-users-permissions-role-detail`
 - `sw-users-permissions-user-detail`
 
+### `Feature.silence()` accepts an async callback
+
+The experimental `Shopware.Feature.silence()` no longer throws when its callback returns a promise.
+It returns the promise and silences what the callback runs before its first `await`.
+Deprecated calls after that still report.
+
 ## Storefront
 
 ### Storefront sliders respect reduced motion

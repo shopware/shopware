@@ -126,9 +126,10 @@ export default class Feature {
      * `Feature::silent()`. Use it on the pre-major side of a feature-flag branch, where the old path still calls
      * deprecated APIs on purpose. Calls of the same APIs outside of it still report.
      *
-     * Silencing ends when `callback` returns, so it must be synchronous: a returned promise throws. Once
-     * `majorFlag` is active nothing is silenced, so a call outside of its branch still throws. An unknown flag, like
-     * the typo `V6_8_0`, silences nothing and logs an error.
+     * Silencing ends when `callback` returns. Of an async callback it covers what runs before the first `await`, like
+     * the guard of a deprecated async method, and the promise is returned. Once `majorFlag` is active nothing is
+     * silenced, so a call outside of its branch still throws. An unknown flag, like the typo `V6_8_0`, silences
+     * nothing and logs an error.
      *
      * @experimental stableVersion:v6.8.0 feature:ADMIN_DEPRECATION_SILENCE
      * @example
@@ -157,15 +158,7 @@ export default class Feature {
         this.silencedMajors.set(flag, (this.silencedMajors.get(flag) ?? 0) + 1);
 
         try {
-            const result = callback();
-
-            if (result instanceof Promise) {
-                throw new Error(
-                    `Feature.silence('${majorFlag}') silences only synchronous code: await outside of the callback.`,
-                );
-            }
-
-            return result;
+            return callback();
         } finally {
             const depth = (this.silencedMajors.get(flag) ?? 1) - 1;
 

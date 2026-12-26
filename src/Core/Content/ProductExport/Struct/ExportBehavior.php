@@ -15,6 +15,7 @@ class ExportBehavior
         private readonly bool $generateFooter = true,
         private readonly int $offset = 0,
         private readonly bool $allowEmpty = false,
+        private readonly bool $sparse = false,
     ) {
     }
 
@@ -54,5 +55,10 @@ class ExportBehavior
     public function allowEmpty(): bool
     {
         return $this->allowEmpty;
+    }
+
+    public function sparse(): bool
+    {
+        return $this->sparse;
     }
 }

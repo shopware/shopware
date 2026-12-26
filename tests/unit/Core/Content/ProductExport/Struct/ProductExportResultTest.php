@@ -17,10 +17,11 @@ class ProductExportResultTest extends TestCase
 {
     public function testSkippingTotalKeepsLaterNamedArgumentsUsable(): void
     {
-        $result = new ProductExportResult('content', [], offset: 250, hasNextBatch: true);
+        $result = new ProductExportResult('content', [], offset: 250, hasNextBatch: true, sparse: true);
 
         static::assertSame(250, $result->getOffset());
         static::assertTrue($result->hasNextBatch());
+        static::assertTrue($result->isSparse());
     }
 
     public function testPassingNonDefaultTotalTriggersDeprecation(): void

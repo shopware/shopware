@@ -42,7 +42,9 @@ class RefreshableAppDryRun extends AbstractAppLifecycle
     {
         $filter = static function (string $appName) use ($names): bool {
             foreach ($names as $name) {
-                return str_contains($appName, $name);
+                if (str_contains($appName, $name)) {
+                    return true;
+                }
             }
 
             return false;

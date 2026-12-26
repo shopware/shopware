@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Content\MeasurementSystem\TwigExtension;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\MeasurementSystem\DataAbstractionLayer\MeasurementDisplayUnitEntity;
@@ -13,6 +14,7 @@ use Shopware\Core\Content\MeasurementSystem\Unit\AbstractMeasurementUnitProvider
 use Shopware\Core\Content\MeasurementSystem\Unit\ConvertedUnit;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\System\SalesChannel\Context\LanguageInfo;
 use Shopware\Core\Test\Generator;
 
 /**
@@ -209,6 +211,32 @@ class MeasurementConvertUnitTwigFilterTest extends TestCase
         $result = $this->createFilter()->convert($twigContext, '100', 'mm', 'cm');
 
         static::assertSame('10 cm', $result);
+    }
+
+    #[DataProvider('localeProvider')]
+    public function testConvertFormatsTheValueForTheLanguageOfTheSalesChannelContext(string $localeCode, float $value, string $expected): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $context->setLanguageInfo(new LanguageInfo('Language', $localeCode));
+
+        $unitConverter = static::createStub(AbstractMeasurementUnitConverter::class);
+        $unitConverter->method('convert')->willReturn(new ConvertedUnit($value, 'kg'));
+        $this->unitConverter = $unitConverter;
+
+        $result = $this->createFilter()->convert(['context' => $context], $value, 'kg', 'kg');
+
+        static::assertSame($expected, $result);
+    }
+
+    /**
+     * @return iterable<string, array{string, float, string}>
+     */
+    public static function localeProvider(): iterable
+    {
+        yield 'German decimal separator' => ['de-DE', 1.586, '1,586 kg'];
+        yield 'English decimal separator' => ['en-GB', 1.586, '1.586 kg'];
+        yield 'no thousands separator' => ['de-DE', 1500.25, '1500,25 kg'];
+        yield 'whole number' => ['de-DE', 2.0, '2 kg'];
     }
 
     public function testConvertWithFloatValue(): void

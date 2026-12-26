@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\FullText\MatchQuery;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
@@ -317,6 +318,10 @@ class ElasticsearchProductDefinitionTest extends TestCase
                     'type' => 'object',
                     'dynamic' => true,
                 ],
+                'purchasePricesByCurrency' => [
+                    'type' => 'object',
+                    'dynamic' => true,
+                ],
                 'parent' => [
                     'type' => 'nested',
                     'properties' => [
@@ -547,6 +552,13 @@ class ElasticsearchProductDefinitionTest extends TestCase
                 ],
                 ['price_fields' => [
                     'path_match' => 'price.*.*',
+                    'mapping' => [
+                        'type' => 'double',
+                    ],
+                ],
+                ],
+                ['purchase_price_fields' => [
+                    'path_match' => 'purchasePricesByCurrency.*.*',
                     'mapping' => [
                         'type' => 'double',
                     ],
@@ -874,6 +886,11 @@ class ElasticsearchProductDefinitionTest extends TestCase
         );
 
         static::assertSame(
+            ['c_b7d2554b0ce847cd82f3ac9bd1c0dfca' => ['gross' => 5.95, 'net' => 5.0]],
+            $document['purchasePricesByCurrency']
+        );
+
+        static::assertSame(
             [
                 '809c1844f4734243b6aa04aba860cd45',
                 'e4a08f9dd88f4a228240de7107e4ae4b',
@@ -1039,6 +1056,43 @@ class ElasticsearchProductDefinitionTest extends TestCase
         $documents = $definition->fetch([$productId], Context::createDefaultContext());
 
         static::assertSame([], $documents[$productId]['documents']);
+    }
+
+    /**
+     * @return iterable<string, array{?string, ?float}>
+     */
+    public static function nullableNumberProvider(): iterable
+    {
+        yield 'a value is indexed as a number' => ['4.5', 4.5];
+        yield 'zero is a value' => ['0', 0.0];
+        yield 'no value stays empty' => [null, null];
+    }
+
+    #[DataProvider('nullableNumberProvider')]
+    public function testFetchingKeepsNumbersWithoutValueEmpty(?string $number, ?float $expected): void
+    {
+        $definition = $this->getDefinitionRegistry()->get(ProductDefinition::class);
+        static::assertInstanceOf(ProductDefinition::class, $definition);
+
+        $definition = new ElasticsearchProductDefinition(
+            $definition,
+            $this->getConnection(number: $number),
+            static::createStub(ProductSearchQueryBuilder::class),
+            static::createStub(ElasticsearchFieldBuilder::class),
+            static::createStub(ElasticsearchFieldMapper::class),
+            new StaticSalesChannelLanguageLoader([Defaults::LANGUAGE_SYSTEM => [TestDefaults::SALES_CHANNEL]]),
+            false,
+            'dev',
+            static::createStub(LanguageLoaderInterface::class)
+        );
+
+        $productId = $this->ids->get('product-1');
+        $document = $definition->fetch([$productId], Context::createDefaultContext())[$productId];
+
+        foreach (['weight', 'width', 'height', 'length', 'ratingAverage'] as $field) {
+            static::assertArrayHasKey($field, $document);
+            static::assertSame($expected, $document[$field], $field);
+        }
     }
 
     public function testFetchingSkipsPriceNotKeyedByCurrency(): void
@@ -1269,7 +1323,7 @@ class ElasticsearchProductDefinitionTest extends TestCase
         );
     }
 
-    private function getConnection(int $numberOfTranslations = 1, ?string $price = null): Stub&Connection
+    private function getConnection(int $numberOfTranslations = 1, ?string $price = null, ?string $number = '4'): Stub&Connection
     {
         $connection = static::createStub(Connection::class);
 
@@ -1288,13 +1342,13 @@ class ElasticsearchProductDefinitionTest extends TestCase
                     'markAsTopseller' => true,
                     'availableStock' => 5,
                     'tags' => '{}',
-                    'ratingAverage' => 4,
+                    'ratingAverage' => $number,
                     'sales' => 4,
                     'stock' => 4,
-                    'weight' => 4,
-                    'width' => 4,
-                    'height' => 4,
-                    'length' => 4,
+                    'weight' => $number,
+                    'width' => $number,
+                    'height' => $number,
+                    'length' => $number,
                     'productManufacturerId' => null,
                     'deliveryTimeId' => null,
                     'manufacturerNumber' => null,
@@ -1304,6 +1358,7 @@ class ElasticsearchProductDefinitionTest extends TestCase
                     'childCount' => 0,
                     'cheapest_price_accessor' => '{"rule-1": {"b7d2554b0ce847cd82f3ac9bd1c0dfca": {"gross": 5, "net": 4}, "b7d2554b0ce847cd82f3ac9bd1c0dfc2": {"gross": 5, "net": 4, "percentage": {"gross": 1, "net": 2}}}}',
                     'price' => $price ?? '{"cb7d2554b0ce847cd82f3ac9bd1c0dfca": {"currencyId": "b7d2554b0ce847cd82f3ac9bd1c0dfca", "net": 8, "gross": 10}, "cc0d2554b0ce847cd82f3ac9bd1c0dfca": {"currencyId": "c0d2554b0ce847cd82f3ac9bd1c0dfca", "net": 16, "gross": 20}}',
+                    'purchasePrices' => '{"cb7d2554b0ce847cd82f3ac9bd1c0dfca": {"currencyId": "b7d2554b0ce847cd82f3ac9bd1c0dfca", "net": 5, "gross": 5.95}}',
                     'visibilities' => '[{"visibility": 20, "salesChannelId": "sc-2"}, {"visibility": 20, "salesChannelId": "sc-2"}, {"visibility": 20, "salesChannelId": "sc-2"}, {"visibility": 30, "salesChannelId": "sc-1"}, {"visibility": 30, "salesChannelId": "sc-1"}, {"visibility": 20, "salesChannelId": "sc-2"}]',
                     'propertyIds' => '["809c1844f4734243b6aa04aba860cd45", "e4a08f9dd88f4a228240de7107e4ae4b"]',
                     'optionIds' => '["809c1844f4734243b6aa04aba860cd45", "e4a08f9dd88f4a228240de7107e4ae4b"]',

@@ -571,6 +571,17 @@ class CriteriaParser
             return $this->constructScriptQuery($scriptContent, $parameters);
         }
 
+        if ($this->isPurchasePriceField($filter->getField())) {
+            if ($filter->getValue() === null) {
+                $query = new BoolQuery();
+                $query->add(new ExistsQuery('purchasePricesByCurrency'), BoolQuery::MUST_NOT);
+
+                return $query;
+            }
+
+            return $this->createPurchasePriceQuery(['eq' => (float) $filter->getValue()], $context);
+        }
+
         $fieldName = $this->buildAccessor($definition, $filter->getField(), $context);
         $contextLanguageFieldName = $this->getTranslatedFieldName($fieldName, $context->getLanguageId());
 
@@ -794,6 +805,10 @@ class CriteriaParser
             return $this->constructScriptQuery($scriptContent, $parameters);
         }
 
+        if ($this->isPurchasePriceField($filter->getField())) {
+            return $this->createPurchasePriceQuery($this->getRangeParameters($filter), $context);
+        }
+
         $accessor = $this->buildAccessor($definition, $filter->getField(), $context);
 
         $field = $this->getField($definition, $filter->getField());
@@ -831,6 +846,33 @@ class CriteriaParser
         return \in_array($field, $haystack, true);
     }
 
+    private function isPurchasePriceField(string $field): bool
+    {
+        return \in_array($field, ['product.purchasePrices', 'purchasePrices'], true);
+    }
+
+    /**
+     * @param array<string, float> $conditions
+     */
+    private function createPurchasePriceQuery(array $conditions, Context $context): BoolQuery
+    {
+        $tax = $context->getTaxState() === CartPrice::TAX_STATE_GROSS ? 'gross' : 'net';
+
+        $accessors = [['key' => 'purchasePricesByCurrency.c_' . $context->getCurrencyId() . '.' . $tax, 'factor' => 1]];
+
+        if ($context->getCurrencyId() !== Defaults::CURRENCY) {
+            $accessors[] = ['key' => 'purchasePricesByCurrency.c_' . Defaults::CURRENCY . '.' . $tax, 'factor' => $context->getCurrencyFactor()];
+        }
+
+        $query = new BoolQuery();
+        $query->add(new ExistsQuery('purchasePricesByCurrency'), BoolQuery::FILTER);
+        $query->add($this->constructScriptQuery($this->getScript('cheapest_price_filter'), [
+            'params' => array_merge($conditions, $this->getCheapestPriceParameters($context), ['accessors' => $accessors]),
+        ]), BoolQuery::FILTER);
+
+        return $query;
+    }
+
     /**
      * @return array<string, float>
      */
@@ -860,10 +902,12 @@ class CriteriaParser
         }
 
         if (\count($filter->getQueries()) === 1) {
-            $bool->add(
-                $this->parseFilter($filter->getQueries()[0], $definition, $root, $context),
-                BoolQuery::MUST_NOT
-            );
+            $query = $filter->getQueries()[0];
+            $bool->add($this->parseFilter($query, $definition, $root, $context), BoolQuery::MUST_NOT);
+
+            if ($query instanceof RangeFilter && $this->getField($definition, $query->getField()) instanceof FloatField) {
+                $bool->add($this->parseFilter(new EqualsFilter($query->getField(), null), $definition, $root, $context), BoolQuery::MUST_NOT);
+            }
 
             return $bool;
         }
@@ -1203,6 +1247,10 @@ class CriteriaParser
 
         if ($field instanceof PriceField && preg_match('/^price\.c_[0-9a-f]{32}\.(gross|net)$/D', $accessor) === 1) {
             return new FieldSort($accessor, $sorting->getDirection(), null, ['unmapped_type' => 'double']);
+        }
+
+        if ($field instanceof FloatField && strtoupper($sorting->getDirection()) === FieldSorting::ASCENDING) {
+            return new FieldSort($accessor, $sorting->getDirection(), null, ['missing' => '_first']);
         }
 
         return new FieldSort($accessor, $sorting->getDirection());

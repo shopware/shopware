@@ -98,6 +98,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
             ]),
             'parentId' => self::KEYWORD_FIELD,
             'price' => ['type' => 'object', 'dynamic' => true],
+            'purchasePricesByCurrency' => ['type' => 'object', 'dynamic' => true],
             'active' => self::BOOLEAN_FIELD,
             'available' => self::BOOLEAN_FIELD,
             'isCloseout' => self::BOOLEAN_FIELD,
@@ -168,6 +169,12 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                     // without it a price is detected as a 32 bit float, which cannot hold every price to the cent
                     'price_fields' => [
                         'path_match' => 'price.*.*',
+                        'mapping' => ['type' => 'double'],
+                    ],
+                ],
+                [
+                    'purchase_price_fields' => [
+                        'path_match' => 'purchasePricesByCurrency.*.*',
                         'mapping' => ['type' => 'double'],
                     ],
                 ],
@@ -276,7 +283,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
             $documents[$id] = [
                 'id' => $id,
                 'autoIncrement' => (int) $item['autoIncrement'],
-                'ratingAverage' => (float) $item['ratingAverage'],
+                'ratingAverage' => isset($item['ratingAverage']) ? (float) $item['ratingAverage'] : null,
                 'active' => (bool) $item['active'],
                 'available' => (bool) $item['available'],
                 'isCloseout' => (bool) $item['isCloseout'],
@@ -293,10 +300,10 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 'displayGroup' => $item['displayGroup'],
                 'sales' => (int) $item['sales'],
                 'stock' => (int) $item['stock'],
-                'weight' => (float) $item['weight'],
-                'width' => (float) $item['width'],
-                'length' => (float) $item['length'],
-                'height' => (float) $item['height'],
+                'weight' => isset($item['weight']) ? (float) $item['weight'] : null,
+                'width' => isset($item['width']) ? (float) $item['width'] : null,
+                'length' => isset($item['length']) ? (float) $item['length'] : null,
+                'height' => isset($item['height']) ? (float) $item['height'] : null,
                 'type' => $item['type'],
                 'manufacturerId' => $item['productManufacturerId'],
                 'manufacturerNumber' => $item['manufacturerNumber'],
@@ -361,6 +368,7 @@ class ElasticsearchProductDefinition extends AbstractElasticsearchDefinition
                 'metaDescription' => ElasticsearchFieldMapper::translated(field: 'metaDescription', items: $translation),
                 'customSearchKeywords' => ElasticsearchFieldMapper::translated(field: 'customSearchKeywords', items: $translation),
                 'price' => $this->mapPrice(ElasticsearchIndexingUtils::parseJson($item, 'price')),
+                'purchasePricesByCurrency' => $this->mapPrice(ElasticsearchIndexingUtils::parseJson($item, 'purchasePrices')),
                 ...$this->mapCheapestPrice(ElasticsearchIndexingUtils::parseJson($item, 'cheapest_price_accessor')),
                 ...$visibilitiesFlatten,
             ];
@@ -411,7 +419,7 @@ SELECT
     pp.product_number as parentProductNumber,
     p.sales,
     LOWER(HEX(p.manufacturer)) AS productManufacturerId,
-    LOWER(HEX(p.delivery_time_id)) as deliveryTimeId,
+    LOWER(HEX(p.deliveryTime)) as deliveryTimeId,
     IFNULL(p.shipping_free, pp.shipping_free) AS shippingFree,
     IFNULL(p.is_closeout, pp.is_closeout) AS isCloseout,
     LOWER(HEX(IFNULL(p.product_media_id, pp.product_media_id))) AS coverId,
@@ -435,6 +443,7 @@ SELECT
     p.display_group as displayGroup,
     IFNULL(p.cheapest_price_accessor, pp.cheapest_price_accessor) as cheapest_price_accessor,
     IFNULL(p.price, pp.price) as price,
+    IFNULL(p.purchase_prices, pp.purchase_prices) as purchasePrices,
     LOWER(HEX(p.parent_id)) as parentId,
     p.child_count as childCount,
     p.type#states#
@@ -493,7 +502,7 @@ FROM product p
     LEFT JOIN product_manufacturer_translation manufacturer ON manufacturer.product_manufacturer_id = p.manufacturer AND manufacturer.language_id = :languageId AND manufacturer.product_manufacturer_version_id = p.version_id AND manufacturer.name IS NOT NULL
     LEFT JOIN product_category ON (product_category.product_id = p.categories AND product_category.product_version_id = p.version_id)
     LEFT JOIN category_translation category ON category.category_id = product_category.category_id AND category.category_version_id = product_category.category_version_id AND category.name IS NOT NULL AND category.language_id = :languageId
-    LEFT JOIN delivery_time_translation ON delivery_time_translation.delivery_time_id = p.delivery_time_id AND delivery_time_translation.language_id = :languageId
+    LEFT JOIN delivery_time_translation ON delivery_time_translation.delivery_time_id = p.deliveryTime AND delivery_time_translation.language_id = :languageId
 
 WHERE p.id IN (:ids) AND p.version_id = :liveVersionId
 

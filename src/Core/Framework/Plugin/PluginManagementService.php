@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Plugin\Event\PluginUploadedEvent;
 use Shopware\Core\Framework\Plugin\Util\ZipUtils;
 use Shopware\Core\Framework\Store\Struct\PluginDownloadDataStruct;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -115,7 +116,17 @@ class PluginManagementService
             throw PluginException::cannotDeleteManaged($plugin->getName());
         }
 
-        $path = $this->projectDir . '/' . $plugin->getPath();
+        $pluginPath = $plugin->getPath();
+        if ($pluginPath === null || trim($pluginPath) === '') {
+            throw PluginException::cannotDeleteInvalidPath($plugin->getName());
+        }
+
+        $projectDir = Path::canonicalize($this->projectDir);
+        $path = Path::canonicalize($this->projectDir . '/' . $pluginPath);
+        if ($path === $projectDir || !Path::isBasePath($projectDir, $path)) {
+            throw PluginException::cannotDeleteInvalidPath($plugin->getName());
+        }
+
         $this->filesystem->remove($path);
 
         $this->pluginService->refreshPlugins($context, new NullIO());

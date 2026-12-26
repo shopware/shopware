@@ -59,11 +59,7 @@ export default {
                 return;
             }
 
-            let loading;
-            Shopware.Feature.silence('V6_8_0_0', () => {
-                loading = this.loadstorefrontSettings();
-            });
-            await loading;
+            await Shopware.Feature.silence('V6_8_0_0', () => this.loadstorefrontSettings());
         },
 
         /**
@@ -121,11 +117,7 @@ export default {
                 return;
             }
 
-            let saving;
-            Shopware.Feature.silence('V6_8_0_0', () => {
-                saving = this.savestorefrontSettings();
-            });
-            await saving;
+            await Shopware.Feature.silence('V6_8_0_0', () => this.savestorefrontSettings());
         },
 
         /**

@@ -648,6 +648,21 @@ describe('plugin/google-analytics/events/add-to-cart.event', () => {
         expect([...formData.keys()].some(key => key.includes('[payload]'))).toBe(false);
     });
 
+    test('reports the promotion discount the returned cart grants on the reordered products', () => {
+        const { offCanvasCart } = submitReorder();
+
+        offCanvasCart.$emitter.publish('offCanvasOpened', {
+            response: returnedCart({
+                lineItems: '<span class="hidden-line-item" data-id="product-2" data-price="4.5" data-discount="0.5"></span>',
+            }),
+        });
+
+        expect(window.gtag).toHaveBeenCalledWith('event', 'add_to_cart', expect.objectContaining({
+            'value': 13.5,
+            'items': [expect.objectContaining({ price: 4.5, discount: 0.5 })],
+        }));
+    });
+
     test('reports only the products of the order the returned cart holds', () => {
         const { offCanvasCart } = submitReorder();
 

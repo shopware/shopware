@@ -1896,6 +1896,24 @@ The conditions that decide whether the top action bar and the bottom pagination 
 
 Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
+### Storefront analytics report promotion discounts per item
+
+With a promotion in the cart or order, the item `price` of the analytics events is now the unit price after the promotion discounts, and the new item parameter `discount` is the discount per unit.
+Before, `price` was the unit price before discounts, so the item revenue in Google Analytics was higher than the event `value`.
+The event `value` of the cart, checkout and `purchase` events stays the same.
+`remove_from_cart`, `add_to_cart` after a reorder and `add_to_wishlist` in the cart now calculate their `value` from the discounted price.
+`add_to_cart` for a new product still reports the price before promotions, because it is sent before the cart is calculated.
+
+In the block `component_hidden_line_item_information`, `gaPrice` is now the discounted unit price, and the new variable `gaDiscount` holds the discount per unit.
+A theme that overrides the block should render `gaDiscount` as `data-discount` to report it.
+A theme that overrides the outer block `component_hidden_line_items_information` must also take over the lines that set `gaDiscounts`, `gaDiscount` and `gaPrice`, otherwise it still reports the price before discounts.
+
+### Storefront analytics report amounts without tax with `v6.8.0.0`
+
+With the `v6.8.0.0` feature flag active, all analytics events report `value`, `price` and `discount` without tax, also for customers with gross prices.
+The event parameters `shipping` and `tax` stay the same.
+Themes and extensions with their own product markup can prepare with the new Twig function `sw_analytics_amount`, see the [upgrade guide](./UPGRADE-6.8.md#storefront-analytics-report-amounts-without-tax).
+
 ## Hosting & Configuration
 
 ### Responses with a mismatching `sw-cache-hash` are no longer cacheable

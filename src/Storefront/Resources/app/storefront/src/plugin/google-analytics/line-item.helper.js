@@ -69,6 +69,7 @@ export default class LineItemHelper
                 item_name: itemEl.getAttribute('data-name'),
                 quantity: itemEl.getAttribute('data-quantity'),
                 price: itemEl.getAttribute('data-price'),
+                discount: itemEl.getAttribute('data-discount') || undefined,
                 item_brand: itemEl.getAttribute('data-brand'),
                 item_variant: itemEl.getAttribute('data-variant') || undefined,
             };
@@ -83,8 +84,8 @@ export default class LineItemHelper
     }
 
     /**
-     * `value` is the position price of the cart or order: the sum of all line items including
-     * promotion discounts, without shipping. Item prices stay the unit prices before discounts.
+     * `value` is the sum of all line items of the cart or order including promotion discounts,
+     * without shipping.
      *
      * A page that renders no cart has no container, so the properties are empty rather than a
      * `TypeError` that takes the surrounding event down with it.
@@ -146,6 +147,7 @@ export default class LineItemHelper
             brand: lineItem.item_brand,
             variant: lineItem.item_variant,
             value: lineItem.price,
+            discount: lineItem.discount,
             currency: additionalProperties.currency,
             categories,
         };

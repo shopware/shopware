@@ -3860,6 +3860,27 @@ The revocation checkbox for digital products was relotaced to the bottom of the 
 
 Hardcoded CSS language flags in `src/Storefront/Resources/app/storefront/src/scss/component/_flags.scss` were removed.
 
+## Storefront analytics report amounts without tax
+
+The analytics events of the Storefront report `value`, `price` and `discount` without tax for all customers.
+Before, they contained tax for customers with gross prices.
+Reported revenue of shops with gross prices is therefore lower than before the update, so review goals, bidding strategies and reports that compare both periods.
+
+`gaPrice` and `gaDiscount` in the block `component_hidden_line_item_information` contain no tax.
+With active analytics, the `price` in the `data-product-information` attribute of the product box contains no tax either, so do not read the displayed price from it. The block `component_product_box_price_info` shows how the product box selects that price.
+
+If your theme or extension renders the `data-product-information` attribute itself, pass the price through `sw_analytics_amount`, which is available since 6.7.18.0:
+
+```diff
+- price: product.calculatedPrice.unitPrice
++ price: sw_analytics_amount(product.calculatedPrice.unitPrice, product.calculatedPrice, context.taxState)
+```
+
+If your theme overrides the block `layout_head_meta_tags_opengraph` of `page/product-detail/meta.html.twig`, take over the `data-analytics-price` attribute, otherwise the product detail page still reports the gross price.
+If it overrides the block `buy_widget`, pass the prices in `data-product-prices` through `sw_analytics_amount` as well.
+If it overrides the block `component_hidden_line_items_information`, take over the lines that set `gaValue`, `gaDiscounts`, `gaDiscount` and `gaPrice` together.
+With only `gaValue`, the event `value` contains no tax, but the item prices still contain tax and no discount.
+
 ## Removal of `CheckoutProgressEvent` for Google Analytics
 
 The `CheckoutProgressEvent` class in `src/Storefront/Resources/app/storefront/src/plugin/google-analytics/events/checkout-progress.event.js` was removed.

@@ -180,7 +180,7 @@ export default {
                 languageId: this.order.languageId || Shopware.Context.api.languageId,
             };
 
-            this.subject = localMailTemplate.subject;
+            this.subject = localMailTemplate.subject ?? localMailTemplate.translated?.subject ?? '';
 
             return this.mailService
                 .previewMailTemplate(

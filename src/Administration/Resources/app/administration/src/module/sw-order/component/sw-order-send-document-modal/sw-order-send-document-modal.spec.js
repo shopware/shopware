@@ -420,6 +420,19 @@ describe('src/module/sw-order/component/sw-order-send-document-modal', () => {
         expect(previewContent.element.innerHTML).toBe(altCancellationTemplate.contentHtml);
     });
 
+    it('should prefill the subject inherited from the parent language', async () => {
+        const inheritedTemplate = makeMailTemplate('cancellation_mail', {
+            subject: null,
+            translated: { subject: 'Inherited invoice subject' },
+        });
+
+        const wrapper = await createWrapper(defaultProps, true, [inheritedTemplate]);
+        await flushPromises();
+
+        const textFields = wrapper.findAllComponents('.mt-text-field');
+        expect(textFields[1].props('modelValue')).toBe('Inherited invoice subject');
+    });
+
     it('should emit the modal closing message', async () => {
         const wrapper = await createWrapper();
         await flushPromises();

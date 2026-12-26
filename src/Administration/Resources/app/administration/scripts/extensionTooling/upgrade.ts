@@ -38,7 +38,7 @@ import { CliUsageError, parseCli, renderHelp } from './cli';
 import type { CommandSpec } from './cli';
 import { CODEMODS, CodemodSelectionError, availableTargets, selectCodemods } from './upgrade-codemods';
 import type { Codemod, EslintCodemod, SfcMigrationCodemod } from './upgrade-codemods';
-import { renderCodemodList, renderUpgradeReport } from './upgrade-report';
+import { codemodListJson, renderCodemodList, renderUpgradeReport, upgradeReportJson } from './upgrade-report';
 
 export interface ManualSpot {
     /** Relative to the extension root (posix). */
@@ -701,6 +701,12 @@ const UPGRADE_COMMAND: CommandSpec = {
         },
         { name: '--list', description: 'List the available codemods per target and exit.' },
         {
+            name: '--json',
+            description:
+                'Print the result, or the --list, as one JSON document instead of the report. ' +
+                'Never opens the interactive picker, so --write needs --only, --all or --extension.',
+        },
+        {
             name: '--project-root',
             value: 'required',
             valueName: '<path>',
@@ -739,8 +745,10 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
         return 0;
     }
 
+    const json = parsed.flags.has('--json');
+
     if (parsed.flags.has('--list')) {
-        console.log(renderCodemodList(CODEMODS));
+        console.log(json ? JSON.stringify(codemodListJson(CODEMODS), null, 2) : renderCodemodList(CODEMODS));
 
         return 0;
     }
@@ -777,9 +785,17 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
         return 2;
     }
 
-    if (write && parsed.values['--only'] === undefined && !all && extensions.length === 0 && !isInteractiveTerminal()) {
+    // The picker would write into the JSON on stdout, so a JSON run selects like a run without a terminal.
+    if (
+        write &&
+        parsed.values['--only'] === undefined &&
+        !all &&
+        extensions.length === 0 &&
+        (json || !isInteractiveTerminal())
+    ) {
         console.error(
-            'Not an interactive terminal: --write needs --only=<name[,name]>, --all or --extension=<path>. ' +
+            `${json ? 'With --json' : 'Not an interactive terminal'}: ` +
+                '--write needs --only=<name[,name]>, --all or --extension=<path>. ' +
                 'Run without --write first to see what would change.',
         );
 
@@ -788,8 +804,9 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
 
     const selection = await resolveCliSelection({
         only: parsed.values['--only'],
-        // Folders named via --extension are the whole selection, so the picker never opens.
-        all: all || extensions.length > 0,
+        // Folders named via --extension are the whole selection, so the picker never opens. A JSON dry run without
+        // a selection previews every writable extension, without the note a run without a terminal prints.
+        all: all || extensions.length > 0 || json,
         candidates: () => {
             const resolvedRoot = path.resolve(projectRoot);
 
@@ -806,7 +823,9 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
         return 0;
     }
 
-    let result;
+    const optIns = normalizeSelection(parsed.values['--with']);
+    const skipGitCheck = parsed.flags.has('--skip-git-check');
+    let result: UpgradeExtensionsResult;
 
     try {
         result = await upgradeExtensions({
@@ -815,9 +834,9 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
             target: parsed.values['--target'],
             only: selection.only,
             explicitOnly: selection.explicitOnly,
-            optIns: normalizeSelection(parsed.values['--with']),
+            optIns,
             write,
-            skipGitCheck: parsed.flags.has('--skip-git-check'),
+            skipGitCheck,
             extensions,
         });
     } catch (error) {
@@ -827,7 +846,29 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
             return 2;
         }
 
-        throw error;
+        if (!json) {
+            throw error;
+        }
+
+        // An unexpected error, such as a missing var/plugins.json, reaches a JSON reader like any other stopper.
+        const targets = availableTargets();
+
+        result = {
+            target: parsed.values['--target'] ?? targets[targets.length - 1],
+            write,
+            skipGitCheck,
+            optIns,
+            extensionPaths: [],
+            extensions: [],
+            fatalDiagnostics: [error instanceof Error ? error.message : String(error)],
+            exitCode: 1,
+        };
+    }
+
+    if (json) {
+        console.log(JSON.stringify(upgradeReportJson(result, path.resolve(projectRoot)), null, 2));
+
+        return result.exitCode;
     }
 
     // Without a shop there is no composer or bin/console command to suggest.

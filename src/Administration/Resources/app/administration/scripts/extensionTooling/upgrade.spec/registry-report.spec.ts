@@ -1,13 +1,13 @@
 /**
  * @sw-package framework
  *
- * The codemod registry and how the report and `--list` render it.
+ * The codemod registry and how the report and `--list` render it, as text and as JSON.
  */
 
 import path from 'path';
 import { CODEMODS } from '../upgrade-codemods';
-import type { Codemod, EslintCodemod } from '../upgrade-codemods';
-import { renderCodemodList, renderUpgradeReport } from '../upgrade-report';
+import type { Codemod, EslintCodemod, SfcMigrationCodemod } from '../upgrade-codemods';
+import { codemodListJson, renderCodemodList, renderUpgradeReport, upgradeReportJson } from '../upgrade-report';
 import type { CodemodReport, UpgradeExtensionsResult } from '../upgrade';
 import { DEFAULT_TOOLING_COMMANDS } from '../shared';
 
@@ -86,6 +86,13 @@ describe('scripts/extensionTooling/upgrade report', () => {
     const todo = eslintCodemod({ id: 'todo-sample', title: 'Removed things', action: 'todo' });
     const fix = eslintCodemod({ id: 'fix-sample', title: 'Renamed things', rule: 'sw-deprecation-rules/fix-sample' });
     const quiet = eslintCodemod({ id: 'quiet', title: 'Quiet', rule: 'sw-deprecation-rules/quiet' });
+    const sfc: SfcMigrationCodemod = {
+        id: 'sfc',
+        title: 'Options API → SFC',
+        target: '6.8',
+        optIn: true,
+        kind: 'sfc-migration',
+    };
     const report = (codemod: Codemod, changes: number, manual = 0): CodemodReport => ({
         codemod,
         enabled: true,
@@ -139,6 +146,82 @@ describe('scripts/extensionTooling/upgrade report', () => {
         expect(written).not.toContain('Next:');
     });
 
+    /** @characterization */
+    it('keeps every codemod in the JSON, with null for a spot without a position', () => {
+        const spotWithoutPosition: CodemodReport = {
+            codemod: sfc,
+            enabled: true,
+            changes: 1,
+            files: 1,
+            manual: [{ file: 'src/acme-card.vue', message: 'Review the TODOs.' }],
+        };
+        const document = upgradeReportJson(
+            resultWith([report(quiet, 0), report(todo, 1, 1), spotWithoutPosition], false),
+            '/shop',
+        );
+
+        expect(document.extensions).toEqual([
+            {
+                name: 'AcmeUpgrade',
+                path: '/shop/custom/plugins/AcmeUpgrade',
+                skipped: null,
+                codemods: [
+                    expect.objectContaining({ id: 'quiet', action: 'fix', enabled: true, changes: 0, manual: [] }),
+                    expect.objectContaining({
+                        id: 'todo-sample',
+                        action: 'todo',
+                        manual: [{ file: 'src/main.js', line: 1, column: null, message: 'Check this.' }],
+                    }),
+                    expect.objectContaining({
+                        id: 'sfc',
+                        kind: 'sfc-migration',
+                        optIn: true,
+                        manual: [{ file: 'src/acme-card.vue', line: null, column: null, message: 'Review the TODOs.' }],
+                    }),
+                ],
+                changedFiles: ['src/main.js'],
+                warnings: [],
+                errors: [],
+            },
+        ]);
+    });
+
+    /** @characterization */
+    it('gives the reason of a skipped extension in the JSON', () => {
+        const result = resultWith([], false);
+
+        result.extensions[0].skipped = 'vendor-installed, name it via --only to include it';
+
+        expect(upgradeReportJson(result, '/shop').extensions[0]).toMatchObject({
+            skipped: 'vendor-installed, name it via --only to include it',
+            codemods: [],
+        });
+    });
+
+    /** @characterization */
+    it('lists every codemod with its group in the JSON of --list', () => {
+        expect(
+            codemodListJson([
+                eslintCodemod({ id: 'a', title: 'First', group: 'Components' }),
+                sfc,
+            ]),
+        ).toEqual({
+            schemaVersion: 1,
+            codemods: [
+                { id: 'a', title: 'First', target: '6.8', kind: 'eslint', action: 'fix', optIn: false, group: 'Components' },
+                {
+                    id: 'sfc',
+                    title: 'Options API → SFC',
+                    target: '6.8',
+                    kind: 'sfc-migration',
+                    action: 'fix',
+                    optIn: true,
+                    group: null,
+                },
+            ],
+        });
+    });
+
     it('says when no codemod found anything', () => {
         const output = plain(renderUpgradeReport(resultWith([report(quiet, 0)], false), commands));
 
@@ -151,7 +234,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
                 eslintCodemod({ id: 'a', title: 'First', group: 'Components' }),
                 eslintCodemod({ id: 'b', title: 'Second', group: 'Twig blocks' }),
                 eslintCodemod({ id: 'c', title: 'Third', group: 'Components' }),
-                { id: 'sfc', title: 'Options API → SFC', target: '6.8', optIn: true, kind: 'sfc-migration' },
+                sfc,
             ]),
         );
 

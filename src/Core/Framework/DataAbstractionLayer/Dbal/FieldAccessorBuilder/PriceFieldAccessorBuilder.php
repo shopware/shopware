@@ -101,6 +101,16 @@ class PriceFieldAccessorBuilder implements FieldAccessorBuilderInterface
             $select[] = str_replace(array_keys($variables), array_values($variables), $template);
         }
 
+        if ($isPercentageAccessor) {
+            // Without a list price nothing is taken off: a discount of 0, which is a ratio of 100 below.
+            // A row without a price stays NULL, so that a variant reads the price it inherits.
+            $select[] = \sprintf(
+                'IF(%s.%s IS NULL, NULL, 0)',
+                EntityDefinitionQueryHelper::escape($root),
+                EntityDefinitionQueryHelper::escape($field->getStorageName())
+            );
+        }
+
         $template = '(COALESCE(%s))';
 
         $variables = [

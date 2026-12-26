@@ -15,7 +15,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class LineItemGroupBuilder implements ResetInterface
 {
     /**
-     * @var array<string, LineItemGroupBuilderResult|null>
+     * @var array<string, LineItemGroupBuilderResult>
      */
     private array $results = [];
 
@@ -44,21 +44,17 @@ class LineItemGroupBuilder implements ResetInterface
      */
     public function findGroupPackages(array $groupDefinitions, Cart $cart, SalesChannelContext $context): LineItemGroupBuilderResult
     {
+        // the groups share the items of the cart, so a result is only valid for the same combination of groups
+        $cacheKey = implode('-', array_map(
+            static fn (LineItemGroupDefinition $groupDefinition): string => $groupDefinition->getId(),
+            $groupDefinitions
+        ));
+
+        if (isset($this->results[$cacheKey])) {
+            return $this->results[$cacheKey];
+        }
+
         $result = new LineItemGroupBuilderResult();
-
-        foreach ($groupDefinitions as $index => $groupDefinition) {
-            if (!\array_key_exists($groupDefinition->getId(), $this->results) || $this->results[$groupDefinition->getId()] === null) {
-                continue;
-            }
-
-            $result->addGroupResult($groupDefinition->getId(), $this->results[$groupDefinition->getId()]);
-
-            unset($groupDefinitions[$index]);
-        }
-
-        if ($groupDefinitions === []) {
-            return $result;
-        }
 
         // filter out all promotion items
         $cartProducts = $this->lineItemProvider->getProducts($cart);
@@ -68,104 +64,105 @@ class LineItemGroupBuilder implements ResetInterface
         // them when holding it in our actual hands.
         $restOfCart = $this->splitQuantities($cartProducts, $context);
 
-        foreach ($groupDefinitions as $groupDefinition) {
-            $sorter = $this->registry->getSorter($groupDefinition->getSorterKey());
-            $packager = $this->registry->getPackager($groupDefinition->getPackagerKey());
-
+        $itemsToConsider = [];
+        foreach ($groupDefinitions as $index => $groupDefinition) {
             // we have to sort our items first
             // otherwise it would be a "random" order when
             // adjusting the rest of our cart...
-            $restOfCart = $sorter->sort($restOfCart);
+            $sortedItems = $this->registry->getSorter($groupDefinition->getSorterKey())->sort($restOfCart);
 
             // get all items that match the current group definition
-            $itemsToConsider = $this->ruleMatcher->getMatchingItems($groupDefinition, $restOfCart, $context);
-
-            if ($itemsToConsider->count() <= 0) {
-                continue;
-            }
-
-            // try as long as groups can be
-            // found for the current definition
-            while (true) {
-                // now build a package with our packager
-                $group = $packager->buildGroupPackage($groupDefinition->getValue(), $itemsToConsider, $context);
-
-                // if we have no found items in our group, quit
-                if (!$group->hasItems()) {
-                    break;
-                }
-
-                // append the currently found group of items
-                // to our group definition inside our result object
-                $result->addGroup($groupDefinition, $group);
-
-                $itemsToConsider = $this->adjustRestOfCart($group->getItems(), $itemsToConsider);
-
-                if ($itemsToConsider->count() <= 0) {
-                    break;
-                }
-            }
-
-            $this->results[$groupDefinition->getId()] = $result->getResult($groupDefinition->getId());
+            $itemsToConsider[$index] = $this->ruleMatcher->getMatchingItems($groupDefinition, $sortedItems, $context);
         }
 
-        return $result;
+        // the group with the fewest matching items picks first,
+        // otherwise a group without rules could take the only item that another group needs
+        uasort($itemsToConsider, static fn (LineItemFlatCollection $a, LineItemFlatCollection $b): int => $a->count() <=> $b->count());
+
+        // remember where the items are, a big cart is too slow if we search them again for every package
+        $positions = array_map($this->getPositions(...), $itemsToConsider);
+
+        // build one complete set of groups after another,
+        // otherwise the first group could take the items of all sets
+        do {
+            $canHaveAnotherSet = $this->addSet($groupDefinitions, $itemsToConsider, $positions, $result, $context);
+        } while ($canHaveAnotherSet);
+
+        return $this->results[$cacheKey] = $result;
     }
 
     /**
-     * This is a very important function.
-     * It removes our line items that are found in the group and returns the rest of the cart items.
-     * So if we have 4 line items of 2 products with each quantity 1, and want to remove a product with qt 2,
-     * then 2 line items will be removed and the new rest of the cart is being returned.
+     * Adds one package for every group and takes its items from the rest of the cart.
      *
-     * @param LineItemQuantity[] $foundItems
+     * @param LineItemGroupDefinition[] $groupDefinitions
+     * @param array<LineItemFlatCollection> $itemsToConsider
+     * @param array<array<string, list<int>>> $positions
+     *
+     * @return bool if there can be another set
      */
-    private function adjustRestOfCart(array $foundItems, LineItemFlatCollection $restOfCart): LineItemFlatCollection
+    private function addSet(array $groupDefinitions, array $itemsToConsider, array &$positions, LineItemGroupBuilderResult $result, SalesChannelContext $context): bool
     {
-        // a holder for all foundItems indexed by lineItemId
-        $lineItemsToRemove = [];
+        foreach ($itemsToConsider as $index => $items) {
+            if ($items->count() === 0) {
+                return false;
+            }
 
-        // we prepare the removeLineItemIds array with all LineItemQuantity objects indexed by lineItemId
-        foreach ($foundItems as $itemToRemove) {
-            $lineItemsToRemove[$itemToRemove->getLineItemId()] = $itemToRemove->getQuantity();
+            $groupDefinition = $groupDefinitions[$index];
+
+            // now build a package with our packager
+            $group = $this->registry->getPackager($groupDefinition->getPackagerKey())
+                ->buildGroupPackage($groupDefinition->getValue(), $items, $context);
+
+            // if we have no found items in our group, quit
+            if (!$group->hasItems()) {
+                return false;
+            }
+
+            // append the currently found group of items
+            // to our group definition inside our result object
+            $result->addGroup($groupDefinition, $group);
+
+            // an item can only be part of one group
+            foreach ($itemsToConsider as $otherIndex => $otherItems) {
+                $this->removeItems($group->getItems(), $otherItems, $positions[$otherIndex]);
+            }
         }
 
-        // Initialize deleteBuffer with keys from lineItemsToRemove and values set to 0
-        $deleteBuffer = array_fill_keys(array_keys($lineItemsToRemove), 0);
+        return $itemsToConsider !== [];
+    }
 
-        foreach ($restOfCart as $index => $item) {
-            // If the item is not in lineItemsToRemove, keep it in the rest of our cart.
-            if (!isset($lineItemsToRemove[$item->getId()])) {
-                continue;
-            }
-
-            // we have an item that should be removed
-            // now we have to calculate how many of the item position (qty diff)
-            // or if we have even reached our max amount of quantities to remove for this item
-            $maxRemoveMeta = $lineItemsToRemove[$item->getId()];
-            $alreadyDeletedCount = $deleteBuffer[$item->getId()];
-
-            // If we have reached our max amount of quantities to remove for this item, keep it in the cart.
-            if ($alreadyDeletedCount === $maxRemoveMeta) {
-                unset($lineItemsToRemove[$item->getId()]);
-
-                // If we have removed all items we wanted to remove, break the loop.
-                if ($lineItemsToRemove === []) {
-                    break;
-                }
-
-                continue;
-            }
-
-            // If we have not reached our max amount of quantities to remove for this item.
-            if ($alreadyDeletedCount + $item->getQuantity() <= $maxRemoveMeta) {
-                $deleteBuffer[$item->getId()] += $item->getQuantity();
-            }
-
-            $restOfCart->remove($index);
+    /**
+     * Returns the positions of every line item, the last one first.
+     *
+     * @return array<string, list<int>>
+     */
+    private function getPositions(LineItemFlatCollection $items): array
+    {
+        $positions = [];
+        foreach (array_reverse($items->getElements(), true) as $position => $item) {
+            $positions[$item->getId()][] = $position;
         }
 
-        return $restOfCart;
+        return $positions;
+    }
+
+    /**
+     * Removes the items of a package from the list of a group.
+     * The quantities are split, so a line item with quantity 2 is in the list twice.
+     *
+     * @param LineItemQuantity[] $itemsToRemove
+     * @param array<string, list<int>> $positions
+     */
+    private function removeItems(array $itemsToRemove, LineItemFlatCollection $items, array &$positions): void
+    {
+        foreach ($itemsToRemove as $itemToRemove) {
+            $id = $itemToRemove->getLineItemId();
+
+            // items that don't match the group aren't in its list
+            for ($i = 0; $i < $itemToRemove->getQuantity() && ($positions[$id] ?? []) !== []; ++$i) {
+                $items->remove(array_pop($positions[$id]));
+            }
+        }
     }
 
     /**

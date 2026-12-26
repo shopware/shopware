@@ -45,8 +45,13 @@ class Processor
 
             if ($behavior->hookAware()) {
                 // reset modified state that apps always have the same entry state
+                // an unmodified product line item is not fetched again, so it would keep the price an app set in the previous calculation
+                // mark the item as modified to rebuild its price from the product before the scripts run
                 foreach ($original->getLineItems()->getFlat() as $item) {
-                    $item->markUnModifiedByApp();
+                    if ($item->isModifiedByApp()) {
+                        $item->markUnModifiedByApp();
+                        $item->markModified();
+                    }
                 }
             }
 

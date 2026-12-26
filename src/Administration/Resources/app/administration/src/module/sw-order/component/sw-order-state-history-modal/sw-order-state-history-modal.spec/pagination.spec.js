@@ -44,7 +44,10 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: pagination
             id: '1',
             orderDateTime: '2022-10-10T10:00:00.000+00:00',
             stateMachineState: state('order-now'),
-            transactions: getCollection('order_transaction', [transaction('t1', 'tx1-now'), transaction('t2', 'tx2-now')]),
+            transactions: getCollection('order_transaction', [
+                transaction('t1', 'tx1-now'),
+                { ...transaction('t2', 'tx2-now'), createdAt: '2022-10-11T10:30:00.000+00:00' },
+            ]),
             deliveries: getCollection('order_delivery', [
                 {
                     id: 'd1',

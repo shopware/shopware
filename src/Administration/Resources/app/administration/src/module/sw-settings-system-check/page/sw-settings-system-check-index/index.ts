@@ -13,10 +13,12 @@ const CATEGORY_ORDER = [
 const GROUPS = ['attention', 'passed', 'not-run'];
 const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 2 * 60 * 1000;
+const ALL = '';
 
 /**
  * Lists the system checks with their last result. Running checks happens in the background: the page asks the
- * API for the results again until every check it started has a new result.
+ * API for the results again until every check it started has a new result. The tag filter is in the route query
+ * (?tag=apps), so a filtered view can be linked.
  *
  * @sw-package framework
  * @private
@@ -106,6 +108,25 @@ export default Shopware.Component.wrapComponentConfig({
             };
         },
 
+        tag(): string {
+            const tag = this.$route.query.tag;
+
+            return typeof tag === 'string' ? tag : ALL;
+        },
+
+        filteredChecks(): SystemCheck[] {
+            return this.tag === ALL ? this.checks : this.checks.filter((check) => check.tags.includes(this.tag));
+        },
+
+        tagOptions(): Array<{ value: string; label: string }> {
+            const tags = [...new Set(this.checks.flatMap((check) => check.tags))].sort();
+
+            return [
+                { value: ALL, label: this.$t('sw-settings-system-check.index.filter-all') },
+                ...tags.map((tag) => ({ value: tag, label: tag })),
+            ];
+        },
+
         // the checks by state: problems first and open, passed and not run folded away
         groups(): Array<{ key: string; checks: SystemCheck[] }> {
             const groupOf = (check: SystemCheck): string => {
@@ -117,7 +138,7 @@ export default Shopware.Component.wrapComponentConfig({
                 return needsAttention(check) ? 'attention' : 'passed';
             };
 
-            const sorted = [...this.checks].sort(
+            const sorted = [...this.filteredChecks].sort(
                 (a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category),
             );
 
@@ -238,6 +259,10 @@ export default Shopware.Component.wrapComponentConfig({
 
         toggleCheck(name: string): void {
             this.openCheck = this.openCheck === name ? null : name;
+        },
+
+        setTag(tag: string | null): void {
+            void this.$router.replace({ query: { ...this.$route.query, tag: tag || undefined } });
         },
 
         notifyError(): void {

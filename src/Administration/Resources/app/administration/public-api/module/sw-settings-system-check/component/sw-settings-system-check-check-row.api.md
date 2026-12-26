@@ -35,6 +35,7 @@ computed
   resultComponent: string  [private]
   statusColor: string  [private]
   statusLabel: string  [private]
+  tags: string  [private]
 
 blocks
   sw_settings_system_check_check_row  [private]

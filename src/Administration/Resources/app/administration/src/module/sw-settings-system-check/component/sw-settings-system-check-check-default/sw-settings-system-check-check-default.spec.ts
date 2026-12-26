@@ -9,6 +9,7 @@ describe('module/sw-settings-system-check/component/sw-settings-system-check-che
         const check: SystemCheck = {
             name: 'MyCheck',
             category: 'FEATURE',
+            tags: [],
             ttl: 3600,
             result: {
                 name: 'MyCheck',

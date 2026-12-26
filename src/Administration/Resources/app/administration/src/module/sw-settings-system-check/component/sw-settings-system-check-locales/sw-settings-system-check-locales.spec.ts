@@ -9,6 +9,7 @@ describe('module/sw-settings-system-check/component/sw-settings-system-check-loc
         const check: SystemCheck = {
             name: 'LocalesReadiness',
             category: 'SYSTEM',
+            tags: [],
             ttl: 3600,
             result: {
                 name: 'LocalesReadiness',

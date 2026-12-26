@@ -27,6 +27,7 @@ export type SystemCheckResult = {
 export type SystemCheck = {
     name: string;
     category: string;
+    tags: string[];
     // seconds a result stays current, older results are outdated
     ttl: number;
     // null until the check ran for the first time

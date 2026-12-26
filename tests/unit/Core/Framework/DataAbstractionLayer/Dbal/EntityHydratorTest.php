@@ -29,9 +29,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ReferenceVersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslationsAssociationField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\VersionField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
@@ -386,6 +388,56 @@ class EntityHydratorTest extends TestCase
         $second = $structs->get(Uuid::fromBytesToHex($otherId));
         static::assertInstanceOf(ArrayEntity::class, $second);
         static::assertSame('second', $second->get('name'));
+    }
+
+    public function testToOneReferencesAreSharedPerVersion(): void
+    {
+        $registry = new StaticDefinitionInstanceRegistry(
+            [VersionedReferenceTestDefinition::class, VersionedTargetTestDefinition::class],
+            static::createStub(ValidatorInterface::class),
+            static::createStub(EntityWriteGatewayInterface::class)
+        );
+        $definition = $registry->get(VersionedReferenceTestDefinition::class);
+
+        $targetId = Uuid::randomHex();
+        $firstVersionId = Uuid::randomHex();
+        $secondVersionId = Uuid::randomHex();
+
+        $rows = [
+            [
+                'test.id' => Uuid::randomBytes(),
+                'test.target.id' => Uuid::fromHexToBytes($targetId),
+                'test.target.versionId' => Uuid::fromHexToBytes($firstVersionId),
+                'test.target.name' => 'first',
+            ],
+            [
+                'test.id' => Uuid::randomBytes(),
+                'test.target.id' => Uuid::fromHexToBytes($targetId),
+                'test.target.versionId' => Uuid::fromHexToBytes($secondVersionId),
+                'test.target.name' => 'second',
+            ],
+            [
+                'test.id' => Uuid::randomBytes(),
+                'test.target.id' => Uuid::fromHexToBytes($targetId),
+                'test.target.versionId' => Uuid::fromHexToBytes($firstVersionId),
+                'test.target.name' => 'first',
+            ],
+        ];
+
+        $entities = $this->hydrator->hydrate(new EntityCollection(), ArrayEntity::class, $definition, $rows, 'test', Context::createDefaultContext());
+
+        $targets = array_values($entities->map(static fn (Entity $entity): mixed => $entity->get('target')));
+        static::assertCount(3, $targets);
+        static::assertContainsOnlyInstancesOf(ArrayEntity::class, $targets);
+
+        static::assertSame($firstVersionId, $targets[0]->get('versionId'));
+        static::assertSame('first', $targets[0]->get('name'));
+        static::assertSame($secondVersionId, $targets[1]->get('versionId'));
+        static::assertSame('second', $targets[1]->get('name'));
+        static::assertSame($targets[0], $targets[2], 'References to the same version share one instance');
+
+        static::assertSame($targetId, $targets[0]->getUniqueIdentifier());
+        static::assertSame($targetId, $targets[1]->getUniqueIdentifier(), 'Collections are keyed by the id without the version');
     }
 
     public function testTranslationWithZeroStringField(): void
@@ -1115,6 +1167,47 @@ class FkExtensionFieldTest extends EntityDefinition
             (new FkField('normal_fk', 'normalFk', ProductDefinition::class))->addFlags(new ApiAware()),
 
             (new FkField('extended_fk', 'extendedFk', ProductDefinition::class))->addFlags(new ApiAware(), new Extension()),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class VersionedReferenceTestDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'versioned_reference_test';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            new FkField('target_id', 'targetId', VersionedTargetTestDefinition::class),
+            new ReferenceVersionField(VersionedTargetTestDefinition::class, 'target_version_id'),
+            new ManyToOneAssociationField('target', 'target_id', VersionedTargetTestDefinition::class),
+        ]);
+    }
+}
+
+/**
+ * @internal
+ */
+class VersionedTargetTestDefinition extends EntityDefinition
+{
+    public function getEntityName(): string
+    {
+        return 'versioned_target_test';
+    }
+
+    protected function defineFields(): FieldCollection
+    {
+        return new FieldCollection([
+            (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+            new VersionField(),
+            new StringField('name', 'name'),
         ]);
     }
 }

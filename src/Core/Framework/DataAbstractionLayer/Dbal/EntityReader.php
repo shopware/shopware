@@ -1467,14 +1467,6 @@ class EntityReader implements EntityReaderInterface
             );
         }
 
-        $related = \array_filter($collection->map(static function (Entity $entity) use ($association) {
-            if ($association->is(Extension::class)) {
-                return $entity->getExtension($association->getPropertyName());
-            }
-
-            return $entity->get($association->getPropertyName());
-        }));
-
         $referenceDefinition = $association->getReferenceDefinition();
         $collectionClass = $referenceDefinition->getCollectionClass();
 
@@ -1485,47 +1477,43 @@ class EntityReader implements EntityReaderInterface
         $fields = $referenceDefinition->getFields()->getBasicFields();
         $fields = $this->addAssociationFieldsToCriteria($associationCriteria, $referenceDefinition, $fields);
 
-        // This line removes duplicate entries, so after fetchAssociations the association must be reassigned
-        $relatedCollection = new $collectionClass();
-        if (!$relatedCollection instanceof EntityCollection) {
-            throw DataAbstractionLayerException::notAnInstanceOfEntityCollection($collectionClass);
+        // The loaders index entities by id, so the versions of one entity are loaded in separate passes.
+        // The hydrator shares one instance per id and version.
+        $versionsById = [];
+        foreach ($collection as $entity) {
+            $related = $association->is(Extension::class)
+                ? $entity->getExtension($association->getPropertyName())
+                : $entity->get($association->getPropertyName());
+
+            if ($related instanceof Entity) {
+                $versionsById[$related->getUniqueIdentifier()][\spl_object_id($related)] = $related;
+            }
         }
 
-        $relatedCollection->fill($related);
+        $passes = [];
+        foreach ($versionsById as $versions) {
+            foreach (array_values($versions) as $pass => $entity) {
+                $passes[$pass][] = $entity;
+            }
+        }
 
-        $this->fetchAssociations(
-            $associationCriteria,
-            $referenceDefinition,
-            $context,
-            $relatedCollection,
-            $fields,
-            $fieldsForPartialLoading,
-            $isPartialLoading,
-        );
-
-        foreach ($collection as $entity) {
-            if ($association->is(Extension::class)) {
-                $item = $entity->getExtension($association->getPropertyName());
-            } else {
-                $item = $entity->get($association->getPropertyName());
+        foreach ($passes as $entities) {
+            $relatedCollection = new $collectionClass();
+            if (!$relatedCollection instanceof EntityCollection) {
+                throw DataAbstractionLayerException::notAnInstanceOfEntityCollection($collectionClass);
             }
 
-            if (!$item instanceof Entity) {
-                continue;
-            }
+            $relatedCollection->fill($entities);
 
-            if ($association->is(Extension::class)) {
-                $extension = $relatedCollection->get($item->getUniqueIdentifier());
-                if ($extension !== null) {
-                    $entity->addExtension($association->getPropertyName(), $extension);
-                }
-
-                continue;
-            }
-
-            $entity->assign([
-                $association->getPropertyName() => $relatedCollection->get($item->getUniqueIdentifier()),
-            ]);
+            $this->fetchAssociations(
+                clone $associationCriteria, // the loaders add the ids of the current pass to the criteria
+                $referenceDefinition,
+                $context,
+                $relatedCollection,
+                $fields,
+                $fieldsForPartialLoading,
+                $isPartialLoading,
+            );
         }
     }
 

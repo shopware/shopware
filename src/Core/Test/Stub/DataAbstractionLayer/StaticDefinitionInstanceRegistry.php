@@ -25,6 +25,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\OneToOneAssocia
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\PriceFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\StringFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\UpdatedAtFieldSerializer;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\VersionFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteCommandExtractor;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
@@ -94,6 +95,7 @@ class StaticDefinitionInstanceRegistry extends DefinitionInstanceRegistry
             CreatedAtFieldSerializer::class => new CreatedAtFieldSerializer($this->validator, $this, new NativeClock()),
             UpdatedAtFieldSerializer::class => new UpdatedAtFieldSerializer($this->validator, $this, new NativeClock()),
             BlobFieldSerializer::class => new BlobFieldSerializer(),
+            VersionFieldSerializer::class => new VersionFieldSerializer(),
             CustomFieldsSerializer::class => new CustomFieldsSerializer(
                 $this,
                 $this->validator,

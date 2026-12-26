@@ -625,7 +625,7 @@ class EntityHydrator
 
         $identifier = implode('-', self::buildUniqueIdentifier($definition, $row, $root));
 
-        $cacheKey = $root . '::' . $identifier;
+        $cacheKey = $root . '::' . $identifier . self::buildVersionSuffix($definition, $row, $root);
 
         if (isset(self::$hydrated[$cacheKey])) {
             return self::$hydrated[$cacheKey];
@@ -646,6 +646,27 @@ class EntityHydrator
         $entity = $hydrator->assign($definition, $entity, $root, $row, $context);
 
         return self::$hydrated[$cacheKey] = $entity;
+    }
+
+    /**
+     * One result can reference the same entity in different versions, but the unique identifier does not contain the version.
+     *
+     * @param array<mixed> $row
+     */
+    private static function buildVersionSuffix(EntityDefinition $definition, array $row, string $root): string
+    {
+        if (!$definition->isVersionAware()) {
+            return '';
+        }
+
+        $suffix = '';
+        foreach ($definition->getPrimaryKeys() as $field) {
+            if (self::isVersionField($field)) {
+                $suffix .= '::' . ($row[$root . '.' . $field->getPropertyName()] ?? '');
+            }
+        }
+
+        return $suffix;
     }
 
     private static function isVersionField(Field $field): bool

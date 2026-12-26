@@ -37,6 +37,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Country\CountryEntity;
@@ -198,8 +199,39 @@ class DeliveryProcessorTest extends TestCase
         $processor = new DeliveryProcessor($builder, $calculator, static::createStub(EntityRepository::class), $matcher);
         $processor->process(new CartDataCollection(), $original, $toCalculate, static::createStub(SalesChannelContext::class), $behavior);
 
-        static::assertSame($delivery, $toCalculate->getDeliveries()->first());
-        static::assertNull($delivery->getRuleIds());
+        $calculatedDelivery = $toCalculate->getDeliveries()->first();
+        static::assertInstanceOf(Delivery::class, $calculatedDelivery);
+        static::assertNotSame($delivery, $calculatedDelivery);
+        static::assertNull($calculatedDelivery->getRuleIds());
+    }
+
+    public function testProcessCopiesAnOriginalDeliveryWithoutIdentifierWhenThePriceRecalculationIsSkipped(): void
+    {
+        $delivery = Feature::silent('v6.8.0.0', static fn (): Delivery => new Delivery(
+            new DeliveryPositionCollection(),
+            new DeliveryDate(new \DateTime(), new \DateTime()),
+            new ShippingMethodEntity(),
+            new ShippingLocation(new CountryEntity(), null, null),
+            new CalculatedPrice(0.0, 0.0, new CalculatedTaxCollection(), new TaxRuleCollection()),
+        ));
+        $original = new Cart('test');
+        $original->setDeliveries(new DeliveryCollection([$delivery]));
+
+        $toCalculate = new Cart('calculate');
+        $behavior = new CartBehavior([CheckoutPermissions::SKIP_DELIVERY_PRICE_RECALCULATION => true]);
+
+        $processor = new DeliveryProcessor(
+            static::createStub(DeliveryBuilder::class),
+            static::createStub(DeliveryCalculator::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(DeliveryRuleMatcher::class)
+        );
+        $processor->process(new CartDataCollection(), $original, $toCalculate, static::createStub(SalesChannelContext::class), $behavior);
+
+        $calculatedDelivery = $toCalculate->getDeliveries()->first();
+        static::assertInstanceOf(Delivery::class, $calculatedDelivery);
+        static::assertNotSame($delivery, $calculatedDelivery);
+        static::assertNull($calculatedDelivery->getIdentifier());
     }
 
     public function testManualShippingCostsOnlyApplyToThePrimaryDeliveryOnRecalculation(): void
@@ -232,8 +264,22 @@ class DeliveryProcessorTest extends TestCase
         );
         $processor->process(new CartDataCollection(), $original, $toCalculate, $context, $behavior);
 
-        static::assertCount(2, $toCalculate->getDeliveries());
-        static::assertSame(7.0, $primaryDelivery->getShippingCosts()->getTotalPrice());
+        $calculatedDeliveries = $toCalculate->getDeliveries();
+        static::assertCount(2, $calculatedDeliveries);
+        static::assertSame(7.0, $calculatedDeliveries->first()?->getShippingCosts()->getTotalPrice());
+        static::assertSame(4.99, $calculatedDeliveries->last()?->getShippingCosts()->getTotalPrice());
+
+        $calculatedPrimaryDelivery = $calculatedDeliveries->first();
+        static::assertInstanceOf(Delivery::class, $calculatedPrimaryDelivery);
+        static::assertSame($primaryDelivery->getPositions(), $calculatedPrimaryDelivery->getPositions());
+        static::assertSame($primaryDelivery->getShippingMethod(), $calculatedPrimaryDelivery->getShippingMethod());
+        static::assertSame('primary-delivery', $calculatedPrimaryDelivery->getIdentifier());
+        static::assertSame(
+            $primaryDelivery->getExtension(OrderConverter::ORIGINAL_ID),
+            $calculatedPrimaryDelivery->getExtension(OrderConverter::ORIGINAL_ID)
+        );
+
+        static::assertSame(0.0, $primaryDelivery->getShippingCosts()->getTotalPrice());
         static::assertSame(4.99, $secondDelivery->getShippingCosts()->getTotalPrice());
     }
 

@@ -7,6 +7,7 @@ use Shopware\Core\Checkout\Cart\CartBehavior;
 use Shopware\Core\Checkout\Cart\CartDataCollectorInterface;
 use Shopware\Core\Checkout\Cart\CartProcessorInterface;
 use Shopware\Core\Checkout\Cart\Delivery\Struct\Delivery;
+use Shopware\Core\Checkout\Cart\Delivery\Struct\DeliveryCollection;
 use Shopware\Core\Checkout\Cart\LineItem\CartDataCollection;
 use Shopware\Core\Checkout\Cart\Order\IdStruct;
 use Shopware\Core\Checkout\Cart\Order\OrderConverter;
@@ -101,11 +102,13 @@ class DeliveryProcessor implements CartProcessorInterface, CartDataCollectorInte
     {
         Profiler::trace('cart::delivery::process', function () use ($data, $original, $toCalculate, $context, $behavior): void {
             if ($behavior->hasPermission(self::SKIP_DELIVERY_PRICE_RECALCULATION)) {
-                $deliveries = $original->getDeliveries()->filter(static function (Delivery $delivery): bool {
+                $copiedDeliveries = new DeliveryCollection($original->getDeliveries()->map(self::copyDelivery(...)));
+
+                $deliveries = $copiedDeliveries->filter(static function (Delivery $delivery): bool {
                     return $delivery->getShippingCosts()->getTotalPrice() >= 0;
                 });
 
-                $firstDelivery = $original->getDeliveries()->getPrimaryDelivery(
+                $firstDelivery = $copiedDeliveries->getPrimaryDelivery(
                     $original->getExtensionOfType(OrderConverter::ORIGINAL_PRIMARY_ORDER_DELIVERY, IdStruct::class)?->getId()
                 );
 
@@ -148,5 +151,23 @@ class DeliveryProcessor implements CartProcessorInterface, CartDataCollectorInte
 
             $toCalculate->setDeliveries($deliveries);
         }, 'cart');
+    }
+
+    private static function copyDelivery(Delivery $delivery): Delivery
+    {
+        // @deprecated tag:v6.8.0 - Remove Feature::silent(), every delivery has an identifier
+        $copy = Feature::silent('v6.8.0.0', static fn (): Delivery => new Delivery(
+            $delivery->getPositions(),
+            $delivery->getDeliveryDate(),
+            $delivery->getShippingMethod(),
+            $delivery->getLocation(),
+            $delivery->getShippingCosts(),
+            $delivery->getIdentifier(),
+        ));
+        $copy->setRuleIds($delivery->getRuleIds());
+        $copy->setPayload($delivery->getPayload());
+        $copy->setExtensions($delivery->getExtensions());
+
+        return $copy;
     }
 }

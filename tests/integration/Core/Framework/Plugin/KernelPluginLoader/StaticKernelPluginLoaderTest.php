@@ -397,9 +397,7 @@ class StaticKernelPluginLoaderTest extends TestCase
      */
     private function createKernelPluginLoaderWithPlugins(array $plugins, ?ClassLoader $classLoader = null): StaticKernelPluginLoader
     {
-        if ($classLoader === null) {
-            $classLoader = $this->classLoader;
-        }
+        $classLoader ??= $this->classLoader;
 
         /** @phpstan-ignore argument.type (For test purposes it is enough to not provide fully fledged plugin information) */
         return new StaticKernelPluginLoader($classLoader, plugins: $plugins);

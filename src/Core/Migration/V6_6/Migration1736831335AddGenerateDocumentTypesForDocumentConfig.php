@@ -48,9 +48,7 @@ class Migration1736831335AddGenerateDocumentTypesForDocumentConfig extends Migra
                 $id = $config['id'];
                 $config = json_decode($config['config'], true, 512, \JSON_THROW_ON_ERROR);
 
-                if (!isset($config['fileTypes'])) {
-                    $config['fileTypes'] = [HtmlRenderer::FILE_EXTENSION, PdfRenderer::FILE_EXTENSION];
-                }
+                $config['fileTypes'] ??= [HtmlRenderer::FILE_EXTENSION, PdfRenderer::FILE_EXTENSION];
 
                 $transaction->executeStatement(
                     'UPDATE `document_base_config` SET `config` = :config WHERE `id` = :id;',

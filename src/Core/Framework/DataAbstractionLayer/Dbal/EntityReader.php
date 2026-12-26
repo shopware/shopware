@@ -1325,9 +1325,7 @@ class EntityReader implements EntityReaderInterface
         foreach ($rows as $row) {
             $id = (string) $row['id'];
 
-            if (!isset($grouped[$id])) {
-                $grouped[$id] = [];
-            }
+            $grouped[$id] ??= [];
 
             if ($row['child_id'] === null) {
                 continue;

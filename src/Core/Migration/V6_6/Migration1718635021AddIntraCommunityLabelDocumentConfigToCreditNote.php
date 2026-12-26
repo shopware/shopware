@@ -35,9 +35,7 @@ class Migration1718635021AddIntraCommunityLabelDocumentConfigToCreditNote extend
 
             $config = json_decode($invoiceConfig['config'], true, 512, \JSON_THROW_ON_ERROR);
 
-            if (!isset($config['displayAdditionalNoteDelivery'])) {
-                $config['displayAdditionalNoteDelivery'] = false;
-            }
+            $config['displayAdditionalNoteDelivery'] ??= false;
 
             $transaction->executeStatement(
                 'UPDATE `document_base_config` SET `config` = :config WHERE `id` = :id;',

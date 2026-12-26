@@ -1109,6 +1109,13 @@ The optional query parameter `ignoreVisibility` lists the products of every sale
 
 ## App System
 
+### Webhooks for the live version keep the data of entities without versions
+
+Webhooks with `onlyLiveVersion` now contain the written data of entities without versions, such as customers and customer addresses.
+Before, their `payload` was empty.
+When only a translation of an entity with versions was written, for example a product name, the payload of all webhooks now contains its `versionId`, and `updatedFields` lists it.
+Webhooks with `onlyLiveVersion` are no longer called with an empty `payload` when only the translation of a draft was written.
+
 ### Send mails from custom flow events triggered through the API
 
 Custom flow events declared as `MailAware` in `flow.xml` can now use the native "Send mail" action when they are triggered through `POST /api/_action/trigger-event/{eventName}`.

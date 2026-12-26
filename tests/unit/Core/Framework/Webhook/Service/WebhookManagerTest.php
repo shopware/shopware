@@ -386,13 +386,34 @@ class WebhookManagerTest extends TestCase
         static::assertCount(0, $messages);
     }
 
-    public function testWebhooksForLiveVersionOnlyAreSentIfPayloadDoesNotHaveAnyVersionId(): void
+    public function testWebhooksForLiveVersionOnlySendAListWhenADraftIsRemovedFromThePayload(): void
     {
+        $event = $this->prepareHookableEvent([
+            ['id' => Uuid::randomHex(), 'versionId' => Uuid::randomHex()],
+            ['id' => Uuid::randomHex(), 'versionId' => Defaults::LIVE_VERSION],
+        ]);
+        $this->prepareWebhook('product.written', true);
+
+        $this->webhookOutboxStore->expects($this->never())->method('recordOutboxEntry');
+
+        $this->getWebhookManager(false)->dispatch($event);
+
+        $message = $this->bus->getMessages()[0]->getMessage();
+        static::assertInstanceOf(WebhookEventMessage::class, $message);
+
+        $payload = $message->getPayload()['data']['payload'];
+        static::assertSame([0], array_keys($payload), 'the payload has to be a list, otherwise it is encoded as a JSON object');
+        static::assertSame(Defaults::LIVE_VERSION, $payload[0]['versionId']);
+    }
+
+    public function testWebhooksForLiveVersionOnlyKeepThePayloadOfEntitiesWithoutVersions(): void
+    {
+        $customerId = Uuid::randomHex();
         $entityRepository = new StaticEntityRepository([], new CustomerDefinition());
 
         $event = $entityRepository->create([
             [
-                'id' => Uuid::randomHex(),
+                'id' => $customerId,
             ],
         ], Context::createDefaultContext());
 
@@ -415,6 +436,12 @@ class WebhookManagerTest extends TestCase
         static::assertInstanceOf(Envelope::class, $envelop);
         $message = $envelop->getMessage();
         static::assertInstanceOf(WebhookEventMessage::class, $message);
+
+        static::assertSame(
+            $customerId,
+            $message->getPayload()['data']['payload'][0]['primaryKey'] ?? null,
+            'an entity without versions keeps its payload'
+        );
     }
 
     public function testWebhooksAreCalledForNonLiveVersionConfig(): void

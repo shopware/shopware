@@ -271,6 +271,69 @@ class HookableEventFactoryTest extends TestCase
         ]], $event->getWebhookPayload());
     }
 
+    public function testEntityWriteHasTheVersionOfATranslationWrittenOnItsOwn(): void
+    {
+        $id = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+
+        /** @var EntityRepository<ProductCollection> */
+        $productRepository = static::getContainer()->get('product.repository');
+        $this->insertProduct($id, $productRepository);
+        $draftVersionId = $productRepository->createVersion($id, $context);
+
+        $writtenEvent = static::getContainer()->get('product_translation.repository')->upsert([
+            [
+                'productId' => $id,
+                'productVersionId' => $draftVersionId,
+                'languageId' => Defaults::LANGUAGE_SYSTEM,
+                'name' => 'a new name in the draft',
+            ],
+        ], $context);
+
+        $hookables = $this->hookableEventFactory->createHookablesFor($writtenEvent);
+
+        static::assertCount(1, $hookables);
+        static::assertSame('product.written', $hookables[0]->getName());
+        static::assertSame([[
+            'entity' => 'product',
+            'operation' => 'update',
+            'primaryKey' => $id,
+            'updatedFields' => ['name', 'updatedAt', 'versionId'],
+            'versionId' => $draftVersionId,
+        ]], $hookables[0]->getWebhookPayload());
+    }
+
+    public function testEntityWriteKeepsTheLiveVersionWhenADraftIsWrittenAsWell(): void
+    {
+        $id = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+
+        /** @var EntityRepository<ProductCollection> */
+        $productRepository = static::getContainer()->get('product.repository');
+        $this->insertProduct($id, $productRepository);
+        $draftVersionId = $productRepository->createVersion($id, $context);
+
+        $writtenEvent = static::getContainer()->get('product_translation.repository')->upsert([
+            [
+                'productId' => $id,
+                'productVersionId' => Defaults::LIVE_VERSION,
+                'languageId' => Defaults::LANGUAGE_SYSTEM,
+                'name' => 'a new live name',
+            ],
+            [
+                'productId' => $id,
+                'productVersionId' => $draftVersionId,
+                'languageId' => $this->getDeDeLanguageId(),
+                'name' => 'a new name in the draft',
+            ],
+        ], $context);
+
+        $hookables = $this->hookableEventFactory->createHookablesFor($writtenEvent);
+
+        static::assertCount(1, $hookables);
+        static::assertSame(Defaults::LIVE_VERSION, $hookables[0]->getWebhookPayload()[0]['versionId'] ?? null);
+    }
+
     public function testCreatesMultipleHookables(): void
     {
         $id = Uuid::randomHex();

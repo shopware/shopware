@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Framework\Webhook\Hookable;
 
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeletedEvent;
@@ -69,7 +70,14 @@ class WriteResultMerger
 
         $payload = $writeResult->getPayload();
         foreach ($translationResults as $translationResult) {
-            $payload = array_merge($payload, $this->getMergeableTranslationPayload($translationResult));
+            $translationPayload = $this->getMergeableTranslationPayload($translationResult);
+
+            // live and draft can be written at once, the result has to stay visible for webhooks of the live version
+            if (($payload['versionId'] ?? null) === Defaults::LIVE_VERSION) {
+                unset($translationPayload['versionId']);
+            }
+
+            $payload = array_merge($payload, $translationPayload);
         }
 
         if ($payload === []) {
@@ -114,15 +122,22 @@ class WriteResultMerger
      */
     private function getMergeableTranslationPayload(EntityWriteResult $translationResult): array
     {
-        // use PKs from definition because versionIds are removed from the writeResult
-        $pks = $this->definitionRegistry
-            ->getByEntityName($translationResult->getEntityName())
-            ->getPrimaryKeys()
-            ->getKeys();
+        $definition = $this->definitionRegistry->getByEntityName($translationResult->getEntityName());
 
-        return array_diff_key(
+        // use PKs from definition because versionIds are removed from the writeResult
+        $payload = array_diff_key(
             $translationResult->getPayload(),
-            array_flip($pks)
+            array_flip($definition->getPrimaryKeys()->getKeys())
         );
+
+        // the payload of the entity is empty when only its translation was written, so the version is taken from the translation
+        $versionField = $definition->getFields()->getByStorageName($definition->getParentDefinition()?->getEntityName() . '_version_id');
+        $versionId = $versionField ? $translationResult->getPayload()[$versionField->getPropertyName()] ?? null : null;
+
+        if ($payload !== [] && $versionId !== null) {
+            $payload['versionId'] = $versionId;
+        }
+
+        return $payload;
     }
 }

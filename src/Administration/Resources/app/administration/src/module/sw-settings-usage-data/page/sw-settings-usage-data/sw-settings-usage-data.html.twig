@@ -20,13 +20,15 @@
                     :small="true"
                 />
 
-                <router-view
-                    v-slot="{ Component }"
-                >
-                    <component
-                        :is="Component"
-                    />
-                </router-view>
+                <div class="mt-tabs__custom-content">
+                    <router-view
+                        v-slot="{ Component }"
+                    >
+                        <component
+                            :is="Component"
+                        />
+                    </router-view>
+                </div>
             </template>
 
             <sw-silence-deprecations

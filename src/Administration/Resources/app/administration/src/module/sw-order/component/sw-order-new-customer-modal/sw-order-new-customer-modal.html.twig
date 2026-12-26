@@ -18,7 +18,10 @@
 
         {% block sw_order_new_customer_modal_mt_tabs_content %}
         {% block sw_order_new_customer_modal_mt_tabs_content_details %}
-        <div v-if="activeTab === 'details'">
+        <div
+            v-if="activeTab === 'details'"
+            class="mt-tabs__custom-content"
+        >
             {% block sw_order_new_customer_modal_mt_tabs_content_details_guest %}
             <mt-switch
                 v-model="customer.guest"
@@ -40,7 +43,10 @@
         {% endblock %}
 
         {% block sw_order_new_customer_modal_mt_tabs_content_shipping %}
-        <div v-if="activeTab === 'shippingAddress'">
+        <div
+            v-if="activeTab === 'shippingAddress'"
+            class="mt-tabs__custom-content"
+        >
             {% block sw_order_new_customer_modal_mt_tabs_content_shipping_same_billing %}
             <mt-switch
                 v-model="isSameBilling"
@@ -60,7 +66,10 @@
         {% endblock %}
 
         {% block sw_order_new_customer_modal_mt_tabs_content_billing %}
-        <div v-if="activeTab === 'billingAddress'">
+        <div
+            v-if="activeTab === 'billingAddress'"
+            class="mt-tabs__custom-content"
+        >
             {% block sw_order_new_customer_modal_mt_tabs_content_billing_form %}
             <sw-customer-address-form
                 :customer="customer"

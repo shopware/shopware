@@ -21,7 +21,7 @@
             {% endblock %}
 
             {% block sw_order_create_modal_mt_tabs_content %}
-            <div class="sw-order-create-initial-modal__content">
+            <div class="sw-order-create-initial-modal__content mt-tabs__custom-content">
                 {% block sw_order_create_modal_mt_tabs_content_customer %}
                 <div v-show="activeTab === 'customer'">
                     <sw-order-customer-grid />

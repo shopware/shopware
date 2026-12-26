@@ -909,6 +909,12 @@ Otherwise, the task treats these SEO URLs as orphaned.
 
 ## API
 
+### Repeated newsletter confirmations
+
+Store API clients can now repeat a successful `POST /store-api/newsletter/confirm` request with the same `hash` and `em` while the subscription remains confirmed.
+The endpoint returns HTTP 200, preserves the original confirmation time and does not dispatch `NewsletterConfirmEvent` again.
+Clients that showed an "already confirmed" message based on the former HTTP 400 no longer receive it for a valid link.
+
 ### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8
 
 Since 6.7.2.0, a throttled request to `/api/oauth/token` returns the error code `FRAMEWORK__NOTIFICATION_THROTTLED` with the message "Notification throttled for N seconds.", and so does `/api/oauth/authorize`.

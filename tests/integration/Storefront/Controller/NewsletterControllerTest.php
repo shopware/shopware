@@ -106,16 +106,12 @@ class NewsletterControllerTest extends TestCase
             'hash' => $recipientEntry->getHash(),
         ];
 
-        $browser->request(
-            'GET',
-            '/newsletter-subscribe?' . http_build_query($params)
-        );
+        $confirmationUrl = '/newsletter-subscribe?' . http_build_query($params);
+        $browser->request('GET', $confirmationUrl);
 
         $response = $browser->getResponse();
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
-
-        static::assertSame(200, $response->getStatusCode());
 
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsFilter('email', 'nltest@example.com'));
@@ -124,6 +120,13 @@ class NewsletterControllerTest extends TestCase
 
         static::assertSame(NewsletterSubscribeRoute::STATUS_OPT_IN, (string) $recipientEntry->getStatus());
         $this->validateRecipientData($recipientEntry);
+
+        $crawler = $browser->request('GET', $confirmationUrl);
+        static::assertSame(Response::HTTP_OK, $browser->getResponse()->getStatusCode());
+        static::assertSame(
+            $container->get('translator')->trans('newsletter.subscriptionCompleted'),
+            $crawler->filter('.alert-success .alert-content-container')->text('')
+        );
 
         // Reset status and test again with redirect
         $repo->update([

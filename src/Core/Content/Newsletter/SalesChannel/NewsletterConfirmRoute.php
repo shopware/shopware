@@ -98,7 +98,12 @@ class NewsletterConfirmRoute extends AbstractNewsletterConfirmRoute
             'em' => $dataBag->get('em'),
         ];
 
-        $this->validator->validate($data, $this->getBeforeConfirmSubscribeValidation(Hasher::hash($recipient->getEmail(), 'sha1')));
+        $emailHash = Hasher::hash($recipient->getEmail(), 'sha1');
+        if ($data['status'] === NewsletterSubscribeRoute::STATUS_OPT_IN && $data['em'] === $emailHash) {
+            return new SuccessResponse();
+        }
+
+        $this->validator->validate($data, $this->getBeforeConfirmSubscribeValidation($emailHash));
 
         $data['status'] = NewsletterSubscribeRoute::STATUS_OPT_IN;
         $data['confirmedAt'] = $this->clock->now();

@@ -15,6 +15,10 @@
     }
   },
   "general": {
+    "aiOrigin": {
+      "ai_generated": "AI generated",
+      "ai_modified": "AI modified"
+    },
     "homeLink": "Home",
     "menuLink": "Menu",
     "star": "*",

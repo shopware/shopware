@@ -119,4 +119,8 @@
             {% for key, value in attributes %}{% if value != '' %} {{ key }}="{{ value|striptags|trim }}"{% elseif key == 'alt' and value is not same as(false) %} {{ key }}="{{ value|striptags|trim }}"{% endif %}{% endfor %}
         />
     {% endblock %}
+
+    {% block thumbnail_utility_ai_origin %}
+        {% sw_include '@Storefront/storefront/utilities/media-ai-origin.html.twig' with { media: media } only %}
+    {% endblock %}
 {% endblock %}

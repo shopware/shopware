@@ -1790,6 +1790,12 @@ If you overwrite `video_utility_video` or `element_video_media`, include the tem
 The tracks load their file from the new Storefront route `frontend.video.caption` (`/video-caption/{videoId}/{mediaId}`) instead of the media URL, because browsers skip caption tracks from another origin like a CDN.
 Its response carries an `ETag`, so browsers that already have the file get a `304 Not Modified`.
 The route serves the text of every caption file that is linked to a video, also of a private file.
+
+### Images generated or edited with AI show a badge
+
+Images with an `aiOrigin` show a badge that marks them as generated or modified with AI.
+Themes that render media without `utilities/thumbnail.html.twig` can include `utilities/media-ai-origin.html.twig` next to the image.
+
 ### Stable JSON-LD identifiers
 
 With `JSON_LD_DATA` enabled, product, category, and landing page identifiers now use technical URLs instead of SEO URLs.

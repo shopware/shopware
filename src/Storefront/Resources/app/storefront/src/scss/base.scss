@@ -15,6 +15,7 @@ https://sass-guidelin.es/#the-7-1-pattern
 @import 'abstract/functions/feature';
 @import 'variables';
 @import 'abstract/mixins/truncate-multiline';
+@import 'abstract/mixins/media-ai-origin';
 
 /*
  * Skin variables
@@ -77,6 +78,7 @@ https://sass-guidelin.es/#the-7-1-pattern
 @import 'component/basic-captcha';
 @import 'component/line-item';
 @import 'component/garan-label';
+@import 'component/media-ai-origin';
 @import 'component/visibility';
 @import 'component/ar-overlay';
 @import 'component/ar-splash-screen';

@@ -195,7 +195,7 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
             $nested = null;
 
             if ($nestedAggregation) {
-                $nested = $this->hydrateAggregation($nestedAggregation, $bucket[$nestedAggregation->getName()], $context);
+                $nested = $this->hydrateAggregation($nestedAggregation, $this->getSubAggregationResult($nestedAggregation, $bucket), $context);
             }
 
             $key = $bucket['key'][$aggregation->getName() . '.key'];
@@ -245,7 +245,7 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
             if ($nestedAggregation) {
                 $nested = $this->hydrateAggregation(
                     $nestedAggregation,
-                    $bucket[$nestedAggregation->getName()],
+                    $this->getSubAggregationResult($nestedAggregation, $bucket),
                     $context
                 );
             }
@@ -304,7 +304,7 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
             if ($nestedAggregation) {
                 $nested = $this->hydrateAggregation(
                     $nestedAggregation,
-                    $bucket[$nestedAggregation->getName()],
+                    $this->getSubAggregationResult($nestedAggregation, $bucket),
                     $context
                 );
             }
@@ -315,5 +315,21 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
         }
 
         return new TermsResult($aggregation->getName(), $buckets);
+    }
+
+    /**
+     * @param array<string, mixed> $bucket
+     *
+     * @return array<string, mixed>
+     */
+    private function getSubAggregationResult(Aggregation $aggregation, array $bucket): array
+    {
+        $result = $bucket[$aggregation->getName()];
+
+        while (isset($result['doc_count'], $result[$aggregation->getName()])) {
+            $result = $result[$aggregation->getName()];
+        }
+
+        return $result;
     }
 }

@@ -159,16 +159,11 @@ class CriteriaParser
     {
         $fieldName = $this->buildAccessor($definition, $aggregation->getField(), $context);
 
-        $fields = $aggregation->getFields();
-
-        $path = null;
-        if ($fields !== []) {
-            $path = $this->getNestedPath($definition, $fields[0]);
-        }
+        $path = $this->getAggregationNestedPath($definition, $aggregation);
 
         $esAggregation = $this->createAggregation($aggregation, $fieldName, $definition, $context);
 
-        if (!$path || $aggregation instanceof FilterAggregation) {
+        if (!$path) {
             return $esAggregation;
         }
 
@@ -308,7 +303,7 @@ class CriteriaParser
 
             if ($nested = $aggregation->getAggregation()) {
                 $terms->addAggregation(
-                    $this->parseNestedAggregation($nested, $definition, $context)
+                    $this->parseNestedAggregation($nested, $definition, $context, $this->getAggregationNestedPath($definition, $aggregation))
                 );
             }
 
@@ -335,7 +330,7 @@ class CriteriaParser
 
         if ($nested = $aggregation->getAggregation()) {
             $composite->addAggregation(
-                $this->parseNestedAggregation($nested, $definition, $context)
+                $this->parseNestedAggregation($nested, $definition, $context, $this->getAggregationNestedPath($definition, $aggregation))
             );
         }
 
@@ -417,7 +412,7 @@ class CriteriaParser
 
         if ($nested = $aggregation->getAggregation()) {
             $composite->addAggregation(
-                $this->parseNestedAggregation($nested, $definition, $context)
+                $this->parseNestedAggregation($nested, $definition, $context, $this->getAggregationNestedPath($definition, $aggregation))
             );
         }
 
@@ -505,11 +500,33 @@ class CriteriaParser
         return $accessors;
     }
 
-    private function parseNestedAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context): AbstractAggregation
+    private function parseNestedAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context, ?string $parentPath): AbstractAggregation
     {
         $fieldName = $this->buildAccessor($definition, $aggregation->getField(), $context);
 
-        return $this->createAggregation($aggregation, $fieldName, $definition, $context);
+        $esAggregation = $this->createAggregation($aggregation, $fieldName, $definition, $context);
+
+        $path = $this->getAggregationNestedPath($definition, $aggregation);
+        if ($path === $parentPath) {
+            return $esAggregation;
+        }
+
+        $commonPath = $this->getCommonNestedPath($parentPath, $path);
+
+        if ($path !== null && $path !== $commonPath) {
+            $nested = new NestedAggregation($aggregation->getName(), $path);
+            $nested->addAggregation($esAggregation);
+            $esAggregation = $nested;
+        }
+
+        if ($parentPath === $commonPath) {
+            return $esAggregation;
+        }
+
+        $reverseNested = new ReverseNestedAggregation($aggregation->getName(), $commonPath);
+        $reverseNested->addAggregation($esAggregation);
+
+        return $reverseNested;
     }
 
     private function createAggregation(Aggregation $aggregation, string $fieldName, EntityDefinition $definition, Context $context): AbstractAggregation
@@ -1005,6 +1022,35 @@ class CriteriaParser
         }
 
         return implode('.', $path);
+    }
+
+    private function getAggregationNestedPath(EntityDefinition $definition, Aggregation $aggregation): ?string
+    {
+        if ($aggregation instanceof FilterAggregation) {
+            return null;
+        }
+
+        return $this->getNestedPath($definition, $aggregation->getField());
+    }
+
+    private function getCommonNestedPath(?string $first, ?string $second): ?string
+    {
+        if ($first === null || $second === null) {
+            return null;
+        }
+
+        $secondParts = explode('.', $second);
+
+        $common = [];
+        foreach (explode('.', $first) as $index => $part) {
+            if (($secondParts[$index] ?? null) !== $part) {
+                break;
+            }
+
+            $common[] = $part;
+        }
+
+        return $common === [] ? null : implode('.', $common);
     }
 
     private function parseValue(EntityDefinition $definition, SingleFieldFilter $filter, mixed $value): mixed

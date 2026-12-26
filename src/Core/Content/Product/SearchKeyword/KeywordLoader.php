@@ -3,6 +3,7 @@
 namespace Shopware\Core\Content\Product\SearchKeyword;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\DriverException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
 use Shopware\Core\Framework\Log\Package;
@@ -11,6 +12,14 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('inventory')]
 class KeywordLoader
 {
+    private const UNKNOWN_INDEX_ERROR = 1176;
+
+    private const KEYWORD_LENGTH = 500;
+
+    private const LOWEST_CHARACTER = "\t";
+
+    private const HIGHEST_CHARACTER = "\u{10FFFF}";
+
     /**
      * @internal
      */
@@ -25,6 +34,165 @@ class KeywordLoader
      * @return list<list<string>>
      */
     public function fetch(array $tokenSlops, Context $context): array
+    {
+        $keywordSlops = array_filter(array_column($tokenSlops, 'normal'));
+        $reversedSlops = array_filter(array_column($tokenSlops, 'reversed'));
+
+        if ($reversedSlops === [] || preg_grep('/^[%_]/', array_merge(...$reversedSlops)) !== []) {
+            return $this->fetchByTableScan($tokenSlops, $context);
+        }
+
+        try {
+            return $this->fetchByIndexes($keywordSlops, $reversedSlops, \count($tokenSlops), $context);
+        } catch (DriverException $e) {
+            if ($e->getCode() !== self::UNKNOWN_INDEX_ERROR) {
+                throw $e;
+            }
+
+            return $this->fetchByTableScan($tokenSlops, $context);
+        }
+    }
+
+    /**
+     * @param array<int, non-empty-list<string>> $keywordSlops
+     * @param array<int, non-empty-list<string>> $reversedSlops
+     *
+     * @return list<list<string>>
+     */
+    private function fetchByIndexes(array $keywordSlops, array $reversedSlops, int $tokenCount, Context $context): array
+    {
+        $params = ['language' => Uuid::fromHexToBytes($context->getLanguageId())];
+
+        $selects = [];
+        foreach ($this->groupByPrefix($keywordSlops) as $prefix => $slops) {
+            $selects[] = $this->buildSelect('uniq.language_id_keyword', 'keyword', 'keyword', (string) $prefix, $slops, $params);
+        }
+        foreach ($this->groupByPrefix($reversedSlops) as $prefix => $slops) {
+            $selects[] = $this->buildSelect('idx.product_keyword_dictionary.language_id_reversed', 'reversed', 'REVERSE(reversed)', (string) $prefix, $slops, $params);
+        }
+
+        /** @var \Traversable<int, array{string, string, string}> $matches */
+        $matches = $this->connection->iterateNumeric(
+            '-- search::detect-keywords' . \PHP_EOL . implode(' UNION ALL ', $selects),
+            $params
+        );
+
+        $noTokens = array_fill(0, $tokenCount, '0');
+        $rows = [];
+        foreach ($matches as [$sortKey, $keyword, $tokens]) {
+            $rows[$sortKey] ??= [$keyword, ...$noTokens];
+            foreach (explode(',', $tokens) as $token) {
+                $rows[$sortKey][(int) $token + 1] = '1';
+            }
+        }
+        ksort($rows, \SORT_STRING);
+
+        return array_map(array_values(...), array_values($rows));
+    }
+
+    /**
+     * @param non-empty-array<int, non-empty-list<string>> $slops
+     * @param array<string, string> $params
+     */
+    private function buildSelect(string $index, string $column, string $keyword, string $prefix, array $slops, array &$params): string
+    {
+        $conditions = [];
+        foreach ($slops as $token => $tokenSlops) {
+            $likes = [];
+            foreach ($tokenSlops as $slop) {
+                $likes[] = $column . ' LIKE ' . $this->addParameter($slop, $params);
+            }
+            $conditions[$token] = implode(' OR ', $likes);
+        }
+
+        $tokens = '\'' . array_key_first($slops) . '\'';
+        if (\count($slops) > 1) {
+            $flags = [];
+            foreach ($conditions as $token => $condition) {
+                $flags[] = \sprintf('IF (%s, \'%d\', NULL)', $condition, $token);
+            }
+            $tokens = 'CONCAT_WS(\',\', ' . implode(', ', $flags) . ')';
+        }
+
+        return \sprintf(
+            'SELECT WEIGHT_STRING(CONCAT(%1$s, \' \')), %1$s, %2$s FROM product_keyword_dictionary FORCE INDEX (`%3$s`) WHERE language_id = :language%4$s AND IF (%5$s, 1, 0)',
+            $keyword,
+            $tokens,
+            $index,
+            $prefix === '' ? '' : ' AND ' . $this->buildRange($column, $prefix, $params),
+            implode(' OR ', $conditions)
+        );
+    }
+
+    /**
+     * @param array<string, string> $params
+     */
+    private function buildRange(string $column, string $prefix, array &$params): string
+    {
+        $padding = max(0, self::KEYWORD_LENGTH - mb_strlen($prefix));
+
+        return \sprintf(
+            '%s BETWEEN %s AND %s',
+            $column,
+            $this->addParameter($prefix . str_repeat(self::LOWEST_CHARACTER, $padding), $params),
+            $this->addParameter($prefix . str_repeat(self::HIGHEST_CHARACTER, $padding), $params)
+        );
+    }
+
+    /**
+     * @param array<string, string> $params
+     */
+    private function addParameter(string $value, array &$params): string
+    {
+        $name = 'param' . \count($params);
+        $params[$name] = $value;
+
+        return ':' . $name;
+    }
+
+    /**
+     * @param array<int, non-empty-list<string>> $slops
+     *
+     * @return array<array-key, non-empty-array<int, non-empty-list<string>>>
+     */
+    private function groupByPrefix(array $slops): array
+    {
+        $prefixes = array_map($this->getLiteralPrefix(...), $slops);
+        asort($prefixes, \SORT_STRING);
+
+        $groups = [];
+        $groupPrefix = null;
+        foreach ($prefixes as $token => $prefix) {
+            if ($groupPrefix === null || !str_starts_with($prefix, $groupPrefix)) {
+                $groupPrefix = $prefix;
+            }
+            $groups[$groupPrefix][$token] = $slops[$token];
+        }
+
+        return $groups;
+    }
+
+    /**
+     * @param non-empty-list<string> $slops
+     */
+    private function getLiteralPrefix(array $slops): string
+    {
+        $prefix = substr($slops[0], 0, strcspn($slops[0], '%_\\'));
+        foreach ($slops as $slop) {
+            while (!str_starts_with($slop, $prefix)) {
+                $prefix = mb_substr($prefix, 0, -1);
+            }
+        }
+
+        return $prefix;
+    }
+
+    /**
+     * @param array<array{normal: list<string>, reversed: list<string>}> $tokenSlops
+     *
+     * @return list<list<string>>
+     */
+    private function fetchByTableScan(array $tokenSlops, Context $context): array
     {
         $query = new QueryBuilder($this->connection);
         $query->select('keyword');

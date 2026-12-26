@@ -37,30 +37,32 @@
          data-listing-options="{{ listingPagination|json_encode }}">
         {% block element_product_listing_wrapper_content %}
             <div class="cms-element-product-listing">
-                {% if searchResult.total > 0 %}
-                    {% block element_product_listing_pagination_nav_actions %}
-                        <div class="cms-element-product-listing-actions row justify-content-between">
-                            <div class="col-md-auto">
-                                {% block element_product_listing_pagination_nav_top %}
-                                    {% sw_include '@Storefront/storefront/component/pagination.html.twig' with {
-                                        entities: searchResult,
-                                        fallbackUrl: paginationFallbackUrl,
-                                        paginationLocation: 'top',
-                                    } %}
-                                {% endblock %}
-                            </div>
+                {% block element_product_listing_pagination_nav_actions_wrapper %}
+                    {% if searchResult.total > 0 %}
+                        {% block element_product_listing_pagination_nav_actions %}
+                            <div class="cms-element-product-listing-actions row justify-content-between">
+                                <div class="col-md-auto">
+                                    {% block element_product_listing_pagination_nav_top %}
+                                        {% sw_include '@Storefront/storefront/component/pagination.html.twig' with {
+                                            entities: searchResult,
+                                            fallbackUrl: paginationFallbackUrl,
+                                            paginationLocation: 'top',
+                                        } %}
+                                    {% endblock %}
+                                </div>
 
-                            <div class="col-md-auto">
-                                {% block element_product_listing_sorting %}
-                                    {% sw_include '@Storefront/storefront/component/sorting.html.twig' with {
-                                        current: searchResult.sorting,
-                                        sortings: searchResult.availableSortings
-                                    } %}
-                                {% endblock %}
+                                <div class="col-md-auto">
+                                    {% block element_product_listing_sorting %}
+                                        {% sw_include '@Storefront/storefront/component/sorting.html.twig' with {
+                                            current: searchResult.sorting,
+                                            sortings: searchResult.availableSortings
+                                        } %}
+                                    {% endblock %}
+                                </div>
                             </div>
-                        </div>
-                    {% endblock %}
-                {% endif %}
+                        {% endblock %}
+                    {% endif %}
+                {% endblock %}
 
                 {% block element_product_listing_row %}
                     {% if searchResult.total > searchResult.limit %}
@@ -112,14 +114,16 @@
                     </div>
                 {% endblock %}
 
-                {% if searchResult.total > searchResult.limit %}
-                    {% block element_product_listing_pagination_nav_bottom %}
-                        {% sw_include '@Storefront/storefront/component/pagination.html.twig' with {
-                            entities: searchResult,
-                            paginationLocation: 'bottom',
-                        } %}
-                    {% endblock %}
-                {% endif %}
+                {% block element_product_listing_pagination_nav_bottom_wrapper %}
+                    {% if searchResult.total > searchResult.limit %}
+                        {% block element_product_listing_pagination_nav_bottom %}
+                            {% sw_include '@Storefront/storefront/component/pagination.html.twig' with {
+                                entities: searchResult,
+                                paginationLocation: 'bottom',
+                            } %}
+                        {% endblock %}
+                    {% endif %}
+                {% endblock %}
             </div>
         {% endblock %}
     </div>

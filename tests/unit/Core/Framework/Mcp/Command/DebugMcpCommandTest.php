@@ -458,7 +458,7 @@ class DebugMcpCommandTest extends TestCase
             $registry,
             $this->stubPrivilegeProvider(),
             ['shopware-entity-delete' => ['shopware-entity-search']],
-            ['shopware-entity-delete' => ['static' => ['system_config:read'], 'entityParam' => null, 'operations' => []]],
+            ['shopware-entity-delete' => ['static' => ['system_config:read'], 'entityParam' => null, 'operations' => [], 'entityRequirements' => []]],
         );
 
         $tester = new CommandTester($this->makeCommand($registry, catalog: $catalog));
@@ -483,7 +483,7 @@ class DebugMcpCommandTest extends TestCase
             $registry,
             $this->stubPrivilegeProvider(),
             [],
-            ['shopware-entity-search' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['read']]],
+            ['shopware-entity-search' => ['static' => [], 'entityParam' => 'entity', 'operations' => ['read'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['read'], 'dependsOnArguments' => false]]]],
         );
 
         $tester = new CommandTester($this->makeCommand($registry, catalog: $catalog));
@@ -541,7 +541,7 @@ class DebugMcpCommandTest extends TestCase
             $registry,
             $this->stubPrivilegeProvider(),
             [],
-            ['shopware-entity-search' => ['static' => ['system_config:read'], 'entityParam' => 'entity', 'operations' => ['read']]],
+            ['shopware-entity-search' => ['static' => ['system_config:read'], 'entityParam' => 'entity', 'operations' => ['read'], 'entityRequirements' => [['entityParam' => 'entity', 'operations' => ['read'], 'dependsOnArguments' => false]]]],
         );
 
         $tester = new CommandTester($this->makeCommand($registry, catalog: $catalog));

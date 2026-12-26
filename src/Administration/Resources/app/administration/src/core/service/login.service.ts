@@ -276,7 +276,11 @@ export default function createLoginService(
                 return newToken;
             })
             .catch((error) => {
-                logout(true);
+                if (isTransientRefreshError(error)) {
+                    scheduleTransientRefreshRetry();
+                } else {
+                    logout(true);
+                }
 
                 // Notify all error subscribers
                 const errorObj = error instanceof Error ? error : new Error(String(error));
@@ -288,6 +292,47 @@ export default function createLoginService(
 
                 return Promise.reject(errorObj);
             });
+    }
+
+    /**
+     * Returns true when a token refresh error is transient (network failure, 429, or 5xx)
+     * rather than a definitive server rejection of the refresh token.
+     */
+    function isTransientRefreshError(error: unknown): boolean {
+        if (!error || typeof error !== 'object') {
+            return false;
+        }
+
+        const axiosError = error as { response?: { status?: number }; isAxiosError?: boolean };
+        if (!axiosError.response) {
+            return axiosError.isAxiosError === true || error instanceof Error;
+        }
+
+        const status = axiosError.response.status;
+        return status === 429 || (typeof status === 'number' && status >= 500);
+    }
+
+    /**
+     * Reschedules a token refresh attempt after a transient failure without clearing auth state.
+     */
+    function scheduleTransientRefreshRetry(delayMs = 5000): void {
+        if (autoRefreshTokenTimeoutId) {
+            clearTimeout(autoRefreshTokenTimeoutId);
+            autoRefreshTokenTimeoutId = undefined;
+        }
+
+        autoRefreshTokenTimeoutId = setTimeout(() => {
+            autoRefreshTokenTimeoutId = undefined;
+
+            if (shouldConsiderUserActivity() && lastActivityOverThreshold()) {
+                logout(true);
+                return;
+            }
+
+            void refreshToken().catch(() => {
+                // retryRefreshWithBackoff already handles logout or rescheduling
+            });
+        }, delayMs);
     }
 
     /**

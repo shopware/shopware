@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Content\Cms\Subscriber;
 
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Cms\CmsPageCollection;
@@ -17,7 +18,9 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Core\Test\TestDefaults;
 
 /**
  * @internal
@@ -99,6 +102,120 @@ class UnusedMediaSubscriberTest extends TestCase
         $listener->removeUsedMedia($event);
 
         static::assertCount(0, $event->getUnusedIds());
+    }
+
+    #[DataProvider('elementProvider')]
+    public function testMediaOfCmsElementIsUsed(string $type, string $field): void
+    {
+        $mediaId = $this->createMedia();
+        $this->createLayout($type, [$field => ['source' => 'static', 'value' => $mediaId]]);
+
+        $event = new UnusedMediaSearchEvent([$mediaId], Context::createDefaultContext());
+        (new UnusedMediaSubscriber(static::getContainer()->get(Connection::class)))->removeUsedMedia($event);
+
+        static::assertSame([], $event->getUnusedIds());
+    }
+
+    public function testMediaOfExtensionElementsIsUsed(): void
+    {
+        $listedMediaId = $this->createMedia();
+        $sliderMediaId = $this->createMedia();
+        $overrideMediaId = $this->createMedia();
+        [$pageId, $slotId] = $this->createLayout('extension-media-list', ['media' => ['source' => 'static', 'value' => [$listedMediaId]]]);
+        $this->createLayout('extension-slider', ['sliderItems' => ['source' => 'static', 'value' => [['mediaId' => $sliderMediaId]]]]);
+
+        $this->categoryRepository->create([[
+            'name' => 'Category',
+            'cmsPageId' => $pageId,
+            'slotConfig' => [$slotId => ['media' => ['source' => 'static', 'value' => [$overrideMediaId]]]],
+        ]], Context::createDefaultContext());
+
+        $event = new UnusedMediaSearchEvent([$listedMediaId, $sliderMediaId, $overrideMediaId], Context::createDefaultContext());
+        (new UnusedMediaSubscriber(static::getContainer()->get(Connection::class)))->removeUsedMedia($event);
+
+        static::assertSame([], $event->getUnusedIds());
+    }
+
+    public static function elementProvider(): \Generator
+    {
+        yield 'video' => ['video', 'media'];
+        yield 'preview image of a YouTube video' => ['youtube-video', 'previewMedia'];
+        yield 'preview image of a Vimeo video' => ['vimeo-video', 'previewMedia'];
+        yield 'manufacturer logo' => ['manufacturer-logo', 'media'];
+    }
+
+    #[DataProvider('overrideProvider')]
+    public function testMediaOfLayoutOverrideIsUsed(string $type, string $field): void
+    {
+        $landingPageMediaId = $this->createMedia();
+        $homePageMediaId = $this->createMedia();
+        [$pageId, $slotId] = $this->createLayout($type, [$field => ['source' => 'static', 'value' => null]]);
+
+        static::getContainer()->get('landing_page.repository')->create([[
+            'name' => 'Landing page',
+            'url' => 'landing-page',
+            'salesChannels' => [['id' => TestDefaults::SALES_CHANNEL]],
+            'cmsPageId' => $pageId,
+            'slotConfig' => [$slotId => [$field => ['source' => 'static', 'value' => $landingPageMediaId]]],
+        ]], Context::createDefaultContext());
+
+        static::getContainer()->get('sales_channel.repository')->update([[
+            'id' => TestDefaults::SALES_CHANNEL,
+            'homeCmsPageId' => $pageId,
+            'homeSlotConfig' => [$slotId => [$field => ['source' => 'static', 'value' => $homePageMediaId]]],
+        ]], Context::createDefaultContext());
+
+        $event = new UnusedMediaSearchEvent([$landingPageMediaId, $homePageMediaId], Context::createDefaultContext());
+        (new UnusedMediaSubscriber(static::getContainer()->get(Connection::class)))->removeUsedMedia($event);
+
+        static::assertSame([], $event->getUnusedIds());
+    }
+
+    public static function overrideProvider(): \Generator
+    {
+        yield 'image' => ['image', 'media'];
+        yield 'preview image of a YouTube video' => ['youtube-video', 'previewMedia'];
+    }
+
+    private function createMedia(): string
+    {
+        $id = Uuid::randomHex();
+        $this->mediaRepository->create([[
+            'id' => $id,
+            'fileName' => 'media-' . $id,
+            'fileExtension' => 'jpg',
+            'mimeType' => 'image/jpeg',
+            'fileSize' => 12345,
+        ]], Context::createDefaultContext());
+
+        return $id;
+    }
+
+    /**
+     * @param array<string, array{source: string, value: mixed}> $config
+     *
+     * @return array{string, string} id of the layout and of its slot
+     */
+    private function createLayout(string $type, array $config): array
+    {
+        $pageId = Uuid::randomHex();
+        $slotId = Uuid::randomHex();
+        $this->cmsPageRepository->create([[
+            'id' => $pageId,
+            'name' => 'Layout',
+            'type' => 'landingpage',
+            'sections' => [[
+                'type' => 'default',
+                'position' => 0,
+                'blocks' => [[
+                    'type' => $type,
+                    'position' => 0,
+                    'slots' => [['id' => $slotId, 'type' => $type, 'slot' => 'content', 'config' => $config]],
+                ]],
+            ]],
+        ]], Context::createDefaultContext());
+
+        return [$pageId, $slotId];
     }
 
     /**

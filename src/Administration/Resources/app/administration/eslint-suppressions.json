@@ -4895,7 +4895,7 @@
       "count": 1
     },
     "sw-test-rules/no-vm-access": {
-      "count": 155
+      "count": 151
     }
   },
   "src/module/sw-bulk-edit/service/bulk-edit.api.factory.js": {

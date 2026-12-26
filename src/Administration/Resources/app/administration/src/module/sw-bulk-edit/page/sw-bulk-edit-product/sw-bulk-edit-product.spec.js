@@ -5,10 +5,13 @@
  */
 import { config, DOMWrapper, mount } from '@vue/test-utils';
 import { createRouter, createWebHashHistory } from 'vue-router';
+import { deprecations } from 'test/_helper_/deprecations';
 
 let bulkEditResponse = {
     data: {},
 };
+
+const bulkEditMock = jest.fn();
 
 describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
     let routes;
@@ -235,7 +238,9 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                     bulkEditApiFactory: {
                         getHandler: () => {
                             return {
-                                bulkEdit: (selectedIds) => {
+                                bulkEdit: (selectedIds, ...args) => {
+                                    bulkEditMock(selectedIds, ...args);
+
                                     if (selectedIds.length === 0) {
                                         return Promise.reject();
                                     }
@@ -1705,15 +1710,6 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
             await flushPromises();
 
-            wrapper.vm.parentProductFrozen = JSON.stringify({
-                id: 'parent_id',
-                visibilities: [
-                    { id: 'vis_1', productId: 'parent_id', salesChannelId: 'scn_1', visibility: 30 },
-                    { id: 'vis_2', productId: 'parent_id', salesChannelId: 'scn_2', visibility: 30 },
-                    { id: 'vis_3', productId: 'parent_id', salesChannelId: 'scn_3', visibility: 20 },
-                ],
-            });
-
             // In Remove mode the selector holds the channel(s) to remove — here scn_1.
             const change = {
                 field: 'visibilities',
@@ -1722,18 +1718,15 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                 value: [{ id: 'vis_1', productId: 'parent_id', salesChannelId: 'scn_1', visibility: 30 }],
             };
 
-            wrapper.vm.transformVariantVisibilityChange(change);
+            wrapper.vm.transformVariantInheritedChange(change);
 
             // The change is handed to the dedicated handler path: type/value stay intact, the
-            // removed channels come straight from the selection and the parent set is attached
-            // as the fallback base for inheriting variants.
+            // removed channels come straight from the selection and the parent id lets the
+            // handler read the inherited set as the fallback base for inheriting variants.
             expect(change.type).toBe('remove');
-            expect(change.removedSalesChannelIds).toEqual(['scn_1']);
-            expect(change.inheritedVisibilities).toEqual([
-                { salesChannelId: 'scn_1', visibility: 30 },
-                { salesChannelId: 'scn_2', visibility: 30 },
-                { salesChannelId: 'scn_3', visibility: 20 },
-            ]);
+            expect(change.removedKeys).toEqual(['scn_1']);
+            expect(change.added).toEqual([]);
+            expect(change.parentId).toBe('parent_id');
         });
 
         /** @regression */
@@ -1744,15 +1737,6 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
             });
 
             await flushPromises();
-
-            wrapper.vm.parentProductFrozen = JSON.stringify({
-                id: 'parent_id',
-                visibilities: [
-                    { id: 'vis_1', salesChannelId: 'scn_1', visibility: 30 },
-                    { id: 'vis_2', salesChannelId: 'scn_2', visibility: 30 },
-                    { id: 'vis_3', salesChannelId: 'scn_3', visibility: 20 },
-                ],
-            });
 
             // The user selected scn_1 and scn_3 to be removed.
             const change = {
@@ -1765,14 +1749,9 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                 ],
             };
 
-            wrapper.vm.transformVariantVisibilityChange(change);
+            wrapper.vm.transformVariantInheritedChange(change);
 
-            expect(change.removedSalesChannelIds).toEqual(['scn_1', 'scn_3']);
-            expect(change.inheritedVisibilities).toEqual([
-                { salesChannelId: 'scn_1', visibility: 30 },
-                { salesChannelId: 'scn_2', visibility: 30 },
-                { salesChannelId: 'scn_3', visibility: 20 },
-            ]);
+            expect(change.removedKeys).toEqual(['scn_1', 'scn_3']);
         });
 
         /** @regression */
@@ -1783,14 +1762,6 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
             });
 
             await flushPromises();
-
-            wrapper.vm.parentProductFrozen = JSON.stringify({
-                id: 'parent_id',
-                visibilities: [
-                    { id: 'vis_1', productId: 'parent_id', salesChannelId: 'scn_1', visibility: 30 },
-                    { id: 'vis_2', productId: 'parent_id', salesChannelId: 'scn_2', visibility: 30 },
-                ],
-            });
 
             wrapper.vm.bulkEditProduct.visibilities = {
                 isChanged: true,
@@ -1806,11 +1777,8 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
             expect(visibilityChange).toBeDefined();
             expect(visibilityChange.type).toBe('remove');
             expect(visibilityChange.mappingReferenceField).toBe('salesChannelId');
-            expect(visibilityChange.removedSalesChannelIds).toEqual(['scn_1']);
-            expect(visibilityChange.inheritedVisibilities).toEqual([
-                { salesChannelId: 'scn_1', visibility: 30 },
-                { salesChannelId: 'scn_2', visibility: 30 },
-            ]);
+            expect(visibilityChange.removedKeys).toEqual(['scn_1']);
+            expect(visibilityChange.parentId).toBe('parent_id');
         });
     });
 
@@ -1836,8 +1804,8 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         // applies to variant (child) edits, so no per-variant flags are attached.
         const visibilityChange = wrapper.vm.bulkEditSelected.find((entry) => entry.field === 'visibilities');
         expect(visibilityChange.type).toBe('remove');
-        expect(visibilityChange.removedSalesChannelIds).toBeUndefined();
-        expect(visibilityChange.inheritedVisibilities).toBeUndefined();
+        expect(visibilityChange.removedKeys).toBeUndefined();
+        expect(visibilityChange.parentId).toBeUndefined();
     });
 
     it('should flag nothing to remove when the variant field stays inherited', async () => {
@@ -1848,11 +1816,6 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
         await flushPromises();
 
-        wrapper.vm.parentProductFrozen = JSON.stringify({
-            id: 'parent_id',
-            visibilities: [{ id: 'vis_1', salesChannelId: 'scn_1', visibility: 30 }],
-        });
-
         // Field left inherited → value is null, nothing is selected for removal.
         const change = {
             field: 'visibilities',
@@ -1861,12 +1824,11 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
             value: null,
         };
 
-        wrapper.vm.transformVariantVisibilityChange(change);
+        wrapper.vm.transformVariantInheritedChange(change);
 
         // No removed channels → the handler leaves every variant untouched.
-        expect(change.removedSalesChannelIds).toEqual([]);
-        expect(change.addedVisibilities).toEqual([]);
-        expect(change.inheritedVisibilities).toEqual([{ salesChannelId: 'scn_1', visibility: 30 }]);
+        expect(change.removedKeys).toEqual([]);
+        expect(change.added).toEqual([]);
     });
 
     /**
@@ -1884,14 +1846,6 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
 
             await flushPromises();
 
-            wrapper.vm.parentProductFrozen = JSON.stringify({
-                id: 'parent_id',
-                visibilities: [
-                    { id: 'vis_1', salesChannelId: 'scn_1', visibility: 30 },
-                    { id: 'vis_2', salesChannelId: 'scn_2', visibility: 30 },
-                ],
-            });
-
             // In Add mode the selector holds the channel(s) to add — here scn_3.
             const change = {
                 field: 'visibilities',
@@ -1900,16 +1854,13 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                 value: [{ id: 'vis_x', salesChannelId: 'scn_3', visibility: 20 }],
             };
 
-            wrapper.vm.transformVariantVisibilityChange(change);
+            wrapper.vm.transformVariantInheritedChange(change);
 
             expect(change.type).toBe('add');
-            expect(change.removedSalesChannelIds).toEqual([]);
-            expect(change.addedVisibilities).toEqual([{ salesChannelId: 'scn_3', visibility: 20 }]);
-            // The inherited set is attached so the handler keeps scn_1/scn_2 when materializing.
-            expect(change.inheritedVisibilities).toEqual([
-                { salesChannelId: 'scn_1', visibility: 30 },
-                { salesChannelId: 'scn_2', visibility: 30 },
-            ]);
+            expect(change.removedKeys).toEqual([]);
+            expect(change.added).toEqual([['scn_3', 20]]);
+            // The parent id lets the handler keep the inherited channels when materializing.
+            expect(change.parentId).toBe('parent_id');
         });
 
         /** @regression */
@@ -1920,14 +1871,6 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
             });
 
             await flushPromises();
-
-            wrapper.vm.parentProductFrozen = JSON.stringify({
-                id: 'parent_id',
-                visibilities: [
-                    { id: 'vis_1', productId: 'parent_id', salesChannelId: 'scn_1', visibility: 30 },
-                    { id: 'vis_2', productId: 'parent_id', salesChannelId: 'scn_2', visibility: 30 },
-                ],
-            });
 
             wrapper.vm.bulkEditProduct.visibilities = {
                 isChanged: true,
@@ -1942,12 +1885,207 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
             const visibilityChange = wrapper.vm.bulkEditSelected.find((entry) => entry.field === 'visibilities');
             expect(visibilityChange).toBeDefined();
             expect(visibilityChange.type).toBe('add');
-            expect(visibilityChange.addedVisibilities).toEqual([{ salesChannelId: 'scn_3', visibility: 20 }]);
-            expect(visibilityChange.inheritedVisibilities).toEqual([
-                { salesChannelId: 'scn_1', visibility: 30 },
-                { salesChannelId: 'scn_2', visibility: 30 },
-            ]);
+            expect(visibilityChange.added).toEqual([['scn_3', 20]]);
+            expect(visibilityChange.parentId).toBe('parent_id');
         });
+    });
+
+    /**
+     * @deprecated tag:v6.8.0 - The test will be removed with transformVariantVisibilityChange().
+     * @characterization
+     */
+    it.deprecated('v6.8.0.0')('should still prepare a variant sales channel change with the old method', async () => {
+        const wrapper = await createWrapper(undefined, {
+            name: 'sw.bulk.edit.product.save',
+            params: { parentId: 'parent_id', includesDigital: '0' },
+        });
+
+        await flushPromises();
+
+        const change = {
+            field: 'visibilities',
+            type: 'remove',
+            mappingReferenceField: 'salesChannelId',
+            value: [{ id: 'vis_1', salesChannelId: 'scn_1', visibility: 30 }],
+        };
+
+        wrapper.vm.transformVariantVisibilityChange(change);
+
+        expect(change.removedKeys).toEqual(['scn_1']);
+        expect(change.parentId).toBe('parent_id');
+        expect(deprecations).toHaveTriggered(
+            'sw-bulk-edit-product.transformVariantVisibilityChange() is deprecated and will be removed.',
+        );
+    });
+
+    async function submitChange(wrapper, field, changeTypeOption) {
+        bulkEditMock.mockClear();
+
+        const changeField = wrapper.find(`.sw-bulk-edit-change-field-${field}`);
+        await changeField.find('.sw-bulk-edit-change-field__change input').setValue('checked');
+        await flushPromises();
+
+        await changeField.find('.sw-select__selection').trigger('click');
+        await flushPromises();
+
+        const changeTypeOptionElement = new DOMWrapper(document.body).get(
+            `.sw-select-result-list__item-list .sw-select-option--${changeTypeOption}`,
+        );
+        await changeTypeOptionElement.trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.sw-bulk-edit-product__save-action').trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.footer-right button').trigger('click');
+        await flushPromises();
+
+        expect(bulkEditMock).toHaveBeenCalledTimes(1);
+
+        return bulkEditMock.mock.lastCall[1].find((change) => change.field === field);
+    }
+
+    function createParentProductRepositoryMock(field) {
+        const { EntityCollection } = Shopware.Data;
+
+        return {
+            create: () => ({ isNew: () => true }),
+            get: () =>
+                Promise.resolve({
+                    id: 'parent_id',
+                    [field]: new EntityCollection(`/${field}`, field, Shopware.Context.api, null, [
+                        { id: 'item_parent_1' },
+                        { id: 'item_parent_2' },
+                    ]),
+                }),
+        };
+    }
+
+    describe.each([
+        'properties',
+        'categories',
+        'tags',
+    ])('%s of variants', (field) => {
+        it.each([
+            // The change type options are overwrite (0), clear (1), add (2), remove (3).
+            [
+                'a variant add',
+                'parent_id',
+                2,
+                'add',
+                'parent_id',
+            ],
+            [
+                'a variant remove',
+                'parent_id',
+                3,
+                'remove',
+                'parent_id',
+            ],
+            [
+                'a variant overwrite',
+                'parent_id',
+                0,
+                'overwrite',
+                undefined,
+            ],
+            [
+                'a parent add',
+                'null',
+                2,
+                'add',
+                undefined,
+            ],
+        ])('should send the parent id only for %s', async (_, parentId, option, type, expected) => {
+            Shopware.Store.get('swBulkEdit').selectedIds = ['variant_1'];
+
+            const wrapper = await createWrapper(
+                undefined,
+                {
+                    name: 'sw.bulk.edit.product',
+                    params: { parentId, includesDigital: '0' },
+                },
+                { productRepositoryMock: createParentProductRepositoryMock(field) },
+            );
+            await flushPromises();
+
+            const change = await submitChange(wrapper, field, option);
+
+            expect(change.type).toBe(type);
+            expect(change.parentId).toBe(expected);
+        });
+
+        it.each([
+            ['add', 2, { added: [['item_new', undefined]], removedKeys: [] }],
+            ['remove', 3, { added: [], removedKeys: ['item_new'] }],
+        ])('should send the selected items as %s ids', async (_, option, expected) => {
+            Shopware.Store.get('swBulkEdit').selectedIds = ['variant_1'];
+
+            const wrapper = await createWrapper(
+                undefined,
+                {
+                    name: 'sw.bulk.edit.product',
+                    params: { parentId: 'parent_id', includesDigital: '0' },
+                },
+                { productRepositoryMock: createParentProductRepositoryMock(field) },
+            );
+            await flushPromises();
+
+            const changeField = wrapper.find(`.sw-bulk-edit-change-field-${field}`);
+            changeField.findComponent({ name: 'sw-inheritance-switch' }).vm.$emit('inheritance-remove');
+            await flushPromises();
+
+            // The field component writes the selection to the product in the store. Categories and
+            // tags start with the parent's items, which the merchant deselects here.
+            const selection = Shopware.Store.get('swProductDetail').product[field];
+            selection.getIds().forEach((id) => selection.remove(id));
+            selection.add({ id: 'item_new' });
+
+            const change = await submitChange(wrapper, field, option);
+
+            expect([...change.added]).toEqual(expected.added);
+            expect([...change.removedKeys]).toEqual(expected.removedKeys);
+        });
+    });
+
+    async function submitVariantVisibilityRemoval(transformVariantVisibilityChange) {
+        Shopware.Store.get('swBulkEdit').selectedIds = ['variant_1'];
+
+        const wrapper = await createWrapper(
+            undefined,
+            {
+                name: 'sw.bulk.edit.product',
+                params: { parentId: 'parent_id', includesDigital: '0' },
+            },
+            { productRepositoryMock: createParentProductRepositoryMock('visibilities') },
+        );
+        await flushPromises();
+
+        wrapper.vm.transformVariantVisibilityChange = transformVariantVisibilityChange;
+
+        return submitChange(wrapper, 'visibilities', 3);
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - The test will be removed with transformVariantVisibilityChange().
+     * @characterization
+     */
+    it.deprecated('v6.8.0.0')('should keep running overrides of the old method for variant sales channels', async () => {
+        const override = jest.fn();
+
+        await submitVariantVisibilityRemoval(override);
+
+        expect(override).toHaveBeenCalledWith(expect.objectContaining({ field: 'visibilities', type: 'remove' }));
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('should prepare variant sales channels without the old method', async () => {
+        const override = jest.fn();
+
+        const change = await submitVariantVisibilityRemoval(override);
+
+        expect(override).not.toHaveBeenCalled();
+        expect(change.parentId).toBe('parent_id');
     });
 
     it('should save preference units', async () => {

@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Content\Newsletter\Aggregate\NewsletterRecipient\NewsletterRecipientCollection;
 use Shopware\Core\Content\Newsletter\Aggregate\NewsletterRecipient\NewsletterRecipientEntity;
@@ -34,6 +35,7 @@ use Shopware\Core\System\SalesChannel\StoreApiCustomFieldMapper;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Stub\EventDispatcher\CollectingEventDispatcher;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -261,6 +263,128 @@ class NewsletterSubscribeRouteTest extends TestCase
         static::assertSame(NewsletterSubscribeRoute::STATUS_NOT_SET, $response->getStatus());
     }
 
+    public function testLoggedInCustomerIsLoadedOnce(): void
+    {
+        $customer = new CustomerEntity();
+        $customer->setId(Uuid::randomHex());
+        $customer->setEmail('customer@example.com');
+
+        $this->salesChannelContext->method('getSalesChannelId')->willReturn(TestDefaults::SALES_CHANNEL);
+        $this->salesChannelContext->method('getCustomerId')->willReturn($customer->getId());
+
+        $requestData = new RequestDataBag();
+        $requestData->add([
+            'email' => 'customer@example.com',
+            'option' => 'subscribe',
+            'storefrontUrl' => 'http://localhost',
+        ]);
+
+        $recipient = new NewsletterRecipientEntity();
+        $recipient->setId(Uuid::randomHex());
+        $recipient->setEmail('customer@example.com');
+        $recipient->setStatus(NewsletterSubscribeRoute::STATUS_DIRECT);
+
+        $recipientRepository = new StaticEntityRepository([
+            [],
+            new NewsletterRecipientCollection([$recipient]),
+        ]);
+        $customerRepository = new StaticEntityRepository([new CustomerCollection([$customer])]);
+        $eventDispatcher = new CollectingEventDispatcher();
+
+        $systemConfig = new StaticSystemConfigService([
+            TestDefaults::SALES_CHANNEL => [
+                'core.newsletter.doubleOptIn' => true,
+                'core.newsletter.doubleOptInRegistered' => false,
+            ],
+        ]);
+
+        $newsletterSubscribeRoute = new NewsletterSubscribeRoute(
+            $recipientRepository,
+            static::createStub(DataValidator::class),
+            $eventDispatcher,
+            $systemConfig,
+            static::createStub(RateLimiter::class),
+            static::createStub(RequestStack::class),
+            static::createStub(StoreApiCustomFieldMapper::class),
+            $customerRepository,
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
+
+        $newsletterSubscribeRoute->subscribeWithResponse($requestData, $this->salesChannelContext, false);
+
+        static::assertCount(1, $customerRepository->searchedCriteria, 'The double opt-in is decided once per request');
+
+        $upserts = $recipientRepository->getPayloads(StaticEntityRepository::UPSERT);
+        static::assertCount(1, $upserts);
+        static::assertSame(NewsletterSubscribeRoute::STATUS_DIRECT, $upserts[0]['status']);
+        static::assertCount(1, $eventDispatcher->getEventsOfClass(NewsletterConfirmEvent::class));
+        static::assertCount(0, $eventDispatcher->getEventsOfClass(NewsletterRegisterEvent::class));
+    }
+
+    public function testDoubleOptInUsesTheEmailAfterTheValidationEvent(): void
+    {
+        $customer = new CustomerEntity();
+        $customer->setId(Uuid::randomHex());
+        $customer->setEmail('customer@example.com');
+
+        $this->salesChannelContext->method('getSalesChannelId')->willReturn(TestDefaults::SALES_CHANNEL);
+        $this->salesChannelContext->method('getCustomerId')->willReturn($customer->getId());
+
+        $requestData = new RequestDataBag();
+        $requestData->add([
+            'email' => 'customer+news@example.com',
+            'option' => 'subscribe',
+            'storefrontUrl' => 'http://localhost',
+        ]);
+
+        $recipient = new NewsletterRecipientEntity();
+        $recipient->setId(Uuid::randomHex());
+        $recipient->setEmail('customer@example.com');
+        $recipient->setStatus(NewsletterSubscribeRoute::STATUS_DIRECT);
+
+        $recipientRepository = new StaticEntityRepository([
+            [],
+            new NewsletterRecipientCollection([$recipient]),
+        ]);
+
+        $dispatched = [];
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener('framework.validation.newsletter_recipient.create', static function (BuildValidationEvent $event): void {
+            $event->getData()->set('email', 'customer@example.com');
+        });
+        $eventDispatcher->addListener(NewsletterConfirmEvent::class, static function (NewsletterConfirmEvent $event) use (&$dispatched): void {
+            $dispatched[] = $event::class;
+        });
+        $eventDispatcher->addListener(NewsletterRegisterEvent::class, static function (NewsletterRegisterEvent $event) use (&$dispatched): void {
+            $dispatched[] = $event::class;
+        });
+
+        $newsletterSubscribeRoute = new NewsletterSubscribeRoute(
+            $recipientRepository,
+            static::createStub(DataValidator::class),
+            $eventDispatcher,
+            new StaticSystemConfigService([
+                TestDefaults::SALES_CHANNEL => [
+                    'core.newsletter.doubleOptIn' => true,
+                    'core.newsletter.doubleOptInRegistered' => false,
+                ],
+            ]),
+            static::createStub(RateLimiter::class),
+            static::createStub(RequestStack::class),
+            static::createStub(StoreApiCustomFieldMapper::class),
+            new StaticEntityRepository([new CustomerCollection([$customer])]),
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
+
+        $newsletterSubscribeRoute->subscribeWithResponse($requestData, $this->salesChannelContext, false);
+
+        $upserts = $recipientRepository->getPayloads(StaticEntityRepository::UPSERT);
+        static::assertCount(1, $upserts);
+        static::assertSame('customer@example.com', $upserts[0]['email']);
+        static::assertSame(NewsletterSubscribeRoute::STATUS_DIRECT, $upserts[0]['status']);
+        static::assertSame([NewsletterConfirmEvent::class], $dispatched);
+    }
+
     /**
      * @param array<string, string> $data
      * @param array<string, string> $properties
@@ -445,7 +569,7 @@ class NewsletterSubscribeRouteTest extends TestCase
     ): void {
         $requestData = new RequestDataBag();
         $requestData->add([
-            'email' => $customerData['email'],
+            'email' => $recipientData['email'],
             'option' => 'subscribe',
             'storefrontUrl' => 'https://shopware.com',
         ]);

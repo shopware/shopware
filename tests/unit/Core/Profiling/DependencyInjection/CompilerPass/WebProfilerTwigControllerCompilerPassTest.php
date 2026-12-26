@@ -11,6 +11,8 @@ use Shopware\Core\Profiling\DependencyInjection\CompilerPass\WebProfilerTwigCont
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Controller\ControllerResolver;
 
 /**
  * @internal
@@ -50,6 +52,32 @@ class WebProfilerTwigControllerCompilerPassTest extends TestCase
         ], $container->getDefinition(TwigControllerAllowlist::class)->getArgument(0));
     }
 
+    public function testAllowsTheWebProfilerControllersOnTheControllerResolver(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setDefinition('controller_resolver', new Definition(ControllerResolver::class));
+        $container->setDefinition('web_profiler.controller.profiler', new Definition(WebProfilerTestController::class));
+
+        (new WebProfilerTwigControllerCompilerPass())->process($container);
+
+        static::assertSame(
+            [['allowControllers', [[WebProfilerTestController::class]]]],
+            $container->getDefinition('controller_resolver')->getMethodCalls(),
+        );
+
+        $resolver = new ControllerResolver();
+        foreach ($container->getDefinition('controller_resolver')->getMethodCalls() as [$method, $arguments]) {
+            $resolver->{$method}(...$arguments);
+        }
+
+        $request = new Request(attributes: [
+            '_controller' => [new WebProfilerTestController(), 'searchBarAction'],
+            '_check_controller_is_allowed' => true,
+        ]);
+
+        static::assertIsCallable($resolver->getController($request));
+    }
+
     public function testIgnoresMissingWebProfilerServices(): void
     {
         $container = new ContainerBuilder();
@@ -57,5 +85,15 @@ class WebProfilerTwigControllerCompilerPassTest extends TestCase
         (new WebProfilerTwigControllerCompilerPass())->process($container);
 
         static::assertSame([], $container->findTaggedServiceIds(TwigControllerAllowlistCompilerPass::ALLOWED_CONTROLLER_TAG));
+    }
+}
+
+/**
+ * @internal
+ */
+class WebProfilerTestController
+{
+    public function searchBarAction(): void
+    {
     }
 }

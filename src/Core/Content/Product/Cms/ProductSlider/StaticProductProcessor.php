@@ -9,9 +9,11 @@ use Shopware\Core\Content\Cms\DataResolver\FieldConfig;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfigCollection;
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\ResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\ProductSliderStruct;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\Events\ProductSliderStaticCriteriaEvent;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -49,6 +51,10 @@ class StaticProductProcessor extends AbstractProductSliderProcessor
         \assert($products instanceof FieldConfig);
         $criteria = new Criteria($products->getArrayValue());
         $criteria->addAssociation('options.group');
+        $criteria->addFilter(new ProductAvailableFilter(
+            $resolverContext->getSalesChannelContext()->getSalesChannelId(),
+            ProductVisibilityDefinition::VISIBILITY_ALL
+        ));
 
         $this->eventDispatcher->dispatch(new ProductSliderStaticCriteriaEvent($slot, $criteria, $resolverContext->getSalesChannelContext()));
 

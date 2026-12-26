@@ -10,11 +10,15 @@ use Shopware\Core\Checkout\Cart\LineItem\Group\LineItemQuantityCollection;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemFlatCollection;
 use Shopware\Core\Checkout\Cart\Price\AbsolutePriceCalculator;
+use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
 use Shopware\Core\Checkout\Cart\Price\GrossPriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\NetPriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\QuantityPriceCalculator;
 use Shopware\Core\Checkout\Cart\Price\Struct\AbsolutePriceDefinition;
+use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
+use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Price\Struct\PriceCollection;
 use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
 use Shopware\Core\Checkout\Cart\Tax\PercentageTaxRuleBuilder;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
@@ -60,23 +64,35 @@ class DiscountFixedUnitPriceCalculatorTest extends TestCase
     #[DataProvider('taxRateProvider')]
     public function testSplitsTaxesByTheDiscountOfTheItems(array $items, float $expectedDiscount, array $expectedDiscountByTaxRate): void
     {
-        $calculator = new DiscountFixedUnitPriceCalculator(
-            new AbsolutePriceCalculator($this->quantityPriceCalculator, new PercentageTaxRuleBuilder())
-        );
-        $discount = new DiscountLineItem(
-            'fixed unit price promotion',
-            new AbsolutePriceDefinition(10.0),
-            ['discountScope' => 'cart', 'discountType' => 'fixed_unit'],
-            null
-        );
-
-        $price = $calculator->calculate($discount, $this->createPackages($items), $this->context)->getPrice();
+        $price = $this->calculateDiscount($this->createPackages($items));
 
         static::assertSame($expectedDiscount, $price->getTotalPrice());
         static::assertSame(
             $expectedDiscountByTaxRate,
             $price->getCalculatedTaxes()->map(static fn (CalculatedTax $tax): float => $tax->getPrice())
         );
+    }
+
+    public function testTaxesAreAddedToTheDiscountForNetCustomers(): void
+    {
+        $this->context->setTaxState(CartPrice::TAX_STATE_NET);
+        $packages = $this->createPackages([['price' => 100.0, 'taxRate' => 19.0], ['price' => 20.0, 'taxRate' => 7.0]]);
+
+        $discount = $this->calculateDiscount($packages);
+
+        static::assertSame(-100.0, $discount->getTotalPrice());
+        static::assertSame(
+            [19 => -17.1, 7 => -0.7],
+            $discount->getCalculatedTaxes()->map(static fn (CalculatedTax $tax): float => $tax->getTax())
+        );
+
+        $amountCalculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
+        $prices = $packages->getAffectedPrices();
+        $prices->add($discount);
+        $cartPrice = $amountCalculator->calculate($prices, new PriceCollection(), $this->context);
+
+        static::assertSame(20.0, $cartPrice->getNetPrice());
+        static::assertSame(22.6, $cartPrice->getTotalPrice(), 'Two items for 10 EUR with 19% and 7% on top');
     }
 
     /**
@@ -99,6 +115,21 @@ class DiscountFixedUnitPriceCalculatorTest extends TestCase
             0.0,
             [],
         ];
+    }
+
+    private function calculateDiscount(DiscountPackageCollection $packages): CalculatedPrice
+    {
+        $calculator = new DiscountFixedUnitPriceCalculator(
+            new AbsolutePriceCalculator($this->quantityPriceCalculator, new PercentageTaxRuleBuilder())
+        );
+        $discount = new DiscountLineItem(
+            'fixed unit price promotion',
+            new AbsolutePriceDefinition(10.0),
+            ['discountScope' => 'cart', 'discountType' => 'fixed_unit'],
+            null
+        );
+
+        return $calculator->calculate($discount, $packages, $this->context)->getPrice();
     }
 
     /**

@@ -307,7 +307,8 @@ class PromotionCalculator
         // if our price is larger than the max discount value,
         // then use the max discount value as negative discount
         if (abs($result->getPrice()->getTotalPrice()) > abs($maxDiscountValue)) {
-            $result = $this->limitDiscountResult($maxDiscountValue, $packages->getAffectedPrices(), $result, $context);
+            // split the taxes by the discount, some calculators don't discount every item by the same share
+            $result = $this->limitDiscountResult($maxDiscountValue, new PriceCollection([$result->getPrice()]), $result, $context);
         }
 
         return $result;

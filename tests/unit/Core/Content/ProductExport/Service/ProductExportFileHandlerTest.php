@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
+use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
 use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
 use Shopware\Core\Framework\Log\Package;
@@ -121,6 +122,34 @@ class ProductExportFileHandlerTest extends TestCase
         static::assertSame([], $fileSystem->missingAfter);
         static::assertSame('<h>body</h>', $inner->read('export/feed.xml'));
         static::assertSame(['export/feed.xml'], $this->listFiles($inner));
+    }
+
+    public function testFinalizeKeepsExistingFeedWhenThePartialFileIsReadIncompletely(): void
+    {
+        $fileSystem = new Filesystem(new class extends InMemoryFilesystemAdapter {
+            public function readStream(string $path)
+            {
+                $stream = fopen('php://memory', 'w+b');
+                TestCase::assertIsResource($stream);
+                fwrite($stream, 'bo');
+                rewind($stream);
+
+                return $stream;
+            }
+        });
+        $fileSystem->write('export/feed.xml', 'old');
+        $fileSystem->write('export/feed.xml.partial', 'body');
+
+        $handler = new ProductExportFileHandler($fileSystem, 'export', new FrozenClock());
+
+        $this->expectExceptionObject(ProductExportException::incompleteFeed('feed.xml'));
+
+        try {
+            $handler->finalizePartialProductExport('export/feed.xml.partial', 'export/feed.xml', '<h>', '</h>');
+        } finally {
+            static::assertSame('old', $fileSystem->read('export/feed.xml'));
+            static::assertSame('body', $fileSystem->read('export/feed.xml.partial'));
+        }
     }
 
     public function testFailedMoveRemovesTemporaryFileAndKeepsExistingFeed(): void
@@ -297,6 +326,9 @@ class FeedWatchingFilesystem implements FilesystemOperator
     public function writeStream(string $location, $contents, array $config = []): void
     {
         $this->inner->writeStream($location, $contents, $config);
+        if ($this->failOn === 'write') {
+            throw UnableToWriteFile::atLocation($location, 'simulated failure');
+        }
         $this->check('writeStream ' . $location);
     }
 

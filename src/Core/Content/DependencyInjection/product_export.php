@@ -19,6 +19,7 @@ use Shopware\Core\Content\ProductExport\SalesChannel\ExportController;
 use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportGenerateTask;
 use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportGenerateTaskHandler;
 use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGenerationHandler;
+use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
 use Shopware\Core\Content\ProductExport\Service\ProductExporter;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGenerator;
@@ -50,6 +51,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $parameters = $containerConfigurator->parameters();
     $parameters->set('product_export.directory', 'export');
     $parameters->set('product_export.read_buffer_size', '%shopware.product_export.read_buffer_size%');
+    $parameters->set('product_export.work_unit_seconds', '%shopware.product_export.work_unit_seconds%');
     // Stale detection tuning: unlock stuck exports when older than max(min_seconds, factor * interval)
     $parameters->set('product_export.stale_min_seconds', 300);
     $parameters->set('product_export.stale_interval_factor', 2.0);
@@ -83,6 +85,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('shopware.filesystem.private'),
             param('product_export.directory'),
             service(ClockInterface::class),
+        ]);
+
+    $services->set(PartialProductExportStorage::class)
+        ->args([
+            service('shopware.filesystem.private'),
+            service(ProductExportFileHandler::class),
         ]);
 
     $services->set(ProductExportGenerator::class)
@@ -137,7 +145,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProductExportGenerator::class),
             service(SalesChannelContextFactory::class),
             service('product_export.repository'),
-            service(ProductExportFileHandler::class),
+            service(PartialProductExportStorage::class),
             service('messenger.default_bus'),
             service(ProductExportRenderer::class),
             service(Translator::class),
@@ -146,6 +154,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(LanguageLocaleCodeProvider::class),
             service(ClockInterface::class),
+            param('product_export.work_unit_seconds'),
         ])
         ->tag('messenger.message_handler');
 

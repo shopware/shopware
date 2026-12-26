@@ -3,13 +3,21 @@
 namespace Shopware\Tests\Unit\Core\Content\ProductExport\ScheduledTask;
 
 use Doctrine\DBAL\Connection;
+use League\Flysystem\Config;
+use League\Flysystem\Filesystem;
+use League\Flysystem\FilesystemAdapter;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use League\Flysystem\StorageAttributes;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGeneration;
 use Shopware\Core\Content\ProductExport\ScheduledTask\ProductExportPartialGenerationHandler;
+use Shopware\Core\Content\ProductExport\Service\PartialProductExportStorage;
+use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandler;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportGeneratorInterface;
 use Shopware\Core\Content\ProductExport\Service\ProductExportRendererInterface;
@@ -18,10 +26,6 @@ use Shopware\Core\Content\ProductExport\Struct\ProductExportResult;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Adapter\Translation\AbstractTranslator;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
@@ -30,6 +34,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterface;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\MessageBus\CollectingMessageBus;
 use Symfony\Component\Clock\MockClock;
 
@@ -40,284 +45,363 @@ use Symfony\Component\Clock\MockClock;
 #[CoversClass(ProductExportPartialGenerationHandler::class)]
 class ProductExportPartialGenerationHandlerTest extends TestCase
 {
-    /**
-     * @var MockObject&EntityRepository<ProductExportCollection>
-     */
-    private EntityRepository&MockObject $productExportRepository;
+    private const FEED_PATH = 'export/feed.xml';
+
+    private const CHUNK_DIRECTORY = 'export/feed.xml.chunks';
+
+    private const RUN_ID = '018f6f36d2a0413497b334c53c53cc6f';
 
     private Context $context;
 
     private ProductExportEntity $productExport;
 
-    private SalesChannelContext $salesChannelContext;
+    /**
+     * @var StaticEntityRepository<ProductExportCollection>
+     */
+    private StaticEntityRepository $productExportRepository;
+
+    private Filesystem $fileSystem;
+
+    private PartialProductExportStorage $partialStorage;
+
+    private MockClock $clock;
+
+    private CollectingMessageBus $messageBus;
+
+    private Connection&Stub $connection;
+
+    private bool $isRunning = true;
 
     protected function setUp(): void
     {
         $this->context = Context::createDefaultContext();
         $this->productExport = $this->createProductExport();
-        $this->salesChannelContext = $this->createSalesChannelContext($this->context, $this->productExport->getSalesChannelId());
+        $this->productExportRepository = new StaticEntityRepository([
+            new ProductExportCollection([$this->productExport]),
+        ]);
 
-        $this->productExportRepository = $this->createMock(EntityRepository::class);
-        $this->productExportRepository
-            ->method('search')
-            ->willReturn(new EntitySearchResult(
-                'product_export',
-                1,
-                new ProductExportCollection([$this->productExport]),
-                null,
-                new Criteria([$this->productExport->getId()]),
-                $this->context
-            ));
+        $this->clock = new MockClock();
+        $this->createPartialStorage(new InMemoryFilesystemAdapter());
+        $this->messageBus = new CollectingMessageBus();
+        $this->connection = static::createStub(Connection::class);
+        $this->connection->method('fetchOne')->willReturnCallback(fn (): string => $this->isRunning ? '1' : '0');
+        $this->connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure());
     }
 
-    public function testFirstChunkSchedulesNextRunAndFinalizeKeepsGeneratedAtForCache(): void
+    public function testExportFinishedWithinOneWorkUnitIsWrittenDirectlyWithoutChunks(): void
     {
-        $updateCalls = 0;
-        $writeResult = static::createStub(EntityWrittenContainerEvent::class);
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: true),
+            new ProductExportResult('<item>2</item>', [], offset: 200, hasNextBatch: true),
+            new ProductExportResult('<item>3</item>', [], offset: 250, hasNextBatch: false),
+        ]);
 
-        $this->productExportRepository
-            ->expects($this->exactly(2))
-            ->method('update')
-            ->willReturnCallback(function (array $payload, Context $context) use (&$updateCalls, $writeResult): EntityWrittenContainerEvent {
-                ++$updateCalls;
+        $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 0));
 
-                static::assertSame($this->context, $context);
-                static::assertCount(1, $payload);
-                static::assertSame($this->productExport->getId(), $payload[0]['id']);
+        static::assertSame('<feed><item>1</item><item>2</item><item>3</item></feed>', $this->fileSystem->read(self::FEED_PATH));
+        static::assertSame([0, 100, 200], $generator->requestedOffsets);
+        static::assertFalse($this->fileSystem->directoryExists(self::CHUNK_DIRECTORY));
+        static::assertSame([], $this->messageBus->getMessages());
 
-                if ($updateCalls === 1) {
-                    static::assertTrue($payload[0]['isRunning']);
-                    static::assertArrayHasKey('nextGenerationAt', $payload[0]);
-                    static::assertInstanceOf(\DateTimeInterface::class, $payload[0]['nextGenerationAt']);
-                    static::assertArrayNotHasKey('generatedAt', $payload[0]);
-
-                    return $writeResult;
-                }
-
-                static::assertFalse($payload[0]['isRunning']);
-                static::assertArrayHasKey('generatedAt', $payload[0]);
-                static::assertInstanceOf(\DateTimeInterface::class, $payload[0]['generatedAt']);
-                static::assertArrayNotHasKey('nextGenerationAt', $payload[0]);
-
-                return $writeResult;
-            });
-
-        $generator = $this->createMock(ProductExportGeneratorInterface::class);
-        $generator
-            ->expects($this->once())
-            ->method('generate')
-            ->willReturn(null);
-
-        $fileHandler = $this->createMock(ProductExportFileHandlerInterface::class);
-        $fileHandler
-            ->expects($this->exactly(2))
-            ->method('getFilePath')
-            ->willReturnOnConsecutiveCalls('/tmp/export.partial', '/tmp/export.csv');
-        $fileHandler
-            ->expects($this->once())
-            ->method('finalizePartialProductExport')
-            ->with('/tmp/export.partial', '/tmp/export.csv', 'header', 'footer')
-            ->willReturn(true);
-
-        $renderer = $this->createMock(ProductExportRendererInterface::class);
-        $renderer->expects($this->once())->method('renderHeader')->willReturn('header');
-        $renderer->expects($this->once())->method('renderFooter')->willReturn('footer');
-
-        $translator = $this->createMock(AbstractTranslator::class);
-        $translator->expects($this->once())->method('injectSettings');
-        $translator->expects($this->once())->method('resetInjection');
-
-        $salesChannelContextService = $this->createMock(SalesChannelContextServiceInterface::class);
-        $salesChannelContextService
-            ->expects($this->once())
-            ->method('get')
-            ->willReturn(static::createConfiguredStub(SalesChannelContext::class, [
-                'getContext' => $this->context,
-            ]));
-
-        $contextPersister = $this->createMock(SalesChannelContextPersister::class);
-        $contextPersister->expects($this->once())->method('save');
-
-        $connection = $this->createMock(Connection::class);
-        $connection
-            ->expects($this->once())
-            ->method('delete')
-            ->with(
-                'sales_channel_api_context',
-                static::callback(static fn (array $criteria): bool => isset($criteria['token']) && \is_string($criteria['token']) && $criteria['token'] !== '')
-            );
-
-        $messageBus = new CollectingMessageBus();
-
-        $this->createHandler(
-            $generator,
-            $fileHandler,
-            $messageBus,
-            $renderer,
-            $translator,
-            $salesChannelContextService,
-            $contextPersister,
-            $connection,
-        )->__invoke(new ProductExportPartialGeneration($this->productExport->getId(), $this->productExport->getSalesChannelId()));
-
-        static::assertCount(0, $messageBus->getMessages());
+        static::assertCount(2, $this->productExportRepository->updates);
+        $running = $this->productExportRepository->updates[0][0];
+        static::assertTrue($running['isRunning']);
+        static::assertInstanceOf(\DateTimeInterface::class, $running['nextGenerationAt']);
+        $finished = $this->productExportRepository->updates[1][0];
+        static::assertFalse($finished['isRunning']);
+        static::assertInstanceOf(\DateTimeInterface::class, $finished['generatedAt']);
     }
 
-    public function testFollowUpChunkDoesNotOverwriteSchedulingAndDispatchesNextBatchWithKeysetCursor(): void
+    public function testExhaustedWorkUnitStoresChunkWithItsCursorsAndDispatchesContinuation(): void
     {
-        $writeResult = static::createStub(EntityWrittenContainerEvent::class);
+        $generator = $this->createGenerator(
+            [
+                new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: true),
+                new ProductExportResult('<item>2</item>', [], offset: 200, hasNextBatch: true),
+                new ProductExportResult('<item>3</item>', [], offset: 300, hasNextBatch: true),
+            ],
+            secondsPerBatch: 15,
+        );
 
-        $this->productExportRepository
-            ->expects($this->once())
-            ->method('update')
-            ->willReturnCallback(function (array $payload, Context $context) use ($writeResult): EntityWrittenContainerEvent {
-                static::assertSame($this->context, $context);
-                static::assertCount(1, $payload);
-                static::assertSame($this->productExport->getId(), $payload[0]['id']);
-                static::assertTrue($payload[0]['isRunning']);
-                static::assertArrayNotHasKey('generatedAt', $payload[0]);
-                static::assertArrayNotHasKey('nextGenerationAt', $payload[0]);
+        $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 0));
 
-                return $writeResult;
-            });
+        // The budget is only checked between batches: the second batch starts inside the budget, the third does not
+        static::assertSame([0, 100], $generator->requestedOffsets);
+        static::assertFalse($this->fileSystem->fileExists(self::FEED_PATH));
 
-        $generator = $this->createMock(ProductExportGeneratorInterface::class);
-        $generator
-            ->expects($this->once())
-            ->method('generate')
-            ->willReturn(new ProductExportResult('chunk', [], offset: 250, hasNextBatch: true));
-
-        $fileHandler = $this->createMock(ProductExportFileHandlerInterface::class);
-        $fileHandler
-            ->expects($this->once())
-            ->method('getFilePath')
-            ->with($this->productExport, true)
-            ->willReturn('/tmp/export.partial');
-        $fileHandler
-            ->expects($this->once())
-            ->method('writeProductExportContent')
-            ->with('chunk', '/tmp/export.partial', true);
-
-        $messageBus = new CollectingMessageBus();
-
-        $this->createHandler(
-            $generator,
-            $fileHandler,
-            $messageBus,
-            static::createStub(ProductExportRendererInterface::class),
-            static::createStub(AbstractTranslator::class),
-            static::createStub(SalesChannelContextServiceInterface::class),
-            static::createStub(SalesChannelContextPersister::class),
-            static::createStub(Connection::class),
-        )->__invoke(new ProductExportPartialGeneration($this->productExport->getId(), $this->productExport->getSalesChannelId(), 50));
-
-        // The next batch is dispatched with the keyset cursor carried by the batch result.
-        $messages = $messageBus->getMessages();
+        $messages = $this->messageBus->getMessages();
         static::assertCount(1, $messages);
         $next = $messages[0]->getMessage();
         static::assertInstanceOf(ProductExportPartialGeneration::class, $next);
-        static::assertSame(250, $next->getOffset());
+        static::assertNotNull($next->getRunId());
+        $chunk = \sprintf('%s/%s/00000000000000000000-00000000000000000200-28', self::CHUNK_DIRECTORY, $next->getRunId());
+        static::assertSame([$chunk], $this->listChunks());
+        static::assertSame('<item>1</item><item>2</item>', $this->fileSystem->read($chunk));
+        static::assertSame(200, $next->getOffset());
         static::assertSame($this->productExport->getId(), $next->getProductExportId());
         static::assertSame($this->productExport->getSalesChannelId(), $next->getSalesChannelId());
+
+        static::assertCount(1, $this->productExportRepository->updates);
+        static::assertTrue($this->productExportRepository->updates[0][0]['isRunning']);
+    }
+
+    public function testLastWorkUnitAssemblesStoredChunksIntoTheFeedAndRemovesThem(): void
+    {
+        $this->fileSystem->write(self::CHUNK_DIRECTORY . '/' . self::RUN_ID . '/00000000000000000000-00000000000000000100-14', '<item>1</item>');
+        $this->fileSystem->write(self::CHUNK_DIRECTORY . '/' . self::RUN_ID . '/00000000000000000100-00000000000000000200-14', '<item>2</item>');
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>3</item>', [], offset: 250, hasNextBatch: false),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 200));
+
+        static::assertSame('<feed><item>1</item><item>2</item><item>3</item></feed>', $this->fileSystem->read(self::FEED_PATH));
+        static::assertSame([], $this->listChunks());
+        static::assertSame([], $this->messageBus->getMessages());
+
+        // A continuation keeps the schedule of the run
+        static::assertCount(1, $this->productExportRepository->updates);
+        static::assertArrayNotHasKey('nextGenerationAt', $this->productExportRepository->updates[0][0]);
+    }
+
+    public function testContinuationIsDispatchedWhenTheFilesystemClosesTheStream(): void
+    {
+        $this->createPartialStorage(new class extends InMemoryFilesystemAdapter {
+            public function writeStream(string $path, $contents, Config $config): void
+            {
+                parent::writeStream($path, $contents, $config);
+
+                fclose($contents);
+            }
+        });
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: true),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
+
+        static::assertCount(1, $this->listChunks());
+        static::assertCount(1, $this->messageBus->getMessages());
+    }
+
+    /**
+     * @param list<array{int, int}> $deliveries first and last offset of each handled message
+     */
+    #[DataProvider('redeliveryProvider')]
+    public function testRedeliveredMessageThatEndsElsewherePublishesEveryProductOnce(array $deliveries): void
+    {
+        $this->productExportRepository = new StaticEntityRepository(array_fill(0, \count($deliveries), new ProductExportCollection([$this->productExport])));
+
+        $runId = null;
+        foreach ($deliveries as [$startOffset, $endOffset]) {
+            $results = [];
+            for ($offset = $startOffset; $offset < $endOffset; $offset += 100) {
+                $results[] = new ProductExportResult("<item>$offset</item>", [], offset: $offset + 100, hasNextBatch: $offset < 300);
+            }
+
+            $generator = $this->createGenerator($results, secondsPerBatch: 1);
+            $this->createHandler($generator, workUnitSeconds: \count($results))->__invoke($this->createMessage($startOffset, $runId));
+
+            $next = ($this->messageBus->getMessages()[0] ?? null)?->getMessage();
+            $runId = $next instanceof ProductExportPartialGeneration ? $next->getRunId() : null;
+        }
+
+        static::assertSame('<feed><item>0</item><item>100</item><item>200</item><item>300</item></feed>', $this->fileSystem->read(self::FEED_PATH));
+    }
+
+    public static function redeliveryProvider(): \Generator
+    {
+        yield 'redelivery renders more batches' => [[[0, 100], [100, 200], [200, 300], [100, 300], [300, 400]]];
+        yield 'redelivery renders fewer batches' => [[[0, 100], [100, 300], [100, 200], [300, 400]]];
+    }
+
+    public function testContinuationOfAnEndedRunRendersNothing(): void
+    {
+        $this->isRunning = false;
+        $generator = $this->createGenerator([]);
+
+        $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 200));
+
+        static::assertSame([], $generator->requestedOffsets);
+        static::assertFalse($this->fileSystem->fileExists(self::FEED_PATH));
+        static::assertSame([], $this->messageBus->getMessages());
+        static::assertSame([], $this->productExportRepository->updates);
+    }
+
+    public function testWorkUnitStopsBetweenBatchesWhenTheRunHasEnded(): void
+    {
+        $this->isRunning = false;
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: true),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 0));
+
+        static::assertSame([0], $generator->requestedOffsets);
+        static::assertFalse($this->fileSystem->fileExists(self::FEED_PATH));
+    }
+
+    public function testRunThatEndedDuringItsLastBatchIsNotPublished(): void
+    {
+        $this->isRunning = false;
+        $this->fileSystem->write(self::FEED_PATH, '<feed><item>old</item></feed>');
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: false),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
+
+        static::assertSame('<feed><item>old</item></feed>', $this->fileSystem->read(self::FEED_PATH));
+        static::assertCount(1, $this->productExportRepository->updates);
+    }
+
+    public function testExportStaysUnfinishedWhenTheFileHandlerDoesNotFinalize(): void
+    {
+        $fileHandler = static::createStub(ProductExportFileHandlerInterface::class);
+        $fileHandler->method('getFilePath')->willReturn(self::FEED_PATH);
+        $fileHandler->method('finalizePartialProductExport')->willReturn(false);
+        $this->partialStorage = new PartialProductExportStorage($this->fileSystem, $fileHandler);
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: false),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
+
+        static::assertCount(1, $this->productExportRepository->updates);
+        static::assertTrue($this->productExportRepository->updates[0][0]['isRunning']);
+    }
+
+    public function testNewRunDiscardsChunksOfAnAbortedRun(): void
+    {
+        $this->fileSystem->write(self::CHUNK_DIRECTORY . '/' . self::RUN_ID . '/00000000000000000500-00000000000000000600-18', '<item>stale</item>');
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: false),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 0));
+
+        static::assertSame('<feed><item>1</item></feed>', $this->fileSystem->read(self::FEED_PATH));
+        static::assertSame([], $this->listChunks());
+    }
+
+    public function testZeroSecondWorkUnitRendersOneBatchPerMessage(): void
+    {
+        $generator = $this->createGenerator([
+            new ProductExportResult('<item>1</item>', [], offset: 100, hasNextBatch: true),
+        ]);
+
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
+
+        static::assertSame([0], $generator->requestedOffsets);
+        static::assertCount(1, $this->listChunks());
+        static::assertStringEndsWith('/00000000000000000000-00000000000000000100-14', $this->listChunks()[0]);
+        static::assertCount(1, $this->messageBus->getMessages());
     }
 
     public function testFirstBatchWithoutProductsReplacesTheFeedWithAnEmptyOne(): void
     {
-        $updates = [];
-        $this->productExportRepository
-            ->expects($this->exactly(2))
-            ->method('update')
-            ->willReturnCallback(function (array $payload) use (&$updates): EntityWrittenContainerEvent {
-                $updates[] = $payload[0];
+        $this->fileSystem->write(self::FEED_PATH, '<feed><item>old</item></feed>');
+        $generator = $this->createGenerator([new ProductExportResult('', [])]);
 
-                return static::createStub(EntityWrittenContainerEvent::class);
-            });
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 0));
 
-        $generator = $this->createMock(ProductExportGeneratorInterface::class);
-        $generator
-            ->expects($this->once())
-            ->method('generate')
-            ->with($this->productExport, static::callback(static fn (ExportBehavior $behavior): bool => $behavior->allowEmpty()))
-            ->willReturn(new ProductExportResult('', []));
+        static::assertSame('<feed></feed>', $this->fileSystem->read(self::FEED_PATH));
+        static::assertSame([], $this->messageBus->getMessages());
 
-        $fileHandler = $this->createMock(ProductExportFileHandlerInterface::class);
-        $fileHandler
-            ->method('getFilePath')
-            ->willReturnOnConsecutiveCalls('/tmp/export.partial', '/tmp/export.csv');
-        $fileHandler
-            ->expects($this->once())
-            ->method('writeProductExportContent')
-            ->with('', '/tmp/export.partial');
-        $fileHandler
-            ->expects($this->once())
-            ->method('finalizePartialProductExport')
-            ->with('/tmp/export.partial', '/tmp/export.csv', 'header', 'footer')
-            ->willReturn(true);
-
-        $renderer = static::createStub(ProductExportRendererInterface::class);
-        $renderer->method('renderHeader')->willReturn('header');
-        $renderer->method('renderFooter')->willReturn('footer');
-
-        $salesChannelContextService = static::createStub(SalesChannelContextServiceInterface::class);
-        $salesChannelContextService
-            ->method('get')
-            ->willReturn(static::createConfiguredStub(SalesChannelContext::class, [
-                'getContext' => $this->context,
-            ]));
-
-        $messageBus = new CollectingMessageBus();
-
-        $this->createHandler(
-            $generator,
-            $fileHandler,
-            $messageBus,
-            $renderer,
-            static::createStub(AbstractTranslator::class),
-            $salesChannelContextService,
-            static::createStub(SalesChannelContextPersister::class),
-            static::createStub(Connection::class),
-        )->__invoke(new ProductExportPartialGeneration($this->productExport->getId(), $this->productExport->getSalesChannelId()));
-
-        static::assertCount(0, $messageBus->getMessages());
-        static::assertTrue($updates[0]['isRunning']);
-        static::assertFalse($updates[1]['isRunning']);
-        static::assertInstanceOf(\DateTimeInterface::class, $updates[1]['generatedAt']);
+        static::assertCount(2, $this->productExportRepository->updates);
+        static::assertTrue($this->productExportRepository->updates[0][0]['isRunning']);
+        static::assertFalse($this->productExportRepository->updates[1][0]['isRunning']);
+        static::assertInstanceOf(\DateTimeInterface::class, $this->productExportRepository->updates[1][0]['generatedAt']);
     }
 
-    private function createHandler(
-        ProductExportGeneratorInterface $generator,
-        ProductExportFileHandlerInterface $fileHandler,
-        CollectingMessageBus $messageBus,
-        ProductExportRendererInterface $renderer,
-        AbstractTranslator $translator,
-        SalesChannelContextServiceInterface $salesChannelContextService,
-        SalesChannelContextPersister $contextPersister,
-        Connection $connection,
-    ): ProductExportPartialGenerationHandler {
+    public function testExportWithoutResultIsFinalizedWithHeaderAndFooter(): void
+    {
+        $generator = $this->createGenerator([null]);
+
+        $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 0));
+
+        static::assertSame('<feed></feed>', $this->fileSystem->read(self::FEED_PATH));
+        static::assertSame([], $this->messageBus->getMessages());
+    }
+
+    private function createPartialStorage(FilesystemAdapter $adapter): void
+    {
+        $this->fileSystem = new Filesystem($adapter);
+        $this->partialStorage = new PartialProductExportStorage(
+            $this->fileSystem,
+            new ProductExportFileHandler($this->fileSystem, 'export', $this->clock)
+        );
+    }
+
+    /**
+     * @param list<ProductExportResult|null> $results
+     */
+    private function createGenerator(array $results, int $secondsPerBatch = 0): ProductExportGeneratorStub
+    {
+        return new ProductExportGeneratorStub($results, $this->clock, $secondsPerBatch);
+    }
+
+    private function createHandler(ProductExportGeneratorInterface $generator, int $workUnitSeconds): ProductExportPartialGenerationHandler
+    {
+        $salesChannel = new SalesChannelEntity();
+        $salesChannel->setId($this->productExport->getSalesChannelId());
+        $salesChannel->setTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
+
+        $salesChannelContext = static::createConfiguredStub(SalesChannelContext::class, [
+            'getSalesChannel' => $salesChannel,
+            'getContext' => $this->context,
+        ]);
+
         $salesChannelContextFactory = static::createStub(AbstractSalesChannelContextFactory::class);
-        $salesChannelContextFactory
-            ->method('create')
-            ->willReturn($this->salesChannelContext);
+        $salesChannelContextFactory->method('create')->willReturn($salesChannelContext);
+
+        $salesChannelContextService = static::createStub(SalesChannelContextServiceInterface::class);
+        $salesChannelContextService->method('get')->willReturn($salesChannelContext);
+
+        $renderer = static::createStub(ProductExportRendererInterface::class);
+        $renderer->method('renderHeader')->willReturn('<feed>');
+        $renderer->method('renderFooter')->willReturn('</feed>');
 
         $languageLocaleProvider = static::createStub(LanguageLocaleCodeProvider::class);
-        $languageLocaleProvider
-            ->method('getLocaleForLanguageId')
-            ->willReturn('en-GB');
+        $languageLocaleProvider->method('getLocaleForLanguageId')->willReturn('en-GB');
 
         return new ProductExportPartialGenerationHandler(
             $generator,
             $salesChannelContextFactory,
             $this->productExportRepository,
-            $fileHandler,
-            $messageBus,
+            $this->partialStorage,
+            $this->messageBus,
             $renderer,
-            $translator,
+            static::createStub(AbstractTranslator::class),
             $salesChannelContextService,
-            $contextPersister,
-            $connection,
+            static::createStub(SalesChannelContextPersister::class),
+            $this->connection,
             $languageLocaleProvider,
-            new MockClock()
+            $this->clock,
+            $workUnitSeconds,
         );
+    }
+
+    private function createMessage(int $offset, ?string $runId = self::RUN_ID): ProductExportPartialGeneration
+    {
+        return new ProductExportPartialGeneration(
+            $this->productExport->getId(),
+            $this->productExport->getSalesChannelId(),
+            $offset,
+            $runId
+        );
+    }
+
+    /**
+     * @return array<string>
+     */
+    private function listChunks(): array
+    {
+        return $this->fileSystem
+            ->listContents(self::CHUNK_DIRECTORY, true)
+            ->filter(static fn (StorageAttributes $attributes): bool => $attributes->isFile())
+            ->map(static fn (StorageAttributes $attributes): string => $attributes->path())
+            ->toArray();
     }
 
     private function createProductExport(): ProductExportEntity
@@ -328,6 +412,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         $productExport->setStorefrontSalesChannelId('018f6f36d2a0413497b334c53c53cc6e');
         $productExport->setCurrencyId(Defaults::CURRENCY);
         $productExport->setInterval(300);
+        $productExport->setFileName('feed.xml');
 
         $domain = new SalesChannelDomainEntity();
         $domain->setLanguageId(Defaults::LANGUAGE_SYSTEM);
@@ -336,16 +421,42 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
         return $productExport;
     }
+}
 
-    private function createSalesChannelContext(Context $context, string $salesChannelId): SalesChannelContext
+/**
+ * Returns the configured batch results in order and lets the given number of seconds pass for each batch.
+ *
+ * @internal
+ */
+class ProductExportGeneratorStub implements ProductExportGeneratorInterface
+{
+    /**
+     * @var list<int>
+     */
+    public array $requestedOffsets = [];
+
+    /**
+     * @param list<ProductExportResult|null> $results
+     */
+    public function __construct(
+        private array $results,
+        private readonly MockClock $clock,
+        private readonly int $secondsPerBatch,
+    ) {
+    }
+
+    public function generate(ProductExportEntity $productExport, ExportBehavior $exportBehavior): ?ProductExportResult
     {
-        $salesChannel = new SalesChannelEntity();
-        $salesChannel->setId($salesChannelId);
-        $salesChannel->setTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
+        TestCase::assertTrue($exportBehavior->batchMode());
+        TestCase::assertFalse($exportBehavior->generateHeader());
+        TestCase::assertFalse($exportBehavior->generateFooter());
+        TestCase::assertTrue($exportBehavior->allowEmpty());
 
-        return static::createConfiguredStub(SalesChannelContext::class, [
-            'getSalesChannel' => $salesChannel,
-            'getContext' => $context,
-        ]);
+        $this->requestedOffsets[] = $exportBehavior->offset();
+        $this->clock->sleep($this->secondsPerBatch);
+
+        TestCase::assertNotSame([], $this->results, 'The handler requested more batches than expected');
+
+        return array_shift($this->results);
     }
 }

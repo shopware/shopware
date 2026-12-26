@@ -67,7 +67,7 @@
             variant="primary"
             :is-loading="isLoading"
             :process-success="isSaveSuccessful"
-            :disabled="isLoading || !hasSelectedChanges || undefined"
+            :disabled="isLoading || !hasSelectedChanges || hasBlankDocumentTitle || undefined"
             @click="openModal"
         >
             {{ $t('sw-bulk-edit.applyChanges') }}
@@ -316,6 +316,48 @@
                     @inheritance-restore="onInheritanceRestore"
                     @inheritance-remove="onInheritanceRemove"
                 />
+                {% endblock %}
+            </mt-card>
+            {% endblock %}
+
+            {% block sw_bulk_edit_product_content_documents_card %}
+            <mt-card
+                class="sw-bulk-edit-product-base__documents"
+                position-identifier="sw-bulk-edit-product-documents"
+                :title="$t('sw-bulk-edit.product.documents.cardTitle')"
+            >
+                {% block sw_bulk_edit_product_content_documents %}
+                <sw-bulk-edit-change-type-field-renderer
+                    :form-fields="documentsFormFields"
+                    :bulk-edit-data="bulkEditProduct"
+                    :entity="product"
+                    @inheritance-restore="onInheritanceRestore"
+                    @inheritance-remove="onInheritanceRemove"
+                >
+                    <template #valueFieldWithBoxType="{ formField }">
+                        <div
+                            :class="{
+                                'sw-bulk-edit-change-field-renderer__inheritance-group-field is--select-box-type': formField.canInherit,
+                            }"
+                        >
+                            <sw-inheritance-switch
+                                v-if="formField.canInherit"
+                                :is-inherited="bulkEditProduct.documents.isInherited"
+                                @inheritance-restore="onInheritanceRestore(formField)"
+                                @inheritance-remove="onInheritanceRemove(formField)"
+                            />
+                            <sw-bulk-edit-product-documents
+                                v-model:apply-to-variant-copies="applyDocumentsToVariantCopies"
+                                :change-type="bulkEditProduct.documents.type"
+                                :disabled="isDocumentsListDisabled"
+                                :has-variant-copies="canReachVariantDocumentCopies"
+                                :is-inherited="!!bulkEditProduct.documents.isInherited"
+                                :is-variant="isChild"
+                                :products-with-documents-count="productsWithDocumentsCount"
+                            />
+                        </div>
+                    </template>
+                </sw-bulk-edit-change-type-field-renderer>
                 {% endblock %}
             </mt-card>
             {% endblock %}

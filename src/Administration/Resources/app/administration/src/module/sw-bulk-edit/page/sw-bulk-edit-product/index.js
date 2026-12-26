@@ -49,6 +49,12 @@ export default {
             lengthUnit: 'mm',
             weightUnit: 'kg',
             preferenceUnits: null,
+            /** @private */
+            productsWithDocumentsCount: null,
+            /** @private */
+            hasVariantDocumentCopies: false,
+            /** @private */
+            applyDocumentsToVariantCopies: true,
         };
     },
 
@@ -147,6 +153,9 @@ export default {
             const criteria = new Criteria(1, 25);
 
             criteria.getAssociation('media').addSorting(Criteria.sort('position', 'ASC'));
+
+            criteria.getAssociation('documents').addSorting(Criteria.sort('position', 'ASC'));
+            criteria.addAssociation('documents.translations.media');
 
             criteria.getAssociation('properties').addSorting(Criteria.sort('name', 'ASC', true));
 
@@ -594,6 +603,83 @@ export default {
             ];
         },
 
+        /**
+         * @private
+         *
+         * Selected products that have documents, own or inherited.
+         */
+        productsWithDocumentsCriteria() {
+            const criteria = new Criteria(1, 1);
+            criteria.addFilter(Criteria.equalsAny('id', this.selectedIds));
+            criteria.addFilter(Criteria.not('AND', [Criteria.equals('documents.id', null)]));
+
+            return criteria;
+        },
+
+        /** @private */
+        documentsFormFields() {
+            return [
+                {
+                    name: 'documents',
+                    canInherit: this.isChild,
+                    config: {
+                        allowOverwrite: this.isSystemDefaultLanguage,
+                        allowClear: true,
+                        allowAdd: this.isSystemDefaultLanguage,
+                        changeLabel: this.$t('sw-bulk-edit.product.documents.changeLabel'),
+                        // The count is about documents, not about the names and files of other languages.
+                        changeSubLabel:
+                            this.productsWithDocumentsCount === null || !this.isSystemDefaultLanguage
+                                ? ''
+                                : this.$t(
+                                      'sw-bulk-edit.product.documents.changeSubLabel',
+                                      { withDocuments: this.productsWithDocumentsCount, total: this.selectedIds.length },
+                                      this.productsWithDocumentsCount,
+                                  ),
+                    },
+                },
+            ];
+        },
+
+        /** @private */
+        isSystemDefaultLanguage() {
+            return Shopware.Store.get('context').isSystemDefaultLanguage;
+        },
+
+        /**
+         * @private
+         *
+         * Copies are matched by their default language name, so only a default language change can reach them.
+         */
+        canReachVariantDocumentCopies() {
+            return this.hasVariantDocumentCopies && this.isSystemDefaultLanguage;
+        },
+
+        /**
+         * @private
+         *
+         * A blank document name would make the whole save fail, so saving waits until every name is filled in.
+         */
+        hasBlankDocumentTitle() {
+            const documents = this.bulkEditProduct.documents;
+            if (!documents?.isChanged || documents.isInherited || documents.type === 'clear') {
+                return false;
+            }
+
+            return !!this.product?.documents?.some((document) => !document.title?.trim());
+        },
+
+        /**
+         * @private
+         *
+         * The documents list is editable once the card is switched on and the documents are not inherited.
+         */
+        isDocumentsListDisabled() {
+            const documents = this.bulkEditProduct.documents;
+
+            return !documents.isChanged || !!documents.isInherited;
+        },
+
         labellingFormFields() {
             return [
                 {
@@ -930,6 +1016,15 @@ export default {
     },
 
     watch: {
+        async isSystemDefaultLanguage(isSystemDefaultLanguage) {
+            // Reset first, so a save during the reload cannot send the other language's clear.
+            this.setDocumentsChangeTypeByLanguage();
+
+            if (isSystemDefaultLanguage) {
+                await this.reloadDocumentsInDefaultLanguage();
+            }
+        },
+
         'bulkEditProduct.prices.type'(type) {
             if (!this.product?.prices?.length || type !== 'remove') {
                 return;
@@ -1018,6 +1113,8 @@ export default {
                 await this.getParentProduct();
             }
 
+            this.checkExistingDocuments();
+
             const promises = [
                 this.loadCurrencies(),
                 this.loadTaxes(),
@@ -1032,6 +1129,7 @@ export default {
                 Shopware.Store.get('swProductDetail').product = product;
 
                 this.loadBulkEditData();
+                this.setDocumentsChangeTypeByLanguage();
                 this.setDefaultBooleanProductValues();
                 this.definePricesBulkEdit();
 
@@ -1072,6 +1170,56 @@ export default {
                 });
         },
 
+        /**
+         * @private
+         *
+         * Counts the selected products that have documents, own or inherited, and asks the handler whether
+         * their variants hold copies of the parent's documents. Copies are matched by name, so the lookup only
+         * runs in the default language, the one the documents are bulk edited in.
+         */
+        async checkExistingDocuments() {
+            if (!this.selectedIds.length) {
+                return;
+            }
+
+            try {
+                const { total } = await this.productRepository.searchIds(this.productsWithDocumentsCriteria, {
+                    ...Shopware.Context.api,
+                    inheritance: true,
+                });
+                this.productsWithDocumentsCount = total;
+                this.hasVariantDocumentCopies =
+                    !this.isChild &&
+                    this.isSystemDefaultLanguage &&
+                    total > 0 &&
+                    (await this.bulkEditApiFactory.getHandler('product').hasVariantDocumentCopies(this.selectedIds));
+            } catch {
+                // The summary only adds hints to the card, so it keeps its last known values.
+            }
+        },
+
+        /**
+         * @private
+         *
+         * Document names and files are translated. When bulk edit was opened in another language,
+         * the loaded documents belong to that language, so they are loaded again in the default language.
+         */
+        async reloadDocumentsInDefaultLanguage() {
+            this.checkExistingDocuments();
+
+            if (!this.isChild || !this.product?.documents) {
+                return;
+            }
+
+            await this.getParentProduct();
+            if (!this.parentProduct?.documents) {
+                return;
+            }
+
+            this.setProductAssociation('documents', this.parentProduct);
+            this.bulkEditProduct.documents.isInherited = true;
+        },
+
         loadDefaultCurrency() {
             return this.currencyRepository.get(Context.app.systemCurrencyId).then((currency) => {
                 this.currency = currency;
@@ -1101,6 +1249,22 @@ export default {
             };
         },
 
+        /**
+         * @private
+         *
+         * Documents are overwritten or added in the default language only. Another language can only clear
+         * its own names and files, so switching the language starts the card over with the language's type.
+         */
+        setDocumentsChangeTypeByLanguage() {
+            const documents = this.bulkEditProduct.documents;
+            if (!documents) {
+                return;
+            }
+
+            documents.isChanged = false;
+            documents.type = this.isSystemDefaultLanguage ? 'overwrite' : 'clear';
+        },
+
         loadBulkEditData() {
             this.getBulkEditFormGroups().forEach((bulkEditForms) => {
                 bulkEditForms.forEach((bulkEditForm) => {
@@ -1118,6 +1282,7 @@ export default {
                 this.propertyFormFields,
                 this.assignmentFormFields,
                 this.mediaFormFields,
+                this.documentsFormFields,
                 this.labellingFormFields,
                 this.guaranteeFormFields,
                 this.seoFormFields,
@@ -1345,6 +1510,8 @@ export default {
                     change.mappingReferenceField = 'salesChannelId';
                 } else if (key === 'media') {
                     change.mappingReferenceField = 'mediaId';
+                } else if (key === 'documents') {
+                    this.transformDocumentsChange(change);
                 } else if (key === 'prices') {
                     change.mappingReferenceField = 'ruleId';
                 }
@@ -1385,6 +1552,29 @@ export default {
             if (hasRegulationPrice) {
                 this.processRegulationPrice();
             }
+        },
+
+        /**
+         * @private
+         *
+         * Documents are matched by their file, and overwrite or clear can also reach the variants' copies.
+         */
+        transformDocumentsChange(change) {
+            change.mappingReferenceField = 'mediaId';
+            change.includeVariantCopies = this.canReachVariantDocumentCopies && this.applyDocumentsToVariantCopies;
+            // Restoring the inheritance removes the variants' own documents in every language.
+            change.onlyCurrentLanguage = !this.isSystemDefaultLanguage && !this.bulkEditProduct.documents.isInherited;
+            change.selectedIds = this.selectedIds;
+            change.value =
+                change.value?.map(({ mediaId, title, position, translations }) => ({
+                    mediaId,
+                    title,
+                    position,
+                    // Variants get copies of the parent's documents, so the other languages are copied too.
+                    translations: translations
+                        ?.filter(({ languageId }) => languageId !== Shopware.Context.api.languageId)
+                        .map((item) => ({ languageId: item.languageId, mediaId: item.mediaId, title: item.title })),
+                })) ?? null;
         },
 
         transformVariantVisibilityChange(change) {
@@ -1526,6 +1716,7 @@ export default {
                 })
                 .finally(() => {
                     this.isLoading = false;
+                    this.checkExistingDocuments();
                 });
         },
 
@@ -1682,19 +1873,18 @@ export default {
 
                 return;
             }
-            if (item.name === 'categories') {
-                this.setProductAssociation(item.name, parentProductFrozen);
-                return;
-            }
             if (item.name === 'media') {
                 this.product.media = parentProductFrozen.media;
                 return;
             }
-            if (item.name === 'prices') {
-                this.setProductAssociation(item.name, parentProductFrozen);
-                return;
-            }
-            if (item.name === 'properties') {
+            if (
+                [
+                    'categories',
+                    'documents',
+                    'prices',
+                    'properties',
+                ].includes(item.name)
+            ) {
                 this.setProductAssociation(item.name, parentProductFrozen);
                 return;
             }

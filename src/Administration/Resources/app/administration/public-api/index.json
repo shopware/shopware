@@ -538,6 +538,8 @@
                 "sw_bulk_edit_product_content_assignments_card",
                 "sw_bulk_edit_product_content_deliverability",
                 "sw_bulk_edit_product_content_deliverability_card",
+                "sw_bulk_edit_product_content_documents",
+                "sw_bulk_edit_product_content_documents_card",
                 "sw_bulk_edit_product_content_essential_card",
                 "sw_bulk_edit_product_content_gereral_information",
                 "sw_bulk_edit_product_content_gereral_information_card",
@@ -579,6 +581,22 @@
                 "sw_text_editor_box_toolbar",
                 "sw_text_editor_box_word_count",
                 "sw_text_editor_label"
+            ]
+        },
+        "sw-bulk-edit-product-documents": {
+            "file": "module/sw-bulk-edit/component/product/sw-bulk-edit-product-documents",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_bulk_edit_product_documents",
+                "sw_bulk_edit_product_documents_add",
+                "sw_bulk_edit_product_documents_banner",
+                "sw_bulk_edit_product_documents_files",
+                "sw_bulk_edit_product_documents_hint",
+                "sw_bulk_edit_product_documents_media_modal",
+                "sw_bulk_edit_product_documents_upload_listener",
+                "sw_bulk_edit_product_documents_upload_modal",
+                "sw_bulk_edit_product_documents_variants"
             ]
         },
         "sw-bulk-edit-product-media": {
@@ -19040,6 +19058,15 @@
         "sw-bulk-edit-product-deliverability__before": [
             "sw-bulk-edit-product"
         ],
+        "sw-bulk-edit-product-documents": [
+            "sw-bulk-edit-product"
+        ],
+        "sw-bulk-edit-product-documents__after": [
+            "sw-bulk-edit-product"
+        ],
+        "sw-bulk-edit-product-documents__before": [
+            "sw-bulk-edit-product"
+        ],
         "sw-bulk-edit-product-essential": [
             "sw-bulk-edit-product"
         ],
@@ -26864,6 +26891,36 @@
             "sw-bulk-edit"
         ],
         "sw-bulk-edit.product.deliverability.stock.placeholderStock": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.applyToVariantsHelp": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.bannerClear": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.bannerClearLanguage": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.bannerClearVariants": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.bannerOverwrite": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.cardTitle": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.changeLabel": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.changeSubLabel": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.hintAdd": [
+            "sw-bulk-edit"
+        ],
+        "sw-bulk-edit.product.documents.hintOverwrite": [
             "sw-bulk-edit"
         ],
         "sw-bulk-edit.product.featureSets.cardTitle": [

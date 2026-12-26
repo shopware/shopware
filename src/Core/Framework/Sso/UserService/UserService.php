@@ -9,6 +9,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\SsoException;
 use Shopware\Core\Framework\Sso\TokenService\ExternalTokenService;
@@ -64,12 +65,15 @@ final readonly class UserService
                 'email' => $user->getEmail(),
                 'authenticated_at' => $parsedIdToken->authenticatedAt,
             ]);
-            $this->insertOAuthUser($oAuthUser);
 
-            if ($this->isInvitedUser($user)) {
-                // if this user was previously invited, update the user data to reflect that the invite was accepted
-                $this->activateInvitedUser($context, $user, $parsedIdToken);
-            }
+            $this->connection->transactional(function () use ($oAuthUser, $user, $context, $parsedIdToken): void {
+                $this->insertOAuthUser($oAuthUser);
+
+                if ($this->isInvitedUser($user)) {
+                    // if this user was previously invited, update the user data to reflect that the invite was accepted
+                    $this->activateInvitedUser($context, $user, $parsedIdToken);
+                }
+            });
 
             return $oAuthUser;
         }
@@ -227,6 +231,11 @@ final readonly class UserService
             && $user->getActive() === false;
     }
 
+    /**
+     * @codeCoverageIgnore
+     *
+     * @see \Shopware\Tests\Integration\Core\Framework\Sso\UserService\UserServiceTest
+     */
     private function activateInvitedUser(Context $context, UserEntity $userEntity, ParsedIdToken $parsedIdToken): void
     {
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($userEntity, $parsedIdToken): void {
@@ -235,8 +244,27 @@ final readonly class UserService
                 'active' => true,
                 'firstName' => $parsedIdToken->givenName,
                 'lastName' => $parsedIdToken->familyName,
-                'username' => $parsedIdToken->username,
+                'username' => $this->isUsernameTakenByOtherUser($context, $parsedIdToken->username, $userEntity->getId())
+                    ? $userEntity->getUsername()
+                    : $parsedIdToken->username,
             ]], $context);
         });
+    }
+
+    /**
+     * @codeCoverageIgnore
+     *
+     * @see \Shopware\Tests\Integration\Core\Framework\Sso\UserService\UserServiceTest
+     */
+    private function isUsernameTakenByOtherUser(Context $context, string $username, string $userId): bool
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(
+            new EqualsFilter('username', $username),
+            new NotEqualsFilter('id', $userId),
+        );
+        $criteria->setLimit(1);
+
+        return $this->userRepository->searchIds($criteria, $context)->firstId() !== null;
     }
 }

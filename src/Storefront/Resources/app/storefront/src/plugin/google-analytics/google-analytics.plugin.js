@@ -32,12 +32,12 @@ export default class GoogleAnalyticsPlugin extends Plugin
         this.cookieAdsEnabledName = 'google-ads-enabled';
         this.storage = Storage;
 
-        this.handleTrackingLocation();
         this.handleCookieChangeEvent();
 
         if (window.useDefaultCookieConsent
             && !CookieStorageHelper.getItem(this.cookieEnabledName)
             && !CookieStorageHelper.getItem(this.cookieAdsEnabledName)) {
+            this.storage.removeItem(this._getGclidStorageKey());
             return;
         }
 
@@ -45,6 +45,8 @@ export default class GoogleAnalyticsPlugin extends Plugin
     }
 
     startGoogleAnalytics() {
+        this.handleTrackingLocation();
+
         // Saving the cookie preferences again with analytics or ads enabled runs this once more. The
         // events of the first start still listen, so registering a second set would report every
         // interaction twice. They are only switched back on, in case consent was revoked meanwhile.
@@ -172,6 +174,11 @@ export default class GoogleAnalyticsPlugin extends Plugin
 
             CookieStorageHelper.removeItem(cookieName);
         });
+
+        this.storage.removeItem(this._getGclidStorageKey());
+        if (window.gtagConfig) {
+            delete window.gtagConfig.page_location;
+        }
     }
 
     disableEvents() {

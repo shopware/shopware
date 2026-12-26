@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer;
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiUpdateQueryQueue;
@@ -86,7 +87,7 @@ class CheapestPriceUpdater
             }
         }
 
-        $variantIdsUpdated = [];
+        $updatedProductIds = [];
 
         $parentAccessors = $this->connection->fetchAllKeyValue(
             'SELECT id, cheapest_price_accessor FROM product WHERE id IN (:ids) AND version_id = :version',
@@ -118,35 +119,54 @@ class CheapestPriceUpdater
             $variantIds = $container->getVariantIds();
 
             if (!$variantIds) {
+                // without an active variant the parent has no price, an existing accessor is outdated
+                if (($parentAccessors[Uuid::fromHexToBytes($productId)] ?? null) !== null) {
+                    $updatedProductIds[] = $productId;
+                    $updateQueue->addUpdate(Uuid::fromHexToBytes($productId), ['cheapest_price_accessor' => null]);
+                }
+
                 continue;
             }
 
             $existingAccessors = $existingAccessorsByParent[$productId] ?? [];
 
+            $accessors = [];
             foreach ($variantIds as $variantId) {
-                $accessor = Json::encode($this->buildAccessor($container, $variantId));
-                $binaryVariantId = Uuid::fromHexToBytes($variantId);
+                $accessors[$variantId] = $this->buildAccessor($container, $variantId);
+            }
 
-                if (($existingAccessors[$binaryVariantId] ?? null) === $accessor) {
+            // a product without variants is listed as its own variant and keeps its own prices
+            $variantAccessors = array_diff_key($accessors, [$productId => true]);
+            if ($variantAccessors !== []) {
+                $accessors[$productId] = $this->buildParentAccessor($variantAccessors);
+            }
+
+            foreach ($accessors as $id => $accessor) {
+                $id = (string) $id;
+                $accessor = Json::encode($accessor);
+                $binaryId = Uuid::fromHexToBytes($id);
+
+                if (($existingAccessors[$binaryId] ?? null) === $accessor) {
                     continue;
                 }
 
-                if (($parentAccessors[$binaryVariantId] ?? null) === $accessor) {
+                if (($parentAccessors[$binaryId] ?? null) === $accessor) {
                     continue;
                 }
 
-                if ($variantId !== $productId) {
-                    $variantIdsUpdated[] = $variantId;
+                // products without variants are not reported, they are part of the event of the product indexer itself
+                if ($id !== $productId || $variantAccessors !== []) {
+                    $updatedProductIds[] = $id;
                 }
 
-                $updateQueue->addUpdate(Uuid::fromHexToBytes($variantId), ['cheapest_price_accessor' => $accessor]);
+                $updateQueue->addUpdate($binaryId, ['cheapest_price_accessor' => $accessor]);
             }
         }
 
         $updateQueue->execute(['version_id' => $versionId]);
 
-        if ($variantIdsUpdated !== []) {
-            $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER]));
+        if ($updatedProductIds !== []) {
+            $this->dispatcher->dispatch(new ProductIndexerEvent($updatedProductIds, $context, ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER]));
         }
     }
 
@@ -175,6 +195,37 @@ class CheapestPriceUpdater
         }
 
         return $formattedPrices;
+    }
+
+    /**
+     * A parent is filtered by the price of its cheapest variant, chosen per rule by the gross price in the default currency.
+     * Several active rules, prices per currency and variants limited to single sales channels are therefore only approximated.
+     *
+     * @param non-empty-array<string, array<string, mixed>> $variantAccessors
+     *
+     * @return array<string, mixed>
+     */
+    private function buildParentAccessor(array $variantAccessors): array
+    {
+        $currencyKey = 'currency' . Defaults::CURRENCY;
+
+        $cheapest = [];
+        foreach (array_keys(array_merge(...array_values($variantAccessors))) as $ruleKey) {
+            foreach ($variantAccessors as $accessor) {
+                // a variant without a price for the rule is sold for its default price
+                $prices = $accessor[$ruleKey] ?? $accessor['ruledefault'] ?? null;
+                if ($prices === null) {
+                    continue;
+                }
+
+                $gross = $prices[$currencyKey]['gross'] ?? \INF;
+                if (!isset($cheapest[$ruleKey]) || $gross < ($cheapest[$ruleKey][$currencyKey]['gross'] ?? \INF)) {
+                    $cheapest[$ruleKey] = $prices;
+                }
+            }
+        }
+
+        return $cheapest;
     }
 
     /**

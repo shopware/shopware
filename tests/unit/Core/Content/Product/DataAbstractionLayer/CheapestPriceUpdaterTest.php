@@ -98,8 +98,8 @@ class CheapestPriceUpdaterTest extends TestCase
 
         $dispatcher->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static function (ProductIndexerEvent $event) use ($context, $variantId): bool {
-                return $event->getIds() === [$variantId]
+            ->with(static::callback(static function (ProductIndexerEvent $event) use ($context, $variantId, $parentId): bool {
+                return $event->getIds() === [$variantId, $parentId]
                     && $event->getContext() === $context
                     && $event->getSkip() === ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER];
             }));
@@ -297,7 +297,7 @@ class CheapestPriceUpdaterTest extends TestCase
             $parentId,
             $rows,
             [Uuid::fromHexToBytes($parentId) => Hasher::hash($storedPrice, 'sha256')],
-            $withoutVariants ? [Uuid::fromHexToBytes($parentId) => $storedAccessor] : [],
+            [Uuid::fromHexToBytes($parentId) => $storedAccessor],
             $withoutVariants ? [] : [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => $storedAccessor, 'hasCheapestPrice' => false]],
             $dispatcher
         );
@@ -325,13 +325,38 @@ class CheapestPriceUpdaterTest extends TestCase
             $parentId,
             $rows,
             [Uuid::fromHexToBytes($parentId) => Hasher::hash($storedPrice, 'sha256')],
-            [],
+            [Uuid::fromHexToBytes($parentId) => $expectedAccessor],
             [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => '{}', 'hasCheapestPrice' => false]],
             $dispatcher
         );
 
         static::assertSame([], $this->writtenValues($secondRun, 'cheapest_price_blob'));
         static::assertSame([$expectedAccessor], $this->writtenValues($secondRun, 'cheapest_price_accessor'));
+    }
+
+    #[TestDox('A parent gets the accessor of its cheapest variant and is reported as updated')]
+    public function testUpdateWritesAccessorOfCheapestVariantForParent(): void
+    {
+        $parentId = Uuid::randomHex();
+        $cheapVariantId = Uuid::randomHex();
+        $ruleVariantId = Uuid::randomHex();
+        $ruleId = Uuid::randomHex();
+        $rows = [
+            $this->createPriceRow($parentId, $cheapVariantId, 'default', $this->priceJson(80)),
+            $this->createPriceRow($parentId, $ruleVariantId, 'default', $this->priceJson(90)),
+            $this->createPriceRow($parentId, $ruleVariantId, $ruleId, $this->priceJson(60)),
+        ];
+
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher->expects($this->once())
+            ->method('dispatch')
+            ->with(static::callback(static fn (ProductIndexerEvent $event): bool => $event->getIds() === [$cheapVariantId, $ruleVariantId, $parentId]));
+
+        $statements = $this->runUpdateAgainstStoredState($parentId, $rows, [], [], [], $dispatcher);
+
+        $accessor = json_decode($this->writtenAccessors($statements)[Uuid::fromHexToBytes($parentId)], true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame(80, $accessor['ruledefault']['currency' . Defaults::CURRENCY]['gross']);
+        static::assertSame(60, $accessor['rule' . $ruleId]['currency' . Defaults::CURRENCY]['gross']);
     }
 
     public static function productShapeProvider(): \Generator
@@ -415,6 +440,35 @@ class CheapestPriceUpdaterTest extends TestCase
         }
 
         return $values;
+    }
+
+    /**
+     * @param list<array{sql: string, params: array<mixed>}> $statements
+     *
+     * @return array<string, string> written accessor by binary product id
+     */
+    private function writtenAccessors(array $statements): array
+    {
+        $accessors = [];
+        foreach ($statements as $statement) {
+            if (!str_contains($statement['sql'], '`cheapest_price_accessor` = CASE')) {
+                continue;
+            }
+
+            // every written row binds its key and value for the CASE first
+            foreach (\array_slice(array_chunk($statement['params'], 2), 0, substr_count($statement['sql'], 'WHEN ?')) as [$id, $accessor]) {
+                $accessors[(string) $id] = (string) $accessor;
+            }
+        }
+
+        return $accessors;
+    }
+
+    private function priceJson(int $gross): string
+    {
+        return json_encode([
+            'c' . Defaults::CURRENCY => ['currencyId' => Defaults::CURRENCY, 'gross' => $gross, 'net' => $gross, 'linked' => true],
+        ], \JSON_THROW_ON_ERROR);
     }
 
     /**

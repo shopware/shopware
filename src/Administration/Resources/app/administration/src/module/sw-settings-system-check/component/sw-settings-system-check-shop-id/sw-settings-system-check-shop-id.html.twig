@@ -1,0 +1,32 @@
+{% block sw_settings_system_check_shop_id %}
+<div class="sw-settings-system-check-shop-id">
+    <sw-settings-system-check-check-details
+        :check="check"
+        :summary="summary"
+        :impact="impact"
+    >
+        <template #action>
+            <mt-button
+                v-if="acl.can('system.plugin_maintain')"
+                variant="secondary"
+                size="small"
+                :is-loading="isOpening"
+                @click="openResolveDialog"
+            >
+                {{ $t('sw-settings-system-check.resolution.resolve') }}
+            </mt-button>
+        </template>
+
+        <sw-app-shop-id-fingerprints
+            v-if="fingerprints"
+            :fingerprints="fingerprints"
+        />
+    </sw-settings-system-check-check-details>
+
+    <sw-app-shop-id-change-modal
+        v-if="shopIdCheck"
+        :shop-id-check="shopIdCheck"
+        @modal-close="shopIdCheck = null"
+    />
+</div>
+{% endblock %}

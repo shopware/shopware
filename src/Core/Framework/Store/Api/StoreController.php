@@ -39,7 +39,12 @@ class StoreController extends AbstractController
     ) {
     }
 
-    #[Route(path: '/api/_action/store/login', name: 'api.custom.store.login', methods: ['POST'])]
+    #[Route(
+        path: '/api/_action/store/login',
+        name: 'api.custom.store.login',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system.plugin_maintain']],
+        methods: ['POST']
+    )]
     public function login(Request $request, Context $context): JsonResponse
     {
         $shopwareId = $request->request->get('shopwareId');
@@ -85,7 +90,12 @@ class StoreController extends AbstractController
         return new Response();
     }
 
-    #[Route(path: '/api/_action/store/updates', name: 'api.custom.store.updates', methods: ['GET'])]
+    #[Route(
+        path: '/api/_action/store/updates',
+        name: 'api.custom.store.updates',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system.plugin_maintain']],
+        methods: ['GET']
+    )]
     public function getUpdateList(Context $context): JsonResponse
     {
         $extensions = $this->extensionDataProvider->getInstalledExtensions($context, false);
@@ -102,7 +112,12 @@ class StoreController extends AbstractController
         ]);
     }
 
-    #[Route(path: '/api/_action/store/license-violations', name: 'api.custom.store.license-violations', methods: ['POST'])]
+    #[Route(
+        path: '/api/_action/store/license-violations',
+        name: 'api.custom.store.license-violations',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system.plugin_maintain']],
+        methods: ['POST']
+    )]
     public function getLicenseViolations(Request $request, Context $context): JsonResponse
     {
         $extensions = $this->extensionDataProvider->getInstalledExtensions($context, false);
@@ -130,7 +145,12 @@ class StoreController extends AbstractController
         ]);
     }
 
-    #[Route(path: '/api/_action/store/plugin/search', name: 'api.action.store.plugin.search', methods: ['POST'])]
+    #[Route(
+        path: '/api/_action/store/plugin/search',
+        name: 'api.action.store.plugin.search',
+        defaults: [PlatformRequest::ATTRIBUTE_ACL => ['system.plugin_maintain']],
+        methods: ['POST']
+    )]
     public function searchPlugins(Request $request, Context $context): Response
     {
         $extensions = $this->extensionDataProvider->getInstalledExtensions($context, false);

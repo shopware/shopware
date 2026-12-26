@@ -57,7 +57,9 @@ describe('src/app/adapter native setup defineModel', () => {
         // The named model's default reaches the template through the footer's re-declared binding.
         expect(wrapper.get('[data-testid="headline-model"]').text()).toBe('untitled');
 
-        await wrapper.setProps({ headline: 'Headline' });
+        // `@vue/content-mapper` 4.0.0-alpha.17 does not see the name in the fixture's `defineModel('headline' as const)`,
+        // so the type of the component lacks the prop. The cast can go once the mapper resolves the name.
+        await wrapper.setProps({ headline: 'Headline' } as object);
 
         expect(wrapper.get('[data-testid="headline-model"]').text()).toBe('Headline');
 

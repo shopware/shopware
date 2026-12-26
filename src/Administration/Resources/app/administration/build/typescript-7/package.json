@@ -1,0 +1,14 @@
+{
+  "name": "@shopware-ag/administration-typescript-7-toolchain",
+  "description": "TypeScript 7 with the Vue content mapper, used to type-check the Administration",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@vue/content-mapper": "4.0.0-alpha.17",
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0",
+    "npm": ">=10.0.0"
+  }
+}

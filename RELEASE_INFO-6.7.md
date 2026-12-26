@@ -1470,6 +1470,13 @@ The prop is removed in 6.8 without replacement.
 Enabling `V6_8_0_0=1` also activates the Vite 8 toolchain for Administration and extension builds.
 Set `ADMIN_VITE_8=0` explicitly to keep using Vite 6 while testing other 6.8 changes.
 
+### The `tsconfig.json` of the Administration no longer sets `baseUrl`
+
+TypeScript 7 removed the `baseUrl` option, so the Administration declares all its paths relative to its `tsconfig.json`.
+This only affects extensions whose `tsconfig.json` extends the file of the Administration directly and overrides `paths`.
+Write these paths relative to your own `tsconfig.json`, for example `"@my-plugin/*": ["./src/*"]`.
+Extensions that use the config from `composer admin:setup-extension-tooling` need no change.
+
 ### `createdComponent()` and `updateCriteria()` of the customer list stay
 
 The methods `createdComponent()` and `updateCriteria()` of `sw-customer-list` are no longer deprecated and stay in 6.8.

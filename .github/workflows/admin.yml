@@ -67,6 +67,11 @@ jobs:
       - name: Lint unused code
         working-directory: src/Administration/Resources/app/administration
         run: npm run lint:fallow
+      # setup-shopware skips `npm ci`, and with it the postinstall script, when it restores node_modules from its cache.
+      # That cache does not contain build/typescript-7
+      - name: Install the TypeScript 7 toolchain
+        working-directory: src/Administration/Resources/app/administration
+        run: npm ci --prefix build/typescript-7 --no-audit --no-fund
       - name: Lint types
         working-directory: src/Administration/Resources/app/administration
         run: npm run lint:types
@@ -243,8 +248,9 @@ jobs:
           cache-dependency-path: |
             src/Administration/Resources/app/administration/package-lock.json
             src/Administration/Resources/app/administration/build/vite-8/package-lock.json
+            src/Administration/Resources/app/administration/build/typescript-7/package-lock.json
 
-      # The postinstall script of the Administration also installs the Vite 8 toolchain in build/vite-8
+      # The postinstall script of the Administration also installs the Vite 8 toolchain in build/vite-8 and the TypeScript 7 toolchain in build/typescript-7
       - name: Install admin dependencies
         run: npm --prefix src/Administration/Resources/app/administration ci
 
@@ -330,6 +336,7 @@ jobs:
           cache-dependency-path: |
             src/Administration/Resources/app/administration/package-lock.json
             src/Administration/Resources/app/administration/build/vite-8/package-lock.json
+            src/Administration/Resources/app/administration/build/typescript-7/package-lock.json
 
       - name: Install admin dependencies
         run: npm --prefix src/Administration/Resources/app/administration ci

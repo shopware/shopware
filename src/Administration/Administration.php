@@ -5,6 +5,7 @@ namespace Shopware\Administration;
 use Pentatrion\ViteBundle\PentatrionViteBundle;
 use Shopware\Administration\DependencyInjection\AdministrationMigrationCompilerPass;
 use Shopware\Administration\DependencyInjection\AdministrationPathCompilerPass;
+use Shopware\Administration\DependencyInjection\ViteEntrypointsLookupCompilerPass;
 use Shopware\Administration\Framework\Routing\AdministrationRouteScope;
 use Shopware\Core\Framework\Bundle;
 use Shopware\Core\Framework\DependencyInjection\CompilerPass\RouteScopeCompilerPass;
@@ -36,6 +37,7 @@ class Administration extends Bundle
         $loader->load('framework.php');
 
         $container->addCompilerPass(new AdministrationMigrationCompilerPass());
+        $container->addCompilerPass(new ViteEntrypointsLookupCompilerPass());
         /** @deprecated tag:v6.8.0 - Remove compiler pass. Run before {@see RouteScopeCompilerPass} collects the route prefixes. */
         $container->addCompilerPass(new AdministrationPathCompilerPass(), priority: 50);
     }

@@ -127,7 +127,7 @@ describe('OffCanvasCartPlugin tests', () => {
         quantitySelect.dispatchEvent(new Event('change', { bubbles: true }));
         await new Promise(process.nextTick);
 
-        expect(plugin.$emitter.publish).toHaveBeenCalledWith('beforeFireRequest');
+        expect(plugin.$emitter.publish).toHaveBeenCalledWith('beforeFireRequest', { form: expect.any(HTMLFormElement) });
         expect(fireRequestSpy).toHaveBeenCalledTimes(1);
 
         // Verify updated content after quantity change
@@ -153,7 +153,7 @@ describe('OffCanvasCartPlugin tests', () => {
         await jest.advanceTimersByTime(800);
         await new Promise(process.nextTick);
 
-        expect(plugin.$emitter.publish).toHaveBeenCalledWith('beforeFireRequest');
+        expect(plugin.$emitter.publish).toHaveBeenCalledWith('beforeFireRequest', { form: expect.any(HTMLFormElement) });
         expect(fireRequestSpy).toHaveBeenCalledTimes(1);
 
         // Verify updated content after quantity change
@@ -328,7 +328,7 @@ describe('OffCanvasCartPlugin tests', () => {
         jest.advanceTimersByTime(800);
         await new Promise(process.nextTick);
 
-        expect(plugin.$emitter.publish).toHaveBeenCalledWith('beforeFireRequest');
+        expect(plugin.$emitter.publish).toHaveBeenCalledWith('beforeFireRequest', { form: expect.any(HTMLFormElement) });
 
         // Only 2 requests should be fired because the throttling should prevent the first spam inputs
         expect(fireRequestSpy).toHaveBeenCalledTimes(2);

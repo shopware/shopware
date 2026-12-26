@@ -261,4 +261,27 @@ describe('plugin/google-analytics/line-item.helper', () => {
             });
         });
     });
+
+    describe('findLineItemElement', () => {
+        test('finds the line item by its id', () => {
+            document.body.innerHTML = `
+                <span class="hidden-line-item" data-id="product-1" data-line-item-id="custom"></span>
+                <span class="hidden-line-item" data-id="product-1" data-line-item-id="product-1"></span>
+            `;
+
+            expect(LineItemHelper.findLineItemElement('product-1')).toBe(document.querySelectorAll('.hidden-line-item')[1]);
+        });
+
+        test('finds the line item by the product id when a theme renders no line item id', () => {
+            document.body.innerHTML = '<span class="hidden-line-item" data-id="product-1"></span>';
+
+            expect(LineItemHelper.findLineItemElement('product-1')).toBe(document.querySelector('.hidden-line-item'));
+        });
+
+        test('ignores another line item of the same product', () => {
+            document.body.innerHTML = '<span class="hidden-line-item" data-id="product-1" data-line-item-id="custom"></span>';
+
+            expect(LineItemHelper.findLineItemElement('product-1')).toBeUndefined();
+        });
+    });
 });

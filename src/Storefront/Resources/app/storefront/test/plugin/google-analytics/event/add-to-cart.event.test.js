@@ -1,5 +1,6 @@
 import NativeEventEmitter from 'src/helper/emitter.helper';
 import AddToCartEvent from 'src/plugin/google-analytics/events/add-to-cart.event';
+import ChangeCartQuantityEvent from 'src/plugin/google-analytics/events/change-cart-quantity.event';
 
 /**
  * Creates a mock plugin instance with a real NativeEventEmitter.
@@ -679,6 +680,27 @@ describe('plugin/google-analytics/events/add-to-cart.event', () => {
         offCanvasCart.$emitter.publish('offCanvasOpened', { response: returnedCart() });
 
         expect(window.gtag).toHaveBeenCalledTimes(1);
+    });
+
+    test('a quantity change in the off-canvas cart after a reorder is still reported', () => {
+        const { offCanvasCart } = submitReorder();
+        new ChangeCartQuantityEvent().execute();
+        offCanvasCart.$emitter.publish('offCanvasOpened', { response: returnedCart() });
+        window.gtag.mockClear();
+
+        const form = document.createElement('form');
+        form.dataset.lineItemId = 'product-3';
+        offCanvasCart.$emitter.publish('beforeFireRequest', { form });
+        offCanvasCart.$emitter.publish('offCanvasOpened', {
+            response: returnedCart({
+                lineItems: '<span class="hidden-line-item" data-id="product-3" data-sku="SW-3" data-quantity="4" data-price="4"></span>',
+            }),
+        });
+
+        expect(window.gtag).toHaveBeenCalledTimes(1);
+        expect(window.gtag).toHaveBeenCalledWith('event', 'add_to_cart', expect.objectContaining({
+            'items': [expect.objectContaining({ item_id: 'SW-3', quantity: 3 })],
+        }));
     });
 
     test('requests the cart once for a shop that does not open the off-canvas cart', async () => {

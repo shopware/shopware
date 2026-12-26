@@ -152,7 +152,7 @@ const handleMtPasswordField = (context, node) => {
     if (updateValueEvent) {
         context.report({
             node: updateValueEvent,
-            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:mode-value" instead.`,
+            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:model-value" instead.`,
             *fix(fixer)  {
                 if (context.options.includes('disableFix')) return;
 
@@ -399,7 +399,7 @@ const mtPasswordFieldInvalidTests = [
         }]
     },
     {
-        name: '"mt-password-field" wrong "update:value" event usage should be replaced with "update:mode-value"',
+        name: '"mt-password-field" wrong "update:value" event usage should be replaced with "update:model-value"',
         filename: 'test.html.twig',
         code: `
             <template>
@@ -410,11 +410,11 @@ const mtPasswordFieldInvalidTests = [
                 <mt-password-field @update:model-value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-password-field] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-password-field] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {
-        name: '"mt-password-field" wrong "update:value" event usage should be replaced with "update:mode-value" [disableFix]',
+        name: '"mt-password-field" wrong "update:value" event usage should be replaced with "update:model-value" [disableFix]',
         filename: 'test.html.twig',
         options: ['disableFix'],
         code: `
@@ -422,7 +422,7 @@ const mtPasswordFieldInvalidTests = [
                 <mt-password-field @update:value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-password-field] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-password-field] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {

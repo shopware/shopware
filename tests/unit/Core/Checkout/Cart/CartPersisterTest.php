@@ -63,7 +63,11 @@ class CartPersisterTest extends TestCase
         $cart = new Cart('token');
         $cart->add(new LineItem('line-item', 'test'));
 
+        $bound = [];
         $statement = $this->createMock(Statement::class);
+        $statement->method('bindValue')->willReturnCallback(static function (string|int $key, mixed $value) use (&$bound): void {
+            $bound[$key] = $value;
+        });
         $statement->expects($this->once())
             ->method('executeStatement')
             ->willReturn(1);
@@ -81,6 +85,9 @@ class CartPersisterTest extends TestCase
         $persister->save($cart, Generator::generateSalesChannelContext());
 
         static::assertTrue($cart->isPersisted());
+        static::assertIsInt($bound['revision'] ?? null);
+        static::assertGreaterThan(0, $bound['revision']);
+        static::assertSame($bound['revision'], $cart->getRevision());
         static::assertCount(2, $eventDispatcher->getEvents());
         static::assertInstanceOf(CartVerifyPersistEvent::class, $eventDispatcher->getEvents()[0]);
         static::assertInstanceOf(CartSavedEvent::class, $eventDispatcher->getEvents()[1]);
@@ -90,6 +97,7 @@ class CartPersisterTest extends TestCase
     {
         $cart = new Cart('token');
         $cart->setPersisted(true);
+        $cart->setRevision(2);
 
         $statement = $this->createMock(Statement::class);
         $statement->expects($this->once())
@@ -108,6 +116,7 @@ class CartPersisterTest extends TestCase
         $persister->save($cart, Generator::generateSalesChannelContext());
 
         static::assertFalse($cart->isPersisted());
+        static::assertSame(0, $cart->getRevision());
     }
 
     public function testSaveWithSkipCartPersistencePermissionLeavesStorageUntouched(): void
@@ -137,6 +146,45 @@ class CartPersisterTest extends TestCase
         $cart = new Cart('token');
         $cart->add(new LineItem('line-item', 'test'));
         $cart->setPersisted(true);
+        $cart->setRevision(3);
+        $cart->setOptimisticSave(true);
+
+        $bound = [];
+        $statement = $this->createMock(Statement::class);
+        $statement->method('bindValue')->willReturnCallback(static function (string|int $key, mixed $value) use (&$bound): void {
+            $bound[$key] = $value;
+        });
+        $statement->expects($this->once())
+            ->method('executeStatement')
+            ->willReturn(0);
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())
+            ->method('prepare')
+            ->with(static::logicalAnd(
+                static::stringContains('UPDATE `cart`'),
+                static::stringContains('AND `revision` = :revision'),
+            ))
+            ->willReturn($statement);
+
+        $eventDispatcher = new CollectingEventDispatcher();
+        $cartSerializationCleaner = static::createStub(CartSerializationCleaner::class);
+        $persister = new CartPersister($connection, $eventDispatcher, $cartSerializationCleaner, new CartCompressor(false, 'gzip'), new NativeClock());
+
+        $persister->save($cart, Generator::generateSalesChannelContext());
+
+        static::assertSame(3, $bound['revision'] ?? null);
+        static::assertTrue($cart->isPersisted());
+        static::assertSame(3, $cart->getRevision());
+        static::assertCount(1, $eventDispatcher->getEvents());
+        static::assertContainsOnlyInstancesOf(CartVerifyPersistEvent::class, $eventDispatcher->getEvents());
+    }
+
+    public function testOptimisticInsertDoesNotDispatchSavedEventOnDuplicateKey(): void
+    {
+        $cart = new Cart('token');
+        $cart->add(new LineItem('line-item', 'test'));
+        $cart->setOptimisticSave(true);
 
         $statement = $this->createMock(Statement::class);
         $statement->expects($this->once())
@@ -146,17 +194,84 @@ class CartPersisterTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
             ->method('prepare')
-            ->with(static::stringContains('UPDATE `cart`'))
+            ->with(static::stringContains('ON DUPLICATE KEY UPDATE `revision` = `revision`'))
             ->willReturn($statement);
 
         $eventDispatcher = new CollectingEventDispatcher();
-        $cartSerializationCleaner = static::createStub(CartSerializationCleaner::class);
-        $persister = new CartPersister($connection, $eventDispatcher, $cartSerializationCleaner, new CartCompressor(false, 'gzip'), new NativeClock());
+        $persister = new CartPersister($connection, $eventDispatcher, static::createStub(CartSerializationCleaner::class), new CartCompressor(false, 'gzip'), new NativeClock());
+
+        $persister->save($cart, Generator::generateSalesChannelContext());
+
+        static::assertFalse($cart->isPersisted());
+        static::assertSame(0, $cart->getRevision());
+        static::assertCount(1, $eventDispatcher->getEvents());
+        static::assertContainsOnlyInstancesOf(CartVerifyPersistEvent::class, $eventDispatcher->getEvents());
+    }
+
+    public function testOptimisticEmptyUnpersistedCartSkipsDelete(): void
+    {
+        $cart = new Cart('token');
+        $cart->setOptimisticSave(true);
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('prepare');
+
+        $persister = new CartPersister($connection, new CollectingEventDispatcher(), static::createStub(CartSerializationCleaner::class), new CartCompressor(false, 'gzip'), new NativeClock());
+
+        $persister->save($cart, Generator::generateSalesChannelContext());
+
+        static::assertFalse($cart->isPersisted());
+    }
+
+    public function testNonOptimisticDuplicateKeyInsertSetsPositiveRevisionWithoutQuery(): void
+    {
+        $cart = new Cart('token');
+        $cart->add(new LineItem('line-item', 'test'));
+
+        $bound = [];
+        $statement = $this->createMock(Statement::class);
+        $statement->method('bindValue')->willReturnCallback(static function (string|int $key, mixed $value) use (&$bound): void {
+            $bound[$key] = $value;
+        });
+        $statement->expects($this->once())
+            ->method('executeStatement')
+            ->willReturn(2);
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())
+            ->method('prepare')
+            ->with(static::stringContains('INSERT INTO `cart`'))
+            ->willReturn($statement);
+        $connection->expects($this->never())->method('fetchOne');
+
+        $persister = new CartPersister($connection, new CollectingEventDispatcher(), static::createStub(CartSerializationCleaner::class), new CartCompressor(false, 'gzip'), new NativeClock());
 
         $persister->save($cart, Generator::generateSalesChannelContext());
 
         static::assertTrue($cart->isPersisted());
-        static::assertCount(1, $eventDispatcher->getEvents());
-        static::assertContainsOnlyInstancesOf(CartVerifyPersistEvent::class, $eventDispatcher->getEvents());
+        static::assertIsInt($bound['revision'] ?? null);
+        static::assertSame($bound['revision'], $cart->getRevision());
+    }
+
+    public function testLoadReadsRevisionFromDatabase(): void
+    {
+        $storedCart = new Cart('token');
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())
+            ->method('fetchAssociative')
+            ->with(static::stringContains('`cart`.`revision`'))
+            ->willReturn([
+                'payload' => serialize($storedCart),
+                'rule_ids' => json_encode([], \JSON_THROW_ON_ERROR),
+                'compressed' => 0,
+                'revision' => 7,
+            ]);
+
+        $persister = new CartPersister($connection, new CollectingEventDispatcher(), static::createStub(CartSerializationCleaner::class), new CartCompressor(false, 'gzip'), new NativeClock());
+
+        $loaded = $persister->load('token', Generator::generateSalesChannelContext());
+
+        static::assertTrue($loaded->isPersisted());
+        static::assertSame(7, $loaded->getRevision());
     }
 }

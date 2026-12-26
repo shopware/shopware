@@ -514,6 +514,140 @@ class CartRuleLoaderTest extends TestCase
         ];
     }
 
+    public function testLoadByCartDoesNotSaveUnchangedNonProductLineItem(): void
+    {
+        $cart = new Cart('existing');
+        $cart->add((new LineItem('promo', LineItem::PROMOTION_LINE_ITEM_TYPE))->setRemovable(true));
+
+        $persister = $this->createMock(AbstractCartPersister::class);
+        $persister->expects($this->never())->method('save');
+
+        $processor = static::createStub(Processor::class);
+        $processor->method('process')->willReturnArgument(0);
+
+        $this->createCartRuleLoader($processor, persister: $persister)
+            ->loadByCart($this->createContextWithBillingTaxes(), $cart, new CartBehavior());
+    }
+
+    #[DataProvider('cartLineItemMutationProvider')]
+    public function testLoadByCartSavesWhenLineItemsChange(\Closure $mutateCart): void
+    {
+        $cart = new Cart('existing');
+        $product = new LineItem('product', LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $product->setDataTimestamp(new \DateTimeImmutable('2026-01-01 00:00:00.000'));
+        $product->setDataContextHash('hash-1');
+        $cart->add($product);
+        $cart->add((new LineItem('promo', LineItem::PROMOTION_LINE_ITEM_TYPE))->setRemovable(true));
+
+        $persister = $this->createMock(AbstractCartPersister::class);
+        $persister->expects($this->once())->method('save');
+
+        $processor = static::createStub(Processor::class);
+        $processor->method('process')->willReturnCallback(static function (Cart $cart) use ($mutateCart): Cart {
+            $mutateCart($cart);
+
+            return $cart;
+        });
+
+        $this->createCartRuleLoader($processor, persister: $persister)
+            ->loadByCart($this->createContextWithBillingTaxes(), $cart, new CartBehavior());
+    }
+
+    public function testLoadByTokenMarksSaveAsOptimisticAndClearsFlagAfterwards(): void
+    {
+        $cart = new Cart('existing');
+        $cart->add(new LineItem('added-during-load', LineItem::CUSTOM_LINE_ITEM_TYPE));
+
+        $sawOptimistic = null;
+        $persister = $this->createMock(AbstractCartPersister::class);
+        $persister->expects($this->once())->method('load')->willReturn(new Cart('existing'));
+        $persister->expects($this->once())->method('save')->willReturnCallback(
+            static function (Cart $savedCart) use (&$sawOptimistic): void {
+                $sawOptimistic = $savedCart->isOptimisticSave();
+            }
+        );
+
+        $processor = static::createStub(Processor::class);
+        $processor->method('process')->willReturn($cart);
+
+        $result = $this->createCartRuleLoader($processor, persister: $persister)
+            ->loadByToken($this->createContextWithBillingTaxes(), 'existing');
+
+        static::assertTrue($sawOptimistic);
+        static::assertFalse($result->getCart()->isOptimisticSave());
+    }
+
+    public function testLoadByCartDoesNotMarkSaveAsOptimistic(): void
+    {
+        $cart = new Cart('existing');
+        $cart->add(new LineItem('added-during-load', LineItem::CUSTOM_LINE_ITEM_TYPE));
+
+        $sawOptimistic = null;
+        $persister = $this->createMock(AbstractCartPersister::class);
+        $persister->expects($this->once())->method('save')->willReturnCallback(
+            static function (Cart $savedCart) use (&$sawOptimistic): void {
+                $sawOptimistic = $savedCart->isOptimisticSave();
+            }
+        );
+
+        $processor = static::createStub(Processor::class);
+        $processor->method('process')->willReturn($cart);
+
+        $this->createCartRuleLoader($processor, persister: $persister)
+            ->loadByCart($this->createContextWithBillingTaxes(), new Cart('existing'), new CartBehavior());
+
+        static::assertFalse($sawOptimistic);
+    }
+
+    /**
+     * @return iterable<string, array{mutateCart: \Closure(Cart): void}>
+     */
+    public static function cartLineItemMutationProvider(): iterable
+    {
+        yield 'line item added' => [
+            'mutateCart' => static function (Cart $cart): void {
+                if (!$cart->has('added')) {
+                    $cart->add(new LineItem('added', LineItem::CUSTOM_LINE_ITEM_TYPE));
+                }
+            },
+        ];
+        yield 'line item removed' => [
+            'mutateCart' => static function (Cart $cart): void {
+                if ($cart->has('promo')) {
+                    $cart->remove('promo');
+                }
+            },
+        ];
+        yield 'data timestamp changed' => [
+            'mutateCart' => static function (Cart $cart): void {
+                $item = $cart->get('product');
+                static::assertNotNull($item);
+                $item->setDataTimestamp(new \DateTimeImmutable('2026-01-02 00:00:00.000'));
+            },
+        ];
+        yield 'data context hash changed' => [
+            'mutateCart' => static function (Cart $cart): void {
+                $item = $cart->get('product');
+                static::assertNotNull($item);
+                $item->setDataContextHash('hash-2');
+            },
+        ];
+        yield 'data timestamp becomes null' => [
+            'mutateCart' => static function (Cart $cart): void {
+                $item = $cart->get('product');
+                static::assertNotNull($item);
+                $item->setDataTimestamp(null);
+            },
+        ];
+        yield 'data context hash becomes null' => [
+            'mutateCart' => static function (Cart $cart): void {
+                $item = $cart->get('product');
+                static::assertNotNull($item);
+                $item->setDataContextHash(null);
+            },
+        ];
+    }
+
     private static function createProduct(string $id, string $productType): LineItem
     {
         return (new LineItem($id, LineItem::PRODUCT_LINE_ITEM_TYPE))->setPayloadValue(LineItem::PAYLOAD_PRODUCT_TYPE, $productType);
@@ -571,13 +705,17 @@ class CartRuleLoaderTest extends TestCase
         return $taxRules;
     }
 
-    private function createCartRuleLoader(Processor $processor, RuleCollection $rules = new RuleCollection(), ?TaxDetector $taxDetector = null): CartRuleLoader
-    {
+    private function createCartRuleLoader(
+        Processor $processor,
+        RuleCollection $rules = new RuleCollection(),
+        ?TaxDetector $taxDetector = null,
+        ?AbstractCartPersister $persister = null,
+    ): CartRuleLoader {
         $ruleLoader = static::createStub(RuleLoader::class);
         $ruleLoader->method('load')->willReturn($rules);
 
         return new CartRuleLoader(
-            static::createStub(AbstractCartPersister::class),
+            $persister ?? static::createStub(AbstractCartPersister::class),
             $processor,
             new NullLogger(),
             static::createStub(CacheInterface::class),

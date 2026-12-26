@@ -66,7 +66,7 @@ class CartRuleLoader implements ResetInterface
         try {
             $cart = $this->cartPersister->load($cartToken, $context);
 
-            return $this->load($context, $cart, new CartBehavior($context->getPermissions()), false);
+            return $this->load($context, $cart, new CartBehavior($context->getPermissions()), false, true);
         } catch (CartTokenNotFoundException) {
             return $this->loadNew($context, $cartToken);
         }
@@ -79,7 +79,7 @@ class CartRuleLoader implements ResetInterface
     {
         $cart = $this->cartFactory->createNew($cartToken);
 
-        return $this->load($context, $cart, new CartBehavior($context->getPermissions()), true);
+        return $this->load($context, $cart, new CartBehavior($context->getPermissions()), true, true);
     }
 
     public function loadByCart(SalesChannelContext $context, Cart $cart, CartBehavior $behaviorContext, bool $isNew = false): RuleLoaderResult
@@ -98,13 +98,18 @@ class CartRuleLoader implements ResetInterface
         $this->cache->delete(CachedRuleLoader::CACHE_KEY);
     }
 
-    private function load(SalesChannelContext $context, Cart $cart, CartBehavior $behaviorContext, bool $new): RuleLoaderResult
+    private function load(SalesChannelContext $context, Cart $cart, CartBehavior $behaviorContext, bool $new, bool $optimisticSave = false): RuleLoaderResult
     {
-        return Profiler::trace('cart-rule-loader', function () use ($context, $cart, $behaviorContext, $new) {
+        return Profiler::trace('cart-rule-loader', function () use ($context, $cart, $behaviorContext, $new, $optimisticSave) {
             $deferredErrorIds = Feature::isActive('DEFERRED_CART_ERRORS') ? $cart->getErrors()->getKeys() : [];
 
-            $timestamps = $cart->getLineItems()->fmap(static fn (LineItem $lineItem): ?string => $lineItem->getDataTimestamp()?->format(Defaults::STORAGE_DATE_TIME_FORMAT));
-            $dataHashes = $cart->getLineItems()->fmap(static fn (LineItem $lineItem): ?string => $lineItem->getDataContextHash());
+            $timestamps = [];
+            $dataHashes = [];
+            foreach ($cart->getLineItems() as $lineItem) {
+                $lineItemId = $lineItem->getId();
+                $timestamps[$lineItemId] = $lineItem->getDataTimestamp()?->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+                $dataHashes[$lineItemId] = $lineItem->getDataContextHash();
+            }
 
             $result = $this->extensions->publish(
                 name: CheckoutCartRuleLoaderExtension::NAME,
@@ -127,10 +132,16 @@ class CartRuleLoader implements ResetInterface
                 }
 
                 $cart->setErrorHash($cart->getErrors()->getUniqueHash());
+                $previousOptimisticSave = $cart->isOptimisticSave();
+                if ($optimisticSave) {
+                    $cart->setOptimisticSave(true);
+                }
+
                 try {
                     $this->cartPersister->save($cart, $context);
                 } finally {
                     $cart->setErrors($errors);
+                    $cart->setOptimisticSave($previousOptimisticSave);
                 }
             }
 
@@ -356,14 +367,14 @@ class CartRuleLoader implements ResetInterface
     }
 
     /**
-     * @param array<string, string> $timestamps
-     * @param array<string, string> $dataHashes
+     * @param array<string, ?string> $timestamps
+     * @param array<string, ?string> $dataHashes
      */
     private function updated(Cart $cart, array $timestamps, array $dataHashes): bool
     {
         foreach ($cart->getLineItems() as $lineItem) {
             $lineItemId = $lineItem->getId();
-            if (!isset($timestamps[$lineItemId], $dataHashes[$lineItemId])) {
+            if (!\array_key_exists($lineItemId, $timestamps)) {
                 return true;
             }
 

@@ -43,7 +43,7 @@ class CartPersister extends AbstractCartPersister
     {
         $content = $this->connection->fetchAssociative(
             '#cart-persister::load
-            SELECT `cart`.`payload`, `cart`.`rule_ids`, `cart`.`compressed` FROM cart WHERE `token` = :token',
+            SELECT `cart`.`payload`, `cart`.`rule_ids`, `cart`.`compressed`, `cart`.`revision` FROM cart WHERE `token` = :token',
             ['token' => $token]
         );
 
@@ -54,7 +54,7 @@ class CartPersister extends AbstractCartPersister
         try {
             $cart = $this->compressor->unserialize($content['payload'], (int) $content['compressed']);
         } catch (\Throwable) {
-            // When we can't decode it, we have to delete it
+            // When we can't decode it, treat it as missing
             throw CartException::tokenNotFound($token);
         }
 
@@ -66,6 +66,7 @@ class CartPersister extends AbstractCartPersister
         $cart->setRuleIds(json_decode((string) $content['rule_ids'], true, 512, \JSON_THROW_ON_ERROR) ?? []);
         $cart->setErrorHash($cart->getErrors()->getUniqueHash());
         $cart->setPersisted(true);
+        $cart->setRevision((int) $content['revision']);
 
         $this->eventDispatcher->dispatch(new CartLoadedEvent($cart, $context));
 
@@ -96,28 +97,60 @@ class CartPersister extends AbstractCartPersister
         $event = new CartVerifyPersistEvent($context, $cart, $shouldPersist);
         $this->eventDispatcher->dispatch($event);
 
+        $optimistic = $cart->isOptimisticSave();
+        $expectedRevision = $cart->getRevision();
+        $isNew = !$cart->isPersisted();
+
         if (!$event->shouldBePersisted()) {
             // skipping the persistence means the stored cart stays untouched, it must not be deleted
             if (!$cart->getBehavior()?->hasPermission(CheckoutPermissions::SKIP_CART_PERSISTENCE)) {
-                $this->delete($cart->getToken(), $context);
+                if ($optimistic) {
+                    if ($isNew) {
+                        return;
+                    }
+
+                    $deleteQuery = new RetryableQuery(
+                        $this->connection,
+                        $this->connection->prepare('DELETE FROM `cart` WHERE `token` = :token AND `revision` = :revision')
+                    );
+                    if ((int) $deleteQuery->execute(['token' => $cart->getToken(), 'revision' => $expectedRevision]) === 0) {
+                        return;
+                    }
+                } else {
+                    $this->delete($cart->getToken(), $context);
+                }
+
                 $cart->setPersisted(false);
+                $cart->setRevision(0);
             }
 
             return;
         }
 
-        if (!$cart->isPersisted()) {
-            $sql = <<<'SQL'
-                INSERT INTO `cart` (`token`, `payload`, `rule_ids`, `compressed`, `created_at`)
-                VALUES (:token, :payload, :rule_ids, :compressed, :now)
-                ON DUPLICATE KEY UPDATE `payload` = :payload, `compressed` = :compressed, `rule_ids` = :rule_ids, `created_at` = :now;
-            SQL;
+        if ($isNew) {
+            $sql = $optimistic
+                ? <<<'SQL'
+                    INSERT INTO `cart` (`token`, `payload`, `rule_ids`, `compressed`, `created_at`, `revision`)
+                    VALUES (:token, :payload, :rule_ids, :compressed, :now, :revision)
+                    ON DUPLICATE KEY UPDATE `revision` = `revision`;
+                SQL
+                : <<<'SQL'
+                    INSERT INTO `cart` (`token`, `payload`, `rule_ids`, `compressed`, `created_at`, `revision`)
+                    VALUES (:token, :payload, :rule_ids, :compressed, :now, :revision)
+                    ON DUPLICATE KEY UPDATE `payload` = :payload, `compressed` = :compressed, `rule_ids` = :rule_ids, `created_at` = :now, `revision` = `revision` + 1;
+                SQL;
         } else {
-            $sql = <<<'SQL'
-                UPDATE `cart`
-                SET `payload` = :payload, `rule_ids` = :rule_ids, `compressed` = :compressed, `created_at` = :now
-                WHERE `token` = :token;
-            SQL;
+            $sql = $optimistic
+                ? <<<'SQL'
+                    UPDATE `cart`
+                    SET `payload` = :payload, `rule_ids` = :rule_ids, `compressed` = :compressed, `created_at` = :now, `revision` = `revision` + 1
+                    WHERE `token` = :token AND `revision` = :revision;
+                SQL
+                : <<<'SQL'
+                    UPDATE `cart`
+                    SET `payload` = :payload, `rule_ids` = :rule_ids, `compressed` = :compressed, `created_at` = :now, `revision` = `revision` + 1
+                    WHERE `token` = :token;
+                SQL;
         }
 
         [$compressed, $serializeCart] = $this->serializeCart($cart);
@@ -130,13 +163,19 @@ class CartPersister extends AbstractCartPersister
             'compressed' => $compressed,
         ];
 
+        $nextRevision = $isNew ? random_int(1, 9_007_199_254_740_991) : $expectedRevision + 1;
+        if ($isNew || $optimistic) {
+            $data['revision'] = $isNew ? $nextRevision : $expectedRevision;
+        }
+
         $query = new RetryableQuery($this->connection, $this->connection->prepare($sql));
         $result = $query->execute($data);
 
-        if ($cart->isPersisted() && (int) $result === 0) {
+        if ((!$isNew || $optimistic) && (int) $result === 0) {
             return;
         }
 
+        $cart->setRevision($nextRevision);
         $cart->setPersisted(true);
         $this->eventDispatcher->dispatch(new CartSavedEvent($context, $cart));
     }
@@ -153,7 +192,7 @@ class CartPersister extends AbstractCartPersister
     public function replace(string $oldToken, string $newToken, SalesChannelContext $context): void
     {
         $this->connection->executeStatement(
-            'UPDATE `cart` SET `token` = :newToken WHERE `token` = :oldToken',
+            'UPDATE `cart` SET `token` = :newToken, `revision` = `revision` + 1 WHERE `token` = :oldToken',
             ['newToken' => $newToken, 'oldToken' => $oldToken]
         );
     }

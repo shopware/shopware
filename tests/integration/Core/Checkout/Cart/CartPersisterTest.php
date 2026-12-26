@@ -78,7 +78,7 @@ class CartPersisterTest extends TestCase
         $connection->expects($this->once())
             ->method('fetchAssociative')
             ->willReturn(
-                ['payload' => serialize(new Cart('existing')), 'rule_ids' => json_encode([]), 'compressed' => 0]
+                ['payload' => serialize(new Cart('existing')), 'rule_ids' => json_encode([]), 'compressed' => 0, 'revision' => 4]
             );
 
         $persister = new CartPersister($connection, $eventDispatcher, $cartSerializationCleaner, new CartCompressor(false, 'gzip'), new NativeClock());
@@ -86,6 +86,7 @@ class CartPersisterTest extends TestCase
 
         $expected = new Cart('existing');
         $expected->setPersisted(true);
+        $expected->setRevision(4);
 
         static::assertEquals($expected, $cart);
     }
@@ -504,6 +505,250 @@ class CartPersisterTest extends TestCase
         $error = $cart->getErrors()->first();
         static::assertInstanceOf(ProductNotFoundError::class, $error);
         static::assertEquals(['id' => $productId], $error->getParameters());
+    }
+
+    public function testStaleOptimisticReadSaveDoesNotOverwriteNewerCartAndSkipsSavedEvent(): void
+    {
+        $token = Uuid::randomHex();
+        $context = $this->getSalesChannelContext($token);
+        $persister = static::getContainer()->get(CartPersister::class);
+
+        $initial = $this->createCartWithItem($token, 'initial');
+        $persister->save($initial, $context);
+        $initialRevision = $initial->getRevision();
+        static::assertGreaterThan(0, $initialRevision);
+
+        $staleRead = $persister->load($token, $context);
+        $freshMutation = $persister->load($token, $context);
+
+        $freshMutation->add($this->createTestLineItem('added-by-fresh'));
+        $persister->save($freshMutation, $context);
+        static::assertSame($initialRevision + 1, $freshMutation->getRevision());
+
+        $savedEvents = 0;
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            CartSavedEvent::class,
+            static function () use (&$savedEvents): void {
+                ++$savedEvents;
+            }
+        );
+
+        $staleRead->setOptimisticSave(true);
+        $persister->save($staleRead, $context);
+
+        static::assertSame(0, $savedEvents);
+        static::assertSame($initialRevision, $staleRead->getRevision());
+
+        $reloaded = $persister->load($token, $context);
+        static::assertSame($initialRevision + 1, $reloaded->getRevision());
+        static::assertTrue($reloaded->has('added-by-fresh'));
+    }
+
+    public function testMutationAfterConcurrentReadSavePersists(): void
+    {
+        $token = Uuid::randomHex();
+        $context = $this->getSalesChannelContext($token);
+        $persister = static::getContainer()->get(CartPersister::class);
+
+        $initial = $this->createCartWithItem($token, 'initial');
+        $persister->save($initial, $context);
+        $initialRevision = $initial->getRevision();
+
+        $readCart = $persister->load($token, $context);
+        $mutationCart = $persister->load($token, $context);
+
+        $readCart->setOptimisticSave(true);
+        $persister->save($readCart, $context);
+        static::assertSame($initialRevision + 1, $readCart->getRevision());
+
+        $mutationCart->add($this->createTestLineItem('added-after-read'));
+        $persister->save($mutationCart, $context);
+
+        $reloaded = $persister->load($token, $context);
+        static::assertSame($initialRevision + 2, $reloaded->getRevision());
+        static::assertTrue($reloaded->has('added-after-read'));
+    }
+
+    public function testTwoMutationsOnSameCartInstanceBothPersist(): void
+    {
+        $token = Uuid::randomHex();
+        $context = $this->getSalesChannelContext($token);
+        $persister = static::getContainer()->get(CartPersister::class);
+
+        $cart = $this->createCartWithItem($token, 'first');
+        $persister->save($cart, $context);
+        $initialRevision = $cart->getRevision();
+
+        $cart = $persister->load($token, $context);
+        $copyOne = clone $cart;
+        $copyOne->add($this->createTestLineItem('second'));
+        $persister->save($copyOne, $context);
+
+        $cart->add($this->createTestLineItem('third'));
+        $persister->save($cart, $context);
+
+        $reloaded = $persister->load($token, $context);
+        static::assertSame($initialRevision + 2, $reloaded->getRevision());
+        static::assertTrue($reloaded->has('first'));
+        static::assertTrue($reloaded->has('third'));
+    }
+
+    public function testStaleOptimisticEmptyCartDoesNotDeleteNewerCart(): void
+    {
+        $token = Uuid::randomHex();
+        $context = $this->getSalesChannelContext($token);
+        $persister = static::getContainer()->get(CartPersister::class);
+
+        $initial = $this->createCartWithItem($token, 'initial');
+        $persister->save($initial, $context);
+        $initialRevision = $initial->getRevision();
+
+        $staleRead = $persister->load($token, $context);
+        $freshMutation = $persister->load($token, $context);
+
+        $freshMutation->add($this->createTestLineItem('keep-me'));
+        $persister->save($freshMutation, $context);
+
+        $staleRead->getLineItems()->clear();
+        $staleRead->setOptimisticSave(true);
+        $persister->save($staleRead, $context);
+
+        static::assertTrue($staleRead->isPersisted());
+        static::assertSame($initialRevision, $staleRead->getRevision());
+
+        $reloaded = $persister->load($token, $context);
+        static::assertSame($initialRevision + 1, $reloaded->getRevision());
+        static::assertTrue($reloaded->has('keep-me'));
+    }
+
+    public function testOptimisticUpdateSucceedsOnLegacyZeroRevisionRow(): void
+    {
+        $token = Uuid::randomHex();
+        $context = $this->getSalesChannelContext($token);
+        $persister = static::getContainer()->get(CartPersister::class);
+
+        $cart = $this->createCartWithItem($token, 'legacy');
+        $persister->save($cart, $context);
+        static::getContainer()->get(Connection::class)->executeStatement(
+            'UPDATE `cart` SET `revision` = 0 WHERE `token` = :token',
+            ['token' => $token]
+        );
+
+        $loaded = $persister->load($token, $context);
+        static::assertSame(0, $loaded->getRevision());
+
+        $loaded->add($this->createTestLineItem('updated'));
+        $loaded->setOptimisticSave(true);
+        $persister->save($loaded, $context);
+
+        $reloaded = $persister->load($token, $context);
+        static::assertSame(1, $reloaded->getRevision());
+        static::assertTrue($reloaded->has('updated'));
+    }
+
+    public function testOptimisticInsertDoesNotOverwriteExistingCart(): void
+    {
+        $token = Uuid::randomHex();
+        $context = $this->getSalesChannelContext($token);
+        $persister = static::getContainer()->get(CartPersister::class);
+
+        $existing = $this->createCartWithItem($token, 'existing');
+        $persister->save($existing, $context);
+        $existingRevision = $existing->getRevision();
+
+        $savedEvents = 0;
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            CartSavedEvent::class,
+            static function () use (&$savedEvents): void {
+                ++$savedEvents;
+            }
+        );
+
+        $staleNew = $this->createCartWithItem($token, 'stale-new');
+        $staleNew->setOptimisticSave(true);
+        $persister->save($staleNew, $context);
+
+        static::assertSame(0, $savedEvents);
+        static::assertFalse($staleNew->isPersisted());
+        static::assertSame(0, $staleNew->getRevision());
+
+        $reloaded = $persister->load($token, $context);
+        static::assertSame($existingRevision, $reloaded->getRevision());
+        static::assertTrue($reloaded->has('existing'));
+        static::assertFalse($reloaded->has('stale-new'));
+    }
+
+    public function testCartVerifyPersistListenerChangingTokenStillSavesNewCart(): void
+    {
+        $oldToken = Uuid::randomHex();
+        $newToken = Uuid::randomHex();
+        $oldContext = $this->getSalesChannelContext($oldToken);
+        $newContext = $this->getSalesChannelContext($newToken);
+        $persister = static::getContainer()->get(CartPersister::class);
+
+        $cart = $this->createCartWithItem($oldToken, 'initial');
+        $persister->save($cart, $oldContext);
+
+        $loaded = $persister->load($oldToken, $oldContext);
+        $savedEvents = 0;
+
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            CartVerifyPersistEvent::class,
+            static function (CartVerifyPersistEvent $event) use ($newToken): void {
+                $event->getCart()->setToken($newToken);
+            }
+        );
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            CartSavedEvent::class,
+            static function () use (&$savedEvents): void {
+                ++$savedEvents;
+            }
+        );
+
+        $persister->save($loaded, $newContext);
+
+        static::assertSame(1, $savedEvents);
+        static::assertTrue($persister->exists($newToken, $newContext));
+        static::assertTrue($persister->load($newToken, $newContext)->has('initial'));
+    }
+
+    public function testStaleReadDoesNotOverwriteRecreatedCartAfterDelete(): void
+    {
+        $token = Uuid::randomHex();
+        $context = $this->getSalesChannelContext($token);
+        $persister = static::getContainer()->get(CartPersister::class);
+
+        $initial = $this->createCartWithItem($token, 'old-item');
+        $persister->save($initial, $context);
+
+        $staleRead = $persister->load($token, $context);
+        $persister->delete($token, $context);
+
+        $recreated = $this->createCartWithItem($token, 'new-item');
+        $persister->save($recreated, $context);
+
+        $staleRead->setOptimisticSave(true);
+        $persister->save($staleRead, $context);
+
+        $reloaded = $persister->load($token, $context);
+        static::assertSame($recreated->getRevision(), $reloaded->getRevision());
+        static::assertTrue($reloaded->has('new-item'));
+        static::assertFalse($reloaded->has('old-item'));
+    }
+
+    private function createCartWithItem(string $token, string $itemId): Cart
+    {
+        $cart = new Cart($token);
+        $cart->add($this->createTestLineItem($itemId));
+
+        return $cart;
+    }
+
+    private function createTestLineItem(string $id): LineItem
+    {
+        return (new LineItem($id, 'test'))
+            ->setPrice(new CalculatedPrice(10, 10, new CalculatedTaxCollection(), new TaxRuleCollection()))
+            ->setLabel($id);
     }
 
     private function getSalesChannelContext(string $token): SalesChannelContext

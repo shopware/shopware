@@ -1,0 +1,91 @@
+name: Default tax rates
+
+on:
+  schedule:
+    # Monthly, on the 2nd. Rate changes take effect on the 1st of a month, so a day's grace lets
+    # the authority publish the new period before we look.
+    - cron: '0 5 2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: default-tax-rates
+  cancel-in-progress: false
+
+jobs:
+  default-tax-rates:
+    name: Update default tax rates
+    runs-on: ubuntu-24.04
+    # Setup, two console commands and a push take a few minutes; a hung step must not hold the lock of
+    # the concurrency group for the default six hours.
+    timeout-minutes: 30
+    # sync.yml mirrors every workflow into shopware/shopware-private, where the octo-sts identity
+    # is not allowed and a pull request would target an unrelated repository. See .github/AGENTS.md.
+    # Manual runs are limited to trunk, which is the base of the pull request.
+    if: github.repository == 'shopware/shopware' && github.ref == 'refs/heads/trunk'
+    permissions:
+      contents: read
+      id-token: write # octo-sts exchanges the OIDC token for the CreatePR identity
+    steps:
+      # setup-shopware checks the repository out itself; without shopware-version it falls back to
+      # its own default tag instead of this ref, so both inputs are mandatory here.
+      - name: Setup Shopware
+        uses: shopware/setup-shopware@main
+        with:
+          shopware-version: ${{ github.ref }}
+          shopware-repository: ${{ github.repository }}
+          mysql-version: "builtin"
+          install: true
+          env: prod
+
+      - name: Create token for PR
+        uses: shopware/octo-sts-action@main
+        id: create-pr-token
+        with:
+          scope: shopware
+          identity: CreatePR
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+
+      # The code always runs from this checkout of trunk, which is also what everything is compared
+      # with. An open pull request only contributes its files: the dataset, which the codeowner may
+      # have classified, and the migrations generated on it, so the run extends that work instead
+      # of replacing it.
+      - name: Look up the open pull request
+        env:
+          GH_TOKEN: ${{ steps.create-pr-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node .github/bin/js/default-tax-rates-pr.ts prepare
+
+      # Both commands are registered in the dev environment only and abort outside the monorepo.
+      # A source that cannot be read makes the command fail, which fails the job and opens nothing.
+      - name: Sync the default tax rates
+        shell: bash
+        env:
+          APP_ENV: dev
+        run: |
+          set -euo pipefail
+
+          php -d memory_limit=-1 bin/console sync:tax:default-rates | tee "$RUNNER_TEMP/sync.log"
+
+      - name: Generate the migration
+        shell: bash
+        env:
+          APP_ENV: dev
+        run: |
+          set -euo pipefail
+
+          php -d memory_limit=-1 bin/console make:tax-migration --base HEAD | tee "$RUNNER_TEMP/migration.log"
+
+      # Compares the working tree with trunk, pushes the commit if it differs and verifies the pull
+      # request. A clean tree is success, a dirty one must end in an open pull request for the branch.
+      - name: Publish the pull request
+        env:
+          GH_TOKEN: ${{ steps.create-pr-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node .github/bin/js/default-tax-rates-pr.ts publish

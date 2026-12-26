@@ -1101,6 +1101,23 @@ A `translated` block without any listed field is dropped, and listing `translate
 MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
 A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
 
+### Tax rules know the rate Shopware ships
+
+Shipped tax groups now carry a read-only `technicalName` on `tax` in the Admin API and the Store API.
+Shopware identifies its tax groups by this name, so a tax group can be renamed without losing the updates described below.
+
+Each shipped tax rule has the new fields `shippedTaxRate` and `shippedAt`, both read-only, and the writable `shippedReviewedAt`.
+`shippedTaxRate` is the rate Shopware ships for the rule, `shippedAt` the time it last changed, and `shippedReviewedAt` the time a merchant last confirmed a deviating rate as intended.
+Rules created by the merchant carry no `shippedTaxRate`.
+
+The default tax rates are listed in `src/Core/System/Tax/default-tax-rates.json`.
+Future corrections of these rates update only the rules whose rate still equals the shipped rate.
+Rules with a different rate keep their rate, but their shipped rate is updated and they come back for review.
+
+Tax rules that an import creates, for example after an export, arrive without `shippedTaxRate` and `shippedAt`, because the import skips these read-only columns.
+Such rules count as the merchant's own and no later correction changes them.
+An import onto existing ids keeps the stored values.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API
@@ -1751,6 +1768,19 @@ Affected components:
 - `sw-sso-users-permission-user-detail`
 - `sw-users-permissions-role-detail`
 - `sw-users-permissions-user-detail`
+### Tax settings show where a tax rule's rate comes from
+
+The tax rules in *Settings > Tax* have a new *Origin* column.
+It tells whether a rule is *Shopware*, *Modified* with the rate Shopware ships, or *Yours*.
+While a rule needs review, you can reset it to the shipped rate or keep your rate.
+
+The tax list shows a notice with a link to a new review page when rules differ from the shipped rates and were not reviewed yet, or when the shipped rate changed since the review.
+The page lists these rules and offers the same actions.
+
+The *Default* column of the tax list is now called *New products*, because it shows the tax rate that is preselected for new products.
+
+Scheduling a future activation date on a country's only rule in a tax group now asks for confirmation.
+The confirmation appears when an active rule is moved to a future date and the country has no other rule in that tax group, because the country then falls back to the flat rate of the tax group until that date.
 
 ## Storefront
 

@@ -15571,9 +15571,11 @@
                 "sw_settings_tax_list_grid_columns_actions",
                 "sw_settings_tax_list_grid_columns_actions_delete",
                 "sw_settings_tax_list_grid_columns_actions_edit",
+                "sw_settings_tax_list_review_notice",
                 "sw_settings_tax_list_search_bar",
                 "sw_settings_tax_list_smart_bar_actions",
                 "sw_settings_tax_list_smart_bar_actions_add",
+                "sw_settings_tax_list_smart_bar_actions_review",
                 "sw_settings_tax_list_smart_bar_header",
                 "sw_settings_tax_list_smart_bar_header_amount",
                 "sw_settings_tax_list_smart_bar_header_title",
@@ -15596,6 +15598,26 @@
                 "sw_settings_tax_provider_sorting_modal"
             ]
         },
+        "sw-settings-tax-review": {
+            "file": "module/sw-settings-tax/page/sw-settings-tax-review",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_settings_tax_review",
+                "sw_settings_tax_review_card",
+                "sw_settings_tax_review_content",
+                "sw_settings_tax_review_empty_state",
+                "sw_settings_tax_review_error_state",
+                "sw_settings_tax_review_grid",
+                "sw_settings_tax_review_grid_column_actions",
+                "sw_settings_tax_review_grid_column_active_from",
+                "sw_settings_tax_review_grid_column_installed_rate",
+                "sw_settings_tax_review_grid_column_shopware_rate",
+                "sw_settings_tax_review_grid_column_status",
+                "sw_settings_tax_review_grid_column_tax_group",
+                "sw_settings_tax_review_smart_bar_header"
+            ]
+        },
         "sw-settings-tax-rule-modal": {
             "file": "module/sw-settings-tax/component/sw-settings-tax-rule-modal",
             "visibility": "public",
@@ -15609,6 +15631,7 @@
                 "sw_settings_tax_rule_modal_form_footer_button_create",
                 "sw_settings_tax_rule_modal_form_footer_cancel",
                 "sw_settings_tax_rule_modal_form_second_row",
+                "sw_settings_tax_rule_modal_scheduling_guard",
                 "sw_settings_tax_rule_modal_tax_active_from",
                 "sw_settings_tax_rule_modal_tax_rate",
                 "sw_settings_tax_rule_modal_type_select"
@@ -16159,6 +16182,9 @@
                 "sw_tax_rule_card_empty_state_label",
                 "sw_tax_rule_card_grid",
                 "sw_tax_rule_card_grid_column_modal",
+                "sw_tax_rule_card_grid_column_origin",
+                "sw_tax_rule_card_grid_columns_actions_keep_mine",
+                "sw_tax_rule_card_grid_columns_actions_reset_to_shopware",
                 "sw_tax_rule_card_header",
                 "sw_tax_rule_card_header_create_document_button_label",
                 "sw_tax_rule_card_header_create_rule_button",
@@ -21672,6 +21698,15 @@
         "sw-settings-tax-provider-list-content__before": [
             "sw-settings-tax-list"
         ],
+        "sw-settings-tax-review-content": [
+            "sw-settings-tax-review"
+        ],
+        "sw-settings-tax-review-content__after": [
+            "sw-settings-tax-review"
+        ],
+        "sw-settings-tax-review-content__before": [
+            "sw-settings-tax-review"
+        ],
         "sw-settings-tax-tax-provider-detail-availability": [
             "sw-settings-tax-provider-detail"
         ],
@@ -22725,6 +22760,9 @@
             "sw-settings-tax"
         ],
         "sw.settings.tax.index": [
+            "sw-settings-tax"
+        ],
+        "sw.settings.tax.review": [
             "sw-settings-tax"
         ],
         "sw.settings.tax.tax_provider.detail": [
@@ -45340,6 +45378,9 @@
         "sw-settings-tax.list.buttonAddTax": [
             "sw-settings-tax"
         ],
+        "sw-settings-tax.list.buttonReview": [
+            "sw-settings-tax"
+        ],
         "sw-settings-tax.list.columnDefault": [
             "sw-settings-tax"
         ],
@@ -45350,6 +45391,12 @@
             "sw-settings-tax"
         ],
         "sw-settings-tax.list.messageDeleteSuccess": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.list.reviewNotice": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.list.reviewNoticeLink": [
             "sw-settings-tax"
         ],
         "sw-settings-tax.list.taxCardTitle": [
@@ -45394,6 +45441,63 @@
         "sw-settings-tax.list.textHeadline": [
             "sw-settings-tax"
         ],
+        "sw-settings-tax.review.actionKeepMine": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.actionResetToShopware": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.cardTitle": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.columnActiveFrom": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.columnCountry": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.columnInstalledRate": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.columnRuleType": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.columnShopwareRate": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.columnStatus": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.columnTaxGroup": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.emptyStateDescription": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.emptyStateTitle": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.errorStateDescription": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.errorStateTitle": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.messageLoadError": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.messageSaveError": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.statusKept": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.statusNeedsReview": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.review.textHeadline": [
+            "sw-settings-tax"
+        ],
         "sw-settings-tax.taxProviderDetail.cardTitleAvailability": [
             "sw-settings-tax"
         ],
@@ -45416,6 +45520,12 @@
             "sw-settings-tax"
         ],
         "sw-settings-tax.taxProviderDetail.textHeadline": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.actionKeepMine": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.actionResetToShopware": [
             "sw-settings-tax"
         ],
         "sw-settings-tax.taxRuleCard.cardTitle": [
@@ -45445,6 +45555,9 @@
         "sw-settings-tax.taxRuleCard.labelFromZipCode": [
             "sw-settings-tax"
         ],
+        "sw-settings-tax.taxRuleCard.labelOrigin": [
+            "sw-settings-tax"
+        ],
         "sw-settings-tax.taxRuleCard.labelStates": [
             "sw-settings-tax"
         ],
@@ -45457,7 +45570,34 @@
         "sw-settings-tax.taxRuleCard.labelZipCode": [
             "sw-settings-tax"
         ],
+        "sw-settings-tax.taxRuleCard.messageSaveError": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.messageSiblingCheckError": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.originModified": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.originShopware": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.originYours": [
+            "sw-settings-tax"
+        ],
         "sw-settings-tax.taxRuleCard.placeholderStates": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.schedulingGuardAddRule": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.schedulingGuardSaveAnyway": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.schedulingGuardText": [
+            "sw-settings-tax"
+        ],
+        "sw-settings-tax.taxRuleCard.schedulingGuardTitle": [
             "sw-settings-tax"
         ],
         "sw-settings-tax.taxRuleCard.searchBarPlaceholder": [

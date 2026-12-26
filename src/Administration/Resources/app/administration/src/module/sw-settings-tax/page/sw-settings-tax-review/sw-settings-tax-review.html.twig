@@ -1,0 +1,133 @@
+{% block sw_settings_tax_review %}
+<sw-page class="sw-settings-tax-review">
+    {% block sw_settings_tax_review_smart_bar_header %}
+    <template #smart-bar-header>
+        <h2>
+            {{ $t('sw-settings-tax.review.textHeadline') }}
+        </h2>
+    </template>
+    {% endblock %}
+
+    {% block sw_settings_tax_review_content %}
+    <template #content>
+        <sw-card-view>
+            {% block sw_settings_tax_review_card %}
+            <mt-card
+                position-identifier="sw-settings-tax-review-content"
+                class="sw-settings-tax-review__card"
+                :title="$t('sw-settings-tax.review.cardTitle')"
+                :is-loading="isLoading"
+            >
+                <template #grid>
+                    {% block sw_settings_tax_review_error_state %}
+                    <mt-empty-state
+                        v-if="!isLoading && loadFailed"
+                        class="sw-settings-tax-review__error-state"
+                        centered
+                        icon="regular-exclamation-triangle"
+                        :headline="$t('sw-settings-tax.review.errorStateTitle')"
+                        :description="$t('sw-settings-tax.review.errorStateDescription')"
+                    />
+                    {% endblock %}
+
+                    {% block sw_settings_tax_review_empty_state %}
+                    <mt-empty-state
+                        v-else-if="!isLoading && rules.length === 0"
+                        class="sw-settings-tax-review__empty-state"
+                        centered
+                        icon="regular-chart-pie"
+                        :headline="$t('sw-settings-tax.review.emptyStateTitle')"
+                        :description="$t('sw-settings-tax.review.emptyStateDescription')"
+                    />
+                    {% endblock %}
+
+                    {% block sw_settings_tax_review_grid %}
+                    <sw-data-grid
+                        v-else
+                        class="sw-settings-tax-review__grid"
+                        :data-source="rules"
+                        :columns="columns"
+                        :full-page="false"
+                        :show-selection="false"
+                        :show-actions="false"
+                        :show-settings="false"
+                        :allow-column-edit="false"
+                        :allow-inline-edit="false"
+                        :is-loading="isLoading"
+                    >
+                        {% block sw_settings_tax_review_grid_column_tax_group %}
+                        <template #column-tax.name="{ item }">
+                            {{ getTaxLabel(item.tax) }}
+                        </template>
+                        {% endblock %}
+
+                        {% block sw_settings_tax_review_grid_column_active_from %}
+                        <template #column-activeFrom="{ item }">
+                            {{ dateFilter(item.activeFrom, { month: '2-digit', day: '2-digit' }) }}
+                        </template>
+                        {% endblock %}
+
+                        {% block sw_settings_tax_review_grid_column_installed_rate %}
+                        <template #column-taxRate="{ item }">
+                            {{ item.taxRate }}%
+                        </template>
+                        {% endblock %}
+
+                        {% block sw_settings_tax_review_grid_column_shopware_rate %}
+                        <template #column-shippedTaxRate="{ item }">
+                            {{ item.shippedTaxRate }}%
+                        </template>
+                        {% endblock %}
+
+                        {% block sw_settings_tax_review_grid_column_status %}
+                        <template #column-status="{ item }">
+                            <mt-badge
+                                v-if="needsReview(item)"
+                                class="sw-settings-tax-review__status-needs-review"
+                                variant="attention"
+                            >
+                                {{ $t('sw-settings-tax.review.statusNeedsReview') }}
+                            </mt-badge>
+                            <mt-badge
+                                v-else
+                                class="sw-settings-tax-review__status-kept"
+                                variant="neutral"
+                            >
+                                {{ $t('sw-settings-tax.review.statusKept') }}
+                            </mt-badge>
+                        </template>
+                        {% endblock %}
+
+                        {% block sw_settings_tax_review_grid_column_actions %}
+                        <template #column-actions="{ item }">
+                            <template v-if="acl.can('tax.editor')">
+                                <mt-button
+                                    v-if="needsReview(item)"
+                                    class="sw-settings-tax-review__keep-action"
+                                    size="small"
+                                    variant="primary"
+                                    @click="onKeepMyRate(item)"
+                                >
+                                    {{ $t('sw-settings-tax.review.actionKeepMine') }}
+                                </mt-button>
+                                <mt-button
+                                    class="sw-settings-tax-review__reset-action"
+                                    size="small"
+                                    variant="secondary"
+                                    @click="onResetToShopwareRate(item)"
+                                >
+                                    {{ $t('sw-settings-tax.review.actionResetToShopware') }}
+                                </mt-button>
+                            </template>
+                        </template>
+                        {% endblock %}
+                    </sw-data-grid>
+                    {% endblock %}
+                </template>
+            </mt-card>
+            {% endblock %}
+        </sw-card-view>
+    </template>
+    {% endblock %}
+</sw-page>
+{% endblock %}

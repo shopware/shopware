@@ -387,6 +387,7 @@
     "tax.id",
     "tax.taxRate",
     "tax.name",
+    "tax.technicalName",
     "tax.position",
     "tax.customFields",
     "tax.createdAt",

@@ -42,6 +42,7 @@ class ArrayBusinessEvent implements FlowEventAware, BusinessEventEncoderTestInte
                 '_uniqueIdentifier' => $tax->getId(),
                 'versionId' => null,
                 'name' => $tax->getName(),
+                'technicalName' => null,
                 'taxRate' => $tax->getTaxRate(),
                 'position' => $tax->getPosition(),
                 'customFields' => null,

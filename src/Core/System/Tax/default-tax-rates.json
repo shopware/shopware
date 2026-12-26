@@ -1,0 +1,263 @@
+{
+    "AT": {
+        "standard_rate": 20,
+        "reduced_rate": 13,
+        "reduced_rate_2": 10,
+        "publishedReducedRates": [
+            4.9,
+            10,
+            13
+        ]
+    },
+    "BE": {
+        "standard_rate": 21,
+        "reduced_rate": 12,
+        "reduced_rate_2": 6,
+        "publishedReducedRates": [
+            6,
+            12
+        ],
+        "publishedParkingRates": [
+            12
+        ]
+    },
+    "BG": {
+        "standard_rate": 20,
+        "reduced_rate": 9,
+        "publishedReducedRates": [
+            9
+        ]
+    },
+    "CY": {
+        "standard_rate": 19,
+        "reduced_rate": 9,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            3,
+            5,
+            9
+        ],
+        "publishedParkingRates": [
+            9
+        ]
+    },
+    "CZ": {
+        "standard_rate": 21,
+        "reduced_rate": 12,
+        "reduced_rate_2": 12,
+        "publishedReducedRates": [
+            12
+        ]
+    },
+    "DE": {
+        "standard_rate": 19,
+        "reduced_rate": 7,
+        "publishedReducedRates": [
+            7
+        ]
+    },
+    "DK": {
+        "standard_rate": 25,
+        "publishedReducedRates": []
+    },
+    "EE": {
+        "standard_rate": 24,
+        "reduced_rate": 9,
+        "publishedReducedRates": [
+            9,
+            13
+        ]
+    },
+    "ES": {
+        "standard_rate": 21,
+        "reduced_rate": 10,
+        "reduced_rate_2": 4,
+        "publishedReducedRates": [
+            4,
+            10
+        ]
+    },
+    "FI": {
+        "standard_rate": 25.5,
+        "reduced_rate": 13.5,
+        "reduced_rate_2": 10,
+        "publishedReducedRates": [
+            10,
+            13.5
+        ]
+    },
+    "FR": {
+        "standard_rate": 20,
+        "reduced_rate": 10,
+        "reduced_rate_2": 5.5,
+        "publishedReducedRates": [
+            2.1,
+            5.5,
+            10
+        ]
+    },
+    "GB": {
+        "standard_rate": 20,
+        "reduced_rate": 5,
+        "publishedReducedRates": [
+            5
+        ]
+    },
+    "GR": {
+        "standard_rate": 24,
+        "reduced_rate": 13,
+        "reduced_rate_2": 6,
+        "publishedReducedRates": [
+            4,
+            6,
+            13
+        ],
+        "publishedParkingRates": [
+            13
+        ]
+    },
+    "HR": {
+        "standard_rate": 25,
+        "reduced_rate": 13,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            5,
+            13
+        ]
+    },
+    "HU": {
+        "standard_rate": 27,
+        "reduced_rate": 18,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            5,
+            18
+        ]
+    },
+    "IE": {
+        "standard_rate": 23,
+        "reduced_rate": 13.5,
+        "reduced_rate_2": 9,
+        "publishedReducedRates": [
+            9,
+            13.5
+        ]
+    },
+    "IT": {
+        "standard_rate": 22,
+        "reduced_rate": 10,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            4,
+            5,
+            10
+        ]
+    },
+    "LT": {
+        "standard_rate": 21,
+        "reduced_rate": 5,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            5,
+            12
+        ]
+    },
+    "LU": {
+        "standard_rate": 17,
+        "reduced_rate": 8,
+        "reduced_rate_2": 3,
+        "publishedReducedRates": [
+            3,
+            8,
+            14
+        ],
+        "publishedParkingRates": [
+            14
+        ]
+    },
+    "LV": {
+        "standard_rate": 21,
+        "reduced_rate": 12,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            5,
+            12
+        ]
+    },
+    "MT": {
+        "standard_rate": 18,
+        "reduced_rate": 7,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            5,
+            7
+        ],
+        "publishedParkingRates": [
+            12
+        ]
+    },
+    "NL": {
+        "standard_rate": 21,
+        "reduced_rate": 9,
+        "publishedReducedRates": [
+            9
+        ]
+    },
+    "PL": {
+        "standard_rate": 23,
+        "reduced_rate": 8,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            5,
+            8
+        ]
+    },
+    "PT": {
+        "standard_rate": 23,
+        "reduced_rate": 13,
+        "reduced_rate_2": 6,
+        "publishedReducedRates": [
+            6,
+            13
+        ],
+        "publishedParkingRates": [
+            13
+        ]
+    },
+    "RO": {
+        "standard_rate": 21,
+        "reduced_rate": 11,
+        "reduced_rate_2": 11,
+        "publishedReducedRates": [
+            11
+        ]
+    },
+    "SE": {
+        "standard_rate": 25,
+        "reduced_rate": 12,
+        "reduced_rate_2": 6,
+        "publishedReducedRates": [
+            6,
+            12
+        ]
+    },
+    "SI": {
+        "standard_rate": 22,
+        "reduced_rate": 9.5,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            5,
+            9.5
+        ]
+    },
+    "SK": {
+        "standard_rate": 23,
+        "reduced_rate": 5,
+        "reduced_rate_2": 5,
+        "publishedReducedRates": [
+            5,
+            19
+        ]
+    },
+    "unresolved": {}
+}

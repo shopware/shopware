@@ -35,6 +35,7 @@ class NestedEntityBusinessEvent implements FlowEventAware, BusinessEventEncoderT
                     '_uniqueIdentifier' => $this->tax->getId(),
                     'versionId' => null,
                     'name' => $this->tax->getName(),
+                    'technicalName' => null,
                     'taxRate' => $this->tax->getTaxRate(),
                     'position' => $this->tax->getPosition(),
                     'customFields' => null,

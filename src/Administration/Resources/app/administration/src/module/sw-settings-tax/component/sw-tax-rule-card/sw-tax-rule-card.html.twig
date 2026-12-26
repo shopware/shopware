@@ -102,6 +102,32 @@
                 </template>
                 {% endblock %}
 
+                {% block sw_tax_rule_card_grid_column_origin %}
+                <template #column-origin="{ item }">
+                    <mt-badge
+                        v-if="getOrigin(item) === 'shopware'"
+                        class="sw-tax-rule-card__origin-shopware"
+                        variant="neutral"
+                    >
+                        {{ $t('sw-settings-tax.taxRuleCard.originShopware') }}
+                    </mt-badge>
+                    <mt-badge
+                        v-else-if="getOrigin(item) === 'modified'"
+                        class="sw-tax-rule-card__origin-modified"
+                        variant="attention"
+                    >
+                        {{ $t('sw-settings-tax.taxRuleCard.originModified', { shippedTaxRate: item.shippedTaxRate }) }}
+                    </mt-badge>
+                    <mt-badge
+                        v-else
+                        class="sw-tax-rule-card__origin-yours"
+                        variant="info"
+                    >
+                        {{ $t('sw-settings-tax.taxRuleCard.originYours') }}
+                    </mt-badge>
+                </template>
+                {% endblock %}
+
                 {% block sw_settings_tax_list_grid_columns_actions %}
                 <template #actions="{ item }">
                     {% block sw_settings_tax_list_grid_columns_actions_edit %}
@@ -111,6 +137,26 @@
                         @click="showRuleModal(item)"
                     >
                         {{ $t('global.default.edit') }}
+                    </sw-context-menu-item>
+                    {% endblock %}
+
+                    {% block sw_tax_rule_card_grid_columns_actions_reset_to_shopware %}
+                    <sw-context-menu-item
+                        v-if="isModified(item) && acl.can('tax.editor')"
+                        class="sw-tax-list__reset-action"
+                        @click="onResetToShopwareRate(item)"
+                    >
+                        {{ $t('sw-settings-tax.taxRuleCard.actionResetToShopware') }}
+                    </sw-context-menu-item>
+                    {% endblock %}
+
+                    {% block sw_tax_rule_card_grid_columns_actions_keep_mine %}
+                    <sw-context-menu-item
+                        v-if="needsReview(item) && acl.can('tax.editor')"
+                        class="sw-tax-list__keep-mine-action"
+                        @click="onKeepMyRate(item)"
+                    >
+                        {{ $t('sw-settings-tax.taxRuleCard.actionKeepMine') }}
                     </sw-context-menu-item>
                     {% endblock %}
 

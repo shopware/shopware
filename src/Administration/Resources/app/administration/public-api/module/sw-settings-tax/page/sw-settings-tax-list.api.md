@@ -22,6 +22,7 @@ data
   defaultTaxRateId: any
   isLoading: any
   naturalSorting: any
+  reviewCount: any
   selectedDefaultTaxRateId: any
   showDeleteModal: any
   showSortingModal: any
@@ -36,16 +37,20 @@ computed
   taxProviderCriteria: any
   taxProviderRepository: any
   taxRepository: any
+  taxRuleRepository: any
 
 methods
+  createdComponent(): any
   editLink(taxProviderId: any): any
   getDefaultTaxRate(): Promise<any>
   getLabel(tax: any): any
   getList(): any
   getTaxColumns(): any
+  hasShippedName(tax: any): any
   invalidateTaxCaches(): any
   isSelectedDefaultRate(tax: any): any
   isShopwareDefaultTax(tax: any): any
+  loadReviewCount(): Promise<any>
   loadTaxProviders(): any
   onChangeLanguage(languageId: any): any
   onChangeTaxProviderActive(taxProvider: any): any
@@ -60,7 +65,7 @@ blocks
   sw_settings_list
     sw_settings_tax_index
       sw_settings_tax_list_content
-        sw_settings_tax_list_content_card
+        sw_settings_tax_list_content_card  [after v-if]
           sw_settings_tax_list_grid
             sw_settings_tax_list_grid_action_modals
               sw_settings_tax_list_delete_modal  [scope: item]
@@ -76,9 +81,11 @@ blocks
             sw_settings_tax_list_grid_columns_actions
               sw_settings_tax_list_grid_columns_actions_delete  [scope: item]
               sw_settings_tax_list_grid_columns_actions_edit  [scope: item]
+        sw_settings_tax_list_review_notice
       sw_settings_tax_list_search_bar
       sw_settings_tax_list_smart_bar_actions
         sw_settings_tax_list_smart_bar_actions_add
+        sw_settings_tax_list_smart_bar_actions_review
       sw_settings_tax_list_smart_bar_header
         sw_settings_tax_list_smart_bar_header_title
           sw_settings_tax_list_smart_bar_header_amount

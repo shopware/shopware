@@ -10,6 +10,9 @@ component sw-tax-rule-card  public  js
   source src/module/sw-settings-tax/component/sw-tax-rule-card/index.js
   template src/module/sw-settings-tax/component/sw-tax-rule-card/sw-tax-rule-card.html.twig
 
+mixins
+  notification
+
 inject
   acl
   repositoryFactory
@@ -45,15 +48,21 @@ computed
 methods
   createdComponent(): any
   getList(): Promise<any>
+  getOrigin(taxRule: any): any
   getTypeCellComponent(taxRule: any): any
   hasTypeCellComponent(taxRule: any): any
+  isModified(taxRule: any): any
+  needsReview(taxRule: any): any
   onCloseDeleteModal(): any
   onColumnSort(column: any): any
   onConfirmDelete(id: any): Promise<any>
   onDelete(id: any): any
+  onKeepMyRate(taxRule: any): any
   onModalClose(): any
+  onResetToShopwareRate(taxRule: any): any
   onSearchTermChange(searchTerm: any): any
   paginate(arg0: any): any
+  saveRule(id: any, applyChange: any): Promise<any>
   showRuleModal(taxRule: any): any
 
 blocks
@@ -70,12 +79,15 @@ blocks
             sw_settings_tax_list_delete_modal_cancel  [scope: item]
             sw_settings_tax_list_delete_modal_confirm  [scope: item]
       sw_settings_tax_list_grid_columns_actions
-        sw_settings_tax_list_grid_columns_actions_delete  [scope: item]
+        sw_settings_tax_list_grid_columns_actions_delete  [after v-if] [scope: item]
         sw_settings_tax_list_grid_columns_actions_edit  [scope: item]
+        sw_tax_rule_card_grid_columns_actions_keep_mine  [after v-if] [scope: item]
+        sw_tax_rule_card_grid_columns_actions_reset_to_shopware  [scope: item]
       sw_settings_tax_list_grid_pagination
       sw_settings_tax_rule_grid_column_tax_rate
       sw_settings_tax_rule_grid_column_tax_rule_active_from
       sw_settings_tax_rule_grid_column_tax_rule_type_type_name
+      sw_tax_rule_card_grid_column_origin
     sw_tax_rule_card_grid_column_modal
     sw_tax_rule_card_header
       sw_tax_rule_card_header_filter

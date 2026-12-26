@@ -23,6 +23,8 @@ class TaxEntity extends Entity
 
     protected string $name;
 
+    protected ?string $technicalName = null;
+
     protected int $position;
 
     protected ?ProductCollection $products = null;
@@ -49,6 +51,16 @@ class TaxEntity extends Entity
     public function setName(string $name): void
     {
         $this->name = $name;
+    }
+
+    public function getTechnicalName(): ?string
+    {
+        return $this->technicalName;
+    }
+
+    public function setTechnicalName(?string $technicalName): void
+    {
+        $this->technicalName = $technicalName;
     }
 
     public function getPosition(): int

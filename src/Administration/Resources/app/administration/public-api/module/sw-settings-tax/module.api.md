@@ -16,5 +16,6 @@ routes
   sw.settings.tax.create  /sw/settings/tax/create  -> sw-settings-tax-detail  privilege=tax.creator  parentPath=sw.settings.tax.index
   sw.settings.tax.detail  /sw/settings/tax/detail/:id  -> sw-settings-tax-detail  privilege=tax.viewer  parentPath=sw.settings.tax.index  propsMapper
   sw.settings.tax.index  /sw/settings/tax/index  -> sw-settings-tax-list  privilege=tax.viewer  parentPath=sw.settings.index
+  sw.settings.tax.review  /sw/settings/tax/review  -> sw-settings-tax-review  privilege=tax.viewer  parentPath=sw.settings.tax.index
   sw.settings.tax.tax_provider.detail  /sw/settings/tax/tax-provider/detail/:id  -> sw-settings-tax-provider-detail  privilege=tax.viewer  parentPath=sw.settings.tax.index  propsMapper
 ```

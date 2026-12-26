@@ -1,3 +1,11 @@
+import {
+    applyKeepMyRate,
+    applyResetToShopwareRate,
+    getOrigin,
+    isModified,
+    needsReview,
+    saveReloaded,
+} from '../../service/shipped-tax-rate.service';
 import template from './sw-tax-rule-card.html.twig';
 import './sw-tax-rule-card.scss';
 
@@ -5,6 +13,7 @@ import './sw-tax-rule-card.scss';
  * @sw-package checkout
  */
 
+const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
@@ -12,6 +21,8 @@ export default {
     template,
 
     inject: ['repositoryFactory', 'acl'],
+
+    mixins: [Mixin.getByName('notification')],
 
     props: {
         tax: {
@@ -107,6 +118,11 @@ export default {
                     dataIndex: 'activeFrom',
                     label: 'sw-settings-tax.taxRuleCard.labelActiveFrom',
                 },
+                {
+                    property: 'origin',
+                    label: 'sw-settings-tax.taxRuleCard.labelOrigin',
+                    sortable: false,
+                },
             ];
         },
 
@@ -192,6 +208,44 @@ export default {
             return this.taxRuleRepository.delete(id).then(() => {
                 this.getList();
             });
+        },
+
+        getOrigin(taxRule) {
+            return getOrigin(taxRule);
+        },
+
+        isModified(taxRule) {
+            return isModified(taxRule);
+        },
+
+        needsReview(taxRule) {
+            return needsReview(taxRule);
+        },
+
+        onResetToShopwareRate(taxRule) {
+            return this.saveRule(taxRule.id, applyResetToShopwareRate);
+        },
+
+        onKeepMyRate(taxRule) {
+            return this.saveRule(taxRule.id, applyKeepMyRate);
+        },
+
+        /**
+         * Applies the change to a freshly loaded entity, so the grid row stays untouched if the save fails.
+         */
+        saveRule(id, applyChange) {
+            this.cardLoading = true;
+
+            return saveReloaded(this.taxRuleRepository, id, applyChange)
+                .catch(() => {
+                    this.createNotificationError({
+                        message: this.$t('sw-settings-tax.taxRuleCard.messageSaveError'),
+                    });
+                })
+                .then(() => this.getList())
+                .finally(() => {
+                    this.cardLoading = false;
+                });
         },
 
         hasTypeCellComponent(taxRule) {

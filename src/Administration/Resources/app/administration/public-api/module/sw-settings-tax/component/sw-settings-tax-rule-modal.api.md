@@ -10,6 +10,9 @@ component sw-settings-tax-rule-modal  public  js
   source src/module/sw-settings-tax/component/sw-settings-tax-rule-modal/index.js
   template src/module/sw-settings-tax/component/sw-settings-tax-rule-modal/sw-settings-tax-rule-modal.html.twig
 
+mixins
+  notification
+
 inject
   repositoryFactory
 
@@ -22,7 +25,10 @@ emits
 
 data
   currentTaxRuleType: any
+  isCheckingSiblings: any
+  isClosed: any
   showModal: any
+  showSchedulingGuard: any
   taxRule: any
 
 computed
@@ -38,19 +44,28 @@ computed
 
 methods
   changeRuleType(id: any): any
+  confirmWithSchedulingGuard(): Promise<any>
   createdComponent(): any
+  formatActiveFrom(): any
+  getSchedulingDecision(): Promise<any>
+  onClose(): any
   onConfirm(): any
+  onSchedulingGuardAddRule(): Promise<any>
+  onSchedulingGuardCancel(): any
+  onSchedulingGuardSaveAnyway(): any
+  saveTaxRule(): Promise<any>
 
 blocks
   sw_settings_tax_rule_modal
     sw_settings_tax_rule_modal_form_first_row
       sw_settings_tax_rule_modal_country_select
       sw_settings_tax_rule_modal_type_select
-    sw_settings_tax_rule_modal_form_footer
+    sw_settings_tax_rule_modal_form_footer  [after v-if]
       sw_settings_tax_rule_modal_form_footer_button_create
       sw_settings_tax_rule_modal_form_footer_cancel
     sw_settings_tax_rule_modal_form_second_row
       sw_settings_tax_rule_modal_additional_component
       sw_settings_tax_rule_modal_tax_active_from
       sw_settings_tax_rule_modal_tax_rate  [after v-if]
+    sw_settings_tax_rule_modal_scheduling_guard
 ```

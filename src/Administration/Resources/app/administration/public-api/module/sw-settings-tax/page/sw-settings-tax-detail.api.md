@@ -35,6 +35,7 @@ data
 
 computed
   allowSave: any
+  hasShippedName: any
   identifier: any
   isDefaultTaxRate: any
   isNewTax: any

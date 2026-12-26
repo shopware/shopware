@@ -72,10 +72,10 @@
 
                         <mt-text-field
                             id="sw-field--tax-name"
-                            :model-value="label"
+                            :model-value="tax.name"
                             required
                             name="sw-field--tax-name"
-                            :disabled="!acl.can('tax.editor') || isShopwareDefaultTax || undefined"
+                            :disabled="!acl.can('tax.editor') || undefined"
                             :label="$t('sw-settings-tax.detail.labelName')"
                             :placeholder="$t('sw-settings-tax.detail.placeholderName')"
                             :error="taxNameError"

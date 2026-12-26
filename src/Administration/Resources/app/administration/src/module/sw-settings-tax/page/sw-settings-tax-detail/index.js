@@ -1,3 +1,4 @@
+import { SHIPPED_TAX_NAMES } from '../../constant/sw-settings-tax.constant';
 import template from './sw-settings-tax-detail.html.twig';
 import './sw-settings-tax-detail.scss';
 
@@ -96,11 +97,15 @@ export default {
         },
 
         isShopwareDefaultTax() {
-            return this.$te(`global.tax-rates.${this.tax.name}`, 'en-GB');
+            return !!this.tax?.technicalName;
+        },
+
+        hasShippedName() {
+            return this.isShopwareDefaultTax && SHIPPED_TAX_NAMES.includes(this.tax.name);
         },
 
         label() {
-            return this.isShopwareDefaultTax ? this.$t(`global.tax-rates.${this.tax.name}`) : this.tax.name;
+            return this.hasShippedName ? this.$t(`global.tax-rates.${this.tax.name}`) : this.tax.name;
         },
 
         showCustomFields() {

@@ -63,3 +63,6 @@ src/Administration/Resources/app/administration/public-api-accepted-breaks.json 
 
 # ctrl-alt-elite
 src/Core/System/UsageData/usage-data-allow-list.json @shopware/st-ctrl-alt-elite
+
+# checkout
+src/Core/System/Tax/default-tax-rates.json @shopware/product-cc-checkout

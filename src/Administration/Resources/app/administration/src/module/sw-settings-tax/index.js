@@ -6,6 +6,7 @@ import './acl';
 
 /* eslint-disable sw-deprecation-rules/private-feature-declarations */
 Shopware.Component.register('sw-settings-tax-list', () => import('./page/sw-settings-tax-list'));
+Shopware.Component.register('sw-settings-tax-review', () => import('./page/sw-settings-tax-review'));
 Shopware.Component.register('sw-settings-tax-detail', () => import('./page/sw-settings-tax-detail'));
 Shopware.Component.register('sw-settings-tax-provider-detail', () => import('./page/sw-settings-tax-provider-detail'));
 Shopware.Component.register(
@@ -59,6 +60,14 @@ Module.register('sw-settings-tax', {
             path: 'index',
             meta: {
                 parentPath: 'sw.settings.index',
+                privilege: 'tax.viewer',
+            },
+        },
+        review: {
+            component: 'sw-settings-tax-review',
+            path: 'review',
+            meta: {
+                parentPath: 'sw.settings.tax.index',
                 privilege: 'tax.viewer',
             },
         },

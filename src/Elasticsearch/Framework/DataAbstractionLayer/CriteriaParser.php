@@ -14,6 +14,7 @@ use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\Compound\DisMaxQuery;
 use OpenSearchDSL\Query\FullText\MultiMatchQuery;
 use OpenSearchDSL\Query\Joining\NestedQuery;
+use OpenSearchDSL\Query\MatchAllQuery;
 use OpenSearchDSL\Query\Specialized\ScriptQuery;
 use OpenSearchDSL\Query\TermLevel\ExistsQuery;
 use OpenSearchDSL\Query\TermLevel\PrefixQuery;
@@ -36,6 +37,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\DateTimeField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToManyIdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\PriceField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
@@ -167,6 +169,13 @@ class CriteriaParser
         }
 
         $esAggregation = $this->createAggregation($aggregation, $fieldName, $definition, $context);
+
+        if ($aggregation instanceof TermsAggregation
+            && $aggregation->getSorting() === null
+            && $this->supportsMissingValueBucket($aggregation, $fieldName, $definition)
+        ) {
+            return $this->addMissingValueBucket($aggregation, $esAggregation, $definition, $context);
+        }
 
         if (!$path || $aggregation instanceof FilterAggregation) {
             return $esAggregation;
@@ -328,9 +337,15 @@ class CriteriaParser
 
         $sorting = new Bucketing\TermsAggregation($aggregation->getName() . '.sorting', $accessor);
         $sorting->addParameter('order', $aggregation->getSorting()->getDirection());
-        $composite->addSource($sorting);
 
         $terms = new Bucketing\TermsAggregation($aggregation->getName() . '.key', $fieldName);
+
+        if ($accessor === $fieldName && $this->supportsMissingValueBucket($aggregation, $fieldName, $definition)) {
+            $sorting->addParameter('missing_bucket', true);
+            $terms->addParameter('missing_bucket', true);
+        }
+
+        $composite->addSource($sorting);
         $composite->addSource($terms);
 
         if ($nested = $aggregation->getAggregation()) {
@@ -503,6 +518,35 @@ class CriteriaParser
         }
 
         return $accessors;
+    }
+
+    private function supportsMissingValueBucket(TermsAggregation $aggregation, string $accessor, EntityDefinition $definition): bool
+    {
+        $fields = $aggregation->getFields();
+
+        return $this->getNestedPath($definition, $fields[0]) === null
+            && $this->getNestedPath($definition, $aggregation->getField()) === null
+            && !$this->getField($definition, $accessor) instanceof ManyToManyIdField;
+    }
+
+    private function addMissingValueBucket(TermsAggregation $aggregation, AbstractAggregation $esAggregation, EntityDefinition $definition, Context $context): AbstractAggregation
+    {
+        $name = $aggregation->getName() . '.missing';
+        $fieldName = $this->buildAccessor($definition, $aggregation->getField(), $context);
+
+        $missing = $this->getField($definition, $fieldName) instanceof TranslatedField
+            ? new Bucketing\FilterAggregation($name, $this->parseFilter(new EqualsFilter($aggregation->getField(), null), $definition, $definition->getEntityName(), $context))
+            : new Bucketing\MissingAggregation($name, $fieldName);
+
+        if ($nested = $aggregation->getAggregation()) {
+            $missing->addAggregation($this->parseNestedAggregation($nested, $definition, $context));
+        }
+
+        $wrapper = new Bucketing\FilterAggregation($aggregation->getName(), new MatchAllQuery());
+        $wrapper->addAggregation($esAggregation);
+        $wrapper->addAggregation($missing);
+
+        return $wrapper;
     }
 
     private function parseNestedAggregation(Aggregation $aggregation, EntityDefinition $definition, Context $context): AbstractAggregation

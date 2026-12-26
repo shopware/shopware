@@ -104,11 +104,11 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
                 }
                 $nestedResult = $result;
 
-                while (isset($nestedResult[$aggregation->getName()])) {
+                while (isset($nestedResult[$aggregation->getName()]) && !isset($nestedResult[$nested->getName() . '.missing'])) {
                     $nestedResult = $nestedResult[$aggregation->getName()];
                 }
 
-                if (isset($nestedResult[$nested->getName()])) {
+                if (isset($nestedResult[$nested->getName()]) && !isset($nestedResult[$nested->getName() . '.missing'])) {
                     $nestedResult = $nestedResult[$nested->getName()];
                 }
 
@@ -219,10 +219,24 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
      */
     private function hydrateTermsAggregation(TermsAggregation $aggregation, array $result, Context $context): ?TermsResult
     {
-        if ($aggregation->getSorting()) {
-            return $this->hydrateSortedTermsAggregation($aggregation, $result, $context);
+        $missing = $result[$aggregation->getName() . '.missing'] ?? null;
+
+        $terms = $aggregation->getSorting()
+            ? $this->hydrateSortedTermsAggregation($aggregation, $result, $context)
+            : $this->hydrateUnsortedTermsAggregation($aggregation, $result, $context);
+
+        if ($terms === null || !\is_array($missing) || $missing['doc_count'] === 0) {
+            return $terms;
         }
 
+        return $this->addMissingValueBucket($aggregation, $terms, $missing, $context);
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     */
+    private function hydrateUnsortedTermsAggregation(TermsAggregation $aggregation, array $result, Context $context): ?TermsResult
+    {
         if (isset($result[$aggregation->getName()])) {
             $result = $result[$aggregation->getName()];
         }
@@ -312,6 +326,39 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
             $key = $bucket['key'][$aggregation->getName() . '.key'];
 
             $buckets[] = new Bucket((string) $key, $bucket['doc_count'], $nested);
+        }
+
+        return new TermsResult($aggregation->getName(), $buckets);
+    }
+
+    /**
+     * @param array<string, mixed> $missing
+     */
+    private function addMissingValueBucket(TermsAggregation $aggregation, TermsResult $terms, array $missing, Context $context): TermsResult
+    {
+        $nested = null;
+        $nestedAggregation = $aggregation->getAggregation();
+        if ($nestedAggregation) {
+            $nested = $this->hydrateAggregation($nestedAggregation, $missing[$nestedAggregation->getName()], $context);
+        }
+
+        $count = (int) $missing['doc_count'];
+        $bucket = new Bucket('', $count, $nested);
+        $buckets = $terms->getBuckets();
+
+        $position = \count($buckets);
+        foreach ($buckets as $index => $existing) {
+            if ($existing->getCount() <= $count) {
+                $position = $index;
+
+                break;
+            }
+        }
+
+        array_splice($buckets, $position, 0, [$bucket]);
+
+        if ($aggregation->getLimit()) {
+            $buckets = \array_slice($buckets, 0, $aggregation->getLimit());
         }
 
         return new TermsResult($aggregation->getName(), $buckets);

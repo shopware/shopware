@@ -24,9 +24,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\SumAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -104,7 +107,12 @@ class CriteriaParserTest extends TestCase
         ], $esAgg->toArray());
     }
 
-    public function testParseAggregationWithTranslatedField(): void
+    /**
+     * @param non-empty-list<string> $languageIdChain
+     * @param list<array<string, mixed>> $expectedMustNot
+     */
+    #[DataProvider('translatedFieldProvider')]
+    public function testParseAggregationWithTranslatedField(array $languageIdChain, string $expectedField, array $expectedMustNot): void
     {
         $aggs = new TermsAggregation('byName', 'name');
 
@@ -116,15 +124,48 @@ class CriteriaParserTest extends TestCase
             new ArrayKeyValueStorage([]),
         );
 
-        $esAgg = $parser->parseAggregation($aggs, $definition, Context::createDefaultContext());
+        $context = new Context(new SystemSource(), [], Defaults::CURRENCY, $languageIdChain);
 
+        $esAgg = $parser->parseAggregation($aggs, $definition, $context);
+
+        static::assertInstanceOf(\OpenSearchDSL\Aggregation\Bucketing\FilterAggregation::class, $esAgg);
+        static::assertEquals([
+            'filter' => ['bool' => ['must_not' => $expectedMustNot]],
+        ], $esAgg->getAggregation('byName.missing')?->toArray());
+
+        $esAgg = $esAgg->getAggregation('byName');
         static::assertInstanceOf(\OpenSearchDSL\Aggregation\Bucketing\TermsAggregation::class, $esAgg);
         static::assertSame([
             'terms' => [
-                'field' => 'name.' . Defaults::LANGUAGE_SYSTEM,
+                'field' => $expectedField,
                 'size' => 10000,
             ],
         ], $esAgg->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{non-empty-list<string>, string, list<array<string, mixed>>}>
+     */
+    public static function translatedFieldProvider(): iterable
+    {
+        yield 'system language' => [
+            [Defaults::LANGUAGE_SYSTEM],
+            'name.' . Defaults::LANGUAGE_SYSTEM,
+            [
+                ['exists' => ['field' => 'name.' . Defaults::LANGUAGE_SYSTEM]],
+                ['exists' => ['field' => 'name.' . Defaults::LANGUAGE_SYSTEM]],
+            ],
+        ];
+
+        yield 'language chain' => [
+            [self::SECOND_LANGUAGE, Defaults::LANGUAGE_SYSTEM],
+            'name.' . self::SECOND_LANGUAGE,
+            [
+                ['exists' => ['field' => 'name.' . self::SECOND_LANGUAGE]],
+                ['exists' => ['field' => 'name.' . self::SECOND_LANGUAGE]],
+                ['exists' => ['field' => 'name.' . Defaults::LANGUAGE_SYSTEM]],
+            ],
+        ];
     }
 
     public function testParseCountAggregationCountsDistinctValues(): void
@@ -213,6 +254,147 @@ class CriteriaParserTest extends TestCase
 
         $this->expectExceptionObject(ElasticsearchException::unsupportedFilter(CustomFilter::class));
         $parser->parseFilter(new CustomFilter(), $definition, ProductDefinition::ENTITY_NAME, Context::createDefaultContext());
+    }
+
+    /**
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('missingValueBucketProvider')]
+    public function testTermsAggregationCountsDocumentsWithoutAValueInASiblingBucket(Aggregation $aggregation, array $expected): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        );
+
+        $esAgg = $parser->parseAggregation($aggregation, $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertNotNull($esAgg);
+        static::assertEquals($expected, $esAgg->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{Aggregation, array<string, mixed>}>
+     */
+    public static function missingValueBucketProvider(): iterable
+    {
+        yield 'root field' => [
+            new TermsAggregation('agg', 'manufacturerId'),
+            [
+                'filter' => ['match_all' => new \stdClass()],
+                'aggregations' => [
+                    'agg' => ['terms' => ['field' => 'manufacturerId', 'size' => 10000]],
+                    'agg.missing' => [
+                        'missing' => ['field' => 'manufacturerId'],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'sorted by its own field' => [
+            new TermsAggregation('agg', 'manufacturerId', null, new FieldSorting('manufacturerId', FieldSorting::DESCENDING)),
+            [
+                'composite' => [
+                    'sources' => [
+                        ['agg.sorting' => ['terms' => ['field' => 'manufacturerId', 'order' => 'DESC', 'missing_bucket' => true]]],
+                        ['agg.key' => ['terms' => ['field' => 'manufacturerId', 'missing_bucket' => true]]],
+                    ],
+                    'size' => 10000,
+                ],
+            ],
+        ];
+
+        yield 'no missing bucket when sorted by another field' => [
+            new TermsAggregation('agg', 'manufacturerId', null, new FieldSorting('stock', FieldSorting::ASCENDING)),
+            [
+                'composite' => [
+                    'sources' => [
+                        ['agg.sorting' => ['terms' => ['field' => 'stock', 'order' => 'ASC']]],
+                        ['agg.key' => ['terms' => ['field' => 'manufacturerId']]],
+                    ],
+                    'size' => 10000,
+                ],
+            ],
+        ];
+
+        yield 'no missing bucket when sorted by count' => [
+            new TermsAggregation('agg', 'manufacturerId', null, new FieldSorting('_count', FieldSorting::DESCENDING)),
+            [
+                'composite' => [
+                    'sources' => [
+                        ['agg.sorting' => ['terms' => ['field' => '_count', 'order' => 'DESC']]],
+                        ['agg.key' => ['terms' => ['field' => 'manufacturerId']]],
+                    ],
+                    'size' => 10000,
+                ],
+            ],
+        ];
+
+        yield 'no missing bucket for a nested field' => [
+            new TermsAggregation('agg', 'manufacturer.id'),
+            [
+                'nested' => ['path' => 'manufacturer'],
+                'aggregations' => [
+                    'agg' => ['terms' => ['field' => 'manufacturer.id', 'size' => 10000]],
+                ],
+            ],
+        ];
+
+        yield 'no missing bucket for an association ID list' => [
+            new TermsAggregation('agg', 'propertyIds'),
+            ['terms' => ['field' => 'propertyIds', 'size' => 10000]],
+        ];
+
+        yield 'sub-aggregation in the missing bucket' => [
+            new TermsAggregation('agg', 'manufacturerId', null, null, new SumAggregation('stock', 'stock')),
+            [
+                'filter' => ['match_all' => new \stdClass()],
+                'aggregations' => [
+                    'agg' => [
+                        'terms' => ['field' => 'manufacturerId', 'size' => 10000],
+                        'aggregations' => ['stock' => ['sum' => ['field' => 'stock']]],
+                    ],
+                    'agg.missing' => [
+                        'missing' => ['field' => 'manufacturerId'],
+                        'aggregations' => ['stock' => ['sum' => ['field' => 'stock']]],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'inside a filter aggregation' => [
+            new FilterAggregation('filter', new TermsAggregation('agg', 'manufacturerId'), [new EqualsFilter('stock', 1)]),
+            [
+                'filter' => ['term' => ['stock' => 1]],
+                'aggregations' => [
+                    'agg' => [
+                        'filter' => ['match_all' => new \stdClass()],
+                        'aggregations' => [
+                            'agg' => ['terms' => ['field' => 'manufacturerId', 'size' => 10000]],
+                            'agg.missing' => [
+                                'missing' => ['field' => 'manufacturerId'],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'no missing bucket for a nested field inside a filter aggregation' => [
+            new FilterAggregation('filter', new TermsAggregation('agg', 'manufacturer.id'), [new EqualsFilter('stock', 1)]),
+            [
+                'filter' => ['term' => ['stock' => 1]],
+                'aggregations' => [
+                    'agg' => [
+                        'nested' => ['path' => 'manufacturer'],
+                        'aggregations' => [
+                            'agg' => ['terms' => ['field' => 'manufacturer.id', 'size' => 10000]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
     }
 
     #[DataProvider('accessorContextProvider')]

@@ -10,9 +10,9 @@ use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Statement;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductCategoryDenormalizer;
-use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -102,18 +102,161 @@ class ProductCategoryDenormalizerTest extends TestCase
 
         (new ProductCategoryDenormalizer($connection))->update([$productId], Context::createDefaultContext());
 
-        $deletes = array_values(array_filter($statements, static fn (array $statement): bool => str_starts_with($statement['sql'], 'DELETE FROM product_category_tree')));
+        $deletes = array_values(array_filter($statements, static fn (array $statement): bool => str_starts_with($statement['sql'], 'DELETE')));
         $inserts = array_values(array_filter($statements, static fn (array $statement): bool => str_contains($statement['sql'], 'INTO `product_category_tree`')));
 
         static::assertCount(1, $deletes);
-        static::assertSame(
-            [Uuid::fromHexToBytes(Defaults::LIVE_VERSION), Uuid::fromHexToBytes($productId), Uuid::fromHexToBytes($staleId)],
-            $deletes[0]['params']
-        );
+        static::assertSame([[$productId, $staleId]], self::readRemovedRows($deletes[0]['params']));
 
         static::assertCount(1, $inserts);
         static::assertContains(Uuid::fromHexToBytes($addedId), $inserts[0]['params']);
         static::assertNotContains(Uuid::fromHexToBytes($keptId), $inserts[0]['params']);
+    }
+
+    public function testWritesNothingWhenTheCategoriesReadAfterTheLockMatchTheStoredTree(): void
+    {
+        $changedId = Uuid::randomHex();
+        $unchangedId = Uuid::randomHex();
+        $categoryId = Uuid::randomHex();
+        $tree = '["' . $categoryId . '"]';
+
+        $result = static::createStub(Result::class);
+        $result->method('fetchAllAssociative')->willReturnOnConsecutiveCalls(
+            [
+                ['product_id' => $changedId, 'paths' => '', 'ids' => Uuid::randomHex(), 'tree' => $tree],
+                ['product_id' => $unchangedId, 'paths' => '', 'ids' => $categoryId, 'tree' => $tree],
+            ],
+            [
+                ['product_id' => $changedId, 'paths' => '', 'ids' => $categoryId, 'tree' => $tree],
+                ['product_id' => $unchangedId, 'paths' => '', 'ids' => $categoryId, 'tree' => $tree],
+            ],
+        );
+
+        /** @var list<string> $statements */
+        $statements = [];
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('createQueryBuilder')->willReturnCallback(static fn (): QueryBuilder => new QueryBuilder($connection));
+        $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
+        $connection->method('executeQuery')->willReturn($result);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $connection->method('fetchAllKeyValue')->willReturn([$changedId => $tree]);
+        $connection->method('fetchAllAssociative')->willReturn([
+            ['product_id' => $changedId, 'category_id' => $categoryId],
+            ['product_id' => $unchangedId, 'category_id' => $categoryId],
+        ]);
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql) use (&$statements): int {
+                $statements[] = $sql;
+
+                return 1;
+            }
+        );
+
+        (new ProductCategoryDenormalizer($connection))->update([$changedId, $unchangedId], Context::createDefaultContext());
+
+        static::assertSame([], $statements, 'Only the locked product is diffed again, and its categories changed back.');
+    }
+
+    /**
+     * @param array<string, list<string>> $assignedCategories categories of each product after the change
+     * @param array<string, list<string>> $storedCategories categories each product has tree rows for
+     * @param list<string> $expectedRemovedRows every removed tree row as "product:category"
+     */
+    #[DataProvider('removedRowsProvider')]
+    public function testDeletesOnlyTheRemovedRowsInChunks(array $assignedCategories, array $storedCategories, array $expectedRemovedRows, int $expectedStatements): void
+    {
+        $hexIds = [];
+        foreach ($storedCategories as $product => $categories) {
+            foreach ([$product, ...$categories] as $name) {
+                $hexIds[$name] ??= Uuid::randomHex();
+            }
+        }
+        $names = array_flip($hexIds);
+
+        $mapping = [];
+        $storedRows = [];
+        foreach ($storedCategories as $product => $categories) {
+            $assigned = array_map(static fn (string $category): string => $hexIds[$category], $assignedCategories[$product]);
+            $mapping[] = ['product_id' => $hexIds[$product], 'paths' => '', 'ids' => implode('|', $assigned), 'tree' => null];
+
+            foreach ($categories as $category) {
+                $storedRows[] = ['product_id' => $hexIds[$product], 'category_id' => $hexIds[$category]];
+            }
+        }
+
+        $result = static::createStub(Result::class);
+        $result->method('fetchAllAssociative')->willReturn($mapping);
+
+        /** @var list<array<mixed>> $deletes */
+        $deletes = [];
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('createQueryBuilder')->willReturnCallback(static fn (): QueryBuilder => new QueryBuilder($connection));
+        $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
+        $connection->method('executeQuery')->willReturn($result);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $connection->method('fetchAllKeyValue')->willReturn(array_fill_keys(array_column($mapping, 'product_id'), null));
+        $connection->method('fetchAllAssociative')->willReturn($storedRows);
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql, array $params = []) use (&$deletes): int {
+                if (str_starts_with($sql, 'DELETE')) {
+                    $deletes[] = $params;
+                }
+
+                return 1;
+            }
+        );
+
+        (new ProductCategoryDenormalizer($connection))->update(array_column($mapping, 'product_id'), Context::createDefaultContext());
+
+        $removedRows = [];
+        foreach ($deletes as $params) {
+            foreach (self::readRemovedRows($params) as [$productId, $categoryId]) {
+                $removedRows[] = $names[$productId] . ':' . $names[$categoryId];
+            }
+        }
+
+        static::assertEqualsCanonicalizing($expectedRemovedRows, $removedRows);
+        static::assertCount($expectedStatements, $deletes);
+    }
+
+    public static function removedRowsProvider(): \Generator
+    {
+        yield 'categories leaving the same products share one statement' => [
+            ['p1' => ['kept'], 'p2' => ['kept']],
+            ['p1' => ['kept', 'a', 'b'], 'p2' => ['kept', 'a', 'b']],
+            ['p1:a', 'p1:b', 'p2:a', 'p2:b'],
+            1,
+        ];
+
+        yield 'a category is only removed from the products that lose it' => [
+            ['p1' => ['b'], 'p2' => ['a']],
+            ['p1' => ['a', 'b'], 'p2' => ['a', 'b']],
+            ['p1:a', 'p2:b'],
+            1,
+        ];
+
+        $products = array_map(static fn (int $number): string => 'p' . $number, range(1, 251));
+
+        yield 'a different category leaving each product shares one statement per 250 rows' => [
+            array_fill_keys($products, ['kept']),
+            array_combine($products, array_map(static fn (string $product): array => ['kept', $product . '-own'], $products)),
+            array_map(static fn (string $product): string => $product . ':' . $product . '-own', $products),
+            2,
+        ];
+    }
+
+    /**
+     * @param array<mixed> $params
+     *
+     * @return list<list<string>>
+     */
+    private static function readRemovedRows(array $params): array
+    {
+        return array_chunk(\array_slice($params, 0, -2), 2);
     }
 
     /**

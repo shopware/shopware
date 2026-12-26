@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Sso\SsoService;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\User\Aggregate\UserAccessKey\UserAccessKeyCollection;
+use Shopware\Core\System\User\Service\UserValidationService;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserDefinition;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -49,6 +50,7 @@ class UserController extends AbstractController
         private readonly UserDefinition $userDefinition,
         private readonly SsoService $ssoService,
         private readonly Connection $connection,
+        private readonly UserValidationService $userValidationService,
     ) {
     }
 
@@ -253,7 +255,12 @@ class UserController extends AbstractController
         }
 
         if (!$source->isAdmin() && $changesAdmin) {
-            throw new PermissionDeniedException();
+            // `admin: false` is a no-op unless it would demote an existing admin
+            if ($admin !== false || $this->userValidationService->isAdminUser($entityId, $context)) {
+                throw new PermissionDeniedException();
+            }
+
+            $changesAdmin = false;
         }
 
         $this->connection->transactional(function () use ($data, $context, $changesAdmin, $admin, $entityId): void {

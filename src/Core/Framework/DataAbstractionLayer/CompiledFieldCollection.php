@@ -32,6 +32,18 @@ class CompiledFieldCollection extends FieldCollection
      */
     private array $extensionFields = [];
 
+    private ?self $basicFields = null;
+
+    /**
+     * @var array<class-string<Flag>, self>
+     */
+    private array $filteredByFlag = [];
+
+    /**
+     * @var array<class-string, static>
+     */
+    private array $filteredByInstance = [];
+
     public function __construct(
         private readonly DefinitionInstanceRegistry $registry,
         iterable $elements = []
@@ -39,6 +51,12 @@ class CompiledFieldCollection extends FieldCollection
         foreach ($elements as $element) {
             $this->addField($element);
         }
+    }
+
+    public function __clone()
+    {
+        $this->resetFilterCaches();
+        parent::__clone();
     }
 
     /**
@@ -77,6 +95,36 @@ class CompiledFieldCollection extends FieldCollection
         if ($field->is(Extension::class)) {
             $this->extensionFields[$field->getPropertyName()] = $field;
         }
+
+        $this->resetFilterCaches();
+    }
+
+    public function set($key, $element): void
+    {
+        parent::set($key, $element);
+        $this->resetFilterCaches();
+    }
+
+    public function clear(): void
+    {
+        parent::clear();
+        $this->mappedByStorageName = [];
+        $this->childrenAssociationField = null;
+        $this->translatedFields = [];
+        $this->extensionFields = [];
+        $this->resetFilterCaches();
+    }
+
+    public function sort(\Closure $closure): void
+    {
+        parent::sort($closure);
+        $this->resetFilterCaches();
+    }
+
+    public function sortBy(\Closure $compute, int $flags = \SORT_REGULAR): void
+    {
+        parent::sortBy($compute, $flags);
+        $this->resetFilterCaches();
     }
 
     /**
@@ -106,7 +154,19 @@ class CompiledFieldCollection extends FieldCollection
             unset($this->mappedByStorageName[$fieldName]);
         }
 
+        if (isset($this->elements[$fieldName])) {
+            $field = $this->elements[$fieldName];
+            if ($field instanceof StorageAware) {
+                unset($this->mappedByStorageName[$field->getStorageName()]);
+            }
+            unset($this->translatedFields[$fieldName], $this->extensionFields[$fieldName]);
+            if ($this->childrenAssociationField === $field) {
+                $this->childrenAssociationField = null;
+            }
+        }
+
         parent::remove($fieldName);
+        $this->resetFilterCaches();
     }
 
     public function get($propertyName): ?Field
@@ -116,7 +176,7 @@ class CompiledFieldCollection extends FieldCollection
 
     public function getBasicFields(): self
     {
-        return $this->filter(
+        $this->basicFields ??= $this->filter(
             static function (Field $field): bool {
                 if ($field instanceof AssociationField) {
                     return $field->getAutoload();
@@ -125,6 +185,8 @@ class CompiledFieldCollection extends FieldCollection
                 return true;
             }
         );
+
+        return $this->shallowCopy($this->basicFields);
     }
 
     public function getByStorageName(string $storageName): ?Field
@@ -137,7 +199,19 @@ class CompiledFieldCollection extends FieldCollection
      */
     public function filterByFlag(string $flagClass): self
     {
-        return $this->filter(static fn (Field $field): bool => $field->is($flagClass));
+        $this->filteredByFlag[$flagClass] ??= $this->filter(static fn (Field $field): bool => $field->is($flagClass));
+
+        return $this->shallowCopy($this->filteredByFlag[$flagClass]);
+    }
+
+    /**
+     * @param class-string $class
+     */
+    public function filterInstance(string $class): static
+    {
+        $this->filteredByInstance[$class] ??= parent::filterInstance($class);
+
+        return $this->shallowCopy($this->filteredByInstance[$class]);
     }
 
     public function getChildrenAssociationField(): ?ChildrenAssociationField
@@ -158,5 +232,24 @@ class CompiledFieldCollection extends FieldCollection
     protected function createNew(iterable $elements = []): static
     {
         return new static($this->registry, $elements);
+    }
+
+    private function shallowCopy(self $source): static
+    {
+        $copy = $this->createNew();
+        $copy->elements = $source->elements;
+        $copy->mappedByStorageName = $source->mappedByStorageName;
+        $copy->childrenAssociationField = $source->childrenAssociationField;
+        $copy->translatedFields = $source->translatedFields;
+        $copy->extensionFields = $source->extensionFields;
+
+        return $copy;
+    }
+
+    private function resetFilterCaches(): void
+    {
+        $this->basicFields = null;
+        $this->filteredByFlag = [];
+        $this->filteredByInstance = [];
     }
 }

@@ -274,18 +274,6 @@ class EntityReader implements EntityReaderInterface
     ): void {
         $isPartial = $fieldsForPartialLoading !== [];
         $excludedFields = $criteria?->getExcludedFields() ?? [];
-        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading): bool {
-            if ($field->is(Runtime::class)) {
-                return false;
-            }
-
-            if (!$isPartial || $field->getFlag(PrimaryKey::class)) {
-                return true;
-            }
-
-            return isset($fieldsForPartialLoading[$field->getPropertyName()]);
-        });
-
         $parentAssociation = null;
 
         if ($definition->isInheritanceAware() && $context->considerInheritance()) {
@@ -298,7 +286,14 @@ class EntityReader implements EntityReaderInterface
 
         $addTranslation = false;
 
-        foreach ($filtered as $field) {
+        foreach ($fields as $field) {
+            if ($field->is(Runtime::class)) {
+                continue;
+            }
+
+            if ($isPartial && !$field->getFlag(PrimaryKey::class) && !isset($fieldsForPartialLoading[$field->getPropertyName()])) {
+                continue;
+            }
             // skip fields excluded via Criteria::excludeFields() (primary keys are always kept)
             if ($excludedFields !== [] && !$field->getFlag(PrimaryKey::class) && \in_array($field->getPropertyName(), $excludedFields, true)) {
                 continue;
@@ -1430,7 +1425,9 @@ class EntityReader implements EntityReaderInterface
                 continue;
             }
 
-            $fields->add($field);
+            if (!$fields->has($field->getPropertyName())) {
+                $fields->add($field);
+            }
         }
 
         return $fields;

@@ -860,7 +860,7 @@ class EntityReader implements EntityReaderInterface
                 $entity->assign([$association->getPropertyName() => $structData]);
             }
 
-            if (!$association->is(Inherited::class) || \count($structData) || !$context->considerInheritance()) {
+            if (!$association->is(Inherited::class) || isset($mapping[$entity->getUniqueIdentifier()]) || !$context->considerInheritance()) {
                 continue;
             }
 
@@ -871,7 +871,7 @@ class EntityReader implements EntityReaderInterface
             }
 
             // extract mapping ids for the current entity
-            $mappingIds = $mapping[$parentId];
+            $mappingIds = $mapping[$parentId] ?? [];
 
             $structData = $data->getList($mappingIds);
 
@@ -1172,6 +1172,8 @@ class EntityReader implements EntityReaderInterface
     }
 
     /**
+     * Entities without any matching item are missing in the result, an empty list means that only the requested page is empty.
+     *
      * @param EntityCollection<Entity> $collection
      *
      * @return array<string, string[]>
@@ -1275,6 +1277,7 @@ class EntityReader implements EntityReaderInterface
         $wrapper->select(
             'LOWER(HEX(' . $root . '.id)) as id',
             'LOWER(HEX(child.id)) as child_id',
+            'child.id_count as id_count',
         );
 
         foreach ($orderByParts as $i => $sorting) {
@@ -1284,11 +1287,12 @@ class EntityReader implements EntityReaderInterface
         $wrapper->from($root, $root);
 
         // wrap query into a sub select to restrict the association count from the outer query
+        // the first item is always fetched, it shows that an entity has own items even if the requested page is empty
         $wrapper->leftJoin(
             $root,
             '(' . $query->getSQL() . ')',
             'child',
-            'child.' . $foreignKey . ' = ' . $root . '.id AND id_count >= :offset AND id_count <= :limit'
+            'child.' . $foreignKey . ' = ' . $root . '.id AND (child.id_count BETWEEN :offset AND :limit OR child.id_count = 1)'
         );
 
         // filter result to loaded root entities
@@ -1323,13 +1327,14 @@ class EntityReader implements EntityReaderInterface
 
         $grouped = [];
         foreach ($rows as $row) {
-            $id = (string) $row['id'];
-
-            if (!isset($grouped[$id])) {
-                $grouped[$id] = [];
+            if ($row['child_id'] === null) {
+                continue;
             }
 
-            if ($row['child_id'] === null) {
+            $id = (string) $row['id'];
+            $grouped[$id] ??= [];
+
+            if ($row['id_count'] < $offset || $row['id_count'] > $limit) {
                 continue;
             }
 

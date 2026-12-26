@@ -128,24 +128,77 @@
 
             {% block sw_media_upload_v2_preview %}
             <template v-if="variant === 'regular'">
-                {% block sw_media_upload_v2_regular_preview_file %}
-                <sw-media-preview-v2
-                    v-if="showPreview && (source || preview)"
-                    class="sw-media-upload-v2__preview"
-                    :source="source || preview"
-                />
-                {% endblock %}
-                {% block sw_media_upload_v2_regular_preview_fallback %}
-                <div
-                    v-else
-                    class="sw-media-upload-v2__preview is--fallback"
-                >
-                    <mt-icon
-                        class="sw-media-upload-v2__fallback-icon"
-                        name="regular-image"
+                <template v-if="feature.isActive('v6.8.0.0')">
+                    {% block sw_media_upload_v2_regular_preview_file_icon %}
+                    <div
+                        v-if="showPreview && showFileIcon"
+                        class="sw-media-upload-v2__preview is--file-icon"
+                    >
+                        <mt-file-icon
+                            class="sw-media-upload-v2__file-icon"
+                            :file-name="previewFileName"
+                            :mime-type="previewMimeType"
+                            :format="previewFileFormat"
+                            :label="previewFileLabel"
+                            :size="64"
+                            show-format
+                        />
+                        {% block sw_media_upload_v2_regular_preview_file_icon_unsupported_format_warning %}
+                        <mt-icon
+                            v-if="showUnsupportedFormatWarning"
+                            v-tooltip.bottom="{ message: $t('global.sw-media-preview-v2.warningUnsupportedFormat', { format: previewMimeType }) }"
+                            class="sw-media-upload-v2__warning-icon"
+                            name="regular-exclamation-triangle"
+                            size="16px"
+                            color="var(--color-warning-500)"
+                        />
+                        {% endblock %}
+                    </div>
+                    {% endblock %}
+                    {% block sw_media_upload_v2_regular_preview_media %}
+                    <sw-media-preview-v2
+                        v-if="showPreview && !showFileIcon && (source || preview)"
+                        class="sw-media-upload-v2__preview"
+                        :source="source || preview"
+                        hide-play-button
+                        @media-preview-load-error="videoPreviewFailed = true"
                     />
-                </div>
-                {% endblock %}
+                    {% endblock %}
+                    {% block sw_media_upload_v2_regular_preview_placeholder %}
+                    <div
+                        v-if="!showPreview || !(source || preview)"
+                        class="sw-media-upload-v2__preview is--fallback"
+                    >
+                        <mt-icon
+                            class="sw-media-upload-v2__fallback-icon"
+                            name="regular-image"
+                        />
+                    </div>
+                    {% endblock %}
+                </template>
+
+                <template v-else>
+                    {# @deprecated tag:v6.8.0 - Use `sw_media_upload_v2_regular_preview_file_icon` and `sw_media_upload_v2_regular_preview_media` instead. #}
+                    {% block sw_media_upload_v2_regular_preview_file %}
+                    <sw-media-preview-v2
+                        v-if="showPreview && (source || preview)"
+                        class="sw-media-upload-v2__preview"
+                        :source="source || preview"
+                    />
+                    {% endblock %}
+                    {# @deprecated tag:v6.8.0 - Use `sw_media_upload_v2_regular_preview_placeholder` instead. #}
+                    {% block sw_media_upload_v2_regular_preview_fallback %}
+                    <div
+                        v-else
+                        class="sw-media-upload-v2__preview is--fallback"
+                    >
+                        <mt-icon
+                            class="sw-media-upload-v2__fallback-icon"
+                            name="regular-image"
+                        />
+                    </div>
+                    {% endblock %}
+                </template>
             </template>
 
             <template v-if="!showPreview && variant === 'regular'">

@@ -8421,6 +8421,10 @@
                 "sw_media_upload_v2_regular_media_sidebar_button",
                 "sw_media_upload_v2_regular_preview_fallback",
                 "sw_media_upload_v2_regular_preview_file",
+                "sw_media_upload_v2_regular_preview_file_icon",
+                "sw_media_upload_v2_regular_preview_file_icon_unsupported_format_warning",
+                "sw_media_upload_v2_regular_preview_media",
+                "sw_media_upload_v2_regular_preview_placeholder",
                 "sw_media_upload_v2_regular_upload_button"
             ]
         },
@@ -8487,6 +8491,10 @@
                 "sw_media_upload_v2_regular_media_sidebar_button",
                 "sw_media_upload_v2_regular_preview_fallback",
                 "sw_media_upload_v2_regular_preview_file",
+                "sw_media_upload_v2_regular_preview_file_icon",
+                "sw_media_upload_v2_regular_preview_file_icon_unsupported_format_warning",
+                "sw_media_upload_v2_regular_preview_media",
+                "sw_media_upload_v2_regular_preview_placeholder",
                 "sw_media_upload_v2_regular_upload_button"
             ]
         },

@@ -56,4 +56,6 @@ module.exports = [
     { component: 'sw-product-seo-form', from: 'sw_product_seo_form_canonical_url_select', use: 'sw_product_seo_form_canonical_url_entity_select', flag: '6.7.18' },
     { component: 'sw-product-seo-form', from: 'sw_product_seo_form_canonical_url_select_selection', use: 'sw_product_seo_form_canonical_url_entity_select_selection', flag: '6.7.18' },
     { component: 'sw-product-seo-form', from: 'sw_product_seo_form_canonical_url_select_result', use: 'sw_product_seo_form_canonical_url_entity_select_result', flag: '6.7.18' },
+    { component: 'sw-media-upload-v2', from: 'sw_media_upload_v2_regular_preview_fallback', use: 'sw_media_upload_v2_regular_preview_placeholder', flag: '6.7.18', shared: true },
+    { component: 'sw-media-replace', from: 'sw_media_upload_v2_regular_preview_fallback', use: 'sw_media_upload_v2_regular_preview_placeholder', flag: '6.7.18', shared: true },
 ];

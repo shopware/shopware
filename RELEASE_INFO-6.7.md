@@ -1695,6 +1695,23 @@ A filter, a directive or a privilege that is marked `@private` itself is left ou
 Core marks a privilege `@private` or `@deprecated` in the comment above its role, or above the `addPrivilegeMappingEntry` call for all roles of the entry.
 A `@deprecated` above a dependency or a privilege in the lists of a role announces that the role stops selecting or granting it.
 The format of the files in `public-api/` can still change while the snapshot is being built.
+### `sw-media-upload-v2` shows a file type icon for selected documents behind the `v6.8.0.0` feature flag
+
+With the `v6.8.0.0` feature flag, a single file upload in the `regular` variant shows the Meteor `mt-file-icon` with the format label, for example `PDF`, when the selected file has no image or video preview.
+This covers a media entity passed as `source`, a file picked with `use-file-data`, and a file uploaded by URL, whose type is taken from the URL's file extension.
+For a stored media entity the format follows its MIME type, and its file extension only for a generic or unknown MIME type.
+Images keep their thumbnail preview, and a file of unknown type shows the plain page icon.
+A video in a format the browser plays is shown with its cover or first frame and without a play button.
+It falls back to the file icon when the browser cannot load it.
+Without the flag, every selected file renders through `sw-media-preview-v2` as before.
+
+The new markup has its own blocks, `sw_media_upload_v2_regular_preview_file_icon`, `sw_media_upload_v2_regular_preview_media` and `sw_media_upload_v2_regular_preview_placeholder`.
+The blocks `sw_media_upload_v2_regular_preview_file` and `sw_media_upload_v2_regular_preview_fallback` are deprecated for 6.8, see [`sw-media-upload-v2` preview blocks](./UPGRADE-6.8.md#sw-media-upload-v2-preview-blocks) for the replacements.
+
+Available without the flag:
+
+- `mt-file-icon` is registered globally and can be used in Administration extensions.
+- `sw-media-preview-v2` has the new prop `hide-play-button`, previews a picked video file, and emits `media-preview-load-error` when a video cannot be loaded.
 
 ### The public API snapshot shows when a component is deprecated
 

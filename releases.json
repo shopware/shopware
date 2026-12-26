@@ -177,8 +177,8 @@
   {
     "version": "6.7.15.0",
     "release_date": "2026-10-05",
-    "extended_eol": "2029-06-01",
-    "security_eol": "2031-06-01"
+    "extended_eol": false,
+    "security_eol": "2029-06-01"
   },
   {
     "version": "6.8.0.0",

@@ -8,7 +8,7 @@
                     "Product"
                 ],
                 "summary": "Search for products (suggest)",
-                "description": "Can be used to implement search previews or suggestion listings, that don’t require any interaction.",
+                "description": "Can be used to implement search previews or suggestion listings, that don’t require any interaction. From the next major version on, the listing aggregations are only computed when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`.",
                 "operationId": "searchSuggest",
                 "parameters": [
                     {
@@ -69,7 +69,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Returns a product listing containing all products and additional fields.\n\nNote: Aggregations, currentFilters and availableSortings are empty in this response. If you need them to display a listing, use the /search route instead.",
+                        "description": "Returns a product listing containing all products and additional fields.\n\nNote: currentFilters and availableSortings are empty in this response. Aggregations are computed unless the request sends `no-aggregations` with the value `1`; from the next major version on, only when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`. If you need them to display a listing, use the /search route instead.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -98,7 +98,7 @@
                     "Product"
                 ],
                 "summary": "Search for products (suggest)",
-                "description": "Can be used to implement search previews or suggestion listings, that don’t require any interaction.",
+                "description": "Can be used to implement search previews or suggestion listings, that don’t require any interaction. From the next major version on, the listing aggregations are only computed when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`.",
                 "operationId": "searchSuggestGet",
                 "parameters": [
                     {
@@ -122,7 +122,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Returns a product listing containing all products and additional fields.\n\nNote: Aggregations, currentFilters and availableSortings are empty in this response. If you need them to display a listing, use the /search route instead.",
+                        "description": "Returns a product listing containing all products and additional fields.\n\nNote: currentFilters and availableSortings are empty in this response. Aggregations are computed unless the request sends `no-aggregations` with the value `1`; from the next major version on, only when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`. If you need them to display a listing, use the /search route instead.",
                         "content": {
                             "application/json": {
                                 "schema": {

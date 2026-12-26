@@ -4,7 +4,7 @@
             "noAggregations": {
                 "name": "no-aggregations",
                 "in": "query",
-                "description": "Resets all aggregations in the criteria. This parameter is a flag, the value has no effect.",
+                "description": "Resets all aggregations in the criteria when set to `1`. The value `0` keeps them.",
                 "required": false,
                 "schema": {
                     "oneOf": [

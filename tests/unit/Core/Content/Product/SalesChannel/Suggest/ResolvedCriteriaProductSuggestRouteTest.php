@@ -28,6 +28,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -40,6 +41,8 @@ use Symfony\Component\HttpFoundation\Request;
 #[CoversClass(ResolvedCriteriaProductSuggestRoute::class)]
 class ResolvedCriteriaProductSuggestRouteTest extends TestCase
 {
+    private const LISTING_AGGREGATIONS = ['manufacturer', 'price', 'shipping-free-filter'];
+
     /**
      * @param array<string, mixed> $query
      * @param array<string> $expected
@@ -48,25 +51,7 @@ class ResolvedCriteriaProductSuggestRouteTest extends TestCase
     public function testRequestHandling(array $query, array $expected): void
     {
         $decorated = new SuggestRouteStub();
-
-        $route = new ResolvedCriteriaProductSuggestRoute(
-            static::createStub(ProductSearchBuilderInterface::class),
-            new EventDispatcher(),
-            $decorated,
-            new CompositeListingProcessor([
-                new PagingListingProcessor(new StaticSystemConfigService()),
-                new AggregationListingProcessor(
-                    [
-                        new ManufacturerListingFilterHandler(),
-                        new PriceListingFilterHandler(),
-                        new ShippingFreeListingFilterHandler(),
-                    ],
-                    new EventDispatcher()
-                ),
-                new BehaviorListingProcessor(),
-            ]),
-            new ExtensionDispatcher(new EventDispatcher()),
-        );
+        $route = $this->createRouteWithListingProcessors($decorated);
 
         $request = new Request(array_merge(['search' => 'foo'], $query));
         $route->load($request, static::createStub(SalesChannelContext::class), new Criteria());
@@ -75,6 +60,36 @@ class ResolvedCriteriaProductSuggestRouteTest extends TestCase
         $fields = $decorated->criteria->getFilterFields();
 
         static::assertSame($expected, $fields);
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     * @param array<string, mixed> $body
+     * @param list<string> $expected
+     */
+    #[DataProvider('aggregationFlagProvider')]
+    public function testListingAggregationsAreOnlyComputedWhenTheClientAsksForThem(array $query, array $body, array $expected): void
+    {
+        $decorated = new SuggestRouteStub();
+        $route = $this->createRouteWithListingProcessors($decorated);
+
+        $request = new Request(array_merge(['search' => 'foo'], $query), $body);
+        $route->load($request, static::createStub(SalesChannelContext::class), new Criteria());
+
+        static::assertInstanceOf(Criteria::class, $decorated->criteria);
+        static::assertSame($expected, array_keys($decorated->criteria->getAggregations()));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testListingAggregationsAreComputedWithoutTheFlagBeforeTheNextMajor(): void
+    {
+        $decorated = new SuggestRouteStub();
+        $route = $this->createRouteWithListingProcessors($decorated);
+
+        $route->load(new Request(['search' => 'foo']), static::createStub(SalesChannelContext::class), new Criteria());
+
+        static::assertInstanceOf(Criteria::class, $decorated->criteria);
+        static::assertSame(self::LISTING_AGGREGATIONS, array_keys($decorated->criteria->getAggregations()));
     }
 
     public function testEvents(): void
@@ -213,6 +228,43 @@ class ResolvedCriteriaProductSuggestRouteTest extends TestCase
                 'product.shippingFree',
             ],
         ];
+    }
+
+    public static function aggregationFlagProvider(): \Generator
+    {
+        yield 'without the flag, the listing aggregations are skipped' => [[], [], []];
+
+        yield 'a null flag in the body counts as not sent' => [[], ['no-aggregations' => null], []];
+
+        yield 'a true flag skips the listing aggregations' => [['no-aggregations' => '1'], [], []];
+
+        yield 'a false query flag opts in to the listing aggregations' => [['no-aggregations' => '0'], [], self::LISTING_AGGREGATIONS];
+
+        yield 'a false body flag opts in to the listing aggregations' => [[], ['no-aggregations' => false], self::LISTING_AGGREGATIONS];
+
+        yield 'only-aggregations keeps the listing aggregations' => [['only-aggregations' => '1'], [], self::LISTING_AGGREGATIONS];
+    }
+
+    private function createRouteWithListingProcessors(SuggestRouteStub $decorated): ResolvedCriteriaProductSuggestRoute
+    {
+        return new ResolvedCriteriaProductSuggestRoute(
+            static::createStub(ProductSearchBuilderInterface::class),
+            new EventDispatcher(),
+            $decorated,
+            new CompositeListingProcessor([
+                new PagingListingProcessor(new StaticSystemConfigService()),
+                new AggregationListingProcessor(
+                    [
+                        new ManufacturerListingFilterHandler(),
+                        new PriceListingFilterHandler(),
+                        new ShippingFreeListingFilterHandler(),
+                    ],
+                    new EventDispatcher()
+                ),
+                new BehaviorListingProcessor(),
+            ]),
+            new ExtensionDispatcher(new EventDispatcher()),
+        );
     }
 }
 

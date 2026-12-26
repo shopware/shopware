@@ -104,13 +104,23 @@ class ElasticsearchIndexer
             return;
         }
 
-        $alias = $this->helper->getIndexName($definition);
-
-        if (!$this->client->indices()->existsAlias(['name' => $alias])) {
-            $this->init();
+        if (!$this->registry->has($definition->getEntityName())) {
+            return;
         }
 
-        $this->__invoke($this->generateMessage($definition, $ids));
+        $message = $this->generateMessage($definition, $ids);
+        $alias = $message->getData()->getIndex();
+        $documents = $this->createDocuments($message);
+
+        $result = $this->bulk($alias, $documents, requireAlias: true);
+
+        if ($this->isAliasMissing($result)) {
+            $this->init();
+
+            $result = $this->bulk($alias, $documents, requireAlias: true);
+        }
+
+        $this->handleBulkResult($message, $result);
     }
 
     /**
@@ -284,15 +294,23 @@ class ElasticsearchIndexer
 
     private function handleIndexingMessage(ElasticsearchIndexingMessage $message): void
     {
-        $task = $message->getData();
-
-        $ids = $task->getIds();
-
-        $index = $task->getIndex();
+        $index = $message->getData()->getIndex();
 
         if (!$this->client->indices()->exists(['index' => $index])) {
             return;
         }
+
+        $this->handleBulkResult($message, $this->bulk($index, $this->createDocuments($message)), updateIndexTask: true);
+    }
+
+    /**
+     * @return list<array<mixed>>
+     */
+    private function createDocuments(ElasticsearchIndexingMessage $message): array
+    {
+        $task = $message->getData();
+
+        $ids = $task->getIds();
 
         $entity = $task->getEntity();
 
@@ -323,6 +341,16 @@ class ElasticsearchIndexer
             throw ElasticsearchException::emptyIndexingRequest();
         }
 
+        return $documents;
+    }
+
+    /**
+     * @param list<array<mixed>> $documents
+     *
+     * @return array<mixed>
+     */
+    private function bulk(string $index, array $documents, bool $requireAlias = false): array
+    {
         $arguments = [
             'index' => $index,
             'body' => $documents,
@@ -332,19 +360,53 @@ class ElasticsearchIndexer
             $arguments['refresh'] = true;
         }
 
-        $result = $this->client->bulk($arguments);
+        if ($requireAlias) {
+            $arguments['require_alias'] = true;
+        }
 
-        if (\is_array($result) && isset($result['errors']) && $result['errors']) {
+        return $this->client->bulk($arguments);
+    }
+
+    /**
+     * @param array<mixed> $result
+     */
+    private function isAliasMissing(array $result): bool
+    {
+        if (!isset($result['errors']) || !$result['errors']) {
+            return false;
+        }
+
+        foreach ($result['items'] as $item) {
+            $item = $item['index'] ?? $item['delete'];
+
+            if (($item['error']['type'] ?? null) === 'index_not_found_exception') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param array<mixed> $result
+     */
+    private function handleBulkResult(ElasticsearchIndexingMessage $message, array $result, bool $updateIndexTask = false): void
+    {
+        if (isset($result['errors']) && $result['errors']) {
             $errors = $this->parseErrors($result);
             $this->helper->logAndThrowException(ElasticsearchException::indexingError($errors));
 
             return;
         }
 
-        $this->connection->executeStatement('UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index', [
-            'idCount' => \count($ids),
-            'index' => $index,
-        ]);
+        if ($updateIndexTask) {
+            $task = $message->getData();
+
+            $this->connection->executeStatement('UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index', [
+                'idCount' => \count($task->getIds()),
+                'index' => $task->getIndex(),
+            ]);
+        }
 
         if ($message->isLastMessage()) {
             $event = new ElasticsearchIndexingFinishedEvent();

@@ -261,6 +261,20 @@ class ApiControllerSearchTest extends TestCase
         static::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode(), (string) $response->getContent());
     }
 
+    public function testSearchOnMappingEntityAnswersBadRequest(): void
+    {
+        $browser = $this->getBrowser();
+        $browser->jsonRequest('POST', '/api/search/product-category', ['limit' => 1]);
+
+        $response = $browser->getResponse();
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode(), (string) $response->getContent());
+
+        $content = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame('FRAMEWORK__MAPPING_ENTITY_DEFINITION_CLASSES', $content['errors'][0]['code']);
+        static::assertStringContainsString('product_category', $content['errors'][0]['detail']);
+        static::assertSame(['entity' => 'product_category'], $content['errors'][0]['meta']['parameters']);
+    }
+
     /**
      * Tests the API search endpoint. Asserts that an entity can be both part of the result data as well as the
      * associations when the entity is fetched as a top level entity result and through circular associations.

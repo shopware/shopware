@@ -223,6 +223,17 @@ class BM25SimilarityRankingTest extends TestCase
             'expectedOrder' => ['waterproof-focused', 'waterproof-buried'],
             'scoreAssertion' => 'different_scores',
         ];
+
+        yield 'Adjacent HTML blocks in a description are indexed as separate words' => [
+            'products' => array_merge([
+                self::productWithDescription($ids, 'waterproof-html-blocks', 'Outdoor Gear C', '<p>Jacket</p><p>Waterproof</p><ul><li>Sealed seams</li></ul>'),
+                self::productWithDescription($ids, 'waterproof-buried', 'Outdoor Gear B', 'This premium outdoor jacket features a scratch-resistant coating with anti-reflective layer a titanium zipper GPS pocket heart rate strap barometer altimeter compass and is waterproof to withstand the harshest weather conditions making it the perfect companion for any outdoor expedition across mountains deserts and tundra'),
+            ], $fillerProducts),
+            'term' => 'waterproof',
+            'searchFields' => ['description'],
+            'fieldScores' => ['description' => 1000],
+            'expectedOrder' => ['waterproof-html-blocks', 'waterproof-buried'],
+        ];
     }
 
     protected function getDiContainer(): ContainerInterface

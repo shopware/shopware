@@ -310,7 +310,7 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
         wrapper.vm.swOrderDetailOnSaveAndRecalculate = jest.fn();
 
         expect(wrapper.vm.order.lineItems).toHaveLength(4);
-        wrapper.vm.onRemoveExistingCode({ promotionId: '50669d0c-b1d2-470a-bb80-ac5ffa06ef10' });
+        wrapper.vm.onRemoveExistingCode({ code: 'Redeem3456' });
         await flushPromises();
 
         expect(wrapper.vm.swOrderDetailOnSaveAndRecalculate).toHaveBeenCalledTimes(1);
@@ -325,6 +325,25 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
                 '05b5decd-072f-437e-84a3-8be5fb5e5fa7',
             ].sort(),
         );
+    });
+
+    /**
+     * The code stayed on the order, because its line items lose their `promotionId` when the promotion is deleted.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/11946
+     */
+    it('should remove the code of a deleted promotion', async () => {
+        const lineItems = orderFixture.lineItems.map((item) => ({ ...item, promotionId: null }));
+        createStateMapper({ lineItems });
+        const saveAndRecalculate = jest.fn();
+        const wrapper = await createWrapper(['order.editor'], { swOrderDetailOnSaveAndRecalculate: saveAndRecalculate });
+
+        const tagField = wrapper.findComponent('sw-order-promotion-tag-field-stub');
+        tagField.vm.$emit('on-remove-code', lineItems[0].payload);
+        await flushPromises();
+
+        expect(Shopware.Store.get('swOrderDetail').order.lineItems).toEqual(lineItems.slice(1));
+        expect(saveAndRecalculate).toHaveBeenCalledTimes(1);
     });
 
     it('should disable the fields with missing roles', async () => {

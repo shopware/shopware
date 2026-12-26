@@ -513,7 +513,7 @@ export default {
             Shopware.Store.get('swOrderDetail').setLoading(['recalculation', true]);
 
             this.order.lineItems = this.order.lineItems.filter(
-                (item) => item.type !== 'promotion' || item.promotionId !== removedItem.promotionId,
+                (item) => item.type !== 'promotion' || item.payload?.code !== removedItem.code,
             );
 
             await this.saveAndRecalculate();

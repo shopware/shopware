@@ -42,6 +42,8 @@ use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
+use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
@@ -266,6 +268,51 @@ class RecalculationServiceTest extends TestCase
         );
 
         $recalculationService->recalculate($order->getId(), $this->context);
+    }
+
+    public function testRecalculationDoesNotReferenceADeletedPromotionAgain(): void
+    {
+        $withPromotion = new OrderLineItemEntity();
+        $withPromotion->setId(Uuid::randomHex());
+        $withPromotion->setPromotionId(Uuid::randomHex());
+        $withDeletedPromotion = new OrderLineItemEntity();
+        $withDeletedPromotion->setId(Uuid::randomHex());
+
+        $order = $this->orderEntity();
+        $order->setLineItems(new OrderLineItemCollection([$withPromotion, $withDeletedPromotion]));
+
+        $cart = $this->getCart();
+        $cart->add(new LineItem(Uuid::randomHex(), LineItem::CUSTOM_LINE_ITEM_TYPE));
+
+        $orderConverter = $this->orderConverterWithCart($cart);
+        $orderConverter->method('convertToOrder')->willReturn(['lineItems' => [
+            ['id' => $withPromotion->getId(), 'promotionId' => 'existing'],
+            ['id' => $withDeletedPromotion->getId(), 'promotionId' => 'deleted'],
+            ['id' => Uuid::randomHex(), 'promotionId' => 'added'],
+        ]]);
+
+        $orderRepository = new StaticEntityRepository([new OrderCollection([$order])]);
+
+        $cartRuleLoader = static::createStub(CartRuleLoader::class);
+        $cartRuleLoader->method('loadByCart')->willReturn(new RuleLoaderResult($cart, new RuleCollection()));
+
+        $recalculationService = new RecalculationService(
+            $orderRepository,
+            $orderConverter,
+            static::createStub(CartService::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            static::createStub(Processor::class),
+            $cartRuleLoader,
+            $this->lineItemFactoryRegistry()
+        );
+
+        $recalculationService->recalculate($order->getId(), $this->context);
+
+        static::assertSame(['existing', 'added'], array_column($orderRepository->upserts[0][0]['lineItems'], 'promotionId'));
     }
 
     public function testAddProductToOrder(): void

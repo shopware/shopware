@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Checkout\Cart\Order;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartBehavior;
@@ -1174,6 +1175,31 @@ class RecalculationServiceTest extends TestCase
         static::assertCount(3, $order->getLineItems());
         static::assertNotNull($order->getLineItems()->filterByType(PromotionProcessor::LINE_ITEM_TYPE)->first());
         static::assertSame(225.98, $order->getAmountTotal());
+    }
+
+    #[TestWith(['OTHER'], 'deleted')]
+    #[TestWith(['GET5'], 'deleted, and a new promotion uses its code')]
+    public function testRecalculationOfPinnedDeletedPromotion(string $newPromotionCode): void
+    {
+        $cart = $this->generateDemoCart();
+        ['orderId' => $orderId, 'orderDateTime' => $orderDateTime, 'stateId' => $stateId] = $this->persistCart($cart);
+
+        $promotionId = $this->createPromotion(10.0, 'GET5', PromotionDiscountEntity::TYPE_PERCENTAGE);
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->addPromotionItemToVersionedOrder($orderId, $versionId, 'GET5', $orderDateTime, $stateId);
+        $this->orderRepository->merge($versionId, $this->context);
+
+        // used promotions could still be deleted before 6.7.3.0
+        static::getContainer()->get(Connection::class)->delete('promotion', ['id' => Uuid::fromHexToBytes($promotionId)]);
+        $this->createPromotion(10.0, $newPromotionCode, PromotionDiscountEntity::TYPE_PERCENTAGE);
+
+        $versionId = $this->createVersionedOrder($orderId);
+        $this->addProductToVersionedOrder('Test', 10.0, 19.0, $orderId, $versionId, 224.79);
+        $this->orderRepository->merge($versionId, $this->context);
+
+        $order = $this->orderRepository->search(new Criteria([$orderId]), $this->context)->getEntities()->get($orderId);
+        static::assertSame(236.69, $order?->getAmountTotal());
     }
 
     public function testRecalculationOfPinnedPromotionWithProductAdded(): void

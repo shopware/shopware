@@ -21,12 +21,7 @@ import {
 import type { AdministrationTarget, BundleConfig, ExtensionToolingProject } from './shared';
 import { eslintConfigVerdict, tsconfigVerdict } from './probe-static';
 
-const ESLINT_CONFIG_NAMES = [
-    'eslint.config.mjs',
-    'eslint.config.js',
-    'eslint.config.cjs',
-    'eslint.config.ts',
-];
+const ESLINT_CONFIG_NAMES = ['eslint.config.mjs', 'eslint.config.js', 'eslint.config.cjs', 'eslint.config.ts'];
 
 export function discoverProjects(
     projectRoot: string,

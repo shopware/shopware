@@ -8,12 +8,7 @@ describe('src/core/service/util.service.spec.js', () => {
         let entity = new MutationObserver(() => {});
 
         beforeEach(() => {
-            entity = [
-                { id: 1 },
-                { id: 2 },
-                { id: 3 },
-                { id: 4 },
-            ];
+            entity = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
         });
 
         it('should move the item correctly', () => {
@@ -22,12 +17,7 @@ describe('src/core/service/util.service.spec.js', () => {
 
             UtilService.moveItem(entity, oldIndex, newIndex);
 
-            expect(entity).toEqual([
-                { id: 1 },
-                { id: 3 },
-                { id: 4 },
-                { id: 2 },
-            ]);
+            expect(entity).toEqual([{ id: 1 }, { id: 3 }, { id: 4 }, { id: 2 }]);
         });
 
         it('should not move the item if the new index is null', () => {
@@ -36,12 +26,7 @@ describe('src/core/service/util.service.spec.js', () => {
 
             UtilService.moveItem(entity, oldIndex, newIndex);
 
-            expect(entity).toEqual([
-                { id: 1 },
-                { id: 2 },
-                { id: 4 },
-                { id: 3 },
-            ]);
+            expect(entity).toEqual([{ id: 1 }, { id: 2 }, { id: 4 }, { id: 3 }]);
         });
 
         it('should not move the item if the old index is out of bounds', () => {
@@ -50,12 +35,7 @@ describe('src/core/service/util.service.spec.js', () => {
 
             UtilService.moveItem(entity, oldIndex, newIndex);
 
-            expect(entity).toEqual([
-                { id: 1 },
-                { id: 2 },
-                { id: 3 },
-                { id: 4 },
-            ]);
+            expect(entity).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]);
         });
 
         it('should not move the item if the new index is the same as the old index', () => {
@@ -64,12 +44,7 @@ describe('src/core/service/util.service.spec.js', () => {
 
             UtilService.moveItem(entity, oldIndex, newIndex);
 
-            expect(entity).toEqual([
-                { id: 1 },
-                { id: 2 },
-                { id: 3 },
-                { id: 4 },
-            ]);
+            expect(entity).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]);
         });
 
         it('should not move the item if it does not exist', () => {
@@ -78,12 +53,7 @@ describe('src/core/service/util.service.spec.js', () => {
 
             UtilService.moveItem(entity, oldIndex, newIndex);
 
-            expect(entity).toEqual([
-                { id: 1 },
-                { id: 2 },
-                { id: 3 },
-                { id: 4 },
-            ]);
+            expect(entity).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }]);
         });
 
         it('should not move the item if entity does not exist', () => {

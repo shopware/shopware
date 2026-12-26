@@ -24,12 +24,7 @@ export default {
 
     mixins: [Shopware.Mixin.getByName('notification')],
 
-    emits: [
-        'changes-apply',
-        'title-set',
-        'buttons-update',
-        'redirect',
-    ],
+    emits: ['changes-apply', 'title-set', 'buttons-update', 'redirect'],
 
     data() {
         return {

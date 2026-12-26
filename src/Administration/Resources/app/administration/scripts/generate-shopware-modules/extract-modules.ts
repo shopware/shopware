@@ -321,12 +321,7 @@ function centralMixinKeys(sourceFile: ts.SourceFile): string[] {
 }
 
 function defaultOnlySubpaths(keys: string[]): Record<string, string[]> {
-    return Object.fromEntries(
-        keys.map((key) => [
-            key,
-            [],
-        ]),
-    );
+    return Object.fromEntries(keys.map((key) => [key, []]));
 }
 
 /**
@@ -362,12 +357,7 @@ export function extractModuleRegistry(administrationRoot: string): ModuleRegistr
     return {
         'shopware:utils': {
             exports: utilsKeys,
-            subpaths: Object.fromEntries(
-                utilsKeys.map((key) => [
-                    key,
-                    utilsNamespaces[key] ?? [],
-                ]),
-            ),
+            subpaths: Object.fromEntries(utilsKeys.map((key) => [key, utilsNamespaces[key] ?? []])),
         },
         'shopware:data': {
             exports: dataKeys,

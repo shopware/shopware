@@ -75,14 +75,14 @@ const setup = async (propOverride) => {
 };
 
 describe('components/form/sw-list-price-field', () => {
-    it.activeFeatureFlags(['v6.8.0.0']).each([
-        { purchasePrices: [] },
-        { hidePurchasePrices: true },
-    ])('should reject the deprecated prop %o', async (props) => {
-        useProductionDeprecationGuard();
+    it.activeFeatureFlags(['v6.8.0.0']).each([{ purchasePrices: [] }, { hidePurchasePrices: true }])(
+        'should reject the deprecated prop %o',
+        async (props) => {
+            useProductionDeprecationGuard();
 
-        await expect(setup(props)).rejects.toThrow(`The prop "${Object.keys(props)[0]}" of the component`);
-    });
+            await expect(setup(props)).rejects.toThrow(`The prop "${Object.keys(props)[0]}" of the component`);
+        },
+    );
 
     it.each([
         { gross: NaN, net: 1 },

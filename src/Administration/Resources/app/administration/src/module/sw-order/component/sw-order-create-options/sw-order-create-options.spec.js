@@ -88,12 +88,7 @@ async function createWrapper() {
                     template: '<div class="sw-container"><slot></slot></div>',
                 },
                 'sw-order-customer-address-select': {
-                    props: [
-                        'value',
-                        'sameAddressValue',
-                        'sameAddressLabel',
-                        'disabled',
-                    ],
+                    props: ['value', 'sameAddressValue', 'sameAddressLabel', 'disabled'],
                     emits: ['update:value'],
                     template: `
                         <button

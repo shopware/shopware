@@ -32,21 +32,12 @@ function locationOf(at: string | undefined, administration: string): string[] {
         return [];
     }
 
-    return [
-        `file=${escapeProperty(`${administration}/${at.slice(0, separator)}`)}`,
-        `line=${at.slice(separator + 1)}`,
-    ];
+    return [`file=${escapeProperty(`${administration}/${at.slice(0, separator)}`)}`, `line=${at.slice(separator + 1)}`];
 }
 
 function annotationOf(finding: Finding, level: AnnotationLevel, administration: string): string {
-    const properties = [
-        ...locationOf(finding.at, administration),
-        `title=${escapeProperty(`Public API: ${finding.rule}`)}`,
-    ];
-    const message = [
-        ...findingDetails(finding),
-        `${finding.element}  ${finding.states.join(', ')}`,
-    ];
+    const properties = [...locationOf(finding.at, administration), `title=${escapeProperty(`Public API: ${finding.rule}`)}`];
+    const message = [...findingDetails(finding), `${finding.element}  ${finding.states.join(', ')}`];
 
     return `::${level} ${properties.join(',')}::${escapeData(message.join('\n'))}`;
 }

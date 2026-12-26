@@ -164,9 +164,7 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
     });
 
     it('still runs the codemods when one source folder has nothing to lint', async () => {
-        writeFile(path.join(projectRoot, PLUGIN, 'src/Snippets/Resources/app/administration/src/snippet/en.json'), [
-            '{}',
-        ]);
+        writeFile(path.join(projectRoot, PLUGIN, 'src/Snippets/Resources/app/administration/src/snippet/en.json'), ['{}']);
         writePluginsConfig(projectRoot, [
             {
                 technicalName: 'AcmeUpgrade',

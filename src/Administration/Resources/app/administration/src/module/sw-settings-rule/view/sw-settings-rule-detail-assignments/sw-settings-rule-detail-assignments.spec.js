@@ -340,12 +340,7 @@ describe('src/module/sw-settings-rule/view/sw-settings-rule-detail-assignments',
         // expect the right amount of items
         expect(productAssignments).toHaveLength(4);
 
-        const validNames = [
-            'Foo',
-            'Bar',
-            'Baz',
-            'Inherited',
-        ];
+        const validNames = ['Foo', 'Bar', 'Baz', 'Inherited'];
 
         // expect the correct names of the products
         productAssignments.forEach((assignment, index) => {

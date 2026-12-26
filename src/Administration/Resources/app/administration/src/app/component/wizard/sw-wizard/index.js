@@ -36,12 +36,7 @@ export default {
         };
     },
 
-    emits: [
-        'finish',
-        'pages-updated',
-        'current-page-change',
-        'close',
-    ],
+    emits: ['finish', 'pages-updated', 'current-page-change', 'close'],
 
     props: {
         showNavigationDots: {

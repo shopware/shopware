@@ -21,13 +21,7 @@ export default {
 
     inject: ['feature'],
 
-    emits: [
-        'update:value',
-        'input-change',
-        'inheritance-restore',
-        'inheritance-remove',
-        'ends-with-decimal-separator',
-    ],
+    emits: ['update:value', 'input-change', 'inheritance-restore', 'inheritance-remove', 'ends-with-decimal-separator'],
 
     props: {
         numberType: {

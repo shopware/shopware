@@ -28,11 +28,7 @@ describe('sw-integration-mcp-allowlist privilege hints', () => {
             tools: [entityUpsert, entityDelete],
             props: {
                 allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                grantedPrivileges: [
-                    'product:read',
-                    'log_entry:create',
-                    'user_config:update',
-                ],
+                grantedPrivileges: ['product:read', 'log_entry:create', 'user_config:update'],
             },
         });
         await expandTools(wrapper);
@@ -84,10 +80,7 @@ describe('sw-integration-mcp-allowlist privilege hints', () => {
             tools: [entityUpsert, entityDelete],
             props: {
                 allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                grantedPrivileges: [
-                    'product:read',
-                    'product:update',
-                ],
+                grantedPrivileges: ['product:read', 'product:update'],
             },
         });
         await expandTools(wrapper);
@@ -105,10 +98,7 @@ describe('sw-integration-mcp-allowlist privilege hints', () => {
             tools: [entityUpsert, entityDelete],
             props: {
                 allowlist: { tools: ['shopware-entity-upsert'], resources: [], prompts: [] },
-                grantedPrivileges: [
-                    'category:create',
-                    'product:update',
-                ],
+                grantedPrivileges: ['category:create', 'product:update'],
             },
         });
         await expandTools(wrapper);

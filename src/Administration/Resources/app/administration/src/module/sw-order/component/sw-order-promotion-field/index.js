@@ -52,13 +52,7 @@ export default {
         },
     },
 
-    emits: [
-        'error',
-        'loading-change',
-        'reload-entity-data',
-        'save-and-reload',
-        'save-and-recalculate',
-    ],
+    emits: ['error', 'loading-change', 'reload-entity-data', 'save-and-reload', 'save-and-recalculate'],
 
     mixins: ['notification'],
 

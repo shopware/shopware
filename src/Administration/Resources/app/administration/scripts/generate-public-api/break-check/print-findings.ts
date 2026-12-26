@@ -35,10 +35,7 @@ export function findingDetails(finding: Finding): string[] {
 }
 
 function formatFinding(finding: Finding): string[] {
-    const details = [
-        ...findingDetails(finding),
-        ...(finding.at === undefined ? [] : [`At: ${finding.at}`]),
-    ];
+    const details = [...findingDetails(finding), ...(finding.at === undefined ? [] : [`At: ${finding.at}`])];
 
     return [
         `  ${finding.rule}  ${finding.element}  ${finding.states.join(', ')}`,

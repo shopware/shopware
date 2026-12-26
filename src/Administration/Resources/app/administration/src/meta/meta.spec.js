@@ -28,14 +28,7 @@ const isTestAbleFile = (file) => {
         return false;
     }
 
-    if (
-        [
-            '.spec',
-            'vue2',
-            '.d',
-            '/acl/index',
-        ].some((ending) => filePathWithoutExtension.endsWith(ending))
-    ) {
+    if (['.spec', 'vue2', '.d', '/acl/index'].some((ending) => filePathWithoutExtension.endsWith(ending))) {
         return false;
     }
 
@@ -65,13 +58,7 @@ describe('Administration meta tests', () => {
             // Match 4 holds the file extension e.g. "ts"
             const regex = /^.*\/(.*)\/((.*)\.(js|ts))$/;
 
-            const [
-                whole,
-                lastFolder,
-                fileName,
-                fileNameWithoutExtension,
-                extension,
-            ] = file.match(regex);
+            const [whole, lastFolder, fileName, fileNameWithoutExtension, extension] = file.match(regex);
 
             const isInBaseLine =
                 missingTests.includes(fileName) ||

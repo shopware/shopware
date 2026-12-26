@@ -18,10 +18,7 @@ const switzerland: VatIdCountry = {
     vatIdPattern: 'CHE\\d{9}',
 };
 
-const euPatterns = [
-    'ATU\\d{8}',
-    'DE\\d{9}',
-];
+const euPatterns = ['ATU\\d{8}', 'DE\\d{9}'];
 
 function createService(search: jest.Mock = jest.fn(() => Promise.resolve([])), get: jest.Mock = jest.fn()) {
     const repositoryFactory = {
@@ -50,51 +47,21 @@ describe('src/app/service/customer-vat-id.service.ts', () => {
         const { service } = createService();
 
         expect(
-            service.normalizeVatIds([
-                ' DE123456789 ',
-                'DE 123 456 789',
-                'DE\t123 456\n789',
-                '',
-                null,
-                '   ',
-                undefined,
-            ]),
-        ).toEqual([
-            'DE123456789',
-            'DE123456789',
-            'DE123456789',
-        ]);
+            service.normalizeVatIds([' DE123456789 ', 'DE 123 456 789', 'DE\t123 456\n789', '', null, '   ', undefined]),
+        ).toEqual(['DE123456789', 'DE123456789', 'DE123456789']);
         expect(service.normalizeVatIds(null)).toEqual([]);
     });
 
     it('upper-cases VAT IDs', () => {
         const { service } = createService();
 
-        expect(
-            service.normalizeVatIds([
-                'de123456789',
-                'atu 1234 5678',
-            ]),
-        ).toEqual([
-            'DE123456789',
-            'ATU12345678',
-        ]);
+        expect(service.normalizeVatIds(['de123456789', 'atu 1234 5678'])).toEqual(['DE123456789', 'ATU12345678']);
     });
 
     it('accepts a lower case VAT ID grouped with spaces', () => {
         const { service } = createService();
 
-        expect(
-            service.getVatIdIssue(
-                true,
-                [
-                    'de 123 456 789',
-                    'atu12345678',
-                ],
-                germany,
-                euPatterns,
-            ),
-        ).toBeNull();
+        expect(service.getVatIdIssue(true, ['de 123 456 789', 'atu12345678'], germany, euPatterns)).toBeNull();
     });
 
     it('treats only the business account type as a business', () => {
@@ -115,11 +82,7 @@ describe('src/app/service/customer-vat-id.service.ts', () => {
             },
             germany,
         ],
-        [
-            'a default billing address without id lookup',
-            { defaultBillingAddress: { country: germany } },
-            germany,
-        ],
+        ['a default billing address without id lookup', { defaultBillingAddress: { country: germany } }, germany],
         [
             'an address made the default after loading',
             {
@@ -138,16 +101,8 @@ describe('src/app/service/customer-vat-id.service.ts', () => {
             },
             null,
         ],
-        [
-            'no billing address',
-            { defaultBillingAddressId: null, defaultBillingAddress: null },
-            null,
-        ],
-        [
-            'no customer',
-            null,
-            null,
-        ],
+        ['no billing address', { defaultBillingAddressId: null, defaultBillingAddress: null }, null],
+        ['no customer', null, null],
     ])('resolves the billing country of %s', (_, customer, expected) => {
         const { service } = createService();
 
@@ -155,54 +110,14 @@ describe('src/app/service/customer-vat-id.service.ts', () => {
     });
 
     it.each([
-        [
-            'DE123456789',
-            germany,
-            euPatterns,
-            true,
-        ],
-        [
-            'ATU12345678',
-            germany,
-            euPatterns,
-            true,
-        ],
-        [
-            'DE12345',
-            germany,
-            euPatterns,
-            false,
-        ],
-        [
-            'ATU12345678',
-            switzerland,
-            euPatterns,
-            false,
-        ],
-        [
-            'anything',
-            { ...germany, vatIdPattern: '' },
-            euPatterns,
-            true,
-        ],
-        [
-            'anything',
-            null,
-            euPatterns,
-            true,
-        ],
-        [
-            'ATU12345678',
-            germany,
-            null,
-            true,
-        ],
-        [
-            'CHE12',
-            switzerland,
-            null,
-            false,
-        ],
+        ['DE123456789', germany, euPatterns, true],
+        ['ATU12345678', germany, euPatterns, true],
+        ['DE12345', germany, euPatterns, false],
+        ['ATU12345678', switzerland, euPatterns, false],
+        ['anything', { ...germany, vatIdPattern: '' }, euPatterns, true],
+        ['anything', null, euPatterns, true],
+        ['ATU12345678', germany, null, true],
+        ['CHE12', switzerland, null, false],
     ])('matches %s against the country pattern', (vatId, country, patterns, expected) => {
         const { service } = createService();
 
@@ -216,62 +131,14 @@ describe('src/app/service/customer-vat-id.service.ts', () => {
     });
 
     it.each([
-        [
-            'a private customer',
-            false,
-            [],
-            germany,
-            null,
-        ],
-        [
-            'no billing country',
-            true,
-            [],
-            null,
-            null,
-        ],
-        [
-            'a missing required VAT ID',
-            true,
-            [''],
-            germany,
-            'required',
-        ],
-        [
-            'a missing optional VAT ID',
-            true,
-            [],
-            { ...germany, vatIdRequired: false },
-            null,
-        ],
-        [
-            'a VAT ID of the billing country',
-            true,
-            ['DE123456789'],
-            germany,
-            null,
-        ],
-        [
-            'a VAT ID of another member state',
-            true,
-            ['ATU12345678'],
-            germany,
-            null,
-        ],
-        [
-            'a malformed VAT ID',
-            true,
-            ['DE12345'],
-            germany,
-            'format',
-        ],
-        [
-            'a malformed VAT ID without format check',
-            true,
-            ['DE12345'],
-            { ...germany, checkVatIdPattern: false },
-            'format',
-        ],
+        ['a private customer', false, [], germany, null],
+        ['no billing country', true, [], null, null],
+        ['a missing required VAT ID', true, [''], germany, 'required'],
+        ['a missing optional VAT ID', true, [], { ...germany, vatIdRequired: false }, null],
+        ['a VAT ID of the billing country', true, ['DE123456789'], germany, null],
+        ['a VAT ID of another member state', true, ['ATU12345678'], germany, null],
+        ['a malformed VAT ID', true, ['DE12345'], germany, 'format'],
+        ['a malformed VAT ID without format check', true, ['DE12345'], { ...germany, checkVatIdPattern: false }, 'format'],
     ])('reports the issue of %s', (_, isBusiness, vatIds, country, expected) => {
         const { service } = createService();
 
@@ -288,14 +155,7 @@ describe('src/app/service/customer-vat-id.service.ts', () => {
     });
 
     it('loads the EU patterns and skips empty and broken ones', async () => {
-        const { service, repositoryFactory, search } = createService(
-            searchReturning([
-                'DE\\d{9}',
-                '',
-                null,
-                'AT(U',
-            ]),
-        );
+        const { service, repositoryFactory, search } = createService(searchReturning(['DE\\d{9}', '', null, 'AT(U']));
 
         await expect(service.loadEuVatIdPatterns()).resolves.toEqual(['DE\\d{9}']);
 

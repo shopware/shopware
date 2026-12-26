@@ -28,14 +28,7 @@ export default {
 
     inject: ['feature'],
 
-    emits: [
-        'change',
-        'price-lock-change',
-        'price-calculate',
-        'price-gross-change',
-        'price-net-change',
-        'calculating',
-    ],
+    emits: ['change', 'price-lock-change', 'price-calculate', 'price-gross-change', 'price-net-change', 'calculating'],
 
     props: {
         value: {

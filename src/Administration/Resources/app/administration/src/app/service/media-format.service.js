@@ -14,12 +14,7 @@ export const PLAYABLE_VIDEO_FORMATS = ['video/mp4', 'video/ogg', 'video/webm'];
  * @type {string[]}
  * @public
  */
-export const PLAYABLE_AUDIO_FORMATS = [
-    'audio/mp3',
-    'audio/mpeg',
-    'audio/ogg',
-    'audio/wav',
-];
+export const PLAYABLE_AUDIO_FORMATS = ['audio/mp3', 'audio/mpeg', 'audio/ogg', 'audio/wav'];
 
 /**
  * Combined list of all playable media formats

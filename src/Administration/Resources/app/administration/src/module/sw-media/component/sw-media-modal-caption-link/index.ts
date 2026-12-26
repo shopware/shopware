@@ -83,10 +83,7 @@ export default Shopware.Component.wrapComponentConfig({
         visibleVideos(): Entity<'media'>[] {
             const suggestedIds = this.suggestedVideos.map((video) => video.id);
 
-            return [
-                ...this.suggestedVideos,
-                ...this.videos.filter((video) => !suggestedIds.includes(video.id)),
-            ];
+            return [...this.suggestedVideos, ...this.videos.filter((video) => !suggestedIds.includes(video.id))];
         },
 
         selectedVideoId(): string | null {

@@ -12,14 +12,7 @@ import path from 'path';
 import { canonicalizePath } from './shared';
 import type { EslintFinding, TypeScriptFinding } from './baseline';
 
-const LINTABLE_EXTENSIONS = [
-    '.ts',
-    '.tsx',
-    '.vue',
-    '.js',
-    '.mjs',
-    '.cjs',
-];
+const LINTABLE_EXTENSIONS = ['.ts', '.tsx', '.vue', '.js', '.mjs', '.cjs'];
 const TYPE_CHECKABLE_EXTENSIONS = ['.ts', '.tsx', '.vue'];
 
 /**

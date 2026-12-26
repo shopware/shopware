@@ -64,10 +64,7 @@ describe('scripts/extensionTooling/test Jest options', () => {
         await fixture.run({ jestArgs });
 
         expect(fixture.jestRuns.map((jestRun) => jestRun.jestArgs)).toEqual(
-            Array(2).fill([
-                ...jestArgs,
-                '--passWithNoTests',
-            ]),
+            Array(2).fill([...jestArgs, '--passWithNoTests']),
         );
     });
 
@@ -142,19 +139,19 @@ describe('scripts/extensionTooling/test Jest options', () => {
         expect(fixture.jestRuns).toEqual([]);
     });
 
-    it.each([
-        'Renamed',
-        'ZeroConfig,Suite',
-    ])('reports a fatal selection error instead of a watch usage error for --only=%s', async (only) => {
-        writeFile(path.join(fixture.projectRoot, 'custom/plugins/ZeroConfig/jest.config.js'), 'module.exports = {};');
-        writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+    it.each(['Renamed', 'ZeroConfig,Suite'])(
+        'reports a fatal selection error instead of a watch usage error for --only=%s',
+        async (only) => {
+            writeFile(path.join(fixture.projectRoot, 'custom/plugins/ZeroConfig/jest.config.js'), 'module.exports = {};');
+            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
 
-        const result = await fixture.run({ only, jestArgs: ['--watch'] });
+            const result = await fixture.run({ only, jestArgs: ['--watch'] });
 
-        expect(result.fatalDiagnostics).toHaveLength(1);
-        expect(result.exitCode).toBe(1);
-        expect(fixture.jestRuns).toEqual([]);
-    });
+            expect(result.fatalDiagnostics).toHaveLength(1);
+            expect(result.exitCode).toBe(1);
+            expect(fixture.jestRuns).toEqual([]);
+        },
+    );
 
     it('exits with a usage error when watch mode has no single Jest config to run', async () => {
         const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});

@@ -118,9 +118,7 @@ describe('module/sw-settings-currency/page/sw-settings-currency-detail', () => {
     });
 
     it('shows a localized error for a duplicate ISO code', async () => {
-        const wrapper = await createWrapper([
-            'currencies.editor',
-        ]);
+        const wrapper = await createWrapper(['currencies.editor']);
         const error = {
             response: {
                 data: {

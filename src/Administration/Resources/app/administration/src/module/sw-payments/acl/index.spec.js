@@ -25,12 +25,7 @@ describe('src/module/sw-payments/acl', () => {
         const privileges = Shopware.Service('privileges').getPrivilegesForAdminPrivilegeKeys(['sw-payments.viewer']);
 
         expect(privileges).toEqual(
-            expect.arrayContaining([
-                'sw-payments.viewer',
-                'payment.viewer',
-                'payment_method:read',
-                'app.ShopwarePayments',
-            ]),
+            expect.arrayContaining(['sw-payments.viewer', 'payment.viewer', 'payment_method:read', 'app.ShopwarePayments']),
         );
         expect(privileges).not.toContain('payment.editor');
         expect(privileges).not.toContain('payment_method:update');

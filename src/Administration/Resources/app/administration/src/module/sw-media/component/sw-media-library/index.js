@@ -19,12 +19,7 @@ const getDefaultMediaSorting = () => {
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'searchRankingService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'acl', 'searchRankingService', 'feature'],
 
     emits: ['update:selection', 'media-folder-change'],
 
@@ -54,23 +49,9 @@ export default {
             type: Number,
             required: false,
             default: 100,
-            validValues: [
-                1,
-                5,
-                25,
-                50,
-                100,
-                500,
-            ],
+            validValues: [1, 5, 25, 50, 100, 500],
             validator(value) {
-                return [
-                    1,
-                    5,
-                    25,
-                    50,
-                    100,
-                    500,
-                ].includes(value);
+                return [1, 5, 25, 50, 100, 500].includes(value);
             },
         },
 

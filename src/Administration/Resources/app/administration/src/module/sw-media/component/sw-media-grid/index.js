@@ -19,12 +19,7 @@ export default {
             type: String,
             default: 'medium-preview',
             validator(value) {
-                return [
-                    'small-preview',
-                    'medium-preview',
-                    'large-preview',
-                    'list-preview',
-                ].includes(value);
+                return ['small-preview', 'medium-preview', 'large-preview', 'list-preview'].includes(value);
             },
         },
     },

@@ -65,13 +65,7 @@ export function buildEslintArguments(
     sourcePaths: string[],
     fix: boolean,
 ): string[] {
-    return [
-        eslintPath,
-        ...baseArguments,
-        '--no-error-on-unmatched-pattern',
-        ...(fix ? ['--fix'] : []),
-        ...sourcePaths,
-    ];
+    return [eslintPath, ...baseArguments, '--no-error-on-unmatched-pattern', ...(fix ? ['--fix'] : []), ...sourcePaths];
 }
 
 /**

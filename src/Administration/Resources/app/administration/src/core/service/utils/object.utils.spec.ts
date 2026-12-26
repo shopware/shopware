@@ -7,12 +7,7 @@ import { getObjectDiff } from './object.utils';
 describe('src/core/service/utils/object.utils', () => {
     describe('getObjectDiff', () => {
         const cases: [string, Record<string, unknown>, Record<string, unknown>, Record<string, unknown>][] = [
-            [
-                'returns an empty diff for unchanged values',
-                { value: 'image-id' },
-                { value: 'image-id' },
-                {},
-            ],
+            ['returns an empty diff for unchanged values', { value: 'image-id' }, { value: 'image-id' }, {}],
             [
                 'reports changed scalar values',
                 { value: 'first-image-id' },
@@ -37,12 +32,7 @@ describe('src/core/service/utils/object.utils', () => {
                 { value: { image: { id: 'second-image-id' } } },
                 { value: { image: { id: 'second-image-id' } } },
             ],
-            [
-                'reports an array cleared to empty as a change',
-                { value: ['image-id'] },
-                { value: [] },
-                { value: [] },
-            ],
+            ['reports an array cleared to empty as a change', { value: ['image-id'] }, { value: [] }, { value: [] }],
             [
                 'reports an object cleared to empty as a change',
                 { value: { imageId: 'image-id' } },

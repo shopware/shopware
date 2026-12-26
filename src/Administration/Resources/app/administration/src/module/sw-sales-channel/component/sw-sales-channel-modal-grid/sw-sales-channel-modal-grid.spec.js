@@ -39,30 +39,15 @@ async function createWrapper({ addChannelAction = createAddChannelAction(), prod
             stubs: {
                 'sw-grid': {
                     template: '<div class="sw-grid"><slot name="columns" v-for="item in items" :item="item" /></div>',
-                    props: [
-                        'items',
-                        'selectable',
-                        'header',
-                        'table',
-                    ],
+                    props: ['items', 'selectable', 'header', 'table'],
                 },
                 'sw-grid-column': {
                     template: '<div class="sw-grid-column"><slot /></div>',
-                    props: [
-                        'flex',
-                        'align',
-                        'label',
-                        'dataIndex',
-                    ],
+                    props: ['flex', 'align', 'label', 'dataIndex'],
                 },
                 'mt-button': {
                     template: '<button :disabled="disabled || undefined" @click="$emit(\'click\')"><slot /></button>',
-                    props: [
-                        'disabled',
-                        'isLoading',
-                        'size',
-                        'variant',
-                    ],
+                    props: ['disabled', 'isLoading', 'size', 'variant'],
                     emits: ['click'],
                 },
                 'mt-icon': {

@@ -28,15 +28,7 @@ function isTypeSyntax(node: ts.Node): node is TypeSyntax {
 }
 
 // What these calls return has the members of what they get.
-const PASS_THROUGH_CALLS = [
-    'Object.freeze',
-    'markRaw',
-    'Vue.markRaw',
-    'reactive',
-    'shallowReactive',
-    'readonly',
-    'toRefs',
-];
+const PASS_THROUGH_CALLS = ['Object.freeze', 'markRaw', 'Vue.markRaw', 'reactive', 'shallowReactive', 'readonly', 'toRefs'];
 
 /**
  * @private
@@ -360,10 +352,7 @@ export function statementOf(node: ts.Node): ts.Node {
     return ts.isStatement(node) || node.parent === undefined ? node : statementOf(node.parent);
 }
 
-const HIDDEN_MODIFIERS = [
-    ts.SyntaxKind.PrivateKeyword,
-    ts.SyntaxKind.ProtectedKeyword,
-];
+const HIDDEN_MODIFIERS = [ts.SyntaxKind.PrivateKeyword, ts.SyntaxKind.ProtectedKeyword];
 
 /**
  * @private

@@ -35,12 +35,7 @@ import {
 import type { ExtensionToolingProject } from './shared';
 
 /** The config file names Jest itself looks for, in its own order of preference. */
-export const JEST_CONFIG_FILE_NAMES = [
-    'jest.config.js',
-    'jest.config.ts',
-    'jest.config.mjs',
-    'jest.config.cjs',
-];
+export const JEST_CONFIG_FILE_NAMES = ['jest.config.js', 'jest.config.ts', 'jest.config.mjs', 'jest.config.cjs'];
 
 const COMPONENT_IMPORTS_FILE = 'test/_helper_/componentWrapper/component-imports.js';
 
@@ -440,10 +435,7 @@ function withPassWithNoTests(jestArgs: string[], configCount: number): string[] 
         return jestArgs;
     }
 
-    return [
-        ...jestArgs,
-        '--passWithNoTests',
-    ];
+    return [...jestArgs, '--passWithNoTests'];
 }
 
 /**

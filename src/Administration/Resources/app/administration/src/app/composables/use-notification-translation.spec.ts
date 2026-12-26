@@ -58,15 +58,7 @@ describe('src/app/composables/use-notification-translation', () => {
 
         expect(getTranslatedMessage({ message: 'a.key' } as NotificationType)).toBe('clean:translated:a.key');
         expect(sanitize).toHaveBeenCalledWith('translated:a.key', {
-            ALLOWED_TAGS: [
-                'a',
-                'b',
-                'i',
-                'u',
-                'strong',
-                'em',
-                'br',
-            ],
+            ALLOWED_TAGS: ['a', 'b', 'i', 'u', 'strong', 'em', 'br'],
             ALLOWED_ATTR: ['href', 'target'],
         });
     });

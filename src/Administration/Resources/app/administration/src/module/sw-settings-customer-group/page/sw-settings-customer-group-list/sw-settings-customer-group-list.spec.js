@@ -54,14 +54,7 @@ async function createWrapper(privileges = [], customerGroups = defaultCustomerGr
                     'sw-context-menu-item': true,
                     'sw-data-grid-column-boolean': true,
                     'sw-entity-listing': {
-                        props: [
-                            'items',
-                            'dataSource',
-                            'columns',
-                            'allowEdit',
-                            'allowDelete',
-                            'detailRoute',
-                        ],
+                        props: ['items', 'dataSource', 'columns', 'allowEdit', 'allowDelete', 'detailRoute'],
                         template: `
                     <div>
                         <template v-for="item in (dataSource || items)">
@@ -165,16 +158,8 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
     });
 
     it.each([
-        [
-            'gross',
-            { priceBasis: 'gross', displayGross: false },
-            'sw-settings-customer-group.detail.priceBasis.grossLabel',
-        ],
-        [
-            'net',
-            { priceBasis: 'net', displayGross: true },
-            'sw-settings-customer-group.detail.priceBasis.netLabel',
-        ],
+        ['gross', { priceBasis: 'gross', displayGross: false }, 'sw-settings-customer-group.detail.priceBasis.grossLabel'],
+        ['net', { priceBasis: 'net', displayGross: true }, 'sw-settings-customer-group.detail.priceBasis.netLabel'],
     ])('should label the %s price basis independent of the tax display', async (_basis, customerGroup, expectedLabel) => {
         const wrapper = await createWrapper(
             [],

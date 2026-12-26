@@ -18,10 +18,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         const wrapper = await createWrapper({ tools: [entityUpsert, entityDelete] });
         await expandTools(wrapper);
 
-        expect(toolLabels(wrapper)).toStrictEqual([
-            'Entity Upsert',
-            'shopware-entity-delete',
-        ]);
+        expect(toolLabels(wrapper)).toStrictEqual(['Entity Upsert', 'shopware-entity-delete']);
 
         const secondaryTexts = wrapper.findAll('.sw-integration-mcp-allowlist__secondary-text');
         expect(secondaryTexts).toHaveLength(1);
@@ -181,10 +178,7 @@ describe('sw-integration-mcp-allowlist readability', () => {
         expect(wrapper.find('.sw-integration-mcp-allowlist__tool-description').text()).toBe('Creates or updates entities.');
         expect(
             wrapper.findAll('.sw-integration-mcp-allowlist__privilege-list .mt-badge-stub').map((chip) => chip.text()),
-        ).toStrictEqual([
-            '<entity>:create',
-            '<entity>:update',
-        ]);
+        ).toStrictEqual(['<entity>:create', '<entity>:update']);
     });
 
     /** @behavior */

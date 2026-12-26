@@ -126,14 +126,7 @@ export async function createWrapper({ aclCan = () => true, cardStub, query = {} 
                     'sw-extension-component-section': true,
                     'sw-extension-permissions-modal': {
                         template: '<div class="sw-extension-permissions-modal" />',
-                        props: [
-                            'permissions',
-                            'domains',
-                            'title',
-                            'description',
-                            'actionLabel',
-                            'extensionLabel',
-                        ],
+                        props: ['permissions', 'domains', 'title', 'description', 'actionLabel', 'extensionLabel'],
                     },
                     'sw-extension-bulk-uninstall-modal': {
                         template: '<div class="sw-extension-bulk-uninstall-modal" />',

@@ -68,12 +68,7 @@ describe('scripts/generate-public-api/read Extension SDK ids against the text of
         );
 
         expect(inSources.length).toBeGreaterThan(0);
-        expect(
-            difference(inSources, [
-                ...namesOf(model, 'position', inSources),
-                ...noted,
-            ]),
-        ).toEqual([]);
+        expect(difference(inSources, [...namesOf(model, 'position', inSources), ...noted])).toEqual([]);
     });
 
     it('lists every data set that a script of the Administration publishes with a plain id', () => {

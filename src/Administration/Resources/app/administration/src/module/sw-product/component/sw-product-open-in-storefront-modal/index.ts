@@ -48,12 +48,7 @@ type SalesChannelResult = {
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'acl',
-        'repositoryFactory',
-        'systemConfigApiService',
-        'productStorefrontUrlApiService',
-    ],
+    inject: ['acl', 'repositoryFactory', 'systemConfigApiService', 'productStorefrontUrlApiService'],
 
     emits: ['modal-close'],
 
@@ -292,10 +287,7 @@ export default Shopware.Component.wrapComponentConfig({
                 criteria.setTotalCountMode(0);
                 criteria.addFilter(Criteria.equals('parentId', this.product.id));
                 criteria.addFilter(
-                    Criteria.not('AND', [
-                        Criteria.equals('isCloseout', true),
-                        Criteria.equals('available', false),
-                    ]),
+                    Criteria.not('AND', [Criteria.equals('isCloseout', true), Criteria.equals('available', false)]),
                 );
 
                 const availableVariants = await this.productRepository.searchIds(criteria, {

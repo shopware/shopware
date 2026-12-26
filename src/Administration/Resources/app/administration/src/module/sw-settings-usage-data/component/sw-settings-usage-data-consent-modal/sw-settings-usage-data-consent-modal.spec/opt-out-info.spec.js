@@ -25,36 +25,11 @@ describe('sw-settings-usage-data-consent-modal opt-out information', () => {
     });
 
     it.each([
-        [
-            ['system.system_config', 'user.update_profile'],
-            false,
-            'snippet',
-            'profile',
-        ],
-        [
-            ['system.system_config'],
-            false,
-            'single-option-snippet',
-            'settings',
-        ],
-        [
-            ['user.update_profile'],
-            false,
-            'single-option-snippet',
-            'profile',
-        ],
-        [
-            ['system.system_config', 'user.update_profile'],
-            true,
-            'single-option-snippet',
-            'profile',
-        ],
-        [
-            [],
-            false,
-            null,
-            'settings',
-        ],
+        [['system.system_config', 'user.update_profile'], false, 'snippet', 'profile'],
+        [['system.system_config'], false, 'single-option-snippet', 'settings'],
+        [['user.update_profile'], false, 'single-option-snippet', 'profile'],
+        [['system.system_config', 'user.update_profile'], true, 'single-option-snippet', 'profile'],
+        [[], false, null, 'settings'],
     ])('matches the visible consent options', async (roles, storeDataConsent, expectedSnippet, expectedLink) => {
         global.activeAclRoles = roles;
         jest.useFakeTimers();

@@ -339,13 +339,7 @@ class CmsService {
         pathPrefix: string,
         deep: boolean = true,
     ): void {
-        const blocklist = [
-            'parent',
-            'cmsPage',
-            'translations',
-            'createdAt',
-            'updatedAt',
-        ];
+        const blocklist = ['parent', 'cmsPage', 'translations', 'createdAt', 'updatedAt'];
         Object.keys(propertyDefinitions).forEach((property) => {
             const propSchema = propertyDefinitions[property];
 

@@ -14,12 +14,7 @@ export default {
 
     inject: ['repositoryFactory'],
 
-    emits: [
-        'criteria-add',
-        'criteria-delete',
-        'inline-edit-save',
-        'inline-edit-cancel',
-    ],
+    emits: ['criteria-add', 'criteria-delete', 'inline-edit-save', 'inline-edit-cancel'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('sw-inline-snippet')],
 
@@ -36,12 +31,7 @@ export default {
             selectedCriteria: null,
             /** @deprecated tag:v6.8.0 - Will be removed without replacement. */
             customFieldSetIDs: null,
-            notSortableCustomFields: [
-                'price',
-                'json',
-                'text',
-                'html',
-            ],
+            notSortableCustomFields: ['price', 'json', 'text', 'html'],
         };
     },
 

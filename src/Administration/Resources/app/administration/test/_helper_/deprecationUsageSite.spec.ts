@@ -127,10 +127,7 @@ describe('test/_helper_/deprecationUsageSite', () => {
                 template: '<sw-first-caller /><sw-second-caller />',
             });
 
-            expect(recordedSites()).toEqual([
-                'sw-first-caller',
-                'sw-second-caller',
-            ]);
+            expect(recordedSites()).toEqual(['sw-first-caller', 'sw-second-caller']);
         });
 
         it('falls back to the calling file for a component without a name', () => {

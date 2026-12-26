@@ -16,12 +16,7 @@ const { convert } = Shopware.Utils.unitConversion;
 export default {
     template,
 
-    inject: [
-        'feature',
-        'bulkEditApiFactory',
-        'repositoryFactory',
-        'customFieldDataProviderService',
-    ],
+    inject: ['feature', 'bulkEditApiFactory', 'repositoryFactory', 'customFieldDataProviderService'],
 
     data() {
         return {
@@ -198,11 +193,7 @@ export default {
             const includesDigital = this.$route.params.includesDigital;
 
             if (includesDigital === '1' || includesDigital === '2') {
-                restrictedFields = [
-                    'isCloseout',
-                    'restockTime',
-                    'shippingFree',
-                ];
+                restrictedFields = ['isCloseout', 'restockTime', 'shippingFree'];
             }
             if (includesDigital === '1') {
                 restrictedFields.push('stock');
@@ -1317,12 +1308,7 @@ export default {
                 let bulkEditValue = this.product[key];
 
                 if (
-                    [
-                        'minPurchase',
-                        'maxPurchase',
-                        'purchaseSteps',
-                        'restockTime',
-                    ].includes(key) &&
+                    ['minPurchase', 'maxPurchase', 'purchaseSteps', 'restockTime'].includes(key) &&
                     bulkEditField.type === 'clear'
                 ) {
                     bulkEditValue = null;

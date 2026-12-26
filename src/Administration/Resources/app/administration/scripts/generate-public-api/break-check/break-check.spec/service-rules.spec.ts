@@ -76,9 +76,7 @@ describe('scripts/generate-public-api/break-check/break-check service rules', ()
             // A removal behind the major flag is announced by a marker for that major, which may come with the change.
             expect(
                 summary(check(classTree('    load() {}'), guarded('/** @deprecated tag:v6.8.0 - Will be removed. */'))),
-            ).toEqual([
-                'Allowed  deprecated_removal  service:exampleService  major',
-            ]);
+            ).toEqual(['Allowed  deprecated_removal  service:exampleService  major']);
         });
 
         it('reports a new service as an addition at its declaration', () => {
@@ -283,9 +281,7 @@ describe('scripts/generate-public-api/break-check/break-check service rules', ()
 
             expect(
                 summary(check(services(order, apiService('    getHeaders() {}')), services(order, apiService('')))),
-            ).toEqual([
-                'Break  method_missing  service:orderService/method:getHeaders  current, major',
-            ]);
+            ).toEqual(['Break  method_missing  service:orderService/method:getHeaders  current, major']);
         });
 
         it('leaves out a service that overrides the changed member, and keeps the change it makes itself', () => {

@@ -14,12 +14,7 @@ const types = Shopware.Utils.types;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'acl', 'customFieldDataProviderService', 'feature'],
 
     mixins: [
         Mixin.getByName('notification'),

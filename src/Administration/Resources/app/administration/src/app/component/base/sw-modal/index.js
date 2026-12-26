@@ -45,24 +45,12 @@ export default {
             type: String,
             required: false,
             default: 'default',
-            validValues: [
-                'default',
-                'small',
-                'large',
-                'x-large',
-                'full',
-            ],
+            validValues: ['default', 'small', 'large', 'x-large', 'full'],
             validator(value) {
                 if (!value.length) {
                     return true;
                 }
-                return [
-                    'default',
-                    'small',
-                    'large',
-                    'x-large',
-                    'full',
-                ].includes(value);
+                return ['default', 'small', 'large', 'x-large', 'full'].includes(value);
             },
         },
 

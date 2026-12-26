@@ -12,12 +12,7 @@ const { mapPropertyErrors } = Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'customFieldDataProviderService',
-        'SwCustomFieldListIsCustomFieldNameUnique',
-        'acl',
-    ],
+    inject: ['repositoryFactory', 'customFieldDataProviderService', 'SwCustomFieldListIsCustomFieldNameUnique', 'acl'],
 
     emits: ['custom-field-edit-cancel', 'custom-field-edit-save'],
 
@@ -100,13 +95,7 @@ export default {
         },
 
         genericConfigKeys() {
-            return [
-                'customFieldType',
-                'customFieldPosition',
-                'label',
-                'helpText',
-                'placeholder',
-            ];
+            return ['customFieldType', 'customFieldPosition', 'label', 'helpText', 'placeholder'];
         },
 
         ...mapPropertyErrors('currentCustomField', ['name']),

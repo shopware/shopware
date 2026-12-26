@@ -15,13 +15,7 @@ export type Finding = DetailedFinding;
 export type { CodeBlock, FindingGroup };
 
 /** @private */
-export const GROUP_ORDER: readonly FindingGroup[] = [
-    'Break',
-    'Addition',
-    'Allowed',
-    'Info',
-    'Private',
-];
+export const GROUP_ORDER: readonly FindingGroup[] = ['Break', 'Addition', 'Allowed', 'Info', 'Private'];
 
 /** @private */
 export interface Unit {

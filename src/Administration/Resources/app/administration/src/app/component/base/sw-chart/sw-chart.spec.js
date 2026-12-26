@@ -20,31 +20,11 @@ const chartOptions = {
 const chartSeries = [
     {
         name: 'Demo Serie',
-        data: [
-            10,
-            41,
-            35,
-            51,
-            49,
-            62,
-            69,
-            91,
-            148,
-        ],
+        data: [10, 41, 35, 51, 49, 62, 69, 91, 148],
     },
     {
         name: 'Another demo Serie',
-        data: [
-            12,
-            24,
-            35,
-            58,
-            88,
-            95,
-            125,
-            145,
-            148,
-        ],
+        data: [12, 24, 35, 58, 88, 95, 125, 145, 148],
     },
 ];
 
@@ -223,17 +203,7 @@ describe('asyncComponent/base/sw-chart', () => {
         const seriesToSort = [
             {
                 name: 'First series',
-                data: [
-                    4,
-                    2,
-                    1,
-                    3,
-                    6,
-                    7,
-                    9,
-                    5,
-                    8,
-                ],
+                data: [4, 2, 1, 3, 6, 7, 9, 5, 8],
             },
             {
                 name: 'Second series',
@@ -273,17 +243,7 @@ describe('asyncComponent/base/sw-chart', () => {
         const seriesToSort = [
             {
                 name: 'First series',
-                data: [
-                    4,
-                    2,
-                    1,
-                    3,
-                    6,
-                    7,
-                    9,
-                    5,
-                    8,
-                ],
+                data: [4, 2, 1, 3, 6, 7, 9, 5, 8],
             },
             {
                 name: 'Second series',
@@ -370,20 +330,20 @@ describe('asyncComponent/base/sw-chart', () => {
         expect(renderedChartOptions(wrapper).locales).toEqual([nl]);
     });
 
-    it.each([
-        'en-GB',
-        'foo-BAR',
-    ])('should load the fallback locale when default locale does not exist: %s', async (adminLocale) => {
-        setAdminLocale(adminLocale);
-        const loaders = Object.keys(localeLoaders).map((language) => jest.spyOn(localeLoaders, language));
+    it.each(['en-GB', 'foo-BAR'])(
+        'should load the fallback locale when default locale does not exist: %s',
+        async (adminLocale) => {
+            setAdminLocale(adminLocale);
+            const loaders = Object.keys(localeLoaders).map((language) => jest.spyOn(localeLoaders, language));
 
-        const wrapper = await setup();
-        await flushPromises();
+            const wrapper = await setup();
+            await flushPromises();
 
-        loaders.forEach((loader) => expect(loader).not.toHaveBeenCalled());
-        expect(renderedChartOptions(wrapper).defaultLocale).toBe('en');
-        expect(renderedChartOptions(wrapper)).not.toHaveProperty('locales');
-    });
+            loaders.forEach((loader) => expect(loader).not.toHaveBeenCalled());
+            expect(renderedChartOptions(wrapper).defaultLocale).toBe('en');
+            expect(renderedChartOptions(wrapper)).not.toHaveProperty('locales');
+        },
+    );
 
     it('falls back to English when the locale cannot be loaded', async () => {
         setAdminLocale('nl-NL');

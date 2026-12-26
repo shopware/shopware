@@ -46,11 +46,7 @@ describe('app/service/license-violations.service', () => {
         expect(storeService.getLicenseViolationList).not.toHaveBeenCalled();
     });
 
-    it.each([
-        'example.com',
-        'notddev.site',
-        'ddev.site.example.com',
-    ])('checks licenses for %s', async (hostname) => {
+    it.each(['example.com', 'notddev.site', 'ddev.site.example.com'])('checks licenses for %s', async (hostname) => {
         const storeService = { getLicenseViolationList: jest.fn().mockResolvedValue({ items: [] }) };
         const service = createLicenseViolationsService(storeService);
         jest.spyOn(service, '_getLocationHostname').mockReturnValue(hostname);

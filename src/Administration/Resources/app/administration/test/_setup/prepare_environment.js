@@ -400,13 +400,7 @@ const BlockDataScopePlugin = {
 };
 
 // Add global plugins
-config.global.plugins = [
-    VirtualCallStackPlugin,
-    MeteorSdkDataPlugin,
-    DeprecationPlugin,
-    BlockDataScopePlugin,
-    i18n,
-];
+config.global.plugins = [VirtualCallStackPlugin, MeteorSdkDataPlugin, DeprecationPlugin, BlockDataScopePlugin, i18n];
 
 // Add global directives
 const directiveRegistry = Shopware.Directive.getDirectiveRegistry();

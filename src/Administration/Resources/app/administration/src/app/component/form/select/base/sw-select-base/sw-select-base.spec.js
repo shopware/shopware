@@ -246,26 +246,24 @@ describe('components/sw-select-base', () => {
             expect(wrapper.find('.search-input').attributes('tabindex')).toBe('-1');
         });
 
-        it.each([
-            'ArrowDown',
-            'ArrowUp',
-            'Enter',
-            ' ',
-        ])('should expand on "%s" without passing the key on to the result list', async (key) => {
-            const selection = await createFocusedSelection();
-            const onDocumentKeydown = jest.fn();
-            document.addEventListener('keydown', onDocumentKeydown);
+        it.each(['ArrowDown', 'ArrowUp', 'Enter', ' '])(
+            'should expand on "%s" without passing the key on to the result list',
+            async (key) => {
+                const selection = await createFocusedSelection();
+                const onDocumentKeydown = jest.fn();
+                document.addEventListener('keydown', onDocumentKeydown);
 
-            try {
-                dispatchKeydown(selection.element, { key });
-                await flushPromises();
-            } finally {
-                document.removeEventListener('keydown', onDocumentKeydown);
-            }
+                try {
+                    dispatchKeydown(selection.element, { key });
+                    await flushPromises();
+                } finally {
+                    document.removeEventListener('keydown', onDocumentKeydown);
+                }
 
-            expect(selection.attributes('aria-expanded')).toBe('true');
-            expect(onDocumentKeydown).not.toHaveBeenCalled();
-        });
+                expect(selection.attributes('aria-expanded')).toBe('true');
+                expect(onDocumentKeydown).not.toHaveBeenCalled();
+            },
+        );
 
         it.each([
             ['a plain character', { key: 'a' }],
@@ -355,22 +353,20 @@ describe('components/sw-select-base', () => {
             expect(selection.attributes('aria-expanded')).toBe('false');
         });
 
-        it.each([
-            ' ',
-            'Enter',
-            'ArrowDown',
-            'a',
-        ])('should leave a keydown of "%s" on a button inside the select to that button', async (key) => {
-            await createFocusedSelection();
-            const innerButton = wrapper.find('.inner-button');
-            innerButton.element.focus();
+        it.each([' ', 'Enter', 'ArrowDown', 'a'])(
+            'should leave a keydown of "%s" on a button inside the select to that button',
+            async (key) => {
+                await createFocusedSelection();
+                const innerButton = wrapper.find('.inner-button');
+                innerButton.element.focus();
 
-            const event = dispatchKeydown(innerButton.element, { key });
-            await flushPromises();
+                const event = dispatchKeydown(innerButton.element, { key });
+                await flushPromises();
 
-            expect(wrapper.find('.sw-select__selection').attributes('aria-expanded')).toBe('false');
-            expect(event.defaultPrevented).toBe(false);
-        });
+                expect(wrapper.find('.sw-select__selection').attributes('aria-expanded')).toBe('false');
+                expect(event.defaultPrevented).toBe(false);
+            },
+        );
 
         it('should expand on a click on a selected value that stops its click from bubbling', async () => {
             const selection = await createFocusedSelection();

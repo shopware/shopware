@@ -88,17 +88,7 @@ export function readSource(projectRoot: string, file: string): string {
 
 export function commitAll(directory: string): void {
     const git = (...args: string[]) =>
-        spawnSync(
-            'git',
-            [
-                '-c',
-                'user.name=Test',
-                '-c',
-                'user.email=test@example.com',
-                ...args,
-            ],
-            { cwd: directory },
-        );
+        spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: directory });
 
     git('init', '-q');
     git('add', '-A');

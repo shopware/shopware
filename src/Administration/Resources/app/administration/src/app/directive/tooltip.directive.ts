@@ -10,12 +10,7 @@ type TooltipPosition = {
     left: number;
 };
 
-const availableTooltipPlacements: Placements[] = [
-    'top',
-    'right',
-    'bottom',
-    'left',
-];
+const availableTooltipPlacements: Placements[] = ['top', 'right', 'bottom', 'left'];
 
 /**
  * @private

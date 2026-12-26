@@ -119,12 +119,7 @@ describe('scripts/generate-public-api/read/services/service-units', () => {
                 'const ApiService = Shopware.Classes.ApiService;\nexport default class ExampleService extends ApiService { load() {} }',
             );
 
-            expect(sections(tree)).toEqual([
-                'methods',
-                '  load(): any',
-                'notes',
-                '  unresolved parent ApiService',
-            ]);
+            expect(sections(tree)).toEqual(['methods', '  load(): any', 'notes', '  unresolved parent ApiService']);
         });
 
         it('reads the object literal a factory returns, with the functions it names', () => {

@@ -50,23 +50,11 @@ export function reportOf(comparison: CommitComparison, checker: string, generate
 
 type Fields = Record<string, unknown>;
 
-const POINTER_STATES = [
-    'building',
-    'ready',
-    'failed',
-] as const;
+const POINTER_STATES = ['building', 'ready', 'failed'] as const;
 
-const PLUGIN_LANGUAGES = [
-    'twig',
-    'javascript',
-] as const;
+const PLUGIN_LANGUAGES = ['twig', 'javascript'] as const;
 
-const CODE_LINE_TYPES = [
-    ' ',
-    '-',
-    '+',
-    '…',
-] as const;
+const CODE_LINE_TYPES = [' ', '-', '+', '…'] as const;
 
 /** The page puts the address of the run into a link, so it must be a page of GitHub. */
 const RUN_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+(\/[\w/]*)?$/;
@@ -138,19 +126,10 @@ function isFinding(value: unknown): value is DetailedFinding {
         isDetail(value.detail) &&
         isOptional(value.code, isCode) &&
         isOneOf(FINDING_GROUPS, value.group) &&
-        [
-            value.rule,
-            value.element,
-            value.explanation,
-        ].every(isText) &&
+        [value.rule, value.element, value.explanation].every(isText) &&
         Array.isArray(value.states) &&
         value.states.every((state) => isOneOf(FLAG_STATES, state)) &&
-        [
-            value.fix,
-            value.possibleRename,
-            value.at,
-            value.accepted,
-        ].every((field) => field === undefined || isText(field)) &&
+        [value.fix, value.possibleRename, value.at, value.accepted].every((field) => field === undefined || isText(field)) &&
         (value.alsoAffects === undefined || isTextList(value.alsoAffects))
     );
 }
@@ -159,11 +138,7 @@ function isReport(value: Fields): value is Fields & Report {
     const { checker, base, head, majorFlags, generatedAt, findings } = value;
 
     return (
-        [
-            checker,
-            base,
-            head,
-        ].every(isCommitHash) &&
+        [checker, base, head].every(isCommitHash) &&
         isTextList(majorFlags) &&
         isText(generatedAt) &&
         Array.isArray(findings) &&
@@ -181,10 +156,7 @@ function isPointer(value: unknown): value is PullRequestPointer {
     return (
         state === 'none' ||
         (isOneOf(POINTER_STATES, state) &&
-            [
-                base,
-                head,
-            ].every(isCommitHash) &&
+            [base, head].every(isCommitHash) &&
             isText(runUrl) &&
             RUN_URL.test(runUrl) &&
             isText(updatedAt))

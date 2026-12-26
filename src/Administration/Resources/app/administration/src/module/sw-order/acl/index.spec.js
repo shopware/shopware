@@ -34,9 +34,6 @@ describe('src/module/sw-order/acl/index.js', () => {
         const orderEntry = privilegeMappingEntries.find((entry) => entry.key === 'order');
 
         expect(orderEntry.roles.editor.privileges).toContain('document:create');
-        expect(orderEntry.roles.editor.dependencies).toEqual([
-            'order.viewer',
-            'document.viewer',
-        ]);
+        expect(orderEntry.roles.editor.dependencies).toEqual(['order.viewer', 'document.viewer']);
     });
 });

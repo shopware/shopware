@@ -24,12 +24,7 @@ type ComponentData = {
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'acl',
-        'shopwareExtensionService',
-        'extensionStoreActionService',
-        'cacheApiService',
-    ],
+    inject: ['acl', 'shopwareExtensionService', 'extensionStoreActionService', 'cacheApiService'],
 
     mixins: [Shopware.Mixin.getByName('notification')],
 

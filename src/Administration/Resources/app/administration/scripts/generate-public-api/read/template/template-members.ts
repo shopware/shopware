@@ -38,10 +38,7 @@ const SLOT_TAG = 'slot';
 export const POSITION_PROP = 'positionIdentifier';
 
 // Vue takes a prop in both spellings.
-const POSITION_ATTRIBUTES = [
-    'position-identifier',
-    POSITION_PROP,
-];
+const POSITION_ATTRIBUTES = ['position-identifier', POSITION_PROP];
 
 // An expression that is one string without a placeholder, in any of the three quotes.
 const STRING_LITERAL = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`$\\]*)`)$/;
@@ -49,11 +46,7 @@ const STRING_LITERAL = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`$\\]*)`)$/;
 // The prop alone, or followed by a string.
 const RELAYED = new RegExp(`^${POSITION_PROP}(?:\\s*\\+\\s*(.+))?$`);
 
-const NO_VALUE = [
-    '',
-    'null',
-    'undefined',
-];
+const NO_VALUE = ['', 'null', 'undefined'];
 
 /**
  * @private
@@ -189,10 +182,7 @@ function slotScope(slot: ElementNode): string[] {
  */
 const PLACE_DETAILS: { [Kind in TemplateKind]: (member: Member<Kind>) => unknown } = {
     slot: ({ scope }) => scope,
-    ref: ({ target, list }) => [
-        target,
-        list,
-    ],
+    ref: ({ target, list }) => [target, list],
     position: ({ host }) => host,
 };
 
@@ -200,12 +190,7 @@ const PLACE_DETAILS: { [Kind in TemplateKind]: (member: Member<Kind>) => unknown
 export function placeKey<Kind extends TemplateKind>(member: Member<Kind>): string {
     const details = (PLACE_DETAILS[member.kind] as (member: Member<Kind>) => unknown)(member);
 
-    return JSON.stringify([
-        member.kind,
-        member.name,
-        member.block,
-        details,
-    ]);
+    return JSON.stringify([member.kind, member.name, member.block, details]);
 }
 
 class TemplateMemberReader {

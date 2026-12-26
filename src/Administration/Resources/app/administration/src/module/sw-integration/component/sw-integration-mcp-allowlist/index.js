@@ -490,10 +490,7 @@ export default {
 
             const missingStatic = (reqs.static ?? []).filter((priv) => !isPrivilegeGranted(priv, this.grantedPrivileges));
 
-            return [
-                ...missingStatic,
-                ...missingEntityPrivilegeChips(reqs, this.grantedPrivileges),
-            ];
+            return [...missingStatic, ...missingEntityPrivilegeChips(reqs, this.grantedPrivileges)];
         },
 
         /** @private */

@@ -178,13 +178,7 @@ export default Component.wrapComponentConfig({
 
             const result: Array<string> = [];
 
-            const properties = [
-                'street',
-                'zipcode',
-                'city',
-                'countryState',
-                'country',
-            ] as const;
+            const properties = ['street', 'zipcode', 'city', 'countryState', 'country'] as const;
 
             properties.forEach((property) => {
                 const adressProperty = address[property];

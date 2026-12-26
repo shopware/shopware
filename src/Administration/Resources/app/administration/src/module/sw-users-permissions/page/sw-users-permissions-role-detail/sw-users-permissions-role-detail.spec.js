@@ -321,12 +321,7 @@ describe('module/sw-users-permissions/page/sw-users-permissions-role-detail', ()
         expect(wrapper.vm.role.privileges).not.toContain('product:update');
         expect(wrapper.vm.role.privileges).not.toContain('order:read');
 
-        expect(wrapper.vm.detailedPrivileges).toEqual([
-            'language:read',
-            'currency:read',
-            'product:update',
-            'order:read',
-        ]);
+        expect(wrapper.vm.detailedPrivileges).toEqual(['language:read', 'currency:read', 'product:update', 'order:read']);
     });
 
     /**
@@ -379,12 +374,7 @@ describe('module/sw-users-permissions/page/sw-users-permissions-role-detail', ()
          */
         it('should keep stored default user privileges when saving', async () => {
             wrapper = await createWrapper({
-                privileges: [
-                    'system.clear_cache',
-                    'system:clear:cache',
-                    'locale:read',
-                    'log_entry:create',
-                ],
+                privileges: ['system.clear_cache', 'system:clear:cache', 'locale:read', 'log_entry:create'],
                 privilegeMappingEntries: [
                     {
                         category: 'additional_permissions',
@@ -409,12 +399,7 @@ describe('module/sw-users-permissions/page/sw-users-permissions-role-detail', ()
                 {
                     isNew: isNew,
                     name: 'demoRole',
-                    privileges: [
-                        'system.clear_cache',
-                        'system:clear:cache',
-                        'locale:read',
-                        'log_entry:create',
-                    ].sort(),
+                    privileges: ['system.clear_cache', 'system:clear:cache', 'locale:read', 'log_entry:create'].sort(),
                 },
                 contextMock,
             );

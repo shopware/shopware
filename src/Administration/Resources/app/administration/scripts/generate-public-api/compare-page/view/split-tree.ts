@@ -106,10 +106,7 @@ function treeUnit(cluster: Cluster): TreeUnit {
 }
 
 function clustersBelow(folder: TreeFolder): Cluster[] {
-    return [
-        ...folder.units.map(({ cluster }) => cluster),
-        ...folder.folders.flatMap(clustersBelow),
-    ];
+    return [...folder.units.map(({ cluster }) => cluster), ...folder.folders.flatMap(clustersBelow)];
 }
 
 function folderOf(id: string, name: string, clusters: readonly Cluster[], depth: number): TreeFolder {

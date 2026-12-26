@@ -166,12 +166,14 @@ export default {
 
         ruleFilterCriteria() {
             const criteria = new Criteria(1, 25);
-            criteria.addSorting(Criteria.sort('name', 'ASC', false)).addFilter(
-                Criteria.multi('OR', [
-                    Criteria.contains('rule.moduleTypes.types', 'price'),
-                    Criteria.equals('rule.moduleTypes', null),
-                ]),
-            );
+            criteria
+                .addSorting(Criteria.sort('name', 'ASC', false))
+                .addFilter(
+                    Criteria.multi('OR', [
+                        Criteria.contains('rule.moduleTypes.types', 'price'),
+                        Criteria.equals('rule.moduleTypes', null),
+                    ]),
+                );
 
             return criteria;
         },

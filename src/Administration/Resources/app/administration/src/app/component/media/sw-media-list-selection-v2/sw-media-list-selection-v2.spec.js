@@ -136,32 +136,17 @@ describe('components/media/sw-media-list-selection-v2', () => {
             const [first, second, third] = entityMediaItems;
 
             await wrapper.setProps({
-                entityMediaItems: reactive([
-                    second,
-                    first,
-                    third,
-                    first,
-                ]),
+                entityMediaItems: reactive([second, first, third, first]),
             });
             await flushPromises();
 
             await wrapper.setProps({
-                entityMediaItems: reactive([
-                    first,
-                    third,
-                    first,
-                    second,
-                ]),
+                entityMediaItems: reactive([first, third, first, second]),
             });
             await flushPromises();
 
             const items = wrapper.findAll('.sw-media-list-selection-item-v2').slice(0, 4);
-            expect(items.map((item) => item.text())).toEqual([
-                '1',
-                '3',
-                '1',
-                '2',
-            ]);
+            expect(items.map((item) => item.text())).toEqual(['1', '3', '1', '2']);
         });
 
         /**

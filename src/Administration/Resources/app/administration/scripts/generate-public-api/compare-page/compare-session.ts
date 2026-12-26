@@ -99,18 +99,10 @@ export function createComparisonSession(environment: SessionEnvironment): Compar
         };
         const [headFeatureRegistry, [baseTree, headTree]] = await Promise.all([
             github.readRepositoryFile(head, FEATURE_REGISTRY_IN_REPOSITORY),
-            loadSourceTrees(
-                github,
-                [
-                    base,
-                    head,
-                ],
-                {
-                    cache,
-                    onProgress: (loaded, total) =>
-                        loading(`Loading the sources, ${loaded} of ${total} files.`, loaded, total),
-                },
-            ),
+            loadSourceTrees(github, [base, head], {
+                cache,
+                onProgress: (loaded, total) => loading(`Loading the sources, ${loaded} of ${total} files.`, loaded, total),
+            }),
         ]);
 
         loading('Comparing.');

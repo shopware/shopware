@@ -12,14 +12,7 @@ describe('src/module/sw-extension/component/sw-ratings/sw-extension-rating-stars
         );
     }
 
-    it.each([
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-    ])('should show %d yellow star(s)', async (rating) => {
+    it.each([0, 1, 2, 3, 4, 5])('should show %d yellow star(s)', async (rating) => {
         const wrapper = await createWrapper();
         await wrapper.setProps({ rating });
 
@@ -27,13 +20,7 @@ describe('src/module/sw-extension/component/sw-ratings/sw-extension-rating-stars
         expect(amountOfFullStars).toBe(rating);
     });
 
-    it.each([
-        0.5,
-        1.5,
-        2.5,
-        3.5,
-        4.5,
-    ])('should show %d yellow star(s)', async (rating) => {
+    it.each([0.5, 1.5, 2.5, 3.5, 4.5])('should show %d yellow star(s)', async (rating) => {
         const wrapper = await createWrapper();
 
         await wrapper.setProps({ rating });

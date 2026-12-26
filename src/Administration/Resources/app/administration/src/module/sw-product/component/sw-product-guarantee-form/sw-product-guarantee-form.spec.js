@@ -75,15 +75,7 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
                                     class="mt-number-field__error"
                                 >{{ error.code }}</span>
                             </div>`,
-                                  props: [
-                                      'modelValue',
-                                      'label',
-                                      'disabled',
-                                      'min',
-                                      'max',
-                                      'step',
-                                      'error',
-                                  ],
+                                  props: ['modelValue', 'label', 'disabled', 'min', 'max', 'step', 'error'],
                                   methods: {
                                       // mt-number-field answers a typed value with `change` before
                                       // the model update.
@@ -119,13 +111,7 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
                                     @change="$emit('update:model-value', $event.target.checked)"
                                 />
                             </div>`,
-                        props: [
-                            'modelValue',
-                            'label',
-                            'disabled',
-                            'isInherited',
-                            'inheritedValue',
-                        ],
+                        props: ['modelValue', 'label', 'disabled', 'isInherited', 'inheritedValue'],
                     },
                     'mt-banner': {
                         template: '<div class="mt-banner"><slot></slot></div>',
@@ -141,12 +127,7 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
                                     @click="$emit('update:value', 'selected-media-id')"
                                 ></button>
                             </div>`,
-                        props: [
-                            'value',
-                            'disabled',
-                            'fileAccept',
-                            'defaultFolder',
-                        ],
+                        props: ['value', 'disabled', 'fileAccept', 'defaultFolder'],
                     },
                     'mt-url-field': {
                         template: `
@@ -161,11 +142,7 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
                                     class="mt-url-field__error"
                                 >{{ error.code }}</span>
                             </div>`,
-                        props: [
-                            'modelValue',
-                            'disabled',
-                            'error',
-                        ],
+                        props: ['modelValue', 'disabled', 'error'],
                     },
                 },
                 provide: {
@@ -352,25 +329,17 @@ describe('src/module/sw-product/component/sw-product-guarantee-form', () => {
         });
     });
 
-    it.each([
-        25,
-        31,
-        6,
-        606,
-        6000,
-    ])('should validate a typed guarantee duration of %s before saving', async (guaranteeMonths) => {
-        await wrapper.find('.mt-number-field input').setValue(guaranteeMonths);
+    it.each([25, 31, 6, 606, 6000])(
+        'should validate a typed guarantee duration of %s before saving',
+        async (guaranteeMonths) => {
+            await wrapper.find('.mt-number-field input').setValue(guaranteeMonths);
 
-        expect(store.product.guaranteeMonths).toBe(guaranteeMonths);
-        expect(wrapper.find('.mt-number-field__error').text()).toBe('INVALID_GARAN_GUARANTEE_MONTHS');
-    });
+            expect(store.product.guaranteeMonths).toBe(guaranteeMonths);
+            expect(wrapper.find('.mt-number-field__error').text()).toBe('INVALID_GARAN_GUARANTEE_MONTHS');
+        },
+    );
 
-    it.each([
-        30,
-        36,
-        42,
-        600,
-    ])('should accept a guarantee duration of %s without an error', async (guaranteeMonths) => {
+    it.each([30, 36, 42, 600])('should accept a guarantee duration of %s without an error', async (guaranteeMonths) => {
         store.product.guaranteeMonths = guaranteeMonths;
         await flushPromises();
 

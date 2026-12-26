@@ -115,14 +115,7 @@ async function createWrapper(privileges = [], customStubs = {}) {
                         methods: {
                             resetSelection: jest.fn(),
                         },
-                        props: [
-                            'items',
-                            'dataSource',
-                            'allowEdit',
-                            'allowView',
-                            'detailRoute',
-                            'identifier',
-                        ],
+                        props: ['items', 'dataSource', 'allowEdit', 'allowView', 'detailRoute', 'identifier'],
                         template: `
                     <div>
                         <template v-for="item in (dataSource || items)">

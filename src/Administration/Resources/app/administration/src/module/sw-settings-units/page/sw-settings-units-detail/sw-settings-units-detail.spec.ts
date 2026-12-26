@@ -61,12 +61,7 @@ async function createWrapper({
                     template: '<div class="mt-card"><slot></slot></div>',
                 },
                 'sw-single-select': {
-                    props: [
-                        'value',
-                        'options',
-                        'isLoading',
-                        'error',
-                    ],
+                    props: ['value', 'options', 'isLoading', 'error'],
                     template:
                         '<div class="sw-single-select" :data-value="value" :data-loading="isLoading"><span v-for="option in options" :key="option.value" class="sw-single-select__option">{{ option.label }}</span></div>',
                 },

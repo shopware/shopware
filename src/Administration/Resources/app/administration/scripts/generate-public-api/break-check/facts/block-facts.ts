@@ -98,17 +98,7 @@ export function coveringDeprecation(places: Marker[][]): Marker[] {
 function ancestorsOf(block: string, parents: ReadonlyMap<string, (string | null)[]>, seen: ReadonlySet<string>): string[] {
     return (parents.get(block) ?? [])
         .filter((parent): parent is string => parent !== null && !seen.has(parent))
-        .flatMap((parent) => [
-            parent,
-            ...ancestorsOf(
-                parent,
-                parents,
-                new Set([
-                    ...seen,
-                    parent,
-                ]),
-            ),
-        ]);
+        .flatMap((parent) => [parent, ...ancestorsOf(parent, parents, new Set([...seen, parent]))]);
 }
 
 /**

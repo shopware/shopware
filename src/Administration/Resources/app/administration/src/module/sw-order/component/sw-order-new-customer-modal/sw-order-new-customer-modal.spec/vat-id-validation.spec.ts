@@ -33,11 +33,7 @@ async function createWrapper() {
             if (entity === 'country') {
                 return {
                     get: () => Promise.resolve(germany),
-                    search: () =>
-                        Promise.resolve([
-                            { vatIdPattern: 'ATU\\d{8}' },
-                            { vatIdPattern: 'DE\\d{9}' },
-                        ]),
+                    search: () => Promise.resolve([{ vatIdPattern: 'ATU\\d{8}' }, { vatIdPattern: 'DE\\d{9}' }]),
                 };
             }
 

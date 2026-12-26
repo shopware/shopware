@@ -109,14 +109,7 @@ export default {
 
     computed: {
         dateType() {
-            if (
-                [
-                    'time',
-                    'date',
-                    'datetime',
-                    'datetime-local',
-                ].includes(this.filter.dateType)
-            ) {
+            if (['time', 'date', 'datetime', 'datetime-local'].includes(this.filter.dateType)) {
                 return this.filter.dateType;
             }
 

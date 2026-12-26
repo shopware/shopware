@@ -64,9 +64,7 @@ describe('scripts/generate-public-api/break-check/commit-check', () => {
         );
         const head = example.commit('feat: remove the title', cardTemplate(WITHOUT_TITLE));
 
-        expect(compare(base, head).map(({ group, rule }) => `${group} ${rule}`)).toEqual([
-            'Allowed deprecated_removal',
-        ]);
+        expect(compare(base, head).map(({ group, rule }) => `${group} ${rule}`)).toEqual(['Allowed deprecated_removal']);
     });
 
     /**

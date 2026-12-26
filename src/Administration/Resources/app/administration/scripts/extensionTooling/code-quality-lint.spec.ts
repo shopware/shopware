@@ -112,12 +112,7 @@ describe('extension-tooling code-quality lint behaviour', () => {
 
     it('reports redundant control flow in JavaScript sources', () => {
         expect(result['src/legacy.js']).toEqual(
-            expect.arrayContaining([
-                'no-else-return',
-                'no-useless-return',
-                'no-lonely-if',
-                'no-unneeded-ternary',
-            ]),
+            expect.arrayContaining(['no-else-return', 'no-useless-return', 'no-lonely-if', 'no-unneeded-ternary']),
         );
     });
 

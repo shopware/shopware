@@ -16,12 +16,7 @@ export default {
 
     inject: ['repositoryFactory'],
 
-    emits: [
-        'selection-add',
-        'selection-remove',
-        'categories-load-more',
-        'update:categoriesCollection',
-    ],
+    emits: ['selection-add', 'selection-remove', 'categories-load-more', 'update:categoriesCollection'],
 
     props: {
         categoriesCollection: {

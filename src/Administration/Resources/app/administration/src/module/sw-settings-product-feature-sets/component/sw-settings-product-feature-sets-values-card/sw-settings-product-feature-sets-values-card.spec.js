@@ -157,12 +157,7 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
 
         expect(bodyCells).toHaveLength(Object.values(headerCellContent).length);
 
-        [
-            '',
-            text.labelReferencePriceType,
-            text.labelReferencePriceValue,
-            '',
-        ].forEach((value, index) => {
+        ['', text.labelReferencePriceType, text.labelReferencePriceValue, ''].forEach((value, index) => {
             expect(bodyCells.at(index).text()).toEqual(value);
         });
     });

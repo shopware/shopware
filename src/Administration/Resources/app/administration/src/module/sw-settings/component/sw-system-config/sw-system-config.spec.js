@@ -139,9 +139,7 @@ async function createWrapper(defaultValues = {}, config = createConfig(), slots 
                 'sw-time-ago': true,
                 'mt-tabs': {
                     name: 'mt-tabs',
-                    emits: [
-                        'new-item-active',
-                    ],
+                    emits: ['new-item-active'],
                     props: {
                         defaultItem: {
                             type: String,
@@ -1218,13 +1216,7 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             // check if value in actualConfigData is null to inherit value from parent
             expect(wrapper.vm.actualConfigData[uuid.get('headless')][name]).toBeNull();
 
-            if (
-                [
-                    'single-select',
-                    'multi-select',
-                ].includes(type) ||
-                config.componentName === 'sw-entity-single-select'
-            ) {
+            if (['single-select', 'multi-select'].includes(type) || config.componentName === 'sw-entity-single-select') {
                 await wrapper.vm.saveAll();
 
                 expect(wrapper.systemConfigApiService.batchSave).toHaveBeenCalledWith(
@@ -2069,10 +2061,7 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
                     return card.title?.['en-GB'] === 'Custom card 1'
                         ? {
                               ...card,
-                              elements: [
-                                  ...card.elements,
-                                  newElement,
-                              ],
+                              elements: [...card.elements, newElement],
                           }
                         : card;
                 });
@@ -2145,10 +2134,7 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         };
 
         // Simulate an extension developer still writing to the deprecated flat config prop
-        wrapper.vm.config = [
-            ...wrapper.vm.config,
-            newCard,
-        ];
+        wrapper.vm.config = [...wrapper.vm.config, newCard];
         await flushPromises();
 
         // Tabs must not collapse into a single tab
@@ -2159,10 +2145,7 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.vm.schema[1].cards).toEqual(customTabCardsBefore);
 
         // Cards that cannot be matched to an existing tab are appended to the general tab (name === null)
-        expect(wrapper.vm.schema[0].cards).toEqual([
-            ...generalTabCardsBefore,
-            newCard,
-        ]);
+        expect(wrapper.vm.schema[0].cards).toEqual([...generalTabCardsBefore, newCard]);
     });
 
     /**
@@ -2176,10 +2159,7 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             wrapper = await createWrapper();
             await flushPromises();
 
-            const [
-                removedCard,
-                ...remainingCustomTabCards
-            ] = wrapper.vm.schema[1].cards;
+            const [removedCard, ...remainingCustomTabCards] = wrapper.vm.schema[1].cards;
 
             wrapper.vm.config = wrapper.vm.config.filter((card) => card !== removedCard);
             await flushPromises();
@@ -2261,10 +2241,7 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
             };
 
             // Adding a card assigns it a fresh internal id and places it in the general tab
-            wrapper.vm.config = [
-                ...wrapper.vm.config,
-                newCard,
-            ];
+            wrapper.vm.config = [...wrapper.vm.config, newCard];
             await flushPromises();
 
             const newCardId = wrapper.vm.config.at(-1).__configId;

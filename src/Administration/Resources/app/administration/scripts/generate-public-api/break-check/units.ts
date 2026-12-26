@@ -181,14 +181,12 @@ export type Units = ReadonlyMap<string, CheckedUnit>;
  */
 export function checkedUnits(model: Model): Map<string, CheckedUnit> {
     const units = (Object.keys(UNIT_KINDS) as UnitKind[]).flatMap((kind) =>
-        UNIT_KINDS[kind].units(model).map(
-            (unit): CheckedUnit => ({
-                ...unit,
-                kind,
-                id: unitId(kind, unit.name),
-                heldBy: unit.heldBy && { ...unit.heldBy, unit: unitId(kind, unit.heldBy.unit) },
-            }),
-        ),
+        UNIT_KINDS[kind].units(model).map((unit): CheckedUnit => ({
+            ...unit,
+            kind,
+            id: unitId(kind, unit.name),
+            heldBy: unit.heldBy && { ...unit.heldBy, unit: unitId(kind, unit.heldBy.unit) },
+        })),
     );
 
     return new Map(units.map((unit) => [unit.id, unit]));

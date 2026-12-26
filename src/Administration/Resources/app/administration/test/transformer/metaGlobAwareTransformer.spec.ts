@@ -14,10 +14,7 @@ const transformerConfig = {
     babel: {
         presets: [
             require.resolve('@babel/preset-typescript'),
-            [
-                require.resolve('@babel/preset-env'),
-                { targets: { node: 'current' } },
-            ],
+            [require.resolve('@babel/preset-env'), { targets: { node: 'current' } }],
         ],
         plugins: [require.resolve('babel-plugin-shopware-vite-meta-glob')],
     },
@@ -176,10 +173,7 @@ describe('test/transformer/metaGlobAwareTransformer', () => {
 
         it.each([
             ['plain CommonJS', 'module.exports = 1;\n'],
-            [
-                'CommonJS with a dynamic import()',
-                "module.exports = () => import('./lazy');\n",
-            ],
+            ['CommonJS with a dynamic import()', "module.exports = () => import('./lazy');\n"],
             [
                 'CommonJS with import and export statements inside a template literal',
                 'module.exports = `\nimport x from "x";\nexport { x };\n`;\n',

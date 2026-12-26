@@ -27,7 +27,7 @@ import * as prettierPluginPostcss from 'prettier/plugins/postcss';
 // Mirrors .prettierrc.js; inlined because resolving the config file would need the same dynamic
 // import() the standalone API exists to avoid. prettier-plugin-multiline-arrays is left out for
 // the same reason (it requires prettier's dynamic-import entry at load time); the project's
-// prettier check only covers .js/.ts, so generated .vue files cannot drift against it.
+// format check only covers .js/.ts, so generated .vue files cannot drift against it.
 const PRETTIER_OPTIONS: Parameters<typeof format>[1] = {
     parser: 'vue',
     singleQuote: true,

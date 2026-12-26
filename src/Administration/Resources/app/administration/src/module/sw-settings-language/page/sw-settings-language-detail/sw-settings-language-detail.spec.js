@@ -356,12 +356,7 @@ describe('module/sw-settings-language/page/sw-settings-language-detail', () => {
         wrapper.vm.language = {
             name: 'Finnish',
             active: true,
-            salesChannels: [
-                salesChannel('1', 'A'),
-                salesChannel('2', 'B'),
-                salesChannel('3', 'C'),
-                salesChannel('4', 'D'),
-            ],
+            salesChannels: [salesChannel('1', 'A'), salesChannel('2', 'B'), salesChannel('3', 'C'), salesChannel('4', 'D')],
         };
 
         expect(wrapper.vm.assignedSalesChannels).toHaveLength(4);

@@ -1,13 +1,7 @@
 import template from './sw-chart-card.html.twig';
 import './sw-chart-card.scss';
 
-const defaultRanges = [
-    '30Days',
-    '14Days',
-    '7Days',
-    '24Hours',
-    'yesterday',
-];
+const defaultRanges = ['30Days', '14Days', '7Days', '24Hours', 'yesterday'];
 
 /**
  * @sw-package framework

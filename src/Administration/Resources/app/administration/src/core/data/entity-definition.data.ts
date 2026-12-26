@@ -21,17 +21,7 @@ interface Properties {
     [key: string]: Property;
 }
 
-const scalarTypes = [
-    'uuid',
-    'int',
-    'text',
-    'password',
-    'float',
-    'string',
-    'blob',
-    'boolean',
-    'date',
-];
+const scalarTypes = ['uuid', 'int', 'text', 'password', 'float', 'string', 'blob', 'boolean', 'date'];
 const jsonTypes = ['json_list', 'json_object'];
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations

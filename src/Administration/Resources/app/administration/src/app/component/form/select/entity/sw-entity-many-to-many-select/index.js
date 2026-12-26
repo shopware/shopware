@@ -21,13 +21,7 @@ export default {
 
     inject: ['repositoryFactory', 'feature'],
 
-    emits: [
-        'search',
-        'update:entityCollection',
-        'item-add',
-        'item-remove',
-        'search-term-change',
-    ],
+    emits: ['search', 'update:entityCollection', 'item-add', 'item-remove', 'search-term-change'],
 
     props: {
         labelProperty: {

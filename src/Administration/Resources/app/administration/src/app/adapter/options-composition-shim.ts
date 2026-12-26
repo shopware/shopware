@@ -106,15 +106,7 @@ const LIFECYCLE_HOOKS = Object.keys(LIFECYCLE_HOOK_MAP) as LifecycleHookName[];
  * Options API property keys that indicate an override is using Options API patterns.
  * `extends` is included so checkUnsupportedFeatures() can emit its warning.
  */
-const OPTION_KEYS = [
-    'data',
-    'methods',
-    'computed',
-    'watch',
-    'mixins',
-    'inject',
-    'extends',
-] as const;
+const OPTION_KEYS = ['data', 'methods', 'computed', 'watch', 'mixins', 'inject', 'extends'] as const;
 
 interface MergedConfig extends Omit<ComponentConfig, 'data' | 'computed' | 'methods' | 'watch' | 'inject'> {
     data?: () => Record<string, unknown>;
@@ -621,12 +613,7 @@ function setupWatchers(watchConfig: Record<string, WatchDefinition>, thisProxy: 
  * Hooks that have already executed by the time the component is mounted.
  * If the override is applied late (after setup), these are called immediately.
  */
-const ALREADY_PASSED_WHEN_MOUNTED = new Set([
-    'beforeCreate',
-    'created',
-    'beforeMount',
-    'mounted',
-]);
+const ALREADY_PASSED_WHEN_MOUNTED = new Set(['beforeCreate', 'created', 'beforeMount', 'mounted']);
 
 /**
  * Registers Options API lifecycle hooks using their Composition API equivalents.
@@ -674,15 +661,7 @@ function setupLifecycleHooks(hooks: Partial<Record<LifecycleHookName, LifecycleH
     });
 }
 
-const UNSUPPORTED_OPTIONS = [
-    'components',
-    'directives',
-    'provide',
-    'template',
-    'extends',
-    'inheritAttrs',
-    'emits',
-] as const;
+const UNSUPPORTED_OPTIONS = ['components', 'directives', 'provide', 'template', 'extends', 'inheritAttrs', 'emits'] as const;
 
 /**
  * Checks for unsupported features and logs appropriate errors/warnings

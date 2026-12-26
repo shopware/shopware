@@ -55,10 +55,7 @@ describe('scripts/generate-public-api/snapshot/snapshot', () => {
         it('writes a report and an index entry beside the folder of the component', () => {
             const files = card('{% block sw_example_card %}{% block sw_example_card_title %}{% endblock %}{% endblock %}');
 
-            expect(Object.keys(files).sort()).toEqual([
-                'index.json',
-                REPORT,
-            ]);
+            expect(Object.keys(files).sort()).toEqual(['index.json', REPORT]);
             const { components, ...others } = JSON.parse(files['index.json']) as Record<string, object>;
 
             expect(components).toEqual({
@@ -66,10 +63,7 @@ describe('scripts/generate-public-api/snapshot/snapshot', () => {
                     file: 'module/sw-example/component/sw-example-card',
                     visibility: 'public',
                     extends: null,
-                    blocks: [
-                        'sw_example_card',
-                        'sw_example_card_title',
-                    ],
+                    blocks: ['sw_example_card', 'sw_example_card_title'],
                 },
             });
             expect(Object.entries(others).filter(([, entries]) => Object.keys(entries).length > 0)).toEqual([]);
@@ -141,18 +135,12 @@ describe('scripts/generate-public-api/snapshot/snapshot', () => {
                 file: 'module/sw-example/component/sw-example-tile',
                 visibility: 'public',
                 extends: 'sw-example-card',
-                blocks: [
-                    'sw_example_card',
-                    'sw_example_tile_badge',
-                ],
+                blocks: ['sw_example_card', 'sw_example_tile_badge'],
             });
         });
 
         it('adds no component for a core override', () => {
-            expect(Object.keys(indexedComponents(files))).toEqual([
-                'sw-example-card',
-                'sw-example-tile',
-            ]);
+            expect(Object.keys(indexedComponents(files))).toEqual(['sw-example-card', 'sw-example-tile']);
         });
     });
 
@@ -263,10 +251,7 @@ describe('scripts/generate-public-api/snapshot/snapshot', () => {
                     '  visibility-source export  [private]',
                 ].join('\n'),
             );
-            expect(indexedComponents(files)['sw-example-card'].blocks).toEqual([
-                'sw_example_card',
-                'sw_example_card_title',
-            ]);
+            expect(indexedComponents(files)['sw-example-card'].blocks).toEqual(['sw_example_card', 'sw_example_card_title']);
         });
 
         it('takes a .vue file that the registration imports directly as the source', () => {
@@ -301,11 +286,7 @@ describe('scripts/generate-public-api/snapshot/snapshot', () => {
                     <template v-else>{% block sw_example_card_old %}{% endblock %}</template>
                     {% endblock %}
                 `),
-            ).toEqual([
-                'sw_example_card',
-                'sw_example_card_new  [from v6.8.0]',
-                'sw_example_card_old  [until v6.8.0]',
-            ]);
+            ).toEqual(['sw_example_card', 'sw_example_card_new  [from v6.8.0]', 'sw_example_card_old  [until v6.8.0]']);
         });
 
         it.each([
@@ -418,10 +399,7 @@ describe('scripts/generate-public-api/snapshot/snapshot', () => {
                 blockLines(
                     '{% block sw_example_card %}<sw-block name="sw_example_card_title">Title</sw-block>{% endblock %}',
                 ),
-            ).toEqual([
-                'sw_example_card',
-                'sw_example_card_title',
-            ]);
+            ).toEqual(['sw_example_card', 'sw_example_card_title']);
         });
     });
 

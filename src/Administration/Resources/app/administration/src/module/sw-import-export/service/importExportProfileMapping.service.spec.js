@@ -47,39 +47,33 @@ describe('module/sw-import-export/service/importExportProfileMapping.service.spe
         }),
     );
 
-    [
-        'id',
-        'versionId',
-        'parentVersionId',
-        'stock',
-        'productManufacturerVersionId',
-        'taxId',
-        'productNumber',
-    ].forEach((fieldName) => {
-        // @deprecated tag:v6.8.0 - The test will be removed with the optional product type mapping.
-        it.deprecated('v6.8.0.0')(`product: should find missing required field ${fieldName}`, () => {
-            const mapping = mappings.productProfileOnlyRequired.filter((field) => field.key !== fieldName);
-            const violations = importExportProfileMappingService.validate('product', mapping);
-
-            expect(violations.missingRequiredFields).toHaveLength(1);
-            expect(violations.duplicateMappings).toHaveLength(0);
-
-            expect(violations.missingRequiredFields).toContain(fieldName);
-        });
-
-        it.activeFeatureFlags(['v6.8.0.0'])(
-            `product: should find missing required field ${fieldName}`,
-            withRequiredProductType(() => {
-                const mapping = requiredProductMappingsWithType.filter((field) => field.key !== fieldName);
+    ['id', 'versionId', 'parentVersionId', 'stock', 'productManufacturerVersionId', 'taxId', 'productNumber'].forEach(
+        (fieldName) => {
+            // @deprecated tag:v6.8.0 - The test will be removed with the optional product type mapping.
+            it.deprecated('v6.8.0.0')(`product: should find missing required field ${fieldName}`, () => {
+                const mapping = mappings.productProfileOnlyRequired.filter((field) => field.key !== fieldName);
                 const violations = importExportProfileMappingService.validate('product', mapping);
 
                 expect(violations.missingRequiredFields).toHaveLength(1);
                 expect(violations.duplicateMappings).toHaveLength(0);
 
                 expect(violations.missingRequiredFields).toContain(fieldName);
-            }),
-        );
-    });
+            });
+
+            it.activeFeatureFlags(['v6.8.0.0'])(
+                `product: should find missing required field ${fieldName}`,
+                withRequiredProductType(() => {
+                    const mapping = requiredProductMappingsWithType.filter((field) => field.key !== fieldName);
+                    const violations = importExportProfileMappingService.validate('product', mapping);
+
+                    expect(violations.missingRequiredFields).toHaveLength(1);
+                    expect(violations.duplicateMappings).toHaveLength(0);
+
+                    expect(violations.missingRequiredFields).toContain(fieldName);
+                }),
+            );
+        },
+    );
 
     // @deprecated tag:v6.8.0 - The test will be removed with the optional product type mapping.
     it.deprecated('v6.8.0.0')('product: should find missing required field name', () => {
@@ -488,10 +482,7 @@ describe('module/sw-import-export/service/importExportProfileMapping.service.spe
             'salesChannel.shippingMethod.id',
             'salesChannel.shippingMethod.technicalName',
             ...(Shopware.Feature.isActive('v6.8.0.0')
-                ? [
-                      'salesChannel.shippingMethod.active',
-                      'salesChannel.shippingMethod.position',
-                  ]
+                ? ['salesChannel.shippingMethod.active', 'salesChannel.shippingMethod.position']
                 : []),
             'salesChannel.shippingMethod.taxType',
             'salesChannel.shippingMethod.deliveryTime.id',

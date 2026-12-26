@@ -83,12 +83,7 @@ async function createWrapper(privileges = []) {
                 `,
                     },
                     'sw-entity-listing': {
-                        props: [
-                            'items',
-                            'dataSource',
-                            'allowEdit',
-                            'allowDelete',
-                        ],
+                        props: ['items', 'dataSource', 'allowEdit', 'allowDelete'],
                         template: `
                     <div>
                         <template v-for="item in (dataSource || items)">

@@ -10,15 +10,7 @@ const defaultData = {
 const config = {
     cartLineItemDimensionWeight: {
         operatorSet: {
-            operators: [
-                '=',
-                '>',
-                '>=',
-                '<',
-                '<=',
-                '!=',
-                'empty',
-            ],
+            operators: ['=', '>', '>=', '<', '<=', '!=', 'empty'],
             isMatchAny: false,
         },
         fields: [

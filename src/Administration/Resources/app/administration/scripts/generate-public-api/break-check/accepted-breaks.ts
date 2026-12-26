@@ -24,11 +24,7 @@ export interface AcceptedBreak {
     reason: string;
 }
 
-const KEYS = [
-    'rule',
-    'element',
-    'reason',
-] as const;
+const KEYS = ['rule', 'element', 'reason'] as const;
 
 function isFilledText(value: unknown): boolean {
     return typeof value === 'string' && value.trim() !== '';

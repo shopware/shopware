@@ -11,20 +11,7 @@ async function createWrapper(privileges = [], resetError = false) {
         {
             props: {
                 searchConfigs: {
-                    excludedTerms: [
-                        'i',
-                        'a',
-                        'on',
-                        'in',
-                        'of',
-                        'at',
-                        'right',
-                        'he',
-                        'she',
-                        'we',
-                        'us',
-                        'our',
-                    ],
+                    excludedTerms: ['i', 'a', 'on', 'in', 'of', 'at', 'right', 'he', 'she', 'we', 'us', 'our'],
                 },
             },
 

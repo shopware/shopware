@@ -83,13 +83,7 @@ describe('src/app/component/base/sw-chart-card', () => {
     it('maps the legacy range-option slot to mt-select option labels', async () => {
         const wrapper = await createWrapper(
             {
-                availableRanges: [
-                    '30Days',
-                    '14Days',
-                    '7Days',
-                    '24Hours',
-                    'yesterday',
-                ],
+                availableRanges: ['30Days', '14Days', '7Days', '24Hours', 'yesterday'],
             },
             {
                 slots: {
@@ -127,23 +121,11 @@ describe('src/app/component/base/sw-chart-card', () => {
 
     it('falls back to the range as option label when the legacy slot is not used', async () => {
         const wrapper = await createWrapper({
-            availableRanges: [
-                '30Days',
-                '14Days',
-                '7Days',
-                '24Hours',
-                'yesterday',
-            ],
+            availableRanges: ['30Days', '14Days', '7Days', '24Hours', 'yesterday'],
         });
 
         expect(wrapper.getComponent({ name: 'mt-select' }).props('options')).toEqual(
-            [
-                '30Days',
-                '14Days',
-                '7Days',
-                '24Hours',
-                'yesterday',
-            ].map((range) => ({ value: range, label: range })),
+            ['30Days', '14Days', '7Days', '24Hours', 'yesterday'].map((range) => ({ value: range, label: range })),
         );
     });
 

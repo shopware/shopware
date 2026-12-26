@@ -54,37 +54,13 @@ describe('core/service/documentV2.service.ts', () => {
 
     it.each([
         [
-            [
-                FILE_FORMATS.ZUGFERD_XML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-            ],
-            [
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.ZUGFERD_XML,
-            ],
+            [FILE_FORMATS.ZUGFERD_XML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.PDF, FILE_FORMATS.HTML],
+            [FILE_FORMATS.PDF, FILE_FORMATS.HTML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.ZUGFERD_XML],
         ],
         [[], []],
         [
-            [
-                'foo',
-                FILE_FORMATS.ZUGFERD_XML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                'bar',
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-            ],
-            [
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.ZUGFERD_XML,
-                'foo',
-                'bar',
-            ],
+            ['foo', FILE_FORMATS.ZUGFERD_XML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, 'bar', FILE_FORMATS.PDF, FILE_FORMATS.HTML],
+            [FILE_FORMATS.PDF, FILE_FORMATS.HTML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.ZUGFERD_XML, 'foo', 'bar'],
         ],
         [
             ['bar', 'foo'],
@@ -100,22 +76,12 @@ describe('core/service/documentV2.service.ts', () => {
         [[], undefined, null],
         [[], 'foo', 'foo'],
         [
-            [
-                FILE_FORMATS.ZUGFERD_XML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-            ],
+            [FILE_FORMATS.ZUGFERD_XML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.PDF, FILE_FORMATS.HTML],
             undefined,
             FILE_FORMATS.PDF,
         ],
         [
-            [
-                FILE_FORMATS.ZUGFERD_XML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-            ],
+            [FILE_FORMATS.ZUGFERD_XML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.PDF, FILE_FORMATS.HTML],
             FILE_FORMATS.HTML,
             FILE_FORMATS.PDF,
         ],

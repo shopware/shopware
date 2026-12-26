@@ -96,15 +96,7 @@ export default {
 
         getNotificationVariant(notification) {
             // If notification has a correct new variant, return it
-            if (
-                [
-                    'info',
-                    'critical',
-                    'positive',
-                    'attention',
-                    'neutral',
-                ].includes(notification.variant)
-            ) {
+            if (['info', 'critical', 'positive', 'attention', 'neutral'].includes(notification.variant)) {
                 return notification.variant;
             }
 

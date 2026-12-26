@@ -59,13 +59,7 @@ responses.addResponse({
     url: '/search-ids/category',
     status: 200,
     response: {
-        data: [
-            'categoryId-0',
-            'categoryId-1',
-            'categoryId-2',
-            'categoryId-3',
-            'categoryId-4',
-        ],
+        data: ['categoryId-0', 'categoryId-1', 'categoryId-2', 'categoryId-3', 'categoryId-4'],
     },
 });
 

@@ -15,14 +15,7 @@ const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'mailService',
-        'entityMappingService',
-        'repositoryFactory',
-        'acl',
-        'feature',
-        'businessEventService',
-    ],
+    inject: ['mailService', 'entityMappingService', 'repositoryFactory', 'acl', 'feature', 'businessEventService'],
 
     mixins: [Mixin.getByName('placeholder'), Mixin.getByName('notification')],
 
@@ -70,12 +63,7 @@ export default {
     },
 
     computed: {
-        ...mapPropertyErrors('mailTemplate', [
-            'contentHtml',
-            'contentPlain',
-            'mailTemplateTypeId',
-            'subject',
-        ]),
+        ...mapPropertyErrors('mailTemplate', ['contentHtml', 'contentPlain', 'mailTemplateTypeId', 'subject']),
 
         loadedAvailableVariables() {
             if (!this.triggerEvent) {

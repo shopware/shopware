@@ -117,12 +117,7 @@ export async function createWrapper(
                     'sw-provide': true,
                     'sw-cms-inherit-wrapper': {
                         template: '<div><slot :isInherited="false"></slot></div>',
-                        props: [
-                            'field',
-                            'element',
-                            'contentEntity',
-                            'label',
-                        ],
+                        props: ['field', 'element', 'contentEntity', 'label'],
                     },
                 },
                 provide: {

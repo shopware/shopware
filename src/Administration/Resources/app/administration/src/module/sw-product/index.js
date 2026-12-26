@@ -79,9 +79,7 @@ Shopware.Component.extend(
     'sw-product-variants-configurator-selection',
     'sw-property-search',
     () =>
-        import(
-            './component/sw-product-variants/sw-product-variants-configurator/sw-product-variants-configurator-selection'
-        ),
+        import('./component/sw-product-variants/sw-product-variants-configurator/sw-product-variants-configurator-selection'),
 );
 Shopware.Component.register(
     'sw-product-variants-configurator-prices',
@@ -90,9 +88,7 @@ Shopware.Component.register(
 Shopware.Component.register(
     'sw-product-variants-configurator-restrictions',
     () =>
-        import(
-            './component/sw-product-variants/sw-product-variants-configurator/sw-product-variants-configurator-restrictions'
-        ),
+        import('./component/sw-product-variants/sw-product-variants-configurator/sw-product-variants-configurator-restrictions'),
 );
 Shopware.Component.register(
     'sw-product-variants-delivery-order',

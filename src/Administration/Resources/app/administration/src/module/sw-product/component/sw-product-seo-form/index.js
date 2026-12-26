@@ -166,13 +166,7 @@ export default {
             return this.repositoryFactory.create('media');
         },
 
-        ...mapPropertyErrors('product', [
-            'keywords',
-            'metaDescription',
-            'metaTitle',
-            'ogTitle',
-            'ogDescription',
-        ]),
+        ...mapPropertyErrors('product', ['keywords', 'metaDescription', 'metaTitle', 'ogTitle', 'ogDescription']),
     },
 
     watch: {

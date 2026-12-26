@@ -208,14 +208,7 @@ describe('components/sw-multi-tag-select', () => {
         const multiDataSelect = await createWrapper();
 
         await multiDataSelect.setProps({
-            value: [
-                'Selection1',
-                'Selection2',
-                'Selection3',
-                'Selection4',
-                'Selection5',
-                'Selection6',
-            ],
+            value: ['Selection1', 'Selection2', 'Selection3', 'Selection4', 'Selection5', 'Selection6'],
         });
 
         expect(multiDataSelect.vm.visibleValues).toEqual([
@@ -247,14 +240,7 @@ describe('components/sw-multi-tag-select', () => {
         expect(multiDataSelect.vm.invisibleValueCount).toBe(0);
 
         await multiDataSelect.setProps({
-            value: [
-                'Selection1',
-                'Selection2',
-                'Selection3',
-                'Selection4',
-                'Selection5',
-                'Selection6',
-            ],
+            value: ['Selection1', 'Selection2', 'Selection3', 'Selection4', 'Selection5', 'Selection6'],
         });
 
         expect(multiDataSelect.vm.invisibleValueCount).toBe(1);
@@ -276,14 +262,7 @@ describe('components/sw-multi-tag-select', () => {
         const multiDataSelect = await createWrapper();
 
         await multiDataSelect.setProps({
-            value: [
-                'Selection1',
-                'Selection2',
-                'Selection3',
-                'Selection4',
-                'Selection5',
-                'Selection6',
-            ],
+            value: ['Selection1', 'Selection2', 'Selection3', 'Selection4', 'Selection5', 'Selection6'],
         });
 
         multiDataSelect.vm.removeLastItem();
@@ -296,31 +275,15 @@ describe('components/sw-multi-tag-select', () => {
         const multiDataSelect = await createWrapper();
 
         await multiDataSelect.setProps({
-            value: [
-                'Selection1',
-                'Selection2',
-                'Selection3',
-                'Selection4',
-                'Selection5',
-            ],
+            value: ['Selection1', 'Selection2', 'Selection3', 'Selection4', 'Selection5'],
         });
 
-        multiDataSelect.vm.$emit('update:value', [
-            'Selection1',
-            'Selection2',
-            'Selection3',
-            'Selection4',
-        ]);
+        multiDataSelect.vm.$emit('update:value', ['Selection1', 'Selection2', 'Selection3', 'Selection4']);
         multiDataSelect.vm.remove({ value: 'Selection5' });
 
         expect(multiDataSelect.emitted()['update:value']).toBeTruthy();
         expect(multiDataSelect.emitted()['update:value'][0]).toEqual([
-            [
-                'Selection1',
-                'Selection2',
-                'Selection3',
-                'Selection4',
-            ],
+            ['Selection1', 'Selection2', 'Selection3', 'Selection4'],
         ]);
     });
 
@@ -328,25 +291,14 @@ describe('components/sw-multi-tag-select', () => {
         const multiDataSelect = await createWrapper();
 
         await multiDataSelect.setProps({
-            value: [
-                'Selection1',
-                'Selection2',
-                'Selection3',
-                'Selection4',
-                'Selection5',
-            ],
+            value: ['Selection1', 'Selection2', 'Selection3', 'Selection4', 'Selection5'],
         });
 
         multiDataSelect.vm.removeLastItem();
 
         expect(multiDataSelect.emitted()['update:value']).toBeTruthy();
         expect(multiDataSelect.emitted()['update:value'][0]).toEqual([
-            [
-                'Selection1',
-                'Selection2',
-                'Selection3',
-                'Selection4',
-            ],
+            ['Selection1', 'Selection2', 'Selection3', 'Selection4'],
         ]);
     });
 
@@ -354,14 +306,7 @@ describe('components/sw-multi-tag-select', () => {
         const multiDataSelect = await createWrapper();
 
         await multiDataSelect.setProps({
-            value: [
-                'Selection1',
-                'Selection2',
-                'Selection3',
-                'Selection4',
-                'Selection5',
-                'Selection6',
-            ],
+            value: ['Selection1', 'Selection2', 'Selection3', 'Selection4', 'Selection5', 'Selection6'],
         });
 
         multiDataSelect.vm.expandValueLimit();

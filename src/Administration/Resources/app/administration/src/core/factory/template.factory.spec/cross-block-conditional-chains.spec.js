@@ -89,10 +89,7 @@ describe('core/factory/template.factory.js - v-if chains split by a native exten
         const html = resolve(
             'tf-both-targets',
             '<div>{% block tf_bt_if %}<p v-if="c1">one</p>{% endblock %}{% block tf_bt_else %}<p v-else>two</p>{% endblock %}</div>',
-            [
-                'tf_bt_if',
-                'tf_bt_else',
-            ],
+            ['tf_bt_if', 'tf_bt_else'],
         );
 
         // Each wrapper is its own chain for the runtime pass: the first keeps its v-if, the second

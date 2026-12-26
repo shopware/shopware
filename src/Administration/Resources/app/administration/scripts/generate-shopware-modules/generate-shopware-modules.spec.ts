@@ -45,10 +45,7 @@ describe('scripts/generate-shopware-modules', () => {
         });
 
         it('reads the utility namespaces that can be destructured', () => {
-            expect(registry['shopware:utils'].subpaths.debug).toEqual([
-                'warn',
-                'error',
-            ]);
+            expect(registry['shopware:utils'].subpaths.debug).toEqual(['warn', 'error']);
             expect(registry['shopware:utils'].subpaths.createId).toEqual([]);
         });
 
@@ -91,12 +88,9 @@ describe('scripts/generate-shopware-modules', () => {
                     "declare module 'shopware:composables/useListing' {",
                 ].join('\n'),
             );
-            expect(declarations).toContain(
-                [
-                    '/** @experimental stableVersion:v6.8.0 */',
-                    "declare module 'shopware:data' {",
-                ].join('\n'),
-            );
+
+            const dataMarker = '/** @experimental stableVersion:v6.8.0 */';
+            expect(declarations).toContain(`${dataMarker}\ndeclare module 'shopware:data' {`);
         });
     });
 });

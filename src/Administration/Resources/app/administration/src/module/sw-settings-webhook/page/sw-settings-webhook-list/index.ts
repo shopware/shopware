@@ -18,10 +18,7 @@ type Owner = 'user' | 'app' | 'service';
 export default Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-    ],
+    inject: ['repositoryFactory', 'acl'],
 
     mixins: [Mixin.getByName('listing'), Mixin.getByName('notification')],
 
@@ -185,10 +182,7 @@ export default Component.wrapComponentConfig({
 
         ownerCondition(owner: Owner) {
             if (owner === 'user') {
-                return Criteria.equalsAny('ownerType', [
-                    'user',
-                    'integration',
-                ]);
+                return Criteria.equalsAny('ownerType', ['user', 'integration']);
             }
 
             const selfManaged = owner === 'service';

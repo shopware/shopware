@@ -32,23 +32,11 @@ async function createWrapper(slots) {
                 'sw-entity-multi-select': {
                     template:
                         '<div class="sw-entity-multi-select"><slot name="selection-label-property"></slot><slot name="result-item"></slot></div>',
-                    props: [
-                        'value',
-                        'options',
-                        'labelProperty',
-                        'valueProperty',
-                        'placeholder',
-                        'displayVariants',
-                    ],
+                    props: ['value', 'options', 'labelProperty', 'valueProperty', 'placeholder', 'displayVariants'],
                 },
                 'sw-multi-select': {
                     template: '<div class="sw-multi-select"><slot></slot></div>',
-                    props: [
-                        'value',
-                        'options',
-                        'labelProperty',
-                        'valueProperty',
-                    ],
+                    props: ['value', 'options', 'labelProperty', 'valueProperty'],
                 },
             },
             provide: {

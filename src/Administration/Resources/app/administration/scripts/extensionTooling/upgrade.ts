@@ -152,14 +152,7 @@ function writeCodemodConfig(administrationRoot: string, codemods: EslintCodemod[
     return configPath;
 }
 
-const VITE_CONFIG_NAMES = [
-    'js',
-    'mjs',
-    'cjs',
-    'ts',
-    'mts',
-    'cts',
-].map((extension) => `vite.config.${extension}`);
+const VITE_CONFIG_NAMES = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].map((extension) => `vite.config.${extension}`);
 
 /** An extension's own Vite config sits next to its `src` folder, so the source folders alone would miss it. */
 function viteConfigFiles(sourceDirectories: string[]): string[] {

@@ -92,14 +92,7 @@ export default {
             },
         },
 
-        ...mapPropertyErrors('user', [
-            'firstName',
-            'lastName',
-            'email',
-            'username',
-            'localeId',
-            'password',
-        ]),
+        ...mapPropertyErrors('user', ['firstName', 'lastName', 'email', 'username', 'localeId', 'password']),
 
         identifier() {
             return this.fullName;
@@ -310,12 +303,7 @@ export default {
                 resolve(this.languageId);
             });
 
-            const promises = [
-                languagePromise,
-                this.loadLanguages(),
-                this.loadUser(),
-                this.loadCurrentUser(),
-            ];
+            const promises = [languagePromise, this.loadLanguages(), this.loadUser(), this.loadCurrentUser()];
 
             Promise.all(promises).then(() => {
                 this.isLoading = false;

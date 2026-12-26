@@ -98,14 +98,7 @@ export default function ExtensionDevServerPlugin(
 }
 
 // Vite copies these options of `server.hmr` to `server.ws`
-const hmrSocketOptions = [
-    'protocol',
-    'host',
-    'port',
-    'clientPort',
-    'path',
-    'server',
-] as const;
+const hmrSocketOptions = ['protocol', 'host', 'port', 'clientPort', 'path', 'server'] as const;
 
 async function createExtensionServer(
     toolchain: ViteToolchain,

@@ -99,10 +99,7 @@ export default {
             const term = this.term.trim();
 
             if (term) {
-                const locales = new Set([
-                    this.swInlineSnippetLocale,
-                    this.swInlineSnippetFallbackLocale,
-                ]);
+                const locales = new Set([this.swInlineSnippetLocale, this.swInlineSnippetFallbackLocale]);
 
                 criteria.addFilter(
                     Criteria.multi('OR', [

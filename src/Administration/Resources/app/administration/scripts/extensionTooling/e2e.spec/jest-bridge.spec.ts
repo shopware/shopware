@@ -29,10 +29,7 @@ const JEST_TIMEOUT = 180000;
 
 const realBundleRoot = path.resolve(realAdministrationRoot, '../../..');
 
-const generatedFiles = [
-    'test/_helper_/componentWrapper/component-imports.js',
-    'test/_mocks_/entity-schema.json',
-];
+const generatedFiles = ['test/_helper_/componentWrapper/component-imports.js', 'test/_mocks_/entity-schema.json'];
 
 /**
  * Unpacks the Jest harness (the Administration's `test/` and `scripts/`

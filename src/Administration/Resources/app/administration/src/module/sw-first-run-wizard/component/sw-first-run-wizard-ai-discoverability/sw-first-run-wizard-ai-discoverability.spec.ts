@@ -116,10 +116,7 @@ describe('src/module/sw-first-run-wizard/component/sw-first-run-wizard-ai-discov
             {
                 type: 'equalsAny',
                 field: 'typeId',
-                value: [
-                    Shopware.Defaults.storefrontSalesChannelTypeId,
-                    Shopware.Defaults.apiSalesChannelTypeId,
-                ].join('|'),
+                value: [Shopware.Defaults.storefrontSalesChannelTypeId, Shopware.Defaults.apiSalesChannelTypeId].join('|'),
             },
         ]);
         expect(criteria.getAssociation('salesChannelFiles').filters).toEqual([

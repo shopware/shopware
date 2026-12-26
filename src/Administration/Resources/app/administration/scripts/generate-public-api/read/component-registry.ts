@@ -15,11 +15,7 @@ import { unitDoc } from './registered-units';
 import type { UnitDoc } from './registered-units';
 import { statementOf } from './script-nodes';
 
-const CALL_KINDS = [
-    'register',
-    'extend',
-    'override',
-] as const satisfies readonly (Registration['kind'] | 'override')[];
+const CALL_KINDS = ['register', 'extend', 'override'] as const satisfies readonly (Registration['kind'] | 'override')[];
 
 type CallKind = (typeof CALL_KINDS)[number];
 

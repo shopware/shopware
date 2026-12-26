@@ -13,13 +13,7 @@ import type { SourceLine } from '../model/source-line';
  * In this order the summary prints the groups. `Allowed` is a change that a marker announced or a break that
  * `accepted-breaks.ts` accepts, and `Private` a change to a private element, which is never public API.
  */
-export const FINDING_GROUPS = [
-    'Break',
-    'Addition',
-    'Allowed',
-    'Private',
-    'Info',
-] as const;
+export const FINDING_GROUPS = ['Break', 'Addition', 'Allowed', 'Private', 'Info'] as const;
 
 /** @private */
 export type FindingGroup = (typeof FINDING_GROUPS)[number];

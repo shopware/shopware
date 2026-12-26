@@ -3,10 +3,7 @@
  */
 import { collectStatusTransitionFailures, toFailedStatusItems } from './status-transition-failures';
 
-const statusData = [
-    { field: 'orders' },
-    { field: 'orderTransactions' },
-];
+const statusData = [{ field: 'orders' }, { field: 'orderTransactions' }];
 
 describe('src/module/sw-bulk-edit/page/sw-bulk-edit-order/status-transition-failures', () => {
     it('sends the status changes for all orders in one call', async () => {

@@ -103,9 +103,7 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-order.handler', () => {
         const transactionCriteria = handler.getCriteria().getAssociation('transactions');
 
         expect(transactionCriteria.hasAssociation('stateMachineState')).toBe(true);
-        expect(transactionCriteria.sortings).toEqual([
-            expect.objectContaining({ field: 'createdAt', order: 'ASC' }),
-        ]);
+        expect(transactionCriteria.sortings).toEqual([expect.objectContaining({ field: 'createdAt', order: 'ASC' })]);
     });
 
     /**

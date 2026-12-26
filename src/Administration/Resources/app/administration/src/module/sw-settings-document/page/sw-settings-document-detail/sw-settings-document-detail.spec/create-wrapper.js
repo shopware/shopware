@@ -128,12 +128,7 @@ export const documentV2ServiceMock = {
     getAvailableDocumentTypes: jest.fn(() =>
         Promise.resolve({
             invoice: {
-                formats: [
-                    'html',
-                    'pdf',
-                    'zugferd_xml',
-                    'zugferd_embedded_pdf',
-                ],
+                formats: ['html', 'pdf', 'zugferd_xml', 'zugferd_embedded_pdf'],
             },
         }),
     ),

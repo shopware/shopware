@@ -212,10 +212,8 @@ describe('src/core/telemetry/index.js', () => {
         it('does not register listener twice', async () => {
             const telemetry = new Telemetry({
                 queries: [
-                    () =>
-                        document ? [document.getElementById('tested-element')] : [],
-                    () =>
-                        document ? [document.getElementById('tested-element')] : [],
+                    () => (document ? [document.getElementById('tested-element')] : []),
+                    () => (document ? [document.getElementById('tested-element')] : []),
                 ],
             });
             const eventBusSpy = jest.spyOn(Shopware.Utils.EventBus, 'emit');

@@ -30,15 +30,7 @@ type FunctionLikeNode =
     | ClassPrivateMethod;
 
 /** Object keys that never hold traversable child nodes (source positions and comments). */
-const NON_NODE_KEYS = [
-    'loc',
-    'range',
-    'start',
-    'end',
-    'leadingComments',
-    'trailingComments',
-    'innerComments',
-];
+const NON_NODE_KEYS = ['loc', 'range', 'start', 'end', 'leadingComments', 'trailingComments', 'innerComments'];
 
 type ChildKeyFilter = (key: string) => boolean;
 
@@ -69,12 +61,7 @@ function isFunctionLikeNode(node: BabelNode): node is FunctionLikeNode {
 
 /** Type-position fields, skipped by walks that only care about value (runtime) positions. */
 function isTypeKey(key: string): boolean {
-    return [
-        'typeAnnotation',
-        'typeParameters',
-        'typeArguments',
-        'returnType',
-    ].includes(key);
+    return ['typeAnnotation', 'typeParameters', 'typeArguments', 'returnType'].includes(key);
 }
 
 /**

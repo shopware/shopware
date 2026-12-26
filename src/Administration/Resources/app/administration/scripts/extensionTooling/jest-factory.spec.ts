@@ -163,18 +163,15 @@ describe('extension-tooling jest factory', () => {
         ).toEqual([]);
     });
 
-    it.each([
-        'vue',
-        '@vue/test-utils',
-        'pinia',
-        'vue-i18n',
-        'vue-router',
-    ])("pins %s to the Administration's copy, so an extension cannot load a second instance", (packageName) => {
-        const target = defaults.moduleNameMapper?.[`^${packageName}$`];
-        const packageRoot = path.join(realAdministrationRoot, 'node_modules', packageName);
+    it.each(['vue', '@vue/test-utils', 'pinia', 'vue-i18n', 'vue-router'])(
+        "pins %s to the Administration's copy, so an extension cannot load a second instance",
+        (packageName) => {
+            const target = defaults.moduleNameMapper?.[`^${packageName}$`];
+            const packageRoot = path.join(realAdministrationRoot, 'node_modules', packageName);
 
-        expect(`${String(target)}/`.startsWith(`${packageRoot}/`)).toBe(true);
-    });
+            expect(`${String(target)}/`.startsWith(`${packageRoot}/`)).toBe(true);
+        },
+    );
 
     it('runs the setup files of an extension after the harness', () => {
         const config = buildConfig({
@@ -183,14 +180,8 @@ describe('extension-tooling jest factory', () => {
             setupFilesAfterEnv: ['<rootDir>/setup.js'],
         });
 
-        expect(config.setupFiles).toEqual([
-            ...(defaults.setupFiles ?? []),
-            '<rootDir>/polyfills.js',
-        ]);
-        expect(config.setupFilesAfterEnv).toEqual([
-            ...(defaults.setupFilesAfterEnv ?? []),
-            '<rootDir>/setup.js',
-        ]);
+        expect(config.setupFiles).toEqual([...(defaults.setupFiles ?? []), '<rootDir>/polyfills.js']);
+        expect(config.setupFilesAfterEnv).toEqual([...(defaults.setupFilesAfterEnv ?? []), '<rootDir>/setup.js']);
     });
 
     it('matches the mappings, transforms and module directories of an extension before the harness', () => {
@@ -201,18 +192,12 @@ describe('extension-tooling jest factory', () => {
             moduleDirectories: ['node_modules', '<rootDir>/tests/node_modules'],
         });
 
-        expect(Object.keys(config.moduleNameMapper ?? {}).slice(0, 2)).toEqual([
-            '^MyPlugin/(.*)$',
-            '^vue$',
-        ]);
+        expect(Object.keys(config.moduleNameMapper ?? {}).slice(0, 2)).toEqual(['^MyPlugin/(.*)$', '^vue$']);
         expect(config.moduleNameMapper?.['^vue$']).toBe('<rootDir>/vue.js');
         expect(Object.keys(config.moduleNameMapper ?? {})).toEqual(
             expect.arrayContaining(Object.keys(defaults.moduleNameMapper ?? {})),
         );
-        expect(Object.keys(config.transform ?? {})).toEqual([
-            '^.+\\.yaml$',
-            ...Object.keys(defaults.transform ?? {}),
-        ]);
+        expect(Object.keys(config.transform ?? {})).toEqual(['^.+\\.yaml$', ...Object.keys(defaults.transform ?? {})]);
         expect(config.moduleDirectories).toEqual([
             'node_modules',
             '<rootDir>/tests/node_modules',
@@ -274,16 +259,15 @@ describe('extension-tooling jest factory', () => {
         expect(config.transformIgnorePatterns).toEqual(['/node_modules/(?!my-esm-package/)']);
     });
 
-    it.each([
-        'testEnvironment',
-        'resolver',
-        'preset',
-    ])('rejects the "%s" option, which is not on the allowlist', (option) => {
-        const message = buildError({ rootDir: '/extension', [option]: 'anything' });
+    it.each(['testEnvironment', 'resolver', 'preset'])(
+        'rejects the "%s" option, which is not on the allowlist',
+        (option) => {
+            const message = buildError({ rootDir: '/extension', [option]: 'anything' });
 
-        expect(message).toContain(`shopwareAdminJest does not accept the option "${option}".`);
-        expect(message).toContain('Accepted options: rootDir, setupFiles,');
-    });
+            expect(message).toContain(`shopwareAdminJest does not accept the option "${option}".`);
+            expect(message).toContain('Accepted options: rootDir, setupFiles,');
+        },
+    );
 
     describe('extension deprecation baseline', () => {
         const reporterPath = path.join(realAdministrationRoot, 'test', '_helper_', 'deprecationBaselineReporter.js');
@@ -328,12 +312,7 @@ describe('extension-tooling jest factory', () => {
          * @characterization
          */
         it.each([
-            [
-                'the default run',
-                {},
-                'default',
-                'composer admin:test-extensions -- --only=<extension>',
-            ],
+            ['the default run', {}, 'default', 'composer admin:test-extensions -- --only=<extension>'],
             [
                 'a major run through FEATURE_ALL',
                 { FEATURE_ALL: '1' },
@@ -422,13 +401,7 @@ describe('extension-tooling jest factory', () => {
 
             const workerBaseline = execFileSync(
                 process.execPath,
-                [
-                    '--input-type=module',
-                    '-e',
-                    probeScript,
-                    extensionRoot,
-                    otherRoot,
-                ],
+                ['--input-type=module', '-e', probeScript, extensionRoot, otherRoot],
                 {
                     encoding: 'utf8',
                     stdio: ['ignore', 'pipe', 'pipe'],

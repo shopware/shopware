@@ -30,11 +30,7 @@ async function createWrapper(customer: Customer) {
     const repositoryFactory = {
         create: () => ({
             get: () => Promise.resolve({ id: '1', accountType: 'private' }),
-            search: () =>
-                Promise.resolve([
-                    { vatIdPattern: 'ATU\\d{8}' },
-                    { vatIdPattern: 'DE\\d{9}' },
-                ]),
+            search: () => Promise.resolve([{ vatIdPattern: 'ATU\\d{8}' }, { vatIdPattern: 'DE\\d{9}' }]),
             searchIds: () => Promise.resolve({ total: 1, data: ['salutationId'] }),
             save: saveMock,
         }),
@@ -112,10 +108,7 @@ describe('module/sw-customer/page/sw-customer-detail/vat-id-validation', () => {
     it.each([
         {
             label: 'a VAT ID of the billing country',
-            customer: businessCustomer([
-                ' DE123456789 ',
-                '',
-            ]),
+            customer: businessCustomer([' DE123456789 ', '']),
             saved: ['DE123456789'],
         },
         {

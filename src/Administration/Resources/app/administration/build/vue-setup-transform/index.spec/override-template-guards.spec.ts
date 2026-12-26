@@ -29,13 +29,10 @@ function getDirectNamedSlotDiagnostic(source: string, filename: string): Shopwar
 }
 
 describe('build/vue-setup-transform override template guards', () => {
-    it.each([
-        '#footer',
-        '#[slotName]',
-        'v-slot:footer',
-        'v-slot:[slotName]',
-    ])('rejects a direct non-default named slot %s on an override sw-block', (slotDirective) => {
-        const source = stripIndent`
+    it.each(['#footer', '#[slotName]', 'v-slot:footer', 'v-slot:[slotName]'])(
+        'rejects a direct non-default named slot %s on an override sw-block',
+        (slotDirective) => {
+            const source = stripIndent`
             <template>
             <sw-block extends="sw_example_component_body">
                 <template ${slotDirective}>content</template>
@@ -48,11 +45,12 @@ describe('build/vue-setup-transform override template guards', () => {
             </script>
         `;
 
-        const diagnostic = getDirectNamedSlotDiagnostic(source, 'override-direct-named-slot.override.vue');
+            const diagnostic = getDirectNamedSlotDiagnostic(source, 'override-direct-named-slot.override.vue');
 
-        expect(diagnostic.message).toContain('A direct non-default named slot below <sw-block> is not supported.');
-        expect(diagnostic.index).toBe(source.indexOf(`<template ${slotDirective}>`));
-    });
+            expect(diagnostic.message).toContain('A direct non-default named slot below <sw-block> is not supported.');
+            expect(diagnostic.index).toBe(source.indexOf(`<template ${slotDirective}>`));
+        },
+    );
 
     it('rejects authored data bindings on extended sw-blocks', () => {
         const source = stripIndent`

@@ -98,22 +98,12 @@ describe('sw-extension-permissions-details-modal', () => {
             selectedEntity: 'product',
             permissions: {
                 product: {
-                    product: [
-                        'create',
-                        'read',
-                        'update',
-                        'delete',
-                    ],
+                    product: ['create', 'read', 'update', 'delete'],
                     product_visibility: ['create'],
                 },
                 promotion: {
                     promotion: ['create'],
-                    promotion_individual_code: [
-                        'create',
-                        'read',
-                        'update',
-                        'delete',
-                    ],
+                    promotion_individual_code: ['create', 'read', 'update', 'delete'],
                 },
             },
         });

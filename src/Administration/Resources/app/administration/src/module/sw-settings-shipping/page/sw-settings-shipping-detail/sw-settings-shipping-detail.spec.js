@@ -295,9 +295,7 @@ describe('module/sw-settings-shipping/page/sw-settings-shipping-detail', () => {
                                 quantityStart: 0,
                                 quantityEnd: null,
                                 ruleId: null,
-                                currencyPrice: [
-                                    { currencyId: ids.get('currency'), gross: 10, net: 10, linked: false },
-                                ],
+                                currencyPrice: [{ currencyId: ids.get('currency'), gross: 10, net: 10, linked: false }],
                                 extensions: {},
                             },
                             relationships: {},

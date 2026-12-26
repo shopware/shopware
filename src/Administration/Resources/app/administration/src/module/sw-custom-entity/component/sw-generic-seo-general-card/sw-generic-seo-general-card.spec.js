@@ -13,13 +13,7 @@ async function createWrapper() {
                 },
                 'mt-textarea': {
                     template: '<textarea class="sw-text-field" />',
-                    props: [
-                        'modelValue',
-                        'label',
-                        'help-text',
-                        'placeholder',
-                        'maxlength',
-                    ],
+                    props: ['modelValue', 'label', 'help-text', 'placeholder', 'maxlength'],
                 },
                 'router-link': true,
             },

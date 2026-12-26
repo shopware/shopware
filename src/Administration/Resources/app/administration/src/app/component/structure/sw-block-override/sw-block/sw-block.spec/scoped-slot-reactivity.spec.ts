@@ -41,9 +41,7 @@ describe('src/app/component/structure/sw-block-override/sw-block: scoped slot re
             },
             {
                 global: {
-                    plugins: [
-                        createDataScopeFixture(),
-                    ],
+                    plugins: [createDataScopeFixture()],
                 },
             },
         );

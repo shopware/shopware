@@ -6,40 +6,19 @@ async function createWrapper(props = { type: 'string' }) {
             stubs: {
                 'sw-text-field': {
                     template: '<input/>',
-                    props: [
-                        'value',
-                        'label',
-                        'placeholder',
-                        'helpText',
-                    ],
+                    props: ['value', 'label', 'placeholder', 'helpText'],
                 },
                 'mt-textarea': {
                     template: '<input/>',
-                    props: [
-                        'modelValue',
-                        'label',
-                        'placeholder',
-                        'helpText',
-                    ],
+                    props: ['modelValue', 'label', 'placeholder', 'helpText'],
                 },
                 'mt-number-field': {
                     template: '<input/>',
-                    props: [
-                        'modelValue',
-                        'label',
-                        'placeholder',
-                        'helpText',
-                        'numberType',
-                    ],
+                    props: ['modelValue', 'label', 'placeholder', 'helpText', 'numberType'],
                 },
                 'mt-datepicker': {
                     template: '<input/>',
-                    props: [
-                        'modelValue',
-                        'label',
-                        'placeholder',
-                        'helpText',
-                    ],
+                    props: ['modelValue', 'label', 'placeholder', 'helpText'],
                 },
             },
         },
@@ -59,14 +38,7 @@ const basicMockData = {
  * @sw-package framework
  */
 describe('module/sw-custom-entity/component/sw-custom-entity-input-field', () => {
-    [
-        'string',
-        'text',
-        'int',
-        'float',
-        'boolean',
-        'date',
-    ].forEach((type) => {
+    ['string', 'text', 'int', 'float', 'boolean', 'date'].forEach((type) => {
         it(`should render basic properties correctly according to type [type="${type}"]`, async () => {
             const mockData = {
                 ...basicMockData,

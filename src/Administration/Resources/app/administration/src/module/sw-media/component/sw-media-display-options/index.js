@@ -30,19 +30,9 @@ export default {
             type: String,
             required: false,
             default: 'medium-preview',
-            validValues: [
-                'small-preview',
-                'medium-preview',
-                'large-preview',
-                'list-preview',
-            ],
+            validValues: ['small-preview', 'medium-preview', 'large-preview', 'list-preview'],
             validator(value) {
-                return [
-                    'small-preview',
-                    'medium-preview',
-                    'large-preview',
-                    'list-preview',
-                ].includes(value);
+                return ['small-preview', 'medium-preview', 'large-preview', 'list-preview'].includes(value);
             },
         },
 

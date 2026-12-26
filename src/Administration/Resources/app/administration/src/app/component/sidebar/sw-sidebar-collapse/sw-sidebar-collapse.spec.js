@@ -29,12 +29,7 @@ describe('src/app/component/sidebar/sw-sidebar-collapse', () => {
     });
 
     describe('all directions', () => {
-        [
-            'up',
-            'left',
-            'right',
-            'down',
-        ].forEach((direction) => {
+        ['up', 'left', 'right', 'down'].forEach((direction) => {
             it(`has a chevron pointing ${direction}`, async () => {
                 const wrapper = await createWrapper();
 

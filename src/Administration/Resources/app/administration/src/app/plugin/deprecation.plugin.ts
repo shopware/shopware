@@ -59,11 +59,7 @@ export default {
 function guard(component: ComponentPublicInstance, deprecation: Deprecation, subject: string): void {
     const { version, comment } = typeof deprecation === 'object' ? deprecation : { version: deprecation, comment: '' };
 
-    const message = [
-        `${subject} and will be removed in Shopware ${version}.`,
-        comment,
-        `Used in: ${usagePath(component)}`,
-    ]
+    const message = [`${subject} and will be removed in Shopware ${version}.`, comment, `Used in: ${usagePath(component)}`]
         .filter(Boolean)
         .join('\n');
 
@@ -79,12 +75,7 @@ function toMajorFlag(version: unknown): string {
         return String(version);
     }
 
-    const [
-        major,
-        minor,
-        patch = '0',
-        build = '0',
-    ] = version.replace(/^v/, '').split('.');
+    const [major, minor, patch = '0', build = '0'] = version.replace(/^v/, '').split('.');
 
     return `V${major}_${minor}_${patch}_${build}`;
 }

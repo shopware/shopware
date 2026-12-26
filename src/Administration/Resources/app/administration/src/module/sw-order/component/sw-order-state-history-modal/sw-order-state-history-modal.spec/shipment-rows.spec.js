@@ -31,11 +31,7 @@ const order = {
     ...orderProp,
     transactions: getCollection('order_transaction', [orderProp.transactions.first()]),
     primaryOrderDeliveryId: firstShipment.id,
-    deliveries: getCollection('order_delivery', [
-        secondShipment,
-        shippingDiscount,
-        firstShipment,
-    ]),
+    deliveries: getCollection('order_delivery', [secondShipment, shippingDiscount, firstShipment]),
 };
 
 const history = [
@@ -69,24 +65,15 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
             expect(rows).toEqual([
                 {
                     entity: 'global.entities.order',
-                    delivery: [
-                        'open',
-                        'open',
-                    ],
+                    delivery: ['open', 'open'],
                 },
                 {
                     entity: 'global.entities.order_delivery 1',
-                    delivery: [
-                        'shipped',
-                        'open',
-                    ],
+                    delivery: ['shipped', 'open'],
                 },
                 {
                     entity: 'global.entities.order_delivery 2',
-                    delivery: [
-                        'shipped',
-                        'in_progress',
-                    ],
+                    delivery: ['shipped', 'in_progress'],
                 },
             ]);
         },
@@ -106,15 +93,9 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
         const rows = await renderRows(
             {
                 ...order,
-                deliveries: getCollection('order_delivery', [
-                    firstShipment,
-                    splitShipment,
-                ]),
+                deliveries: getCollection('order_delivery', [firstShipment, splitShipment]),
             },
-            [
-                history[0],
-                deliveryTransition(splitShipment.id, 'open', 'in_progress', '2022-10-12T12:00:00.000+00:00'),
-            ],
+            [history[0], deliveryTransition(splitShipment.id, 'open', 'in_progress', '2022-10-12T12:00:00.000+00:00')],
         );
 
         expect(rows).toEqual([
@@ -128,17 +109,11 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
             },
             {
                 entity: 'global.entities.order_delivery 2',
-                delivery: [
-                    'shipped',
-                    'open',
-                ],
+                delivery: ['shipped', 'open'],
             },
             {
                 entity: 'global.entities.order_delivery 2',
-                delivery: [
-                    'shipped',
-                    'in_progress',
-                ],
+                delivery: ['shipped', 'in_progress'],
             },
         ]);
     });
@@ -160,10 +135,7 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
             const rows = await renderRows(
                 {
                     ...order,
-                    deliveries: getCollection('order_delivery', [
-                        firstShipment,
-                        importedShipment,
-                    ]),
+                    deliveries: getCollection('order_delivery', [firstShipment, importedShipment]),
                 },
                 [
                     history[0],
@@ -172,18 +144,9 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
             );
 
             expect(rows.map((row) => row.delivery)).toEqual([
-                [
-                    'open',
-                    'open',
-                ],
-                [
-                    'shipped',
-                    'open',
-                ],
-                [
-                    'shipped',
-                    'in_progress',
-                ],
+                ['open', 'open'],
+                ['shipped', 'open'],
+                ['shipped', 'in_progress'],
             ]);
         },
     );
@@ -193,14 +156,8 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
         const rows = await renderRows(order, [history[0]]);
 
         expect(rows.map((row) => row.delivery)).toEqual([
-            [
-                'open',
-                'in_progress',
-            ],
-            [
-                'shipped',
-                'in_progress',
-            ],
+            ['open', 'in_progress'],
+            ['shipped', 'in_progress'],
         ]);
     });
 
@@ -211,10 +168,7 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
             const rows = await renderRows(
                 {
                     ...order,
-                    deliveries: getCollection('order_delivery', [
-                        shippingDiscount,
-                        firstShipment,
-                    ]),
+                    deliveries: getCollection('order_delivery', [shippingDiscount, firstShipment]),
                 },
                 [],
             );
@@ -240,10 +194,7 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: shipment r
             const rows = await renderRows(
                 {
                     ...order,
-                    deliveries: getCollection('order_delivery', [
-                        shippingDiscount,
-                        firstShipment,
-                    ]),
+                    deliveries: getCollection('order_delivery', [shippingDiscount, firstShipment]),
                 },
                 history.slice(0, 2),
             );

@@ -109,12 +109,7 @@ export default {
         },
     },
 
-    expose: [
-        'startInlineEditing',
-        'selectAll',
-        'selectItem',
-        'getSelection',
-    ],
+    expose: ['startInlineEditing', 'selectAll', 'selectItem', 'getSelection'],
 
     data() {
         return {

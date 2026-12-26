@@ -1,0 +1,9 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "singleQuote": true,
+    "tabWidth": 4,
+    "printWidth": 125,
+    "trailingComma": "all",
+    "sortPackageJson": false,
+    "ignorePatterns": ["scripts/generate-public-api/testing/__fixtures__"]
+}

@@ -23,12 +23,7 @@ export default {
 
     inject: ['customSnippetApiService', 'orderService', 'repositoryFactory'],
 
-    emits: [
-        'error',
-        'order-change',
-        'onEditDeliveryAddress',
-        'order-reset',
-    ],
+    emits: ['error', 'order-change', 'onEditDeliveryAddress', 'order-reset'],
 
     mixins: [Mixin.getByName('salutation')],
 

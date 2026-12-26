@@ -17,15 +17,9 @@ const { Mixin } = Shopware;
 export default {
     template,
 
-    inject: [
-        'loginService',
-        'userVerificationService',
-    ],
+    inject: ['loginService', 'userVerificationService'],
 
-    emits: [
-        'verified',
-        'close',
-    ],
+    emits: ['verified', 'close'],
 
     mixins: [Mixin.getByName('notification')],
 

@@ -44,25 +44,11 @@ export default {
     computed: {
         ...mapPageErrors({
             'sw.order.new.customer.detail': {
-                customer: [
-                    'firstName',
-                    'lastName',
-                    'email',
-                    'salesChannelId',
-                    'customerNumber',
-                    'groupId',
-                ],
+                customer: ['firstName', 'lastName', 'email', 'salesChannelId', 'customerNumber', 'groupId'],
             },
 
             'sw.order.new.customer.address': {
-                customer_address: [
-                    'firstName',
-                    'lastName',
-                    'street',
-                    'city',
-                    'countryId',
-                    'zipcode',
-                ],
+                customer_address: ['firstName', 'lastName', 'street', 'city', 'countryId', 'zipcode'],
             },
         }),
 
@@ -389,10 +375,7 @@ export default {
         },
 
         createErrorMessageForContactPerson() {
-            [
-                'firstName',
-                'lastName',
-            ].forEach((field) => {
+            ['firstName', 'lastName'].forEach((field) => {
                 if (this.customer[field]?.trim().length) {
                     return;
                 }

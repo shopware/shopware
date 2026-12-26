@@ -46,10 +46,7 @@ export default {
     methods: {
         createdComponent() {
             // Export channels have no home page
-            const unsupportedTypeIds = [
-                Shopware.Defaults.productComparisonTypeId,
-                Shopware.Defaults.agenticCommerceTypeId,
-            ];
+            const unsupportedTypeIds = [Shopware.Defaults.productComparisonTypeId, Shopware.Defaults.agenticCommerceTypeId];
 
             this.salesChannelCollection.forEach((salesChannel) => {
                 this.temporaryCollection.push({

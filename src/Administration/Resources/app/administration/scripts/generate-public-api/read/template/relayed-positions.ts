@@ -36,10 +36,7 @@ function joined(outer: Route, inner: Route): Route {
         suffix: `${outer.suffix}${inner.suffix}`,
         host: hostPath(outer.host, inner.host),
         states: inBothStates(outer.states, inner.states),
-        deprecations: [
-            ...outer.deprecations,
-            ...inner.deprecations,
-        ],
+        deprecations: [...outer.deprecations, ...inner.deprecations],
     };
 }
 
@@ -187,10 +184,7 @@ export function withRelayedPositions(components: ReadComponent[]): ComponentUnit
 
         return {
             ...unit,
-            members: [
-                ...unit.members.filter((member) => member.kind !== 'position'),
-                ...mergeStates(positions, placeKey),
-            ],
+            members: [...unit.members.filter((member) => member.kind !== 'position'), ...mergeStates(positions, placeKey)],
             notes: [...unit.notes, ...notes].sort(byCodePoint),
         };
     });

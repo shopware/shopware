@@ -126,54 +126,14 @@ describe('module/sw-cms/component/sw-cms-list-item', () => {
     });
 
     const eventEmitterDataProvider = [
-        [
-            'preview-image-change',
-            'onChangePreviewImage',
-            true,
-            true,
-        ],
-        [
-            'preview-image-change',
-            'onChangePreviewImage',
-            false,
-            true,
-        ],
-        [
-            'element-click',
-            'onElementClick',
-            true,
-            false,
-        ],
-        [
-            'element-click',
-            'onElementClick',
-            false,
-            true,
-        ],
-        [
-            'item-click',
-            'onItemClick',
-            true,
-            false,
-        ],
-        [
-            'item-click',
-            'onItemClick',
-            false,
-            true,
-        ],
-        [
-            'cms-page-delete',
-            'onDelete',
-            true,
-            true,
-        ],
-        [
-            'cms-page-delete',
-            'onDelete',
-            false,
-            true,
-        ],
+        ['preview-image-change', 'onChangePreviewImage', true, true],
+        ['preview-image-change', 'onChangePreviewImage', false, true],
+        ['element-click', 'onElementClick', true, false],
+        ['element-click', 'onElementClick', false, true],
+        ['item-click', 'onItemClick', true, false],
+        ['item-click', 'onItemClick', false, true],
+        ['cms-page-delete', 'onDelete', true, true],
+        ['cms-page-delete', 'onDelete', false, true],
     ];
 
     it.each(eventEmitterDataProvider)(

@@ -151,14 +151,7 @@ export async function createWrapper(productEntityOverride, parentProductOverride
                 'sw-media-upload-v2': {
                     name: 'sw-media-upload-v2',
                     template: '<div class="sw-media-upload-v2"></div>',
-                    props: [
-                        'source',
-                        'disabled',
-                        'uploadTag',
-                        'allowMultiSelect',
-                        'caption',
-                        'fileAccept',
-                    ],
+                    props: ['source', 'disabled', 'uploadTag', 'allowMultiSelect', 'caption', 'fileAccept'],
                 },
             },
         },

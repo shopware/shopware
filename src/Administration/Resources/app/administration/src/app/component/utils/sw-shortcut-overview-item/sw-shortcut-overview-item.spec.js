@@ -69,16 +69,7 @@ describe('app/component/utils/sw-shortcut-overview-item', () => {
         });
 
         const shortcut = wrapper.findAll('kbd');
-        expect(shortcut.map((key) => key.text())).toEqual([
-            '⌥',
-            'S',
-            '⌃',
-            'S',
-            '⌘',
-            'S',
-            '⇧',
-            '?',
-        ]);
+        expect(shortcut.map((key) => key.text())).toEqual(['⌥', 'S', '⌃', 'S', '⌘', 'S', '⇧', '?']);
         expect(shortcut.at(0).attributes('aria-label')).toBe('Option');
         expect(shortcut.at(4).attributes('aria-label')).toBe('Command');
     });
@@ -93,14 +84,7 @@ describe('app/component/utils/sw-shortcut-overview-item', () => {
         });
 
         const shortcut = wrapper.findAll('kbd');
-        expect(shortcut.map((key) => key.text())).toEqual([
-            'Ctrl',
-            'S',
-            '⊞',
-            'S',
-            'Alt',
-            'C',
-        ]);
+        expect(shortcut.map((key) => key.text())).toEqual(['Ctrl', 'S', '⊞', 'S', 'Alt', 'C']);
     });
 
     it('should show Linux key labels', async () => {
@@ -113,14 +97,7 @@ describe('app/component/utils/sw-shortcut-overview-item', () => {
         });
 
         const shortcut = wrapper.findAll('kbd');
-        expect(shortcut.map((key) => key.text())).toEqual([
-            'Ctrl',
-            'S',
-            'Super',
-            'S',
-            'Alt',
-            'C',
-        ]);
+        expect(shortcut.map((key) => key.text())).toEqual(['Ctrl', 'S', 'Super', 'S', 'Alt', 'C']);
     });
 
     it('should show tab key labels with the tab symbol', async () => {
@@ -132,18 +109,8 @@ describe('app/component/utils/sw-shortcut-overview-item', () => {
         });
 
         const shortcut = wrapper.findAll('kbd');
-        expect(shortcut.map((key) => key.text())).toEqual([
-            '⇥ Tab',
-            'Shift',
-            '⇥ Tab',
-            'Enter',
-        ]);
-        expect(shortcut.map((key) => key.attributes('aria-label'))).toEqual([
-            'Tab',
-            'Shift',
-            'Tab',
-            'Enter',
-        ]);
+        expect(shortcut.map((key) => key.text())).toEqual(['⇥ Tab', 'Shift', '⇥ Tab', 'Enter']);
+        expect(shortcut.map((key) => key.attributes('aria-label'))).toEqual(['Tab', 'Shift', 'Tab', 'Enter']);
     });
 
     it('should not show the item because the privilege does not exist', async () => {

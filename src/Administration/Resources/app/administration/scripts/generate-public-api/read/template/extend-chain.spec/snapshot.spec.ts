@@ -66,14 +66,11 @@ function sourceTree(registry: string[], files: Record<string, string>) {
 
 /** A card, a tile that extends it with `tileTemplate`, and whatever `files` and `registry` add. */
 function cardAndTile(tileTemplate: string | null, files: Record<string, string> = {}, registry: string[] = []) {
-    return sourceTree(
-        [
-            register('sw-example-card'),
-            extend('sw-example-tile', 'sw-example-card'),
-            ...registry,
-        ],
-        { ...component('sw-example-card', CARD_TEMPLATE), ...component('sw-example-tile', tileTemplate), ...files },
-    );
+    return sourceTree([register('sw-example-card'), extend('sw-example-tile', 'sw-example-card'), ...registry], {
+        ...component('sw-example-card', CARD_TEMPLATE),
+        ...component('sw-example-tile', tileTemplate),
+        ...files,
+    });
 }
 
 /** The lines of the `blocks` section of a component's report, with their indentation. */

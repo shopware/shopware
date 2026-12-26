@@ -197,13 +197,20 @@ With shopware-cli use `shopware-cli project console administration:upgrade-exten
 - `--write` refuses an extension that has uncommitted or untracked changes.
   Run `git checkout . && git clean -f` in the extension folder to undo a run.
   `--skip-git-check` writes anyway, and then `git clean -f` can also delete files that existed before the run.
-- Without an interactive terminal, for example in CI or with `docker compose exec -T`, `--write` needs `--only` or `--all`.
+- Without an interactive terminal, for example in CI or with `docker compose exec -T`, `--write` needs `--only`, `--all` or `--extension`.
   A dry run without either previews every writable extension.
-- Vendor-installed extensions are only rewritten when you name them via `--only`.
+- Vendor-installed extensions are only rewritten when you name them via `--only` or `--extension`.
 - The command finds extensions through `var/plugins.json`, which lists active plugins only.
   An `--only` name that is not listed there is looked up as a folder in `custom/plugins`,
   so you can upgrade a plugin before it is installed or activated.
   `administration:check-extensions` has no such fallback, so activate the plugin and run `bin/console bundle:dump` before you check it.
+- `--extension=<path>` upgrades the extension in that folder instead, wherever it lies.
+  The command finds its Administration sources below the folder and does not read `var/plugins.json`.
+  A relative path starts at the project root.
+  Repeat the option for more extensions; it cannot be combined with `--only` or `--all`.
+- Without a shop, for example for a plugin repository in CI, `--extension` needs no project root.
+  Run `npm run extension-tooling:upgrade -- --extension=/path/to/MyPlugin` in the Administration folder.
+  A relative path then starts at the folder the command runs in.
 - Spec files are not rewritten.
 
 The report lists every spot a codemod found but could not rewrite safely.

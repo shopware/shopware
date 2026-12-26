@@ -1565,6 +1565,23 @@ Otherwise it writes a `TODO Codemod(6.8, <id>)` comment with the replacement abo
 The report lists these spots under "Needs manual work" until they are resolved, and a second run does not write them again.
 `UPGRADE-6.8.md` describes the changes they cover.
 
+### Upgrade an extension folder with `administration:upgrade-extensions -- --extension`
+
+`administration:upgrade-extensions` now takes the folder of an extension via `--extension=<path>`.
+It finds the Administration sources below that folder, so the extension does not have to be installed or listed in `var/plugins.json`, and it may lie outside the shop.
+A relative path starts at the project root, and the option can be repeated.
+
+```bash
+bin/console administration:upgrade-extensions -- --extension=/path/to/MyPlugin --write
+```
+
+Without a shop, for example for a plugin repository in CI, `--project-root` is optional.
+Run the tooling script in the Administration folder of a Shopware checkout instead:
+
+```bash
+npm run extension-tooling:upgrade -- --extension=/path/to/MyPlugin --write
+```
+
 ### Check an extension against the next major with `--target`
 
 `administration:check-extensions -- --target=6.8` also warns about every use of the Administration in an extension that 6.8 removes or changes: overridden components, members an override declares or reads, overridden Twig blocks, snippet keys, position identifiers and data sets.

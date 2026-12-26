@@ -18,15 +18,18 @@ import { pathToFileURL } from 'url';
 import { globSync } from 'glob';
 import { runMigration } from '../codemods/sfc-migration/run-sfc-migration';
 import { discoverProjects } from './setup';
-import { discoverProjectsFromBundles } from './setup-discovery';
+import { discoverProjectsFromBundles, extensionBundles } from './setup-discovery';
 import { isInteractiveTerminal, resolveCliSelection } from './select';
 import {
+    canonicalizePath,
     filterSelectedProjects,
     isUpgradable,
+    isWithin,
     matchesProjectName,
     normalizeSelection,
     pluginsConfigPath,
     readBundleConfig,
+    relativePosix,
     resolveToolingCommands,
     toPosix,
 } from './shared';
@@ -80,6 +83,11 @@ export interface UpgradeExtensionsOptions {
     write?: boolean;
     /** Write even when git cannot protect the extension. */
     skipGitCheck?: boolean;
+    /**
+     * Extension folders to upgrade instead of the installed extensions (`--extension`), absolute or relative to
+     * the project root. They may lie outside the project and are read without var/plugins.json.
+     */
+    extensions?: string[];
 }
 
 export interface UpgradeExtensionsResult {
@@ -87,6 +95,11 @@ export interface UpgradeExtensionsResult {
     write: boolean;
     skipGitCheck: boolean;
     optIns: string[];
+    /**
+     * The folders of a run via `--extension`, as the report repeats them: relative to the project root when they
+     * lie inside it, else absolute. Empty for a run by name.
+     */
+    extensionPaths: string[];
     extensions: ExtensionUpgrade[];
     fatalDiagnostics: string[];
     exitCode: number;
@@ -390,7 +403,7 @@ async function runCodemods(context: CodemodRunContext, codemods: Codemod[]): Pro
     return results;
 }
 
-function emptyUpgrade(project: ExtensionToolingProject, skipped?: string): ExtensionUpgrade {
+function emptyUpgrade(project: Pick<ExtensionToolingProject, 'name' | 'basePath'>, skipped?: string): ExtensionUpgrade {
     return {
         name: project.name,
         basePath: project.basePath,
@@ -480,6 +493,66 @@ function discoverUpgradeProjects(
     ];
 }
 
+/** The folders named via --extension, resolved against the project root, or why they cannot be upgraded. */
+function resolveExtensionRoots(
+    projectRoot: string,
+    administrationRoot: string,
+    paths: string[],
+): { roots: string[] } | { diagnostics: string[] } {
+    const missing = paths.filter(
+        (entry) => !fs.statSync(path.resolve(projectRoot, entry), { throwIfNoEntry: false })?.isDirectory(),
+    );
+
+    if (missing.length > 0) {
+        return { diagnostics: missing.map((entry) => `--extension names no folder: ${entry}`) };
+    }
+
+    // The same folder given twice, or once through a symlink, is upgraded once, under the path given first.
+    const byCanonicalPath = new Map<string, string>();
+
+    for (const entry of paths) {
+        const root = path.resolve(projectRoot, entry);
+        const canonical = canonicalizePath(root);
+
+        if (!byCanonicalPath.has(canonical)) {
+            byCanonicalPath.set(canonical, root);
+        }
+    }
+
+    const roots = [...byCanonicalPath.values()];
+    // A shop root, or any folder around the Administration, is not one extension.
+    const aroundAdministration = roots
+        .filter((root) => isWithin(canonicalizePath(administrationRoot), canonicalizePath(root)))
+        .map((root) => `--extension folder ${root} contains the Administration. Name the folder of one extension.`);
+    const overlaps = roots.flatMap((outer) =>
+        roots
+            .filter((inner) => inner !== outer && isWithin(canonicalizePath(inner), canonicalizePath(outer)))
+            .map((inner) => `--extension folders overlap: ${outer} contains ${inner}. Name each extension once.`),
+    );
+    const diagnostics = [...aroundAdministration, ...overlaps];
+
+    return diagnostics.length > 0 ? { diagnostics } : { roots };
+}
+
+/** The extensions in the folders named via --extension; a folder without Administration sources is reported as skipped. */
+function discoverNamedExtensions(
+    projectRoot: string,
+    administrationRoot: string,
+    roots: string[],
+): { projects: ExtensionToolingProject[]; skipped: ExtensionUpgrade[] } {
+    const projects = discoverProjectsFromBundles(projectRoot, administrationRoot, roots.flatMap(extensionBundles), roots);
+    const skipped = roots
+        .filter((root) => !projects.some((project) => path.resolve(projectRoot, project.basePath) === root))
+        .map((root) =>
+            emptyUpgrade(
+                { name: path.basename(root), basePath: relativePosix(projectRoot, root) },
+                'no Administration sources found (no Resources/app/administration/src folder)',
+            ),
+        );
+
+    return { projects, skipped };
+}
+
 export async function upgradeExtensions(options: UpgradeExtensionsOptions): Promise<UpgradeExtensionsResult> {
     const projectRoot = path.resolve(options.projectRoot);
     const administrationRoot = path.resolve(options.administrationRoot);
@@ -490,16 +563,37 @@ export async function upgradeExtensions(options: UpgradeExtensionsOptions): Prom
     const skipGitCheck = options.skipGitCheck ?? false;
     const codemods = selectCodemods(target, optIns);
     const explicitOnly = options.explicitOnly ?? [];
+    const extensionPaths = options.extensions ?? [];
     const result: UpgradeExtensionsResult = {
         target,
         write,
         skipGitCheck,
         optIns,
+        extensionPaths: [],
         extensions: [],
         fatalDiagnostics: [],
         exitCode: 0,
     };
-    const discovered = discoverUpgradeProjects(projectRoot, administrationRoot, options.only ?? []);
+    let discovered: ExtensionToolingProject[];
+
+    if (extensionPaths.length > 0) {
+        const resolved = resolveExtensionRoots(projectRoot, administrationRoot, extensionPaths);
+
+        if ('diagnostics' in resolved) {
+            return { ...result, fatalDiagnostics: resolved.diagnostics, exitCode: 1 };
+        }
+
+        const named = discoverNamedExtensions(projectRoot, administrationRoot, resolved.roots);
+
+        discovered = named.projects;
+        result.extensions.push(...named.skipped);
+        result.extensionPaths = resolved.roots.map((root) =>
+            isWithin(root, projectRoot) ? relativePosix(projectRoot, root) : root,
+        );
+    } else {
+        discovered = discoverUpgradeProjects(projectRoot, administrationRoot, options.only ?? []);
+    }
+
     const selection = filterSelectedProjects(discovered, options.only ?? []);
 
     if (selection.fatalDiagnostic) {
@@ -509,7 +603,12 @@ export async function upgradeExtensions(options: UpgradeExtensionsOptions): Prom
     const runnable: ExtensionToolingProject[] = [];
 
     for (const project of selection.projects) {
-        if (isUpgradable(project) || explicitOnly.some((name) => matchesProjectName(project, name))) {
+        // A folder named via --extension is upgraded wherever it lies, vendor/ included.
+        if (
+            extensionPaths.length > 0 ||
+            isUpgradable(project) ||
+            explicitOnly.some((name) => matchesProjectName(project, name))
+        ) {
             runnable.push(project);
         } else if (project.vendor) {
             result.extensions.push(emptyUpgrade(project, 'vendor-installed, name it via --only to include it'));
@@ -567,6 +666,16 @@ const UPGRADE_COMMAND: CommandSpec = {
         },
         { name: '--all', description: 'Upgrade every writable extension (skips the interactive picker).' },
         {
+            name: '--extension',
+            value: 'required',
+            valueName: '<path>',
+            repeatable: true,
+            description:
+                'Upgrade the extension in this folder instead of the installed ones. ' +
+                'It may lie outside the shop, and needs no shop at all. ' +
+                'A relative path starts at the project root. Repeat it for more extensions.',
+        },
+        {
             name: '--target',
             value: 'required',
             valueName: '<major>',
@@ -584,7 +693,7 @@ const UPGRADE_COMMAND: CommandSpec = {
             name: '--write',
             description:
                 'Write the changes. Refuses extensions that are not committed to git. ' +
-                'Needs --only or --all outside an interactive terminal.',
+                'Needs --only, --all or --extension outside an interactive terminal.',
         },
         {
             name: '--skip-git-check',
@@ -595,7 +704,9 @@ const UPGRADE_COMMAND: CommandSpec = {
             name: '--project-root',
             value: 'required',
             valueName: '<path>',
-            description: 'Shop root (defaults to the PROJECT_ROOT env).',
+            description:
+                'Shop root (defaults to the PROJECT_ROOT env). Optional with --extension, ' +
+                'which then reads relative paths from the current directory.',
         },
         {
             name: '--administration-root',
@@ -635,16 +746,29 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
     }
 
     const administrationRoot = path.resolve(parsed.values['--administration-root'] ?? path.resolve(__dirname, '../..'));
-    const projectRoot = parsed.values['--project-root'] ?? process.env.PROJECT_ROOT;
+    const extensions = parsed.lists['--extension'] ?? [];
+    const shopRoot = parsed.values['--project-root'] ?? process.env.PROJECT_ROOT;
 
-    if (!projectRoot) {
-        console.error(`PROJECT_ROOT or --project-root is required.\n\n${renderHelp(UPGRADE_COMMAND)}`);
+    if (!shopRoot && extensions.length === 0) {
+        console.error(
+            `PROJECT_ROOT or --project-root is required, unless --extension names the extension.\n\n${renderHelp(UPGRADE_COMMAND)}`,
+        );
 
         return 2;
     }
 
+    // An extension outside any shop: its paths are relative to where the command runs.
+    const projectRoot = shopRoot || process.cwd();
     const write = parsed.flags.has('--write');
     const all = parsed.flags.has('--all');
+
+    if (extensions.length > 0 && (parsed.values['--only'] !== undefined || all)) {
+        console.error(
+            `--extension already names the extensions, so it cannot be combined with --only or --all.\n\n${renderHelp(UPGRADE_COMMAND)}`,
+        );
+
+        return 2;
+    }
 
     // A separator-only --only such as "," normalizes to no names, which would select every extension.
     if (parsed.values['--only'] !== undefined && normalizeSelection(parsed.values['--only']).length === 0) {
@@ -653,9 +777,9 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
         return 2;
     }
 
-    if (write && parsed.values['--only'] === undefined && !all && !isInteractiveTerminal()) {
+    if (write && parsed.values['--only'] === undefined && !all && extensions.length === 0 && !isInteractiveTerminal()) {
         console.error(
-            'Not an interactive terminal: --write needs --only=<name[,name]> or --all. ' +
+            'Not an interactive terminal: --write needs --only=<name[,name]>, --all or --extension=<path>. ' +
                 'Run without --write first to see what would change.',
         );
 
@@ -664,7 +788,8 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
 
     const selection = await resolveCliSelection({
         only: parsed.values['--only'],
-        all,
+        // Folders named via --extension are the whole selection, so the picker never opens.
+        all: all || extensions.length > 0,
         candidates: () => {
             const resolvedRoot = path.resolve(projectRoot);
 
@@ -693,6 +818,7 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
             optIns: normalizeSelection(parsed.values['--with']),
             write,
             skipGitCheck: parsed.flags.has('--skip-git-check'),
+            extensions,
         });
     } catch (error) {
         if (error instanceof CodemodSelectionError) {
@@ -704,7 +830,10 @@ export async function runUpgradeCli(argv: string[]): Promise<number> {
         throw error;
     }
 
-    console.log(renderUpgradeReport(result, resolveToolingCommands(path.resolve(projectRoot), administrationRoot)));
+    // Without a shop there is no composer or bin/console command to suggest.
+    const commands = shopRoot ? resolveToolingCommands(path.resolve(projectRoot), administrationRoot) : undefined;
+
+    console.log(renderUpgradeReport(result, commands));
 
     return result.exitCode;
 }

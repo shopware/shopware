@@ -392,11 +392,13 @@ export function isWithin(candidate: string, parent: string): boolean {
  * the project. var/plugins.json is only semi-trusted (it mirrors installed plugin composer data). An absolute or
  * `../`-traversing basePath must not let the tooling read, type-check, lint, or print files outside the project.
  * Both sides are canonicalized so a symlinked project root (e.g. macOS /var → /private/var) does not reject
- * legitimate in-project targets.
+ * legitimate in-project targets. The bundles of an extension named by path (`--extension`) are held to that
+ * extension's folder instead, which may lie outside the project.
  */
 export function bundleAdministrationSource(
     projectRoot: string,
     bundle: BundleConfig,
+    boundary = projectRoot,
 ): { bundleBasePath: string; sourcePath: string } | null {
     const administrationPath = bundle.administration?.path;
 
@@ -406,9 +408,9 @@ export function bundleAdministrationSource(
 
     const bundleBasePath = path.resolve(projectRoot, bundle.basePath);
     const sourcePath = path.resolve(bundleBasePath, administrationPath);
-    const isInProject = fs.existsSync(sourcePath) && isWithin(canonicalizePath(sourcePath), canonicalizePath(projectRoot));
+    const isInBoundary = fs.existsSync(sourcePath) && isWithin(canonicalizePath(sourcePath), canonicalizePath(boundary));
 
-    return isInProject ? { bundleBasePath, sourcePath } : null;
+    return isInBoundary ? { bundleBasePath, sourcePath } : null;
 }
 
 /**

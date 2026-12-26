@@ -20,6 +20,13 @@ const COMMAND: CommandSpec = {
             description: 'Bridge a multi-root extension beside one package config.',
         },
         { name: '--project-root', value: 'required', valueName: '<path>', description: 'Shop root to set up.' },
+        {
+            name: '--extension',
+            value: 'required',
+            valueName: '<path>',
+            repeatable: true,
+            description: 'Extension folder to set up.',
+        },
     ],
 };
 
@@ -34,11 +41,21 @@ describe('scripts/extensionTooling/cli', () => {
             expect(parsed.values['--project-root']).toBe('/srv/shop');
         });
 
+        it('collects every value of a repeatable option in order', () => {
+            const parsed = parseCli(['--extension=/dev/A', '--project-root=/srv/shop', '--extension=../B'], COMMAND);
+
+            expect(parsed.lists['--extension']).toEqual(['/dev/A', '../B']);
+            expect(parsed.values['--extension']).toBeUndefined();
+            expect(parsed.values['--project-root']).toBe('/srv/shop');
+            expect(parseCli([], COMMAND).lists['--extension']).toBeUndefined();
+        });
+
         it('rejects unknown flags, missing values, values on boolean flags, and positionals', () => {
             const rejected = [
                 ['--chekc'],
                 ['--root-config'],
                 ['--root-config='],
+                ['--extension=/dev/A', '--extension='],
                 ['--check=yes'],
                 ['SwagPayPal'],
             ];

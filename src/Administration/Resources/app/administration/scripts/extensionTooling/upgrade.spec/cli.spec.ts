@@ -155,6 +155,34 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
         expect(output.join('\n')).toContain('ships codemods up to 6.9');
     });
 
+    /** @characterization */
+    it('names the codemods whose changes need a newer Shopware than --min-version', async () => {
+        const exitCode = await runUpgradeCli([
+            `--project-root=${projectRoot}`,
+            `--administration-root=${administrationRoot}`,
+            '--only=AcmeUpgrade',
+            '--min-version=6.5.0.0',
+        ]);
+        const report = output.join('\n');
+
+        expect(exitCode).toBe(0);
+        expect(report).toContain('· lowest version 6.5.0.0 ·');
+        expect(report).toMatch(/Needs a newer Shopware than 6\.5\.0\.0:\n(.*\n)*\s+sw-\* components → mt-\*\s+needs \d/);
+    });
+
+    /** @characterization */
+    it('exits with a usage error for a lowest version that is no Shopware version', async () => {
+        const exitCode = await runUpgradeCli([
+            `--project-root=${projectRoot}`,
+            `--administration-root=${administrationRoot}`,
+            '--only=AcmeUpgrade',
+            '--min-version=latest',
+        ]);
+
+        expect(exitCode).toBe(2);
+        expect(output.join('\n')).toContain('--min-version must be a Shopware version like "6.6.10.0", got "latest".');
+    });
+
     describe('--extension', () => {
         let outside: string;
         let projectRootEnv: string | undefined;
@@ -353,6 +381,25 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
             expect(document).toMatchObject({ exitCode: 1, extensions: [] });
             expect(document.fatalDiagnostics).toHaveLength(1);
             expect(document.fatalDiagnostics[0]).toContain('var/plugins.json');
+        });
+
+        /** @characterization */
+        it('gives the lowest version and marks the codemods whose changes need a newer one', async () => {
+            const exitCode = await runUpgradeCli([
+                `--project-root=${projectRoot}`,
+                `--administration-root=${administrationRoot}`,
+                '--only=AcmeUpgrade',
+                '--min-version=6.5.0.0',
+                '--json',
+            ]);
+            const document = JSON.parse(stdout()) as UpgradeReportJson;
+
+            expect(exitCode).toBe(0);
+            expect(document.minVersion).toBe('6.5.0.0');
+            expect(document.extensions[0].codemods.find((codemod) => codemod.id === 'mt-components')).toMatchObject({
+                changes: 1,
+                tooNew: true,
+            });
         });
 
         /** @characterization */

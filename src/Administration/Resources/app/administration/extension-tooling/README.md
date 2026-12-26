@@ -190,6 +190,13 @@ With shopware-cli use `shopware-cli project console administration:upgrade-exten
   It defaults to the newest major the installed Administration ships codemods for.
   A run applies the codemods of that major and of every earlier one, so you can skip a major.
 - `--list` prints the codemods per major.
+- `--min-version=<version>` names the lowest Shopware version your extension supports, for example `6.6.10.0`.
+  Every codemod knows the first Shopware version that runs the code it writes.
+  For a codemod that only writes TODO comments, that is the version with the replacement the comment names.
+  The report lists the codemods whose changes need a newer version under "Needs a newer Shopware than …".
+  It still applies them.
+  Undo the code they rewrote, or raise the lowest version your extension supports.
+  Keep the TODO comments, and apply the replacement they name once your lowest version has it.
 - `--with=sfc-migration` also converts Options API components into native setup SFCs.
   It writes a `.vue` draft next to each component and keeps the original files registered.
   Switch the registration to the draft once you have reviewed it.
@@ -214,6 +221,7 @@ With shopware-cli use `shopware-cli project console administration:upgrade-exten
 - `--json` prints the result as one JSON document instead of the report, for programs such as shopware-cli.
   Each entry of `extensions` has the `name`, the absolute `path`, the reason it was `skipped` or `null`, the `codemods`, the `changedFiles`, `warnings` and `errors`.
   Each codemod has its `id`, whether it was `enabled`, its number of `changes` and `files`, and the `manual` spots with `file`, `line`, `column` and `message`.
+  It also has the first Shopware version that runs its code (`since`), and `tooNew` is `true` when its changes need a newer version than `minVersion`, the value of `--min-version` or `null`.
   File paths are relative to the extension path.
   `schemaVersion` goes up when a field changes its meaning or goes away.
   `--list --json` does the same for the codemod list.

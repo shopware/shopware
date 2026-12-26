@@ -235,6 +235,56 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
         expect(agenticReport('agentic-commerce')).toBeUndefined();
     });
 
+    /** @characterization */
+    it('marks the codemods whose changes need a newer Shopware than the lowest version given', async () => {
+        const result = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.5.0.0' });
+        const tooNew = (id: string) =>
+            result.extensions[0].codemods.find((candidate) => candidate.codemod.id === id)?.tooNew;
+
+        expect(result.minVersion).toBe('6.5.0.0');
+        expect(tooNew('mt-components')).toBe(true);
+        // Nobody asked for the SFC migration, so the run writes none of its code.
+        expect(tooNew('sfc-migration')).toBe(false);
+        // The fixture has no sw-loader, so the codemod changes nothing.
+        expect(tooNew('mt-loader')).toBe(false);
+    });
+
+    /** @characterization */
+    it('does not mark a fix codemod that only wrote a comment where it could not rewrite', async () => {
+        const template = path.join(projectRoot, SOURCE, 'page/acme-list/acme-list.html.twig');
+
+        writeFile(template, ['{% block acme_list %}', '<sw-popover v-if="open" />', '{% endblock %}']);
+        commitAll(path.join(projectRoot, PLUGIN));
+
+        const commentOnly = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.6.0.0' });
+        const popover = (result: typeof commentOnly) =>
+            result.extensions[0].codemods.find((candidate) => candidate.codemod.id === 'sw-popover');
+
+        expect(popover(commentOnly)).toMatchObject({ changes: 1, tooNew: false });
+
+        writeFile(template, ['{% block acme_list %}', '<sw-popover v-if="open" resize-width />', '{% endblock %}']);
+        commitAll(path.join(projectRoot, PLUGIN));
+
+        expect(popover(await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.6.0.0' }))).toMatchObject({
+            changes: 2,
+            tooNew: true,
+        });
+    });
+
+    /** @characterization */
+    it('marks nothing when the lowest version runs every change', async () => {
+        const result = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.8' });
+
+        expect(result.extensions[0].codemods.filter((report) => report.tooNew)).toEqual([]);
+    });
+
+    /** @characterization */
+    it('rejects a lowest version that is no Shopware version', async () => {
+        await expect(upgradeExtensions({ projectRoot, administrationRoot, minVersion: '^6.6' })).rejects.toThrow(
+            new CodemodSelectionError('--min-version must be a Shopware version like "6.6.10.0", got "^6.6".'),
+        );
+    });
+
     it('rejects targets and opt-in codemods this Administration does not ship', async () => {
         await expect(upgradeExtensions({ projectRoot, administrationRoot, target: '7.0' })).rejects.toThrow(
             new CodemodSelectionError(

@@ -63,7 +63,7 @@ function renderCodemodRow(report: CodemodReport, write: boolean): string {
     return manual.length > 0 ? `  ${colors.yellow('!')} ${title}${parts}` : `  ${colors.green('✔')} ${title}${parts}`;
 }
 
-function renderExtension(extension: ExtensionUpgrade, write: boolean): string[] {
+function renderExtension(extension: ExtensionUpgrade, result: UpgradeExtensionsResult): string[] {
     const lines = [`${colors.bold(extension.name)}  ${colors.dim(extension.basePath)}`];
 
     if (extension.skipped) {
@@ -75,13 +75,25 @@ function renderExtension(extension: ExtensionUpgrade, write: boolean): string[] 
     const empty = extension.codemods.filter(isEmptyRow);
 
     lines.push(
-        ...extension.codemods.filter((report) => !isEmptyRow(report)).map((report) => renderCodemodRow(report, write)),
+        ...extension.codemods
+            .filter((report) => !isEmptyRow(report))
+            .map((report) => renderCodemodRow(report, result.write)),
     );
 
     if (empty.length > 0) {
         const label = empty.length === extension.codemods.length ? 'codemods' : 'more codemods';
 
         lines.push(`  ${colors.dim('·')} ${colors.dim(`${empty.length} ${label} found nothing to change`)}`);
+    }
+
+    const tooNew = extension.codemods.filter((report) => report.tooNew);
+
+    if (tooNew.length > 0) {
+        lines.push('', colors.yellow(`  Needs a newer Shopware than ${result.minVersion}:`));
+
+        for (const report of tooNew) {
+            lines.push(`    ${report.codemod.title.padEnd(TITLE_WIDTH, ' ')}needs ${report.codemod.since}`);
+        }
     }
 
     const manual = extension.codemods.filter((report) => report.enabled).flatMap((report) => report.manual);
@@ -121,6 +133,7 @@ function commandArguments(result: UpgradeExtensionsResult, names: string[], writ
     return [
         ...selection,
         `--target=${result.target}`,
+        ...(result.minVersion === undefined ? [] : [`--min-version=${result.minVersion}`]),
         ...(result.optIns.length > 0 ? [`--with=${result.optIns.join(',')}`] : []),
         ...(write ? ['--write'] : []),
     ].join(' ');
@@ -132,7 +145,8 @@ function commandArguments(result: UpgradeExtensionsResult, names: string[], writ
  */
 export function renderUpgradeReport(result: UpgradeExtensionsResult, commands?: ToolingCommands): string {
     const mode = result.write ? 'writing' : 'dry run';
-    const lines = [colors.dim(`Administration codemods · target ${result.target} · ${mode}`), ''];
+    const lowest = result.minVersion === undefined ? '' : ` · lowest version ${result.minVersion}`;
+    const lines = [colors.dim(`Administration codemods · target ${result.target}${lowest} · ${mode}`), ''];
 
     if (result.fatalDiagnostics.length > 0) {
         lines.push(...result.fatalDiagnostics.map((diagnostic) => colors.red(`✖ ${diagnostic}`)));
@@ -149,7 +163,7 @@ export function renderUpgradeReport(result: UpgradeExtensionsResult, commands?: 
     }
 
     for (const extension of result.extensions) {
-        lines.push(...renderExtension(extension, result.write), '');
+        lines.push(...renderExtension(extension, result), '');
     }
 
     const applied = upgraded.flatMap((extension) => extension.codemods.filter((report) => report.enabled));
@@ -244,6 +258,8 @@ interface CodemodJson {
     id: string;
     title: string;
     target: string;
+    /** The first Shopware version that runs the code of the codemod. */
+    since: string;
     kind: Codemod['kind'];
     action: NonNullable<Codemod['action']>;
     optIn: boolean;
@@ -258,11 +274,15 @@ export interface CodemodListJson {
 /**
  * The document of `--json`. An extension carries its absolute `path`; the files inside it are relative to that path.
  * The counts of an opt-in codemod that was not requested (`enabled: false`) say what it would change.
+ * `tooNew` marks an enabled codemod whose changes, written or previewed, need a newer Shopware than `minVersion`.
+ * It ignores the comments a `fix` codemod leaves where it cannot rewrite, and it stays false for an opt-in that was
+ * not requested.
  */
 export interface UpgradeReportJson {
     schemaVersion: typeof JSON_SCHEMA_VERSION;
     exitCode: number;
     target: string;
+    minVersion: string | null;
     write: boolean;
     skipGitCheck: boolean;
     optIns: string[];
@@ -277,6 +297,7 @@ export interface UpgradeReportJson {
                 changes: number;
                 files: number;
                 manual: Array<{ file: string; line: number | null; column: number | null; message: string }>;
+                tooNew: boolean;
             }
         >;
         changedFiles: string[];
@@ -290,6 +311,7 @@ function codemodJson(codemod: Codemod): CodemodJson {
         id: codemod.id,
         title: codemod.title,
         target: codemod.target,
+        since: codemod.since,
         kind: codemod.kind,
         action: codemod.action ?? 'fix',
         optIn: codemod.optIn,
@@ -309,6 +331,7 @@ export function upgradeReportJson(result: UpgradeExtensionsResult, projectRoot: 
         schemaVersion: JSON_SCHEMA_VERSION,
         exitCode: result.exitCode,
         target: result.target,
+        minVersion: result.minVersion ?? null,
         write: result.write,
         skipGitCheck: result.skipGitCheck,
         optIns: result.optIns,
@@ -328,6 +351,7 @@ export function upgradeReportJson(result: UpgradeExtensionsResult, projectRoot: 
                     column: spot.column ?? null,
                     message: spot.message,
                 })),
+                tooNew: report.tooNew,
             })),
             changedFiles: extension.changedFiles,
             warnings: extension.warnings,

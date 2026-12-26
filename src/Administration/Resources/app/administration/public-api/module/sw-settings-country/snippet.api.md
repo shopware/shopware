@@ -49,6 +49,7 @@ keys
   sw-settings-country.detail.helpTextCompanyTaxFree
   sw-settings-country.detail.helpTextIsEu
   sw-settings-country.detail.helpTextLabelVatIdRequired
+  sw-settings-country.detail.hintPreviewNeedsCustomerRead
   sw-settings-country.detail.labelActive
   sw-settings-country.detail.labelAddressFormatPlain
   sw-settings-country.detail.labelCheckAdvancedPostalCodePattern

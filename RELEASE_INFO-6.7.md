@@ -1715,6 +1715,12 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
+### Customer reads of country viewers are deprecated
+
+The reads on customers, salutations and customer addresses that `country.viewer` grants are deprecated and will be removed in 6.8.
+They exist only for the customer select of the address format preview in the country detail page, and they let a country viewer read customer data.
+The *Address handling* tab now shows the customer select only when the user can read customers, salutations and customer addresses, and a hint otherwise.
+Extensions that rely on these reads through `country.viewer` should request them in their own privilege mapping, for example through a dependency on `customer.viewer`.
 ### Extension Jest runs on the shared config fail on unasserted deprecations (experimental)
 
 An extension that uses the shared Jest config, `extension-tooling/jest.mjs`, also uses its deprecation baseline `.shopware-admin-deprecation-baseline.json` in the config's `rootDir`: a test fails on a deprecation it neither asserts nor finds in the baseline.

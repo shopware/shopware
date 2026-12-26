@@ -40978,6 +40978,9 @@
         "sw-settings-country.detail.helpTextLabelVatIdRequired": [
             "sw-settings-country"
         ],
+        "sw-settings-country.detail.hintPreviewNeedsCustomerRead": [
+            "sw-settings-country"
+        ],
         "sw-settings-country.detail.labelActive": [
             "sw-settings-country"
         ],

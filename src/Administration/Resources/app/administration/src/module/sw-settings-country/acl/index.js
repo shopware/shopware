@@ -15,8 +15,11 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
                 'custom_field_set_relation:read',
                 'currency:read',
                 'user_config:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. Roles that need customer data get it from `customer.viewer`. */
                 'customer:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. Roles that need customer data get it from `customer.viewer`. */
                 'salutation:read',
+                /** @deprecated tag:v6.8.0 - Will be removed. Roles that need customer data get it from `customer.viewer`. */
                 'customer_address:read',
             ],
             dependencies: [],

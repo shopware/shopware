@@ -42,6 +42,7 @@ class TaskNameResolver
         'in-app-purchase.update' => true,
         'log_entry.cleanup' => true,
         'media.cleanup_corrupted_media' => true,
+        'notification.cleanup' => true,
         'payment_token.cleanup' => true,
         'product_document.media.cleanup' => true,
         'product_download.media.cleanup' => true,

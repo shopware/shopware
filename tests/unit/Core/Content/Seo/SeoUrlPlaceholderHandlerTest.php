@@ -127,6 +127,27 @@ class SeoUrlPlaceholderHandlerTest extends TestCase
         static::assertSame($expected, $actual);
     }
 
+    public function testSeoReplacementForJsonEncodedPlaceholder(): void
+    {
+        $categoryId = Uuid::randomHex();
+        $result = $this->createMock(Result::class);
+        $result->expects($this->once())->method('fetchAllAssociative')->willReturn([
+            [
+                'seo_path_info' => 'Foo/',
+                'path_info' => '/navigation/' . $categoryId,
+                'sales_channel_id' => TestDefaults::SALES_CHANNEL,
+            ],
+        ]);
+        $this->connection->method('executeQuery')->willReturn($result);
+
+        $placeholder = SeoUrlPlaceholderHandler::DOMAIN_PLACEHOLDER . '/navigation/' . $categoryId . '#';
+        $content = \json_encode(['url' => $placeholder], \JSON_THROW_ON_ERROR) . ' ' . $placeholder;
+
+        $actual = $this->seoUrlPlaceholderHandler->replace($content, 'http://localhost', $this->salesChannelContext);
+
+        static::assertSame('{"url":"http://localhost/Foo/"} http://localhost/Foo/', $actual);
+    }
+
     public function testReplaceWithoutPlaceholderReturnsContentUnchangedAndSkipsDatabase(): void
     {
         $connection = $this->createMock(Connection::class);

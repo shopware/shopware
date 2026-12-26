@@ -15,6 +15,7 @@ use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRoute;
 use Shopware\Core\Content\Product\SalesChannel\Document\ProductDocumentRoute;
 use Shopware\Core\Content\Product\SalesChannel\Document\ProductDocumentRouteResponse;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Adapter\Cache\Event\AddCacheTagEvent;
 use Shopware\Core\Framework\Context;
@@ -67,10 +68,13 @@ class ProductDocumentRouteTest extends TestCase
     {
         $variantId = Uuid::randomHex();
         $productCriteria = null;
-        $documentRepository = $this->createDocumentRepository(['media-1', 'media-2'], [new ProductDocumentCollection()]);
-        $mediaRepository = new StaticEntityRepository([new MediaCollection([$this->createMedia('media-1')])]);
+        $publicDoc = $this->createDocument('media-1', 0);
+        $privateDoc = $this->createDocument('media-2', 1);
+        $publicMedia = $this->createMedia('media-1');
+        $documentRepository = $this->createDocumentRepository([], [new ProductDocumentCollection([$publicDoc, $privateDoc])]);
+        $mediaRepository = new StaticEntityRepository([new MediaCollection([$publicMedia])]);
 
-        $this->createRoute(
+        $result = $this->createRoute(
             [static function (Criteria $criteria) use (&$productCriteria, $variantId): array {
                 $productCriteria = $criteria;
 
@@ -78,11 +82,60 @@ class ProductDocumentRouteTest extends TestCase
             }],
             $documentRepository,
             $mediaRepository,
-        )->load($variantId, new Request(), Generator::generateSalesChannelContext(), new Criteria());
+        )->load($variantId, new Request(), Generator::generateSalesChannelContext(), new Criteria())->getResult();
 
         static::assertInstanceOf(Criteria::class, $productCriteria);
         static::assertSame([$variantId], $productCriteria->getIds());
         static::assertSame(['parentId'], $productCriteria->getFields());
+
+        static::assertSame([], $this->aggregatedCriteria);
+
+        $documentCriteria = $this->documentCriteria[0];
+        static::assertEquals([new EqualsFilter('product.id', $variantId)], $documentCriteria->getFilters());
+        static::assertSame([], $documentCriteria->getSorting());
+        static::assertSame(Criteria::TOTAL_COUNT_MODE_NONE, $documentCriteria->getTotalCountMode());
+
+        static::assertSame(['media-1', 'media-2'], $mediaRepository->searchedCriteria[0]->getIds());
+        static::assertEquals([
+            new EqualsFilter('private', false),
+            new NotEqualsFilter('path', null),
+        ], $mediaRepository->searchedCriteria[0]->getFilters());
+
+        static::assertSame([$publicDoc], array_values($result->getEntities()->getElements()));
+        static::assertSame(1, $result->getTotal());
+        static::assertSame($publicMedia, $publicDoc->getMedia());
+    }
+
+    public function testLoadSortsUnpaginatedDocumentsByPositionAndId(): void
+    {
+        $productId = Uuid::randomHex();
+        $media = $this->createMedia('media-1');
+
+        $posTwo = $this->createDocument('media-1', 2, '01900000000070008000000000000001');
+        $posOneHighId = $this->createDocument('media-1', 1, '01900000000070008000000000000003');
+        $posOneLowId = $this->createDocument('media-1', 1, '01900000000070008000000000000002');
+
+        $result = $this->createRoute(
+            [[self::createProduct($productId, null)]],
+            $this->createDocumentRepository([], [new ProductDocumentCollection([$posTwo, $posOneHighId, $posOneLowId])]),
+            new StaticEntityRepository([new MediaCollection([$media])]),
+        )->load($productId, new Request(), Generator::generateSalesChannelContext(), new Criteria())->getDocuments();
+
+        static::assertSame([$posOneLowId, $posOneHighId, $posTwo], array_values($result->getElements()));
+    }
+
+    public function testLoadPaginatedAggregatesMediaIdsBeforeSearchingDocuments(): void
+    {
+        $variantId = Uuid::randomHex();
+        $documentRepository = $this->createDocumentRepository(['media-1', 'media-2'], [new ProductDocumentCollection()]);
+        $mediaRepository = new StaticEntityRepository([new MediaCollection([$this->createMedia('media-1')])]);
+        $criteria = (new Criteria())->setLimit(1)->setOffset(0);
+
+        $this->createRoute(
+            [[self::createProduct($variantId, null)]],
+            $documentRepository,
+            $mediaRepository,
+        )->load($variantId, new Request(), Generator::generateSalesChannelContext(), $criteria);
 
         static::assertEquals([new EqualsFilter('product.id', $variantId)], $this->aggregatedCriteria[0]->getFilters());
 
@@ -136,15 +189,15 @@ class ProductDocumentRouteTest extends TestCase
     public function testLoadAssignsTheFilesToTheDocuments(): void
     {
         $productId = Uuid::randomHex();
-        $first = $this->createDocument('media-1');
-        $second = $this->createDocument('media-2');
-        $sharingTheFile = $this->createDocument('media-1');
+        $first = $this->createDocument('media-1', 0);
+        $second = $this->createDocument('media-2', 1);
+        $sharingTheFile = $this->createDocument('media-1', 2);
         $firstMedia = $this->createMedia('media-1');
         $secondMedia = $this->createMedia('media-2');
 
         $result = $this->createRoute(
             [[self::createProduct($productId, null)]],
-            $this->createDocumentRepository(['media-1', 'media-2'], [new ProductDocumentCollection([$first, $second, $sharingTheFile])]),
+            $this->createDocumentRepository([], [new ProductDocumentCollection([$first, $second, $sharingTheFile])]),
             new StaticEntityRepository([new MediaCollection([$firstMedia, $secondMedia])]),
         )->load($productId, new Request(), Generator::generateSalesChannelContext(), new Criteria())->getResult();
 
@@ -179,28 +232,72 @@ class ProductDocumentRouteTest extends TestCase
 
         $result = $this->createRoute(
             [[self::createProduct($productId, null)]],
-            $this->createDocumentRepository([], []),
+            $this->createDocumentRepository([], [new ProductDocumentCollection()]),
             $mediaRepository,
         )->load($productId, new Request(), Generator::generateSalesChannelContext(), new Criteria())->getDocuments();
 
         static::assertCount(0, $result);
+        static::assertSame([], $this->aggregatedCriteria);
         static::assertSame([], $mediaRepository->searchedCriteria);
-        static::assertSame([], $this->documentCriteria);
+        static::assertCount(1, $this->documentCriteria);
     }
 
-    public function testLoadSkipsTheDocumentSearchWithoutAPublicFile(): void
+    public function testLoadSkipsTheDocumentSearchWithoutAPublicFileWhenPaginated(): void
     {
         $productId = Uuid::randomHex();
+        $criteria = (new Criteria())->setLimit(10);
 
         $result = $this->createRoute(
             [[self::createProduct($productId, null)]],
             $this->createDocumentRepository(['media-1'], []),
             new StaticEntityRepository([new MediaCollection()]),
-        )->load($productId, new Request(), Generator::generateSalesChannelContext(), new Criteria())->getResult();
+        )->load($productId, new Request(), Generator::generateSalesChannelContext(), $criteria)->getResult();
 
         static::assertSame(0, $result->getTotal());
         static::assertCount(0, $result->getEntities());
         static::assertSame([], $this->documentCriteria);
+    }
+
+    public function testLoadForProductSkipsProductLookupAndTagsParentProduct(): void
+    {
+        $variantId = Uuid::randomHex();
+        $parentId = Uuid::randomHex();
+        $product = new SalesChannelProductEntity();
+        $product->setId($variantId);
+        $product->setParentId($parentId);
+
+        $document = $this->createDocument('media-1', 0);
+        $media = $this->createMedia('media-1');
+
+        $result = $this->createRoute(
+            [],
+            $this->createDocumentRepository([], [new ProductDocumentCollection([$document])]),
+            new StaticEntityRepository([new MediaCollection([$media])]),
+        )->loadForProduct($product, new Request(), Generator::generateSalesChannelContext(), new Criteria())->getDocuments();
+
+        static::assertSame([$document], array_values($result->getElements()));
+        static::assertSame($media, $document->getMedia());
+        static::assertSame([ProductDetailRoute::buildName($parentId)], $this->tags);
+    }
+
+    public function testLoadForProductPublishesTheExtension(): void
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId(Uuid::randomHex());
+        $request = new Request();
+        $context = Generator::generateSalesChannelContext();
+        $criteria = new Criteria();
+        $response = static::createStub(ProductDocumentRouteResponse::class);
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(ProductDocumentRouteExtension::onPre(), static function (ProductDocumentRouteExtension $extension) use ($product, $request, $context, $criteria, $response): void {
+            static::assertSame(['productId' => $product->getId(), 'request' => $request, 'context' => $context, 'criteria' => $criteria], $extension->getParams());
+
+            $extension->result = $response;
+            $extension->stopPropagation();
+        });
+
+        static::assertSame($response, $this->createRoute(dispatcher: $dispatcher)->loadForProduct($product, $request, $context, $criteria));
     }
 
     public function testLoadTagsTheResponseWithTheParentProduct(): void
@@ -311,10 +408,11 @@ class ProductDocumentRouteTest extends TestCase
         return $product;
     }
 
-    private function createDocument(string $mediaId): ProductDocumentEntity
+    private function createDocument(string $mediaId, int $position = 0, ?string $id = null): ProductDocumentEntity
     {
         $document = new ProductDocumentEntity();
-        $document->setId(Uuid::randomHex());
+        $document->setId($id ?? Uuid::randomHex());
+        $document->setPosition($position);
         $document->setTranslated(['mediaId' => $mediaId]);
 
         return $document;

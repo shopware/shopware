@@ -5,10 +5,12 @@ namespace Shopware\Core\Content\Product\SalesChannel\Document;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductDocument\ProductDocumentEntity;
 use Shopware\Core\Content\Product\Extension\ProductDocumentRouteExtension;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductException;
 use Shopware\Core\Content\Product\SalesChannel\Detail\ProductDetailRoute;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -65,11 +67,29 @@ class ProductDocumentRoute
         );
     }
 
-    private function _load(string $productId, SalesChannelContext $context, Criteria $criteria): ProductDocumentRouteResponse
-    {
-        $this->cacheTagCollector->addTag(ProductDetailRoute::buildName($this->getVisibleParentId($productId, $context)));
+    /**
+     * @internal
+     */
+    public function loadForProduct(
+        SalesChannelProductEntity $product,
+        Request $request,
+        SalesChannelContext $context,
+        Criteria $criteria,
+    ): ProductDocumentRouteResponse {
+        return $this->extensions->publish(
+            name: ProductDocumentRouteExtension::NAME,
+            extension: new ProductDocumentRouteExtension($product->getId(), $request, $context, $criteria),
+            function: fn (string $productId, Request $request, SalesChannelContext $context, Criteria $criteria): ProductDocumentRouteResponse => $this->_load($productId, $context, $criteria, $product),
+        );
+    }
 
-        $media = $this->loadPublicMedia($productId, $context->getContext());
+    private function _load(string $productId, SalesChannelContext $context, Criteria $criteria, ?SalesChannelProductEntity $product = null): ProductDocumentRouteResponse
+    {
+        $parentId = $product !== null
+            ? ($product->getParentId() ?? $product->getId())
+            : $this->getVisibleParentId($productId, $context);
+
+        $this->cacheTagCollector->addTag(ProductDetailRoute::buildName($parentId));
 
         $criteria->setTitle('product-document-route');
         $criteria->resetFields();
@@ -77,10 +97,15 @@ class ProductDocumentRoute
         if ($criteria->hasAssociation('translations')) {
             $criteria->getAssociation('translations')->removeAssociation('media');
         }
-        $criteria->addFilter(
-            new EqualsFilter('product.id', $productId),
-            new EqualsAnyFilter('mediaId', array_values($media->getIds())),
-        );
+        $criteria->addFilter(new EqualsFilter('product.id', $productId));
+
+        if ($criteria->getLimit() === null && $criteria->getOffset() === null && $criteria->getAggregations() === []) {
+            return $this->loadUnpaginated($criteria, $context->getContext());
+        }
+
+        $media = $this->loadPublicMedia($productId, $context->getContext());
+        $criteria->addFilter(new EqualsAnyFilter('mediaId', array_values($media->getIds())));
+
         if ($criteria->getSorting() === []) {
             $criteria->addSorting(new FieldSorting('position'), new FieldSorting('id'));
         }
@@ -104,6 +129,69 @@ class ProductDocumentRoute
         }
 
         return new ProductDocumentRouteResponse($result);
+    }
+
+    private function loadUnpaginated(Criteria $criteria, Context $context): ProductDocumentRouteResponse
+    {
+        $applyDefaultSorting = $criteria->getSorting() === [];
+
+        // Keep totalCountMode NONE and defer default sorting to PHP so RepositorySearchDetector
+        // can skip the extra search-ids query and read product_document in a single query.
+        $searchCriteria = clone $criteria;
+        $searchCriteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NONE);
+
+        $result = $this->productDocumentRepository->search($searchCriteria, $context);
+
+        $mediaIds = [];
+        foreach ($result->getEntities() as $document) {
+            $mediaId = $document->getTranslation('mediaId');
+            if (\is_string($mediaId)) {
+                $mediaIds[$mediaId] = $mediaId;
+            }
+        }
+
+        if ($mediaIds === []) {
+            return new ProductDocumentRouteResponse(new EntitySearchResult(
+                ProductDocumentDefinition::ENTITY_NAME,
+                0,
+                new ProductDocumentCollection(),
+                null,
+                $criteria,
+                $context,
+            ));
+        }
+
+        $media = $this->loadPublicMediaByIds(array_values($mediaIds), $context);
+
+        $documents = new ProductDocumentCollection();
+        foreach ($result->getEntities() as $document) {
+            $mediaId = $document->getTranslation('mediaId');
+            $documentMedia = \is_string($mediaId) ? $media->get($mediaId) : null;
+            if ($documentMedia === null) {
+                continue;
+            }
+
+            $document->setMedia($documentMedia);
+            $documents->add($document);
+        }
+
+        if ($applyDefaultSorting && $documents->count() > 1) {
+            $documents->sort(static function (ProductDocumentEntity $a, ProductDocumentEntity $b): int {
+                $positionA = $a->getVars()['position'] ?? 0;
+                $positionB = $b->getVars()['position'] ?? 0;
+
+                return ($positionA <=> $positionB) ?: strcmp($a->getId(), $b->getId());
+            });
+        }
+
+        return new ProductDocumentRouteResponse(new EntitySearchResult(
+            ProductDocumentDefinition::ENTITY_NAME,
+            $documents->count(),
+            $documents,
+            null,
+            $criteria,
+            $context,
+        ));
     }
 
     private function getVisibleParentId(string $productId, SalesChannelContext $context): string
@@ -138,7 +226,15 @@ class ProductDocumentRoute
             return new MediaCollection();
         }
 
-        $mediaCriteria = new Criteria($mediaIds->getKeys());
+        return $this->loadPublicMediaByIds($mediaIds->getKeys(), $context);
+    }
+
+    /**
+     * @param list<string> $mediaIds
+     */
+    private function loadPublicMediaByIds(array $mediaIds, Context $context): MediaCollection
+    {
+        $mediaCriteria = new Criteria($mediaIds);
         $mediaCriteria->setTitle('product-document-route::media');
         $mediaCriteria->addFilter(
             new EqualsFilter('private', false),

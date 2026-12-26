@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Framework\Plugin;
 
 use Composer\IO\NullIO;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -24,6 +25,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Locale\LocaleCollection;
 use SwagTestNoDefaultLang\SwagTestNoDefaultLang;
 use SwagTestPlugin\SwagTestPlugin;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * @internal
@@ -47,6 +49,10 @@ class PluginServiceTest extends TestCase
 
     private string $fixturePath;
 
+    private Filesystem $filesystem;
+
+    private string $temporaryDir;
+
     protected function setUp(): void
     {
         $this->fixturePath = __DIR__ . '/../../../../../tests/integration/Core/Framework/Plugin/_fixtures/';
@@ -61,6 +67,14 @@ class PluginServiceTest extends TestCase
             static::getContainer()->get(PluginFinder::class)
         );
         $this->context = Context::createDefaultContext();
+
+        $this->filesystem = new Filesystem();
+        $this->temporaryDir = sys_get_temp_dir() . '/' . uniqid('PluginServiceTest_', true);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->filesystem->remove($this->temporaryDir);
     }
 
     public function testRefreshPlugins(): void
@@ -240,6 +254,44 @@ class PluginServiceTest extends TestCase
         static::assertInstanceOf(PluginEntity::class, $plugin);
         $this->assertDefaultPlugin($plugin);
         static::assertNull($plugin->getUpgradeVersion());
+    }
+
+    #[DataProvider('symlinkProvider')]
+    public function testRefreshPluginsKeepsSymlinkedPluginWhenItsComposerJsonBreaks(string $link, string $target): void
+    {
+        $projectDir = $this->temporaryDir . '/project';
+        $composerJsonPath = $this->temporaryDir . '/sources/SwagTestPlugin/composer.json';
+        $this->filesystem->dumpFile($projectDir . '/composer.json', '{}');
+        $this->filesystem->copy($this->fixturePath . 'plugins/SwagTestPlugin/composer.json', $composerJsonPath);
+        $this->filesystem->symlink($this->temporaryDir . '/' . $target, $projectDir . '/' . $link);
+
+        $pluginService = $this->createPluginService(
+            $projectDir . '/custom/plugins',
+            $projectDir,
+            $this->pluginRepo,
+            static::getContainer()->get('language.repository'),
+            static::getContainer()->get(PluginFinder::class)
+        );
+
+        $pluginService->refreshPlugins($this->context, new NullIO());
+        $pluginId = $this->fetchSwagTestPluginEntity()->getId();
+
+        $this->filesystem->dumpFile($composerJsonPath, '{');
+        $errors = $pluginService->refreshPlugins($this->context, new NullIO());
+
+        static::assertInstanceOf(PluginComposerJsonInvalidException::class, $errors->first());
+        static::assertSame(
+            $pluginId,
+            $this->fetchSwagTestPluginEntity()->getId(),
+            'The plugin still exists on disk, so its row must survive the refresh'
+        );
+    }
+
+    public static function symlinkProvider(): \Generator
+    {
+        yield 'only the plugin is symlinked' => ['custom/plugins/SwagTestPlugin', 'sources/SwagTestPlugin'];
+
+        yield 'the whole plugin directory is symlinked' => ['custom/plugins', 'sources'];
     }
 
     private function assertDefaultPlugin(PluginEntity $plugin): void

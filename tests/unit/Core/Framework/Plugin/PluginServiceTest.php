@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Plugin\Exception\ExceptionCollection;
 use Shopware\Core\Framework\Plugin\Exception\PluginComposerJsonInvalidException;
 use Shopware\Core\Framework\Plugin\PluginCollection;
 use Shopware\Core\Framework\Plugin\PluginEntity;
@@ -167,6 +168,60 @@ class PluginServiceTest extends TestCase
         static::assertCount(1, $errors);
         static::assertInstanceOf(PluginComposerJsonInvalidException::class, $errors->first());
         static::assertSame([], $pluginRepo->upserts);
+    }
+
+    public function testRefreshPluginsPreservesErroredPluginsWhileDeletingRemovedOnes(): void
+    {
+        $noAutoloadPackage = $this->getComposerPackage();
+        $noAutoloadPackage->setAutoload([]);
+
+        $noAutoloadStruct = (new PluginFromFileSystemStruct())->assign([
+            'baseClass' => 'NoAutoload\\Plugin',
+            'path' => __DIR__ . '/custom/plugins/NoAutoload',
+            'composerPackage' => $noAutoloadPackage,
+            'managedByComposer' => false,
+        ]);
+
+        $pluginFinder = static::createStub(PluginFinder::class);
+        $pluginFinder->method('findPlugins')->willReturnCallback(
+            static function (string $pluginDir, string $projectDir, ExceptionCollection $errors) use ($noAutoloadStruct): array {
+                $errors->add(new PluginComposerJsonInvalidException(
+                    __DIR__ . '/custom/plugins/BrokenManifest/composer.json',
+                    ['Invalid JSON']
+                ));
+
+                return [$noAutoloadStruct];
+            }
+        );
+
+        $noAutoloadPlugin = (new PluginEntity())->assign([
+            'id' => 'no-autoload-id',
+            'baseClass' => 'NoAutoload\\Plugin',
+            'path' => 'custom/plugins/DirectoryBeforeRename',
+        ]);
+        $brokenManifestPlugin = (new PluginEntity())->assign([
+            'id' => 'broken-manifest-id',
+            'baseClass' => 'BrokenManifest\\Plugin',
+            'path' => 'custom/plugins/BrokenManifest/',
+        ]);
+        $removedPlugin = (new PluginEntity())->assign([
+            'id' => 'removed-id',
+            'baseClass' => 'Removed\\Plugin',
+            'path' => 'custom/plugins/Removed',
+        ]);
+
+        $pluginRepo = new StaticEntityRepository([
+            new PluginCollection([$noAutoloadPlugin, $brokenManifestPlugin, $removedPlugin]),
+        ]);
+
+        $errors = $this->getPluginService($pluginRepo, $pluginFinder)->refreshPlugins(
+            Context::createDefaultContext(),
+            static::createStub(IOInterface::class)
+        );
+
+        static::assertCount(2, $errors);
+        static::assertSame([], $pluginRepo->upserts);
+        static::assertSame([[['id' => 'removed-id']]], $pluginRepo->deletes);
     }
 
     public function testRefreshPluginsKeepsCurrentVersionAndSetsUpgradeVersionForAnInstalledPlugin(): void

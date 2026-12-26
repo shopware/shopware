@@ -1955,6 +1955,26 @@ When it is enabled, the detail page of a main product that displays a variant, f
 Query string and hash are kept, and the response itself does not change.
 The URL is replaced by the new storefront plugin `DisplayedVariantUrl` from the new block `page_product_detail_displayed_variant_url` in `storefront/page/content/product-detail.html.twig`.
 
+### PDF document fonts are cached in `var/dompdf/fonts`
+
+PDF documents now cache their `@font-face` fonts in `var/dompdf/fonts` instead of `vendor/dompdf/dompdf/lib/fonts`.
+The fonts are downloaded once more after the update.
+To reset the cache, delete the directory.
+
+If you installed fonts into the `vendor` directory yourself, for example with dompdf's `load_font.php`, install them again into the new directory.
+
+Set `fontDir` to use another directory, for example when the application directory is read-only:
+
+```yaml
+shopware:
+    dompdf:
+        options:
+            fontDir: '/mnt/writable/dompdf-fonts'
+```
+
+Fonts in a custom `fontDir` are now reused instead of downloaded again for every document.
+The directory can be read-only once it contains all fonts your templates use.
+
 # 6.7.17.1
 
 ## Security Fixes

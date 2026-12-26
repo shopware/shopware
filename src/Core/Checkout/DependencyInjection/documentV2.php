@@ -70,6 +70,9 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
+    $containerConfigurator->parameters()
+        ->set('shopware.dompdf.default_font_dir', '%kernel.project_dir%/var/dompdf/fonts');
+
     $services = $containerConfigurator->services();
 
     $services->set(DocumentDefinition::class)
@@ -229,6 +232,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             param('shopware.dompdf.options'),
+            service(Filesystem::class),
+            param('shopware.dompdf.default_font_dir'),
         ])
         ->tag('shopware.document_v2.renderer');
 

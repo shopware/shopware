@@ -17,6 +17,8 @@ use Shopware\Core\Framework\Deprecation\BCChange\ExperimentalReplacement;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
+use Symfony\Component\Filesystem\Exception\IOException;
+use Symfony\Component\Filesystem\Filesystem;
 
 #[Package('after-sales')]
 #[ExperimentalReplacement(
@@ -42,7 +44,9 @@ class PdfRenderer extends AbstractDocumentTypeRenderer
         private readonly array $dompdfOptions,
         private readonly DocumentTemplateRenderer $documentTemplateRenderer,
         private readonly string $rootDir,
-        private readonly ExtensionDispatcher $extensions
+        private readonly ExtensionDispatcher $extensions,
+        private readonly Filesystem $filesystem,
+        private readonly string $defaultFontDir,
     ) {
     }
 
@@ -67,11 +71,25 @@ class PdfRenderer extends AbstractDocumentTypeRenderer
 
     private function _render(RenderedDocument $document): string
     {
-        $dompdf = new Dompdf();
+        $options = new Options([
+            'fontDir' => $this->defaultFontDir,
+            ...$this->dompdfOptions,
+        ]);
 
-        $options = new Options($this->dompdfOptions);
+        if (!isset($this->dompdfOptions['fontCache'])) {
+            $options->setFontCache($options->getFontDir());
+        }
 
-        $dompdf->setOptions($options);
+        try {
+            $this->filesystem->mkdir([
+                $options->getFontDir(),
+                $options->getFontCache(),
+            ]);
+        } catch (IOException) {
+            // dompdf renders without a font cache, only fonts loaded via @font-face need it
+        }
+
+        $dompdf = new Dompdf($options);
         $dompdf->setPaper($document->getPageSize(), $document->getPageOrientation());
         $dompdf->loadHtml($this->getHtml($document));
 

@@ -13,6 +13,8 @@ use Shopware\Core\Checkout\DocumentV2\Struct\RenderResult;
 use Shopware\Core\Checkout\DocumentV2\Struct\RenderState;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Filesystem\Exception\IOException;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Renders a document into PDF by consuming the {@see HtmlRenderer} output from {@see RenderState}
@@ -32,6 +34,8 @@ final readonly class PdfRenderer extends AbstractDocumentRenderer
      */
     public function __construct(
         private array $dompdfOptions,
+        private Filesystem $filesystem,
+        private string $defaultFontDir,
     ) {
     }
 
@@ -63,8 +67,26 @@ final readonly class PdfRenderer extends AbstractDocumentRenderer
 
         $config = $meta->config;
 
-        $options = new Options($this->dompdfOptions);
+        $options = new Options(
+            [
+                'fontDir' => $this->defaultFontDir,
+                ...$this->dompdfOptions]
+        );
+
         $options->setDefaultMediaType('print');
+
+        if (!isset($this->dompdfOptions['fontCache'])) {
+            $options->setFontCache($options->getFontDir());
+        }
+
+        try {
+            $this->filesystem->mkdir([
+                $options->getFontDir(),
+                $options->getFontCache(),
+            ]);
+        } catch (IOException) {
+            // dompdf renders without a font cache, only fonts loaded via @font-face need it
+        }
 
         $dompdf = new Dompdf($options);
         $dompdf->setPaper($config->pageSize, $config->pageOrientation);

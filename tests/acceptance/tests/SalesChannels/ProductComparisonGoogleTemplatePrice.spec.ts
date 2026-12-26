@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from '@fixtures/AcceptanceTest';
+import { test, expect } from '@fixtures/AcceptanceTest';
 
 const PRODUCT_COMPARISON_TYPE_ID = 'ed535e5722134ac1aa6524f73e26881b';
 const TEMPLATE_DIRECTORY = fileURLToPath(
@@ -81,11 +81,10 @@ test(
                 shippingMethods: [{ id: sc.shippingMethodId }],
             },
         });
-        if (!salesChannelResponse.ok()) {
-            throw new Error(
-                `Failed to create sales channel (${salesChannelResponse.status()}): ${await salesChannelResponse.text()}`,
-            );
-        }
+        expect(
+            salesChannelResponse.ok(),
+            `Failed to create sales channel (${salesChannelResponse.status()}): ${await salesChannelResponse.text()}`,
+        ).toBeTruthy();
         TestDataService.addCreatedRecord('sales-channel', salesChannelId);
 
         const exportResponse = await TestDataService.AdminApiClient.post('product-export?_response=detail', {
@@ -108,9 +107,10 @@ test(
                 footerTemplate: readFileSync(join(TEMPLATE_DIRECTORY, 'footer.xml.twig'), 'utf8'),
             },
         });
-        if (!exportResponse.ok()) {
-            throw new Error(`Failed to create product export (${exportResponse.status()}): ${await exportResponse.text()}`);
-        }
+        expect(
+            exportResponse.ok(),
+            `Failed to create product export (${exportResponse.status()}): ${await exportResponse.text()}`,
+        ).toBeTruthy();
 
         try {
             await test.step('Open the product comparison tab of the sales channel', async () => {

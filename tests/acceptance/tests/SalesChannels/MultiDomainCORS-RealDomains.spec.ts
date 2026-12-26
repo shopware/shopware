@@ -2,6 +2,13 @@ import { test } from '@fixtures/AcceptanceTest';
 
 const CORS_ERROR_PATTERN = /cors|cross-origin|access-control-allow-origin/i;
 
+function buildSecondDomainUrl(uniqueId: string): string {
+    const appUrl = new URL(process.env.APP_URL ?? 'http://localhost:8000/');
+    const port = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
+
+    return `${appUrl.protocol}//second-${uniqueId}.127.0.0.1.nip.io:${port}/`;
+}
+
 test(
     'Storefront loads correctly from a second sales channel domain without CORS errors',
     {
@@ -30,10 +37,7 @@ test(
         // workers against the same shop instance (e.g. the "acceptance-tests-changed" CI job),
         // and a fixed hostname would race multiple runs into creating the same sales channel
         // domain URL, tripping its uniqueness constraint.
-        const appUrl = new URL(process.env.APP_URL ?? 'http://localhost:8000/');
-        const uniqueId = TestDataService.IdProvider.getIdPair().uuid;
-        const port = appUrl.port || (appUrl.protocol === 'https:' ? '443' : '80');
-        const secondDomainUrl = `${appUrl.protocol}//second-${uniqueId}.127.0.0.1.nip.io:${port}/`;
+        const secondDomainUrl = buildSecondDomainUrl(TestDataService.IdProvider.getIdPair().uuid);
 
         await TestDataService.createSalesChannelDomain({ url: secondDomainUrl });
         await TestDataService.clearCaches();
@@ -64,11 +68,11 @@ test(
 
             for (const script of shopwareScripts) {
                 await ShopCustomer.expects(script).toHaveAttribute('src', /.+/);
-                const src = await script.getAttribute('src');
+            }
 
-                if (src && src.startsWith('http')) {
-                    ShopCustomer.expects(new URL(src).host).toBe(pageHost);
-                }
+            const absoluteScripts = await ShopCustomer.page.locator('script[src*="shopware.js"][src^="http"]').all();
+            for (const script of absoluteScripts) {
+                ShopCustomer.expects(new URL((await script.getAttribute('src'))!).host).toBe(pageHost);
             }
         });
 

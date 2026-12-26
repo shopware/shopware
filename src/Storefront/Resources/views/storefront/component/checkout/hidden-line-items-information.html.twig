@@ -8,9 +8,11 @@
              data-value="{{ cart.price.positionPrice }}"
              data-tax="{{ cart.price.calculatedTaxes.amount }}"
         >
+            {% set gaDiscounts = sw_analytics_unit_discounts(lineItems ?? []) %}
             {% for lineItem in lineItems %}
                 {% if lineItem.good %}
-                    {% set gaPrice = lineItem.price.unitPrice %}
+                    {% set gaDiscount = gaDiscounts[lineItem.id] ?? 0 %}
+                    {% set gaPrice = lineItem.price ? (lineItem.price.unitPrice - gaDiscount)|round(8) : null %}
 
                     {% block component_hidden_line_item_information %}
                         {% set categories = lineItem.payload.categoryNames is defined ? lineItem.payload.categoryNames|slice(0, 5) : [] %}
@@ -27,6 +29,7 @@
                               data-name="{{ lineItem.label }}"
                               data-quantity="{{ lineItem.quantity }}"
                               data-price="{{ gaPrice }}"
+                              {% if gaDiscount %}data-discount="{{ gaDiscount }}"{% endif %}
                               data-brand="{{ lineItem.payload.manufacturerName|default('') }}"
                               data-variant="{{ variant }}"
                               {{ categoryAttributes|raw }}

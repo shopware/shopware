@@ -170,6 +170,7 @@ keys
   sw-product.documentForm.fileUploadLabel
   sw-product.documentForm.nameHint
   sw-product.documentForm.removeDescription
+  sw-product.documentForm.removeForVariantSuccess  {count, name}  plural/2
   sw-product.documentForm.removeFromVariants
   sw-product.documentForm.removeFromVariantsHelp
   sw-product.documentForm.removeLanguageVersion  {language}
@@ -178,6 +179,9 @@ keys
   sw-product.documentForm.removeLanguageVersionTitle  {language, name}
   sw-product.documentForm.removeSuccess  {count, name}  plural/3
   sw-product.documentForm.removeTitle  {name}
+  sw-product.documentForm.removedForVariant
+  sw-product.documentForm.restoreForVariant
+  sw-product.documentForm.restoreForVariantSuccess  {count, name}  plural/2
   sw-product.documentForm.restoreInheritanceButton
   sw-product.documentForm.restoreInheritanceDescription
   sw-product.documentForm.restoreInheritanceSuccess

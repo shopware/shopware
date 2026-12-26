@@ -10671,8 +10671,10 @@
                 "sw_product_document_form",
                 "sw_product_document_form_action_download",
                 "sw_product_document_form_action_remove",
+                "sw_product_document_form_action_restore",
                 "sw_product_document_form_actions",
                 "sw_product_document_form_add",
+                "sw_product_document_form_bulk_restore",
                 "sw_product_document_form_edit_modal",
                 "sw_product_document_form_empty",
                 "sw_product_document_form_empty_add",
@@ -37027,6 +37029,9 @@
         "sw-product.documentForm.removeDescription": [
             "sw-product"
         ],
+        "sw-product.documentForm.removeForVariantSuccess": [
+            "sw-product"
+        ],
         "sw-product.documentForm.removeFromVariants": [
             "sw-product"
         ],
@@ -37049,6 +37054,15 @@
             "sw-product"
         ],
         "sw-product.documentForm.removeTitle": [
+            "sw-product"
+        ],
+        "sw-product.documentForm.removedForVariant": [
+            "sw-product"
+        ],
+        "sw-product.documentForm.restoreForVariant": [
+            "sw-product"
+        ],
+        "sw-product.documentForm.restoreForVariantSuccess": [
             "sw-product"
         ],
         "sw-product.documentForm.restoreInheritanceButton": [

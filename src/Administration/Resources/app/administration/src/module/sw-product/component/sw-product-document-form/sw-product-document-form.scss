@@ -15,8 +15,13 @@
         }
     }
 
-    &__cell--fallback {
+    &__cell--fallback,
+    &__cell--removed {
         color: var(--color-text-secondary-default);
+    }
+
+    &__cell--removed &__cell-text {
+        text-decoration: line-through;
     }
 
     &__cell-text {
@@ -63,6 +68,10 @@
 
     .sw-data-grid__table {
         table-layout: fixed;
+    }
+
+    .sw-data-grid__bulk .sw-product-document-form__bulk-restore {
+        margin-right: var(--scale-size-16);
     }
 
     .sw-data-grid .sw-data-grid__cell--selection,

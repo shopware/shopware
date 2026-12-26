@@ -8,7 +8,13 @@ import type { DocumentChanges } from 'src/module/sw-product/service/product-docu
 import type { ProductDocumentUploadSettings } from 'src/module/sw-product/service/product-document.api.service';
 import type { DocumentEdit, DocumentUploadRules } from './sw-product-document-edit-modal';
 import type { DocumentRemoval } from './sw-product-document-remove-modal';
-import { getDocumentMedia, setDocumentMedia } from './product-document.helper';
+import {
+    cloneDocumentToProduct,
+    getDocumentMedia,
+    matchParentDocuments,
+    placeRemovedDocuments,
+    setDocumentMedia,
+} from './product-document.helper';
 import template from './sw-product-document-form.html.twig';
 import './sw-product-document-form.scss';
 
@@ -34,22 +40,6 @@ const columns = [
 ];
 
 const { Context, Store, Utils } = Shopware;
-const { cloneDeep, pick } = Utils.object;
-
-const documentCopyFields = [
-    'position',
-    'title',
-    'mediaId',
-    'customFields',
-    'translated',
-] as const;
-
-const translationCopyFields = [
-    'languageId',
-    'mediaId',
-    'title',
-    'customFields',
-] as const;
 
 /**
  * @private
@@ -124,12 +114,52 @@ export default Shopware.Component.wrapComponentConfig({
                 : this.documents;
         },
 
+        matchedVariantDocuments(): Map<string, Entity<'product_document'>> {
+            return matchParentDocuments(this.parentProduct.documents ?? [], this.documents);
+        },
+
+        /**
+         * Parent documents that were removed from the variant.
+         */
+        removedParentDocuments(): Entity<'product_document'>[] {
+            if (!this.product.parentId || this.isInherited) {
+                return [];
+            }
+
+            return (this.parentProduct.documents ?? []).filter((document) => !this.matchedVariantDocuments.has(document.id));
+        },
+
+        removedParentDocumentIds(): Set<string> {
+            return new Set(this.removedParentDocuments.map(({ id }) => id));
+        },
+
+        matchedVariantDocumentIds(): Set<string> {
+            return new Set([...this.matchedVariantDocuments.values()].map(({ id }) => id));
+        },
+
+        gridDocuments(): Entity<'product_document'>[] {
+            return placeRemovedDocuments(
+                this.currentDocuments,
+                this.parentProduct.documents ?? [],
+                this.removedParentDocumentIds,
+                this.matchedVariantDocumentIds,
+            );
+        },
+
         pageOffset(): number {
             return (this.page - 1) * this.limit;
         },
 
         paginatedDocuments(): Entity<'product_document'>[] {
-            return this.currentDocuments.slice(this.pageOffset, this.pageOffset + this.limit);
+            return this.gridDocuments.slice(this.pageOffset, this.pageOffset + this.limit);
+        },
+
+        selectedRemovedDocuments(): Entity<'product_document'>[] {
+            return this.selectedDocuments.filter((document) => this.isRemovedForVariant(document));
+        },
+
+        selectedRemovableDocuments(): Entity<'product_document'>[] {
+            return this.selectedDocuments.filter((document) => !this.isRemovedForVariant(document));
         },
 
         uploadTag(): string {
@@ -222,8 +252,8 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     watch: {
-        'documents.length'() {
-            const lastPage = Math.max(1, Math.ceil(this.documents.length / this.limit));
+        'gridDocuments.length'() {
+            const lastPage = Math.max(1, Math.ceil(this.gridDocuments.length / this.limit));
             this.page = Math.min(this.page, lastPage);
         },
 
@@ -271,15 +301,11 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         isVariantOnly(document: Entity<'product_document'>): boolean {
-            const mediaId = document.translated?.mediaId;
             return (
                 !!this.product.parentId &&
-                !!mediaId &&
-                !this.parentProduct.documents?.some(
-                    (parentDocument) =>
-                        parentDocument.translated?.mediaId === mediaId ||
-                        parentDocument.translations?.some((translation) => translation.mediaId === mediaId),
-                )
+                !!document.translated?.mediaId &&
+                !this.matchedVariantDocumentIds.has(document.id) &&
+                !this.isRemovedForVariant(document)
             );
         },
 
@@ -353,7 +379,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         openDocumentEditor(document: Entity<'product_document'>): void {
-            if (this.canEditDocuments) {
+            if (this.canEditDocuments && !this.isRemovedForVariant(document)) {
                 this.editingDocument = document;
             }
         },
@@ -435,6 +461,69 @@ export default Shopware.Component.wrapComponentConfig({
 
             const documents = Array.isArray(document) ? document : [document];
             this.documentsToRemove = documents.filter((item) => !this.isMissingLanguageVersion(item));
+
+            const keepsDocuments = this.documentsToRemove.length < this.documents.length;
+            if (this.product.parentId && this.isSystemDefaultLanguage && this.documentsToRemove.length && keepsDocuments) {
+                const [{ translated }] = this.documentsToRemove;
+                const count = this.documentsToRemove.length;
+                this.removeDocuments({
+                    operations: {},
+                    message: this.$t(
+                        'sw-product.documentForm.removeForVariantSuccess',
+                        { count, name: translated?.title ?? '' },
+                        count,
+                    ),
+                });
+            }
+        },
+
+        isRemovedForVariant(document: Entity<'product_document'>): boolean {
+            return this.removedParentDocumentIds.has(document.id);
+        },
+
+        cloneDocument(source: Entity<'product_document'>): Entity<'product_document'> {
+            return cloneDocumentToProduct(
+                source,
+                this.product.id,
+                this.documentRepository,
+                this.entityFactory as EntityFactory,
+            );
+        },
+
+        getDocumentNumber(document: Entity<'product_document'>): string {
+            if (this.isRemovedForVariant(document)) {
+                return '–';
+            }
+
+            return String(this.currentDocuments.indexOf(document) + 1);
+        },
+
+        restoreDocuments(documents: Entity<'product_document'>[]): void {
+            if (!this.canAddDocuments || !documents.length) {
+                return;
+            }
+
+            const isRestored = ({ id }: Entity<'product_document'>) => documents.some((document) => document.id === id);
+            // Walk the grid without the other removed rows, so each copy lands at its row's index.
+            this.gridDocuments
+                .filter((document) => !this.isRemovedForVariant(document) || isRestored(document))
+                .forEach((document, index) => {
+                    if (isRestored(document)) {
+                        this.documents.addAt(this.cloneDocument(document), index);
+                    }
+                });
+            this.refreshPositions(this.documents);
+
+            (this.$refs.documentGrid as DocumentGrid | undefined)?.resetSelection();
+            this.selectedDocuments = [];
+            useSnackbar().addSnackbar({
+                variant: 'success',
+                message: this.$t(
+                    'sw-product.documentForm.restoreForVariantSuccess',
+                    { count: documents.length, name: documents[0].translated?.title ?? '' },
+                    documents.length,
+                ),
+            });
         },
 
         removeDocuments({ operations, message }: DocumentRemoval): void {
@@ -461,24 +550,7 @@ export default Shopware.Component.wrapComponentConfig({
             }
 
             this.isInheritanceRemoved = true;
-            const entityFactory = this.entityFactory as EntityFactory;
-            inheritedDocuments.forEach((source) => {
-                const document = this.documentRepository.create(Context.api);
-                Object.assign(document, cloneDeep(pick(source, documentCopyFields)), { productId: this.product.id });
-                source.translations?.forEach((sourceTranslation) => {
-                    const translation = entityFactory.create(
-                        'product_document_translation',
-                        null,
-                        Context.api,
-                    ) as Entity<'product_document_translation'>;
-                    Object.assign(translation, cloneDeep(pick(sourceTranslation, translationCopyFields)), {
-                        productDocumentId: document.id,
-                        media: sourceTranslation.media,
-                    });
-                    document.translations.add(translation);
-                });
-                this.documents.add(document);
-            });
+            inheritedDocuments.forEach((source) => this.documents.add(this.cloneDocument(source)));
 
             return this.documents;
         },

@@ -845,6 +845,7 @@ With `core.listing.hideCloseoutProductsWhenOutOfStock` active, out-of-stock clos
 The new decoratable `AbstractHiddenCloseoutVariantLoader` returns the variants to leave out, per loaded product.
 The default `HiddenCloseoutVariantLoader` reads them from the cheapest price that the product indexer stores.
 Decorate it when your extension also changes `AbstractProductCloseoutFilterFactory`, so the "from" price follows the same rule as the listing.
+
 ### MCP tools can be marked as deprecated
 
 Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming its replacement:

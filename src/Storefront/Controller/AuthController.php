@@ -44,6 +44,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Exception\InvalidParameterException;
 use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
+use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Validator\Constraints\EqualTo;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
@@ -69,6 +70,7 @@ class AuthController extends StorefrontController
         private readonly AccountRecoverPasswordPageLoader $recoverPasswordPageLoader,
         private readonly AbstractConvertGuestRoute $convertGuestRoute,
         private readonly SystemConfigService $systemConfigService,
+        private readonly RouterInterface $router,
     ) {
     }
 
@@ -94,6 +96,13 @@ class AuthController extends StorefrontController
             ?? ($customer?->getGuest() ? 'frontend.account.logout.page' : 'frontend.account.home.page'));
 
         if ($customer !== null) {
+            // A guest cannot open pages that require a registered customer. Sending them
+            // back to such a redirect target loops between that page and the login page,
+            // so log the guest out instead, as when no redirect target is given.
+            if ($customer->getGuest() && !$this->isGuestAccessibleRoute($redirect)) {
+                $redirect = 'frontend.account.logout.page';
+            }
+
             $request->request->set('redirectTo', $redirect);
 
             return $this->createActionResponse($request);
@@ -113,6 +122,18 @@ class AuthController extends StorefrontController
             'errorSnippet' => $request->attributes->get('errorSnippet'),
             'data' => $data,
         ]);
+    }
+
+    private function isGuestAccessibleRoute(string $routeName): bool
+    {
+        $route = $this->router->getRouteCollection()->get($routeName);
+
+        if ($route === null) {
+            return false;
+        }
+
+        return !$route->getDefault(PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED)
+            || (bool) $route->getDefault(PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED_ALLOW_GUEST);
     }
 
     #[Route(

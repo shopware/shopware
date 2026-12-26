@@ -8,12 +8,13 @@
  *
  * Kinds: `get`, `getter`, `commit`, `dispatch`, `register`, `unregister`, `map`, and `unsupported` with the reason
  * the codemod cannot rewrite it. A spot that starts at the store also has its `root`: `Shopware.State`, the alias or
- * `this.$store`. The index and the rule both read spots with this file, so they always agree.
+ * `this.$store`. A `map` spot has its `helper` and the `entries` it maps. The index and the rule both read spots with this file, so they always agree.
  */
 
 const { stringValue } = require('./component-tags');
 const { propertyName } = require('./member-usage');
 const { memberPath, isFactoryContainer } = require('./global-calls');
+const { withoutTypeCast } = require('./scripts');
 
 const MAP_HELPERS = [
     'mapVuexState',
@@ -239,15 +240,87 @@ function mapHelperName(call) {
     return MAP_HELPERS.includes(name) ? name : null;
 }
 
-/** A `mapVuexState('m', …)` call. */
-function classifyMapHelper(call, helper) {
+/**
+ * The declarators `const { … } = Shopware.Component.getComponentHelper()` of an AST, where the `mapVuex*` helpers come
+ * from.
+ */
+function componentHelperDeclarators(ast) {
+    const found = [];
+
+    walkWithParents(ast, (node) => {
+        const init = node.type === 'VariableDeclarator' ? withoutTypeCast(node.init) : null;
+        const callee = init?.type === 'CallExpression' ? init.callee : null;
+        const name = callee?.type === 'Identifier' ? callee.name : callee && propertyName(callee);
+
+        if (node.id?.type === 'ObjectPattern' && name === 'getComponentHelper') {
+            found.push(node);
+        }
+    });
+
+    return found;
+}
+
+/** The local names the declarators bind to the properties of the component helper. */
+function componentHelperNames(declarators) {
+    return new Set(
+        declarators.flatMap((declarator) =>
+            declarator.id.properties
+                .filter((property) => property.type === 'Property' && property.value.type === 'Identifier')
+                .map((property) => property.value.name),
+        ),
+    );
+}
+
+/**
+ * The entries a `mapVuex*` call maps, as `{ target, fn }`: `target` is the member of the module, or `null` for a
+ * function `fn`. `null` when the codemod cannot read them.
+ */
+function mapEntries(argument, helper) {
+    if (argument?.type === 'ArrayExpression') {
+        const targets = argument.elements.map((element) => stringValue(element));
+
+        return targets.includes(null) ? null : targets.map((target) => ({ target, fn: null }));
+    }
+
+    if (argument?.type !== 'ObjectExpression') {
+        return null;
+    }
+
+    const entries = argument.properties.map((property) => {
+        const value = property.type === 'Property' && !property.computed ? withoutTypeCast(property.value) : null;
+        const target = value ? stringValue(value) : null;
+
+        if (target !== null) {
+            return { target, fn: null };
+        }
+
+        const isFunction = ['FunctionExpression', 'ArrowFunctionExpression'].includes(value?.type);
+
+        return isFunction && helper === 'mapVuexState' ? { target: null, fn: value } : null;
+    });
+
+    return entries.includes(null) ? null : entries;
+}
+
+/** A `mapVuexState('m', …)` call. `helperNames` are the names the component helper binds in the file. */
+function classifyMapHelper(call, helper, helperNames) {
     const module = stringValue(call.arguments[0]);
 
     if (module === null) {
         return unsupported(call, null, `${helper}() does not name its module with a literal`);
     }
 
-    return { kind: 'map', helper, module, node: call };
+    if (call.callee.type === 'Identifier' && !helperNames.has(helper)) {
+        return unsupported(call, module, `${helper}() does not come from Shopware.Component.getComponentHelper()`);
+    }
+
+    const entries = call.arguments.length === 2 ? mapEntries(call.arguments[1], helper) : null;
+
+    if (!entries) {
+        return unsupported(call, module, `${helper}() maps something other than a list or an object of names`);
+    }
+
+    return { kind: 'map', helper, module, node: call, entries };
 }
 
 /**
@@ -285,13 +358,14 @@ function walkWithParents(root, visit) {
  */
 function scriptSpots(ast, aliases) {
     const spots = [];
+    const helperNames = componentHelperNames(componentHelperDeclarators(ast));
 
     walkWithParents(ast, (node) => {
         if (node.type === 'CallExpression') {
             const helper = mapHelperName(node);
 
             if (helper) {
-                spots.push(classifyMapHelper(node, helper));
+                spots.push(classifyMapHelper(node, helper, helperNames));
             }
 
             return;
@@ -331,6 +405,7 @@ function templateStoreUses(text) {
 }
 
 module.exports = {
+    componentHelperDeclarators,
     scriptSpots,
     templateText,
     templateStoreUses,

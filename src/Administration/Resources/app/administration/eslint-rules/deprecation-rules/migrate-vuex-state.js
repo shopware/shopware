@@ -24,11 +24,18 @@ const {
     templateLineStart,
     splitsScriptToken,
 } = require('./upgrade-helpers/todo-comment');
-const { scriptSpots } = require('./upgrade-helpers/vuex-access');
+const { componentHelperDeclarators, scriptSpots } = require('./upgrade-helpers/vuex-access');
 const { anchorsOf } = require('./upgrade-helpers/vuex-anchor');
 const { readDefinition, usesOf } = require('./upgrade-helpers/vuex-definition');
 const { getVuexIndex } = require('./upgrade-helpers/vuex-index');
-const { aliasEdits, applyEdits, definitionEdits, overlaps, spotEdits } = require('./upgrade-helpers/vuex-rewrite');
+const {
+    aliasEdits,
+    applyEdits,
+    componentHelperEdits,
+    definitionEdits,
+    overlaps,
+    spotEdits,
+} = require('./upgrade-helpers/vuex-rewrite');
 
 const ID = 'vuex-migration';
 const TAG = todoTag(ID);
@@ -182,7 +189,7 @@ module.exports = {
 
                 reference(spot.node.range[0], module);
                 rewrites.push(...spotEdits(spot, module, sourceCode));
-                rewritten.add(spot.root);
+                rewritten.add(spot.kind === 'map' ? spot.node.callee : spot.root);
             }
 
             for (const module of index.modules.values()) {
@@ -199,7 +206,10 @@ module.exports = {
                 }
             }
 
-            rewrites.push(...aliasEdits(sourceCode, aliases, rewritten));
+            rewrites.push(
+                ...aliasEdits(sourceCode, aliases, rewritten),
+                ...componentHelperEdits(sourceCode, componentHelperDeclarators(sourceCode.ast), rewritten),
+            );
         };
 
         const plan = () => {

@@ -305,4 +305,89 @@ describe('vuex-migration rewrites', () => {
             text(['const State = Shopware.State;', '', "Shopware.Store.register({ id: 'acmeOther', state: () => ({}) });", "State.commit('swOrder/setCart', null);"]),
         );
     });
+
+    /**
+     * @behavior
+     */
+    it('maps the store with mapState() and mapActions() instead of the mapVuex helpers', () => {
+        project = createProject({
+            'main.js': MAIN,
+            'state/acme-flow.store.js': STORE,
+            'component/acme-card/index.ts': [
+                'const { mapVuexState, mapVuexGetters, mapVuexMutations, mapVuexActions } = Shopware.Component.getComponentHelper() as ComponentHelper;',
+                '',
+                'export default {',
+                '    computed: {',
+                "        ...mapVuexState<AcmeState>('acmeFlow', ['warning']),",
+                "        ...mapVuexState('acmeFlow', { first: (state) => state.list[0] }),",
+                "        ...mapVuexGetters('acmeFlow', ['count']),",
+                "        ...mapVuexState('swProductDetail', ['product']),",
+                '    },',
+                '',
+                '    methods: {',
+                "        ...mapVuexMutations('acmeFlow', ['setWarning']),",
+                "        ...mapVuexActions('acmeFlow', { reloadFlow: 'reload' }),",
+                '    },',
+                '};',
+            ],
+        });
+        project.run();
+
+        expect(project.read('component/acme-card/index.ts')).toBe(
+            text([
+                'const { mapVuexState, mapState, mapActions } = Shopware.Component.getComponentHelper() as ComponentHelper;',
+                '',
+                'export default {',
+                '    computed: {',
+                "        ...mapState(() => Shopware.Store.get('acmeFlow'), ['warning']),",
+                "        ...mapState(() => Shopware.Store.get('acmeFlow'), { first: (state) => state.list[0] }),",
+                "        ...mapState(() => Shopware.Store.get('acmeFlow'), ['count']),",
+                "        ...mapVuexState('swProductDetail', ['product']),",
+                '    },',
+                '',
+                '    methods: {',
+                "        ...mapActions(() => Shopware.Store.get('acmeFlow'), ['setWarning']),",
+                "        ...mapActions(() => Shopware.Store.get('acmeFlow'), { reloadFlow: 'reload' }),",
+                '    },',
+                '};',
+            ]),
+        );
+    });
+
+    /**
+     * @behavior
+     */
+    it('adds the Pinia helpers to a destructuring that already has one of them', () => {
+        project = createProject({
+            'main.js': MAIN,
+            'state/acme-flow.store.js': STORE,
+            'component/acme-card/index.js': [
+                'const {',
+                '    mapState,',
+                '    mapVuexState,',
+                '    mapVuexMutations,',
+                '} = Shopware.Component.getComponentHelper();',
+                '',
+                'export default {',
+                "    computed: mapVuexState('acmeFlow', ['warning']),",
+                "    methods: mapVuexMutations('acmeFlow', ['setWarning']),",
+                '};',
+            ],
+        });
+        project.run();
+
+        expect(project.read('component/acme-card/index.js')).toBe(
+            text([
+                'const {',
+                '    mapState,',
+                '    mapActions,',
+                '} = Shopware.Component.getComponentHelper();',
+                '',
+                'export default {',
+                "    computed: mapState(() => Shopware.Store.get('acmeFlow'), ['warning']),",
+                "    methods: mapActions(() => Shopware.Store.get('acmeFlow'), ['setWarning']),",
+                '};',
+            ]),
+        );
+    });
 });

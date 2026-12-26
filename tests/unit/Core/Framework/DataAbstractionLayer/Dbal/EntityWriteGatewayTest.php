@@ -198,6 +198,137 @@ class EntityWriteGatewayTest extends TestCase
         static::assertSame($state, $existence->getState());
     }
 
+    /**
+     * @param list<array<string, string>> $commandPrimaryKeys
+     * @param list<array<string, mixed>> $loadedStates
+     * @param list<array<string, mixed>> $expectedBeforeStates
+     */
+    #[DataProvider('changeSetLookupProvider')]
+    public function testGenerateChangeSetsMatchesStatesByPrimaryKey(
+        array $commandPrimaryKeys,
+        array $loadedStates,
+        array $expectedBeforeStates,
+    ): void {
+        $definition = new class extends EntityDefinition {
+            public function getEntityName(): string
+            {
+                return 'changeset_test';
+            }
+
+            protected function defineFields(): FieldCollection
+            {
+                return new FieldCollection([
+                    (new StringField('id', 'id'))->addFlags(new PrimaryKey(), new Required()),
+                    (new StringField('version_id', 'versionId'))->addFlags(new PrimaryKey()),
+                    (new StringField('name', 'name'))->addFlags(new Required()),
+                ]);
+            }
+        };
+
+        $rowLoader = $this->createMock(RowLoader::class);
+        $rowLoader->expects($this->once())
+            ->method('load')
+            ->with('changeset_test', $commandPrimaryKeys)
+            ->willReturn($loadedStates);
+
+        $connection = $this->createTransactionConnection();
+        $gateway = $this->createGateway(connection: $connection, rowLoader: $rowLoader);
+        new StaticDefinitionInstanceRegistry(
+            [$definition],
+            static::createStub(ValidatorInterface::class),
+            $gateway
+        );
+
+        $commands = [];
+        foreach ($commandPrimaryKeys as $index => $primaryKey) {
+            $existence = new EntityExistence('changeset_test', $primaryKey, true, false, false, []);
+            $command = new UpdateCommand($definition, ['name' => 'new-' . $index], $primaryKey, $existence, '/' . $index);
+            $command->requestChangeSet();
+            $commands[] = $command;
+        }
+
+        $gateway->execute($commands, WriteContext::createFromContext(Context::createDefaultContext()));
+
+        foreach ($commands as $index => $command) {
+            $changeSet = $command->getChangeSet();
+            static::assertNotNull($changeSet);
+            static::assertSame($expectedBeforeStates[$index], $changeSet->getBefore(null));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     commandPrimaryKeys: list<array<string, string>>,
+     *     loadedStates: list<array<string, mixed>>,
+     *     expectedBeforeStates: list<array<string, mixed>>,
+     * }>
+     */
+    public static function changeSetLookupProvider(): iterable
+    {
+        $id1 = Uuid::randomBytes();
+        $id2 = Uuid::randomBytes();
+        $idMissing = Uuid::randomBytes();
+        $state1 = ['id' => $id1, 'name' => 'first'];
+        $state2 = ['id' => $id2, 'name' => 'second'];
+
+        yield 'single-column binary primary keys out of order with missing row' => [
+            'commandPrimaryKeys' => [['id' => $id1], ['id' => $idMissing], ['id' => $id2]],
+            'loadedStates' => [$state2, $state1],
+            'expectedBeforeStates' => [$state1, [], $state2],
+        ];
+
+        yield 'composite primary keys that collide when joined by a delimiter' => [
+            'commandPrimaryKeys' => [
+                ['id' => 'ab', 'version_id' => 'c'],
+                ['id' => 'a', 'version_id' => 'bc'],
+                ['id' => 'a|b', 'version_id' => 'c'],
+                ['id' => 'a', 'version_id' => 'b|c'],
+                ['id' => "a\0b", 'version_id' => 'c'],
+                ['id' => 'a', 'version_id' => "b\0c"],
+            ],
+            'loadedStates' => [
+                ['id' => 'a', 'version_id' => "b\0c", 'name' => 'sixth'],
+                ['id' => "a\0b", 'version_id' => 'c', 'name' => 'fifth'],
+                ['id' => 'a', 'version_id' => 'b|c', 'name' => 'fourth'],
+                ['id' => 'a|b', 'version_id' => 'c', 'name' => 'third'],
+                ['id' => 'a', 'version_id' => 'bc', 'name' => 'second'],
+                ['id' => 'ab', 'version_id' => 'c', 'name' => 'first'],
+            ],
+            'expectedBeforeStates' => [
+                ['id' => 'ab', 'version_id' => 'c', 'name' => 'first'],
+                ['id' => 'a', 'version_id' => 'bc', 'name' => 'second'],
+                ['id' => 'a|b', 'version_id' => 'c', 'name' => 'third'],
+                ['id' => 'a', 'version_id' => 'b|c', 'name' => 'fourth'],
+                ['id' => "a\0b", 'version_id' => 'c', 'name' => 'fifth'],
+                ['id' => 'a', 'version_id' => "b\0c", 'name' => 'sixth'],
+            ],
+        ];
+
+        $stateAb = ['id' => 'a', 'version_id' => 'b', 'name' => 'first'];
+        $stateBa = ['id' => 'b', 'version_id' => 'a', 'name' => 'second'];
+
+        yield 'composite primary keys with a different column order per command' => [
+            'commandPrimaryKeys' => [
+                ['id' => 'a', 'version_id' => 'b'],
+                ['version_id' => 'a', 'id' => 'b'],
+            ],
+            'loadedStates' => [$stateBa, $stateAb],
+            'expectedBeforeStates' => [$stateAb, $stateBa],
+        ];
+
+        $parentState = ['id' => 'X', 'version_id' => 'L', 'name' => 'parent'];
+        $childState = ['id' => 'Y', 'version_id' => 'L', 'name' => 'X'];
+
+        yield 'non-primary-key column value matching another primary key' => [
+            'commandPrimaryKeys' => [
+                ['id' => 'X', 'version_id' => 'L'],
+                ['id' => 'Y', 'version_id' => 'L'],
+            ],
+            'loadedStates' => [$childState, $parentState],
+            'expectedBeforeStates' => [$parentState, $childState],
+        ];
+    }
+
     public function testRetryClearsExceptionsFromFailedAttempt(): void
     {
         $recordChangedException = new DriverException(
@@ -560,8 +691,11 @@ class EntityWriteGatewayTest extends TestCase
         return $connection;
     }
 
-    private function createGateway(?Connection $connection = null, ?DefinitionInstanceRegistry $registry = null): EntityWriteGateway
-    {
+    private function createGateway(
+        ?Connection $connection = null,
+        ?DefinitionInstanceRegistry $registry = null,
+        ?RowLoader $rowLoader = null,
+    ): EntityWriteGateway {
         $connection ??= new FakeConnection([]);
 
         return new EntityWriteGateway(
@@ -570,7 +704,7 @@ class EntityWriteGatewayTest extends TestCase
             $this->dispatcher,
             static::createStub(ExceptionHandlerRegistry::class),
             $registry ?? static::createStub(DefinitionInstanceRegistry::class),
-            new RowLoader($connection),
+            $rowLoader ?? new RowLoader($connection),
         );
     }
 

@@ -48,6 +48,10 @@ export const EXPECTED_PACKAGE_JSON_FILES: readonly PackageInfo[] = [
         name: 'ESLint Test Rules',
     },
     {
+        path: './src/Administration/Resources/app/administration/admin-tooling/package.json',
+        name: 'Administration Tooling Package',
+    },
+    {
         path: './src/Administration/Resources/app/administration/package.json',
         name: 'Administration Main',
         hasCustomAuditScript: true,

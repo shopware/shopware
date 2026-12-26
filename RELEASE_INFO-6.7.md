@@ -1582,6 +1582,8 @@ Run the tooling script in the Administration folder of a Shopware checkout inste
 npm run extension-tooling:upgrade -- --extension=/path/to/MyPlugin --write
 ```
 
+A relative path then starts at the folder npm was started in.
+
 ### Read the result of `administration:upgrade-extensions` as JSON
 
 `administration:upgrade-extensions -- --json` prints the result as one JSON document instead of the report, so a program such as shopware-cli can read it.

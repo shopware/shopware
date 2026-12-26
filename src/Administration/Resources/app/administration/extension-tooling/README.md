@@ -218,7 +218,8 @@ With shopware-cli use `shopware-cli project console administration:upgrade-exten
   Repeat the option for more extensions; it cannot be combined with `--only` or `--all`.
 - Without a shop, for example for a plugin repository in CI, `--extension` needs no project root.
   Run `npm run extension-tooling:upgrade -- --extension=/path/to/MyPlugin` in the Administration folder.
-  A relative path then starts at the folder the command runs in.
+  A relative path then starts at the folder npm was started in.
+  With `npm --prefix <Administration folder> run extension-tooling:upgrade` that can be any folder.
 - `--json` prints the result as one JSON document instead of the report, for programs such as shopware-cli.
   Each entry of `extensions` has the `name`, the absolute `path`, the reason it was `skipped` or `null`, the `codemods`, the `changedFiles`, `warnings` and `errors`.
   Each codemod has its `id`, whether it was `enabled`, its number of `changes` and `files`, and the `manual` spots with `file`, `line`, `column` and `message`.

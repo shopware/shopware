@@ -3,6 +3,8 @@
 /Resources/ide-twig.json export-ignore
 /Resources/app/administration/build/nuxt-component-library export-ignore
 /Resources/app/administration/build/artifacts export-ignore
+# The npm package @shopware-ag/admin-tooling is published on its own and not used inside a shop
+/Resources/app/administration/admin-tooling export-ignore
 # test/ ships as the Jest harness of extension-tooling/jest.mjs, except its platform-only parts
 /Resources/app/administration/test/eslint export-ignore
 /Resources/app/administration/test/webpack export-ignore

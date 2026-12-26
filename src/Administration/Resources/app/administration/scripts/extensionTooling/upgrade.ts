@@ -129,11 +129,22 @@ function gitState(directory: string): 'clean' | 'dirty' | 'untracked' {
     return status.stdout.trim() === '' ? 'clean' : 'dirty';
 }
 
-function writeCodemodConfig(administrationRoot: string, codemods: EslintCodemod[]): string {
+/** The options of a codemod rule in a run that applies `codemods`, with the source folders where it asks for them. */
+function ruleOptions(codemod: EslintCodemod, codemods: EslintCodemod[], sourceDirectories: string[]) {
+    const wanted = codemod.sourceDirectories;
+    const applies = wanted === true || (wanted !== undefined && codemods.some((candidate) => candidate.id === wanted.with));
+
+    return applies ? { ...codemod.options, sourceDirectories } : codemod.options;
+}
+
+function writeCodemodConfig(administrationRoot: string, codemods: EslintCodemod[], sourceDirectories: string[]): string {
     const configDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-admin-codemods-'));
     const configPath = path.join(configDirectory, 'eslint.config.mjs');
     const factoryUrl = pathToFileURL(path.join(administrationRoot, 'extension-tooling', 'codemods.mjs')).href;
-    const entry = ({ rule, options }: EslintCodemod) => ({ rule, options });
+    const entry = (codemod: EslintCodemod) => ({
+        rule: codemod.rule,
+        options: ruleOptions(codemod, codemods, sourceDirectories),
+    });
     const rules = {
         scriptRules: codemods.filter((codemod) => codemod.scope !== 'template').map(entry),
         templateRules: codemods.filter((codemod) => codemod.scope !== 'script').map(entry),
@@ -245,7 +256,7 @@ function emptyRunResult(codemods: Codemod[]): CodemodRunResult {
 function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]): CodemodRunResult {
     const result = emptyRunResult(codemods);
     const codemodByRule = new Map(codemods.map((codemod) => [codemod.rule, codemod]));
-    const configPath = writeCodemodConfig(context.administrationRoot, codemods);
+    const configPath = writeCodemodConfig(context.administrationRoot, codemods, context.sourceDirectories);
     const relativeFile = (filePath: string) => toPosix(path.relative(context.extensionRoot, filePath));
     const tallyOf = (message: EslintMessage) => {
         const codemod = message.ruleId ? codemodByRule.get(message.ruleId) : undefined;

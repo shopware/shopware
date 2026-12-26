@@ -136,7 +136,7 @@ class EntityAggregator implements EntityAggregatorInterface
             case DateHistogramAggregation::PER_DAY:
                 return $date->format('Y-m-d 00:00:00');
             case DateHistogramAggregation::PER_WEEK:
-                return $date->format('Y W');
+                return $date->format('o W');
             case DateHistogramAggregation::PER_MONTH:
                 return $date->format('Y-m-01 00:00:00');
             case DateHistogramAggregation::PER_QUARTER:
@@ -324,7 +324,7 @@ class EntityAggregator implements EntityAggregatorInterface
             DateHistogramAggregation::PER_MINUTE => 'DATE_FORMAT(' . $accessor . ', \'%Y-%m-%d %H:%i\')',
             DateHistogramAggregation::PER_HOUR => 'DATE_FORMAT(' . $accessor . ', \'%Y-%m-%d %H\')',
             DateHistogramAggregation::PER_DAY => 'DATE_FORMAT(' . $accessor . ', \'%Y-%m-%d\')',
-            DateHistogramAggregation::PER_WEEK => 'DATE_FORMAT(' . $accessor . ', \'%Y-%v\')',
+            DateHistogramAggregation::PER_WEEK => 'DATE_FORMAT(' . $accessor . ', \'%x-%v\')',
             DateHistogramAggregation::PER_MONTH => 'DATE_FORMAT(' . $accessor . ', \'%Y-%m\')',
             DateHistogramAggregation::PER_QUARTER => 'CONCAT(DATE_FORMAT(' . $accessor . ', \'%Y\'), \'-\', QUARTER(' . $accessor . '))',
             DateHistogramAggregation::PER_YEAR => 'DATE_FORMAT(' . $accessor . ', \'%Y\')',

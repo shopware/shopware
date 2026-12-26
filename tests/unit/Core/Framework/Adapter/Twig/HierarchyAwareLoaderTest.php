@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Environment;
 use Twig\Error\LoaderError;
 use Twig\Loader\ArrayLoader;
+use Twig\Loader\ChainLoader;
 use Twig\Loader\LoaderInterface;
 use Twig\Source;
 
@@ -150,6 +151,48 @@ class HierarchyAwareLoaderTest extends TestCase
         static::assertFalse($loader->isFresh('page.html.twig', 42));
         static::assertFalse($loader->exists('missing.html.twig'));
         static::assertSame($inner, $loader->getInnerLoader());
+    }
+
+    public function testTemplateRemovedBehindAChainLoaderIsMissingAfterReset(): void
+    {
+        $chainedLoader = static::createStub(LoaderInterface::class);
+        $chainedLoader->method('exists')->willReturnOnConsecutiveCalls(true, false);
+        $loader = new HierarchyAwareLoader(new ChainLoader([$chainedLoader]), $this->currentNamespaceHierarchy);
+        static::assertTrue($loader->exists('page.html.twig'));
+        static::assertTrue($loader->exists('page.html.twig'), 'The answer is kept until the next reset');
+
+        $loader->reset();
+
+        static::assertFalse($loader->exists('page.html.twig'));
+    }
+
+    public function testTemplateAddedBehindAChainLoaderExistsAfterReset(): void
+    {
+        $chainedLoader = new ArrayLoader();
+        $loader = new HierarchyAwareLoader(new ChainLoader([$chainedLoader]), $this->currentNamespaceHierarchy);
+        static::assertFalse($loader->exists('page.html.twig'));
+
+        $chainedLoader->setTemplate('page.html.twig', 'page');
+        static::assertFalse($loader->exists('page.html.twig'), 'The answer is kept until the next reset');
+
+        $loader->reset();
+
+        static::assertTrue($loader->exists('page.html.twig'));
+    }
+
+    public function testAutoReloadBypassesAndClearsCachedExistsAnswers(): void
+    {
+        $chainedLoader = new ArrayLoader();
+        $environment = new Environment($chainedLoader, ['auto_reload' => false]);
+        $loader = new HierarchyAwareLoader(new ChainLoader([$chainedLoader]), $this->currentNamespaceHierarchy, static fn (): Environment => $environment);
+        static::assertFalse($loader->exists('page.html.twig'));
+
+        $environment->enableAutoReload();
+        $chainedLoader->setTemplate('page.html.twig', 'page');
+        static::assertTrue($loader->exists('page.html.twig'));
+
+        $environment->disableAutoReload();
+        static::assertTrue($loader->exists('page.html.twig'), 'The answer from before auto-reload was enabled must not come back');
     }
 
     public function testMissingTemplateThrowsWithoutBuildingTheHierarchy(): void

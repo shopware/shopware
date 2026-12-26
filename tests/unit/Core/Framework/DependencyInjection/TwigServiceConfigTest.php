@@ -4,8 +4,12 @@ namespace Shopware\Tests\Unit\Core\Framework\DependencyInjection;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Twig\EntityTemplateLoader;
 use Shopware\Core\Framework\Adapter\Twig\HierarchyAwareLoader;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
+use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
+use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
+use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Bundle\MonologBundle\DependencyInjection\MonologExtension;
 use Symfony\Component\Config\FileLocator;
@@ -36,6 +40,19 @@ class TwigServiceConfigTest extends TestCase
         static::assertSame(
             [['method' => 'reset']],
             $this->container->getDefinition(CurrentNamespaceHierarchy::class)->getTag('kernel.reset'),
+        );
+    }
+
+    public function testCurrentNamespaceHierarchyGetsTheEntityTemplateLoader(): void
+    {
+        static::assertEquals(
+            [
+                new Reference(NamespaceHierarchyBuilder::class),
+                new Reference(TemplateScopeDetector::class),
+                new Reference(ActiveAppsLoader::class),
+                new Reference(EntityTemplateLoader::class),
+            ],
+            $this->container->getDefinition(CurrentNamespaceHierarchy::class)->getArguments(),
         );
     }
 

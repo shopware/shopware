@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Adapter\Twig\NamespaceHierarchy;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\Twig\EntityTemplateLoader;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\NamespaceHierarchyBuilder;
 use Shopware\Core\Framework\Adapter\Twig\TemplateScopeDetector;
@@ -50,6 +51,26 @@ class CurrentNamespaceHierarchyTest extends TestCase
 
         static::assertSame(['Storefront' => 0], $currentNamespaceHierarchy->get());
         static::assertNotSame($themeCompileKey, $currentNamespaceHierarchy->getCompileKey());
+    }
+
+    public function testReadsTheTemplateNamesHashOncePerResetCycle(): void
+    {
+        $hierarchyBuilder = static::createStub(NamespaceHierarchyBuilder::class);
+        $hierarchyBuilder->method('buildHierarchy')->willReturn(['Storefront' => 0]);
+        $entityTemplateLoader = $this->createMock(EntityTemplateLoader::class);
+        $entityTemplateLoader->expects($this->exactly(2))->method('getTemplateNamesHash')->willReturnOnConsecutiveCalls('templatesBeforeUpdate', 'templatesAfterUpdate');
+        $currentNamespaceHierarchy = new CurrentNamespaceHierarchy(
+            $hierarchyBuilder,
+            new TemplateScopeDetector($this->requestStack),
+            entityTemplateLoader: $entityTemplateLoader,
+        );
+
+        $cacheKeyBeforeUpdate = $currentNamespaceHierarchy->getCacheKey();
+        static::assertSame($cacheKeyBeforeUpdate, $currentNamespaceHierarchy->getCacheKey());
+
+        $currentNamespaceHierarchy->reset();
+
+        static::assertNotSame($cacheKeyBeforeUpdate, $currentNamespaceHierarchy->getCacheKey());
     }
 
     /**

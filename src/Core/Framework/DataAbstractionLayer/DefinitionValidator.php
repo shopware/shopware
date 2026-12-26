@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Index\IndexType;
+use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\DefinitionNotFoundException;
@@ -129,7 +130,7 @@ class DefinitionValidator
 
     private const DELETE_FLAG_TO_ACTION_MAPPING = [
         CascadeDelete::class => ['CASCADE'],
-        RestrictDelete::class => ['RESTRICT', null, false],
+        RestrictDelete::class => ['RESTRICT', 'NO ACTION'],
         SetNullOnDelete::class => ['SET NULL'],
     ];
 
@@ -1429,8 +1430,13 @@ class DefinitionValidator
             ?? $association->getFlag(SetNullOnDelete::class);
 
         foreach ($fks as $fk) {
-            if ($fk->getReferencedTableName()->toString() !== $definition->getEntityName()
-                || !\in_array($association->getReferenceField(), $fk->getReferencingColumnNames(), true)
+            $referencingColumnNames = array_map(
+                static fn (UnqualifiedName $column): string => $column->getIdentifier()->getValue(),
+                $fk->getReferencingColumnNames()
+            );
+
+            if ($fk->getReferencedTableName()->getUnqualifiedName()->getValue() !== $definition->getEntityName()
+                || !\in_array($association->getReferenceField(), $referencingColumnNames, true)
             ) {
                 continue;
             }
@@ -1446,7 +1452,7 @@ class DefinitionValidator
             $associationViolations[$this->displayName($definition)][] = \sprintf(
                 'ForeignKey "%s" on entity "%s" has wrong OnDelete behaviour, behaviour should be "%s",'
                 . 'because Association "%s" on entity "%s" defined flag "%s", got "%s" instead.',
-                $fk->getObjectName()?->toString(),
+                $fk->getObjectName()?->getIdentifier()->getValue(),
                 $reference->getEntityName(),
                 self::DELETE_FLAG_TO_ACTION_MAPPING[$deleteFlag::class][0],
                 $association->getPropertyName(),

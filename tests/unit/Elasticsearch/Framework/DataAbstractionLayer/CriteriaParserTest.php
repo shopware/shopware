@@ -24,8 +24,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MaxAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
@@ -154,6 +158,167 @@ class CriteriaParserTest extends TestCase
 
         static::assertInstanceOf(CardinalityAggregation::class, $esAgg);
         static::assertSame(['cardinality' => ['field' => 'manufacturerId', 'precision_threshold' => 40000]], $esAgg->toArray());
+    }
+
+    /**
+     * @param list<Filter> $filters
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('filterAggregationProvider')]
+    public function testParseFilterAggregation(Aggregation $aggregation, array $filters, array $expected): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        );
+
+        $esAgg = $parser->parseAggregation(
+            new FilterAggregation('filter', $aggregation, $filters),
+            $this->getDefinition(),
+            Context::createDefaultContext()
+        );
+
+        static::assertNotNull($esAgg);
+        static::assertEquals($expected, $esAgg->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{Aggregation, list<Filter>, array<string, mixed>}>
+     */
+    public static function filterAggregationProvider(): iterable
+    {
+        yield 'nested filter first: inner aggregation runs on the root documents that match it' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1')],
+            [
+                'filter' => ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'plain filter before a nested filter' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('productNumber', 'SW-1'), new EqualsFilter('manufacturer.id', 'm1')],
+            [
+                'filter' => [
+                    'bool' => [
+                        'must' => [
+                            ['term' => ['productNumber' => 'SW-1']],
+                            ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                        ],
+                    ],
+                ],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'two nested filters on different associations' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('unit.id', 'u1')],
+            [
+                'filter' => [
+                    'bool' => [
+                        'must' => [
+                            ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                            ['nested' => ['path' => 'unit', 'query' => ['term' => ['unit.id' => 'u1']]]],
+                        ],
+                    ],
+                ],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'two filters on one association select the same nested document' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('manufacturer.mediaId', 'media-1')],
+            [
+                'filter' => [
+                    'nested' => [
+                        'path' => 'manufacturer',
+                        'query' => [
+                            'bool' => [
+                                'must' => [
+                                    ['term' => ['manufacturer.id' => 'm1']],
+                                    ['term' => ['manufacturer.mediaId' => 'media-1']],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'nested filter first with a date histogram' => [
+            new DateHistogramAggregation('release', 'releaseDate', DateHistogramAggregation::PER_MONTH),
+            [new EqualsFilter('manufacturer.id', 'm1')],
+            [
+                'filter' => ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                'aggregations' => [
+                    'release' => [
+                        'composite' => [
+                            'sources' => [
+                                [
+                                    'release.key' => [
+                                        'date_histogram' => [
+                                            'field' => 'releaseDate',
+                                            'calendar_interval' => 'month',
+                                            'format' => 'yyyy-MM-dd HH:mm:ss',
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'filter on the association of the inner aggregation shares its nesting' => [
+            new TermsAggregation('units', 'unit.id'),
+            [new EqualsFilter('unit.id', 'u1')],
+            [
+                'nested' => ['path' => 'unit'],
+                'aggregations' => [
+                    'filter' => [
+                        'filter' => ['term' => ['unit.id' => 'u1']],
+                        'aggregations' => [
+                            'units' => ['terms' => ['field' => 'unit.id', 'size' => 10000]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'nested filter first and a filter on the association of the inner aggregation' => [
+            new TermsAggregation('units', 'unit.id'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('unit.id', 'u1')],
+            [
+                'filter' => ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                'aggregations' => [
+                    'filter' => [
+                        'nested' => ['path' => 'unit'],
+                        'aggregations' => [
+                            'filter' => [
+                                'filter' => ['term' => ['unit.id' => 'u1']],
+                                'aggregations' => [
+                                    'units' => ['terms' => ['field' => 'unit.id', 'size' => 10000]],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
     }
 
     /**

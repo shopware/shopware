@@ -6,7 +6,6 @@ use OpenSearchDSL\Aggregation\AbstractAggregation;
 use OpenSearchDSL\Aggregation\Bucketing;
 use OpenSearchDSL\Aggregation\Bucketing\CompositeAggregation;
 use OpenSearchDSL\Aggregation\Bucketing\NestedAggregation;
-use OpenSearchDSL\Aggregation\Bucketing\ReverseNestedAggregation;
 use OpenSearchDSL\Aggregation\Metric;
 use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\BuilderInterface;
@@ -213,33 +212,14 @@ class CriteriaParser
         foreach ($aggregation->getFilter() as $filter) {
             $query = $this->parseFilter($filter, $definition, $definition->getEntityName(), $context);
 
-            if (!$query instanceof NestedQuery) {
-                $filters[] = new Bucketing\FilterAggregation($aggregation->getName(), $query);
-
-                continue;
-            }
-
             // same property path as the "real" aggregation
-            if ($query->getPath() === $path) {
+            if ($query instanceof NestedQuery && $query->getPath() === $path) {
                 $bool->add($query->getQuery());
 
                 continue;
             }
 
-            // query points to a nested document property - we have to define that the filter points to this field
-            $parsed = new NestedAggregation($aggregation->getName(), $query->getPath());
-
-            // now we can defined a filter which points to the nested field (remove NestedQuery layer)
-            $filter = new Bucketing\FilterAggregation($aggregation->getName(), $query->getQuery());
-
-            // afterwards we reset the nesting to allow following filters to point to another nested property
-            $reverse = new ReverseNestedAggregation($aggregation->getName());
-
-            $filter->addAggregation($reverse);
-
-            $parsed->addAggregation($filter);
-
-            $filters[] = $parsed;
+            $filters[] = $filter;
         }
 
         // nested aggregation should have filters - we have to remap the nesting
@@ -257,46 +237,15 @@ class CriteriaParser
             $mapped->addAggregation($filter);
         }
 
-        // at this point we have to walk over all filters and create one nested filter for it
-        $parent = null;
-        $root = $mapped;
-        foreach ($filters as $filter) {
-            if ($parent === null) {
-                $parent = $filter;
-                $root = $filter;
-
-                continue;
-            }
-
-            $parent->addAggregation($filter);
-
-            if (!$filter instanceof NestedAggregation) {
-                $parent = $filter;
-
-                continue;
-            }
-
-            $filterName = $filter->getName();
-            $filter = $filter->getAggregation($filterName);
-            if (!$filter instanceof AbstractAggregation) {
-                throw ElasticsearchException::parentFilterError($filterName);
-            }
-
-            $parent = $filter->getAggregation($filter->getName());
-            if (!$parent instanceof AbstractAggregation) {
-                throw ElasticsearchException::parentFilterError($filter->getName());
-            }
+        if ($filters === []) {
+            return $mapped;
         }
 
-        // it can happen, that $parent is not defined if the "real" aggregation is a nested and all filters points to the same property
-        // than we return the following structure:  [nested-agg] + filter-agg + real-agg    ( [] = optional )
-        if ($parent === null) {
-            return $root;
-        }
-
-        // at this point we have some other filters which point to another nested object as the "real" aggregation
-        // than we return the following structure:  [nested-agg] + filter-agg + [reverse-nested-agg] + [nested-agg] + real-agg   ( [] = optional )
-        $parent->addAggregation($mapped);
+        $root = new Bucketing\FilterAggregation(
+            $aggregation->getName(),
+            $this->parseFilter(new AndFilter($filters), $definition, $definition->getEntityName(), $context)
+        );
+        $root->addAggregation($mapped);
 
         return $root;
     }

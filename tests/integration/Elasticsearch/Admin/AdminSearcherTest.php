@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\QueueTestBehaviour;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Shopware\Elasticsearch\Admin\AdminElasticsearchHelper;
 use Shopware\Elasticsearch\Admin\AdminSearcher;
 use Shopware\Elasticsearch\Profiler\ClientProfiler;
 use Shopware\Elasticsearch\Test\AdminElasticsearchTestBehaviour;
@@ -353,6 +354,32 @@ class AdminSearcherTest extends TestCase
             $foundIds,
             \sprintf('"T-Shirt" must be found by the whole-word "shirt" query. Hit order: %s', json_encode($foundIds, \JSON_THROW_ON_ERROR))
         );
+    }
+
+    public function testCompletionMatchesMultiWordTermWithShortLetterDigitWord(): void
+    {
+        $ids = new IdsCollection();
+
+        $this->productRepository->create([
+            (new ProductBuilder($ids, 'LG-G6', 10))
+                ->name('LG G6 83 Zoll OLED TV')
+                ->price(100)
+                ->build(),
+            (new ProductBuilder($ids, 'OTHER', 10))
+                ->name('Wireless Headphones')
+                ->price(100)
+                ->build(),
+        ], Context::createDefaultContext());
+
+        $this->indexElasticSearch(['--only' => ['product']]);
+        $this->refreshIndex();
+
+        $response = static::getContainer()->get('admin.openSearch.client')->search([
+            'index' => static::getContainer()->get(AdminElasticsearchHelper::class)->getIndex('product-listing'),
+            'body' => ['query' => ['match' => ['completion' => 'LG G6 83']]],
+        ]);
+
+        static::assertSame([$ids->get('LG-G6')], array_column($response['hits']['hits'], '_id'));
     }
 
     protected function getDiContainer(): ContainerInterface

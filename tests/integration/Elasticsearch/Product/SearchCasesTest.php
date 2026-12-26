@@ -7,6 +7,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
+use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
@@ -695,29 +697,76 @@ class SearchCasesTest extends TestCase
             'expectedFirst' => 'j3-target',
         ];
 
-        // catenate_numbers contribution: a plain-digit query like "33"
-        // matches a comma-decimal indexed product (`3,3 mm`) because
-        // word_delimiter_graph with catenate_numbers=true joins the two `3`
-        // sub-parts of `3.3mm` into a standalone `33` token, alongside the
-        // glued `33mm` from catenate_all. Without catenate_numbers, the only
-        // path to the doc is prefix-of-`33mm`; the standalone-token route is
-        // measurably stronger for multi-token queries.
-        //
-        // The decoy `"Hammer 33 mm"` indexes `33` directly via wd_graph
-        // split_on_numerics, so it also matches `33`. The target wins by
-        // matching both `33` AND `drill`, while the decoy only matches `33`.
         $ids = new IdsCollection();
-        yield 'query "33 drill" finds "3,3 mm Drill" via catenate_numbers' => [
+        yield 'decimal query finds the same decimal written with a comma, not the joined digits' => [
             'ids' => $ids,
             'products' => [
                 self::product($ids, 'j4-target', 'DE-J4-1', 'Bohrer 3,3 mm Drill HSS'),
-                self::product($ids, 'j4-other', 'DE-J4-2', 'Hammer 33 mm Set'),
+                self::product($ids, 'j4-other', 'DE-J4-2', 'Bohrer 33 mm Drill HSS'),
             ],
             'searchFields' => ['name'],
             'searchScores' => ['name' => 1000],
             'minScore' => null,
-            'term' => '33 drill',
+            'term' => 'drill 3.3',
             'expectedFirst' => 'j4-target',
+            'mustNotContainKeys' => ['j4-other'],
+        ];
+
+        $ids = new IdsCollection();
+        yield 'query with a fraction and an inch mark finds the fraction written with "Inch"' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j5-target', 'DE-J5-1', 'Garden Hose 3/4 Inch'),
+                self::product($ids, 'j5-other', 'DE-J5-2', 'Garden Hose 1/2 Inch'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'garden hose 3/4"',
+            'expectedFirst' => 'j5-target',
+        ];
+
+        $ids = new IdsCollection();
+        yield 'query with a fraction and an inch mark does not find the joined digits' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j8-target', 'DE-J8-1', 'Kabel G3/4" 25 m'),
+                self::product($ids, 'j8-other', 'DE-J8-2', 'Kabel 34 25 m'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'kabel 3/4" 25 m',
+            'expectedFirst' => 'j8-target',
+            'mustNotContainKeys' => ['j8-other'],
+        ];
+
+        $ids = new IdsCollection();
+        yield 'query with a plus sign after a letter-digit word finds the word written without it' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j6-target', 'DE-J6-1', 'Galaxy S9 Plus Case'),
+                self::product($ids, 'j6-other', 'DE-J6-2', 'Galaxy S10 Case'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'galaxy s9+ case',
+            'expectedFirst' => 'j6-target',
+        ];
+
+        $ids = new IdsCollection();
+        yield 'hyphenated query with a stop word finds the words written apart' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j7-target', 'DE-J7-1', 'Printer All in One'),
+                self::product($ids, 'j7-other', 'DE-J7-2', 'Printer Single Function'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'all-in-one printer',
+            'expectedFirst' => 'j7-target',
         ];
 
         // Trailing-zero decimal equivalence: a query whose decimal differs
@@ -829,6 +878,51 @@ class SearchCasesTest extends TestCase
         static::assertSame('phrase', $ids->getKey($firstId), print_r($result->getData(), true));
     }
 
+    #[DataProvider('phraseWithSplitWordProvider')]
+    public function testPhraseBoostAppliesWhenAQueryWordSplitsIntoDroppedParts(string $term, string $phraseName, string $scatteredName, bool $german = false): void
+    {
+        $ids = new IdsCollection();
+        $connection = static::getContainer()->get(Connection::class);
+        $context = Context::createDefaultContext();
+
+        $phrase = self::product($ids, 'phrase', 'DE-SPLIT-1', $phraseName);
+        $scattered = self::product($ids, 'scattered', 'DE-SPLIT-2', $scatteredName);
+
+        if ($german) {
+            $germanId = (string) $connection->fetchOne(
+                'SELECT LOWER(HEX(language.id)) FROM language INNER JOIN locale ON locale.id = language.translation_code_id WHERE locale.code = :code',
+                ['code' => 'de-DE'],
+            );
+            $phrase['translations'][$germanId]['name'] = $phraseName;
+            $scattered['translations'][$germanId]['name'] = $scatteredName;
+            $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [$germanId, Defaults::LANGUAGE_SYSTEM]);
+        }
+
+        $this->clearElasticsearch();
+        $connection->executeStatement('DELETE FROM product');
+        static::getContainer()->get('product.repository')->create([$phrase, $scattered], Context::createDefaultContext());
+
+        $this->setSearchConfiguration(true, ['name']);
+        $this->setSearchScores(['name' => 700]);
+
+        $this->indexElasticSearch();
+
+        $scores = $this->scoresByKey($ids, $term, $context);
+
+        static::assertArrayHasKey('phrase', $scores, print_r($scores, true));
+        static::assertArrayHasKey('scattered', $scores, print_r($scores, true));
+        static::assertGreaterThan($scores['scattered'], $scores['phrase'], print_r($scores, true));
+    }
+
+    public static function phraseWithSplitWordProvider(): \Generator
+    {
+        yield 'word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6'];
+        yield 'word with a one-character part and a plus sign' => ['Galaxy S9+ Huelle', 'Galaxy S9+ Huelle Leder', 'Huelle Leder Galaxy Case S9+'];
+        yield 'fraction with an inch mark' => ['PrimoFlex 3/4" 25 m', 'Schlauch PrimoFlex 3/4" 25 m', '25 m Schlauch 3/4" PrimoFlex'];
+        yield 'fraction' => ['PrimoFlex 3/4 25 m', 'Schlauch PrimoFlex 3/4 25 m', '25 m Schlauch 3/4 PrimoFlex'];
+        yield 'German: word with a one-character part' => ['LG G6 83', 'LG G6 83 Zoll OLED TV', '83 Zoll OLED LG TV G6', true];
+    }
+
     protected function getDiContainer(): ContainerInterface
     {
         return static::getContainer();
@@ -837,14 +931,14 @@ class SearchCasesTest extends TestCase
     /**
      * @return array<string, float> live _score per IdsCollection key, for products matched by the term
      */
-    private function scoresByKey(IdsCollection $ids, string $term): array
+    private function scoresByKey(IdsCollection $ids, string $term, ?Context $context = null): array
     {
         $criteria = new Criteria();
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
         $criteria->setTerm($term);
 
         $definition = static::getContainer()->get(ProductDefinition::class);
-        $result = $this->createEntitySearcher()->search($definition, $criteria, Context::createDefaultContext());
+        $result = $this->createEntitySearcher()->search($definition, $criteria, $context ?? Context::createDefaultContext());
 
         $scores = [];
         foreach ($result->getData() as $item) {

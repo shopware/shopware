@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\ExpectationFailedException;
+use Shopware\Core\Framework\App\Source\SourceResolver;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -49,6 +50,9 @@ trait DatabaseTransactionBehaviour
         }
 
         $connection->rollBack();
+
+        // the rollback removes the apps of the test, so their cached directories must not reach the next test
+        static::getContainer()->get(SourceResolver::class)->reset();
 
         if (static::$lastTestCase === $this->nameWithDataSet()) {
             static::$lastTestCase = null;

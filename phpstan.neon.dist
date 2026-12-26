@@ -56,6 +56,8 @@ parameters:
                 - tests/migration/**/*Test.php
                 - tests/integration/**/*Test.php
                 - tests/integration/**/*TestCase.php
+                # the traits run against the test container of the test case that uses them
+                - src/Core/Framework/Test/TestCaseBase/*.php
 
         # To fix this error, the \Shopware\Core\Framework\Struct\Collection::createNew method has to be implemented
         # in every implementation of `Collection` and needs to return `new self` instead of `new static`. See https://github.com/phpstan/phpstan/issues/2773

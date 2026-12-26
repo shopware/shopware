@@ -220,6 +220,28 @@ class ProductCriteriaParserTest extends TestCase
         ], $queryArray);
     }
 
+    public function testParseProductAvailableFilterWithoutQueriesDoesNotFilterByVisibility(): void
+    {
+        $storage = new ArrayKeyValueStorage([
+            ElasticsearchOptimizeSwitch::FLAG => true,
+        ]);
+        $parser = new ProductCriteriaParser(
+            $this->helper,
+            $this->customFieldService,
+            $storage,
+            $this->decoratedParser
+        );
+
+        $filter = new ProductAvailableFilter(Uuid::randomHex());
+        $filter->assign(['queries' => []]);
+
+        $this->decoratedParser->expects($this->never())->method('parseFilter');
+
+        $result = $parser->parseFilter($filter, $this->productDefinition, 'root', $this->context);
+
+        static::assertEquals((new BoolQuery())->toArray(), $result->toArray());
+    }
+
     public function testParseCategoriesRoIdEqualsFilter(): void
     {
         $storage = new ArrayKeyValueStorage();

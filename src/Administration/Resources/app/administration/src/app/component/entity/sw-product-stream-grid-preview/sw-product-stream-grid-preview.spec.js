@@ -136,12 +136,13 @@ describe('components/entity/sw-product-stream-grid-preview.spec', () => {
         expect(wrapper.vm.criteria.filters).toEqual(wrapper.vm.filters);
         expect(wrapper.vm.criteria.associations[0].association).toBe('manufacturer');
 
-        // displayAsGroup defaults to true and is forwarded to the preview service as the last argument
+        // displayAsGroup defaults to true and is forwarded to the preview service, products are listed for every sales channel
         expect(spyPreviewProduct).toHaveBeenCalledWith(
             expect.anything(),
             expect.anything(),
             expect.anything(),
             expect.anything(),
+            true,
             true,
         );
     });
@@ -162,6 +163,7 @@ describe('components/entity/sw-product-stream-grid-preview.spec', () => {
             expect.anything(),
             expect.anything(),
             false,
+            true,
         );
     });
 

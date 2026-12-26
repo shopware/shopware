@@ -459,6 +459,7 @@
         "uploadInfoBoxCount": "{count} variant | {count} variants",
         "uploadInfoBoxCreateLabel": "will be added,",
         "uploadInfoBoxDeleteLabel": "will be deleted.",
+        "uploadInfoBoxExtendLabel": "{count} existing variant will be kept and extended with the new properties. | {count} existing variants will be kept and extended with the new properties.",
         "selectOptions": "Value selection",
         "selectOptionsExplanation": "Select property values to generate variants from.",
         "selectRestrictionsExplanation": "Select property values to exclude from variant generation.",

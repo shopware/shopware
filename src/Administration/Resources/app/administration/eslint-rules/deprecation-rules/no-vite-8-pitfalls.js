@@ -9,7 +9,10 @@
  *   some of them to a different value.
  *
  * A package is looked up in the `node_modules` folders above the linted file, as Node and Vite resolve it, and then in
- * the `node_modules` of the Administration, which builds the extension. Packages that are not installed are skipped.
+ * the `node_modules` of the Administration, which builds the extension. A run outside a Shopware installation has
+ * only the packages of the tooling there. For a dependency of the Administration that is not installed,
+ * `no-vite-8-pitfalls.packages.json` says whether it ships only CommonJS; `composer admin:generate-commonjs-dependencies`
+ * writes that file. Other packages that are not installed are skipped.
  * The texts are in `no-vite-8-pitfalls.data.js`.
  */
 
@@ -18,9 +21,12 @@ const path = require('path');
 const { builtinModules } = require('module');
 const { createTodoRule } = require('./upgrade-helpers/create-todo-rule');
 const { TODO_PREFIX } = require('./upgrade-helpers/todo-comment');
+const { isCommonJsOnly } = require('./upgrade-helpers/commonjs-only');
 const data = require('./no-vite-8-pitfalls.data');
+const { commonJsOnly } = require('./no-vite-8-pitfalls.packages.json');
 
 const ADMINISTRATION_ROOT = path.resolve(__dirname, '..', '..');
+const commonJsOnlyDependencies = new Set(commonJsOnly);
 const manifests = new Map();
 
 /**
@@ -80,37 +86,6 @@ function findManifest(name, directory) {
     return null;
 }
 
-function hasEsmTarget(exports) {
-    if (typeof exports === 'string') {
-        return /\.mjs$/.test(exports);
-    }
-
-    if (Array.isArray(exports)) {
-        return exports.some(hasEsmTarget);
-    }
-
-    if (exports && typeof exports === 'object') {
-        return Object.keys(exports).some((key) => key === 'import' || key === 'module') || Object.values(exports).some(hasEsmTarget);
-    }
-
-    return false;
-}
-
-/**
- * Whether a package ships only CommonJS according to its `package.json`.
- */
-function isCommonJsOnly(manifest) {
-    if (manifest.type === 'module' || manifest.module || manifest['jsnext:main'] || manifest.es2015) {
-        return false;
-    }
-
-    if (typeof manifest.main === 'string' && /\.mjs$/.test(manifest.main)) {
-        return false;
-    }
-
-    return !hasEsmTarget(manifest.exports);
-}
-
 /**
  * Whether a default import of `specifier` from `directory` reads a CommonJS-only module.
  */
@@ -128,7 +103,11 @@ function importsCommonJs(specifier, directory) {
 
     const manifest = findManifest(name, directory);
 
-    return manifest !== null && (/\.cjs$/.test(subpath) || isCommonJsOnly(manifest));
+    if (manifest === null) {
+        return commonJsOnlyDependencies.has(name);
+    }
+
+    return /\.cjs$/.test(subpath) || isCommonJsOnly(manifest);
 }
 
 module.exports = createTodoRule({

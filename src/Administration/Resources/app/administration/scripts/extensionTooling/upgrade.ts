@@ -17,8 +17,7 @@ import { spawnSync } from 'child_process';
 import { pathToFileURL } from 'url';
 import { globSync } from 'glob';
 import { runMigration } from '../codemods/sfc-migration/run-sfc-migration';
-import { discoverProjects } from './setup';
-import { discoverProjectsFromBundles, extensionBundles } from './setup-discovery';
+import { discoverProjects, discoverProjectsFromBundles, extensionBundles } from './setup-discovery';
 import { isInteractiveTerminal, resolveCliSelection } from './select';
 import {
     canonicalizePath,

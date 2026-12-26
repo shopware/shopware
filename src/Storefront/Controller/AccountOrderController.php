@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Exception\InvalidUuidException;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
+use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterface;
@@ -233,12 +234,16 @@ class AccountOrderController extends StorefrontController
         if ($mostCurrentDelivery !== null
             && $context->getShippingMethod()->getId() !== $mostCurrentDelivery->getShippingMethodId()
         ) {
-            $this->contextSwitchRoute->switchContext(
-                new RequestDataBag([SalesChannelContextService::SHIPPING_METHOD_ID => $mostCurrentDelivery->getShippingMethodId()]),
-                $context
-            );
+            try {
+                $this->contextSwitchRoute->switchContext(
+                    new RequestDataBag([SalesChannelContextService::SHIPPING_METHOD_ID => $mostCurrentDelivery->getShippingMethodId()]),
+                    $context
+                );
 
-            return $this->redirectToRoute('frontend.account.edit-order.page', ['orderId' => $orderId]);
+                return $this->redirectToRoute('frontend.account.edit-order.page', ['orderId' => $orderId]);
+            } catch (ConstraintViolationException) {
+                // the shipping method is no longer available in the sales channel, the order can still be paid without the switch
+            }
         }
 
         try {

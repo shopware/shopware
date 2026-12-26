@@ -393,7 +393,8 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->tag('twig.extension');
 
     $services->set(IconCacheTwigFilter::class)
-        ->tag('twig.extension');
+        ->tag('twig.extension')
+        ->tag('kernel.reset', ['method' => 'reset']);
 
     $services->set(StorefrontMediaUploader::class)
         ->args([

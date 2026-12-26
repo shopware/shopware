@@ -223,6 +223,14 @@ Clients must not rely on the position of a tool, for example `shopware-tool-sear
 Passing numeric strings to rule condition fields that use `RuleConstraints::float()` is deprecated.
 When creating or updating these conditions through an extension or the Admin API, send numbers, for example `12.5` in place of `"12.5"` for a cart amount.
 
+### The rule condition "Items in cart" excludes variants with "Is none of"
+
+The rule condition "Items in cart" (`cartLineItem`) with the operator "Is none of" now excludes a variant when the variant itself or its main product is selected.
+Before, a variant was only excluded when both the variant and its main product were selected.
+Shops using such a condition can see different prices, shipping methods and payment methods for carts with variants.
+For example, a promotion for everything except one product no longer discounts the variants of that product.
+Check promotions, shipping methods, payment methods, advanced prices and flows whose rules use this condition.
+
 ### Time and time zone fields for rule conditions
 
 Two field types were added to `RuleConfig`, so a rule condition can ask for a time or a time zone without its own Administration component:

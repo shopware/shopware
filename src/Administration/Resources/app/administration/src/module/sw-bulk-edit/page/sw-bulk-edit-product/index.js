@@ -1073,8 +1073,8 @@ export default {
         },
 
         loadDefaultCurrency() {
-            return this.currencyRepository.get(Context.app.systemCurrencyId).then((currency) => {
-                this.currency = currency;
+            return this.searchCurrencies().then((currencies) => {
+                this.currency = currencies.get(Context.app.systemCurrencyId);
             });
         },
 
@@ -1179,8 +1179,18 @@ export default {
         },
 
         loadCurrencies() {
-            return this.currencyRepository.search(new Criteria(1, 500)).then((res) => {
+            return this.searchCurrencies().then((res) => {
                 Shopware.Store.get('swProductDetail').currencies = res;
+            });
+        },
+
+        searchCurrencies() {
+            const criteria = new Criteria(1, 500);
+            criteria.addSorting(Criteria.sort('name', 'ASC', false));
+
+            return this.currencyRepository.search(criteria, Context.api, {
+                cacheKey: ['shared-data', 'currencies', Context.api.languageId ?? 'default'],
+                ttl: 5 * 60 * 1000,
             });
         },
 

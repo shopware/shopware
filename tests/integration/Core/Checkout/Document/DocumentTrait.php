@@ -10,9 +10,11 @@ use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
 use Shopware\Core\Checkout\Cart\Order\RecalculationService;
 use Shopware\Core\Checkout\Cart\Price\Struct\AbsolutePriceDefinition;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
+use Shopware\Core\Checkout\Cart\Price\Struct\QuantityPriceDefinition;
 use Shopware\Core\Checkout\Cart\PriceDefinitionFactory;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
+use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRule;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
 use Shopware\Core\Checkout\Document\Aggregate\DocumentType\DocumentTypeCollection;
 use Shopware\Core\Checkout\Document\DocumentIdCollection;
@@ -198,6 +200,15 @@ trait DocumentTrait
         static::getContainer()->get('product.repository')->create($products, Context::createDefaultContext());
 
         return $cartService->add($cart, $lineItems, $this->salesChannelContext);
+    }
+
+    private function addNegativeCustomItem(Cart $cart): Cart
+    {
+        $lineItem = new LineItem(Uuid::randomHex(), LineItem::CUSTOM_LINE_ITEM_TYPE);
+        $lineItem->setLabel('Goodwill');
+        $lineItem->setPriceDefinition(new QuantityPriceDefinition(-20.0, new TaxRuleCollection([new TaxRule(7.0)])));
+
+        return static::getContainer()->get(CartService::class)->add($cart, $lineItem, $this->salesChannelContext);
     }
 
     private function createShippingMethod(float $price = 10.0): string

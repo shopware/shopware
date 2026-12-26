@@ -268,6 +268,72 @@ class ZugferdBuilderTest extends TestCase
         ];
     }
 
+    public function testBuildDocumentWithNegativeLineItemOnPositiveOrder(): void
+    {
+        $productItem = $this->buildOrderLineItemEntity('product-1', LineItem::PRODUCT_LINE_ITEM_TYPE);
+        $productItem->setLabel('Test Product');
+        $productItem->setUnitPrice(23.80);
+        $productItem->setTotalPrice(23.80);
+        $productItem->setPrice(new CalculatedPrice(
+            23.80,
+            23.80,
+            new CalculatedTaxCollection([new CalculatedTax(3.80, 19, 23.80)]),
+            new TaxRuleCollection(),
+            1
+        ));
+
+        $goodwillItem = $this->buildOrderLineItemEntity('goodwill-1', LineItem::CUSTOM_LINE_ITEM_TYPE);
+        $goodwillItem->setLabel('Goodwill');
+        $goodwillItem->setUnitPrice(-15.00);
+        $goodwillItem->setTotalPrice(-15.00);
+        $goodwillItem->setPrice(new CalculatedPrice(
+            -15.00,
+            -15.00,
+            new CalculatedTaxCollection([new CalculatedTax(-2.39, 19, -15.00)]),
+            new TaxRuleCollection(),
+            1
+        ));
+
+        $order = new OrderEntity();
+        $order->setOrderNumber('10002');
+        $order->setOrderCustomer($this->getOrderCustomer());
+        $order->setBillingAddressId('order-address-id');
+        $order->setAddresses(new OrderAddressCollection([$this->getOrderAddress()]));
+        $order->setLineItems(new OrderLineItemCollection([$productItem, $goodwillItem]));
+        $order->setAmountTotal(8.80);
+        $order->setAmountNet(7.39);
+        $order->setPositionPrice(8.80);
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setShippingTotal(0.0);
+        $order->setPrice(new CartPrice(
+            7.39,
+            8.80,
+            8.80,
+            new CalculatedTaxCollection([new CalculatedTax(1.41, 19, 8.80)]),
+            new TaxRuleCollection(),
+            CartPrice::TAX_STATE_GROSS
+        ));
+
+        $currency = new CurrencyEntity();
+        $currency->setIsoCode('EUR');
+        $order->setCurrency($currency);
+
+        $xmlContent = $this->createZugferdBuilder()->buildDocument(
+            $order,
+            $this->buildDocumentConfig(),
+            Context::createDefaultContext()
+        );
+
+        static::assertStringContainsString('Name>Goodwill<', $xmlContent);
+        static::assertStringContainsString('ChargeAmount>12.6100<', $xmlContent);
+        static::assertStringContainsString('BilledQuantity unitCode="H87">-1.00<', $xmlContent);
+        static::assertStringContainsString('LineTotalAmount>-12.61<', $xmlContent);
+        static::assertStringContainsString('LineTotalAmount>7.39<', $xmlContent);
+        static::assertStringContainsString('TaxBasisTotalAmount>7.39<', $xmlContent);
+        static::assertStringContainsString('TaxTotalAmount currencyID="EUR">1.41<', $xmlContent);
+        static::assertStringContainsString('GrandTotalAmount>8.80<', $xmlContent);
+    }
+
     private function buildOrderWithDiscountLineItem(string $discountLabel, float $discountGross): OrderEntity
     {
         $product = $this->buildOrderLineItemEntity(Uuid::randomHex(), LineItem::PRODUCT_LINE_ITEM_TYPE);

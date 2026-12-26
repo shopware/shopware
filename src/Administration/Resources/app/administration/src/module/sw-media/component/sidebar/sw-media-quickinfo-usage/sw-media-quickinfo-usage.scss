@@ -45,6 +45,10 @@
         }
     }
 
+    .sw-media-quickinfo-usage__unchecked-areas {
+        margin: 0 var(--scale-size-24) var(--scale-size-24);
+    }
+
     .sw-media-quickinfo-usage__icon {
         display: flex;
         justify-content: center;

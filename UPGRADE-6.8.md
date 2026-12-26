@@ -2397,6 +2397,14 @@ These Administration changes are active with the `v6.8.0.0` feature flag in 6.7 
 - `sw-order-send-document-modal.onMailTemplateChange()` no longer writes the order into `mailTemplate.mailTemplateType.templateData`.
   The preview loads the order through the `entities` of `previewMailTemplate()`.
 
+## `media.viewer` no longer grants reads on other areas
+
+The `media.viewer` privilege no longer grants reads on products and their documents, categories, manufacturers, email templates, documents, users, payment methods, shipping methods and layouts (`cms_page`, `cms_section`, `cms_block`).
+Roles that include `media.viewer`, such as the category, product, manufacturer, email template, payment, shipping, sales channel and theme viewers, no longer receive these reads through it.
+The *Used in* sidebar of the media library checks only the areas the user can read and names the areas it skipped.
+Extensions that relied on these reads through `media.viewer` must request them in their own privilege mapping.
+Stored roles keep their privileges until an admin saves the role again.
+
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.

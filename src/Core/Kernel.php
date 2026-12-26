@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Routing\ApiRouteScope;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Util\IOStreamHelper;
 use Shopware\Core\Framework\Util\VersionParser;
+use Shopware\Core\Service\Service;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\Config\ConfigCache;
 use Symfony\Component\Config\Loader\LoaderInterface;
@@ -120,6 +121,12 @@ class Kernel extends HttpKernel
         if (!Feature::isActive('v6.8.0.0') && !isset($bundles[TwigComponentBundle::class])) {
             Feature::triggerDeprecationOrThrow('v6.8.0.0', \sprintf('The %s bundle should be added to config/bundles.php', TwigComponentBundle::class));
             yield new TwigComponentBundle();
+        }
+
+        // The Administration needs the Service bundle. Projects created with an older recipe do not list it in config/bundles.php.
+        if (!isset($bundles[Service::class]) && \in_array('Administration', $instantiatedBundleNames, true)) {
+            $instantiatedBundleNames[] = 'Service';
+            yield new Service();
         }
 
         yield from $this->pluginLoader->getBundles($kernelParameters, $instantiatedBundleNames);

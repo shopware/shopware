@@ -2,6 +2,8 @@
 
 namespace Shopware\Tests\Integration\Storefront\Theme\Command;
 
+use League\Flysystem\Filesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -13,12 +15,15 @@ use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelFunctionalTestBehaviou
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\Framework\Util\StaticFilesystem;
 use Shopware\Storefront\Theme\Command\ThemeDumpCommand;
+use Shopware\Storefront\Theme\ConfigLoader\AbstractConfigLoader;
 use Shopware\Storefront\Theme\ConfigLoader\StaticFileConfigDumper;
+use Shopware\Storefront\Theme\ScssPhpCompiler;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfiguration;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationCollection;
 use Shopware\Storefront\Theme\StorefrontPluginRegistry;
 use Shopware\Storefront\Theme\ThemeFileResolver;
 use Shopware\Storefront\Theme\ThemeFilesystemResolver;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Symfony\Component\Console\Helper\HelperSet;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -59,7 +64,9 @@ class ThemeDumpCommandTest extends TestCase
             $themeFileResolverMock,
             static::getContainer()->get('theme.repository'),
             static::createStub(StaticFileConfigDumper::class),
-            $themeFilesystemResolver
+            $themeFilesystemResolver,
+            $this->createConfigLoader(),
+            $this->createScssVariablesDumper(),
         );
 
         $commandTester = new CommandTester($themeDumpCommand);
@@ -86,7 +93,9 @@ class ThemeDumpCommandTest extends TestCase
             $themeFileResolverMock,
             static::getContainer()->get('theme.repository'),
             static::createStub(StaticFileConfigDumper::class),
-            $themeFilesystemResolverMock
+            $themeFilesystemResolverMock,
+            $this->createConfigLoader(),
+            $this->createScssVariablesDumper(),
         );
 
         $themeDumpCommand->setHelperSet(new HelperSet([new QuestionHelper()]));
@@ -124,7 +133,9 @@ class ThemeDumpCommandTest extends TestCase
             $themeFileResolverMock,
             static::getContainer()->get('theme.repository'),
             $this->createStaticFileConfigDumperMock(),
-            $themeFilesystemResolverMock
+            $themeFilesystemResolverMock,
+            $this->createConfigLoader(),
+            $this->createScssVariablesDumper(),
         );
         $themeDumpCommand->setHelperSet(new HelperSet([new QuestionHelper()]));
 
@@ -151,7 +162,9 @@ class ThemeDumpCommandTest extends TestCase
             $themeFileResolverMock,
             static::getContainer()->get('theme.repository'),
             $this->createStaticFileConfigDumperMock(),
-            $themeFilesystemResolverMock
+            $themeFilesystemResolverMock,
+            $this->createConfigLoader(),
+            $this->createScssVariablesDumper(),
         );
         $themeDumpCommand->setHelperSet(new HelperSet([new QuestionHelper()]));
 
@@ -176,7 +189,9 @@ class ThemeDumpCommandTest extends TestCase
             $themeFileResolverMock,
             static::getContainer()->get('theme.repository'),
             static::createStub(StaticFileConfigDumper::class),
-            $themeFilesystemResolverMock
+            $themeFilesystemResolverMock,
+            $this->createConfigLoader(),
+            $this->createScssVariablesDumper(),
         );
         $themeDumpCommand->setHelperSet(new HelperSet([new QuestionHelper()]));
 
@@ -218,6 +233,24 @@ class ThemeDumpCommandTest extends TestCase
                 'domainUrl' => null,
             ],
         ];
+    }
+
+    private function createConfigLoader(): AbstractConfigLoader&Stub
+    {
+        $configLoader = static::createStub(AbstractConfigLoader::class);
+        $configLoader->method('load')->willReturn(new StorefrontPluginConfiguration('test'));
+
+        return $configLoader;
+    }
+
+    private function createScssVariablesDumper(): ThemeScssVariablesDumper
+    {
+        return new ThemeScssVariablesDumper(
+            new Filesystem(new InMemoryFilesystemAdapter()),
+            static::getContainer()->get(ScssPhpCompiler::class),
+            static::getContainer()->get('event_dispatcher'),
+            [],
+        );
     }
 
     private function getPluginRegistryMock(): Stub&StorefrontPluginRegistry

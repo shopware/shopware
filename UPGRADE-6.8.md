@@ -3757,6 +3757,13 @@ public function compileTheme(string $salesChannelId, string $themeId, Context $c
 
 The `--no-cleanup` option was removed from both commands. The commands no longer delete unused theme directories themselves, the `theme.delete_files` scheduled task does. Passing the option now fails with an unknown-option error, so drop it from deploy scripts.
 
+## Theme compilations write the SCSS variables files only in debug mode
+
+Outside debug mode (`APP_DEBUG=0`), compiling a theme no longer writes `var/theme-variables.scss` and `var/theme-variables/<themeId>.scss`.
+Only the Storefront dev and hot mode read these files, and `bin/console theme:dump` writes them.
+`composer watch:storefront`, `composer storefront:dev-server` and `shopware-cli project storefront-watch` already run it.
+If your own setup reads these files after `theme:compile` without debug mode, run `theme:dump` as well.
+
 ## Footer collapse headlines and columns now use semantic elements
 
 In `layout/footer/footer.html.twig`, the following nodes changed to semantic elements.

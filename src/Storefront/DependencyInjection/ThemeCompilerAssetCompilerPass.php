@@ -3,15 +3,15 @@
 namespace Shopware\Storefront\DependencyInjection;
 
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Storefront\Theme\ThemeCompiler;
+use Shopware\Storefront\Theme\ThemeScssVariablesDumper;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * Wires the `shopware.asset`-tagged services into Storefront's ThemeCompiler as its `$packages` argument.
+ * Wires the `shopware.asset`-tagged services into Storefront's ThemeScssVariablesDumper as its `$packages` argument.
  *
- * Lives in Storefront (not Core) so Core stays unaware of ThemeCompiler. The pass is a no-op when ThemeCompiler is not registered.
+ * Lives in Storefront (not Core) so Core stays unaware of the theme compilation. The pass is a no-op when ThemeScssVariablesDumper is not registered.
  *
  * @internal
  */
@@ -20,7 +20,7 @@ class ThemeCompilerAssetCompilerPass implements CompilerPassInterface
 {
     public function process(ContainerBuilder $container): void
     {
-        if (!$container->hasDefinition(ThemeCompiler::class)) {
+        if (!$container->hasDefinition(ThemeScssVariablesDumper::class)) {
             return;
         }
 
@@ -29,6 +29,6 @@ class ThemeCompilerAssetCompilerPass implements CompilerPassInterface
             $assets[$config[0]['asset']] = new Reference($id);
         }
 
-        $container->getDefinition(ThemeCompiler::class)->setArgument('$packages', $assets);
+        $container->getDefinition(ThemeScssVariablesDumper::class)->setArgument('$packages', $assets);
     }
 }

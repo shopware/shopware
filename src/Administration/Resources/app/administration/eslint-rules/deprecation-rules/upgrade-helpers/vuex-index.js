@@ -263,6 +263,7 @@ function buildIndex(directories) {
             }
         }
 
+        module.unregistered = (usesByModule.get(module.id) ?? []).some((use) => use.kind === 'unregister');
         module.blockers.push(...blockersOfAll);
         module.blockers.sort((a, b) => a.file.localeCompare(b.file) || a.offset - b.offset);
     }

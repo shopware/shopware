@@ -7,7 +7,8 @@
  * reaches, or `module: null` when the code does not name it with a literal.
  *
  * Kinds: `get`, `getter`, `commit`, `dispatch`, `register`, `unregister`, `map`, and `unsupported` with the reason
- * the codemod cannot rewrite it. The index and the rule both read spots with this file, so they always agree.
+ * the codemod cannot rewrite it. A spot that starts at the store also has its `root`: `Shopware.State`, the alias or
+ * `this.$store`. The index and the rule both read spots with this file, so they always agree.
  */
 
 const { stringValue } = require('./component-tags');
@@ -301,7 +302,7 @@ function scriptSpots(ast, aliases) {
             isVuexRoot(node, aliases) &&
             !isAliasDeclaration(node)
         ) {
-            spots.push(classifyRoot(node));
+            spots.push({ ...classifyRoot(node), root: node });
         }
     });
 

@@ -23,8 +23,8 @@ function templateTextOf(text) {
 }
 
 /**
- * Creates and resolves the anchors of one file: `anchorOf(node)` and `offsetOf(anchor)`, which is `null` when the
- * file no longer holds the node. `{ template: true, occurrence }` names the nth `$store` of the template, and
+ * Creates and resolves the anchors of one file: `anchorOf(node)`, and `nodeOf(anchor)` and `offsetOf(anchor)`, which
+ * are `null` when the file no longer holds the node. `{ template: true, occurrence }` names the nth `$store` of the template, and
  * `{ start: true }` the start of the file.
  */
 function anchorsOf(ast, text) {
@@ -56,6 +56,9 @@ function anchorsOf(ast, text) {
 
             return { type: node.type, text: wanted, occurrence: sameText(node.type, wanted).indexOf(node) };
         },
+        nodeOf(anchor) {
+            return anchor.type ? (sameText(anchor.type, anchor.text)[anchor.occurrence] ?? null) : null;
+        },
         offsetOf(anchor) {
             if (anchor.start) {
                 return 0;
@@ -65,7 +68,7 @@ function anchorsOf(ast, text) {
                 return templateStoreUses(templateTextOf(text))[anchor.occurrence]?.index ?? null;
             }
 
-            return sameText(anchor.type, anchor.text)[anchor.occurrence]?.range[0] ?? null;
+            return this.nodeOf(anchor)?.range[0] ?? null;
         },
     };
 }

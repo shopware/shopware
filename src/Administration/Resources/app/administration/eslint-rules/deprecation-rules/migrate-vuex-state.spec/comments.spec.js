@@ -6,7 +6,7 @@ const { createProject, text } = require('./project');
 
 const TAG = 'TODO Codemod(6.8, vuex-migration)';
 const EXPLAINED = `${TAG}: acmeFlow stays on Vuex because code reads the whole module state instead of one property. Fix this, then run the upgrade again to move acmeFlow to Pinia.`;
-const POINTED = `${TAG}: acmeFlow stays on Vuex because code reads the whole module state instead of one property, see src/component/acme-panel/index.js. Once that is fixed, running the upgrade again moves acmeFlow to Pinia.`;
+const POINTED = `${TAG}: acmeFlow stays on Vuex because code reads the whole module state instead of one property, see src/component/acme-panel/index.js. Once that is fixed, running the upgrade again moves acmeFlow to Pinia`;
 
 const MAIN = ["import flowState from './state/acme-flow.store';", '', 'const { State } = Shopware;', '', "State.registerModule('acmeFlow', flowState);"];
 const STORE = [
@@ -60,15 +60,17 @@ describe('vuex-migration comments on a blocked module', () => {
                 '',
                 '    methods: {',
                 '        warn() {',
-                `            // ${POINTED}`,
+                `            // ${POINTED} and turns this into Shopware.Store.get('acmeFlow').setWarning('x').`,
                 "            Shopware.State.commit('acmeFlow/setWarning', 'x');",
                 '        },',
                 '    },',
                 '};',
             ]),
         );
-        expect(project.read('main.js')).toBe(text([...MAIN.slice(0, 4), `// ${POINTED}`, MAIN[4]]));
-        expect(project.read('state/acme-flow.store.js')).toBe(text([`// ${POINTED}`, ...STORE]));
+        expect(project.read('main.js')).toBe(
+            text([...MAIN.slice(0, 4), `// ${POINTED} and turns this into Shopware.Store.register({ id: 'acmeFlow', ...flowState }).`, MAIN[4]]),
+        );
+        expect(project.read('state/acme-flow.store.js')).toBe(text([`// ${POINTED}.`, ...STORE]));
     });
 
     it('changes nothing on a second run and keeps reporting the blocker', () => {
@@ -83,7 +85,7 @@ describe('vuex-migration comments on a blocked module', () => {
         ]);
     });
 
-    it('removes its comments once the blocker is fixed', () => {
+    it('removes its comments and moves the module once the blocker is fixed', () => {
         project = createProject({ 'main.js': MAIN, 'state/acme-flow.store.js': STORE, 'component/acme-panel/index.js': BLOCKED_PANEL });
         project.run();
         project.write(
@@ -92,9 +94,11 @@ describe('vuex-migration comments on a blocked module', () => {
         );
         project.run();
 
-        expect(project.read('main.js')).toBe(text(MAIN));
-        expect(project.read('state/acme-flow.store.js')).toBe(text(STORE));
-        expect(project.read('component/acme-panel/index.js')).not.toContain(TAG);
+        expect(project.read('main.js')).toBe(text([MAIN[0], '', "Shopware.Store.register({ id: 'acmeFlow', ...flowState });"]));
+        expect(project.read('state/acme-flow.store.js')).not.toContain(TAG);
+        expect(project.read('component/acme-panel/index.js')).toBe(
+            text(panel("Shopware.Store.get('acmeFlow').warning").map((line) => line.replace("Shopware.State.commit('acmeFlow/setWarning', 'x')", "Shopware.Store.get('acmeFlow').setWarning('x')"))),
+        );
     });
 
     it('replaces a comment whose blocker changed', () => {
@@ -109,7 +113,7 @@ describe('vuex-migration comments on a blocked module', () => {
         expect(project.read('main.js')).toBe(
             text([
                 ...MAIN.slice(0, 4),
-                `// ${TAG}: acmeFlow stays on Vuex because code reads the module with optional chaining, see src/component/acme-panel/index.js. Once that is fixed, running the upgrade again moves acmeFlow to Pinia.`,
+                `// ${TAG}: acmeFlow stays on Vuex because code reads the module with optional chaining, see src/component/acme-panel/index.js. Once that is fixed, running the upgrade again moves acmeFlow to Pinia and turns this into Shopware.Store.register({ id: 'acmeFlow', ...flowState }).`,
                 MAIN[4],
             ]),
         );

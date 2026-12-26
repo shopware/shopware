@@ -5,9 +5,11 @@
  * extension's source folders as `sourceDirectories`, and `upgrade-helpers/vuex-index.js` reads them once to decide
  * every module as a whole: a module can only move to Pinia when every use of it can.
  *
+ * A module that can move becomes a Pinia store in every file at once, see `upgrade-helpers/vuex-rewrite.js`.
+ *
  * A module that cannot move stays on Vuex, which keeps working on 6.7. Every spot of it gets a comment:
  * - where something blocks the module, the reason and that a rerun moves the module once it is fixed;
- * - every other use of the module, the first blocker and the file it sits in.
+ * - every other use of the module, the first blocker, the file it sits in and the code the spot becomes.
  * A rerun replaces or removes these comments, so a second run changes nothing.
  */
 
@@ -24,11 +26,14 @@ const {
 } = require('./upgrade-helpers/todo-comment');
 const { scriptSpots } = require('./upgrade-helpers/vuex-access');
 const { anchorsOf } = require('./upgrade-helpers/vuex-anchor');
+const { readDefinition, usesOf } = require('./upgrade-helpers/vuex-definition');
 const { getVuexIndex } = require('./upgrade-helpers/vuex-index');
+const { aliasEdits, applyEdits, definitionEdits, overlaps, spotEdits } = require('./upgrade-helpers/vuex-rewrite');
 
 const ID = 'vuex-migration';
 const TAG = todoTag(ID);
 const COMMENT_LINE = /^[ \t]*(?:\/\/|\{#|<!--|\/\*|\*)/;
+const MAX_REPLACEMENT_LENGTH = 120;
 
 /**
  * The comment lines with the `vuex-migration` tag directly above the line that starts at `lineStart`, as
@@ -56,6 +61,27 @@ function ownCommentsAbove(text, lineStart) {
     return found;
 }
 
+/**
+ * The code a spot of a blocked module becomes once the module moves, on one line, or `null` when it is too long to
+ * read in a comment.
+ */
+function replacementOf(spot, module, sourceCode) {
+    const edits = spotEdits(spot, module, sourceCode);
+
+    if (edits.length === 0) {
+        return null;
+    }
+
+    const start = Math.min(spot.node.range[0], ...edits.map(({ range }) => range[0]));
+    const end = Math.max(spot.node.range[1], ...edits.map(({ range }) => range[1]));
+    const code = applyEdits(sourceCode.text.slice(start, end), start, edits)
+        .replace(/^[ \t]*\/\/[^\n]*\n/gm, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    return code.length > MAX_REPLACEMENT_LENGTH ? null : code;
+}
+
 /** `swA`, `swA and swB`, `swA, swB and swC`. */
 function listOf(names) {
     return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
@@ -65,7 +91,7 @@ module.exports = {
     meta: {
         type: 'problem',
         fixable: 'code',
-        docs: { description: 'Explains why a Vuex module of the extension cannot move to Pinia.' },
+        docs: { description: 'Moves the Vuex modules of the extension to Pinia, or explains why one cannot move.' },
         schema: [
             {
                 type: 'object',
@@ -117,7 +143,7 @@ module.exports = {
             ids.forEach((id) => line.explanations.set(`${id}:${message}`, { id, message }));
         };
 
-        const reference = (offset, module) => {
+        const reference = (offset, module, replacement = null) => {
             const line = lineAt(offset, 'script');
 
             if (module.blockers.length === 0) {
@@ -126,11 +152,54 @@ module.exports = {
 
             const [first, ...others] = module.blockers;
             const more = others.length > 0 ? ` and ${others.length} more ${others.length === 1 ? 'place' : 'places'}` : '';
+            const outcome = replacement ? ` and turns this into ${replacement}` : '';
             const message =
                 `${module.id} stays on Vuex because ${first.reason}, see ${relative(first.file)}${more}. ` +
-                `Once that is fixed, running the upgrade again moves ${module.id} to Pinia.`;
+                `Once that is fixed, running the upgrade again moves ${module.id} to Pinia${outcome}.`;
 
             line.references.set(module.id, message);
+        };
+
+        /** The edits that move the modules without blockers to Pinia, as far as this file holds them. */
+        const rewrites = [];
+
+        const rewrite = () => {
+            const aliases = shopwareAliases(sourceCode.ast);
+            const anchors = anchorsOf(sourceCode.ast, text);
+            const rewritten = new Set();
+
+            for (const spot of scriptSpots(sourceCode.ast, aliases)) {
+                const module = spot.module === null ? null : index.modules.get(spot.module);
+
+                if (!module) {
+                    continue;
+                }
+
+                if (module.blockers.length > 0) {
+                    reference(spot.node.range[0], module, replacementOf(spot, module, sourceCode));
+                    continue;
+                }
+
+                reference(spot.node.range[0], module);
+                rewrites.push(...spotEdits(spot, module, sourceCode));
+                rewritten.add(spot.root);
+            }
+
+            for (const module of index.modules.values()) {
+                const node = module.definition?.file === file ? anchors.nodeOf(module.definition.anchor) : null;
+
+                if (!node) {
+                    continue;
+                }
+
+                reference(node.range[0], module);
+
+                if (module.blockers.length === 0) {
+                    rewrites.push(...definitionEdits(sourceCode, node, readDefinition(node), module.id, usesOf));
+                }
+            }
+
+            rewrites.push(...aliasEdits(sourceCode, aliases, rewritten));
         };
 
         const plan = () => {
@@ -139,21 +208,7 @@ module.exports = {
             const offsetOf = (found) => anchors.offsetOf(found.anchor);
 
             if (!isTwig) {
-                for (const spot of scriptSpots(sourceCode.ast, shopwareAliases(sourceCode.ast))) {
-                    const module = spot.module === null ? null : index.modules.get(spot.module);
-
-                    if (module) {
-                        reference(spot.node.range[0], module);
-                    }
-                }
-
-                for (const module of index.modules.values()) {
-                    const offset = module.definition?.file === file ? offsetOf(module.definition) : null;
-
-                    if (offset !== null) {
-                        reference(offset, module);
-                    }
-                }
+                rewrite();
             }
 
             for (const found of index.blockersOfAll.filter(here)) {
@@ -213,6 +268,12 @@ module.exports = {
                 return;
             }
 
+            if (wantedLines.length === 0 && rewrites.length > 0) {
+                rewrites.push(...existing.map((comment) => ({ range: [comment.start, comment.end], text: '' })));
+
+                return;
+            }
+
             const indentation = indentationAt(text, line.lineStart);
 
             context.report({
@@ -228,10 +289,36 @@ module.exports = {
             });
         };
 
+        /** Moves the modules of this file in one fix, so ESLint never applies half of a module's rewrite. */
+        const reportRewrites = () => {
+            if (rewrites.length === 0) {
+                return;
+            }
+
+            const loc = sourceCode.getLocFromIndex(Math.min(...rewrites.map(({ range }) => range[0])));
+            const message = 'Moves the Vuex modules of this file to Pinia stores.';
+
+            if (overlaps(rewrites)) {
+                context.report({
+                    loc,
+                    message: `${message} The codemod could not combine its edits, so move them by hand.`,
+                });
+
+                return;
+            }
+
+            context.report({
+                loc,
+                message,
+                fix: (fixer) => rewrites.map(({ range, text: replacement }) => fixer.replaceTextRange(range, replacement)),
+            });
+        };
+
         return {
             'Program:exit'() {
                 plan();
                 [...lines.values()].sort((a, b) => a.lineStart - b.lineStart).forEach(report);
+                reportRewrites();
             },
         };
     },

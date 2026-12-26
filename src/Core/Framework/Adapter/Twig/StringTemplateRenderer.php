@@ -13,6 +13,7 @@ use Twig\Environment;
 use Twig\Error\Error;
 use Twig\Error\SyntaxError;
 use Twig\Extension\CoreExtension;
+use Twig\Extension\DebugExtension;
 use Twig\Extension\EscaperExtension;
 use Twig\Loader\ArrayLoader;
 
@@ -40,9 +41,11 @@ class StringTemplateRenderer
         // use private twig instance here, because we use custom template loader
         $this->twig = new TwigEnvironment(new ArrayLoader(), [
             'cache' => new FilesystemCache(Path::join($this->cacheDir)),
+            'debug' => $this->platformTwig->isDebug(),
         ]);
 
         $this->disableTestMode();
+        $this->twig->addExtension(new DebugExtension());
         foreach ($this->platformTwig->getExtensions() as $extension) {
             if ($this->twig->hasExtension($extension::class)) {
                 continue;

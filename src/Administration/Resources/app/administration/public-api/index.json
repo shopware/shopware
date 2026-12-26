@@ -16568,6 +16568,18 @@
                 "sw_users_permissions_detailed_permissions_grid_permissions_title"
             ]
         },
+        "sw-users-permissions-included-access-modal": {
+            "file": "module/sw-users-permissions/components/sw-users-permissions-included-access-modal",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_users_permissions_included_access_modal",
+                "sw_users_permissions_included_access_modal_description",
+                "sw_users_permissions_included_access_modal_footer",
+                "sw_users_permissions_included_access_modal_read_section",
+                "sw_users_permissions_included_access_modal_table_sections"
+            ]
+        },
         "sw-users-permissions-permissions-grid": {
             "file": "module/sw-users-permissions/components/sw-users-permissions-permissions-grid",
             "visibility": "public",
@@ -16581,6 +16593,8 @@
                 "sw_users_permissions_permissions_grid_header_roles_name",
                 "sw_users_permissions_permissions_grid_header_title",
                 "sw_users_permissions_permissions_grid_header_title_content",
+                "sw_users_permissions_permissions_grid_included_access",
+                "sw_users_permissions_permissions_grid_included_access_modal",
                 "sw_users_permissions_permissions_grid_parent_all_roles",
                 "sw_users_permissions_permissions_grid_parent_all_roles_field",
                 "sw_users_permissions_permissions_grid_parent_roles",
@@ -16590,6 +16604,7 @@
                 "sw_users_permissions_permissions_grid_permissions",
                 "sw_users_permissions_permissions_grid_permissions_all_roles",
                 "sw_users_permissions_permissions_grid_permissions_all_roles_field",
+                "sw_users_permissions_permissions_grid_permissions_included_access_button",
                 "sw_users_permissions_permissions_grid_permissions_roles",
                 "sw_users_permissions_permissions_grid_permissions_roles_field",
                 "sw_users_permissions_permissions_grid_permissions_title",
@@ -46675,6 +46690,9 @@
         "sw-users-permissions.roles.detailed-grid.coveredByGeneralMessage": [
             "sw-users-permissions"
         ],
+        "sw-users-permissions.roles.detailed-grid.grantedVia": [
+            "sw-users-permissions"
+        ],
         "sw-users-permissions.roles.general.cardLabel": [
             "sw-users-permissions"
         ],
@@ -46682,6 +46700,39 @@
             "sw-users-permissions"
         ],
         "sw-users-permissions.roles.grid.disabledCheckboxMessage": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.includedAccessHint": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.includedAccessPreviewTooltip": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.includedAccessTooltip": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.reviewIncludedAccess": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.roleModalDescription": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.roleModalSubtitle": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.roleModalTitle": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.rowModalDescription": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.rowModalSubtitlePreview": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.rowModalSubtitleSelected": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.grid.rowModalTitle": [
             "sw-users-permissions"
         ],
         "sw-users-permissions.roles.grid.title": [
@@ -46694,6 +46745,48 @@
             "sw-users-permissions"
         ],
         "sw-users-permissions.roles.grid.tooltipParentRole": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.columnAccess": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.columnArea": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.fullAccess": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.grantedBy": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.operations.create": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.operations.delete": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.operations.read": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.operations.update": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.sharedData": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.sharedDataDescription": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.sourceEntry": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.tiers.personal": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.tiers.read": [
+            "sw-users-permissions"
+        ],
+        "sw-users-permissions.roles.included-access.tiers.write": [
             "sw-users-permissions"
         ],
         "sw-users-permissions.roles.mcpHint.linkText": [

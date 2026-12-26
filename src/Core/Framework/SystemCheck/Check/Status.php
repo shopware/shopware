@@ -8,17 +8,17 @@ use Shopware\Core\Framework\Log\Package;
  * @codeCoverageIgnore
  */
 #[Package('framework')]
-enum Status implements \JsonSerializable
+enum Status: string implements \JsonSerializable
 {
-    case OK;
-    case UNKNOWN;
-    case SKIPPED;
-    case WARNING;
-    case ERROR;
-    case FAILURE;
+    case OK = 'OK';
+    case UNKNOWN = 'UNKNOWN';
+    case SKIPPED = 'SKIPPED';
+    case WARNING = 'WARNING';
+    case ERROR = 'ERROR';
+    case FAILURE = 'FAILURE';
 
     public function jsonSerialize(): string
     {
-        return $this->name;
+        return $this->value;
     }
 }

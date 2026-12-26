@@ -6,15 +6,36 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\SystemCheck\Check\Category;
 use Shopware\Core\Framework\SystemCheck\Check\Result;
 use Shopware\Core\Framework\SystemCheck\Check\SystemCheckExecutionContext;
+use Shopware\Core\Framework\Util\TimeUnit;
 
 #[Package('framework')]
-abstract class BaseCheck
+abstract class BaseCheck implements \JsonSerializable
 {
     abstract public function run(): Result;
 
     abstract public function category(): Category;
 
     abstract public function name(): string;
+
+    /**
+     * How long a result of this check stays current, in seconds.
+     */
+    public function ttl(): int
+    {
+        return TimeUnit::HOUR_IN_SECONDS;
+    }
+
+    /**
+     * @return array{name: string, category: string, ttl: int}
+     */
+    public function jsonSerialize(): array
+    {
+        return [
+            'name' => $this->name(),
+            'category' => $this->category()->name,
+            'ttl' => $this->ttl(),
+        ];
+    }
 
     public function allowedToRunIn(SystemCheckExecutionContext $context): bool
     {

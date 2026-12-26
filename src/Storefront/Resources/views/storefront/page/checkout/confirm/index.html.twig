@@ -94,7 +94,7 @@
 
                                 {% block page_checkout_confirm_tos_control_label %}
                                     <label for="tos"
-                                        class="checkout-confirm-tos-label custom-control-label">
+                                        class="checkout-confirm-tos-label form-check-label">
                                         {{ 'checkout.confirmTermsTextModal'|trans({
                                             '%tosModalTagOpen%': tosModalTagOpen,
                                             '%tosModalTagClose%': tosModalTagClose,
@@ -124,7 +124,7 @@
 
                                     {% block page_checkout_confirm_revocation_control_label %}
                                         <label for="revocation"
-                                               class="checkout-confirm-revocation-label custom-control-label">
+                                               class="checkout-confirm-revocation-label form-check-label">
                                             {{ 'checkout.confirmRevocationTerms'|trans() }}
                                         </label>
                                     {% endblock %}
@@ -301,7 +301,7 @@
 
                             {% block page_checkout_confirm_tos_auto_confirmed_label_bottom %}
                                 <label for="tos"
-                                       class="checkout-confirm-tos-label custom-control-label">
+                                       class="checkout-confirm-tos-label form-check-label">
                                     {{ 'checkout.confirmTermsTextModal'|trans({
                                         '%tosModalTagOpen%': tosModalTagOpen,
                                         '%tosModalTagClose%': tosModalTagClose,
@@ -354,7 +354,7 @@
 
                         {% block page_checkout_confirm_revocation_section_control_label_bottom %}
                             <label for="revocation"
-                                   class="checkout-confirm-revocation-label custom-control-label">
+                                   class="checkout-confirm-revocation-label form-check-label">
                                 {{ 'checkout.confirmRevocationTerms'|trans() }}
                             </label>
                         {% endblock %}
@@ -381,7 +381,7 @@
                                     <div id="{{ legalGuaranteeNoticeModalId }}-header" class="modal-title js-pseudo-modal-template-title-element h5">
                                         {{ 'checkout.confirmLegalGuaranteeNoticeLink'|trans|sw_sanitize }}
                                     </div>
-                                    <button class="btn-close close"
+                                    <button class="btn-close"
                                             type="button"
                                             data-bs-dismiss="modal"
                                             aria-label="{{ 'global.default.close'|trans|striptags }}">

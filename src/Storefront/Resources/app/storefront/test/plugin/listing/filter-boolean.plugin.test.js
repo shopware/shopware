@@ -8,7 +8,7 @@ describe('FilterBoolean tests', () => {
         <div class="filter-boolean filter-panel-item" role="listitem" aria-busy="true" data-filter-boolean="true">
             <div class="form-check">
                 <input type="checkbox" class="filter-boolean-input form-check-input" id="shipping-free" name="shipping-free" disabled data-filter-loading>
-                    <label for="shipping-free" class="filter-boolean-label custom-control-label">
+                    <label for="shipping-free" class="filter-boolean-label form-check-label">
                         <span class="filter-boolean-alt-text visually-hidden">Add filter: Free shipping</span>
                         <span aria-hidden="true">Free shipping</span>
                     </label>

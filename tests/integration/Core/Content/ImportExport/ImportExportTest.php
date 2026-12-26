@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Integration\Core\Content\ImportExport;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -746,6 +747,61 @@ class ImportExportTest extends AbstractImportExportTestCase
             ['VAR-A' => ['variantOptions' => ['M', 'S'], 'configuratorSettings' => ['M', 'S']]],
             $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'])
         );
+    }
+
+    public function testDraftVersionVariantImportPreservesLiveVersionOptionsAndConfiguratorSettings(): void
+    {
+        $taxId = $this->getTaxId();
+        $parentId = Uuid::randomHex();
+
+        $progress = $this->importProductCsv(
+            'id;product_number;stock;name;tax_id;price_net;price_gross;variants' . \PHP_EOL
+            . $parentId . ';VAR-A;10;Shirt A;' . $taxId . ';10;11.9;size: S, M'
+        );
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        $draftVersionId = $this->productRepository->createVersion($parentId, Context::createDefaultContext(), 'draft');
+        $draftContext = Context::createDefaultContext()->createWithVersionId($draftVersionId);
+        $draftContext->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+
+        $progress = $this->importProductCsv(
+            'id;product_number;stock;name;tax_id;price_net;price_gross;variants' . \PHP_EOL
+            . $parentId . ';VAR-A;10;Shirt A;' . $taxId . ';10;11.9;size: M, L',
+            context: $draftContext
+        );
+        static::assertImportExportSucceeded($progress, $this->getInvalidLogContent($progress->getInvalidRecordsLogId()));
+
+        static::assertSame(
+            ['M', 'S'],
+            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'])['VAR-A']['configuratorSettings']
+        );
+        static::assertSame(
+            ['L', 'M'],
+            $this->readVariantOptionsAndConfiguratorSettings(['VAR-A'], $draftContext)['VAR-A']['configuratorSettings']
+        );
+
+        $connection = static::getContainer()->get(Connection::class);
+        $fetchOptionNames = static fn (string $versionId): array => $connection->fetchFirstColumn(
+            'SELECT t.`name`
+             FROM `product_option` po
+             INNER JOIN `product` p ON p.`id` = po.`product_id` AND p.`version_id` = po.`product_version_id`
+             INNER JOIN `property_group_option_translation` t ON t.`property_group_option_id` = po.`property_group_option_id` AND t.`language_id` = :languageId
+             WHERE p.`parent_id` = :parentId AND po.`product_version_id` = :versionId
+             ORDER BY t.`name` ASC',
+            [
+                'parentId' => Uuid::fromHexToBytes($parentId),
+                'versionId' => Uuid::fromHexToBytes($versionId),
+                'languageId' => Uuid::fromHexToBytes(Defaults::LANGUAGE_SYSTEM),
+            ],
+            [
+                'parentId' => ParameterType::BINARY,
+                'versionId' => ParameterType::BINARY,
+                'languageId' => ParameterType::BINARY,
+            ]
+        );
+
+        static::assertSame(['M', 'S'], $fetchOptionNames(Defaults::LIVE_VERSION));
+        static::assertSame(['L', 'M'], $fetchOptionNames($draftVersionId));
     }
 
     public function testImportKeepsConfiguratorSettingsThatEarlierImportsWrote(): void
@@ -2171,14 +2227,16 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         return $taxId;
     }
 
-    private function importProductCsv(string $csv, bool $useBatchImport = false): Progress
+    private function importProductCsv(string $csv, bool $useBatchImport = false, ?Context $context = null): Progress
     {
         $filesystem = new Filesystem();
         $path = $filesystem->tempnam(sys_get_temp_dir(), 'products');
         $filesystem->dumpFile($path, $csv);
 
-        $context = Context::createDefaultContext();
-        $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        if ($context === null) {
+            $context = Context::createDefaultContext();
+            $context->addState(EntityIndexerRegistry::DISABLE_INDEXING);
+        }
 
         try {
             return $this->import($context, ProductDefinition::ENTITY_NAME, $path, 'products.csv', absolutePath: true, useBatchImport: $useBatchImport);
@@ -2192,7 +2250,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
      *
      * @return array<string, array{variantOptions: list<string>, configuratorSettings: list<string>}>
      */
-    private function readVariantOptionsAndConfiguratorSettings(array $productNumbers): array
+    private function readVariantOptionsAndConfiguratorSettings(array $productNumbers, ?Context $context = null): array
     {
         $criteria = new Criteria();
         $criteria->addFilter(new EqualsAnyFilter('productNumber', $productNumbers));
@@ -2200,7 +2258,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         $criteria->addAssociation('configuratorSettings.option');
 
         $products = [];
-        foreach ($this->productRepository->search($criteria, Context::createDefaultContext())->getEntities() as $product) {
+        foreach ($this->productRepository->search($criteria, $context ?? Context::createDefaultContext())->getEntities() as $product) {
             $variantOptions = [];
             foreach ($product->getChildren() ?? [] as $variant) {
                 foreach ($variant->getOptions() ?? [] as $option) {

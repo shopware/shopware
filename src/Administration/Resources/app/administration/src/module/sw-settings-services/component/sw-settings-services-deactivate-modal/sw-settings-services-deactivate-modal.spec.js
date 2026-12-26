@@ -133,6 +133,15 @@ describe('src/module/sw-settings-services/component/sw-settings-services-deactiv
         );
     });
 
+    it('shows the feedback link only when it has an address', async () => {
+        const withLink = await createContentWrapper({ feedbackLink: 'https://shopware.com/feedback' });
+        const withoutLink = await createContentWrapper();
+        await flushPromises();
+
+        expect(withLink.text()).toContain('sw-settings-services.deactivate-modal.label-feedback-link');
+        expect(withoutLink.text()).not.toContain('sw-settings-services.deactivate-modal.label-feedback-link');
+    });
+
     it('shows notification if request fails', async () => {
         const notificationStore = Shopware.Store.get('notification');
         const notificationSpy = jest.spyOn(notificationStore, 'createNotification');

@@ -27,9 +27,11 @@ methods
   disableAllServices(): Promise<void>  [private]
   enableAllServices(): Promise<ServiceConfiguration>  [private]
   getApiBasePath(id?: string | number, prefix?: any = ''): string  [private]
+  getAvailableServices(): Promise<AvailableService[]>  [private]
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders  [private]
   getCategorizedPermissions(serviceName: string): Promise<{ permissions: CategorizedPermissions }>  [private]
   getInstalledServices(): Promise<ServiceDescription[]>  [private]
   getServicesContext(): Promise<ServiceConfiguration>  [private]
+  reconcileServices(): Promise<void>  [private]
   revokePermissions(): Promise<void>  [private]
 ```

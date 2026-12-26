@@ -17,25 +17,39 @@ keys
   sw-settings-services.deactivate-modal.p-2
   sw-settings-services.deactivate-modal.p-3
   sw-settings-services.deactivate-modal.title
+  sw-settings-services.exception.retry
   sw-settings-services.exception.service-list
+  sw-settings-services.exception.service-registry
   sw-settings-services.general.activate
   sw-settings-services.general.deactivate
   sw-settings-services.general.description
+  sw-settings-services.general.sync
   sw-settings-services.general.title
   sw-settings-services.grant-permissions.description
   sw-settings-services.grant-permissions.label-button-grant-permissions
   sw-settings-services.grant-permissions.label-link-more-information
   sw-settings-services.grant-permissions.title
   sw-settings-services.index.available-services
+  sw-settings-services.index.installation-stalled  {services}  plural/2
   sw-settings-services.index.installing-services-description
+  sw-settings-services.index.installing-services-progress  {installed, total}
   sw-settings-services.index.installing-services-title
   sw-settings-services.index.label-documentation-link
   sw-settings-services.index.label-tos-link
+  sw-settings-services.index.no-services-available
   sw-settings-services.index.services-are-disabled
   sw-settings-services.index.services-are-disabled-button-label
   sw-settings-services.index.services-are-disabled-cta
   sw-settings-services.index.services-enabled
   sw-settings-services.index.services-scheduled
+  sw-settings-services.index.turned-off.install-hint  {command}
+  sw-settings-services.index.turned-off.installed-keep-running
+  sw-settings-services.index.turned-off.option-enable  {enableServices}
+  sw-settings-services.index.turned-off.option-prod  {requiredAppEnv}
+  sw-settings-services.index.turned-off.options-intro
+  sw-settings-services.index.turned-off.reason-auto  {appEnv, enableServices, requiredAppEnv}
+  sw-settings-services.index.turned-off.reason-disabled  {enableServices}
+  sw-settings-services.index.turned-off.title
   sw-settings-services.revoke-permissions-modal.label-button-revoke-permissions
   sw-settings-services.revoke-permissions-modal.p-1
   sw-settings-services.revoke-permissions-modal.p-2
@@ -58,4 +72,8 @@ keys
   sw-settings-services.sw-settings-services-hero.intro
   sw-settings-services.sw-settings-services-hero.learn-more
   sw-settings-services.sw-settings-services-hero.title
+  sw-settings-services.sync-modal.description
+  sw-settings-services.sync-modal.sync-started
+  sw-settings-services.sync-modal.sync-started-title
+  sw-settings-services.sync-modal.title
 ```

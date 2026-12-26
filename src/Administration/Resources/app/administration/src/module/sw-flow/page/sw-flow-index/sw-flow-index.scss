@@ -3,4 +3,10 @@
         max-width: 60rem;
         margin: 0 auto;
     }
+
+    .sw-flow-list__tab-content {
+        max-width: 60rem;
+        margin: 0 auto;
+        padding: var(--scale-size-20) 0;
+    }
 }

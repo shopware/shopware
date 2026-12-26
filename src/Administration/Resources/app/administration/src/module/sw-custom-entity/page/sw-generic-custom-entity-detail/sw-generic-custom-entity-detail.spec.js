@@ -169,6 +169,11 @@ async function createWrapper({
                             type: String,
                             required: true,
                         },
+                        small: {
+                            type: Boolean,
+                            required: false,
+                            default: undefined,
+                        },
                     },
                     template: '<div class="mt-tabs"></div>',
                 },
@@ -316,6 +321,7 @@ describe('module/sw-custom-entity/page/sw-generic-custom-entity-detail', () => {
 
         expect(wrapper.find('.sw-tabs').exists()).toBe(false);
         expect(mtTabs.props('positionIdentifier')).toBe('sw-generic-custom-entity-detail-tabs');
+        expect(mtTabs.props('small')).toBe(false);
         expect(mtTabs.props('defaultItem')).toBe('main');
         expect(mtTabs.props('items')).toStrictEqual([
             {

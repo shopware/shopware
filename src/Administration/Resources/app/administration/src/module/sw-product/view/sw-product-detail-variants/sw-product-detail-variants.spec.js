@@ -143,6 +143,11 @@ async function createWrapper(options = {}) {
                             type: Array,
                             required: true,
                         },
+                        small: {
+                            type: Boolean,
+                            required: false,
+                            default: undefined,
+                        },
                     },
                     template: '<div class="mt-tabs"></div>',
                 },
@@ -245,6 +250,7 @@ describe('src/module/sw-product/view/sw-product-detail-variants', () => {
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
         expect(tabs.props('positionIdentifier')).toBe('sw-variant-card-tabs');
+        expect(tabs.props('small')).toBe(false);
         expect(tabs.props('defaultItem')).toBe('all');
         expect(tabs.props('items')).toEqual([
             {

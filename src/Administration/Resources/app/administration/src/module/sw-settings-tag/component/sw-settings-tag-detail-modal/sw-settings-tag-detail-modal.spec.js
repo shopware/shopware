@@ -52,6 +52,11 @@ async function createWrapper() {
                                 type: String,
                                 required: true,
                             },
+                            small: {
+                                type: Boolean,
+                                required: false,
+                                default: undefined,
+                            },
                         },
                         template: '<div class="mt-tabs"></div>',
                     },
@@ -84,6 +89,7 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-modal', () => 
         const tabs = wrapper.getComponent({ name: 'mt-tabs' });
 
         expect(tabs.props('positionIdentifier')).toBe('sw-settings-tag-detail-modal');
+        expect(tabs.props('small')).toBe(false);
         expect(tabs.props('defaultItem')).toBe('general');
         expect(tabs.props('items')).toEqual([
             {

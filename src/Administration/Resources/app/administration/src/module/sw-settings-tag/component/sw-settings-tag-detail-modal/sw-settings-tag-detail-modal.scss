@@ -31,5 +31,6 @@
 
     &__tabs-content {
         display: grid;
+        padding: var(--scale-size-20) 0;
     }
 }

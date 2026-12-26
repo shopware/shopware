@@ -24,7 +24,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\RuleAreas;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
-use Shopware\Core\Framework\Test\TestCaseBase\EventDispatcherBehaviour;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
@@ -48,8 +47,6 @@ use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 #[CoversClass(CacheHeadersService::class)]
 class CacheHeadersServiceTest extends TestCase
 {
-    use EventDispatcherBehaviour;
-
     private const TAX_ID = '0191b0e4b7a97243b0f2fca1f9b0d2a1';
 
     /**
@@ -520,7 +517,7 @@ class CacheHeadersServiceTest extends TestCase
         $firstCacheCookie = $firstResponse->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/'][HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE];
         static::assertInstanceOf(Cookie::class, $firstCacheCookie);
 
-        $this->addEventListener($this->eventDispatcher, HttpCacheCookieEvent::class, static function (HttpCacheCookieEvent $event): void {
+        $this->eventDispatcher->addListener(HttpCacheCookieEvent::class, static function (HttpCacheCookieEvent $event): void {
             $ruleIds = $event->get('rule-ids');
             self::assertIsArray($ruleIds);
             $event->remove('rule-ids');
@@ -552,7 +549,7 @@ class CacheHeadersServiceTest extends TestCase
         $firstCacheCookie = $firstResponse->headers->getCookies(ResponseHeaderBag::COOKIES_ARRAY)['']['/'][HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE];
         static::assertInstanceOf(Cookie::class, $firstCacheCookie);
 
-        $this->addEventListener($this->eventDispatcher, HttpCacheCookieEvent::class, static function (HttpCacheCookieEvent $event): void {
+        $this->eventDispatcher->addListener(HttpCacheCookieEvent::class, static function (HttpCacheCookieEvent $event): void {
             $event->isCacheable = false;
         });
 

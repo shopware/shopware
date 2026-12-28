@@ -270,6 +270,8 @@ class ResolvedCriteriaProductSuggestRouteTest extends TestCase
 
         yield 'a null flag in the body counts as not sent' => [[], ['no-aggregations' => null], []];
 
+        yield 'a query flag without a value counts as not sent' => [['no-aggregations' => ''], [], []];
+
         yield 'a true flag skips the listing aggregations' => [['no-aggregations' => '1'], [], []];
 
         yield 'a false query flag opts in to the listing aggregations' => [['no-aggregations' => '0'], [], self::LISTING_AGGREGATIONS];
@@ -277,6 +279,8 @@ class ResolvedCriteriaProductSuggestRouteTest extends TestCase
         yield 'a false body flag opts in to the listing aggregations' => [[], ['no-aggregations' => false], self::LISTING_AGGREGATIONS];
 
         yield 'only-aggregations keeps the listing aggregations' => [['only-aggregations' => '1'], [], self::LISTING_AGGREGATIONS];
+
+        yield 'a false only-aggregations flag counts as not sent' => [['only-aggregations' => '0'], [], []];
     }
 
     private function createRouteWithListingProcessors(SuggestRouteStub $decorated): ResolvedCriteriaProductSuggestRoute

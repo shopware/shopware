@@ -322,6 +322,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('event_dispatcher'),
             param('elasticsearch.search.timeout'),
             param('elasticsearch.search.search_type'),
+            service(CriteriaParser::class),
         ]);
 
     $services->set(SearchKeywordReplacement::class)

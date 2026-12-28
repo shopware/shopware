@@ -3,10 +3,13 @@
 namespace Shopware\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearch\Client;
+use OpenSearch\Common\Exceptions\BadRequest400Exception;
+use OpenSearch\Exception\BadRequestHttpException;
 use OpenSearchDSL\Aggregation\AbstractAggregation;
 use OpenSearchDSL\Aggregation\Bucketing\FilterAggregation;
 use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\Collapse\Collapse;
+use OpenSearchDSL\Query\MatchAllQuery;
 use OpenSearchDSL\Search;
 use OpenSearchDSL\SearchEndpoint\CollapseEndpoint;
 use Shopware\Core\Framework\Context;
@@ -82,7 +85,8 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
                 $params['track_scores'] = true;
             }
 
-            $response = $this->client->search($params);
+            $response = $this->searchByCheapestPriceScore($params['index'], $params['body'], $search, $criteria, $context)
+                ?? $this->client->search($params);
 
             $result = $this->hydrator->hydrate($definition, $criteria, $context, $response);
 
@@ -161,6 +165,91 @@ class ElasticsearchEntitySearcher implements EntitySearcherInterface
         $array['timeout'] = $this->timeout;
 
         return $array;
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>|null
+     */
+    private function searchByCheapestPriceScore(string $index, array $body, Search $search, Criteria $criteria, Context $context): ?array
+    {
+        $body = $this->scoreByCheapestPrice($body, $search, $criteria, $context);
+
+        if ($body === null) {
+            return null;
+        }
+
+        try {
+            $response = $this->client->search([
+                'index' => $index,
+                'search_type' => $this->searchType,
+                'body' => $body,
+            ]);
+        } catch (BadRequestHttpException|BadRequest400Exception) { // @phpstan-ignore catch.deprecatedClass (the client for multiple hosts throws BadRequest400Exception until it is removed in v6.8.0)
+            return null;
+        }
+
+        if ($this->criteriaParser->isCheapestPriceScoreRejected($response)) {
+            return null;
+        }
+
+        foreach (array_keys($response['hits']['hits'] ?? []) as $position) {
+            $response['hits']['hits'][$position]['_score'] = null;
+        }
+
+        return $response;
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>|null
+     */
+    private function scoreByCheapestPrice(array $body, Search $search, Criteria $criteria, Context $context): ?array
+    {
+        if (isset($body['min_score'])
+            || $context->hasState(Context::ELASTICSEARCH_EXPLAIN_MODE)
+            || \count($criteria->getGroupFields()) > 1
+        ) {
+            return null;
+        }
+
+        $position = null;
+
+        foreach ($body['sort'] ?? [] as $index => $sort) {
+            if (isset($sort['_score'])) {
+                return null;
+            }
+
+            if (!$this->criteriaParser->isCheapestPriceScript($sort['_script']['script'] ?? null, $context)) {
+                continue;
+            }
+
+            if ($position !== null) {
+                return null;
+            }
+
+            $position = $index;
+        }
+
+        if ($position === null) {
+            return null;
+        }
+
+        $score = $this->criteriaParser->buildCheapestPriceScoreQuery(
+            isset($body['query']) ? $search->getQueries() : new MatchAllQuery(),
+            $context
+        );
+
+        if ($score === null) {
+            return null;
+        }
+
+        $body['query'] = $score->toArray();
+        $body['sort'][$position] = ['_score' => ['order' => $body['sort'][$position]['_script']['order']]];
+
+        return $body;
     }
 
     /**

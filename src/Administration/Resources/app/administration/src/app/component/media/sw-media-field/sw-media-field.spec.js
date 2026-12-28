@@ -9,7 +9,9 @@ const floatingUiStub = {
         'isOpened',
         'anchorElement',
         'floatingUiOptions',
+        'constrainToViewport',
     ],
+    emits: ['close'],
     template: '<div><slot v-if="isOpened"></slot></div>',
 };
 
@@ -205,5 +207,21 @@ describe('src/app/component/media/sw-media-field', () => {
 
         expect(floatingUi.props('anchorElement')).toBe(wrapper.get('.sw-media-field__toggle-button').element);
         expect(floatingUi.props('floatingUiOptions')).toEqual({ placement: 'bottom-end' });
+    });
+
+    it('keeps the picker inside the viewport', async () => {
+        const wrapper = await createWrapper();
+        await wrapper.setData({ showPicker: true });
+
+        expect(wrapper.getComponent(floatingUiStub).props('constrainToViewport')).toBe('');
+    });
+
+    it('closes the picker when the floating ui reports a click outside', async () => {
+        const wrapper = await createWrapper();
+        await wrapper.setData({ showPicker: true });
+
+        await wrapper.getComponent(floatingUiStub).vm.$emit('close');
+
+        expect(wrapper.findComponent(floatingUiStub).exists()).toBe(false);
     });
 });

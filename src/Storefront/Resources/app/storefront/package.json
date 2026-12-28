@@ -116,6 +116,7 @@
     "npm": ">=11.8.0"
   },
   "overrides": {
+    "parse5": "8.1.1",
     "@babel/plugin-transform-modules-systemjs": "7.29.4",
     "browserslist": "4.28.8",
     "body-parser@1": "1.20.9",

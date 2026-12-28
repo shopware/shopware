@@ -5,8 +5,10 @@ namespace Shopware\Core\Framework\Mcp;
 use Mcp\Capability\RegistryInterface;
 use Mcp\Schema\Prompt;
 use Mcp\Schema\ResourceDefinition;
+use Mcp\Schema\ResourceTemplate;
 use Mcp\Schema\Tool;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\AllowList\McpResourceUriMatcher;
 use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 
 /**
@@ -19,10 +21,20 @@ use Shopware\Core\Framework\Mcp\Loader\AppMcpPrivilegeProvider;
 class McpCapabilityCatalog
 {
     /**
+     * `#[McpTool(meta: [...])]` key that marks a tool as deprecated. Only `true` counts.
+     */
+    final public const META_DEPRECATED = 'deprecated';
+
+    /**
+     * `#[McpTool(meta: [...])]` key naming the tool that replaces a deprecated one.
+     */
+    final public const META_REPLACED_BY = 'replacedBy';
+
+    /**
      * @internal
      *
      * @param array<string, list<string>> $toolDependencies tool-name => [dep-name, ...]
-     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>}> $toolPrivileges tool-name => privilege info
+     * @param array<string, array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}> $toolPrivileges tool-name => privilege info
      * @param array<string, string> $toolGroups tool-name => group
      *
      * $registry is nullable via nullOnInvalid(): null when the MCP bundle is absent.
@@ -43,7 +55,7 @@ class McpCapabilityCatalog
      *
      * @param list<string>|null $allowlist null = all tools
      *
-     * @return list<array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null}>
+     * @return list<array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}|null, deprecated: bool, replacedBy: ?string}>
      */
     public function enrichedTools(?array $allowlist = null): array
     {
@@ -64,7 +76,7 @@ class McpCapabilityCatalog
                 continue;
             }
 
-            $tools[] = $this->buildToolEntry($tool->name, $tool->title, $tool->description, $appToolPrivileges, $toolGroups);
+            $tools[] = $this->buildToolEntry($tool, $appToolPrivileges, $toolGroups);
         }
 
         usort($tools, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
@@ -75,7 +87,7 @@ class McpCapabilityCatalog
     /**
      * Returns enriched data for a single tool, or null when not found.
      *
-     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null}|null
+     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}|null, deprecated: bool, replacedBy: ?string}|null
      */
     public function findTool(string $name): ?array
     {
@@ -92,7 +104,7 @@ class McpCapabilityCatalog
                 continue;
             }
 
-            return $this->buildToolEntry($tool->name, $tool->title, $tool->description, $appToolPrivileges, $toolGroups);
+            return $this->buildToolEntry($tool, $appToolPrivileges, $toolGroups);
         }
 
         return null;
@@ -104,7 +116,7 @@ class McpCapabilityCatalog
     }
 
     /**
-     * Returns resource data sorted by URI, optionally filtered to the given allowlist.
+     * Returns resource and resource template data sorted by URI, optionally filtered to the given allowlist.
      *
      * @param list<string>|null $allowlist null = all resources
      *
@@ -121,7 +133,7 @@ class McpCapabilityCatalog
         foreach ($this->registry->getResources()->references as $resource) {
             \assert($resource instanceof ResourceDefinition);
 
-            if ($allowlist !== null && !\in_array($resource->uri, $allowlist, true)) {
+            if ($allowlist !== null && !McpResourceUriMatcher::isAllowed($resource->uri, $allowlist)) {
                 continue;
             }
 
@@ -130,6 +142,26 @@ class McpCapabilityCatalog
                 'name' => $resource->name,
                 'description' => $resource->description,
                 'mimeType' => $resource->mimeType,
+            ];
+        }
+
+        // A resource template is allowlisted by its template URI, which then covers every concrete URI of it, or by
+        // concrete URIs of it. Both keep it listed, like resources/templates/list does.
+        // shopware://tool-result/ is always allowed, so there is nothing to select for it.
+        foreach ($this->registry->getResourceTemplates()->references as $template) {
+            if (!$template instanceof ResourceTemplate || str_starts_with($template->uriTemplate, 'shopware://tool-result/')) {
+                continue;
+            }
+
+            if ($allowlist !== null && !McpResourceUriMatcher::isTemplateReadable($template->uriTemplate, $allowlist)) {
+                continue;
+            }
+
+            $resources[] = [
+                'uri' => $template->uriTemplate,
+                'name' => $template->name,
+                'description' => $template->description,
+                'mimeType' => $template->mimeType,
             ];
         }
 
@@ -176,28 +208,45 @@ class McpCapabilityCatalog
      * @param array<string, list<string>> $appToolPrivileges
      * @param array<string, string> $toolGroups
      *
-     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>}|null}
+     * @return array{name: string, title: ?string, description: ?string, group: string, dependencies: list<string>, requiredPrivileges: array{static: list<string>, entityParam: ?string, operations: list<string>, entityRequirements: list<array{entityParam: string, operations: list<string>, dependsOnArguments: bool}>}|null, deprecated: bool, replacedBy: ?string}
      */
-    private function buildToolEntry(
-        string $name,
-        ?string $title,
-        ?string $description,
-        array $appToolPrivileges,
-        array $toolGroups,
-    ): array {
+    private function buildToolEntry(Tool $tool, array $appToolPrivileges, array $toolGroups): array
+    {
+        $name = $tool->name;
         $privileges = $this->toolPrivileges[$name]
             ?? (isset($appToolPrivileges[$name])
-                ? ['static' => $appToolPrivileges[$name], 'entityParam' => null, 'operations' => []]
+                ? ['static' => $appToolPrivileges[$name], 'entityParam' => null, 'operations' => [], 'entityRequirements' => []]
                 : null);
+        $deprecated = $this->isDeprecated($tool->meta);
 
         return [
             'name' => $name,
-            'title' => $title,
-            'description' => $description,
+            'title' => $tool->title,
+            'description' => $tool->description,
             'group' => $toolGroups[$name],
             'dependencies' => $this->toolDependencies[$name] ?? [],
             'requiredPrivileges' => $privileges,
+            'deprecated' => $deprecated,
+            'replacedBy' => $deprecated ? $this->replacedBy($tool->meta) : null,
         ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $meta
+     */
+    private function isDeprecated(?array $meta): bool
+    {
+        return ($meta[self::META_DEPRECATED] ?? false) === true;
+    }
+
+    /**
+     * @param array<string, mixed>|null $meta
+     */
+    private function replacedBy(?array $meta): ?string
+    {
+        $replacedBy = $meta[self::META_REPLACED_BY] ?? null;
+
+        return \is_string($replacedBy) && $replacedBy !== '' ? $replacedBy : null;
     }
 
     /**

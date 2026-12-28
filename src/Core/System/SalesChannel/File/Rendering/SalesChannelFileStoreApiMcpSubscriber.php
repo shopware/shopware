@@ -3,9 +3,11 @@
 namespace Shopware\Core\System\SalesChannel\File\Rendering;
 
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Controller\StoreApiMcpServerController;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelDomainEntity;
 use Shopware\Core\System\SalesChannel\File\Discovery\SalesChannelFile;
 use Shopware\Core\System\SalesChannel\File\Rendering\Extension\SalesChannelFileRenderParametersExtension;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -22,6 +24,7 @@ final class SalesChannelFileStoreApiMcpSubscriber implements EventSubscriberInte
     public function __construct(
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly string $appUrl,
+        private readonly SystemConfigService $systemConfigService,
     ) {
     }
 
@@ -50,8 +53,11 @@ final class SalesChannelFileStoreApiMcpSubscriber implements EventSubscriberInte
             $context['publisher'] = $this->extractPublisher($baseUrl);
         }
 
-        $path = $this->urlGenerator->generate(self::STORE_API_MCP_ROUTE, [], UrlGeneratorInterface::ABSOLUTE_PATH);
-        $context['storeApiMcpServerUrl'] = $appUrl . $path;
+        // A sales channel that has the Store API MCP endpoint switched off does not advertise it.
+        if ($this->systemConfigService->getBool(StoreApiMcpServerController::CONFIG_KEY_ENABLED, $extension->salesChannel->getId())) {
+            $path = $this->urlGenerator->generate(self::STORE_API_MCP_ROUTE, [], UrlGeneratorInterface::ABSOLUTE_PATH);
+            $context['storeApiMcpServerUrl'] = $appUrl . $path;
+        }
 
         $extension->result['salesChannelFileContext'] = $context;
     }

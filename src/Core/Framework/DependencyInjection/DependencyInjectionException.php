@@ -115,4 +115,17 @@ class DependencyInjectionException extends HttpException
             ['toolName' => $toolName, 'method' => $method, 'argument' => $argument],
         );
     }
+
+    /**
+     * @param class-string $inheritedFrom the ancestor that declares the attribute
+     */
+    public static function unknownInheritedMcpToolPrivilegeArgument(string $toolName, string $method, string $argument, string $inheritedFrom): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::MCP_UNKNOWN_TOOL_PRIVILEGE_ARGUMENT,
+            'MCP tool "{{ toolName }}" inherits a #[McpToolRequires] from "{{ inheritedFrom }}" that reads the argument "{{ argument }}", but "{{ method }}()" has no such parameter. Rename the parameter, or declare #[McpToolRequires] on the tool class itself.',
+            ['toolName' => $toolName, 'method' => $method, 'argument' => $argument, 'inheritedFrom' => $inheritedFrom],
+        );
+    }
 }

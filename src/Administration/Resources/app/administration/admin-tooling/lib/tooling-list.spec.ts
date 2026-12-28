@@ -12,23 +12,13 @@ const administrationRoot = path.resolve(__dirname, '../..');
 
 const LIST = {
     paths: {
-        imported: [
-            'eslint-rules/',
-            'src/a[b].ts',
-        ],
+        imported: ['eslint-rules/', 'src/a[b].ts'],
         readByPath: ['package.json'],
         excluded: ['*.spec.*'],
     },
     packages: {
-        imported: [
-            'glob',
-            '@babel/core',
-            'eslint-plugin-sw-core-rules',
-        ],
-        notImported: [
-            'ts-node',
-            'eslint',
-        ],
+        imported: ['glob', '@babel/core', 'eslint-plugin-sw-core-rules'],
+        notImported: ['ts-node', 'eslint'],
     },
 };
 
@@ -59,16 +49,8 @@ describe('admin-tooling/lib/tooling-list', () => {
 
         /** @characterization */
         it.each([
-            [
-                'no JSON',
-                '{',
-                'is not valid JSON',
-            ],
-            [
-                'a missing group',
-                JSON.stringify({ paths: LIST.paths }),
-                '"packages.imported" is not a list of names',
-            ],
+            ['no JSON', '{', 'is not valid JSON'],
+            ['a missing group', JSON.stringify({ paths: LIST.paths }), '"packages.imported" is not a list of names'],
             [
                 'an entry that is no name',
                 JSON.stringify({ ...LIST, packages: { ...LIST.packages, notImported: [''] } }),
@@ -110,13 +92,7 @@ describe('admin-tooling/lib/tooling-list', () => {
                 list.packages.imported.length + list.packages.notImported.length,
             );
             expect(manifest.dependencies['patch-package']).toBeDefined();
-            expect(list.paths.readByPath).toEqual(
-                expect.arrayContaining([
-                    'package.json',
-                    'package-lock.json',
-                    'patches/',
-                ]),
-            );
+            expect(list.paths.readByPath).toEqual(expect.arrayContaining(['package.json', 'package-lock.json', 'patches/']));
         });
     });
 

@@ -30,15 +30,7 @@ describe('admin-tooling/lib/cli', () => {
 
     /** @characterization */
     it('prints the help of a command', async () => {
-        expect(
-            await main(
-                [
-                    'help',
-                    'upgrade',
-                ],
-                {},
-            ),
-        ).toBe(0);
+        expect(await main(['help', 'upgrade'], {})).toBe(0);
         expect(printed(stdout)).toContain('--max-version <version>');
     });
 
@@ -53,16 +45,7 @@ describe('admin-tooling/lib/cli', () => {
         expect(await main(['uprgade'], {})).toBe(2);
         expect(printed(stderr)).toContain('Unknown command "uprgade".');
 
-        expect(
-            await main(
-                [
-                    'upgrade',
-                    '--max-version=latest',
-                    'MyPlugin',
-                ],
-                {},
-            ),
-        ).toBe(2);
+        expect(await main(['upgrade', '--max-version=latest', 'MyPlugin'], {})).toBe(2);
         expect(printed(stderr)).toContain('--max-version must be a Shopware version');
         expect(printed(stderr)).toContain('admin-tooling upgrade <extension> [options]');
     });
@@ -74,15 +57,7 @@ describe('admin-tooling/lib/cli', () => {
     ])('answers tooling that could not be fetched or set up with the reason and exit code 1', async (error) => {
         jest.mocked(ensureTooling).mockRejectedValue(error);
 
-        expect(
-            await main(
-                [
-                    'upgrade',
-                    '--list',
-                ],
-                {},
-            ),
-        ).toBe(1);
+        expect(await main(['upgrade', '--list'], {})).toBe(1);
         expect(printed(stderr)).toBe(error.message);
     });
 
@@ -90,14 +65,6 @@ describe('admin-tooling/lib/cli', () => {
     it('does not hide an error it does not know', async () => {
         jest.mocked(ensureTooling).mockRejectedValue(new TypeError('boom'));
 
-        await expect(
-            main(
-                [
-                    'upgrade',
-                    '--list',
-                ],
-                {},
-            ),
-        ).rejects.toThrow('boom');
+        await expect(main(['upgrade', '--list'], {})).rejects.toThrow('boom');
     });
 });

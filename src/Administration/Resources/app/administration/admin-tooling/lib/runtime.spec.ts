@@ -103,29 +103,16 @@ describe('admin-tooling/lib/runtime', () => {
         it('starts the npm that started the package with node, so that no shell reads the arguments', () => {
             expect(npmCommand(['run', 'a b'])).toEqual({
                 command: process.execPath,
-                args: [
-                    npmCli(),
-                    'run',
-                    'a b',
-                ],
+                args: [npmCli(), 'run', 'a b'],
                 shell: false,
             });
         });
 
         /** @characterization */
         it.each([
-            [
-                'another package manager started the package',
-                '/usr/lib/node_modules/pnpm/bin/pnpm.cjs',
-            ],
-            [
-                'no package manager started the package',
-                undefined,
-            ],
-            [
-                'the npm that started the package is gone',
-                '/missing/npm/bin/npm-cli.js',
-            ],
+            ['another package manager started the package', '/usr/lib/node_modules/pnpm/bin/pnpm.cjs'],
+            ['no package manager started the package', undefined],
+            ['the npm that started the package is gone', '/missing/npm/bin/npm-cli.js'],
         ])('starts npm from the PATH when %s', (_, npmExecPath) => {
             const host = { env: { npm_execpath: npmExecPath }, platform: 'linux' as const };
 
@@ -140,11 +127,7 @@ describe('admin-tooling/lib/runtime', () => {
 
             expect(npmCommand(['run', 'a b'], { env: {}, platform: 'win32', execPath })).toEqual({
                 command: execPath,
-                args: [
-                    path.join(temporary, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-                    'run',
-                    'a b',
-                ],
+                args: [path.join(temporary, 'node_modules', 'npm', 'bin', 'npm-cli.js'), 'run', 'a b'],
                 shell: false,
             });
         });
@@ -158,10 +141,7 @@ describe('admin-tooling/lib/runtime', () => {
 
             expect(npmCommand(['run', '--extension=C:\\My Plugins\\Foo&calc'], host)).toEqual({
                 command: 'npm',
-                args: [
-                    '"run"',
-                    '"--extension=C:\\My Plugins\\Foo&calc"',
-                ],
+                args: ['"run"', '"--extension=C:\\My Plugins\\Foo&calc"'],
                 shell: true,
             });
             expect(() => npmCommand(['--with=%COMSPEC%'], host)).toThrow(ToolingSetupError);
@@ -219,14 +199,8 @@ describe('admin-tooling/lib/runtime', () => {
 
         /** @characterization */
         it.each([
-            [
-                'the Administration has no patches',
-                {},
-            ],
-            [
-                'every patch is for a package that is not installed',
-                { 'patches/jest-expect-message+1.1.3.patch': 'diff' },
-            ],
+            ['the Administration has no patches', {}],
+            ['every patch is for a package that is not installed', { 'patches/jest-expect-message+1.1.3.patch': 'diff' }],
         ])('does not start patch-package when %s', (_, files) => {
             write(administrationRoot, files);
 
@@ -245,13 +219,7 @@ describe('admin-tooling/lib/runtime', () => {
 
             const call = readJson(path.join(administrationRoot, 'npm-call.json'));
 
-            expect(call.args).toEqual([
-                'install',
-                '--no-audit',
-                '--no-fund',
-                '--ignore-scripts',
-                '--loglevel=error',
-            ]);
+            expect(call.args).toEqual(['install', '--no-audit', '--no-fund', '--ignore-scripts', '--loglevel=error']);
             expect(call.cwd).toBe(administrationRoot);
             expect(call.manifest?.dependencies).toEqual({ glob: '14.0.7', 'patch-package': '8.0.1' });
             expect(call.manifest?.scripts).toEqual({
@@ -284,14 +252,9 @@ describe('admin-tooling/lib/runtime', () => {
             process.env.FAKE_NPM_STDOUT = '{"schemaVersion":1}';
             process.env.FAKE_NPM_STATUS = '1';
 
-            const run = runUpgradeScript(
-                administrationRoot,
-                [
-                    '--extension=/dev/My Plugin',
-                    '--json',
-                ],
-                { captureOutput: true },
-            );
+            const run = runUpgradeScript(administrationRoot, ['--extension=/dev/My Plugin', '--json'], {
+                captureOutput: true,
+            });
 
             expect(run.status).toBe(1);
             expect(run.stdout).toBe('{"schemaVersion":1}');

@@ -134,16 +134,7 @@ function resolveCommit(repository, ref) {
         throw new ToolingFetchError(`"${ref}" is no branch, tag or full commit hash.`);
     }
 
-    const commit = selectCommit(
-        git([
-            'ls-remote',
-            '--',
-            repository,
-            ref,
-            `${ref}^{}`,
-        ]),
-        ref,
-    );
+    const commit = selectCommit(git(['ls-remote', '--', repository, ref, `${ref}^{}`]), ref);
 
     if (!commit) {
         throw new ToolingFetchError(`${withoutCredentials(repository)} has no branch or tag "${ref}".`);

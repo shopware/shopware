@@ -15,19 +15,9 @@ const ADMINISTRATION = 'src/Administration/Resources/app/administration';
 
 const LIST = {
     paths: {
-        imported: [
-            'extension-tooling/',
-            'scripts/extensionTooling/',
-            'src/core/used.ts',
-        ],
-        readByPath: [
-            'package.json',
-            'patches/',
-        ],
-        excluded: [
-            '*.spec.*',
-            '__fixtures__/',
-        ],
+        imported: ['extension-tooling/', 'scripts/extensionTooling/', 'src/core/used.ts'],
+        readByPath: ['package.json', 'patches/'],
+        excluded: ['*.spec.*', '__fixtures__/'],
     },
     packages: { imported: ['glob'], notImported: ['ts-node'] },
 };
@@ -42,17 +32,10 @@ const LS_REMOTE = [
 ].join('\n');
 
 function git(cwd: string, ...args: string[]): string {
-    const run = spawnSync(
-        'git',
-        [
-            '-c',
-            'user.name=Test',
-            '-c',
-            'user.email=test@example.com',
-            ...args,
-        ],
-        { cwd, encoding: 'utf8' },
-    );
+    const run = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {
+        cwd,
+        encoding: 'utf8',
+    });
 
     if (run.status !== 0) {
         throw new Error(`git ${args.join(' ')} failed: ${run.stderr}`);
@@ -172,16 +155,14 @@ describe('admin-tooling/lib/fetch', () => {
         });
 
         /** @characterization */
-        it.each([
-            '--upload-pack=touch /tmp/pwned',
-            '-h',
-            'trunk feature',
-            '',
-        ])('rejects "%s" before git sees it, because git would read it as an option or as two names', (ref) => {
-            expect(() => resolveCommit(repository, ref)).toThrow(
-                new ToolingFetchError(`"${ref}" is no branch, tag or full commit hash.`),
-            );
-        });
+        it.each(['--upload-pack=touch /tmp/pwned', '-h', 'trunk feature', ''])(
+            'rejects "%s" before git sees it, because git would read it as an option or as two names',
+            (ref) => {
+                expect(() => resolveCommit(repository, ref)).toThrow(
+                    new ToolingFetchError(`"${ref}" is no branch, tag or full commit hash.`),
+                );
+            },
+        );
 
         /** @characterization */
         it('fails for a ref the repository does not have, and for a repository it cannot reach', () => {

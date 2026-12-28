@@ -25,11 +25,7 @@ const TOOLING = {
     commit: 'abc',
     ref: 'trunk',
     fetchedAt: '2026-12-23T00:00:00.000Z',
-    targets: [
-        '6.6',
-        '6.7',
-        '6.8',
-    ],
+    targets: ['6.6', '6.7', '6.8'],
 };
 
 type ScriptRun = ReturnType<typeof runUpgradeScript>;
@@ -74,17 +70,7 @@ describe('admin-tooling/lib/upgrade', () => {
 
         /** @characterization */
         it('needs no extension to list the codemods', () => {
-            expect(
-                parseUpgradeArguments(
-                    [
-                        '--list',
-                        '--tooling-ref',
-                        'v6.8.0.0',
-                        '--refresh-tooling',
-                    ],
-                    {},
-                ),
-            ).toEqual({
+            expect(parseUpgradeArguments(['--list', '--tooling-ref', 'v6.8.0.0', '--refresh-tooling'], {})).toEqual({
                 list: true,
                 json: false,
                 toolingRef: 'v6.8.0.0',
@@ -103,15 +89,7 @@ describe('admin-tooling/lib/upgrade', () => {
             expect(parseUpgradeArguments(['--list'], env)).toEqual(
                 expect.objectContaining({ toolingRef: 'v6.8.0.0', repository: 'https://git.example.com/shopware.git' }),
             );
-            expect(
-                parseUpgradeArguments(
-                    [
-                        '--list',
-                        '--tooling-ref=trunk',
-                    ],
-                    env,
-                ).toolingRef,
-            ).toBe('trunk');
+            expect(parseUpgradeArguments(['--list', '--tooling-ref=trunk'], env).toolingRef).toBe('trunk');
         });
 
         /** @characterization */
@@ -125,42 +103,17 @@ describe('admin-tooling/lib/upgrade', () => {
 
         /** @characterization */
         it.each<[string[], RegExp]>([
+            [[], /path to the extension is missing/],
+            [['a', 'b'], /Expected one extension path, got 2: a, b/],
             [
-                [],
-                /path to the extension is missing/,
-            ],
-            [
-                [
-                    'a',
-                    'b',
-                ],
-                /Expected one extension path, got 2: a, b/,
-            ],
-            [
-                [
-                    'a',
-                    '--max-version',
-                    'next-major',
-                ],
+                ['a', '--max-version', 'next-major'],
                 /--max-version must be a Shopware version like 6\.7 or 6\.7\.5\.0, got "next-major"/,
             ],
             [
-                [
-                    'a',
-                    '--min-version',
-                    '6.8',
-                    '--max-version',
-                    '6.7.9',
-                ],
+                ['a', '--min-version', '6.8', '--max-version', '6.7.9'],
                 /--min-version 6\.8 is newer than --max-version 6\.7\.9/,
             ],
-            [
-                [
-                    'a',
-                    '--wirte',
-                ],
-                /Unknown option '--wirte'/,
-            ],
+            [['a', '--wirte'], /Unknown option '--wirte'/],
         ])('rejects %j before anything runs', (argv, message) => {
             expect(() => parseUpgradeArguments(argv, {})).toThrow(UsageError);
             expect(() => parseUpgradeArguments(argv, {})).toThrow(message);
@@ -224,12 +177,7 @@ describe('admin-tooling/lib/upgrade', () => {
             jest.mocked(runUpgradeScript).mockReturnValue(scriptRun(1));
 
             const exitCode = await runUpgrade(
-                [
-                    extensionRoot,
-                    '--min-version=6.6.10.0',
-                    '--max-version=6.7.5.0',
-                    '--tooling-ref=v6.8.0.0',
-                ],
+                [extensionRoot, '--min-version=6.6.10.0', '--max-version=6.7.5.0', '--tooling-ref=v6.8.0.0'],
                 {},
             );
 
@@ -257,13 +205,7 @@ describe('admin-tooling/lib/upgrade', () => {
 
         /** @characterization */
         it('maps a highest version that is newer than every codemod group to the newest group', async () => {
-            await runUpgrade(
-                [
-                    extensionRoot,
-                    '--max-version=6.9.1.0',
-                ],
-                {},
-            );
+            await runUpgrade([extensionRoot, '--max-version=6.9.1.0'], {});
 
             expect(runUpgradeScript).toHaveBeenCalledWith(ADMINISTRATION_ROOT, [
                 `--extension=${extensionRoot}`,
@@ -273,13 +215,7 @@ describe('admin-tooling/lib/upgrade', () => {
 
         /** @characterization */
         it('runs nothing and succeeds when every codemod group is newer than the highest version', async () => {
-            const exitCode = await runUpgrade(
-                [
-                    extensionRoot,
-                    '--max-version=6.5.8.0',
-                ],
-                {},
-            );
+            const exitCode = await runUpgrade([extensionRoot, '--max-version=6.5.8.0'], {});
 
             expect(exitCode).toBe(0);
             expect(runUpgradeScript).not.toHaveBeenCalled();
@@ -293,14 +229,7 @@ describe('admin-tooling/lib/upgrade', () => {
          * @characterization
          */
         it('keeps its own messages off stdout with --json', async () => {
-            const exitCode = await runUpgrade(
-                [
-                    extensionRoot,
-                    '--max-version=6.5',
-                    '--json',
-                ],
-                {},
-            );
+            const exitCode = await runUpgrade([extensionRoot, '--max-version=6.5', '--json'], {});
 
             jest.mocked(ensureTooling).mock.calls[0][0].log('Fetching the Administration tooling …');
 
@@ -312,13 +241,7 @@ describe('admin-tooling/lib/upgrade', () => {
 
         /** @characterization */
         it('says on stderr that older tooling ran, also with --json', async () => {
-            await runUpgrade(
-                [
-                    extensionRoot,
-                    '--json',
-                ],
-                {},
-            );
+            await runUpgrade([extensionRoot, '--json'], {});
 
             jest.mocked(ensureTooling).mock.calls[0][0].warn?.('Using the one fetched on 2026-12-22.');
 
@@ -346,19 +269,10 @@ describe('admin-tooling/lib/upgrade', () => {
 
         /** @characterization */
         it.each([
+            [['--list'], ['--list']],
             [
-                ['--list'],
-                ['--list'],
-            ],
-            [
-                [
-                    '--list',
-                    '--json',
-                ],
-                [
-                    '--list',
-                    '--json',
-                ],
+                ['--list', '--json'],
+                ['--list', '--json'],
             ],
         ])('lets the script list the codemods for %j', async (argv, scriptArgs) => {
             expect(await runUpgrade(argv, {})).toBe(0);
@@ -373,10 +287,7 @@ describe('admin-tooling/lib/upgrade', () => {
         });
 
         /** @characterization */
-        it.each([
-            [['--list']],
-            [['.']],
-        ])('fails for %j when the script could not be started', async (argv) => {
+        it.each([[['--list']], [['.']]])('fails for %j when the script could not be started', async (argv) => {
             jest.mocked(runUpgradeScript).mockReturnValue({ ...scriptRun(null), error: new Error('spawn npm ENOENT') });
 
             await expect(runUpgrade(argv, {})).rejects.toThrow('spawn npm ENOENT');

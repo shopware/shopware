@@ -73,22 +73,16 @@ describe('admin-tooling/lib/cache', () => {
     describe('parseTargets', () => {
         /** @characterization */
         it('reads the Shopware versions the codemods prepare for, oldest first', () => {
-            expect(parseTargets(CODEMOD_LIST)).toEqual([
-                '6.6',
-                '6.8',
-                '6.10',
-            ]);
+            expect(parseTargets(CODEMOD_LIST)).toEqual(['6.6', '6.8', '6.10']);
         });
 
         /** @characterization */
-        it.each([
-            'Shopware 6.8\n  $tc → $t',
-            '{"schemaVersion":1}',
-            '{"codemods":[]}',
-            '{"codemods":[{"id":"tc-to-t"}]}',
-        ])('returns null for output that is not the JSON list of the codemods: %s', (output) => {
-            expect(parseTargets(output)).toBeNull();
-        });
+        it.each(['Shopware 6.8\n  $tc → $t', '{"schemaVersion":1}', '{"codemods":[]}', '{"codemods":[{"id":"tc-to-t"}]}'])(
+            'returns null for output that is not the JSON list of the codemods: %s',
+            (output) => {
+                expect(parseTargets(output)).toBeNull();
+            },
+        );
     });
 
     describe('withLock', () => {
@@ -131,10 +125,7 @@ describe('admin-tooling/lib/cache', () => {
 
         /** @characterization */
         it('takes over the lock of a run that no longer exists, without waiting', async () => {
-            const ended = spawnSync(process.execPath, [
-                '-e',
-                '',
-            ]).pid;
+            const ended = spawnSync(process.execPath, ['-e', '']).pid;
             const onWait = jest.fn();
             const task = jest.fn();
 
@@ -206,11 +197,7 @@ describe('admin-tooling/lib/cache', () => {
                     administrationRoot: administrationOf(FIRST),
                     commit: FIRST,
                     ref: 'trunk',
-                    targets: [
-                        '6.6',
-                        '6.8',
-                        '6.10',
-                    ],
+                    targets: ['6.6', '6.8', '6.10'],
                 }),
             );
             expect(fetchTooling).toHaveBeenCalledWith({
@@ -219,14 +206,9 @@ describe('admin-tooling/lib/cache', () => {
                 directory: path.join(temporary, 'tooling', FIRST),
             });
             expect(installRuntime).toHaveBeenCalledWith(administrationOf(FIRST), LIST);
-            expect(runUpgradeScript).toHaveBeenCalledWith(
-                administrationOf(FIRST),
-                [
-                    '--list',
-                    '--json',
-                ],
-                { captureOutput: true },
-            );
+            expect(runUpgradeScript).toHaveBeenCalledWith(administrationOf(FIRST), ['--list', '--json'], {
+                captureOutput: true,
+            });
         });
 
         /** @characterization */
@@ -278,10 +260,7 @@ describe('admin-tooling/lib/cache', () => {
             fs.utimesSync(path.join(temporary, 'tooling', `${FIRST}.json`), twoHoursAgo, twoHoursAgo);
             await load({ refresh: true });
 
-            expect(fs.readdirSync(path.join(temporary, 'tooling')).sort()).toEqual([
-                SECOND,
-                `${SECOND}.json`,
-            ]);
+            expect(fs.readdirSync(path.join(temporary, 'tooling')).sort()).toEqual([SECOND, `${SECOND}.json`]);
         });
 
         /**
@@ -290,10 +269,7 @@ describe('admin-tooling/lib/cache', () => {
          */
         it('leaves alone what it finds in the cache folder and did not put there', async () => {
             const anHourAndMore = new Date(Date.now() - 2 * 60 * 60 * 1000);
-            const foreign = [
-                'notes.json',
-                'my-scripts',
-            ].map((name) => path.join(temporary, 'tooling', name));
+            const foreign = ['notes.json', 'my-scripts'].map((name) => path.join(temporary, 'tooling', name));
 
             fs.mkdirSync(foreign[1], { recursive: true });
             fs.writeFileSync(foreign[0], '{}');
@@ -301,10 +277,7 @@ describe('admin-tooling/lib/cache', () => {
 
             await load();
 
-            expect(foreign.map((entry) => fs.existsSync(entry))).toEqual([
-                true,
-                true,
-            ]);
+            expect(foreign.map((entry) => fs.existsSync(entry))).toEqual([true, true]);
         });
 
         /** @characterization */
@@ -313,10 +286,9 @@ describe('admin-tooling/lib/cache', () => {
 
             await ensureTooling({ repository, ref: 'trunk', cacheDirectory: temporary, log });
 
-            const written = [
-                'state.json',
-                path.join('tooling', `${FIRST}.json`),
-            ].map((file) => fs.readFileSync(path.join(temporary, file), 'utf8'));
+            const written = ['state.json', path.join('tooling', `${FIRST}.json`)].map((file) =>
+                fs.readFileSync(path.join(temporary, file), 'utf8'),
+            );
 
             expect(fetchTooling).toHaveBeenCalledWith(expect.objectContaining({ repository }));
             expect(written.join('\n')).toContain('https://git.example.com/shopware.git');
@@ -396,10 +368,7 @@ describe('admin-tooling/lib/cache', () => {
             jest.mocked(resolveCommit).mockReturnValue(SECOND);
             await load();
 
-            expect(fs.readdirSync(path.join(temporary, 'tooling')).sort()).toEqual([
-                SECOND,
-                `${SECOND}.json`,
-            ]);
+            expect(fs.readdirSync(path.join(temporary, 'tooling')).sort()).toEqual([SECOND, `${SECOND}.json`]);
             expect(fs.readFileSync(path.join(temporary, 'state.json'), 'utf8')).not.toContain(FIRST);
         });
 
@@ -414,14 +383,8 @@ describe('admin-tooling/lib/cache', () => {
 
         /** @characterization */
         it.each([
-            [
-                'the script fails',
-                scriptRun(1, ''),
-            ],
-            [
-                'the script prints something else than the list',
-                scriptRun(0, 'Shopware 6.8'),
-            ],
+            ['the script fails', scriptRun(1, '')],
+            ['the script prints something else than the list', scriptRun(0, 'Shopware 6.8')],
         ])('does not keep a copy whose upgrade script does not list the codemods: %s', async (_, run) => {
             jest.mocked(runUpgradeScript).mockReturnValue(run);
 

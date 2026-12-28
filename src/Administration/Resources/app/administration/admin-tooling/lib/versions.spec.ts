@@ -21,24 +21,14 @@ describe('admin-tooling/lib/versions', () => {
         expect(version('6.7.5.0').target).toBe('6.7');
         expect(version('v6.10.2')).toEqual({
             version: '6.10.2',
-            parts: [
-                6,
-                10,
-                2,
-            ],
+            parts: [6, 10, 2],
             target: '6.10',
         });
         expect(version('6.8.0.0-rc1').version).toBe('6.8.0.0');
     });
 
     /** @characterization */
-    it.each([
-        '6',
-        'next-major',
-        '6.x',
-        '6.7.1.2.3',
-        '',
-    ])('rejects "%s", which is no Shopware version', (input) => {
+    it.each(['6', 'next-major', '6.x', '6.7.1.2.3', ''])('rejects "%s", which is no Shopware version', (input) => {
         expect(parseVersion(input)).toBeNull();
     });
 
@@ -54,21 +44,11 @@ describe('admin-tooling/lib/versions', () => {
      * @characterization
      */
     it('picks the newest codemod group that is not newer than the version', () => {
-        const targets = [
-            '6.6',
-            '6.7',
-            '6.8',
-        ];
+        const targets = ['6.6', '6.7', '6.8'];
 
         expect(pickTarget(version('6.7.5.0'), targets)).toBe('6.7');
         expect(pickTarget(version('6.9'), targets)).toBe('6.8');
-        expect(
-            pickTarget(version('6.10.1'), [
-                '6.8',
-                '6.6',
-                '6.9',
-            ]),
-        ).toBe('6.9');
+        expect(pickTarget(version('6.10.1'), ['6.8', '6.6', '6.9'])).toBe('6.9');
         expect(pickTarget(version('6.5.8.0'), targets)).toBeNull();
     });
 });

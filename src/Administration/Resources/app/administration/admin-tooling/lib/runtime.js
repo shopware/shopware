@@ -137,13 +137,7 @@ function installRuntime(administrationRoot, list) {
 
     // The lock file of the Administration stays in place: npm drops the packages that are no longer needed
     // from it and keeps the locked versions of the rest.
-    const invocation = npmCommand([
-        'install',
-        '--no-audit',
-        '--no-fund',
-        '--ignore-scripts',
-        '--loglevel=error',
-    ]);
+    const invocation = npmCommand(['install', '--no-audit', '--no-fund', '--ignore-scripts', '--loglevel=error']);
     const install = spawnSync(invocation.command, invocation.args, {
         cwd: administrationRoot,
         encoding: 'utf8',
@@ -174,15 +168,7 @@ function installRuntime(administrationRoot, list) {
  */
 function runUpgradeScript(administrationRoot, args, { captureOutput = false } = {}) {
     const childEnv = { ...process.env };
-    const invocation = npmCommand([
-        '--prefix',
-        administrationRoot,
-        'run',
-        '--silent',
-        UPGRADE_SCRIPT,
-        '--',
-        ...args,
-    ]);
+    const invocation = npmCommand(['--prefix', administrationRoot, 'run', '--silent', UPGRADE_SCRIPT, '--', ...args]);
 
     // The script reads the shop root from PROJECT_ROOT. One inherited from the caller must not make it look for a shop.
     delete childEnv.PROJECT_ROOT;

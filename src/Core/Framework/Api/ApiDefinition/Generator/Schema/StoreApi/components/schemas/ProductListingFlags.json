@@ -12,7 +12,14 @@
                         "description": "Resets all aggregations in the criteria when set to `1`. The value `0` keeps them.",
                         "oneOf": [
                             {
-                                "type": "string"
+                                "type": "string",
+                                "enum": [
+                                    "0",
+                                    "1"
+                                ]
+                            },
+                            {
+                                "type": "boolean"
                             },
                             {
                                 "type": "null"
@@ -20,10 +27,17 @@
                         ]
                     },
                     "only-aggregations": {
-                        "description": "If this flag is set, no products are fetched. Sorting and associations are also ignored. This parameter is a flag, the value has no effect.",
+                        "description": "No products are fetched when set to `1`. Sorting and associations are also ignored. The value `0` has no effect.",
                         "oneOf": [
                             {
-                                "type": "string"
+                                "type": "string",
+                                "enum": [
+                                    "0",
+                                    "1"
+                                ]
+                            },
+                            {
+                                "type": "boolean"
                             },
                             {
                                 "type": "null"

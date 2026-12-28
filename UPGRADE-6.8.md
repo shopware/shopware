@@ -618,7 +618,7 @@ Update error handlers to use `SYSTEM__INVALID_REQUEST_PARAMETER` in place of `FR
 
 ## Store API search suggest computes no listing aggregations by default
 
-`/store-api/search-suggest` computes the listing aggregations only when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`.
+`/store-api/search-suggest` computes the listing aggregations only when the request sends `no-aggregations` with the value `0` or `only-aggregations` with the value `1`.
 Before, it computed them unless the request set `no-aggregations`.
 Without either of them, the response contains only the aggregations sent in the criteria.
 If your client reads the listing aggregations from the suggest response, send `no-aggregations` with the value `0`.

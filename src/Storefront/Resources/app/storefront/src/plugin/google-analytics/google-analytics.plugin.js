@@ -1,4 +1,5 @@
 import CookieStorageHelper from 'src/helper/storage/cookie-storage.helper';
+import SessionStorage from 'src/helper/storage/session-storage.helper';
 import Storage from 'src/helper/storage/storage.helper';
 import { COOKIE_CONFIGURATION_UPDATE } from 'src/plugin/cookie/cookie-configuration.plugin';
 import AddPaymentInfoEvent from 'src/plugin/google-analytics/events/add-payment-info.event';
@@ -30,7 +31,10 @@ export default class GoogleAnalyticsPlugin extends Plugin
     init() {
         this.cookieEnabledName = 'google-analytics-enabled';
         this.cookieAdsEnabledName = 'google-ads-enabled';
-        this.storage = Storage;
+        this.storage = SessionStorage;
+
+        // Older versions kept the gclid in the local storage without an expiry
+        Storage.removeItem(this._getGclidStorageKey());
 
         this.handleCookieChangeEvent();
 
@@ -78,6 +82,11 @@ export default class GoogleAnalyticsPlugin extends Plugin
 
     handleTrackingLocation() {
         this.trackingUrl = new URL(window.location.href);
+
+        // The stored click must not be reported together with a newer campaign
+        if (['utm_source', 'gbraid', 'wbraid'].some(param => this.trackingUrl.searchParams.has(param))) {
+            this.storage.removeItem(this._getGclidStorageKey());
+        }
 
         const gclid = this.trackingUrl.searchParams.get('gclid');
         if (gclid) {

@@ -44,6 +44,7 @@ data
 
 computed
   aceConfig: any  [private]
+  aceTheme: any  [private]
   attrsWithoutClass: any  [private]
   classes: any  [private]
   enableHtmlSanitizer: any  [private]

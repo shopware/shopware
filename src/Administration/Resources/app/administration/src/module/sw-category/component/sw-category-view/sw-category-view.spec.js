@@ -166,12 +166,7 @@ describe('src/module/sw-category/component/sw-category-view', () => {
     it.each([
         [
             'page',
-            [
-                'sw.category.detail.base',
-                'sw.category.detail.products',
-                'sw.category.detail.cms',
-                'sw.category.detail.seo',
-            ],
+            ['sw.category.detail.base', 'sw.category.detail.products', 'sw.category.detail.cms', 'sw.category.detail.seo'],
         ],
         ['folder', ['sw.category.detail.base']],
         ['link', ['sw.category.detail.base']],

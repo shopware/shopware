@@ -2,6 +2,7 @@
  * @sw-package checkout
  */
 import { mount } from '@vue/test-utils';
+import { routerKey } from 'vue-router';
 
 const promotionData = {
     name: 'Test Promotion',
@@ -77,12 +78,7 @@ async function createWrapper({
                 'sw-tabs-item': {
                     name: 'sw-tabs-item',
                     template: '<div class="sw-tabs-item"></div>',
-                    props: [
-                        'disabled',
-                        'hasError',
-                        'route',
-                        'title',
-                    ],
+                    props: ['disabled', 'hasError', 'route', 'title'],
                 },
                 'mt-tabs': {
                     name: 'mt-tabs',
@@ -107,6 +103,7 @@ async function createWrapper({
                 'sw-skeleton': true,
             },
             provide: {
+                [routerKey]: { push: routerPush },
                 repositoryFactory: {
                     create: () => ({
                         search: () => Promise.resolve([promotionData]),
@@ -266,5 +263,15 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-detail', () => {
             name: 'sw.promotion.v2.detail.discounts',
             params: { id: 'promotion123' },
         });
+    });
+
+    /** @characterization */
+    it('should open the promotion listing on cancel', async () => {
+        const routerPush = jest.fn();
+        const wrapper = await createWrapper({ routerPush });
+
+        await wrapper.find('.sw-promotion-v2-detail__cancel-action').trigger('click');
+
+        expect(routerPush).toHaveBeenCalledWith({ name: 'sw.promotion.v2.index' });
     });
 });

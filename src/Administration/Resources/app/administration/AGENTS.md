@@ -60,7 +60,7 @@ If it does not match a component, check the release notes ("What's new") between
 - Write snippet text along the content guidelines and use glossary terms exactly.
 
 ## Coding guidelines
-- Write Jest tests for all new features and bug fixes
+- Write Jest tests for new features and for bug fixes that change behaviour; style-only, snippet and docs-only changes follow the Definition of Done in the root `AGENTS.md`
   - Locate tests in the same folder as the code they are testing, using the `.spec.ts` suffix.
   - Split big tests (500+ lines) into a `.spec/` directory named after the original spec. Each file in that directory must cover a logical scenario or behavior group, similar to how related tests are grouped with `describe` blocks, for example `sw-component-name.spec/validation.spec.ts`. See `adr/2026-05-06-split-large-administration-test-files.md`.
 - When using feature flags in Jest tests, you must consult `adr/2026-08-06-administration-jest-feature-flag-helpers.md`
@@ -89,8 +89,8 @@ composer fallow:admin:prune # Remove fixed entries from the Fallow baseline
 composer stylelint:admin # Run Stylelint
 composer stylelint:admin:fix # Run Stylelint with --fix
 
-composer format:admin # Format code with Prettier
-composer format:admin:fix # Format code with Prettier and --write
+composer format:admin # Check formatting with oxfmt
+composer format:admin:fix # Format code with oxfmt
 
 # Tests
 composer admin:unit # Run unit tests

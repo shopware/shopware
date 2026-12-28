@@ -20,6 +20,7 @@ class McpException extends HttpException
     private const MCP_THROTTLED = 'MCP__THROTTLED';
     private const MCP_INVALID_SESSION_ID = 'MCP__INVALID_SESSION_ID';
     private const MCP_OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE = 'MCP__OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE';
+    private const MCP_STORE_API_DISABLED = 'MCP__STORE_API_DISABLED';
     private const MCP_MISSING_AUTHENTICATION_CONTEXT = 'MCP__MISSING_AUTHENTICATION_CONTEXT';
 
     public static function missingAuthenticationContext(): self
@@ -69,6 +70,15 @@ class McpException extends HttpException
         );
     }
 
+    public static function storeApiDisabled(): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::MCP_STORE_API_DISABLED,
+            'The Store API MCP endpoint is not enabled for this sales channel.',
+        );
+    }
+
     public static function oauthProtectedResourceMetadataUnavailable(string $resource, \Throwable $previous): self
     {
         return new self(
@@ -99,6 +109,11 @@ class McpException extends HttpException
     public static function toolResultNotFound(string $id): ResourceNotFoundException
     {
         return new ResourceNotFoundException(\sprintf('Tool result "%s" not found. It may have expired or been stored by another caller.', $id));
+    }
+
+    public static function openApiEntityNotFound(string $entity): ResourceNotFoundException
+    {
+        return new ResourceNotFoundException(\sprintf('No OpenAPI schema for entity "%s". It does not exist, the API does not expose it, or the caller may not read it.', $entity));
     }
 
     public static function appPromptResponseNotJson(string $promptName): PromptGetException

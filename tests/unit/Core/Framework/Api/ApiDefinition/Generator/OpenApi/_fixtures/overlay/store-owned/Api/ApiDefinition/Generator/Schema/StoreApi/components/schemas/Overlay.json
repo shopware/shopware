@@ -1,0 +1,29 @@
+{
+    "components": {
+        "schemas": {
+            "Simple": {
+                "type": "object",
+                "properties": {
+                    "handWritten": {
+                        "type": "string"
+                    },
+                    "nested": {
+                        "type": "object",
+                        "required": [
+                            "missing"
+                        ],
+                        "properties": {
+                            "inner": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "required": [
+                    "handWritten",
+                    "missing"
+                ]
+            }
+        }
+    }
+}

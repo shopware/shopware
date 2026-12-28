@@ -15,13 +15,7 @@ const { mapPropertyErrors } = Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'numberRangeService',
-        'documentV2ApiService',
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-    ],
+    inject: ['numberRangeService', 'documentV2ApiService', 'repositoryFactory', 'acl', 'customFieldDataProviderService'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 
@@ -213,6 +207,19 @@ export default {
             this.collidingNumberRangeNames = [];
         },
         'numberRange.start'() {
+            this.getPreview();
+        },
+        async '$route.params.id'() {
+            // splitting the pattern of the next number range only sets the values that its pattern needs
+            this.advanced = false;
+            this.simplePossible = true;
+            this.prefix = '';
+            this.suffix = '';
+            this.preview = '';
+
+            await this.createdComponent();
+
+            // the preview depends on the number range, also when the next one has the same pattern and start
             this.getPreview();
         },
     },

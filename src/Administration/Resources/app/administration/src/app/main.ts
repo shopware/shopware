@@ -52,6 +52,7 @@ import CustomEntityDefinitionService from 'src/app/service/custom-entity-definit
 import FileValidationService from 'src/app/service/file-validation.service';
 import SnackbarService from 'src/app/service/snackbar.service';
 import CacheService from 'src/app/service/cache.service';
+import EntityChangeService from 'src/app/service/entity-change.service';
 
 /** Import Feature */
 import Feature from 'src/core/feature';
@@ -182,6 +183,9 @@ Application.addServiceProvider('feature', () => {
     })
     .addServiceProvider('snackbarService', () => {
         return new SnackbarService();
+    })
+    .addServiceProvider('entityChangeService', () => {
+        return new EntityChangeService();
     })
     .addServiceProvider('stateStyleDataProviderService', () => {
         return new StateStyleService();

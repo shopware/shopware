@@ -49,6 +49,10 @@ keys
   sw-integration.mcp.deniedTypeWarning  {types}
   sw-integration.mcp.dep
   sw-integration.mcp.dependencyOf
+  sw-integration.mcp.deprecatedLabel
+  sw-integration.mcp.deprecatedReplacedByTooltip  {tool}
+  sw-integration.mcp.deprecatedTooltip
+  sw-integration.mcp.entityPrivilegeHint
   sw-integration.mcp.expandAll
   sw-integration.mcp.infoText
   sw-integration.mcp.missingCapabilitySuggestions  {count}
@@ -56,12 +60,15 @@ keys
   sw-integration.mcp.missingPrivilegesList  {privileges}
   sw-integration.mcp.missingPrivilegesTooltip  {privileges}
   sw-integration.mcp.modalTitle
+  sw-integration.mcp.needsAllOf  {privileges}  plural/2
+  sw-integration.mcp.needsOperationsOfCall  {privileges}
   sw-integration.mcp.noCapabilitiesDescription
   sw-integration.mcp.noCapabilitiesHeadline
   sw-integration.mcp.noSelectionBanner
   sw-integration.mcp.privilegesLabel
   sw-integration.mcp.promptsGuidance
   sw-integration.mcp.promptsSection
+  sw-integration.mcp.replacedByText  {tool}
   sw-integration.mcp.requiresLabel
   sw-integration.mcp.requiresTooltip  {deps}
   sw-integration.mcp.resourcesGuidance

@@ -1571,13 +1571,7 @@ function leadingDeprecationGuard(func: MemberFunction): DeprecationGuard | null 
         return null;
     }
 
-    const [
-        ,
-        ,
-        flag,
-        messageQuote,
-        rawMessage,
-    ] = match;
+    const [, , flag, messageQuote, rawMessage] = match;
     const isPlainLiteral = rawMessage !== undefined && !(messageQuote === '`' && rawMessage.includes('${'));
 
     return {

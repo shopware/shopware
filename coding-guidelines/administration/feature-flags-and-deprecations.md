@@ -101,8 +101,10 @@ export default function initState() {}
 
 See the [ADR](../../adr/2026-08-10-administration-javascript-deprecation-guards.md).
 
-For now, only specs inside the platform's `src/` fail on unasserted deprecations.
-In the Jest run of an extension that reuses core's test setup, they are still recorded, so `toHaveTriggered()` works, and majors a test activates still throw.
+Specs inside the platform's `src/` fail on unasserted deprecations.
+So do the specs of an extension on the shared Jest config, `extension-tooling/jest.mjs`, which checks them against the extension's own baseline.
+See the [ADR](../../adr/2026-12-15-administration-extension-deprecation-baseline.md).
+In the Jest run of an extension that reuses core's test setup without that config, they are still only recorded, so `toHaveTriggered()` works, and majors a test activates still throw.
 See the [ADR](../../adr/2026-10-23-fail-on-administration-deprecations-only-in-core-tests.md).
 
 ### Deprecation baseline

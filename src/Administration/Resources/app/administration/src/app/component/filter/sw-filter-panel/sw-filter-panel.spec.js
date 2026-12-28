@@ -77,15 +77,7 @@ async function createWrapper() {
             entity: 'product',
             filters,
             storeKey: 'config',
-            defaults: [
-                'filter1',
-                'filter2',
-                'filter3',
-                'filter4',
-                'filter5',
-                'filter6',
-                'filter7',
-            ],
+            defaults: ['filter1', 'filter2', 'filter3', 'filter4', 'filter5', 'filter6', 'filter7'],
         },
         global: {
             stubs: {

@@ -112,12 +112,7 @@ export default {
             };
         },
 
-        ...mapPropertyErrors('salutation', [
-            'position',
-            'displayName',
-            'letterName',
-            'salutationKey',
-        ]),
+        ...mapPropertyErrors('salutation', ['position', 'displayName', 'letterName', 'salutationKey']),
 
         showCustomFields() {
             return this.salutation && this.customFieldSets && this.customFieldSets.length > 0;
@@ -126,7 +121,9 @@ export default {
 
     watch: {
         salutationId() {
-            if (!this.salutationId) {
+            if (this.salutationId !== this.salutation?.id) {
+                this.invalidKey = false;
+                this.isKeyChecking = false;
                 this.createdComponent();
             }
         },

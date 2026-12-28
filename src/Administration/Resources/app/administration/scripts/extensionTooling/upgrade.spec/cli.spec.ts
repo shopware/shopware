@@ -270,7 +270,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
             expect(document).toMatchObject({
                 schemaVersion: 1,
                 exitCode: 0,
-                target: '6.8',
+                target: '6.9',
                 write: false,
                 fatalDiagnostics: [],
                 extensions: [{ name: 'AcmeUpgrade', path: path.join(projectRoot, PLUGIN), skipped: null }],

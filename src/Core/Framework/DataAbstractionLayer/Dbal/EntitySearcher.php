@@ -100,8 +100,9 @@ class EntitySearcher implements EntitySearcherInterface
             $groupColumns = $this->addGroupSelects($query, $definition, $criteria, $context, $table);
         }
 
-        $countQuery = $query;
+        $countQuery = clone $query;
         if (($scored || $hasGroupBy)
+            && $query->getOrderByPairs() !== []
             && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_EXACT
             && $criteria->getLimit() !== null) {
             $columns = array_keys($fields);

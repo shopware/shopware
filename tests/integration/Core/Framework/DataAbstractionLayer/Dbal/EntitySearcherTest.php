@@ -512,6 +512,28 @@ class EntitySearcherTest extends TestCase
         static::assertArrayNotHasKey('_total', $result->getDataOfId($id));
     }
 
+    public function testExactTotalCountKeepsTheOrderOfAGroupedPageWithoutASorting(): void
+    {
+        $ids = new IdsCollection();
+        $products = [];
+        foreach (range(1, 12) as $i) {
+            $products[] = (new ProductBuilder($ids, 'group-' . $i))->price(100)->build();
+        }
+        static::getContainer()->get('product.repository')->create($products, Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addGroupField(new FieldGrouping('displayGroup'));
+        $criteria->addFilter(new EqualsAnyFilter('id', array_values($ids->prefixed('group-'))));
+        $criteria->setLimit(5);
+        $withoutTotal = $this->searchProducts($criteria);
+
+        $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+        $withTotal = $this->searchProducts($criteria);
+
+        static::assertSame(12, $withTotal->getTotal());
+        static::assertSame($withoutTotal->getIds(), $withTotal->getIds());
+    }
+
     public function testToManyFilteredExactTotalCountCountsEveryEntity(): void
     {
         $ids = new IdsCollection();

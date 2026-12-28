@@ -21,6 +21,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
@@ -94,7 +95,7 @@ class EntitySearcherTest extends TestCase
     }
 
     #[DataProvider('notLastPageProvider')]
-    public function testExactTotalCountFallsBackToTheCountQuery(?int $offset, int $limit, int $rows, bool $scored = false, bool $grouped = false, bool $toManyJoin = false): void
+    public function testExactTotalCountFallsBackToTheCountQuery(?int $offset, int $limit, int $rows, bool $scored = false, bool $grouped = false, bool $toManyJoin = false, bool $sorted = false): void
     {
         $statements = [];
         $connection = $this->createMock(Connection::class);
@@ -114,19 +115,23 @@ class EntitySearcherTest extends TestCase
         if ($grouped) {
             $criteria->addGroupField(new FieldGrouping('name'));
         }
+        if ($sorted) {
+            $criteria->addSorting(new FieldSorting('name'));
+        }
 
         $searcher = $this->createSearcher($connection, scored: $scored, toManyJoin: $toManyJoin);
 
         $result = $searcher->search($this->definition, $criteria, Context::createDefaultContext());
 
         static::assertSame(42, $result->getTotal());
-        static::assertSame($scored || $grouped || $toManyJoin, str_contains($statements[0], 'COUNT(*) OVER()'));
+        static::assertSame($scored || (($grouped || $toManyJoin) && $sorted), str_contains($statements[0], 'COUNT(*) OVER()'));
         static::assertStringStartsWith('SELECT COUNT(*) FROM', $statements[1]);
         static::assertSame($grouped || $toManyJoin, str_ends_with($statements[1], 'ORDER BY NULL) total'));
+        static::assertStringNotContainsString('_sort_', $statements[1]);
     }
 
     /**
-     * @return iterable<string, array{0: ?int, 1: int, 2: int, 3?: bool, 4?: bool, 5?: bool}>
+     * @return iterable<string, array{0: ?int, 1: int, 2: int, 3?: bool, 4?: bool, 5?: bool, 6?: bool}>
      */
     public static function notLastPageProvider(): iterable
     {
@@ -137,8 +142,10 @@ class EntitySearcherTest extends TestCase
         // An empty page behind an offset says nothing about the total, it can be anything up to that offset.
         yield 'empty page past the end' => [10, 2, 0];
         yield 'empty page past the end of a scored search' => [10, 2, 0, true];
-        yield 'empty page past the end of a grouped search' => [10, 2, 0, false, true];
-        yield 'empty page past the end of a search with a to-many join' => [10, 2, 0, false, false, true];
+        yield 'empty page past the end of a grouped search' => [10, 2, 0, false, true, false, true];
+        yield 'empty page past the end of a search with a to-many join' => [10, 2, 0, false, false, true, true];
+        yield 'full page of a grouped search without a sorting' => [0, 2, 2, false, true];
+        yield 'full page of a search with a to-many join without a sorting' => [0, 2, 2, false, false, true];
     }
 
     /**
@@ -161,6 +168,7 @@ class EntitySearcherTest extends TestCase
             });
 
         $criteria = new Criteria();
+        $criteria->addSorting(new FieldSorting('name'));
         $criteria->setLimit(1);
         $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
         if ($grouped) {
@@ -210,7 +218,7 @@ class EntitySearcherTest extends TestCase
     {
         $criteriaQueryBuilder = static::createStub(CriteriaQueryBuilder::class);
         $criteriaQueryBuilder->method('build')->willReturnCallback(
-            function (QueryBuilder $query) use ($scored, $toManyJoin): QueryBuilder {
+            function (QueryBuilder $query, EntityDefinition $definition, Criteria $criteria) use ($scored, $toManyJoin): QueryBuilder {
                 $query->from(EntityDefinitionQueryHelper::escape('test_entity'));
 
                 if ($toManyJoin) {
@@ -222,6 +230,10 @@ class EntitySearcherTest extends TestCase
                     $query->addOrderBy(Criteria::SCORE_FIELD, 'DESC');
                     $query->addOrderBy('`test_entity`.`name`', 'ASC');
                     $query->addState(Criteria::SCORE_FIELD);
+                }
+
+                if ($criteria->getSorting() !== []) {
+                    $query->addOrderBy('MIN(`test_entity`.`name`)', 'ASC');
                 }
 
                 return $query;

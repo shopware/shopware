@@ -17,13 +17,7 @@ export default {
 
     inject: ['repositoryFactory', 'feature'],
 
-    emits: [
-        'update:value',
-        'search',
-        'option-select',
-        'before-selection-clear',
-        'search-term-change',
-    ],
+    emits: ['update:value', 'search', 'option-select', 'before-selection-clear', 'search-term-change'],
 
     mixins: [Mixin.getByName('remove-api-error'), Mixin.getByName('notification')],
 

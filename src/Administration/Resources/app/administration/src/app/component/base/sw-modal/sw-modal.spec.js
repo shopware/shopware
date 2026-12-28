@@ -66,13 +66,7 @@ describe('src/app/component/base/sw-modal/index.js', () => {
         expect(validator('not-existing')).toBe(false);
     });
 
-    it.each([
-        'default',
-        'small',
-        'large',
-        'x-large',
-        'full',
-    ])('should set correct variant class for %s', async (variant) => {
+    it.each(['default', 'small', 'large', 'x-large', 'full'])('should set correct variant class for %s', async (variant) => {
         await wrapper.setProps({
             variant: variant,
         });

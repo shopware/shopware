@@ -31,9 +31,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\ArrayStruct;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
@@ -184,6 +186,58 @@ class ProductDocumentRouteTest extends TestCase
         )->load($productId, new Request(), Generator::generateSalesChannelContext(), $criteria);
 
         static::assertEquals([new FieldSorting('createdAt', FieldSorting::DESCENDING)], $this->documentCriteria[0]->getSorting());
+    }
+
+    public function testLoadFiltersThePublicFilesBeforeGrouping(): void
+    {
+        $productId = Uuid::randomHex();
+        $criteria = (new Criteria())->addGroupField(new FieldGrouping('position'));
+
+        $this->createRoute(
+            [[self::createProduct($productId, null)]],
+            $this->createDocumentRepository(['media-1', 'media-2'], [new ProductDocumentCollection()]),
+            new StaticEntityRepository([new MediaCollection([$this->createMedia('media-1')])]),
+        )->load($productId, new Request(), Generator::generateSalesChannelContext(), $criteria);
+
+        static::assertEquals([new EqualsFilter('product.id', $productId), new EqualsAnyFilter('mediaId', ['media-1'])], $this->documentCriteria[0]->getFilters());
+    }
+
+    public function testLoadReadsTheFieldsTheCriteriaExcludes(): void
+    {
+        $productId = Uuid::randomHex();
+        $criteria = (new Criteria())->excludeFields(['mediaId', 'position']);
+
+        $this->createRoute(
+            [[self::createProduct($productId, null)]],
+            $this->createDocumentRepository([], [new ProductDocumentCollection()]),
+        )->load($productId, new Request(), Generator::generateSalesChannelContext(), $criteria);
+
+        static::assertSame([], $this->documentCriteria[0]->getExcludedFields());
+    }
+
+    public function testLoadKeepsTheExtensionsAndStatesOfTheSearchResult(): void
+    {
+        $productId = Uuid::randomHex();
+        $extension = new ArrayStruct();
+        $searchResult = new EntitySearchResult(
+            'product_document',
+            1,
+            new ProductDocumentCollection([$this->createDocument('media-1')]),
+            null,
+            new Criteria(),
+            Context::createDefaultContext(),
+        );
+        $searchResult->addExtension('plugin', $extension);
+        $searchResult->addState('plugin-state');
+
+        $result = $this->createRoute(
+            [[self::createProduct($productId, null)]],
+            new StaticEntityRepository([$searchResult]),
+            new StaticEntityRepository([new MediaCollection([$this->createMedia('media-1')])]),
+        )->load($productId, new Request(), Generator::generateSalesChannelContext(), new Criteria())->getResult();
+
+        static::assertSame($extension, $result->getExtension('plugin'));
+        static::assertTrue($result->hasState('plugin-state'));
     }
 
     public function testLoadAssignsTheFilesToTheDocuments(): void

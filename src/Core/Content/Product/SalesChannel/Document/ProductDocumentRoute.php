@@ -93,13 +93,14 @@ class ProductDocumentRoute
 
         $criteria->setTitle('product-document-route');
         $criteria->resetFields();
+        $criteria->resetExcludedFields();
         $criteria->removeAssociation('product');
         if ($criteria->hasAssociation('translations')) {
             $criteria->getAssociation('translations')->removeAssociation('media');
         }
         $criteria->addFilter(new EqualsFilter('product.id', $productId));
 
-        if ($criteria->getLimit() === null && $criteria->getOffset() === null && $criteria->getAggregations() === []) {
+        if ($criteria->getLimit() === null && $criteria->getOffset() === null && $criteria->getAggregations() === [] && $criteria->getGroupFields() === []) {
             return $this->loadUnpaginated($criteria, $context->getContext());
         }
 
@@ -184,14 +185,18 @@ class ProductDocumentRoute
             });
         }
 
-        return new ProductDocumentRouteResponse(new EntitySearchResult(
+        $publicResult = new EntitySearchResult(
             ProductDocumentDefinition::ENTITY_NAME,
             $documents->count(),
             $documents,
             null,
             $criteria,
             $context,
-        ));
+        );
+        $publicResult->setExtensions($result->getExtensions());
+        $publicResult->addState(...$result->getStates());
+
+        return new ProductDocumentRouteResponse($publicResult);
     }
 
     private function getVisibleParentId(string $productId, SalesChannelContext $context): string

@@ -43,7 +43,14 @@ class CheapestPriceUpdater
             return;
         }
 
+        $hiddenCloseoutVariants = $this->fetchHiddenCloseoutVariants($parentIds, $context);
         $all = $this->fetchPrices($parentIds, $context);
+
+        foreach ($hiddenCloseoutVariants as $variantId => $parentId) {
+            if (isset($all[$parentId])) {
+                $all[$parentId]['hidden_closeout_variant_ids'][$variantId] = true;
+            }
+        }
 
         $versionId = Uuid::fromHexToBytes($context->getVersionId());
 
@@ -147,6 +154,16 @@ class CheapestPriceUpdater
 
         if ($variantIdsUpdated !== []) {
             $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER]));
+        }
+
+        $currentHiddenCloseoutVariants = $this->fetchHiddenCloseoutVariants($parentIds, $context);
+        $outdatedParentIds = [
+            ...\array_values(\array_diff_key($currentHiddenCloseoutVariants, $hiddenCloseoutVariants)),
+            ...\array_values(\array_diff_key($hiddenCloseoutVariants, $currentHiddenCloseoutVariants)),
+        ];
+
+        if ($outdatedParentIds !== []) {
+            $this->update($outdatedParentIds, $context);
         }
     }
 
@@ -271,8 +288,6 @@ class CheapestPriceUpdater
             'LOWER(HEX(IFNULL(product.unit_id, parent.unit_id))) as unit_id',
             'IFNULL(product.purchase_unit, parent.purchase_unit) as purchase_unit',
             'IFNULL(product.reference_unit, parent.reference_unit) as reference_unit',
-            'IFNULL(product.is_closeout, parent.is_closeout) as is_closeout',
-            'IFNULL(product.stock >= IFNULL(product.min_purchase, parent.min_purchase), 0) as available',
             'product.child_count as child_count',
         );
 
@@ -302,13 +317,7 @@ class CheapestPriceUpdater
             $grouped[(string) $row['parent_id']][(string) $row['variant_id']][(string) $row['rule_id']] = $row;
         }
 
-        $hiddenCloseoutVariantIds = [];
         foreach ($defaults as $row) {
-            if ((int) $row['child_count'] === 0 && (bool) $row['is_closeout'] && !(bool) $row['available']) {
-                $hiddenCloseoutVariantIds[(string) $row['parent_id']][(string) $row['variant_id']] = true;
-            }
-            unset($row['is_closeout'], $row['available']);
-
             if ($row['price'] === null) {
                 $grouped[(string) $row['parent_id']][(string) $row['variant_id']]['default'] = null;
 
@@ -329,13 +338,34 @@ class CheapestPriceUpdater
 
         foreach ($grouped as $parentId => $variants) {
             $grouped[$parentId]['sales_channel_ids'] = $this->buildSalesChannelIds($parentId, array_keys($variants), $visibilityMap);
-
-            if (isset($hiddenCloseoutVariantIds[$parentId])) {
-                $grouped[$parentId]['hidden_closeout_variant_ids'] = $hiddenCloseoutVariantIds[$parentId];
-            }
         }
 
         return $grouped;
+    }
+
+    /**
+     * @param array<string> $ids
+     *
+     * @return array<string, string> Map of variant_id => parent_id
+     */
+    private function fetchHiddenCloseoutVariants(array $ids, Context $context): array
+    {
+        /** @var array<string, string> $hiddenVariants */
+        $hiddenVariants = $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(product.id)), LOWER(HEX(IFNULL(product.parent_id, product.id)))
+             FROM product
+             LEFT JOIN product parent ON parent.id = product.parent_id AND parent.version_id = product.version_id
+             WHERE (product.id IN (:ids) OR product.parent_id IN (:ids))
+             AND product.version_id = :version
+             AND IFNULL(product.child_count, 0) = 0
+             AND IFNULL(product.active, parent.active) = 1
+             AND IFNULL(product.is_closeout, parent.is_closeout) = 1
+             AND IFNULL(product.stock >= IFNULL(product.min_purchase, parent.min_purchase), 0) = 0',
+            ['ids' => Uuid::fromHexToBytesList($ids), 'version' => Uuid::fromHexToBytes($context->getVersionId())],
+            ['ids' => ArrayParameterType::BINARY]
+        );
+
+        return $hiddenVariants;
     }
 
     /**

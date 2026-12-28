@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingMessage;
 use Shopware\Core\Content\Product\Events\ProductBackInStockEvent;
@@ -22,6 +23,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Exception\TransportException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -52,7 +54,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
                 ProductNoLongerAvailableEvent::class => 'onAvailabilityFlipped',
                 ProductBackInStockEvent::class => 'onAvailabilityFlipped',
                 ProductStockAlteredEvent::class => 'scheduleCheapestPriceUpdate',
-                ProductIndexerEvent::class => 'forgetIndexedProducts',
+                ProductIndexerEvent::class => 'onProductsIndexed',
             ],
             CheapestPriceAvailabilitySubscriber::getSubscribedEvents()
         );
@@ -82,7 +84,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
@@ -126,7 +129,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(new ProductBackInStockEvent([$variantId], $context));
@@ -149,7 +153,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
@@ -167,7 +172,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(
@@ -186,7 +192,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->scheduleCheapestPriceUpdate(
@@ -205,7 +212,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(
@@ -234,7 +242,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
@@ -261,7 +270,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
@@ -283,11 +293,12 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(new ProductBackInStockEvent([$variantId], $context));
-        $subscriber->forgetIndexedProducts(new ProductIndexerEvent([strtoupper($variantId)], $context));
+        $subscriber->onProductsIndexed(new ProductIndexerEvent([strtoupper($variantId)], $context));
         $subscriber->scheduleCheapestPriceUpdate(new ProductStockAlteredEvent([$variantId], $context));
     }
 
@@ -305,7 +316,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
@@ -329,7 +341,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
         );
 
         $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
@@ -337,20 +350,136 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
     }
 
     #[DataProvider('contextsWithoutCheapestPriceIndexing')]
-    public function testDoesNotDispatchWhenTheContextOptsOutOfCheapestPriceIndexing(Context $context): void
+    public function testSchedulesOnceWhenTheContextOptsOutOfCheapestPriceIndexing(Context $context): void
     {
         $variantId = Uuid::randomHex();
+        $parentId = Uuid::randomHex();
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([$parentId]);
+
+        $messageBus = $this->createMock(MessageBusInterface::class);
+        $messageBus->expects($this->once())
+            ->method('dispatch')
+            ->with(static::callback(static fn (ProductIndexingMessage $message): bool => $message->getData() === [$parentId, $variantId]
+                && $message->allow(ProductIndexer::CHEAPEST_PRICE_UPDATER)
+                && !$message->allow(ProductIndexer::STOCK_UPDATER)))
+            ->willReturnCallback(static fn (object $message): Envelope => new Envelope($message));
+
+        $subscriber = new CheapestPriceAvailabilitySubscriber(
+            $connection,
+            $this->createIndexerRegistry(),
+            $messageBus,
+            static::createStub(LoggerInterface::class)
+        );
+
+        $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
+        $subscriber->scheduleCheapestPriceUpdate(new ProductStockAlteredEvent([$variantId], $context));
+    }
+
+    #[DataProvider('contextsSkippingTheCheapestPriceUpdater')]
+    public function testSchedulesForIndexerDrivenFlipsWhenTheRequestSkipsTheCheapestPriceUpdater(Context $context): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
+
+        $messageBus = $this->createMock(MessageBusInterface::class);
+        $messageBus->expects($this->once())
+            ->method('dispatch')
+            ->willReturnCallback(static fn (object $message): Envelope => new Envelope($message));
+
+        $subscriber = new CheapestPriceAvailabilitySubscriber(
+            $connection,
+            $this->createIndexerRegistry(),
+            $messageBus,
+            static::createStub(LoggerInterface::class)
+        );
+
+        $subscriber->onAvailabilityFlipped(new ProductBackInStockEvent([Uuid::randomHex()], $context));
+    }
+
+    public function testSchedulesOnceWhenAnIndexerRunSkippedTheCheapestPriceUpdater(): void
+    {
+        $variantId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
 
         $messageBus = $this->createMock(MessageBusInterface::class);
-        $messageBus->expects($this->never())->method('dispatch');
+        $messageBus->expects($this->once())
+            ->method('dispatch')
+            ->willReturnCallback(static fn (object $message): Envelope => new Envelope($message));
 
         $subscriber = new CheapestPriceAvailabilitySubscriber(
             $connection,
             $this->createIndexerRegistry(),
-            $messageBus
+            $messageBus,
+            static::createStub(LoggerInterface::class)
+        );
+
+        $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
+        $subscriber->onProductsIndexed(new ProductIndexerEvent([$variantId], $context, [ProductIndexer::CHEAPEST_PRICE_UPDATER]));
+        $subscriber->scheduleCheapestPriceUpdate(new ProductStockAlteredEvent([$variantId], $context));
+    }
+
+    public function testSkipsTheOtherUpdatersWhenADecoratedIndexerReturnsNoOptions(): void
+    {
+        $variantId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
+
+        $dispatched = null;
+        $messageBus = $this->createMock(MessageBusInterface::class);
+        $messageBus->expects($this->once())
+            ->method('dispatch')
+            ->willReturnCallback(static function (object $message) use (&$dispatched): Envelope {
+                $dispatched = $message;
+
+                return new Envelope($message);
+            });
+
+        $subscriber = new CheapestPriceAvailabilitySubscriber(
+            $connection,
+            $this->createIndexerRegistry([]),
+            $messageBus,
+            static::createStub(LoggerInterface::class)
+        );
+
+        $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
+        $subscriber->scheduleCheapestPriceUpdate(new ProductStockAlteredEvent([$variantId], $context));
+
+        static::assertInstanceOf(ProductIndexingMessage::class, $dispatched);
+        static::assertSame(
+            [ProductIndexer::CHEAPEST_PRICE_UPDATER],
+            array_values(array_filter(self::PRODUCT_INDEXER_OPTIONS, $dispatched->allow(...)))
+        );
+    }
+
+    public function testLogsInsteadOfThrowingWhenTheMessageCannotBeDispatched(): void
+    {
+        $variantId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+        $exception = new TransportException('Queue is unreachable');
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
+
+        $messageBus = static::createStub(MessageBusInterface::class);
+        $messageBus->method('dispatch')->willThrowException($exception);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())
+            ->method('error')
+            ->with(static::isString(), ['productIds' => [$variantId], 'exception' => $exception]);
+
+        $subscriber = new CheapestPriceAvailabilitySubscriber(
+            $connection,
+            $this->createIndexerRegistry(),
+            $messageBus,
+            $logger
         );
 
         $subscriber->onAvailabilityFlipped(new ProductNoLongerAvailableEvent([$variantId], $context));
@@ -366,6 +495,14 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $disabled->addState(EntityIndexerRegistry::DISABLE_INDEXING);
         yield 'indexing disabled' => [$disabled];
 
+        yield from self::contextsSkippingTheCheapestPriceUpdater();
+    }
+
+    /**
+     * @return iterable<string, array{Context}>
+     */
+    public static function contextsSkippingTheCheapestPriceUpdater(): iterable
+    {
         $skipped = Context::createDefaultContext();
         $skipped->addExtension(
             EntityIndexerRegistry::EXTENSION_INDEXER_SKIP,
@@ -381,11 +518,14 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         yield 'only other updaters allowed' => [$only];
     }
 
-    private function createIndexerRegistry(): EntityIndexerRegistry
+    /**
+     * @param list<string> $options
+     */
+    private function createIndexerRegistry(array $options = self::PRODUCT_INDEXER_OPTIONS): EntityIndexerRegistry
     {
         $productIndexer = static::createStub(ProductIndexer::class);
         $productIndexer->method('getName')->willReturn('product.indexer');
-        $productIndexer->method('getOptions')->willReturn(self::PRODUCT_INDEXER_OPTIONS);
+        $productIndexer->method('getOptions')->willReturn($options);
 
         return new EntityIndexerRegistry(
             [$productIndexer],

@@ -414,6 +414,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Connection::class),
             service(EntityIndexerRegistry::class),
             service('messenger.default_bus'),
+            service('logger'),
         ])
         ->tag('kernel.event_subscriber')
         ->tag('kernel.reset', ['method' => 'reset']);

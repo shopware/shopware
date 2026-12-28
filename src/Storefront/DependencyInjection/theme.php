@@ -17,6 +17,7 @@ use Shopware\Core\Framework\Notification\NotificationService;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\System\SystemConfig\Service\ConfigurationService;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
+use Shopware\Storefront\Theme\AbstractScssCompiler;
 use Shopware\Storefront\Theme\AbstractThemePathBuilder;
 use Shopware\Storefront\Theme\Aggregate\ThemeChildDefinition;
 use Shopware\Storefront\Theme\Aggregate\ThemeMediaDefinition;
@@ -52,8 +53,10 @@ use Shopware\Storefront\Theme\Message\DeleteThemeFilesHandler;
 use Shopware\Storefront\Theme\ResolvedConfigLoader;
 use Shopware\Storefront\Theme\ScheduledTask\DeleteThemeFilesTask;
 use Shopware\Storefront\Theme\ScheduledTask\DeleteThemeFilesTaskHandler;
+use Shopware\Storefront\Theme\ScssCompilerFactory;
 use Shopware\Storefront\Theme\ScssPhpCompiler;
 use Shopware\Storefront\Theme\SeedingThemePathBuilder;
+use Shopware\Storefront\Theme\ShyimScssPhpCompiler;
 use Shopware\Storefront\Theme\Snippet\ThemeConfigSnippetGenerator;
 use Shopware\Storefront\Theme\Snippet\ThemeSnippetFileWriter;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationFactory;
@@ -117,6 +120,21 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(ScssPhpCompiler::class);
 
+    $services->set(ShyimScssPhpCompiler::class)
+        ->args([
+            param('kernel.cache_dir') . '/theme-scss',
+            service(Filesystem::class),
+        ]);
+
+    $services->set(ScssCompilerFactory::class)
+        ->args([
+            service(ScssPhpCompiler::class),
+            service(ShyimScssPhpCompiler::class),
+        ]);
+
+    $services->set(AbstractScssCompiler::class)
+        ->factory([service(ScssCompilerFactory::class), 'create']);
+
     $services->set(ThemeCompiler::class)
         ->args([
             service('shopware.filesystem.theme'),
@@ -131,7 +149,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CacheInvalidator::class),
             service(LoggerInterface::class),
             service(AbstractThemePathBuilder::class),
-            service(ScssPhpCompiler::class),
+            service(AbstractScssCompiler::class),
             param('storefront.theme.allowed_scss_values'),
             param('storefront.theme.validate_on_compile'),
             param('shopware.filesystem.theme.visibility'),
@@ -194,7 +212,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service('theme.repository'),
             service('theme_sales_channel.repository'),
             service(ThemeCompiler::class),
-            service(ScssPhpCompiler::class),
+            service(AbstractScssCompiler::class),
             service('event_dispatcher'),
             service(AbstractConfigLoader::class),
             service(Connection::class),
@@ -388,7 +406,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             service(ThemeService::class),
-            service(ScssPhpCompiler::class),
+            service(AbstractScssCompiler::class),
             service(Connection::class),
             service(ThemeRuntimeConfigService::class),
             param('storefront.theme.allowed_scss_values'),

@@ -14,9 +14,9 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Storefront\Event\ThemeCompilerConcatenatedStylesEvent;
+use Shopware\Storefront\Theme\AbstractScssCompiler;
 use Shopware\Storefront\Theme\Event\ThemeCompilerEnrichScssVariablesEvent;
 use Shopware\Storefront\Theme\MD5ThemePathBuilder;
-use Shopware\Storefront\Theme\ScssPhpCompiler;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfiguration;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationCollection;
 use Shopware\Storefront\Theme\ThemeCompiler;
@@ -71,7 +71,7 @@ class ThemeCompilerEventSubscriberTest extends TestCase
             static::getContainer()->get(CacheInvalidator::class),
             static::createStub(LoggerInterface::class),
             new MD5ThemePathBuilder(),
-            static::getContainer()->get(ScssPhpCompiler::class),
+            static::getContainer()->get(AbstractScssCompiler::class),
             [],
             false
         );

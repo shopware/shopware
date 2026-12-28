@@ -3737,6 +3737,24 @@ Update custom overrides to accept the argument and forward it when calling `supe
 
 The custom offcanvas z-index SCSS variable `$offcanvas-zindex` has been removed. To override the offcanvas z-index or calculate your own z-index based on it, use the bootstrap variable `$zindex-offcanvas` instead.
 
+## Themes are compiled with `shyim/scssphp`
+
+The SCSS compiler `scssphp/scssphp` was replaced by `shyim/scssphp`, and `Shopware\Storefront\Theme\ScssPhpCompiler` was removed.
+Compile your theme and compare the result, because the compiled CSS now follows the output of Dart Sass.
+Colors can be written as `rgb(80%, 85.18%, 92.55%)` instead of `#ccd9ec`, and attribute selectors lose optional quotes.
+Adapt code that searches the compiled CSS for exact strings.
+
+The syntax `rgb($color / 0.5)` with a color as first argument is no longer valid, also in theme configuration values.
+It was accepted before, but the alpha value was ignored.
+Use `rgba($color, 0.5)` instead.
+
+A vendor import with the `.css` extension, for example `@import '~vendor/library.min.css'`, is no longer included in the compiled CSS.
+Remove the extension for `.min.css` files: `@import '~vendor/library.min'`.
+Rename other CSS files to `.scss`.
+
+If your extension uses classes of the `ScssPhp\ScssPhp` namespace, add `scssphp/scssphp` to the `composer.json` of your extension.
+If it uses or decorates the service `Shopware\Storefront\Theme\ScssPhpCompiler`, use `Shopware\Storefront\Theme\AbstractScssCompiler` instead.
+
 ## `ThemeService::compileTheme()` received a new optional `$notifyOnAsyncCompletion` parameter
 
 `Shopware\Storefront\Theme\ThemeService::compileTheme()` received a new optional parameter `bool $notifyOnAsyncCompletion = true`. With asynchronous theme compilation, it controls whether the Administration user is notified once the compilation is completed. Call sites are not affected. Classes overriding this method had to add the parameter to keep a compatible signature:

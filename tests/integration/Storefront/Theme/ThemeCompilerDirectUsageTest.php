@@ -17,7 +17,6 @@ use Shopware\Storefront\Theme\AbstractCompilerConfiguration;
 use Shopware\Storefront\Theme\AbstractScssCompiler;
 use Shopware\Storefront\Theme\CompilerConfiguration;
 use Shopware\Storefront\Theme\MD5ThemePathBuilder;
-use Shopware\Storefront\Theme\ScssPhpCompiler;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfiguration;
 use Shopware\Storefront\Theme\StorefrontPluginConfiguration\StorefrontPluginConfigurationCollection;
 use Shopware\Storefront\Theme\ThemeCompiler;
@@ -57,7 +56,7 @@ class ThemeCompilerDirectUsageTest extends TestCase
         $this->mockSalesChannelId = '98432def39fc4624b33213a56b8c944d';
         $this->eventDispatcher = static::getContainer()->get('event_dispatcher');
 
-        $this->themeCompiler = $this->createThemeCompiler(static::getContainer()->get(ScssPhpCompiler::class));
+        $this->themeCompiler = $this->createThemeCompiler(static::getContainer()->get(AbstractScssCompiler::class));
     }
 
     // ===================================
@@ -68,7 +67,7 @@ class ThemeCompilerDirectUsageTest extends TestCase
     {
         $scssInput = '$primary-color: #ff0000; .test { color: $primary-color; }';
 
-        $result = static::getContainer()->get(ScssPhpCompiler::class)->compileString(
+        $result = static::getContainer()->get(AbstractScssCompiler::class)->compileString(
             new CompilerConfiguration([]),
             $scssInput
         );
@@ -130,7 +129,7 @@ class ThemeCompilerDirectUsageTest extends TestCase
         $variables = '$sw-test-color: #123456;';
         $fullScss = $variables . "\n" . $testScss;
 
-        $result = static::getContainer()->get(ScssPhpCompiler::class)->compileString(
+        $result = static::getContainer()->get(AbstractScssCompiler::class)->compileString(
             new CompilerConfiguration([]),
             $fullScss
         );
@@ -181,7 +180,7 @@ class ThemeCompilerDirectUsageTest extends TestCase
 }
 SCSS;
 
-        $result = static::getContainer()->get(ScssPhpCompiler::class)->compileString(
+        $result = static::getContainer()->get(AbstractScssCompiler::class)->compileString(
             new CompilerConfiguration([]),
             $featureVariables . "\n" . $featureMixin . "\n" . $testScss
         );
@@ -207,7 +206,7 @@ SCSS;
             $expected .= \sprintf(".feature-map-%s {\n  content: %s;\n}\n", md5($flag), $active ? 'true' : 'false');
         }
 
-        $scssCompiler = new class(static::getContainer()->get(ScssPhpCompiler::class), $probe) extends AbstractScssCompiler {
+        $scssCompiler = new class(static::getContainer()->get(AbstractScssCompiler::class), $probe) extends AbstractScssCompiler {
             public function __construct(
                 private readonly AbstractScssCompiler $inner,
                 private readonly string $probe,
@@ -246,7 +245,7 @@ SCSS;
 
         $vendorPath = __DIR__ . '/fixtures/ThemeWithScssVendorImports/Storefront/Resources/app/storefront/vendor';
 
-        $result = static::getContainer()->get(ScssPhpCompiler::class)->compileString(
+        $result = static::getContainer()->get(AbstractScssCompiler::class)->compileString(
             new CompilerConfiguration([
                 'importPaths' => [
                     function (string $path) use ($vendorPath): ?string {

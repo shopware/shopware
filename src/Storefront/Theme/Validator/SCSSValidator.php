@@ -2,16 +2,20 @@
 
 namespace Shopware\Storefront\Theme\Validator;
 
-use ScssPhp\ScssPhp\Colors;
-use ScssPhp\ScssPhp\OutputStyle;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Storefront\Theme\AbstractScssCompiler;
 use Shopware\Storefront\Theme\CompilerConfiguration;
 use Shopware\Storefront\Theme\Exception\ThemeException;
+use Shyim\ScssPhp\Colors;
 
 #[Package('discovery')]
 class SCSSValidator
 {
+    /**
+     * Color functions like `mix()` or `lighten()` can compile to fractional channels, e.g. `rgb(69.33%, 69.26%, 11.13%)`.
+     */
+    private const PERCENT_PATTERN = '(?:100(?:\.0+)?|[1-9]?\d(?:\.\d+)?)%';
+
     /**
      * @param array<string, mixed> $data
      * @param array<int, string> $customAllowedRegex
@@ -77,7 +81,7 @@ class SCSSValidator
 
             $parsed = $compiler->compileString(
                 new CompilerConfiguration(
-                    ['outputStyle' => OutputStyle::COMPRESSED, 'importPaths' => []]
+                    ['outputStyle' => AbstractScssCompiler::OUTPUT_STYLE_COMPRESSED, 'importPaths' => []]
                 ),
                 $css
             );
@@ -121,7 +125,7 @@ class SCSSValidator
         try {
             $parsed = $compiler->compileString(
                 new CompilerConfiguration(
-                    ['outputStyle' => OutputStyle::COMPRESSED, 'importPaths' => []]
+                    ['outputStyle' => AbstractScssCompiler::OUTPUT_STYLE_COMPRESSED, 'importPaths' => []]
                 ),
                 $css
             );
@@ -155,7 +159,7 @@ class SCSSValidator
         try {
             $compiler->compileString(
                 new CompilerConfiguration(
-                    ['outputStyle' => OutputStyle::COMPRESSED, 'importPaths' => []]
+                    ['outputStyle' => AbstractScssCompiler::OUTPUT_STYLE_COMPRESSED, 'importPaths' => []]
                 ),
                 $css
             );
@@ -233,8 +237,8 @@ class SCSSValidator
         }
 
         $hue = '(?:360(?:\.0+)?|3[0-5]\d(?:\.\d+)?|[12]\d{2}(?:\.\d+)?|[1-9]?\d(?:\.\d+)?)';
-        $percent = '(?:100|[1-9]?\d)%';
-        $alpha = '(?:0?\.\d+|1(?:\.0+)?|0|(?:100|[1-9]?\d)%)';
+        $percent = self::PERCENT_PATTERN;
+        $alpha = '(?:0?\.\d+|1(?:\.0+)?|0|' . self::PERCENT_PATTERN . ')';
 
         // SCSS function call pattern (e.g., hue($var), saturation($var))
         $scssFunction = '[a-z-]+\([^)]+\)';
@@ -264,8 +268,8 @@ class SCSSValidator
     private static function isHSLA(string $hslaCode): bool
     {
         $hue = '(?:360(?:\.0+)?|3[0-5]\d(?:\.\d+)?|[12]\d{2}(?:\.\d+)?|[1-9]?\d(?:\.\d+)?)';
-        $percent = '(?:100|[1-9]?\d)%';
-        $alpha = '(?:0?\.\d+|1(?:\.0+)?|0|(?:100|[1-9]?\d)%)';
+        $percent = self::PERCENT_PATTERN;
+        $alpha = '(?:0?\.\d+|1(?:\.0+)?|0|' . self::PERCENT_PATTERN . ')';
 
         // SCSS function call pattern (e.g., hue($var), saturation($var))
         $scssFunction = '[a-z-]+\([^)]+\)';
@@ -302,8 +306,8 @@ class SCSSValidator
             return self::isRGBA($rgbCode);
         }
 
-        $rgbValue = '(?:25[0-5]|2[0-4]\d|1?\d?\d|(?:100|[1-9]?\d)%)';
-        $alpha = '(?:0?\.\d+|1(?:\.0+)?|0|(?:100|[1-9]?\d)%)';
+        $rgbValue = '(?:255(?:\.0+)?|(?:25[0-4]|2[0-4]\d|1?\d?\d)(?:\.\d+)?|' . self::PERCENT_PATTERN . ')';
+        $alpha = '(?:0?\.\d+|1(?:\.0+)?|0|' . self::PERCENT_PATTERN . ')';
 
         // SCSS function call pattern (e.g., red($var), green($var))
         $scssFunction = '[a-z-]+\([^)]+\)';
@@ -338,8 +342,8 @@ class SCSSValidator
      */
     private static function isRGBA(string $rgbaCode): bool
     {
-        $rgbValue = '(?:25[0-5]|2[0-4]\d|1?\d?\d|(?:100|[1-9]?\d)%)';
-        $alpha = '(?:0?\.\d+|1(?:\.0+)?|0|(?:100|[1-9]?\d)%)';
+        $rgbValue = '(?:255(?:\.0+)?|(?:25[0-4]|2[0-4]\d|1?\d?\d)(?:\.\d+)?|' . self::PERCENT_PATTERN . ')';
+        $alpha = '(?:0?\.\d+|1(?:\.0+)?|0|' . self::PERCENT_PATTERN . ')';
 
         // SCSS function call pattern (e.g., red($var), green($var))
         $scssFunction = '[a-z-]+\([^)]+\)';

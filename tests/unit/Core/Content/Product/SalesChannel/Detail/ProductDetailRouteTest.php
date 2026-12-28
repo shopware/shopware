@@ -18,6 +18,7 @@ use Shopware\Core\Content\Cms\DataResolver\ResolverContext\ResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\SalesChannelCmsPageLoader;
 use Shopware\Core\Content\Cms\Service\EntityCmsSlotConfigInheritanceBuilder;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationCollection;
+use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationEntity;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\Cms\ProductDetailResolverContext;
 use Shopware\Core\Content\Product\Exception\ProductNotFoundException;
@@ -52,6 +53,7 @@ use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -952,6 +954,141 @@ class ProductDetailRouteTest extends TestCase
         static::assertSame($breadcrumbCategory, $result->getProduct()->getSeoCategory());
     }
 
+    public function testSkipsProductTranslationLookupWhenHydratedSlotConfigIsNull(): void
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId(Uuid::randomHex());
+        $product->setCmsPageId('cms-page-1');
+        $product->setTranslated(['slotConfig' => null]);
+        $product->internalSetEntityData('product', new FieldVisibility([]));
+
+        $productRepository = $this->createMock(SalesChannelRepository::class);
+        $productRepository->expects($this->once())
+            ->method('search')
+            ->willReturn(new EntitySearchResult('product', 1, new ProductCollection([$product]), null, new Criteria(), $this->context->getContext()));
+
+        $productTranslationRepository = StaticEntityRepository::of(ProductTranslationCollection::class, []);
+        $inheritanceBuilder = $this->createMock(EntityCmsSlotConfigInheritanceBuilder::class);
+        $inheritanceBuilder->expects($this->never())->method('build');
+
+        $capturedSlotConfig = ['unexpected'];
+        $cmsPageLoader = $this->createMock(SalesChannelCmsPageLoader::class);
+        $cmsPageLoader->expects($this->once())
+            ->method('load')
+            ->willReturnCallback(function (
+                Request $request,
+                Criteria $criteria,
+                SalesChannelContext $context,
+                ?array $slotConfig = null,
+            ) use (&$capturedSlotConfig): EntitySearchResult {
+                $capturedSlotConfig = $slotConfig;
+
+                return new EntitySearchResult('cms_page', 0, new CmsPageCollection(), null, new Criteria(), $this->context->getContext());
+            });
+
+        $this->buildRoute(
+            $productRepository,
+            cmsPageLoader: $cmsPageLoader,
+            productTranslationRepository: $productTranslationRepository,
+            cmsSlotConfigInheritanceBuilder: $inheritanceBuilder,
+        )->load($product->getId(), new Request(), $this->context, new Criteria());
+
+        static::assertNull($capturedSlotConfig);
+    }
+
+    public function testLoadsProductTranslationsWhenHydratedSlotConfigIsPresent(): void
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId(Uuid::randomHex());
+        $product->setCmsPageId('cms-page-1');
+        $product->setTranslated(['slotConfig' => ['slot-1' => ['content' => ['value' => 'override']]]]);
+        $product->internalSetEntityData('product', new FieldVisibility([]));
+
+        $productRepository = $this->createMock(SalesChannelRepository::class);
+        $productRepository->expects($this->once())
+            ->method('search')
+            ->willReturn(new EntitySearchResult('product', 1, new ProductCollection([$product]), null, new Criteria(), $this->context->getContext()));
+
+        $translation = new ProductTranslationEntity();
+        $translation->setUniqueIdentifier('translation-1');
+        $translation->setProductId($product->getId());
+        $translation->setLanguageId($this->context->getLanguageId());
+        $translation->setSlotConfig(['slot-1' => ['content' => ['value' => 'override']]]);
+
+        $productTranslationRepository = new StaticEntityRepository([new ProductTranslationCollection([$translation])]);
+
+        $inheritanceBuilder = $this->createMock(EntityCmsSlotConfigInheritanceBuilder::class);
+        $inheritanceBuilder->expects($this->once())
+            ->method('build')
+            ->willReturn(['slot-1' => ['content' => ['value' => 'override']]]);
+
+        $this->buildRoute(
+            $productRepository,
+            productTranslationRepository: $productTranslationRepository,
+            cmsSlotConfigInheritanceBuilder: $inheritanceBuilder,
+        )->load($product->getId(), new Request(), $this->context, new Criteria());
+
+        static::assertCount(1, $productTranslationRepository->searchedCriteria);
+    }
+
+    public function testLoadsProductTranslationsWhenSlotConfigWasNotHydrated(): void
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId(Uuid::randomHex());
+        $product->setCmsPageId('cms-page-1');
+        $product->internalSetEntityData('product', new FieldVisibility([]));
+
+        $productRepository = $this->createMock(SalesChannelRepository::class);
+        $productRepository->expects($this->once())
+            ->method('search')
+            ->willReturn(new EntitySearchResult('product', 1, new ProductCollection([$product]), null, new Criteria(), $this->context->getContext()));
+
+        $productTranslationRepository = new StaticEntityRepository([new ProductTranslationCollection()]);
+
+        $inheritanceBuilder = $this->createMock(EntityCmsSlotConfigInheritanceBuilder::class);
+        $inheritanceBuilder->expects($this->once())
+            ->method('build')
+            ->willReturn(null);
+
+        $this->buildRoute(
+            $productRepository,
+            productTranslationRepository: $productTranslationRepository,
+            cmsSlotConfigInheritanceBuilder: $inheritanceBuilder,
+        )->load($product->getId(), new Request(), $this->context, new Criteria());
+
+        static::assertCount(1, $productTranslationRepository->searchedCriteria);
+    }
+
+    public function testLoadsProductTranslationsForVariantWhenHydratedSlotConfigIsNull(): void
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId(Uuid::randomHex());
+        $product->setParentId(Uuid::randomHex());
+        $product->setCmsPageId('cms-page-1');
+        $product->setTranslated(['slotConfig' => null]);
+        $product->internalSetEntityData('product', new FieldVisibility([]));
+
+        $productRepository = $this->createMock(SalesChannelRepository::class);
+        $productRepository->expects($this->once())
+            ->method('search')
+            ->willReturn(new EntitySearchResult('product', 1, new ProductCollection([$product]), null, new Criteria(), $this->context->getContext()));
+
+        $productTranslationRepository = new StaticEntityRepository([new ProductTranslationCollection()]);
+
+        $inheritanceBuilder = $this->createMock(EntityCmsSlotConfigInheritanceBuilder::class);
+        $inheritanceBuilder->expects($this->once())
+            ->method('build')
+            ->willReturn(null);
+
+        $this->buildRoute(
+            $productRepository,
+            productTranslationRepository: $productTranslationRepository,
+            cmsSlotConfigInheritanceBuilder: $inheritanceBuilder,
+        )->load($product->getId(), new Request(), $this->context, new Criteria());
+
+        static::assertCount(1, $productTranslationRepository->searchedCriteria);
+    }
+
     public static function breadcrumbCategoryDataProvider(): \Generator
     {
         $defaultBreadcrumbCategory = new CategoryEntity();
@@ -1029,23 +1166,26 @@ class ProductDetailRouteTest extends TestCase
 
     /**
      * @param (SalesChannelRepository<SalesChannelProductCollection>&MockObject)|null $productRepository
+     * @param EntityRepository<ProductTranslationCollection>|null $productTranslationRepository
      */
     private function buildRoute(
         ?SalesChannelRepository $productRepository = null,
         ?Connection $connection = null,
         ?CategoryBreadcrumbBuilder $breadcrumbBuilder = null,
         ?SalesChannelCmsPageLoader $cmsPageLoader = null,
+        ?EntityRepository $productTranslationRepository = null,
+        ?EntityCmsSlotConfigInheritanceBuilder $cmsSlotConfigInheritanceBuilder = null,
         ?ProductConfiguratorLoader $configuratorLoader = null,
     ): ProductDetailRoute {
         return new ProductDetailRoute(
             $productRepository ?? $this->productRepository,
-            $this->productTranslationRepository,
+            $productTranslationRepository ?? $this->productTranslationRepository,
             $this->systemConfig,
             $connection ?? $this->connection,
             $configuratorLoader ?? static::createStub(ProductConfiguratorLoader::class),
             $breadcrumbBuilder ?? $this->breadcrumbBuilder,
             $cmsPageLoader ?? $this->cmsPageLoader,
-            static::createStub(EntityCmsSlotConfigInheritanceBuilder::class),
+            $cmsSlotConfigInheritanceBuilder ?? static::createStub(EntityCmsSlotConfigInheritanceBuilder::class),
             new SalesChannelProductDefinition(),
             $this->productCloseoutFilterFactory,
             $this->eventDispatcher,

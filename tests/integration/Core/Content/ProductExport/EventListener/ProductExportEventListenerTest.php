@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Content\ProductExport\EventListener;
 
 use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
@@ -43,12 +44,13 @@ class ProductExportEventListenerTest extends TestCase
         $this->ensureProductStream();
     }
 
-    public function testEditResetsIsRunningAndDeletesFile(): void
+    #[DataProvider('generateByCronjobProvider')]
+    public function testEditResetsIsRunningAndDeletesTheFileOnlyWithoutScheduler(bool $generateByCronjob): void
     {
-        $exportId = $this->createTestEntity('EventListenerTest.csv');
+        $exportId = $this->createTestEntity('EventListenerTest.csv', $generateByCronjob);
 
         // Create an existing export file
-        $filePath = \sprintf('%s/%s', static::getContainer()->getParameter('product_export.directory'), 'EventListenerTest.csv');
+        $filePath = $this->getFilePath('EventListenerTest.csv');
         $this->fileSystem->write($filePath, 'dummy');
         static::assertTrue($this->fileSystem->fileExists($filePath));
 
@@ -64,13 +66,108 @@ class ProductExportEventListenerTest extends TestCase
             'interval' => 999,
         ]], $this->context);
 
-        // Assert file deleted and flags reset
-        static::assertFalse($this->fileSystem->fileExists($filePath));
+        static::assertSame($generateByCronjob, $this->fileSystem->fileExists($filePath));
 
         $entity = $this->productExportRepository->search(new Criteria([$exportId]), $this->context)->getEntities()->first();
         static::assertNotNull($entity);
         static::assertFalse($entity->getIsRunning());
         static::assertNull($entity->getGeneratedAt());
+    }
+
+    public function testNewSchedulerExportDeletesALeftoverFileWithItsName(): void
+    {
+        $filePath = $this->getFilePath('EventListenerLeftover.csv');
+        $this->fileSystem->write($filePath, 'deleted export');
+
+        $this->createTestEntity('EventListenerLeftover.csv', true);
+
+        static::assertFalse($this->fileSystem->fileExists($filePath));
+    }
+
+    public function testRenamedSchedulerExportDeletesALeftoverFileWithItsNewName(): void
+    {
+        $exportId = $this->createTestEntity('EventListenerRename.csv', true);
+
+        $filePath = $this->getFilePath('EventListenerLeftover.csv');
+        $this->fileSystem->write($filePath, 'deleted export');
+
+        $this->productExportRepository->update([[
+            'id' => $exportId,
+            'fileName' => 'EventListenerLeftover.csv',
+        ]], $this->context);
+
+        static::assertFalse($this->fileSystem->fileExists($filePath));
+    }
+
+    /**
+     * @param array<string, string> $change
+     */
+    #[DataProvider('urlOrFormatChangeProvider')]
+    public function testSchedulerExportDeletesItsFileWhenItsUrlOrFormatChanges(array $change): void
+    {
+        $exportId = $this->createTestEntity('EventListenerChange.csv', true);
+
+        $filePath = $this->getFilePath('EventListenerChange.csv');
+        $this->fileSystem->write($filePath, 'feed before the change');
+
+        $this->productExportRepository->update([['id' => $exportId, ...$change]], $this->context);
+
+        static::assertFalse($this->fileSystem->fileExists($filePath));
+    }
+
+    public static function urlOrFormatChangeProvider(): \Generator
+    {
+        yield 'new access key' => [['accessKey' => 'new-access-key']];
+        yield 'new encoding' => [['encoding' => ProductExportEntity::ENCODING_ISO88591]];
+        yield 'new file format' => [['fileFormat' => ProductExportEntity::FILE_FORMAT_XML]];
+    }
+
+    public function testSchedulerExportDeletesItsFileWhenOneOfSeveralUpdatesInAWriteChangesTheAccessKey(): void
+    {
+        $exportId = $this->createTestEntity('EventListenerRepeated.csv', true);
+
+        $filePath = $this->getFilePath('EventListenerRepeated.csv');
+        $this->fileSystem->write($filePath, 'feed for the previous access key');
+
+        $this->productExportRepository->update([
+            ['id' => $exportId, 'accessKey' => 'new-access-key'],
+            ['id' => $exportId, 'interval' => 999],
+        ], $this->context);
+
+        static::assertFalse($this->fileSystem->fileExists($filePath));
+    }
+
+    public function testSchedulerExportKeepsItsFileWhenItsUrlAndFormatAreSavedUnchanged(): void
+    {
+        $exportId = $this->createTestEntity('EventListenerUnchanged.csv', true);
+
+        $filePath = $this->getFilePath('EventListenerUnchanged.csv');
+        $this->fileSystem->write($filePath, 'current feed');
+
+        $productExport = $this->productExportRepository->search(new Criteria([$exportId]), $this->context)->getEntities()->first();
+        static::assertNotNull($productExport);
+
+        $this->productExportRepository->update([[
+            'id' => $exportId,
+            'fileName' => $productExport->getFileName(),
+            'accessKey' => $productExport->getAccessKey(),
+            'encoding' => $productExport->getEncoding(),
+            'fileFormat' => $productExport->getFileFormat(),
+            'interval' => 999,
+        ]], $this->context);
+
+        static::assertTrue($this->fileSystem->fileExists($filePath));
+    }
+
+    public static function generateByCronjobProvider(): \Generator
+    {
+        yield 'scheduler export keeps its file' => [true];
+        yield 'export without scheduler loses its file' => [false];
+    }
+
+    private function getFilePath(string $fileName): string
+    {
+        return \sprintf('%s/%s', static::getContainer()->getParameter('product_export.directory'), $fileName);
     }
 
     private function ensureProductStream(): void
@@ -113,7 +210,7 @@ class ProductExportEventListenerTest extends TestCase
         return $domainEntity;
     }
 
-    private function createTestEntity(string $filename): string
+    private function createTestEntity(string $filename, bool $generateByCronjob): string
     {
         $id = Uuid::randomHex();
         $this->productExportRepository->upsert([
@@ -130,8 +227,7 @@ class ProductExportEventListenerTest extends TestCase
                 'storefrontSalesChannelId' => $this->getSalesChannelDomain()->getSalesChannelId(),
                 'salesChannelId' => $this->getSalesChannelId(),
                 'salesChannelDomainId' => $this->getSalesChannelDomain()->getId(),
-                'generatedAt' => null,
-                'generateByCronjob' => true,
+                'generateByCronjob' => $generateByCronjob,
                 'currencyId' => Defaults::CURRENCY,
             ],
         ], $this->context);

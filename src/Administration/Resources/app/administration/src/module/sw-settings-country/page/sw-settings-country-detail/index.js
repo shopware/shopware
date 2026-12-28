@@ -11,12 +11,7 @@ const { mapPropertyErrors } = Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'acl', 'customFieldDataProviderService', 'feature'],
 
     mixins: [
         Mixin.getByName('notification'),
@@ -130,6 +125,12 @@ export default {
 
         showCustomFields() {
             return this.customFieldSets && this.customFieldSets.length > 0;
+        },
+    },
+
+    watch: {
+        '$route.params.id'() {
+            this.createdComponent();
         },
     },
 

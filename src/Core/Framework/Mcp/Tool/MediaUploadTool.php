@@ -29,7 +29,8 @@ use Shopware\Core\Framework\Uuid\Uuid;
 )]
 #[McpToolGroup('media', description: 'Upload images and other files from a URL into the media library, for example a product cover image. Enable it when a task adds or imports a file.')]
 #[McpToolRequires('media:create')]
-#[McpToolRequires('product:update')]
+#[McpToolRequires('product:update', whenArgument: 'productId')]
+#[McpToolRequires('product_media:create', whenArgument: 'productId')]
 class MediaUploadTool extends McpToolResponse
 {
     /**
@@ -50,15 +51,6 @@ class MediaUploadTool extends McpToolResponse
         string $productId = '',
     ): McpToolResult {
         $context = $this->contextProvider->getContext();
-
-        $requiredPrivileges = ['media:create'];
-        if ($productId !== '') {
-            $requiredPrivileges[] = 'product:update';
-        }
-
-        if ($error = $this->requirePrivilegeResult($context, ...$requiredPrivileges)) {
-            return $error;
-        }
 
         $params = new MediaUploadParameters(
             mediaFolderId: $mediaFolderId !== '' ? $mediaFolderId : null,

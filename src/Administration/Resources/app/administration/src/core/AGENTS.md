@@ -16,15 +16,15 @@ Core → App/Module     ❌ NEVER (breaks architecture)
 Shopware.Component, Shopware.Service(), Shopware.Store
 
 // ❌ NEVER - Bypasses plugin system
-import { Component } from 'src/core/factory/component.factory';
+import AsyncComponentFactory from 'src/core/factory/async-component.factory';
 ```
 
 ## Key Directories
 
 ### `factory/` - Creation Patterns
-- **component.factory**: Component registration (register, extend, override, wrapComponentConfig)
+- **async-component.factory**: Component registration behind `Shopware.Component` (register, extend, override, wrapComponentConfig)
 - **service.factory**: DI container (`Shopware.Service().register()`)
-- **state.factory**: Pinia stores (`Shopware.Store.register()`)
+- **state.factory**: Deprecated Vuex wrapper behind `Shopware.State`; Pinia stores live in `src/app/store` (`Shopware.Store.register()`)
 - **module.factory**: Module registration
 - **http.factory**: Axios with auth
 

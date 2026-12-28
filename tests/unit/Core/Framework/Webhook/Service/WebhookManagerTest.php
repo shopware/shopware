@@ -8,6 +8,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
@@ -24,7 +25,9 @@ use Shopware\Core\Framework\App\Payload\AppPayloadServiceHelper;
 use Shopware\Core\Framework\App\Payload\Source;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\DryRunScope;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\AclPrivilegeCollection;
 use Shopware\Core\Framework\Webhook\Authorization\Policy\AppEventPolicy;
@@ -205,6 +208,71 @@ class WebhookManagerTest extends TestCase
         static::assertSame($message->getUrl(), 'https://foo.bar');
         static::assertSame($message->getWebhookId(), $webhook->id);
         static::assertSame(['x-test-header' => 'test-header-val'], $message->getWebhookHeaders());
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool}>
+     */
+    public static function deliveryPathProvider(): iterable
+    {
+        yield 'admin worker on, WEBHOOKS_REWORK off' => [true, false];
+        yield 'admin worker off, WEBHOOKS_REWORK off' => [false, false];
+        yield 'admin worker on, WEBHOOKS_REWORK on' => [true, true];
+        yield 'admin worker off, WEBHOOKS_REWORK on' => [false, true];
+    }
+
+    #[DataProvider('deliveryPathProvider')]
+    public function testDryRunDeliversNoWebhookOnAnyPath(bool $isAdminWorkerEnabled, bool $rework): void
+    {
+        $event = new AppFlowActionEvent('foobar', ['x-test-header' => 'test-header-val'], ['foo' => 'bar']);
+        $this->eventFactory->expects($this->once())->method('createHookablesFor')->willReturn([$event]);
+        $this->webhookLoader->expects($this->never())->method('getWebhooks');
+        $this->aclRoleLoader->expects($this->never())->method('getPrivilegesForRoles');
+        $this->webhookOutboxStore->expects($this->never())->method('recordOutboxEntry');
+
+        $manager = $this->getWebhookManager($isAdminWorkerEnabled);
+
+        // the event carries a default context, only the open scope tells that a dry-run is running
+        $run = fn () => DryRunScope::run(Context::createDefaultContext(), fn () => $manager->dispatch($event));
+        $rework ? Feature::withFeatureEnabled('WEBHOOKS_REWORK', $run) : $run();
+
+        static::assertNull($this->clientMock->getLastRequest());
+        static::assertSame([], $this->bus->getMessages());
+    }
+
+    #[DataProvider('deliveryPathProvider')]
+    public function testDryRunStateOnTheContextOfTheWrittenEventDeliversNoWebhook(bool $isAdminWorkerEnabled, bool $rework): void
+    {
+        $context = Context::createDefaultContext();
+        $context->addState(Context::DRY_RUN);
+
+        $event = $this->prepareHookableEvent(context: $context);
+        $this->webhookLoader->expects($this->never())->method('getWebhooks');
+        $this->aclRoleLoader->expects($this->never())->method('getPrivilegesForRoles');
+        $this->webhookOutboxStore->expects($this->never())->method('recordOutboxEntry');
+
+        $manager = $this->getWebhookManager($isAdminWorkerEnabled);
+        $run = fn () => $manager->dispatch($event);
+        $rework ? Feature::withFeatureEnabled('WEBHOOKS_REWORK', $run) : $run();
+
+        static::assertNull($this->clientMock->getLastRequest());
+        static::assertSame([], $this->bus->getMessages());
+    }
+
+    public function testWebhooksAreLookedUpAgainOnceTheDryRunIsOver(): void
+    {
+        $event = new AppFlowActionEvent('foobar', ['x-test-header' => 'test-header-val'], ['foo' => 'bar']);
+        $this->eventFactory->expects($this->exactly(2))->method('createHookablesFor')->willReturn([$event]);
+        $this->prepareWebhook($event->getName());
+        $this->webhookOutboxStore->expects($this->never())->method('recordOutboxEntry');
+
+        $manager = $this->getWebhookManager(false);
+        DryRunScope::run(Context::createDefaultContext(), fn () => $manager->dispatch($event));
+        static::assertSame([], $this->bus->getMessages());
+
+        $manager->dispatch($event);
+
+        static::assertCount(1, $this->bus->getMessages());
     }
 
     public function testWebhookSettingForLiveVersionOnlyIsIgnoredIfEventTypeDoesNotMatch(): void
@@ -517,7 +585,7 @@ class WebhookManagerTest extends TestCase
     /**
      * @param list<array{id: string, versionId: string}>|null $payloads
      */
-    private function prepareHookableEvent(?array $payloads = null): Event
+    private function prepareHookableEvent(?array $payloads = null, ?Context $context = null): Event
     {
         $entityRepository = new StaticEntityRepository([], new ProductDefinition());
 
@@ -526,7 +594,7 @@ class WebhookManagerTest extends TestCase
                 'id' => Uuid::randomHex(),
                 'versionId' => Defaults::LIVE_VERSION,
             ],
-        ], Context::createDefaultContext());
+        ], $context ?? Context::createDefaultContext());
 
         $eventByEntityName = $event->getEventByEntityName('product');
         static::assertInstanceOf(EntityWrittenEvent::class, $eventByEntityName);

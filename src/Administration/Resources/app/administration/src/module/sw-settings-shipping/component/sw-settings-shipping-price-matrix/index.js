@@ -166,12 +166,14 @@ export default {
 
         ruleFilterCriteria() {
             const criteria = new Criteria(1, 25);
-            criteria.addSorting(Criteria.sort('name', 'ASC', false)).addFilter(
-                Criteria.multi('OR', [
-                    Criteria.contains('rule.moduleTypes.types', 'price'),
-                    Criteria.equals('rule.moduleTypes', null),
-                ]),
-            );
+            criteria
+                .addSorting(Criteria.sort('name', 'ASC', false))
+                .addFilter(
+                    Criteria.multi('OR', [
+                        Criteria.contains('rule.moduleTypes.types', 'price'),
+                        Criteria.equals('rule.moduleTypes', null),
+                    ]),
+                );
 
             return criteria;
         },
@@ -340,10 +342,18 @@ export default {
         },
 
         onSaveMainRule(ruleId) {
-            // RuleId can not set to null if there is already an unrestricted rule
-            if (!ruleId && this.unrestrictedPriceMatrixExists && this.priceGroup.ruleId !== ruleId) {
-                this.createNotificationError({
-                    message: this.$t('sw-settings-shipping.priceMatrix.unrestrictedRuleAlreadyExistsMessage'),
+            if (!ruleId) {
+                // RuleId can not set to null if there is already an unrestricted rule
+                if (this.unrestrictedPriceMatrixExists && this.priceGroup.ruleId !== ruleId) {
+                    this.createNotificationError({
+                        message: this.$t('sw-settings-shipping.priceMatrix.unrestrictedRuleAlreadyExistsMessage'),
+                    });
+                    return;
+                }
+
+                this.priceGroup.prices.forEach((shippingPrice) => {
+                    shippingPrice.ruleId = null;
+                    shippingPrice.rule = null;
                 });
                 return;
             }
@@ -365,6 +375,12 @@ export default {
             // when the priceGroup is new and the user has chosen a custom rule for this group.
             if (!shippingPrice) {
                 shippingPrice = this.priceGroup.prices[0];
+            }
+
+            if (!ruleId) {
+                shippingPrice.calculationRuleId = null;
+                shippingPrice.calculationRule = null;
+                return;
             }
 
             // Next tick is necessary because otherwise the modal can not be removed from the dom, since it is moved

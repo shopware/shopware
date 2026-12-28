@@ -46,16 +46,30 @@
             :custom-inheritation-check-function="inheritationCheckFunction"
         >
             <template #content="{ currentValue, isInherited }">
-                <sw-list-price-field
-                    vertical
-                    :price="currentValue.price"
-                    :purchase-prices="currentValue.purchasePrices"
-                    :tax-rate="productTaxRate"
-                    :disabled="isInherited || !allowEdit || undefined"
-                    :error="productPriceError ? productPriceError[0] : null"
-                    :currency="defaultCurrency"
-                    :show-setting-price="showModeSetting"
-                />
+                {# @deprecated tag:v6.8.0 - The `v-if` template will be removed and only the content of the `v-else` template stays, the product detail page always shows all fields since the advanced mode was removed #}
+                <template v-if="!feature.isActive('v6.8.0.0')">
+                    <sw-list-price-field
+                        vertical
+                        :price="currentValue.price"
+                        :purchase-prices="currentValue.purchasePrices"
+                        :tax-rate="productTaxRate"
+                        :disabled="isInherited || !allowEdit || undefined"
+                        :error="productPriceError ? productPriceError[0] : null"
+                        :currency="defaultCurrency"
+                        :show-setting-price="deprecatedShowModeSetting"
+                    />
+                </template>
+                <template v-else>
+                    <sw-list-price-field
+                        vertical
+                        :price="currentValue.price"
+                        :purchase-prices="currentValue.purchasePrices"
+                        :tax-rate="productTaxRate"
+                        :disabled="isInherited || !allowEdit || undefined"
+                        :error="productPriceError ? productPriceError[0] : null"
+                        :currency="defaultCurrency"
+                    />
+                </template>
             </template>
         </sw-inherit-wrapper>
         {% endblock %}

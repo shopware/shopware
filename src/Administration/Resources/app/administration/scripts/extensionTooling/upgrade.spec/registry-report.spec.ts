@@ -9,6 +9,7 @@ import { CODEMODS } from '../upgrade-codemods';
 import type { Codemod, EslintCodemod, SfcMigrationCodemod } from '../upgrade-codemods';
 import { codemodListJson, renderCodemodList, renderUpgradeReport, upgradeReportJson } from '../upgrade-report';
 import type { CodemodReport, UpgradeExtensionsResult } from '../upgrade';
+import { DEFAULT_TOOLING_COMMANDS } from '../shared';
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 const plain = (text: string) => text.replace(ANSI, '');
@@ -18,12 +19,7 @@ const PLUGIN_DIRECTORIES: Record<string, string> = {
     'sw-deprecation-rules': 'deprecation-rules',
 };
 
-const commands = {
-    setup: 'composer admin:setup-extension-tooling',
-    generateSchema: 'composer admin:generate-entity-schema-types',
-    check: 'composer admin:check-extensions',
-    upgrade: 'composer admin:upgrade-extensions',
-};
+const commands = DEFAULT_TOOLING_COMMANDS;
 
 function eslintCodemod(overrides: Partial<EslintCodemod>): EslintCodemod {
     return {
@@ -225,12 +221,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
 
     /** @characterization */
     it('lists every codemod with its group in the JSON of --list', () => {
-        expect(
-            codemodListJson([
-                eslintCodemod({ id: 'a', title: 'First', group: 'Components' }),
-                sfc,
-            ]),
-        ).toEqual({
+        expect(codemodListJson([eslintCodemod({ id: 'a', title: 'First', group: 'Components' }), sfc])).toEqual({
             schemaVersion: 1,
             codemods: [
                 {

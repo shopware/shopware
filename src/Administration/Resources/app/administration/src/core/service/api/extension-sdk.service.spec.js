@@ -32,4 +32,26 @@ describe('src/core/service/api/extension-sdk.service', () => {
 
         expect(result).toBe('signed-url');
     });
+
+    /**
+     * @behavior
+     * @see adr/2026-06-15-signed-administration-acl-token-for-apps.md
+     */
+    it('should request the ACL token of an app from the app system', async () => {
+        const aclToken = { token: 'signed-token', expiresAt: '2026-12-02T10:05:00+00:00' };
+        const httpClientMock = {
+            post: jest.fn(() => Promise.resolve({ data: aclToken })),
+        };
+
+        const loginServiceMock = {
+            getToken: jest.fn(() => Promise.resolve('token')),
+        };
+
+        const extensionSdkService = new ExtensionSdkService(httpClientMock, loginServiceMock);
+
+        const result = await extensionSdkService.getAclToken('SwagExample');
+
+        expect(httpClientMock.post).toHaveBeenCalledWith('/app-system/SwagExample/acl-token', {}, expect.any(Object));
+        expect(result).toEqual(aclToken);
+    });
 });

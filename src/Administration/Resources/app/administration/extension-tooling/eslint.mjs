@@ -32,12 +32,7 @@ const NO_ADMIN_INTERNALS_RULE = [
     {
         patterns: [
             {
-                group: [
-                    'src',
-                    'src/*',
-                    '@administration/*',
-                    '**/src/Administration/Resources/app/administration/src/*',
-                ],
+                group: ['src', 'src/*', '@administration/*', '**/src/Administration/Resources/app/administration/src/*'],
                 message: 'Use the global Shopware object instead of importing Administration internals.',
             },
         ],
@@ -178,12 +173,7 @@ export function shopwareAdminExtension(options = {}) {
     const config = [
         {
             name: 'shopware/admin-extension/ignores',
-            ignores: [
-                '**/node_modules/**',
-                '**/Resources/public/**',
-                '**/dist/**',
-                ...ignores,
-            ],
+            ignores: ['**/node_modules/**', '**/Resources/public/**', '**/dist/**', ...ignores],
         },
         {
             ...eslintJs.configs.recommended,
@@ -307,6 +297,7 @@ export function shopwareAdminExtension(options = {}) {
                 'sw-deprecation-rules/no-deprecated-component-usage': templateDeprecationSeverity,
                 'sw-deprecation-rules/no-sw-empty-state-usage': templateDeprecationSeverity,
                 'sw-deprecation-rules/no-sw-loader-usage': templateDeprecationSeverity,
+                'sw-deprecation-rules/no-sw-radio-field-usage': templateDeprecationSeverity,
             },
         },
         publicApiConfig(scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...templateFilePatterns]), {

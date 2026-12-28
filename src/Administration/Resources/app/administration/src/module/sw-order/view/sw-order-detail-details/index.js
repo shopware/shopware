@@ -68,14 +68,7 @@ export default {
         },
     },
 
-    emits: [
-        'update-loading',
-        'save-and-recalculate',
-        'save-and-reload',
-        'save-edits',
-        'reload-entity-data',
-        'error',
-    ],
+    emits: ['update-loading', 'save-and-recalculate', 'save-and-reload', 'save-edits', 'reload-entity-data', 'error'],
 
     props: {
         orderId: {

@@ -44,6 +44,35 @@ abstract class JWTGenerator
     }
 
     /**
+     * Signs a token that is only issued and never decoded here. `iat`, `nbf` and `jti` are set for the caller.
+     *
+     * @param array<non-empty-string, mixed> $claims
+     *
+     * @return non-empty-string
+     */
+    public static function sign(Configuration $configuration, array $claims, \DateTimeImmutable $expiresAt): string
+    {
+        $now = new DatePoint();
+
+        $builder = $configuration->builder()
+            ->identifiedBy(Uuid::randomHex())
+            ->issuedAt($now)
+            ->canOnlyBeUsedAfter($now)
+            ->expiresAt($expiresAt);
+
+        foreach ($claims as $name => $value) {
+            $builder = match ($name) {
+                RegisteredClaims::ISSUER => $builder->issuedBy($value),
+                RegisteredClaims::AUDIENCE => $builder->permittedFor(...(array) $value),
+                RegisteredClaims::SUBJECT => $builder->relatedTo($value),
+                default => $builder->withClaim($name, $value),
+            };
+        }
+
+        return $builder->getToken($configuration->signer(), $configuration->signingKey())->toString();
+    }
+
+    /**
      * @return T
      */
     public function decode(string $token, bool $disableValidation = false): JWTStruct

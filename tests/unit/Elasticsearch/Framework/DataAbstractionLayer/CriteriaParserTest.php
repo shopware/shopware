@@ -24,6 +24,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
@@ -102,6 +103,20 @@ class CriteriaParserTest extends TestCase
                 ],
             ],
         ], $esAgg->toArray());
+    }
+
+    public function testDateHistogramRequestsMoreBucketsThanTheServerDefault(): void
+    {
+        $aggregation = new DateHistogramAggregation('histogram', 'releaseDate', DateHistogramAggregation::PER_DAY);
+
+        $esAgg = (new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        ))->parseAggregation($aggregation, $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertInstanceOf(CompositeAggregation::class, $esAgg);
+        static::assertSame(10000, $esAgg->getParameter('size'), 'Without a size, the server returns only 10 buckets');
     }
 
     public function testParseAggregationWithTranslatedField(): void

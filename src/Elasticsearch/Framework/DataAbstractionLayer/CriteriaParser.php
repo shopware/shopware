@@ -414,6 +414,7 @@ class CriteriaParser
         }
 
         $composite->addSource($histogram);
+        $composite->addParameter('size', ElasticsearchHelper::MAX_SIZE_VALUE);
 
         if ($nested = $aggregation->getAggregation()) {
             $composite->addAggregation(

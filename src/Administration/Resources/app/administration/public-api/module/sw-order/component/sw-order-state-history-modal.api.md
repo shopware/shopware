@@ -47,11 +47,13 @@ methods
   createdComponent(): void
   enumerateShipment(item: StateMachineHistoryData): string
   enumerateTransaction(item: StateMachineHistoryData): string
+  getEntryTime(entry: Entity<'state_machine_history'>): number  [private]
   getShipmentCreations(allEntries: EntityCollection<'state_machine_history'>): Entity<'state_machine_history'>[]
   getShipmentIndex(deliveryId?: string): number
   getStartShipmentStates(entries: Entity<'state_machine_history'>[]): Array<Entity<'state_machine_state'> | undefined>
   getStateChangeAuthor(item: StateMachineHistoryData): string
   getStateHistoryEntries(): Promise<EntityCollection<'state_machine_history'>>
+  getTransactionCreations(allEntries: EntityCollection<'state_machine_history'>): Entity<'state_machine_history'>[]  [private]
   getVariantState(entity: string, state: Entity<'state_machine_state'>): string
   loadHistory(): Promise<void>
   onClose(): void

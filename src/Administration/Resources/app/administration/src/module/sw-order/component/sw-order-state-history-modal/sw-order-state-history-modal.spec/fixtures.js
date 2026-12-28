@@ -74,6 +74,7 @@ export const orderProp = {
         },
         {
             id: '5',
+            createdAt: '2022-10-12T10:01:40.000+00:00',
             stateMachineState: {
                 technicalName: 'open',
                 translated: {

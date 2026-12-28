@@ -310,6 +310,8 @@ export default {
         },
 
         /**
+         * @private
+         *
          * Drops the current draft with its edits and loads the order into a new one.
          */
         restartEditing() {

@@ -209,6 +209,7 @@ export default {
                             'sw-inheritance': true,
                         },
                         this.displayAsGroup,
+                        true, // ignoreVisibility
                     );
                 })
                 .then((result) => {

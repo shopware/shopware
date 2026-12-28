@@ -200,12 +200,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
 
     /** @characterization */
     it('lists every codemod with its group in the JSON of --list', () => {
-        expect(
-            codemodListJson([
-                eslintCodemod({ id: 'a', title: 'First', group: 'Components' }),
-                sfc,
-            ]),
-        ).toEqual({
+        expect(codemodListJson([eslintCodemod({ id: 'a', title: 'First', group: 'Components' }), sfc])).toEqual({
             schemaVersion: 1,
             codemods: [
                 { id: 'a', title: 'First', target: '6.8', kind: 'eslint', action: 'fix', optIn: false, group: 'Components' },

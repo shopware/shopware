@@ -139,13 +139,14 @@ class MediaException extends HttpException
         );
     }
 
-    public static function cannotOpenSourceStreamToRead(string $url): self
+    public static function cannotOpenSourceStreamToRead(string $url, ?\Throwable $previous = null): self
     {
         return new self(
             Response::HTTP_BAD_REQUEST,
             self::MEDIA_CANNOT_OPEN_SOURCE_STREAM_TO_READ,
             'Cannot open source stream to read from {{ url }}.',
-            ['url' => PathHelper::stripCredentials($url)]
+            ['url' => PathHelper::stripCredentials($url)],
+            $previous
         );
     }
 

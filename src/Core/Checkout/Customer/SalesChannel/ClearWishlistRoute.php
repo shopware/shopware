@@ -85,7 +85,7 @@ class ClearWishlistRoute
         }
 
         $this->wishlistProductRepository->delete(
-            array_values($wishlistProducts->map(static fn (CustomerWishlistProductEntity $wishlistProduct) => ['id' => $wishlistProduct->getId()])),
+            array_values($wishlistProducts->map(static fn (CustomerWishlistProductEntity $wishlistProduct): array => ['id' => $wishlistProduct->getId()])),
             $context->getContext()
         );
 

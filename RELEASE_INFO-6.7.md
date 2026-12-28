@@ -10,6 +10,11 @@ This restores Administration login when assets are hosted on a separate S3 or CD
 Rebuild custom Administration bundles to apply this fix.
 Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
+### Extension store Admin API routes require `system.plugin_maintain`
+
+The routes `/api/_action/store/login`, `/api/_action/store/updates`, `/api/_action/store/license-violations` and `/api/_action/store/plugin/search` now require the `system.plugin_maintain` privilege, like the other extension store routes.
+Users and integrations without this privilege receive HTTP 403.
+
 ### Authentication and form rate limits
 
 Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
@@ -890,6 +895,18 @@ From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatche
 If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 This already works in 6.7.
 
+### SEO URLs of deleted entities are cleaned up
+
+The new scheduled task `seo_url.cleanup` runs weekly and removes the SEO URLs of products, categories and landing pages that no longer exist.
+It also covers every entity for which an extension or app registers a SEO URL route.
+The first run follows directly after the update.
+SEO URLs of existing entities are kept, also when the entity is inactive or hidden.
+If an integration deletes entities and creates them again with the same IDs, manually edited SEO URLs and redirects of these entities are lost if the task runs in between.
+Update the entities instead, or turn the task off with `bin/console scheduled-task:deactivate seo_url.cleanup`.
+
+If your extension registers a SEO URL route, the `foreign_key` of its SEO URLs must be the ID of the entity in the route config.
+Otherwise, the task treats these SEO URLs as orphaned.
+
 ## API
 
 ### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8
@@ -1083,6 +1100,12 @@ A `translated` block without any listed field is dropped, and listing `translate
 
 MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
 A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
+
+### Product stream preview requires `product:read`
+
+`POST /api/_admin/product-stream-preview/{salesChannelId}` now returns HTTP 403 for users and integrations without the `product:read` privilege.
+Add `product:read` to custom roles that use this route.
+The optional query parameter `ignoreVisibility` lists the products of every sales channel and is `false` by default.
 
 ## App System
 
@@ -1874,6 +1897,14 @@ The conditions that decide whether the top action bar and the bottom pagination 
 Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
 ## Hosting & Configuration
+
+### Responses with a mismatching `sw-cache-hash` are no longer cacheable
+
+With `CACHE_REWORK` disabled, responses for a client hash that differs from the resolved context now carry `Cache-Control: private, no-store` and the `sw-dynamic-cache-bypass: 1` header.
+The same headers apply when a response is marked as non-cacheable, for example after displaying a flash message.
+This applies even when an extension has already set a shared max age.
+Cookie-free visits in the domain's configured currency remain cacheable when the context requires no hash for other reasons.
+Clear the HTTP cache after the update, for example with `bin/console cache:clear:http`, to remove entries that were stored before this change.
 
 ### `translation:download` can load a specific translation package
 

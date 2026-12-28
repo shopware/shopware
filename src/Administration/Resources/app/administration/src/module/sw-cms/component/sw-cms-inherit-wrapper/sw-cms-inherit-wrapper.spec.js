@@ -83,12 +83,7 @@ async function createWrapper(props = {}, options = {}, route = categoryDetailCms
                                 <button class="close-btn" @click="$emit('close')">Close</button>
                             </div>
                         `,
-                        props: [
-                            'type',
-                            'text',
-                            'title',
-                            'textConfirm',
-                        ],
+                        props: ['type', 'text', 'title', 'textConfirm'],
                     },
                 },
                 directives: {

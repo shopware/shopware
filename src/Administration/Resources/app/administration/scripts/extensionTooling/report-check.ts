@@ -452,12 +452,7 @@ function renderSummary(results: ExtensionCheckResult[]): string[] {
         return [];
     }
 
-    const headers = [
-        'extension',
-        'ts',
-        'specs',
-        'eslint',
-    ];
+    const headers = ['extension', 'ts', 'specs', 'eslint'];
     // Extensions without specs (or with an unmanaged/blocked TS run) get a dash
     // rather than a misleading "passed" in the specs column.
     const specCell = (run: ToolRunResult): string =>

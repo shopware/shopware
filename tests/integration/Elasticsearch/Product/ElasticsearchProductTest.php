@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
@@ -32,6 +33,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MinAg
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\RangeAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\SumAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\BucketResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\DateHistogramResult;
@@ -1478,6 +1480,80 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    /**
+     * @param list<array{string, string}> $filters
+     * @param float|list<string> $expected
+     */
+    #[DataProvider('filterAggregationWithNestedFilterProvider')]
+    public function testFilterAggregationWithNestedFilterMatchesDal(Aggregation $aggregation, array $filters, float|array $expected): void
+    {
+        $data = self::$indexedIds;
+
+        $criteria = new Criteria($data->prefixed('product-'));
+        $criteria->addAggregation(new FilterAggregation(
+            'filter',
+            $aggregation,
+            array_map(static fn (array $filter): EqualsFilter => new EqualsFilter($filter[0], $data->get($filter[1])), $filters)
+        ));
+
+        $dalResult = $this->productRepository->aggregate(clone $criteria, $this->context)->get($aggregation->getName());
+
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $esResult = $this->createEntityAggregator()
+            ->aggregate($this->productDefinition, $criteria, $this->context)
+            ->get($aggregation->getName());
+
+        if (\is_array($expected)) {
+            $expected = $data->getList($expected);
+            sort($expected);
+        }
+
+        static::assertSame($expected, $this->normalizeAggregationResult($dalResult));
+        static::assertSame($expected, $this->normalizeAggregationResult($esResult));
+    }
+
+    /**
+     * @return iterable<string, array{Aggregation, list<array{string, string}>, float|list<string>}>
+     */
+    public static function filterAggregationWithNestedFilterProvider(): iterable
+    {
+        yield 'max with a nested filter first' => [
+            new MaxAggregation('max-stock', 'product.stock'),
+            [['product.properties.id', 'red']],
+            100.0,
+        ];
+
+        yield 'terms with a nested filter first' => [
+            new TermsAggregation('manufacturers', 'product.manufacturerId'),
+            [['product.properties.id', 'red']],
+            ['m1', 'm2'],
+        ];
+
+        yield 'max with a plain filter before a nested filter' => [
+            new MaxAggregation('max-stock', 'product.stock'),
+            [['product.manufacturerId', 'm2'], ['product.properties.id', 'red']],
+            100.0,
+        ];
+
+        yield 'max with two nested filters on different associations' => [
+            new MaxAggregation('max-stock', 'product.stock'),
+            [['product.properties.id', 'green'], ['product.categories.id', 'c1']],
+            10.0,
+        ];
+
+        yield 'terms with a nested filter first and a filter on the aggregated association' => [
+            new TermsAggregation('properties', 'product.properties.id'),
+            [['product.categories.id', 'c3'], ['product.properties.groupId', 'color']],
+            ['red'],
+        ];
+
+        yield 'terms with two filters on one association without a common row' => [
+            new TermsAggregation('manufacturers', 'product.manufacturerId'),
+            [['product.properties.id', 'red'], ['product.properties.groupId', 'size']],
+            [],
+        ];
+    }
+
     public function testFilterForProperties(): void
     {
         $data = self::$indexedIds;
@@ -1977,6 +2053,22 @@ class ElasticsearchProductTest extends TestCase
 
             throw $e;
         }
+    }
+
+    public function testCheapestPriceFilterRoundsConvertedFallbackPrice(): void
+    {
+        $context = new Context(new SystemSource(), currencyId: Uuid::randomHex(), currencyFactor: 1.137);
+        $context->getRounding()->setInterval(0.05);
+
+        $id = self::$indexedIds->get('p.1');
+        $criteria = new Criteria([$id, self::$indexedIds->get('p.5')]);
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->addFilter(new EqualsFilter('product.cheapestPrice', 79.60));
+        $criteria->addSorting(new FieldSorting('product.cheapestPrice'));
+
+        $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $context);
+
+        static::assertSame([$id], array_values($result->getIds()), 'The default price of 70 converts to 79.59 and rounds to 79.60.');
     }
 
     public function testCheapestPriceFilter(): void
@@ -3279,6 +3371,24 @@ class ElasticsearchProductTest extends TestCase
     {
         $connection = static::getContainer()->get(Connection::class);
         $connection->executeStatement('UPDATE `product_search_config` SET `excluded_terms` = "[]"');
+    }
+
+    /**
+     * @return float|list<string>
+     */
+    private function normalizeAggregationResult(?AggregationResult $result): float|array
+    {
+        if ($result instanceof MaxResult) {
+            static::assertIsNumeric($result->getMax());
+
+            return (float) $result->getMax();
+        }
+
+        static::assertInstanceOf(TermsResult::class, $result);
+        $keys = $result->getKeys();
+        sort($keys);
+
+        return $keys;
     }
 
     private function createEsAwareCriteria(): Criteria

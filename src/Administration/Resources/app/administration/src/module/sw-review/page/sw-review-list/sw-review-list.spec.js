@@ -96,26 +96,10 @@ describe('module/sw-review/page/sw-review-list', () => {
     });
 
     it.each([
-        [
-            'a contact person',
-            { firstName: 'Ada', lastName: 'Lovelace', displayName: 'Ada Lovelace' },
-            'Lovelace, Ada',
-        ],
-        [
-            'a company without a contact person',
-            { firstName: '', lastName: '', displayName: 'Acme GmbH' },
-            'Acme GmbH',
-        ],
-        [
-            'a company with whitespace names',
-            { firstName: ' ', lastName: '  ', displayName: 'Acme GmbH' },
-            'Acme GmbH',
-        ],
-        [
-            'a surname alone',
-            { firstName: null, lastName: 'Lovelace', displayName: 'Lovelace' },
-            'Lovelace',
-        ],
+        ['a contact person', { firstName: 'Ada', lastName: 'Lovelace', displayName: 'Ada Lovelace' }, 'Lovelace, Ada'],
+        ['a company without a contact person', { firstName: '', lastName: '', displayName: 'Acme GmbH' }, 'Acme GmbH'],
+        ['a company with whitespace names', { firstName: ' ', lastName: '  ', displayName: 'Acme GmbH' }, 'Acme GmbH'],
+        ['a surname alone', { firstName: null, lastName: 'Lovelace', displayName: 'Lovelace' }, 'Lovelace'],
     ])('should name %s in the list', async (_name, customer, expected) => {
         const wrapper = await createWrapper({
             reviews: [{ id: '1', customerId: '1', customer }],

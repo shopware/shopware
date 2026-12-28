@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Dbal;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
@@ -23,7 +24,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\IdField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\ParseResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\SqlQueryParser;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\EntityScoreQueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\SearchTermInterpreter;
@@ -137,6 +141,55 @@ class CriteriaQueryBuilderTest extends TestCase
         $builder->addSortings($definition, $criteria, [$ascending], $query, Context::createDefaultContext());
 
         static::assertSame(['LENGTH(`order`.`name`) ASC', '`order`.`name` ASC'], $query->getOrderByParts());
+    }
+
+    /**
+     * @return iterable<string, array{float, float}>
+     */
+    public static function scoreCutoffProvider(): iterable
+    {
+        yield 'positive score' => [0.7, (0.7 + 0.7 + 0.7) / 3];
+        yield 'negative score' => [-0.4, array_sum(array_fill(0, 6, -0.4)) / 6 - 1e-15];
+    }
+
+    #[DataProvider('scoreCutoffProvider')]
+    public function testScoreCutoffToleratesRounding(float $score, float $roundedScore): void
+    {
+        $definition = $this->returnMockDefinition();
+        $definition->compile(static::createStub(DefinitionInstanceRegistry::class));
+
+        $helper = static::createStub(EntityDefinitionQueryHelper::class);
+        $helper->method('getBaseQuery')->willReturnArgument(0);
+
+        $ranking = new ParseResult();
+        $ranking->addWhere('IF(1, 1, 0)');
+        $parser = static::createStub(SqlQueryParser::class);
+        $parser->method('parseRanking')->willReturn($ranking);
+
+        $builder = new CriteriaQueryBuilder(
+            $parser,
+            $helper,
+            static::createStub(SearchTermInterpreter::class),
+            static::createStub(EntityScoreQueryBuilder::class),
+            static::createStub(JoinGroupBuilder::class),
+            static::createStub(CriteriaPartResolver::class)
+        );
+
+        $criteria = new Criteria();
+        $criteria->addQuery(new ScoreQuery(new EqualsFilter('name', 'foo'), $score));
+
+        $query = $builder->build(
+            new QueryBuilder(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true])),
+            $definition,
+            $criteria,
+            Context::createDefaultContext()
+        );
+
+        $cutoff = $query->getParameter('_minScore');
+
+        static::assertLessThan($score, $roundedScore);
+        static::assertGreaterThan($cutoff, $roundedScore);
+        static::assertEqualsWithDelta($score, $cutoff, 1e-8);
     }
 
     private function returnMockDefinition(): EntityDefinition

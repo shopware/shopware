@@ -21,6 +21,16 @@ function isReleased({ version }: Marker, flags: FlagContext): boolean {
 /**
  * @private
  *
+ * A marker is due with the next major when a minor before it released the version it names, or when it names
+ * the next major itself.
+ */
+export function isDueWithMajor(marker: Marker, flags: FlagContext): boolean {
+    return isReleased(marker, flags) || marker.version === flags.majorVersion;
+}
+
+/**
+ * @private
+ *
  * The markers of the changed element: at the base commit in a flag state, and at the head commit.
  */
 export interface MarkerSources {
@@ -43,6 +53,22 @@ function dueMarkers(markers: MarkerSources, states: FlagState[], flags: FlagCont
         ...fromHead,
     ];
 }
+
+/**
+ * @private
+ *
+ * `@deprecated` announces that what carries it goes away.
+ */
+export function announcesRemoval(marker: Marker): boolean {
+    return marker.tag === 'deprecated';
+}
+
+/**
+ * @private
+ *
+ * A `@deprecated` marker on a unit announces that the unit goes away, with all it holds.
+ */
+export const UNIT_REMOVAL = { rule: 'deprecated_removal', matches: announcesRemoval } as const;
 
 function announcedText(subject: string, marker: Marker): string {
     return marker.tag === 'deprecated'

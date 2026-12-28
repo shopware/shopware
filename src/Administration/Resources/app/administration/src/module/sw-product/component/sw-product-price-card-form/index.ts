@@ -50,10 +50,6 @@ export default Shopware.Component.wrapComponentConfig({
             return Shopware.Store.get('swProductDetail').productTaxRate;
         },
 
-        showModeSetting() {
-            return Shopware.Store.get('swProductDetail').showModeSetting;
-        },
-
         product() {
             return Shopware.Store.get('swProductDetail').product;
         },

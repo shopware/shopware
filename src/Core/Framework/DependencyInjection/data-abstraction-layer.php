@@ -218,6 +218,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(DefinitionInstanceRegistry::class),
             service(Filesystem::class),
             param('kernel.project_dir'),
+            service(SalesChannelDefinitionInstanceRegistry::class),
         ])
         ->tag('console.command');
 
@@ -239,6 +240,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(DefinitionInstanceRegistry::class),
             service(Connection::class),
+            param('shopware.dal.validation.ignored_tables'),
         ]);
 
     $services->set(Tokenizer::class)
@@ -868,6 +870,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(Connection::class),
             service(DefinitionInstanceRegistry::class),
+            param('shopware.dal.indexing_batch_size'),
         ]);
 
     $services->set(DefinitionInstanceRegistry::class)

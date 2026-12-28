@@ -83,7 +83,6 @@ use Shopware\Core\Content\Shared\MailFlow\DataProvider\OrderDeliveryProvider;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\OrderProvider;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\OrderTransactionProvider;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\ProductProvider;
-use Shopware\Core\Content\Shared\MailFlow\DataProvider\UserRecoveryProvider;
 use Shopware\Core\Content\Shared\MailFlow\DocumentResolver;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Api\Serializer\JsonEntityEncoder;
@@ -95,6 +94,7 @@ use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
 use Shopware\Core\Framework\Telemetry\Telemetry;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
+use Shopware\Core\System\User\Recovery\UserRecoveryStorage;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -381,9 +381,10 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(UserStorer::class)
         ->args([
-            service('user_recovery.repository'),
+            // @deprecated tag:v6.8.0 - Null once the user_recovery entity is unregistered.
+            service('user_recovery.repository')->nullOnInvalid(),
             service('event_dispatcher'),
-            service(UserRecoveryProvider::class),
+            service(UserRecoveryStorage::class),
         ])
         ->tag('flow.storer');
 

@@ -8,7 +8,9 @@ use Shopware\Core\Framework\App\Aggregate\FlowAction\AppFlowActionCollection;
 use Shopware\Core\Framework\App\Aggregate\FlowAction\AppFlowActionDefinition;
 use Shopware\Core\Framework\App\Aggregate\FlowAction\AppFlowActionEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -32,6 +34,24 @@ class AppFlowActionDefinitionTest extends TestCase
     public function testFieldsAreDefined(): void
     {
         static::assertNotNull($this->createDefinition()->getFields()->get('id'));
+    }
+
+    public function testFlowActionsDefaultToNonDelayable(): void
+    {
+        static::assertSame(['delayable' => false], $this->createDefinition()->getDefaults());
+    }
+
+    public function testDelayableIsRequiredIn68(): void
+    {
+        $fields = $this->createDefinition()->getFields();
+        static::assertTrue($fields->get('delayable')?->is(Required::class));
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testDelayableIsOptionalBefore68(): void
+    {
+        $fields = $this->createDefinition()->getFields();
+        static::assertFalse($fields->get('delayable')?->is(Required::class));
     }
 
     private function createDefinition(): AppFlowActionDefinition

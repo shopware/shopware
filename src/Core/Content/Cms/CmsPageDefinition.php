@@ -51,6 +51,11 @@ class CmsPageDefinition extends EntityDefinition
         return CmsPageCollection::class;
     }
 
+    public function getDefaults(): array
+    {
+        return ['locked' => false];
+    }
+
     public function since(): ?string
     {
         return '6.0.0.0';

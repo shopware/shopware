@@ -34,7 +34,7 @@ class PermissionsServiceTest extends TestCase
     {
         $this->permissionsService = $this->getContainer()->get(PermissionsService::class);
         $this->systemConfigService = $this->getContainer()->get(SystemConfigService::class);
-        $this->eventDispatcher = $this->getContainer()->get('event_dispatcher');
+        $this->eventDispatcher = $this->getContainer()->get('debug.event_dispatcher');
         $this->context = Context::createDefaultContext(new AdminApiSource('test-user-id'));
     }
 
@@ -66,7 +66,7 @@ class PermissionsServiceTest extends TestCase
         static::assertSame($revision, $storedDate->format('Y-m-d'));
 
         $calledListeners = $this->eventDispatcher->getCalledListeners();
-        $permissionsGrantedEvents = array_filter($calledListeners, function ($listener) {
+        $permissionsGrantedEvents = array_filter($calledListeners, function (array $listener): bool {
             return $listener['event'] === PermissionsGrantedEvent::class;
         });
 
@@ -97,7 +97,7 @@ class PermissionsServiceTest extends TestCase
         static::assertSame('', $storedRevision);
 
         $calledListeners = $this->eventDispatcher->getCalledListeners();
-        $permissionsRevokedEvents = array_filter($calledListeners, static function ($listener) {
+        $permissionsRevokedEvents = array_filter($calledListeners, static function (array $listener): bool {
             return $listener['event'] === PermissionsRevokedEvent::class;
         });
 

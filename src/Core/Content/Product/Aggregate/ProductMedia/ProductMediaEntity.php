@@ -21,6 +21,8 @@ class ProductMediaEntity extends Entity
 
     protected string $productId;
 
+    protected string $productVersionId;
+
     protected string $mediaId;
 
     protected int $position;
@@ -39,6 +41,16 @@ class ProductMediaEntity extends Entity
     public function setProductId(string $productId): void
     {
         $this->productId = $productId;
+    }
+
+    public function getProductVersionId(): string
+    {
+        return $this->productVersionId;
+    }
+
+    public function setProductVersionId(string $productVersionId): void
+    {
+        $this->productVersionId = $productVersionId;
     }
 
     public function getMediaId(): string

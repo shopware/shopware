@@ -7,7 +7,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
 
 /**
@@ -20,7 +22,7 @@ use Shopware\Core\Framework\Webhook\EventLog\WebhookEventLogDefinition;
 #[Package('framework')]
 class StreamLockService
 {
-    public const ORPHAN_GRACE_SECONDS = 60;
+    public const ORPHAN_GRACE_SECONDS = 7 * 24 * 60 * 60;
 
     public function __construct(
         private readonly Connection $connection,
@@ -184,10 +186,8 @@ class StreamLockService
     }
 
     /**
-     * Deletes webhook_stream rows that have no corresponding webhook_delivery rows,
-     * are unlocked or past their lease, and are older than {@see self::ORPHAN_GRACE_SECONDS}.
-     *
-     * Delivery writes refresh `created_at`, restarting the stream's cleanup grace window.
+     * Deletes unleased webhook_stream rows without deliveries, not claimed (or created) within
+     * {@see self::ORPHAN_GRACE_SECONDS}. Follow with {@see self::restoreMissingStreams()}.
      */
     public function deleteOrphanedStreams(int $batchSize): int
     {
@@ -199,7 +199,7 @@ class StreamLockService
                 DELETE FROM webhook_stream
                 WHERE NOT EXISTS (SELECT 1 FROM webhook_delivery d WHERE d.partition_key = webhook_stream.partition_key)
                   AND (locked_by IS NULL OR lock_expires_at <= :now)
-                  AND created_at < :cutoff
+                  AND COALESCE(last_claimed_at, created_at) < :cutoff
                 LIMIT :limit
                 SQL,
             [
@@ -211,5 +211,27 @@ class StreamLockService
                 'limit' => ParameterType::INTEGER,
             ]
         );
+    }
+
+    /**
+     * Race guard, usually a no-op: re-creates the stream of partitions that still have deliveries, e.g. when
+     * an enqueue commits while {@see self::deleteOrphanedStreams()} deletes it. Without one they are never claimed.
+     */
+    public function restoreMissingStreams(): void
+    {
+        $partitionKeys = $this->connection->fetchFirstColumn(
+            <<<'SQL'
+                SELECT DISTINCT d.partition_key FROM webhook_delivery d
+                LEFT JOIN webhook_stream s ON s.partition_key = d.partition_key
+                WHERE s.partition_key IS NULL
+                SQL
+        );
+
+        $now = $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+        $queue = new MultiInsertQueryQueue($this->connection, ignoreErrors: true);
+        foreach ($partitionKeys as $partitionKey) {
+            $queue->addInsert('webhook_stream', ['id' => Uuid::randomBytes(), 'partition_key' => $partitionKey, 'created_at' => $now]);
+        }
+        $queue->execute();
     }
 }

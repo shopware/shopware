@@ -113,13 +113,13 @@ class AdminSearchRegistry implements EventSubscriberInterface
             $entities = array_diff($entities, $indexingBehavior->getSkipEntities());
         }
 
-        $indices = $this->createIndices($entities);
+        [$indices, $counts] = $this->createIndices($entities);
 
         foreach ($entities as $entityName) {
             $indexer = $indexers[$entityName];
             $iterator = $indexer->getIterator();
 
-            $this->dispatcher->dispatch(new ProgressStartedEvent($indexer->getName(), $iterator->fetchCount()));
+            $this->dispatcher->dispatch(new ProgressStartedEvent($indexer->getName(), $counts[$entityName] ?? $iterator->fetchCount()));
 
             while ($ids = $iterator->fetch()) {
                 $ids = array_values($ids);
@@ -219,7 +219,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
      */
     public function getIndexers(): iterable
     {
-        return $this->indexer;
+        return $this->getIndexersArray();
     }
 
     public function getIndexer(string $name): AbstractAdminIndexer
@@ -230,7 +230,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
             return $indexer;
         }
 
-        throw ElasticsearchException::indexingError([\sprintf('Indexer for name %s not found', $name)]);
+        throw ElasticsearchException::indexingError([['reason' => \sprintf('Indexer for name %s not found', $name)]]);
     }
 
     public function hasIndexer(string $name): bool
@@ -242,7 +242,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
 
     public function updateMappings(): void
     {
-        foreach ($this->indexer as $indexer) {
+        foreach ($this->getIndexersArray() as $indexer) {
             $mapping = $this->buildMapping($indexer);
 
             $this->client->indices()->putMapping([
@@ -259,7 +259,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
             return false;
         }
 
-        foreach ($this->indexer as $indexer) {
+        foreach ($this->getIndexersArray() as $indexer) {
             $ids = $event->getPrimaryKeys($indexer->getEntity());
 
             if ($ids !== []) {
@@ -318,12 +318,13 @@ class AdminSearchRegistry implements EventSubscriberInterface
      *
      * @throws Exception
      *
-     * @return array<string, string>
+     * @return array{array<string, string>, array<string, int>}
      */
     private function createIndices(array $entities): array
     {
         $indexTasks = [];
         $indices = [];
+        $counts = [];
         foreach ($entities as $entityName) {
             $indexer = $this->getIndexer($entityName);
             $alias = $this->adminEsHelper->getIndex($indexer->getName());
@@ -337,18 +338,18 @@ class AdminSearchRegistry implements EventSubscriberInterface
 
             $this->create($indexer, $index, $alias);
 
-            $iterator = $indexer->getIterator();
+            $counts[$entityName] = $indexer->getIterator()->fetchCount();
             $indexTasks[] = [
                 'id' => Uuid::randomBytes(),
                 '`entity`' => $indexer->getEntity(),
                 '`index`' => $index,
                 '`alias`' => $alias,
-                '`doc_count`' => $iterator->fetchCount(),
+                '`doc_count`' => $counts[$entityName],
             ];
         }
 
         if ($indices === []) {
-            return $indices;
+            return [$indices, $counts];
         }
 
         $this->connection->executeStatement(
@@ -361,14 +362,14 @@ class AdminSearchRegistry implements EventSubscriberInterface
             $this->connection->insert('admin_elasticsearch_index_task', $task);
         }
 
-        return $indices;
+        return [$indices, $counts];
     }
 
     private function refreshIndices(): void
     {
         $indexTasks = [];
         $entities = [];
-        foreach ($this->indexer as $indexer) {
+        foreach ($this->getIndexersArray() as $indexer) {
             $alias = $this->adminEsHelper->getIndex($indexer->getName());
 
             if ($this->client->indices()->existsAlias(['name' => $alias])) {
@@ -524,14 +525,12 @@ class AdminSearchRegistry implements EventSubscriberInterface
      */
     private function getIndexersArray(): array
     {
-        if ($this->indexers !== null) {
-            return $this->indexers;
+        if ($this->indexers === null) {
+            $this->indexers = $this->indexer instanceof \Traversable
+                ? iterator_to_array($this->indexer)
+                : $this->indexer;
         }
 
-        $this->indexers = $this->indexer instanceof \Traversable
-            ? iterator_to_array($this->indexer)
-            : $this->indexer;
-
-        return $this->indexers;
+        return array_filter($this->indexers, static fn (AbstractAdminIndexer $indexer): bool => $indexer->isEnabled());
     }
 }

@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Adapter\Kernel;
 
 use Shopware\Core\Framework\Event\BeforeSendResponseEvent;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -39,11 +40,28 @@ class HttpCacheKernel extends HttpCache
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly bool $externalReverseProxyEnabled,
     ) {
-        parent::__construct($kernel, $this->store, $surrogate, $options);
+        parent::__construct($kernel, new WeakReferenceStore($this->store), $surrogate, $options);
+    }
+
+    public function getStore(): StoreInterface
+    {
+        return $this->store;
     }
 
     public function handle(Request $request, int $type = HttpKernelInterface::MAIN_REQUEST, bool $catch = true): Response
     {
+        // A system check probe never reads from or writes to the HTTP cache. A cache hit would report a page as
+        // healthy without rendering it, and a probe renders under conditions no visitor reaches (e.g. it bypasses
+        // the maintenance mode). Without the cache there is no surrogate capability, so ESI fragments render inline.
+        if ($request->attributes->has(PlatformRequest::ATTRIBUTE_SYSTEM_CHECK_PROBE)) {
+            $response = $this->getKernel()->handle($request, $type, $catch);
+
+            $event = new BeforeSendResponseEvent($request, $response);
+            $this->eventDispatcher->dispatch($event);
+
+            return $event->getResponse();
+        }
+
         /**
          * When we have an external reverse proxy which is ESI capable, we can't use the internal HttpCache, as it will resolve the ESI tags
          */

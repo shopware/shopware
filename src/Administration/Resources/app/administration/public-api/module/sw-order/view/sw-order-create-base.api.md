@@ -5,7 +5,7 @@
 API report of component `sw-order-create-base` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-order-create-base  public  js
+component sw-order-create-base  public  js  [deprecated tag:v6.8.0]
   registered src/module/sw-order/index.js
   source src/module/sw-order/view/sw-order-create-base/index.js
   template src/module/sw-order/view/sw-order-create-base/sw-order-create-base.html.twig
@@ -106,6 +106,17 @@ blocks
       sw_order_create_details_footer
       sw_order_create_details_header
     sw_order_create_promotion_modal  [after v-if]
+
+position-ids
+  sw-order-create-base-details  card  host=mt-card  block=sw_order_create_details
+  sw-order-create-base-details__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_details
+  sw-order-create-base-details__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_details
+  sw-order-create-base-line-items  card  host=mt-card  block=sw_order_create_base_line_items_card
+  sw-order-create-base-line-items__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_base_line_items_card
+  sw-order-create-base-line-items__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_base_line_items_card
+  sw-order-line-items-grid-sales-channel  card  host=sw-order-line-items-grid-sales-channel>mt-card  block=sw_order_create_base_line_items_grid
+  sw-order-line-items-grid-sales-channel__after  componentSection  host=sw-order-line-items-grid-sales-channel>mt-card>sw-extension-component-section  block=sw_order_create_base_line_items_grid
+  sw-order-line-items-grid-sales-channel__before  componentSection  host=sw-order-line-items-grid-sales-channel>mt-card>sw-extension-component-section  block=sw_order_create_base_line_items_grid
 
 refs
   sw-order-line-item-grid-sales-channel  -> sw-order-line-items-grid-sales-channel  block=sw_order_create_base_line_items_grid

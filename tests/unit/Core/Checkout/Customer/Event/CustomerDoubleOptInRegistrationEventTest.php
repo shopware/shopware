@@ -60,7 +60,7 @@ class CustomerDoubleOptInRegistrationEventTest extends TestCase
     public function testTheMailRecipientCarriesTheResolvedName(): void
     {
         MailRecipientNameFixture::assertRecipientNames(
-            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerDoubleOptInRegistrationEvent($customer, $context, 'https://example.com/confirm')
+            fn (CustomerEntity $customer, SalesChannelContext $context): CustomerDoubleOptInRegistrationEvent => new CustomerDoubleOptInRegistrationEvent($customer, $context, 'https://example.com/confirm')
         );
     }
 }

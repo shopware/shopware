@@ -74,4 +74,15 @@ blocks
 
 crossings
   v-if  sw_promotion_v2_detail_base_codes_type_fixed -> sw_promotion_v2_detail_base_codes_type_individual
+
+position-ids
+  sw-promotion-detail-base-codes  card  host=mt-card  block=sw_promotion_v2_detail_base_codes_card
+  sw-promotion-detail-base-codes__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_detail_base_codes_card
+  sw-promotion-detail-base-codes__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_detail_base_codes_card
+  sw-promotion-detail-base-custom-field-sets  card  host=mt-card  block=sw_promotion_detail_custom_field_sets
+  sw-promotion-detail-base-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_detail_custom_field_sets
+  sw-promotion-detail-base-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_detail_custom_field_sets
+  sw-promotion-detail-base-general  card  host=mt-card  block=sw_promotion_v2_detail_base_general_card
+  sw-promotion-detail-base-general__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_detail_base_general_card
+  sw-promotion-detail-base-general__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_detail_base_general_card
 ```

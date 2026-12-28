@@ -65,4 +65,12 @@ methods
 
 blocks
   sw_generic_custom_entity_detail  [private]
+
+position-ids
+  `sw-generic-custom-entity-detail-tab-${card.name}`  card  host=mt-card  block=sw_generic_custom_entity_detail  [public]
+  `sw-generic-custom-entity-detail-tab-${card.name}`__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_generic_custom_entity_detail  [public]
+  `sw-generic-custom-entity-detail-tab-${card.name}`__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_generic_custom_entity_detail  [public]
+  sw-generic-custom-entity-detail-tabs  tabs  host=sw-tabs>mt-tabs  block=sw_generic_custom_entity_detail  [until v6.8.0] [public]
+  sw-generic-custom-entity-detail-tabs  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_generic_custom_entity_detail  [until v6.8.0] [public]
+  sw-generic-custom-entity-detail-tabs  tabs  host=mt-tabs  block=sw_generic_custom_entity_detail  [from v6.8.0] [public]
 ```

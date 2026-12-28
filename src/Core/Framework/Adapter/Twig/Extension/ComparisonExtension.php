@@ -15,6 +15,9 @@ use Twig\TwigFunction;
 #[Package('framework')]
 class ComparisonExtension extends AbstractExtension
 {
+    /**
+     * @return list<TwigFunction>
+     */
     public function getFunctions(): array
     {
         return [
@@ -26,7 +29,7 @@ class ComparisonExtension extends AbstractExtension
     {
         switch ($operator) {
             case Rule::OPERATOR_EMPTY:
-                return empty($value);
+                return !$value;
 
             case Rule::OPERATOR_EQ:
             case Rule::OPERATOR_NEQ:

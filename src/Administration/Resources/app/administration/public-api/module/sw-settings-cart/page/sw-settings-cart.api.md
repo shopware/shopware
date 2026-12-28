@@ -33,6 +33,9 @@ blocks
         sw_settings_cart_smart_bar_header_amount
         sw_settings_cart_smart_bar_header_title_text
 
+position-ids
+  sw-settings-cart__after-content  componentSection  host=sw-extension-component-section  block=sw_settings_cart_content
+
 refs
   systemConfig  -> sw-system-config  block=sw_settings_cart_content
 ```

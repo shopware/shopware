@@ -14,6 +14,9 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 #[Package('discovery')]
 class SlotConfigFieldSerializer extends JsonFieldSerializer
 {
+    /**
+     * @return list<All>
+     */
     protected function getConstraints(Field $field): array
     {
         return [

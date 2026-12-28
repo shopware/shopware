@@ -52,11 +52,13 @@ class CustomerGroupDefinition extends EntityDefinition
 
     public function getDefaults(): array
     {
+        $defaults = ['registrationActive' => false];
+
         if (!Feature::isActive('v6.8.0.0')) {
-            return [];
+            return $defaults;
         }
 
-        return [
+        return $defaults + [
             'displayGross' => true,
             'priceBasis' => CustomerGroupEntity::PRICE_BASIS_GROSS,
         ];
@@ -66,8 +68,10 @@ class CustomerGroupDefinition extends EntityDefinition
     {
         $displayGross = (new BoolField('display_gross', 'displayGross'))->addFlags(new ApiAware())->setDescription('If boolean value is `true` gross value is displayed else, net value will be displayed to the customer.');
         $priceBasis = (new StringField('price_basis', 'priceBasis'))->addFlags(new ApiAware(), new Since('6.7.17.0'), new Choice([CustomerGroupEntity::PRICE_BASIS_NET, CustomerGroupEntity::PRICE_BASIS_GROSS], strict: true))->setDescription('Defines which stored price value is authoritative when the tax display shows the other one. With `net` the gross is derived from the stored net value, with `gross` the net is derived from the stored gross value.');
+        $registrationActive = (new BoolField('registration_active', 'registrationActive'))->addFlags(new ApiAware())->setDescription('To enable the registration of partner customer group.');
 
         if (Feature::isActive('v6.8.0.0')) {
+            $registrationActive->addFlags(new Required());
             $displayGross->addFlags(new Required());
             $priceBasis->addFlags(new Required());
         }
@@ -79,7 +83,7 @@ class CustomerGroupDefinition extends EntityDefinition
             $priceBasis,
             (new TranslatedField('customFields'))->addFlags(new ApiAware()),
             // Merchant Registration
-            (new BoolField('registration_active', 'registrationActive'))->addFlags(new ApiAware())->setDescription('To enable the registration of partner customer group.'),
+            $registrationActive,
             (new TranslatedField('registrationTitle'))->addFlags(new ApiAware()),
             (new TranslatedField('registrationIntroduction'))->addFlags(new ApiAware()),
             (new TranslatedField('registrationOnlyCompanyRegistration'))->addFlags(new ApiAware()),

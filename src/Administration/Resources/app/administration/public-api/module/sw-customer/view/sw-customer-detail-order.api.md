@@ -52,4 +52,9 @@ blocks
       sw_customer_detail_order_card_grid_empty_state_action
     sw_customer_detail_order_card_toolbar
       sw_customer_detail_order_add_button
+
+position-ids
+  sw-customer-detail-order  card  host=mt-card  block=sw_customer_detail_order_card
+  sw-customer-detail-order__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_order_card
+  sw-customer-detail-order__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_order_card
 ```

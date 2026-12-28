@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -145,7 +146,7 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
     private function _subscribeWithResponse(RequestDataBag $dataBag, SalesChannelContext $context, bool $validateStorefrontUrl): NewsletterSubscribeRouteResponse
     {
         if (($request = $this->requestStack->getMainRequest()) !== null && $request->getClientIp() !== null) {
-            $this->rateLimiter->ensureAccepted(RateLimiter::NEWSLETTER_FORM, $request->getClientIp());
+            $this->rateLimiter->ensureAccepted(RateLimiter::NEWSLETTER_FORM, RateLimitKey::getNetworkKey($request->getClientIp()));
         }
 
         $doubleOptInDomain = $this->systemConfigService->getString(
@@ -190,7 +191,9 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
             }
         }
 
-        $data = $this->completeData($data, $context, $recipientId);
+        $isNewsletterDoi = $this->isNewsletterDoi($context, $data['email']);
+
+        $data = $this->completeData($data, $context, $recipientId, $isNewsletterDoi);
         if ($dataBag->get('customFields') instanceof RequestDataBag) {
             $data['customFields'] = $this->customFieldMapper->map(
                 NewsletterRecipientDefinition::ENTITY_NAME,
@@ -204,9 +207,8 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
         $this->newsletterRecipientRepository->upsert([$data], $context->getContext());
 
         $recipient = $this->getNewsletterRecipient($data['email'], $context);
-        $recipientEmail = $recipient->getEmail();
 
-        if (!$this->isNewsletterDoi($context, $recipientEmail)) {
+        if (!$isNewsletterDoi) {
             $event = new NewsletterConfirmEvent($context->getContext(), $recipient, $context->getSalesChannelId());
             $this->eventDispatcher->dispatch($event);
 
@@ -268,7 +270,7 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
     {
         $definition = new DataValidationDefinition('newsletter_recipient.create');
         $definition->add('email', new NotBlank(), new Email())
-            ->add('option', new NotBlank(), new Choice(choices: array_keys($this->getOptionSelection($context, $dataBag->get('email')))));
+            ->add('option', new NotBlank(), new Choice(choices: [self::OPTION_DIRECT, self::OPTION_SUBSCRIBE, self::OPTION_CONFIRM_SUBSCRIBE, self::OPTION_UNSUBSCRIBE]));
 
         if ($dataBag->get('firstName') !== null && $dataBag->get('firstName') !== '') {
             $definition->add('firstName', new NotBlank(), new Regex(pattern: self::DOMAIN_NAME_REGEX, message: 'error.urlNotAllowed', match: false));
@@ -294,12 +296,12 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
      *
      * @return array<string, mixed>
      */
-    private function completeData(array $data, SalesChannelContext $context, ?string $recipientId): array
+    private function completeData(array $data, SalesChannelContext $context, ?string $recipientId, bool $isNewsletterDoi): array
     {
         $data['id'] = $recipientId ?? Uuid::randomHex();
         $data['languageId'] = $context->getLanguageId();
         $data['salesChannelId'] = $context->getSalesChannelId();
-        $data['status'] = $this->getOptionSelection($context, $data['email'])[$data['option']];
+        $data['status'] = $this->getOptionSelection($isNewsletterDoi)[$data['option']];
         $data['hash'] = Uuid::randomHex();
 
         return $data;
@@ -324,12 +326,12 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
     /**
      * @return array<string, string>
      */
-    private function getOptionSelection(SalesChannelContext $context, ?string $recipientEmail): array
+    private function getOptionSelection(bool $isNewsletterDoi): array
     {
         return [
-            self::OPTION_DIRECT => $this->isNewsletterDoi($context, $recipientEmail) ? self::STATUS_NOT_SET : self::STATUS_DIRECT,
-            self::OPTION_SUBSCRIBE => $this->isNewsletterDoi($context, $recipientEmail) ? self::STATUS_NOT_SET : self::STATUS_DIRECT,
-            self::OPTION_CONFIRM_SUBSCRIBE => $this->isNewsletterDoi($context, $recipientEmail) ? self::STATUS_NOT_SET : self::STATUS_OPT_IN,
+            self::OPTION_DIRECT => $isNewsletterDoi ? self::STATUS_NOT_SET : self::STATUS_DIRECT,
+            self::OPTION_SUBSCRIBE => $isNewsletterDoi ? self::STATUS_NOT_SET : self::STATUS_DIRECT,
+            self::OPTION_CONFIRM_SUBSCRIBE => $isNewsletterDoi ? self::STATUS_NOT_SET : self::STATUS_OPT_IN,
             self::OPTION_UNSUBSCRIBE => self::STATUS_OPT_OUT,
         ];
     }
@@ -361,7 +363,7 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
             return [];
         }
 
-        return array_map(static fn (SalesChannelDomainEntity $domainEntity) => rtrim($domainEntity->getUrl(), '/'), $salesChannelDomainCollection->getElements());
+        return array_map(static fn (SalesChannelDomainEntity $domainEntity): string => rtrim($domainEntity->getUrl(), '/'), $salesChannelDomainCollection->getElements());
     }
 
     /**

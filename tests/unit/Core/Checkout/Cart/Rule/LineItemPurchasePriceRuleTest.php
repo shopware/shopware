@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Checkout\CartRuleFixture;
+use Symfony\Component\Validator\Constraints\AtLeastOneOf;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Type;
@@ -58,7 +59,7 @@ class LineItemPurchasePriceRuleTest extends TestCase
             ],
             'amount' => [
                 new NotBlank(),
-                new Type('numeric'),
+                new AtLeastOneOf([new Type('float'), new Type('int')]),
             ],
             'type' => [
                 new NotBlank(),

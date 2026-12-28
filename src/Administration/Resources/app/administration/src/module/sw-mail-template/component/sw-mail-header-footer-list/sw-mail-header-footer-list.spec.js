@@ -304,4 +304,73 @@ describe('modules/sw-mail-template/component/sw-mail-header-footer-list', () => 
         expect(wrapper.find('.mt-empty-state__headline').text()).toBe('sw-mail-header-footer.list.emptyStateTitle');
         expect(wrapper.find('.mt-empty-state__button .mt-button').exists()).toBe(true);
     });
+
+    /**
+     * Deleting more than 25 selected header/footers checked only the first 25 for sales channel assignments,
+     * so an assigned one past them failed to delete without any message.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24005
+     */
+    it('should report an assigned header/footer among more than 25 selected ones', async () => {
+        const headerFooters = Array.from({ length: 26 }, (_, index) => ({
+            id: `header-footer-${index}`,
+            name: `Header/footer ${index}`,
+            salesChannels: index === 25 ? [{ name: 'Storefront' }] : [],
+        }));
+        const deleteItems = jest.fn();
+        const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+
+        const wrapper = mount(await wrapTestComponent('sw-mail-header-footer-list', { sync: true }), {
+            global: {
+                provide: {
+                    repositoryFactory: {
+                        create: () => ({
+                            search: (criteria) => {
+                                const idFilter = criteria.filters.find((filter) => filter.field === 'id');
+                                const result = headerFooters
+                                    .filter(
+                                        (headerFooter) => !idFilter || idFilter.value.split('|').includes(headerFooter.id),
+                                    )
+                                    .slice(0, criteria.limit ?? undefined);
+
+                                return Promise.resolve(Object.assign(result, { total: result.length }));
+                            },
+                        }),
+                    },
+                    acl: { can: () => true },
+                    searchRankingService: { isValidTerm: () => false },
+                },
+                mocks: {
+                    $route: { query: { page: 1, limit: 25, term: '' } },
+                },
+                stubs: {
+                    'mt-card': {
+                        template: '<div><slot></slot><slot name="grid"></slot></div>',
+                    },
+                    'sw-entity-listing': {
+                        data() {
+                            return { selection: Object.fromEntries(headerFooters.map((item) => [item.id, item])) };
+                        },
+                        template: '<div><slot name="bulk-modal-delete-items"></slot></div>',
+                        methods: {
+                            deleteItems,
+                            resetSelection() {},
+                            doSearch() {},
+                        },
+                    },
+                    'sw-empty-state': true,
+                },
+            },
+        });
+        await flushPromises();
+
+        await wrapper.find('.mt-button--critical').trigger('click');
+        await flushPromises();
+
+        expect(createNotification).toHaveBeenCalledTimes(1);
+        expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+        expect(deleteItems).toHaveBeenCalled();
+
+        createNotification.mockRestore();
+    });
 });

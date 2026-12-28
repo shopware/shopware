@@ -20,7 +20,7 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 class ShippingMethodCollection extends EntityCollection
 {
     /**
-     * @deprecated tag:v6.8.0 use RuleIdMatcher instead
+     * @deprecated tag:v6.8.0 - Will be removed, use {@see RuleIdMatcher} instead
      */
     public function filterByActiveRules(SalesChannelContext $salesChannelContext): ShippingMethodCollection
     {
@@ -30,7 +30,7 @@ class ShippingMethodCollection extends EntityCollection
         );
 
         return $this->filter(
-            static function (ShippingMethodEntity $shippingMethod) use ($salesChannelContext) {
+            static function (ShippingMethodEntity $shippingMethod) use ($salesChannelContext): bool {
                 if ($shippingMethod->getAvailabilityRuleId() === null) {
                     return true;
                 }
@@ -41,10 +41,17 @@ class ShippingMethodCollection extends EntityCollection
     }
 
     /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement
+     *
      * @return array<string>
      */
     public function getPriceIds(): array
     {
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
+        );
+
         $ids = [[]];
 
         foreach ($this->getIterator() as $element) {
@@ -54,8 +61,16 @@ class ShippingMethodCollection extends EntityCollection
         return array_merge(...$ids);
     }
 
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement
+     */
     public function getPrices(): ShippingMethodPriceCollection
     {
+        Feature::triggerDeprecationOrThrow(
+            'v6.8.0.0',
+            Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
+        );
+
         $prices = [[]];
 
         foreach ($this->getIterator() as $element) {

@@ -45,4 +45,7 @@ blocks
 
 refs
   mtTabsOriginal  -> mt-tabs-original  block=mt_tabs  [private]
+
+notes
+  dynamic-position-identifier activeTabExtension.componentSectionId  [private]
 ```

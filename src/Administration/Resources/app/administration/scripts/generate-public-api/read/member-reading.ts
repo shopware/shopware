@@ -13,6 +13,7 @@ import type { DeclaredKind, Member, Parameter, UnitMembers } from '../model/memb
 import type { Declarations, Located } from './declarations';
 import {
     callOf,
+    collect,
     declarationDocs,
     docOf,
     isFunctionNode,
@@ -507,11 +508,12 @@ export function signatureOf(
     fn: FunctionNode | undefined,
     name: string,
     reading: Reading,
-): Pick<Member<'method'>, 'parameters' | 'returns' | 'returnsPromise' | 'returnsSuper'> {
+): Pick<Member<'method'>, 'parameters' | 'returns' | 'returnsPromise' | 'returnsSuper' | 'callsSuper'> {
     return {
         parameters: fn === undefined ? null : parametersOf(fn, reading),
         returns: reading.typeText(fn?.type),
         returnsPromise: fn === undefined ? null : returnsPromise(fn),
         returnsSuper: fn !== undefined && everyReturn(fn, (returned) => isSuperCall(returned, name)),
+        callsSuper: fn !== undefined && collect(fn, ts.isCallExpression).some((call) => isSuperCall(call, name)),
     };
 }

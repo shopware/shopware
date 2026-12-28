@@ -50,8 +50,8 @@ class ProductListingReadinessCheck extends BaseCheck
     public function run(): Result
     {
         return $this->util->runAsSalesChannelRequest(
-            fn () => $this->util->runWhileTrustingAllHosts(
-                fn () => $this->doRun()
+            fn (): Result => $this->util->runWhileTrustingAllHosts(
+                fn (): Result => $this->doRun()
             )
         );
     }

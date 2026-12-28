@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Content\Media\Upload;
 
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -22,6 +23,7 @@ readonly class PresignedUploadFinalizePayload
         public string $path = '',
         public ?int $width = null,
         public ?int $height = null,
+        public ?MediaAiOrigin $aiOrigin = null,
     ) {
     }
 }

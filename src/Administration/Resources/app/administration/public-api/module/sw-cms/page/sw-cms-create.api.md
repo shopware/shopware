@@ -45,4 +45,7 @@ blocks
           sw_cms_detail_toolbar_back_button  [inherited] [private]
           sw_cms_detail_toolbar_page_name  [inherited] [private]
           sw_cms_detail_toolbar_page_type  [inherited] [private]
+
+data-sets
+  sw-cms-detail__page  path=page  [public]
 ```

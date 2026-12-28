@@ -75,10 +75,39 @@ export function twigComment(tag: string): string {
 /**
  * @private
  *
+ * The change patterns of `coding-guidelines/administration/feature-flags-and-deprecations.md`, each with a heading there.
+ */
+export const CHANGE_PATTERNS = [
+    'Removal',
+    'Rename',
+    'Parameter removal',
+    'New required parameter',
+    'Prop becomes required',
+    'Block move',
+    'Scope variable removal',
+    'Category change',
+    'Becomes private',
+] as const;
+
+/** @private */
+export type ChangePattern = (typeof CHANGE_PATTERNS)[number];
+
+/**
+ * @private
+ *
+ * The start of a fix that follows a change pattern.
+ */
+export function patternFix(pattern: ChangePattern): string {
+    return `pattern "${pattern}".`;
+}
+
+/**
+ * @private
+ *
  * `marker` is the comment that announces the removal.
  */
 export function removalFix(label: string, marker: string): string {
-    return `pattern "Removal". Keep the ${label} and mark it ${marker}.`;
+    return `${patternFix('Removal')} Keep the ${label} and mark it ${marker}.`;
 }
 
 /** @private */
@@ -104,7 +133,7 @@ export function becamePrivateTexts(
     return {
         headline: `The ${label} ${name} became @private`,
         explanation: `The ${label} became @private, which removes it from the public API, so plugin code that uses ${used} can break with any later change.`,
-        fix: `pattern "Becomes private". Keep it public, mark it ${tag}, and make it @private in the major.`,
+        fix: `${patternFix('Becomes private')} Keep it public, mark it ${tag}, and make it @private in the major.`,
         marker: scriptComment(tag),
     };
 }

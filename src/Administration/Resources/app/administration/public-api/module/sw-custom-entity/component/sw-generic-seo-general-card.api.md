@@ -31,4 +31,9 @@ methods
 
 blocks
   sw_generic_seo_general_card  [private]
+
+position-ids
+  sw-generic-seo-general-card  card  host=mt-card  block=sw_generic_seo_general_card  [public]
+  sw-generic-seo-general-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_generic_seo_general_card  [public]
+  sw-generic-seo-general-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_generic_seo_general_card  [public]
 ```

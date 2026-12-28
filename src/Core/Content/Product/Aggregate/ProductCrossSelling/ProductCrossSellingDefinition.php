@@ -85,7 +85,7 @@ class ProductCrossSellingDefinition extends EntityDefinition
     {
         return new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new ApiAware(), new PrimaryKey(), new Required())->setDescription('Unique identity of product cross selling.'),
-            (new TranslatedField('name'))->addFlags(new ApiAware(), new Required()),
+            (new TranslatedField('name'))->addFlags(new ApiAware()),
             (new IntField('position', 'position', 0))->addFlags(new ApiAware(), new Required())->setDescription('The order of the tabs of your defined cross-selling actions in the storefront by entering numerical values like 1,2,3, etc.'),
             (new StringField('sort_by', 'sortBy'))->addFlags(new ApiAware())->setDescription('To sort the display of products by name, price or publication (descending, ascending) date.'),
             (new StringField('sort_direction', 'sortDirection'))->addFlags(new ApiAware())->setDescription('To sort the display of products by ascending or descending order.'),

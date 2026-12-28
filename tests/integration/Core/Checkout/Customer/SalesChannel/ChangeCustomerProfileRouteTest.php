@@ -834,6 +834,35 @@ class ChangeCustomerProfileRouteTest extends TestCase
         static::assertSame('initialValueShouldStay', $customFields['initialCustomField']);
     }
 
+    public function testChangingTheProfileStoresAndClearsTheMemberStateOfTheVatId(): void
+    {
+        $this->setVatIdOfTheCountryToValidateFormat();
+
+        $this->browser->request('POST', '/store-api/account/change-profile', [
+            'salutationId' => $this->getValidSalutationId(),
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
+            'firstName' => 'Max',
+            'lastName' => 'Mustermann',
+            'company' => 'Test Company',
+            'vatIds' => ['NL123456789B01'],
+        ]);
+        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertTrue($response['success'] ?? false, (string) $this->browser->getResponse()->getContent());
+
+        $customer = $this->getCustomer();
+        static::assertSame(['NL123456789B01'], $customer->getVatIds());
+        static::assertSame($this->getCountryIdByIsoCode('NL'), $customer->getVatIdCountryId());
+
+        $this->browser->request('POST', '/store-api/account/change-profile', [
+            'salutationId' => $this->getValidSalutationId(),
+            'accountType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE,
+            'firstName' => 'Max',
+            'lastName' => 'Mustermann',
+        ]);
+
+        static::assertNull($this->getCustomer()->getVatIdCountryId());
+    }
+
     /**
      * @return list<string>
      */
@@ -947,9 +976,10 @@ class ChangeCustomerProfileRouteTest extends TestCase
 
     private function setVatIdOfTheCountryToValidateFormat(): void
     {
+        // Only a member state honours the VAT ID patterns of the other ones
         static::getContainer()->get(Connection::class)
             ->executeStatement(
-                'UPDATE `country` SET `check_vat_id_pattern` = 1, `vat_id_pattern` = "(DE)?[0-9]{9}"
+                'UPDATE `country` SET `is_eu` = 1, `check_vat_id_pattern` = 1, `vat_id_pattern` = "(DE)?[0-9]{9}"
                  WHERE id = :id',
                 [
                     'id' => Uuid::fromHexToBytes($this->getValidCountryId($this->ids->create('sales-channel'))),

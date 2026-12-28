@@ -166,4 +166,82 @@ describe('scripts/extensionTooling/report skipped targets', () => {
         expect(output).not.toContain('fix:');
         expect(output).not.toContain('Pass --fail-on-skipped');
     });
+
+    /**
+     * The baseline entries of the skipped targets never match, so they were counted as stale, and the report advised
+     * a prune that --update-baseline refuses for such an extension.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24073
+     */
+    it('gives no prune advice for a run that skipped targets', () => {
+        const output = report([
+            extension(partialProject(), {
+                typescript: run('unmanaged', { partial: true, staleBaseline: 2, output: 'x' }),
+            }),
+        ]);
+
+        expect(output).not.toContain('prune with');
+    });
+
+    describe('public API verdicts', () => {
+        const eslintSkipped = (feature: string) =>
+            target(`Suite${feature}`, {
+                sourcePath: `custom/plugins/Suite/src/${feature}/Resources/app/administration/src`,
+                eslintConfig: owned(
+                    `custom/plugins/Suite/src/${feature}/Resources/app/administration/eslint.config.mjs`,
+                    'it does not compose the Shopware factory.',
+                ),
+            });
+        const partlySkipped = () =>
+            project('Suite', {
+                targets: [
+                    target('SuiteCore', { sourcePath: 'custom/plugins/Suite/src/Core/Resources/app/administration/src' }),
+                    eslintSkipped('FeatureA'),
+                ],
+            });
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/24073
+         */
+        it('says ok as partial when ESLint checked some targets and skipped the others', () => {
+            const suite = partlySkipped();
+            const output = report([extension(suite, { eslint: run('unmanaged', { partial: true, eslintFindings: [] }) })], {
+                apiTarget: '6.8',
+            });
+
+            expect(output).toContain('    6.8: ok (partial: 1 target(s) skipped)');
+        });
+
+        /**
+         * The check against the installed Administration runs without --target, but its count only covers the targets
+         * ESLint checked.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/24079
+         */
+        it('counts the uses the installed Administration lacks as partial when ESLint skipped a target', () => {
+            const suite = partlySkipped();
+            const finding = {
+                file: 'custom/plugins/Suite/src/Core/Resources/app/administration/src/main.js',
+                rule: 'sw-deprecation-rules/no-unknown-public-api',
+                message: 'Component sw-gone: not found',
+                severity: 'warning' as const,
+            };
+            const output = report([
+                extension(suite, { eslint: run('unmanaged', { partial: true, eslintFindings: [finding] }) }),
+            ]);
+
+            expect(output).toContain(
+                '    Installed Administration: 1 use(s) not found or private (partial: 1 target(s) skipped).',
+            );
+        });
+
+        /** @characterization */
+        it('says not checked when ESLint skipped every target', () => {
+            const suite = project('Suite', { targets: [eslintSkipped('FeatureA'), eslintSkipped('FeatureB')] });
+            const output = report([extension(suite, { eslint: run('unmanaged') })], { apiTarget: '6.8' });
+
+            expect(output).toContain('    6.8: not checked, ESLint did not run');
+        });
+    });
 });

@@ -222,7 +222,7 @@ class ShippingMethodRuleAccessibleTest extends TestCase
             ],
         ];
 
-        $rules = [
+        return [
             [
                 'id' => $ruleId,
                 'name' => 'asd',
@@ -241,8 +241,6 @@ class ShippingMethodRuleAccessibleTest extends TestCase
                 ],
             ],
         ];
-
-        return $rules;
     }
 
     /**

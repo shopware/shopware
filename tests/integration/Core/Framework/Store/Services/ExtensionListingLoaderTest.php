@@ -32,9 +32,10 @@ class ExtensionListingLoaderTest extends TestCase
     public function testServerNotReachable(): void
     {
         $this->getStoreRequestHandler()->reset();
-        $this->getStoreRequestHandler()->append(static function (): void {
-            throw new ClientException('', new Request('GET', ''), new Response(500, [], ''));
-        });
+        $this->getStoreRequestHandler()->append(
+            $this->createStoreClientException(),
+            $this->createStoreClientException(),
+        );
 
         $collection = new ExtensionCollection();
         $collection->set('myPlugin', (new ExtensionStruct())->assign(['name' => 'myPlugin', 'label' => 'Label', 'version' => '1.0.0']));
@@ -87,5 +88,10 @@ class ExtensionListingLoaderTest extends TestCase
         static::assertIsString($json, 'Could not read my-licenses.json file');
 
         return $json;
+    }
+
+    private function createStoreClientException(): ClientException
+    {
+        return new ClientException('', new Request('GET', ''), new Response(500, [], ''));
     }
 }

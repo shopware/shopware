@@ -10,6 +10,7 @@ use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInputFactory;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common\IteratorFactory;
 use Shopware\Core\Framework\Notification\NotificationService;
@@ -82,7 +83,6 @@ use Shopware\Storefront\Theme\Twig\ThemeInheritanceBuilderInterface;
 use Shopware\Storefront\Theme\Twig\ThemeNamespaceHierarchyBuilder;
 use Shopware\Storefront\Theme\UnusedThemeDirectoryDeleter;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -125,7 +125,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(CopyBatchInputFactory::class),
             service(ThemeFileResolver::class),
             param('kernel.debug'),
-            service(EventDispatcherInterface::class),
+            service('event_dispatcher'),
             service(ThemeFilesystemResolver::class),
             tagged_iterator('shopware.asset'),
             service(CacheInvalidator::class),
@@ -135,6 +135,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('storefront.theme.allowed_scss_values'),
             param('storefront.theme.validate_on_compile'),
             param('shopware.filesystem.theme.visibility'),
+            service(AppAssetFileFilter::class),
         ]);
 
     $services->set(ThemeLifecycleService::class)

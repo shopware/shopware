@@ -1,4 +1,8 @@
-import { isTemplateSourceFile, isDataSetSourceFile } from './public-api-source-files';
+import fs from 'node:fs';
+import path from 'node:path';
+import { isPublicApiSourceFile, isTemplateSourceFile, SNIPPET_FOLDERS, snippetFolderOf } from './public-api-source-files';
+
+const SNIPPET_FINDER = path.resolve(__dirname, '../../../../Snippet/SnippetFinder.php');
 
 describe('isTemplateSourceFile', () => {
     it.each([
@@ -26,31 +30,33 @@ describe('isTemplateSourceFile', () => {
     });
 });
 
-describe('isDataSetSourceFile', () => {
+describe('snippetFolderOf', () => {
     it.each([
-        'src/module/sw-product/page/sw-product-detail/index.ts',
-        'src/module/sw-product/page/sw-product-detail/index.js',
-        'src/module/sw-product/page/sw-product-detail/sw-product-detail.vue',
-    ])('accepts %s', (filePath) => {
-        expect(isDataSetSourceFile(filePath)).toBe(true);
+        ['src/app/snippet/en.json', 'src/app/snippet'],
+        ['src/module/sw-product/snippet/en-GB.json', 'src/module/sw-product/snippet'],
+        ['src/module/sw-product/snippet/detail/en.json', 'src/module/sw-product/snippet'],
+        ['src/module/sw-product/snippet/deprecated.json', 'src/module/sw-product/snippet'],
+        ['src/app/component/base/sw-error-summary/snippet/en.json', 'src/app/component/base/sw-error-summary/snippet'],
+    ])('finds the folder of %s', (filePath, folder) => {
+        expect(snippetFolderOf(filePath)).toBe(folder);
+        expect(isPublicApiSourceFile(filePath)).toBe(true);
     });
 
     it.each([
-        'src/module/sw-product/page/sw-product-detail/index.spec.ts',
-        'src/module/sw-product/page/sw-product-detail/sw-product-detail.spec.vue',
-        'src/module/sw-product/acl/index.ts',
-        'src/global.types.d.ts',
-        'src/app/plugin/something.vue2.ts',
-        'src/module/sw-product/sw-product.html.twig',
-    ])('rejects %s', (filePath) => {
-        expect(isDataSetSourceFile(filePath)).toBe(false);
+        'src/module/sw-product/snippet/de.json',
+        'src/module/sw-product/page/sw-product-detail/snippet/en.json',
+        'src/app/component/base/snippet/en.json',
+        'src/module/sw-product/snippet/sw-product.spec/en.json',
+    ])('finds none for %s, which the snapshot does not read', (filePath) => {
+        expect(snippetFolderOf(filePath)).toBeNull();
+        expect(isPublicApiSourceFile(filePath)).toBe(false);
     });
 
-    it.each([
-        'src/app/adapter/_mocks_/sw-fixture.ts',
-        'scripts/codemods/sfc-migration/__fixtures__/component.vue',
-        'src/module/sw-product/sw-product.spec/data-sets.spec.ts',
-    ])('rejects %s, which is test scaffolding', (filePath) => {
-        expect(isDataSetSourceFile(filePath)).toBe(false);
+    it('knows the same folders that the SnippetFinder loads for the Administration', () => {
+        const [, block = ''] =
+            /getName\(\) === 'Administration'\) \{([\s\S]*?)continue;/.exec(fs.readFileSync(SNIPPET_FINDER, 'utf-8')) ?? [];
+        const folders = [...block.matchAll(/'\/Resources\/app\/administration\/([^']+)'/g)].map(([, folder]) => folder);
+
+        expect(folders).toEqual([...SNIPPET_FOLDERS]);
     });
 });

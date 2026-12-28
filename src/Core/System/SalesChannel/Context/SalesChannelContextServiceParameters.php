@@ -9,6 +9,8 @@ use Shopware\Core\Framework\Struct\Struct;
 #[Package('framework')]
 class SalesChannelContextServiceParameters extends Struct
 {
+    private bool $isNewToken = false;
+
     public function __construct(
         protected string $salesChannelId,
         protected string $token,
@@ -21,6 +23,22 @@ class SalesChannelContextServiceParameters extends Struct
         protected ?string $imitatingUserId = null,
         protected ?string $overwriteCurrencyId = null,
     ) {
+    }
+
+    /**
+     * @internal
+     */
+    public function isNewToken(): bool
+    {
+        return $this->isNewToken;
+    }
+
+    /**
+     * @internal
+     */
+    public function setIsNewToken(bool $isNewToken): void
+    {
+        $this->isNewToken = $isNewToken;
     }
 
     public function getSalesChannelId(): string

@@ -68,7 +68,7 @@ Every public extension point is a long-term compatibility promise:
   DAL entity definitions are public because they map to the generic CRUD API.
 - Storefront Twig: template paths, blocks, functions, filters, globals and the variables available in each block scope.
 - Storefront assets: JS plugins with their names, options and emitted events; JS services and helpers; CSS selectors; SCSS variables and mixins; theme config variables; snippet keys.
-- Administration: components, props, events, slots, Twig blocks, module routes, `Shopware.*` globals, services, stores and Meteor SDK position identifiers.
+- Administration: components, props, events, slots, Twig blocks, module routes, `Shopware.*` globals, services, stores, Meteor SDK position identifiers, snippet keys, filters, directives and ACL privileges.
 - App system: the manifest schema, app script hooks and the services available in them, webhook event names and payloads.
 - Configuration: `shopware.yaml` keys, system config keys, environment variables and their defaults; CLI command names, options and machine-readable output.
 - Major feature flag names, such as `v6.8.0.0`.
@@ -111,6 +111,7 @@ PHP rules are in the [shopware-php-code skill](https://github.com/shopware/shopw
 Administration rules are in [feature-flags-and-deprecations.md](https://github.com/shopware/shopware/blob/trunk/coding-guidelines/administration/feature-flags-and-deprecations.md) and the [Admin deprecation guards ADR](../../adr/2026-08-10-administration-javascript-deprecation-guards.md).
 
 Announce a planned change to a symbol that stays with an attribute from [`BCChange`](https://github.com/shopware/shopware/tree/trunk/src/Core/Framework/Deprecation/BCChange); a caller invokes the symbol, including `parent::` calls, an extender subclasses or overrides it.
+The Administration announces such a change with a `@bc-change` comment, using these names where the change exists in both, and makes it with one of its [change patterns](../administration/feature-flags-and-deprecations.md#change-patterns).
 
 | Attribute | Meaning | Breaks |
 | --- | --- | --- |
@@ -253,6 +254,7 @@ Clients and SDKs are generated from the OpenAPI schema, so an imprecise schema i
 - Allowed: add optional trailing parameters, or new keys to a destructured object parameter.
 - Allowed: change `@private` and `_`-prefixed members freely ([ADR](../../adr/2026-08-10-administration-javascript-deprecation-guards.md)).
 - Not in a minor: rename or remove components, props, slots, Twig blocks, events, methods, module routes or route parameters.
+- Not in a minor: rename or remove snippet keys, filters, directives or ACL privileges, or add a placeholder to a snippet key.
 - Not in a minor: add a required prop.
   Add it as optional and warn when it is missing.
 - Not in a minor: change `ref` attributes, `v-if`, `v-model` or `v-bind` bindings that overrides rely on.
@@ -307,7 +309,9 @@ Do not re-check by hand what they catch.
 | `NoClassAliasUsageRule`, `NoClassAliasExpressionUsageRule` | Core code using the old name of a moved class. |
 | `FeatureFlagVersionRule` | Version-shaped flag ids without four parts. |
 | `StoreApiRouteExtensionRule` | New Store API routes without extension events. |
-| `AnnotationTagTest` (`tests/devops`) | Malformed or stale `@deprecated` tags, BC-change versions and `silentUntil` markers; `@experimental` without `stableVersion`. |
+| `AnnotationTagTest` (`tests/devops`) | Malformed or stale `@deprecated` tags, BC-change versions and `silentUntil` markers; `@experimental` without `stableVersion`. Skips the Administration scripts and templates that `valid-api-markers` checks. |
+| ESLint `valid-api-markers` | Malformed or stale `@deprecated`, `@bc-change` and `@experimental` markers in Administration scripts and templates. |
+| `public-api-break-check` job ([admin.yml](https://github.com/shopware/shopware/blob/trunk/.github/workflows/admin.yml)) | Unannounced breaks of the Administration public API, as annotations that name the [change pattern](../administration/feature-flags-and-deprecations.md#change-patterns), with a link to the compare page. |
 | Danger `RemovedTwigBlocks` | Warns on moved or removed Storefront Twig blocks. |
 | Danger `RouteSnapshotExtension` | Fails on new entries in the routes-without-schema snapshot. |
 | Danger `MissingReleaseInfo`, `ShopwareYamlConfigSchemaHint` | Missing release notes; `shopware.yaml` changes without a `config-schema.json` update. |
@@ -315,7 +319,7 @@ Do not re-check by hand what they catch.
 | OpenAPI snapshot bot (`openapi-lint` job) | Posts the API schema diff on the PR; Redocly lint and the Store API schema migration report fail on mismatches. |
 | ESLint `require-position-identifier` | Administration components without a required Meteor SDK position identifier. |
 
-CI does not catch behaviour changes, changed defaults, Twig variable scope, Administration and Storefront JS API changes, or HTTP response semantics.
+CI does not catch behaviour changes, changed defaults, Twig variable scope, Storefront JS API changes, or HTTP response semantics.
 Review those by hand.
 
 ## Documenting a break

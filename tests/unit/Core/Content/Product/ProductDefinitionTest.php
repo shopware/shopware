@@ -114,6 +114,16 @@ class ProductDefinitionTest extends TestCase
         static::assertFalse($flag->isCloneRelevant());
     }
 
+    public function testCrossSellingAssignmentsAreNotCloned(): void
+    {
+        $assignments = $this->getDefinition()->getFields()->get('crossSellingAssignedProducts');
+        static::assertNotNull($assignments);
+
+        $flag = $assignments->getFlag(CascadeDelete::class);
+        static::assertInstanceOf(CascadeDelete::class, $flag);
+        static::assertFalse($flag->isCloneRelevant());
+    }
+
     private function getDefinition(): ProductDefinition
     {
         $registry = new StaticDefinitionInstanceRegistry(

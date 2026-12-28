@@ -5,7 +5,7 @@
 API report of component `sw-order-create-address-modal` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-order-create-address-modal  public  js
+component sw-order-create-address-modal  public  js  [deprecated tag:v6.8.0]
   registered src/module/sw-order/index.js
   source src/module/sw-order/component/sw-order-create-address-modal/index.js
   template src/module/sw-order/component/sw-order-create-address-modal/sw-order-create-address-modal.html.twig
@@ -78,4 +78,9 @@ blocks
         sw_order_create_address_modal_empty_state_content  [deprecated tag:v6.8.0]
       sw_order_create_address_modal_toolbar
         sw_order_create_address_modal_add_button
+
+position-ids
+  sw-order-create-address-modal  card  host=mt-card  block=sw_order_create_address_modal_content
+  sw-order-create-address-modal__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_address_modal_content
+  sw-order-create-address-modal__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_order_create_address_modal_content
 ```

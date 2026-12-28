@@ -25,13 +25,15 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(AdministrationNotFoundSubscriber::class)
         ->args([
-            param('shopware_administration.path_name'),
             service('service_container'),
+            // @deprecated tag:v6.8.0 - Remove the Administration path argument.
+            param('shopware_administration.path_name'),
         ])
         ->tag('kernel.event_subscriber');
 
     $services->set(AdministrationRouteScope::class)
         ->args([
+            // @deprecated tag:v6.8.0 - Remove the Administration path argument.
             param('shopware_administration.path_name'),
         ])
         ->tag('shopware.route_scope');

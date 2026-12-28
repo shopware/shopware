@@ -11,6 +11,7 @@ component sw-seo-url  public  js
   template src/module/sw-settings-seo/component/sw-seo-url/sw-seo-url.html.twig
 
 inject
+  acl
   repositoryFactory
 
 props
@@ -33,11 +34,13 @@ data
 
 computed
   allowInput: any
+  canReadSalesChannelDomains: any
   currentSalesChannel: any
   currentSalesChannelIsHeadless: any
   currentSeoUrl: any
   defaultSeoUrl: any
   hasAdditionalSeoSlot: any
+  headlessExternalStorefrontMissing: any
   headlessExternalStorefrontUrl: any
   isUnsupportedSalesChannel: any
   salesChannelRepository: any
@@ -48,6 +51,7 @@ computed
 
 methods
   clearDefaultSeoUrls(): any
+  createSalesChannelCriteria(limit: any): any
   createdComponent(): any
   initSalesChannelCollection(): any
   initSeoUrlCollection(): any
@@ -62,6 +66,11 @@ blocks
       sw_seo_url_card_seo_path
         sw_seo_url_card_seo_path_edit  [scope: props]
       sw_seo_url_card_toolbar
+
+position-ids
+  sw-seo-url  card  host=mt-card  block=sw_seo_url
+  sw-seo-url__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_seo_url
+  sw-seo-url__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_seo_url
 
 refs
   salesChannelSwitch  -> sw-sales-channel-switch  block=sw_seo_url_card_toolbar

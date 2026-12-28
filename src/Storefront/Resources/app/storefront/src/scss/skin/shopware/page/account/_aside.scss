@@ -26,10 +26,20 @@
 }
 
 .account-aside-btn {
+    --#{$prefix}btn-color: #{$body-color};
+    --#{$prefix}btn-hover-color: #{$primary};
+    --#{$prefix}btn-active-color: #{$primary};
+    --#{$prefix}btn-font-weight: #{$font-weight-normal};
     line-height: normal;
     width: 100%;
     text-align: left;
     padding: 3px 0;
+
+    &,
+    &:hover,
+    &:focus-visible {
+        text-decoration: none;
+    }
 
     .icon {
         vertical-align: middle;

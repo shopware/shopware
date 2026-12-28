@@ -11,6 +11,9 @@ use Twig\TwigFilter;
 #[BecomesInternal(version: 'v6.8.0')]
 class ReplaceRecursiveFilter extends AbstractExtension
 {
+    /**
+     * @return list<TwigFilter>
+     */
     public function getFilters(): array
     {
         return [

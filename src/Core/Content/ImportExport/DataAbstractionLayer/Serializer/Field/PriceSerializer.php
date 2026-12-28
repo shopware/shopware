@@ -55,8 +55,10 @@ class PriceSerializer extends FieldSerializer implements ResetInterface
             $currencyId = $price['currencyId'];
             $currency = $this->mapToCurrencyIso($currencyId, $context);
 
-            if (isset($price['listPrice']) && $price['listPrice'] instanceof Struct) {
-                $price['listPrice'] = $price['listPrice']->jsonSerialize();
+            foreach (['listPrice', 'regulationPrice'] as $nestedPrice) {
+                if (isset($price[$nestedPrice]) && $price[$nestedPrice] instanceof Struct) {
+                    $price[$nestedPrice] = $price[$nestedPrice]->jsonSerialize();
+                }
             }
 
             $isoPrices[$currency] = $price;
@@ -93,11 +95,18 @@ class PriceSerializer extends FieldSerializer implements ResetInterface
                 $listPrice = new Price($currency, (float) $price['listPrice']['net'], (float) $price['listPrice']['gross'], (bool) ($price['listPrice']['linked'] ?? false));
             }
 
-            $priceStruct = new Price($currency, (float) $price['net'], (float) $price['gross'], (bool) ($price['linked'] ?? false), $listPrice);
+            $regulationPrice = null;
+            if (isset($price['regulationPrice']) && $this->isValidPrice($price['regulationPrice'])) {
+                $regulationPrice = new Price($currency, (float) $price['regulationPrice']['net'], (float) $price['regulationPrice']['gross'], (bool) ($price['regulationPrice']['linked'] ?? false));
+            }
+
+            $priceStruct = new Price($currency, (float) $price['net'], (float) $price['gross'], (bool) ($price['linked'] ?? false), $listPrice, null, $regulationPrice);
             $prices[$currency] = $priceStruct->jsonSerialize();
 
-            if (isset($prices[$currency]['listPrice']) && $prices[$currency]['listPrice'] instanceof Price) {
-                $prices[$currency]['listPrice'] = $prices[$currency]['listPrice']->jsonSerialize();
+            foreach (['listPrice', 'regulationPrice'] as $nestedPrice) {
+                if (isset($prices[$currency][$nestedPrice]) && $prices[$currency][$nestedPrice] instanceof Price) {
+                    $prices[$currency][$nestedPrice] = $prices[$currency][$nestedPrice]->jsonSerialize();
+                }
             }
         }
 

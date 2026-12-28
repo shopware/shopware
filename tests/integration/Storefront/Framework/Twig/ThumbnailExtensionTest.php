@@ -193,7 +193,7 @@ class ThumbnailExtensionTest extends TestCase
 
     private static function assertSizesAttributeHasValueForEveryBreakpoint(string $sizes): void
     {
-        $entries = array_map('trim', explode(',', $sizes));
+        $entries = array_map(trim(...), explode(',', $sizes));
         $fallback = array_pop($entries);
 
         static::assertNotSame('', $fallback, 'sizes fallback entry is empty');

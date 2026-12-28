@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Framework\Store\Services;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\UnableToWriteFile;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -319,7 +320,7 @@ class FirstRunWizardServiceTest extends TestCase
         $edition = 'Community Edition';
 
         $domainVerificationRequestStruct = new DomainVerificationRequestStruct(
-            'v3r1f1c4t10n-s3cr3t',
+            'v3r1f1c4t10ns3cr3t',
             'sw-domain-hash.html'
         );
 
@@ -377,7 +378,7 @@ class FirstRunWizardServiceTest extends TestCase
         $edition = 'Community Edition';
 
         $domainVerificationRequestStruct = new DomainVerificationRequestStruct(
-            'v3r1f1c4t10n-s3cr3t',
+            'v3r1f1c4t10ns3cr3t',
             'sw-domain-hash.html'
         );
 
@@ -439,7 +440,7 @@ class FirstRunWizardServiceTest extends TestCase
         $domain = 'shopware.swag';
 
         $domainVerificationRequestStruct = new DomainVerificationRequestStruct(
-            'v3r1f1c4t10n-s3cr3t',
+            'v3r1f1c4t10ns3cr3t',
             'sw-domain-hash.html'
         );
 
@@ -474,6 +475,101 @@ class FirstRunWizardServiceTest extends TestCase
         $this->expectExceptionObject(StoreException::licenseDomainVerificationFailure($domain));
 
         $frwService->verifyLicenseDomain($domain, $this->context);
+    }
+
+    #[DataProvider('invalidVerificationFiles')]
+    public function testRejectsInvalidVerificationFileWithoutWritingIt(string $fileName, string $content): void
+    {
+        $domain = 'shopware.swag';
+
+        $frwClient = $this->createMock(FirstRunWizardClient::class);
+        $frwClient->expects($this->once())
+            ->method('getLicenseDomains')
+            ->willReturn([]);
+        $frwClient->expects($this->once())
+            ->method('fetchVerificationInfo')
+            ->willReturn([
+                'content' => $content,
+                'fileName' => $fileName,
+            ]);
+        $frwClient->expects($this->never())
+            ->method('checkVerificationSecret');
+
+        $filesystem = $this->createMock(FilesystemOperator::class);
+        $filesystem->expects($this->never())
+            ->method('write');
+
+        $systemConfigService = $this->createMock(SystemConfigService::class);
+        $systemConfigService->expects($this->never())
+            ->method('set');
+
+        $frwService = $this->createFirstRunWizardService(
+            systemConfigService: $systemConfigService,
+            filesystemOperator: $filesystem,
+            frwClient: $frwClient,
+        );
+
+        $this->expectExceptionObject(StoreException::licenseDomainVerificationFailure($domain));
+
+        $frwService->verifyLicenseDomain($domain, $this->context);
+    }
+
+    public static function invalidVerificationFiles(): \Generator
+    {
+        yield 'file name with a directory separator' => ['fileName' => 'sub/sw-domain-hash.html', 'content' => 'abc123'];
+        yield 'file name with a backslash separator' => ['fileName' => 'sub\\sw-domain-hash.html', 'content' => 'abc123'];
+        yield 'file name pointing to the parent directory' => ['fileName' => '../sw-domain-hash.html', 'content' => 'abc123'];
+        yield 'file name containing two dots' => ['fileName' => 'sw..domain-hash.html', 'content' => 'abc123'];
+        yield 'absolute file name' => ['fileName' => '/sw-domain-hash.html', 'content' => 'abc123'];
+        yield 'hidden file name' => ['fileName' => '.sw-domain-hash.html', 'content' => 'abc123'];
+        yield 'php extension' => ['fileName' => 'sw-domain-hash.php', 'content' => 'abc123'];
+        yield 'php extension after an allowed one' => ['fileName' => 'sw-domain-hash.html.php', 'content' => 'abc123'];
+        yield 'allowed extension after another one' => ['fileName' => 'sw-domain-hash.php.txt', 'content' => 'abc123'];
+        yield 'upper case extension' => ['fileName' => 'sw-domain-hash.HTML', 'content' => 'abc123'];
+        yield 'file name without extension' => ['fileName' => 'sw-domain-hash', 'content' => 'abc123'];
+        yield 'empty file name' => ['fileName' => '', 'content' => 'abc123'];
+        yield 'file name with a null byte' => ['fileName' => "sw-domain-hash.html\0.txt", 'content' => 'abc123'];
+        yield 'file name with a trailing new line' => ['fileName' => "sw-domain-hash.html\n", 'content' => 'abc123'];
+        yield 'empty content' => ['fileName' => 'sw-domain-hash.html', 'content' => ''];
+        yield 'content with markup' => ['fileName' => 'sw-domain-hash.html', 'content' => '<p>abc123</p>'];
+        yield 'content with a trailing new line' => ['fileName' => 'sw-domain-hash.html', 'content' => "abc123\n"];
+        yield 'content longer than 1 KiB' => ['fileName' => 'sw-domain-hash.html', 'content' => str_repeat('a', 1025)];
+    }
+
+    public function testWritesTxtVerificationFileWithContentOfExactly1KiB(): void
+    {
+        $domain = 'shopware.swag';
+        $content = str_repeat('a', 1024);
+
+        $frwClient = $this->createMock(FirstRunWizardClient::class);
+        $frwClient->expects($this->exactly(2))
+            ->method('getLicenseDomains')
+            ->willReturnOnConsecutiveCalls([], [
+                [
+                    'domain' => $domain,
+                    'edition' => ['label' => 'Community Edition'],
+                    'verified' => true,
+                ],
+            ]);
+        $frwClient->expects($this->once())
+            ->method('fetchVerificationInfo')
+            ->willReturn([
+                'content' => $content,
+                'fileName' => 'sw-domain-hash.txt',
+            ]);
+
+        $filesystem = $this->createMock(FilesystemOperator::class);
+        $filesystem->expects($this->once())
+            ->method('write')
+            ->with('sw-domain-hash.txt', $content);
+
+        $frwService = $this->createFirstRunWizardService(
+            systemConfigService: new StaticSystemConfigService([]),
+            filesystemOperator: $filesystem,
+            frwClient: $frwClient,
+        );
+
+        static::assertTrue($frwService->verifyLicenseDomain($domain, $this->context)->isVerified());
     }
 
     public function testIdentifiesAndConvertsCurrentLicenseDomains(): void
@@ -825,7 +921,7 @@ class FirstRunWizardServiceTest extends TestCase
 
         static::assertCount(3, $recommendations);
 
-        $paypalPlugin = $recommendations->filter(static fn (StorePluginStruct $plugin) => $plugin->getName() === 'SwagPaypal')->first();
+        $paypalPlugin = $recommendations->filter(static fn (StorePluginStruct $plugin): bool => $plugin->getName() === 'SwagPaypal')->first();
         static::assertInstanceOf(StorePluginStruct::class, $paypalPlugin);
         static::assertTrue($paypalPlugin->isActive());
     }

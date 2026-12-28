@@ -243,9 +243,7 @@ class GenerateThumbnailsCommandTest extends TestCase
      */
     private function createMediaRepository(): StaticEntityRepository
     {
-        $repository = new StaticEntityRepository([new MediaCollection()], new TestEntityDefinition());
-
-        return $repository;
+        return new StaticEntityRepository([new MediaCollection()], new TestEntityDefinition());
     }
 
     /**
@@ -253,8 +251,6 @@ class GenerateThumbnailsCommandTest extends TestCase
      */
     private function createFolderRepository(): StaticEntityRepository
     {
-        $repository = StaticEntityRepository::of(MediaFolderCollection::class, [[]], new TestEntityDefinition());
-
-        return $repository;
+        return StaticEntityRepository::of(MediaFolderCollection::class, [[]], new TestEntityDefinition());
     }
 }

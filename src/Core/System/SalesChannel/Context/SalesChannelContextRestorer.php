@@ -114,6 +114,7 @@ class SalesChannelContextRestorer
             $salesChannelId,
             $options
         );
+        $salesChannelContext->getContext()->addExtensions($context->getExtensions());
 
         $this->cartRuleLoader->loadByToken($salesChannelContext, $token);
         $salesChannelContext->getContext()->addState(...$context->getStates());

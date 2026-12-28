@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Checkout\DocumentV2\Template\View;
 
+use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\DocumentV2\DocumentV2Exception;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionStates;
 use Shopware\Core\Checkout\Order\OrderEntity;
@@ -12,12 +13,12 @@ use Shopware\Core\Framework\Log\Package;
  * Precomputed view of the monetary summation block of an order.
  *
  * `lineTotal` / `chargeTotal` / `allowanceTotal` are summed from the precomputed
- * {@see LineItemView} and {@see AllowanceChargeView} buckets. `grandTotal` / `taxTotal` /
- * `taxBasisTotal` come straight off the order. `prepaid` / `duePayable` are derived from the
- * payment transaction's state.
+ * {@see LineItemView} and {@see AllowanceChargeView} buckets. `taxBasisTotal` comes straight
+ * off the order, `taxTotal` is the sum of its calculated taxes and `grandTotal` adds both up.
+ * `prepaid` / `duePayable` are derived from the payment transaction's state.
  *
- * `CalculatedTax` values are already rounded to 2 decimal places, so summing them
- * here does not introduce extra rounding into the rounding amount.
+ * The XML writes two decimal places while `CalculatedTax` values can have more, so every
+ * value is rounded before it is added up.
  *
  * @internal
  */
@@ -69,8 +70,11 @@ final readonly class MonetarySummationView
             $allowanceCharges,
         ));
 
-        $grand = $order->getAmountTotal();
+        // Add up the amounts with the two decimals they are written with, a cash rounding difference goes into the rounding amount.
+        $taxTotal = array_sum($order->getPrice()->getCalculatedTaxes()->map(static fn (CalculatedTax $tax): float => round($tax->getTax(), 2)));
         $net = $order->getAmountNet();
+        $grand = round($net, 2) + $taxTotal;
+        $roundingAmount = round($order->getAmountTotal(), 2) - $grand;
         $paid = self::resolvePaidAmount($order);
 
         return new self(
@@ -78,12 +82,12 @@ final readonly class MonetarySummationView
             chargeTotal: $chargeTotal,
             allowanceTotal: $allowanceTotal,
             taxBasisTotal: $net,
-            taxTotal: $grand - $net,
+            taxTotal: $taxTotal,
             currencyCode: $currency,
-            rounding: $net - $lineTotal - $chargeTotal + $allowanceTotal,
+            rounding: $net - $lineTotal - $chargeTotal + $allowanceTotal + $roundingAmount,
             grandTotal: $grand,
             prepaid: $paid,
-            duePayable: $grand - $paid,
+            duePayable: $order->getAmountTotal() - $paid,
         );
     }
 

@@ -68,10 +68,10 @@ blocks
         sw_product_properties_card_title_text  [after v-if] [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
       sw_product_properties_empty_state  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
         sw_product_properties_empty_state_button  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
-        sw_product_properties_empty_state_image  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
+        sw_product_properties_empty_state_image  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue] [deprecated tag:v6.8.0]
       sw_product_properties_filled_state  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
         sw_product_properties_filled_state_body_empty_state  [after v-if] [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
-          sw_product_properties_filled_state_body_empty_state_image  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
+          sw_product_properties_filled_state_body_empty_state_image  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue] [deprecated tag:v6.8.0]
         sw_product_properties_filled_state_body_filled_state  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
           sw_product_properties_filled_state_body_filled_state_bulk_modal_delete_items  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
           sw_product_properties_filled_state_body_filled_state_column_values  [scope: isInheritField, isInherited, item, removeInheritance, restoreInheritance, updateCurrentValue]
@@ -80,6 +80,11 @@ blocks
         sw_product_properties_filled_state_header  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
           sw_product_properties_filled_state_header_button  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
           sw_product_properties_filled_state_header_form_control  [scope: isInheritField, isInherited, removeInheritance, restoreInheritance, updateCurrentValue]
+
+position-ids
+  sw-product-properties  card  host=mt-card  block=sw_product_properties_card
+  sw-product-properties__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_properties_card
+  sw-product-properties__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_properties_card
 
 refs
   entityListing  -> sw-entity-listing  block=sw_product_properties_filled_state_body_filled_state

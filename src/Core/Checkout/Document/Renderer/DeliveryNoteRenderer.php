@@ -64,20 +64,18 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
 
         $template = '@Framework/documents/delivery_note.html.twig';
 
-        $ids = \array_map(static fn (DocumentGenerateOperation $operation) => $operation->getOrderId(), $operations);
+        $ids = \array_map(static fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations);
 
         if ($ids === []) {
             return $result;
         }
 
-        $languageIdChain = $context->getLanguageIdChain();
-
         $chunk = $this->getOrdersLanguageId(array_values($ids), $context->getVersionId(), $this->connection);
 
-        foreach ($chunk as ['language_id' => $languageId, 'ids' => $chunkIds]) {
-            $criteria = OrderDocumentCriteriaFactory::create(\explode(',', (string) $chunkIds), $rendererConfig->deepLinkCode, self::TYPE);
+        foreach ($chunk as $orderLanguage) {
+            $criteria = OrderDocumentCriteriaFactory::create(\explode(',', (string) $orderLanguage['ids']), $rendererConfig->deepLinkCode, self::TYPE);
             $context = $context->assign([
-                'languageIdChain' => \array_values(\array_unique(\array_filter([$languageId, ...$languageIdChain]))),
+                'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
             ]);
 
             $this->eventDispatcher->dispatch(new DocumentOrderCriteriaEvent(

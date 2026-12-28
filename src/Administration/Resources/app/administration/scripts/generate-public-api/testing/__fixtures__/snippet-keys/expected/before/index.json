@@ -1,0 +1,53 @@
+{
+    "components": {},
+    "services": {},
+    "stores": {},
+    "globals": {},
+    "mixins": {},
+    "modules": {},
+    "snippetFiles": {
+        "app": {
+            "file": "app/snippet",
+            "sources": [
+                "src/app/snippet/en.json"
+            ]
+        },
+        "sw-example": {
+            "file": "module/sw-example/snippet",
+            "sources": [
+                "src/module/sw-example/snippet/en-GB.json"
+            ]
+        }
+    },
+    "positionIdentifiers": {},
+    "dynamicPositionIdentifiers": {},
+    "dataSets": {},
+    "snippets": {
+        "global.default.save": [
+            "app"
+        ],
+        "global.sw-example.labelExample": [
+            "sw-example"
+        ],
+        "sw-example.detail.imitateTitle": [
+            "sw-example"
+        ],
+        "sw-example.detail.messageSaveSuccess": [
+            "sw-example"
+        ],
+        "sw-example.list.columnName": [
+            "sw-example"
+        ],
+        "sw-example.list.legacyHint": [
+            "sw-example"
+        ],
+        "sw-example.list.productsCount": [
+            "sw-example"
+        ],
+        "sw-example.list.title": [
+            "sw-example"
+        ]
+    },
+    "virtualModules": {},
+    "announcements": []
+}

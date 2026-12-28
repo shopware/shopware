@@ -38,6 +38,7 @@ class Kernel extends HttpKernel
 {
     use MicroKernelTrait;
 
+    // @deprecated tag:v6.8.0 - remove `xml`, XML configuration is no longer loaded
     final public const CONFIG_EXTS = '.{php,xml,yaml,yml}';
 
     /**

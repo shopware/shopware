@@ -33,7 +33,7 @@ class RevocationRequestFormValidationFactoryTest extends TestCase
             $this->createSystemConfigServiceMock($requireNames)
         );
 
-        $validation = $factory->create($this->createSalesChannelContextMock());
+        $validation = $factory->create(static::createStub(SalesChannelContext::class));
 
         $validator = static::getContainer()->get(DataValidator::class);
 
@@ -179,11 +179,6 @@ class RevocationRequestFormValidationFactoryTest extends TestCase
             'requireNames' => true,
             'expectedViolationCount' => 1,
         ];
-    }
-
-    private function createSalesChannelContextMock(): SalesChannelContext&MockObject
-    {
-        return $this->createMock(SalesChannelContext::class);
     }
 
     private function createSystemConfigServiceMock(?bool $returns = true): SystemConfigService&MockObject

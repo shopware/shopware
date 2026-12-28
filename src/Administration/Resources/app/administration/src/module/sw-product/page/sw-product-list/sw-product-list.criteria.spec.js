@@ -20,6 +20,21 @@ function buildCriteria(overrides = {}) {
 }
 
 describe('module/sw-product/page/sw-product-list criteria', () => {
+    it('defaults to indexed insertion order without a redundant tie-breaker', () => {
+        const criteria = buildCriteria(swProductList.data.call({ $t: (key) => key }));
+
+        expect(criteria.sortings).toEqual([
+            expect.objectContaining({ field: 'autoIncrement', order: 'DESC', naturalSorting: false }),
+        ]);
+    });
+
+    it('keeps natural sorting for the product number column', () => {
+        const columns = swProductList.methods.getProductColumns.call({ $t: (key) => key, currenciesColumns: [] });
+
+        expect(columns.find((column) => column.property === 'productNumber').naturalSorting).toBe(true);
+        expect(columns.some((column) => column.property === 'autoIncrement')).toBe(false);
+    });
+
     /**
      * Sorting by stock paged non-deterministically, duplicating and skipping products.
      * @regression
@@ -63,6 +78,7 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
         productCriteria.addAssociation('cover.media');
 
         await swProductList.methods.getList.call({
+            buildListCriteria: swProductList.methods.buildListCriteria,
             storeKey: 'grid.filter.product',
             productCriteria,
             term: 'SW10001',
@@ -73,6 +89,7 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
             normalizeCategoryFilters: (filters) => filters,
             productRepository: { search },
             repositoryFactory: { create: () => ({ search: jest.fn(async () => []) }) },
+            listingLoads: { start: () => ({ end: async (writeRows) => writeRows(), endOnFailure: (step) => step }) },
         });
 
         const [variantCriteria] = search.mock.calls[0];
@@ -90,5 +107,20 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
             score: searchRankingPoint.HIGH_SEARCH_RANKING,
             query: Criteria.equalsAny('id', ['parent-id']),
         });
+    });
+
+    it('drops the cached variant parent ids when leaving the list', () => {
+        const invalidateCaches = jest.spyOn(Shopware.Service('cacheService'), 'invalidateCaches');
+        const next = jest.fn();
+
+        swProductList.beforeRouteLeave.call(
+            { $nextTick: (callback) => callback() },
+            { name: 'sw.dashboard.index' },
+            {},
+            next,
+        );
+
+        expect(invalidateCaches).toHaveBeenCalledWith({ cacheKey: ['sw-product-list-variant-parents'] });
+        expect(next).toHaveBeenCalled();
     });
 });

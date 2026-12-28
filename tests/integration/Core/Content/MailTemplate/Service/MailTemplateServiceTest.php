@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Content\MailTemplate\Service;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ContactForm\Event\ContactFormEvent;
@@ -167,6 +168,30 @@ class MailTemplateServiceTest extends TestCase
         static::assertIsArray($variables);
         static::assertNotSame([], $variables);
         static::assertContains('lineItems', array_column($variables, 'fieldName'));
+    }
+
+    public function testNullableMailTemplateTypeNameHydratesWithLegacyGetterFallback(): void
+    {
+        /** @var EntityRepository<MailTemplateTypeCollection> $repository */
+        $repository = static::getContainer()->get('mail_template_type.repository');
+        $id = Uuid::randomHex();
+        $repository->create([[
+            'id' => $id,
+            'technicalName' => 'mail_template_type_' . $id,
+            'name' => 'Mail template type',
+        ]], $this->context);
+        static::getContainer()->get(Connection::class)->update(
+            'mail_template_type_translation',
+            ['name' => null],
+            ['mail_template_type_id' => Uuid::fromHexToBytes($id)]
+        );
+
+        $type = $repository->search(new Criteria([$id]), $this->context)->getEntities()->first();
+
+        static::assertInstanceOf(MailTemplateTypeEntity::class, $type);
+        static::assertNull($type->getVars()['name']);
+        /** @deprecated tag:v6.8.0 - Assert null when getName() returns ?string. */
+        static::assertSame('', $type->getName());
     }
 
     private function createSimpleMailTemplate(): MailTemplateEntity

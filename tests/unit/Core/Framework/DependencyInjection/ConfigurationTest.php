@@ -17,6 +17,7 @@ use Symfony\Component\Config\Definition\Builder\StringNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\VariableNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * @internal
@@ -25,12 +26,90 @@ use Symfony\Component\Config\Definition\Processor;
 #[CoversClass(Configuration::class)]
 class ConfigurationTest extends TestCase
 {
+    public function testIndexingBatchSizeDefaultsTo500(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['dal' => []]]);
+
+        static::assertSame(500, $config['dal']['indexing_batch_size']);
+        static::assertSame(125, $config['dal']['batch_size']);
+    }
+
+    public function testIndexingBatchSizeCanBeOverridden(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['dal' => ['indexing_batch_size' => 50]]]);
+
+        static::assertSame(50, $config['dal']['indexing_batch_size']);
+    }
+
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    #[TestWith([1.5])]
+    #[TestWith(['invalid'])]
+    public function testIndexingBatchSizeMustBeAPositiveInteger(mixed $value): void
+    {
+        static::expectException(InvalidConfigurationException::class);
+
+        (new Processor())->processConfiguration(new Configuration(), [['dal' => ['indexing_batch_size' => $value]]]);
+    }
+
     public function testGetConfigTreeBuilder(): void
     {
         $configuration = new Configuration();
         $tree = $configuration->getConfigTreeBuilder();
 
         static::assertSame('shopware', $tree->buildTree()->getName());
+    }
+
+    public function testDalValidationIgnoresNoTablesByDefault(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [['dal' => []]]);
+
+        static::assertSame([], $config['dal']['validation']['ignored_tables']);
+    }
+
+    public function testDalValidationIgnoredTablesAreMergedAcrossConfigs(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['dal' => ['validation' => ['ignored_tables' => []]]],
+            ['dal' => ['validation' => ['ignored_tables' => ['custom_log']]]],
+            ['dal' => ['validation' => ['ignored_tables' => ['custom_sync_state']]]],
+        ]);
+
+        static::assertSame(['custom_log', 'custom_sync_state'], $config['dal']['validation']['ignored_tables']);
+    }
+
+    public function testProjectIgnoredTablesAreAddedToTheCoreIgnoredTables(): void
+    {
+        $coreConfig = Yaml::parseFile(__DIR__ . '/../../../../../src/Core/Framework/Resources/config/packages/shopware.yaml')['shopware'];
+        $coreIgnoredTables = $coreConfig['dal']['validation']['ignored_tables'];
+
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['dal' => ['validation' => $coreConfig['dal']['validation']]],
+            ['dal' => ['validation' => ['ignored_tables' => ['custom_log']]]],
+        ]);
+
+        static::assertContains('migration', $coreIgnoredTables);
+        static::assertSame([...$coreIgnoredTables, 'custom_log'], $config['dal']['validation']['ignored_tables']);
+    }
+
+    public function testProjectSystemConfigDefaultsAreMergedWithTheCoreDefaults(): void
+    {
+        $coreConfig = ['system_config' => ['default' => [
+            'core.store.apiUri' => 'https://api.shopware.com',
+            'core.listing.allowBuyInListing' => true,
+        ]]];
+        $projectConfig = ['system_config' => ['default' => [
+            'core.store.apiUri' => 'https://store.example.com',
+            'core.basicInformation.email' => 'shop@example.com',
+        ]]];
+
+        $config = (new Processor())->processConfiguration(new Configuration(), [$coreConfig, $projectConfig]);
+
+        static::assertSame([
+            'core.store.apiUri' => 'https://store.example.com',
+            'core.listing.allowBuyInListing' => true,
+            'core.basicInformation.email' => 'shop@example.com',
+        ], $config['system_config']['default']);
     }
 
     public function testUserRecoveryIsEnabledByDefaultAndCanBeDisabled(): void
@@ -44,6 +123,31 @@ class ConfigurationTest extends TestCase
         ]]);
 
         static::assertFalse($config['api']['user_recovery']['enabled']);
+    }
+
+    public function testTheMcpEndpointsServeTheStatelessEraByDefault(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[]]);
+
+        static::assertSame(['admin' => 'auto', 'store_api' => 'auto'], $config['mcp']['protocol_era']);
+    }
+
+    public function testTheMcpEndpointsCanOptOutOfTheStatelessEraPerEndpoint(): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [[
+            'mcp' => ['protocol_era' => ['admin' => 'legacy']],
+        ]]);
+
+        static::assertSame(['admin' => 'legacy', 'store_api' => 'auto'], $config['mcp']['protocol_era']);
+    }
+
+    public function testTheMcpProtocolEraRejectsUnknownValues(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+
+        (new Processor())->processConfiguration(new Configuration(), [[
+            'mcp' => ['protocol_era' => ['admin' => 'stateless']],
+        ]]);
     }
 
     public function testFeatureToggleConfigTreeNode(): void
@@ -267,11 +371,8 @@ class ConfigurationTest extends TestCase
         static::assertNull($config['http_cache']['policies']['my_policy']['headers']['no_vary_search']);
     }
 
-    /**
-     * @param mixed $value
-     */
     #[DataProvider('invalidNoVarySearchProvider')]
-    public function testNoVarySearchConfigRejectsInvalidValues($value, string $given): void
+    public function testNoVarySearchConfigRejectsInvalidValues(string $value, string $given): void
     {
         $this->expectExceptionObject(new InvalidConfigurationException(\sprintf(
             'Invalid configuration for path "shopware.http_cache.policies.my_policy.headers.no_vary_search": '
@@ -303,6 +404,9 @@ class ConfigurationTest extends TestCase
             'repository_url' => null,
             'metadata_url' => null,
             'archive_manifest_url' => null,
+            'archive_packages_url' => null,
+            'package_files_url' => null,
+            'enforce_release_package' => false,
             'community_translations_url' => null,
             'documentation_url_snippet_key' => null,
             'completeness_threshold' => null,

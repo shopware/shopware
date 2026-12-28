@@ -153,7 +153,7 @@ class SalesChannelTrackingListenerTest extends TestCase
 
         $event = new ControllerEvent(
             static::createStub(HttpKernelInterface::class),
-            static fn () => new \stdClass(),
+            static fn (): \stdClass => new \stdClass(),
             $request,
             HttpKernelInterface::MAIN_REQUEST,
         );

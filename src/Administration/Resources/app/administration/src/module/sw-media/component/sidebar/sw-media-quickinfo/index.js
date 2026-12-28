@@ -1,4 +1,5 @@
 import { isPlayableMediaFormat, shouldShowUnsupportedFormatWarning } from 'src/app/service/media-format.service';
+import { isCaptionFile, isSubRipFile } from 'src/app/service/video-caption.service';
 import template from './sw-media-quickinfo.html.twig';
 import './sw-media-quickinfo.scss';
 import 'src/module/sw-media/mixin/video-cover.mixin';
@@ -60,12 +61,20 @@ export default {
             arPlacementOptions: [],
             showCoverSelectionModal: false,
             showModelEditorModal: false,
+            isLinkedCaptionFile: false,
         };
     },
 
     computed: {
         mediaRepository() {
             return this.repositoryFactory.create('media');
+        },
+
+        aiOriginOptions() {
+            return ['ai_generated', 'ai_modified'].map((aiOrigin) => ({
+                value: aiOrigin,
+                label: this.$t(`sw-media.aiOrigin.${aiOrigin}`),
+            }));
         },
 
         isMediaObject() {
@@ -122,6 +131,15 @@ export default {
             return this.isVideoMedia && this.isPlayable;
         },
 
+        isCaptionFile() {
+            return isCaptionFile(this.item);
+        },
+
+        // SubRip files have no text preview, but can be linked to a video as a WebVTT copy
+        canLinkToVideo() {
+            return this.isCaptionFile || isSubRipFile(this.item);
+        },
+
         editorTooltip() {
             const isDisabled = !this.acl.can('media.editor');
             return {
@@ -153,6 +171,7 @@ export default {
             handler() {
                 this.fetchSpatialItemConfig();
                 this.fileNameError = null;
+                this.isLinkedCaptionFile = false;
             },
         },
     },
@@ -313,6 +332,12 @@ export default {
             return this.onSave();
         },
 
+        onChangeAiOrigin(value) {
+            this.item.aiOrigin = value || null;
+
+            return this.onSave();
+        },
+
         onSubmitAltText(value) {
             this.item.alt = value;
 
@@ -460,6 +485,10 @@ export default {
                 mimeType,
                 fileSize,
             });
+        },
+
+        onCaptionLinkChange(isLinked) {
+            this.isLinkedCaptionFile = isLinked;
         },
 
         openModelEditorModal() {

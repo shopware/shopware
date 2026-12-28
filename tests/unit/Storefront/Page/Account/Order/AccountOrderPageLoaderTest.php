@@ -86,7 +86,7 @@ class AccountOrderPageLoaderTest extends TestCase
             ->expects($this->once())
             ->method('load')
             ->with(
-                static::callback(static fn (Request $request) => $request->query->get('email') === 'test@example.com' && $request->query->get('zipcode') === '12345' && $request->query->get('login') === true),
+                static::callback(static fn (Request $request): bool => $request->query->get('email') === 'test@example.com' && $request->query->get('zipcode') === '12345' && $request->query->get('login') === true),
                 $context,
                 static::isInstanceOf(Criteria::class),
             )
@@ -132,7 +132,7 @@ class AccountOrderPageLoaderTest extends TestCase
             ->with(
                 static::isInstanceOf(Request::class),
                 $context,
-                static::callback(static fn (Criteria $criteria) => $criteria->getOffset() === $expectedOffset),
+                static::callback(static fn (Criteria $criteria): bool => $criteria->getOffset() === $expectedOffset),
             )
             ->willReturn(new OrderRouteResponse(
                 new EntitySearchResult(

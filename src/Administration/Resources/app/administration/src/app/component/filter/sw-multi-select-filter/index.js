@@ -76,15 +76,23 @@ export default {
                     multiFilter.push(Criteria.not('and', [Criteria.equals(`${value}.id`, null)]));
                 });
                 filterCriteria.push(Criteria.multi('or', multiFilter));
-            } else {
+            } else if (this.filter.schema) {
                 filterCriteria = [
-                    this.filter.schema
-                        ? Criteria.equalsAny(
-                              `${this.filter.property}.${this.filter.schema.referenceField}`,
-                              newValues.map((newValue) => newValue[this.filter.schema.referenceField]),
-                          )
-                        : Criteria.equalsAny(this.filter.property, newValues),
+                    Criteria.equalsAny(
+                        `${this.filter.property}.${this.filter.schema.referenceField}`,
+                        newValues.map((newValue) => newValue[this.filter.schema.referenceField]),
+                    ),
                 ];
+            } else if (newValues.some((value) => typeof value === 'boolean')) {
+                // `equalsAny` sends its values as one string, so booleans would arrive as 'true' and 'false'.
+                filterCriteria = [
+                    Criteria.multi(
+                        'or',
+                        newValues.map((value) => Criteria.equals(this.filter.property, value)),
+                    ),
+                ];
+            } else {
+                filterCriteria = [Criteria.equalsAny(this.filter.property, newValues)];
             }
 
             const values = !this.isEntityMultiSelect

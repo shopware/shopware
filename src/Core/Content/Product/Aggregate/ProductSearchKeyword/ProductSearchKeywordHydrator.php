@@ -26,6 +26,9 @@ class ProductSearchKeywordHydrator extends EntityHydrator
         if (isset($row[$root . '.productId'])) {
             $entity->productId = Uuid::fromBytesToHex($row[$root . '.productId']);
         }
+        if (isset($row[$root . '.productVersionId'])) {
+            $entity->productVersionId = Uuid::fromBytesToHex($row[$root . '.productVersionId']);
+        }
         if (isset($row[$root . '.keyword'])) {
             $entity->keyword = $row[$root . '.keyword'];
         }
@@ -41,8 +44,7 @@ class ProductSearchKeywordHydrator extends EntityHydrator
         $entity->product = $this->manyToOne($row, $root, $definition->getField('product'), $context);
         $entity->language = $this->manyToOne($row, $root, $definition->getField('language'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
 
         return $entity;
     }

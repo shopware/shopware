@@ -97,7 +97,6 @@ async function createWrapper(privileges = []) {
                     'sw-container': {
                         template: '<div><slot></slot></div>',
                     },
-                    'sw-radio-field': await wrapTestComponent('sw-radio-field'),
                     'sw-text-field': {
                         props: [
                             'label',
@@ -308,29 +307,29 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
             const taxDisplay = wrapper.find('.sw-settings-customer-group-detail__tax-display');
             const priceBasis = wrapper.find('.sw-settings-customer-group-detail__price-basis');
 
-            expect(taxDisplay.find('.sw-field__label label').text()).toBe(
+            expect(taxDisplay.find('.mt-radio-group-root__label').text()).toBe(
                 'sw-settings-customer-group.detail.taxDisplay.label',
             );
-            expect(taxDisplay.findAll('.sw-field__radio-option-label span').map((option) => option.text())).toEqual([
+            expect(taxDisplay.findAll('.mt-radio-group-card-item__label').map((option) => option.text())).toEqual([
                 'sw-settings-customer-group.detail.taxDisplay.grossLabel',
                 'sw-settings-customer-group.detail.taxDisplay.netLabel',
             ]);
             expect(
-                taxDisplay.findAll('.sw-field__radio-option-description').map((description) => description.text()),
+                taxDisplay.findAll('.mt-radio-group-card-item__description').map((description) => description.text()),
             ).toEqual([
                 'sw-settings-customer-group.detail.taxDisplay.grossDescription',
                 'sw-settings-customer-group.detail.taxDisplay.netDescription',
             ]);
 
-            expect(priceBasis.find('.sw-field__label label').text()).toBe(
+            expect(priceBasis.find('.mt-radio-group-root__label').text()).toBe(
                 'sw-settings-customer-group.detail.priceBasis.label',
             );
-            expect(priceBasis.findAll('.sw-field__radio-option-label span').map((option) => option.text())).toEqual([
+            expect(priceBasis.findAll('.mt-radio-group-card-item__label').map((option) => option.text())).toEqual([
                 'sw-settings-customer-group.detail.priceBasis.grossLabel',
                 'sw-settings-customer-group.detail.priceBasis.netLabel',
             ]);
             expect(
-                priceBasis.findAll('.sw-field__radio-option-description').map((description) => description.text()),
+                priceBasis.findAll('.mt-radio-group-card-item__description').map((description) => description.text()),
             ).toEqual([
                 'sw-settings-customer-group.detail.priceBasis.grossDescription',
                 'sw-settings-customer-group.detail.priceBasis.netDescription',
@@ -384,13 +383,13 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
                 expect(
                     wrapper
                         .find('.sw-settings-customer-group-detail__tax-display')
-                        .find('.sw-field__radio-option-checked .sw-field__radio-option-label span')
+                        .find('.mt-radio-group-card-item--checked .mt-radio-group-card-item__label')
                         .text(),
                 ).toBe(`sw-settings-customer-group.detail.taxDisplay.${checkedTaxDisplay}Label`);
                 expect(
                     wrapper
                         .find('.sw-settings-customer-group-detail__price-basis')
-                        .find('.sw-field__radio-option-checked .sw-field__radio-option-label span')
+                        .find('.mt-radio-group-card-item--checked .mt-radio-group-card-item__label')
                         .text(),
                 ).toBe(`sw-settings-customer-group.detail.priceBasis.${checkedPriceBasis}Label`);
             },
@@ -417,14 +416,29 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
         });
 
         it('should only be editable with edit permission', async () => {
-            expect(wrapper.find('.sw-settings-customer-group-detail__tax-display').classes()).not.toContain('is--disabled');
-            expect(wrapper.find('.sw-settings-customer-group-detail__price-basis').classes()).not.toContain('is--disabled');
+            const radioStates = () =>
+                wrapper
+                    .findAll(
+                        '.sw-settings-customer-group-detail__tax-display input, .sw-settings-customer-group-detail__price-basis input',
+                    )
+                    .map((radio) => radio.element.disabled);
+
+            expect(radioStates()).toEqual([
+                false,
+                false,
+                false,
+                false,
+            ]);
 
             wrapper = await createWrapper();
             await flushPromises();
 
-            expect(wrapper.find('.sw-settings-customer-group-detail__tax-display').classes()).toContain('is--disabled');
-            expect(wrapper.find('.sw-settings-customer-group-detail__price-basis').classes()).toContain('is--disabled');
+            expect(radioStates()).toEqual([
+                true,
+                true,
+                true,
+                true,
+            ]);
         });
     });
 
@@ -449,5 +463,35 @@ describe('src/module/sw-settings-customer-group/page/sw-settings-customer-group-
             expect(wrapper.vm.customerGroupRepository.save).toHaveBeenCalledTimes(1);
             expect(onLoadCustomerGroupSpy).toHaveBeenCalled();
         });
+    });
+
+    it('should load the new customer group when the customerGroupId changes', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+
+        expect(wrapper.find('input[name="sw-field--customerGroup-name"]').element.value).toBe('Net price customer group');
+
+        const getSpy = jest.spyOn(customerGroupRepository, 'get').mockImplementation((id) => {
+            return Promise.resolve({
+                id,
+                name: 'Gross price customer group',
+                registrationActive: true,
+                registrationTitle: 'Foobar',
+                registrationSalesChannels: [],
+                isNew: () => false,
+            });
+        });
+
+        await wrapper.setData({ registrationTitleError: { code: 'previous-error', detail: 'Previous error' } });
+
+        expect(wrapper.text()).toContain('Previous error');
+
+        await wrapper.setProps({ customerGroupId: '2' });
+        await flushPromises();
+
+        expect(getSpy).toHaveBeenCalledWith('2', expect.anything(), expect.anything());
+        expect(wrapper.find('input[name="sw-field--customerGroup-name"]').element.value).toBe('Gross price customer group');
+        expect(wrapper.find('input[name="sw-field--customerGroup-registrationTitle"]').element.value).toBe('Foobar');
+        expect(wrapper.text()).not.toContain('Previous error');
     });
 });

@@ -82,11 +82,11 @@ class PdfRendererTest extends TestCase
 
         $files = $this->loadDocumentFiles($document->getId());
 
-        $formats = array_values($files->map(static fn (DocumentFileEntity $file) => $file->getDocumentFormat()));
+        $formats = array_values($files->map(static fn (DocumentFileEntity $file): string => $file->getDocumentFormat()));
         sort($formats);
         static::assertSame([DocumentFormat::HTML->value, DocumentFormat::PDF->value], $formats);
 
-        $pdfFile = $files->filter(static fn (DocumentFileEntity $file) => $file->getDocumentFormat() === DocumentFormat::PDF->value)->first();
+        $pdfFile = $files->filter(static fn (DocumentFileEntity $file): bool => $file->getDocumentFormat() === DocumentFormat::PDF->value)->first();
         static::assertInstanceOf(DocumentFileEntity::class, $pdfFile);
 
         $bytes = $this->mediaService->loadFile($pdfFile->getMediaId(), $this->context);
@@ -153,11 +153,11 @@ class PdfRendererTest extends TestCase
 
         $files = $this->loadDocumentFiles($document->getId());
 
-        $formats = array_values($files->map(static fn (DocumentFileEntity $file) => $file->getDocumentFormat()));
+        $formats = array_values($files->map(static fn (DocumentFileEntity $file): string => $file->getDocumentFormat()));
         sort($formats);
         static::assertSame([DocumentFormat::HTML->value, DocumentFormat::PDF->value], $formats);
 
-        $pdfFile = $files->filter(static fn (DocumentFileEntity $file) => $file->getDocumentFormat() === DocumentFormat::PDF->value)->first();
+        $pdfFile = $files->filter(static fn (DocumentFileEntity $file): bool => $file->getDocumentFormat() === DocumentFormat::PDF->value)->first();
         static::assertInstanceOf(DocumentFileEntity::class, $pdfFile);
 
         $bytes = $this->mediaService->loadFile($pdfFile->getMediaId(), $this->context);

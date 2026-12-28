@@ -30,7 +30,10 @@ class ProductSortingHydrator extends EntityHydrator
             $entity->active = (bool) $row[$root . '.active'];
         }
         if (\array_key_exists($root . '.fields', $row)) {
-            $entity->fields = $definition->decode('fields', self::value($row, $root, 'fields'));
+            $decoded = $definition->decode('fields', self::value($row, $root, 'fields'));
+            if ($decoded !== null) {
+                $entity->fields = $decoded;
+            }
         }
         if (isset($row[$root . '.createdAt'])) {
             $entity->createdAt = new \DateTimeImmutable($row[$root . '.createdAt']);
@@ -39,8 +42,7 @@ class ProductSortingHydrator extends EntityHydrator
             $entity->updatedAt = new \DateTimeImmutable($row[$root . '.updatedAt']);
         }
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
 
         return $entity;
     }

@@ -1,0 +1,26 @@
+{% block sw_example_card %}
+<sw-card
+    class="sw-example-card"
+    position-identifier="sw-example-card"
+>
+    {% block sw_example_card_tabs %}
+    <sw-tabs
+        class="sw-example-card__tabs"
+        position-identifier="sw-example-card-tabs"
+    />
+    {% endblock %}
+
+    {% block sw_example_card_details %}
+    <sw-tabs
+        class="sw-example-card__details"
+        position-identifier="sw-example-card-details"
+    />
+    {% endblock %}
+
+    {% block sw_example_card_footer %}
+    <sw-extension-component-section
+        position-identifier="sw-example-card-footer"
+    />
+    {% endblock %}
+</sw-card>
+{% endblock %}

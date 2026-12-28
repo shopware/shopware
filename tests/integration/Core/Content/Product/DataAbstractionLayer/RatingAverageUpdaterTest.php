@@ -107,7 +107,7 @@ class RatingAverageUpdaterTest extends TestCase
 
         $inserts->execute();
 
-        (new RatingAverageUpdater($connection))->update($ids, Context::createDefaultContext());
+        (new RatingAverageUpdater($connection, indexingBatchSize: 37))->update($ids, Context::createDefaultContext());
 
         $averages = $connection->fetchAllKeyValue(
             'SELECT LOWER(HEX(id)), rating_average FROM product WHERE id IN (:ids) AND version_id = :version',

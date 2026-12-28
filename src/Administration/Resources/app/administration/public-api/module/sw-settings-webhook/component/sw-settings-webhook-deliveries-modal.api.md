@@ -50,4 +50,7 @@ methods
 
 blocks
   sw_settings_webhook_deliveries_modal  [private]
+
+position-ids
+  sw-settings-webhook-deliveries-modal  tabs  host=mt-tabs  block=sw_settings_webhook_deliveries_modal  [public]
 ```

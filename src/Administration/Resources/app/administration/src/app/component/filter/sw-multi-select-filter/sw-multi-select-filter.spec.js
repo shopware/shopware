@@ -256,6 +256,69 @@ describe('src/app/component/filter/sw-multi-select-filter', () => {
         ]);
     });
 
+    /**
+     * Boolean option values reached the API as the strings 'true' and 'false',
+     * which the database compares as 0, so selecting `true` listed the rows with `false`.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23836
+     */
+    describe('options with boolean values', () => {
+        /** @regression */
+        it.each([
+            { selected: [true], queries: [Criteria.equals('isTest', true)] },
+            { selected: [false], queries: [Criteria.equals('isTest', false)] },
+            {
+                selected: [false, true],
+                queries: [Criteria.equals('isTest', false), Criteria.equals('isTest', true)],
+            },
+        ])('should filter $selected with one equals per value', async ({ selected, queries }) => {
+            const wrapper = await createWrapper();
+
+            await wrapper.setProps({
+                filter: {
+                    name: 'test-order-filter',
+                    property: 'isTest',
+                    label: 'Order type',
+                    value: null,
+                    options: [
+                        { label: 'Live orders', value: false },
+                        { label: 'Test orders', value: true },
+                    ],
+                },
+            });
+
+            await wrapper.getComponent('.sw-multi-select').vm.$emit('update:value', selected);
+
+            expect(wrapper.emitted('filter-update')).toEqual([
+                ['test-order-filter', [Criteria.multi('or', queries)], selected],
+            ]);
+        });
+    });
+
+    /** @characterization */
+    it('should filter several string options with one equalsAny', async () => {
+        const wrapper = await createWrapper();
+
+        await wrapper.setProps({
+            filter: {
+                name: 'product-type-filter',
+                property: 'type',
+                label: 'Type',
+                value: null,
+                options: [
+                    { label: 'Physical', value: 'physical' },
+                    { label: 'Digital', value: 'digital' },
+                ],
+            },
+        });
+
+        await wrapper.getComponent('.sw-multi-select').vm.$emit('update:value', ['physical', 'digital']);
+
+        expect(wrapper.emitted('filter-update')).toEqual([
+            ['product-type-filter', [Criteria.equalsAny('type', ['physical', 'digital'])], ['physical', 'digital']],
+        ]);
+    });
+
     it('should show product variant when displayVariants attribute of filter is true', async () => {
         const wrapper = await createWrapper();
 

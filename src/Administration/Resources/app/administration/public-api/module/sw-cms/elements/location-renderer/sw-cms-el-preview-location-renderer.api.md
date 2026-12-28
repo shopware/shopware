@@ -24,4 +24,7 @@ methods
 
 blocks
   sw_cms_el_preview_location_renderer  [private]
+
+notes
+  dynamic-data-set this.publishingKey  [private]
 ```

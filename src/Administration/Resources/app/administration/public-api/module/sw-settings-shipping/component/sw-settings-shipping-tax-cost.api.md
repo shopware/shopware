@@ -40,6 +40,11 @@ blocks
     sw_settings_shipping_detail_shipping_cost_tax_rate_select
     sw_settings_shipping_detail_shipping_cost_tax_select
 
+position-ids
+  sw-settings-shipping-tax-cost  card  host=mt-card  block=sw_settings_shipping_tax_cost
+  sw-settings-shipping-tax-cost__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_tax_cost
+  sw-settings-shipping-tax-cost__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_tax_cost
+
 refs
   taxIdSelection  -> sw-entity-single-select  block=sw_settings_shipping_detail_shipping_cost_tax_rate_select
 ```

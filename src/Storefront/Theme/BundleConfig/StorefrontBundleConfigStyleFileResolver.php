@@ -26,7 +26,7 @@ final class StorefrontBundleConfigStyleFileResolver implements BundleConfigStyle
         }
 
         return array_values(array_map(
-            static fn (string $path) => Path::join($basePath, 'Resources', $path),
+            static fn (string $path): string => Path::join($basePath, 'Resources', $path),
             $config->getStyleFiles()->getFilepaths()
         ));
     }

@@ -1,3 +1,4 @@
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import template from './sw-product-stream-value.html.twig';
 import './sw-product-stream-value.scss';
 
@@ -165,6 +166,17 @@ export default {
                     value: 'is-download',
                 },
             ];
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `productStateOptions`
+         *
+         * Reads `productStateOptions` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedProductStateOptions() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'productStateOptions');
         },
 
         productTypeOptions() {

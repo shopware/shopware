@@ -41,12 +41,14 @@ class SalesChannelRequestContextResolver implements RequestContextResolverInterf
             return;
         }
 
+        $isNewToken = false;
         if (!$request->headers->has(PlatformRequest::HEADER_CONTEXT_TOKEN)) {
             if ($this->contextTokenRequired($request)) {
                 throw RoutingException::missingRequestParameter(PlatformRequest::HEADER_CONTEXT_TOKEN);
             }
 
             $request->headers->set(PlatformRequest::HEADER_CONTEXT_TOKEN, Random::getAlphanumericString(32));
+            $isNewToken = true;
         }
 
         // $skipIfUninitialized = true is intentional: storefront sessions are started before context resolution,
@@ -56,6 +58,14 @@ class SalesChannelRequestContextResolver implements RequestContextResolverInterf
 
         // Retrieve context for current request
         $usedContextToken = (string) $request->headers->get(PlatformRequest::HEADER_CONTEXT_TOKEN);
+
+        if ($request->attributes->has(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN)) {
+            $mintedToken = $request->attributes->get(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN);
+            $request->attributes->remove(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN);
+            if (!$isNewToken) {
+                $isNewToken = $mintedToken === $usedContextToken;
+            }
+        }
 
         $languageId = $request->headers->get(PlatformRequest::HEADER_LANGUAGE_ID, '');
         $currencyId = $request->headers->get(PlatformRequest::HEADER_CURRENCY_ID, '');
@@ -72,6 +82,9 @@ class SalesChannelRequestContextResolver implements RequestContextResolverInterf
             // overwrite currency id based on request header if it is set
             $currencyId !== '' ? $currencyId : null
         );
+        if ($isNewToken) {
+            $contextServiceParameters->setIsNewToken(true);
+        }
         $context = $this->contextService->get($contextServiceParameters);
 
         // Validate if a customer login is required for the current request

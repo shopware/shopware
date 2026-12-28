@@ -12,6 +12,16 @@
             :media-is-private="item.private"
             @media-preview-play="emitPlayEvent($event, item)"
         />
+
+        {% block sw_media_media_item_caption_mark %}
+        <span
+            v-if="captionMarkLabel"
+            v-tooltip="{ message: captionMarkLabel, width: 'auto' }"
+            class="sw-media-media-item__caption-mark"
+            role="img"
+            :aria-label="captionMarkLabel"
+        >CC</span>
+        {% endblock %}
     </template>
     {% endblock %}
 
@@ -53,6 +63,16 @@
                 :date="item.uploadedAt"
                 :date-time-format="{ month: '2-digit', day: '2-digit' }"
             />, </span>{{ fileSizeFilter(item.fileSize, locale) }}
+
+            {% block sw_media_media_item_metadata_caption_mark %}
+            <span
+                v-if="captionMarkLabel"
+                v-tooltip="{ message: captionMarkLabel, width: 'auto' }"
+                class="sw-media-media-item__caption-mark is--inline"
+                role="img"
+                :aria-label="captionMarkLabel"
+            >CC</span>
+            {% endblock %}
         </div>
     </template>
     {% endblock %}

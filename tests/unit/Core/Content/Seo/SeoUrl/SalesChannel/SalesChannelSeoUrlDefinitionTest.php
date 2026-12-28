@@ -9,6 +9,7 @@ use Shopware\Core\Content\Seo\SeoUrl\SalesChannel\SalesChannelSeoUrlDefinition;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\SearchRequestException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Parser\QueryStringParser;
 use Shopware\Core\Framework\Log\Package;
@@ -33,9 +34,9 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
         static::assertNotCount(0, $filters);
 
         // Check all expected default filters
-        static::assertTrue($criteria->hasEqualsFilter('languageId'));
-        static::assertTrue($criteria->hasEqualsFilter('isCanonical'));
-        static::assertTrue($criteria->hasEqualsFilter('isDeleted'));
+        static::assertTrue($criteria->hasFilter(EqualsFilter::class, 'languageId'));
+        static::assertTrue($criteria->hasFilter(EqualsFilter::class, 'isCanonical'));
+        static::assertTrue($criteria->hasFilter(EqualsFilter::class, 'isDeleted'));
 
         // Verify default values
         $isCanonicalFilter = $this->findEqualsFilter($filters, 'isCanonical');
@@ -100,14 +101,14 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
         // Verify no default filter was added for the base field
         $defaultFilters = array_filter(
             $filters,
-            static fn ($f) => $f instanceof EqualsFilter && $f->getField() === $field
+            static fn (Filter $f): bool => $f instanceof EqualsFilter && $f->getField() === $field
         );
         static::assertCount(0, $defaultFilters, "Default $field filter should not be added when API filter exists");
 
         // Verify user's prefixed filter is preserved with correct value
         $prefixedFilters = array_filter(
             $filters,
-            static fn ($f) => $f instanceof EqualsFilter && $f->getField() === $prefixedField
+            static fn (Filter $f): bool => $f instanceof EqualsFilter && $f->getField() === $prefixedField
         );
         static::assertCount(1, $prefixedFilters, 'User API filter should be preserved');
 
@@ -117,7 +118,7 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
     }
 
     /**
-     * Documents limitation: hasEqualsFilter() only checks top-level filters.
+     * Documents limitation: hasFilter() only checks top-level filters.
      * Filters nested in MultiFilter are not detected, so defaults are still added.
      */
     public function testProcessCriteriaAddsDefaultFilterWhenFilterIsNested(): void
@@ -134,10 +135,10 @@ class SalesChannelSeoUrlDefinitionTest extends TestCase
 
         $definition->processCriteria($criteria, $context);
 
-        // hasEqualsFilter() only checks top-level filters, so default is still added
+        // hasFilter() only checks top-level filters, so default is still added
         $topLevelFilters = array_filter(
             $criteria->getFilters(),
-            static fn ($filter) => $filter instanceof EqualsFilter && $filter->getField() === 'isCanonical'
+            static fn (Filter $filter): bool => $filter instanceof EqualsFilter && $filter->getField() === 'isCanonical'
         );
 
         static::assertCount(1, $topLevelFilters, 'Default filter added when only nested filters exist');

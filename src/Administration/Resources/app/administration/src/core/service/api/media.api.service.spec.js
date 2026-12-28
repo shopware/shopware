@@ -4,6 +4,9 @@
 import MediaApiService, { UploadEvents } from 'src/core/service/api/media.api.service';
 import createLoginService from 'src/core/service/login.service';
 import createHTTPClient from 'src/core/factory/http.factory';
+import detectAiOrigin from 'src/core/helper/ai-origin.helper';
+
+jest.mock('src/core/helper/ai-origin.helper', () => jest.fn(() => Promise.resolve(null)));
 
 const uploadTaskMock = {
     running: false,
@@ -59,7 +62,7 @@ describe('storeService', () => {
 
     it('uploadMediaById with glb-file extension and detected Content-Type is empty will set Content-Type to `model/gltf-binary`', () => {
         const mediaApiService = getMediaApiService();
-        const httpClientPostSpy = jest.spyOn(mediaApiService.httpClient, 'post');
+        const httpClientPostSpy = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({ data: {} });
 
         mediaApiService.uploadMediaById('test', '', {}, 'glb', 'test');
 
@@ -326,6 +329,93 @@ describe('storeService', () => {
         expect(finishedIds).toContain('id-3');
     });
 
+    /**
+     * A URL upload sends no progress event, so listeners could not tell when it started.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23747#discussion_r4838749390
+     */
+    it('emits an upload progress event before an upload starts', async () => {
+        const mediaApiService = getMediaApiService();
+        const events = [];
+        const tag = 'test-start';
+        mediaApiService.addListener(tag, (event) => {
+            events.push(event);
+        });
+
+        let eventCountOnStart = null;
+        jest.spyOn(mediaApiService, '_startUpload').mockImplementation(() => {
+            eventCountOnStart = events.length;
+            return Promise.resolve();
+        });
+
+        mediaApiService.addUpload(tag, {
+            src: new URL('https://example.com/image.jpg'),
+            targetId: 'url-id',
+            fileName: 'image',
+            extension: 'jpg',
+        });
+        events.length = 0;
+
+        await mediaApiService.runUploads(tag);
+
+        expect(eventCountOnStart).toBe(1);
+        expect(events[0]).toEqual({
+            action: UploadEvents.UPLOAD_PROGRESS,
+            uploadTag: tag,
+            payload: {
+                targetId: 'url-id',
+                loaded: 0,
+                total: 0,
+            },
+        });
+        expect(events[1].action).toBe(UploadEvents.UPLOAD_FINISHED);
+    });
+
+    /**
+     * A picked file removed without uploading stayed as running in the upload status.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/23747#discussion_r4838749405
+     */
+    it('emits an upload cancel event for each upload removed by tag', () => {
+        const mediaApiService = getMediaApiService();
+        const removedTagListener = jest.fn();
+        const otherTagListener = jest.fn();
+        mediaApiService.addListener('removed-tag', removedTagListener);
+        mediaApiService.addListener('other-tag', otherTagListener);
+
+        ['id-0', 'id-1'].forEach((targetId) => {
+            mediaApiService.addUpload('removed-tag', {
+                src: new File([''], `${targetId}.jpg`),
+                targetId,
+                fileName: targetId,
+                extension: 'jpg',
+            });
+        });
+        mediaApiService.addUpload('other-tag', {
+            src: new File([''], 'id-2.jpg'),
+            targetId: 'id-2',
+            fileName: 'id-2',
+            extension: 'jpg',
+        });
+        removedTagListener.mockClear();
+        otherTagListener.mockClear();
+
+        mediaApiService.removeByTag('removed-tag');
+
+        const canceledTargetIds = removedTagListener.mock.calls.map(([event]) => {
+            expect(event.action).toBe(UploadEvents.UPLOAD_CANCELED);
+            expect(event.uploadTag).toBe('removed-tag');
+
+            return event.payload.data.targetId;
+        });
+        expect(canceledTargetIds).toEqual(['id-0', 'id-1']);
+        expect(otherTagListener).not.toHaveBeenCalled();
+        expect(mediaApiService.uploads.map((upload) => upload.targetId)).toEqual(['id-2']);
+
+        mediaApiService.removeListener('removed-tag', removedTagListener);
+        mediaApiService.removeListener('other-tag', otherTagListener);
+    });
+
     it('resolves immediately when no uploads are queued', async () => {
         const mediaApiService = getMediaApiService();
         const result = await mediaApiService.runUploads('non-existent-tag');
@@ -335,6 +425,63 @@ describe('storeService', () => {
     it('uses default maxConcurrentUploads of 5', () => {
         const mediaApiService = getMediaApiService();
         expect(mediaApiService.maxConcurrentUploads).toBe(5);
+    });
+
+    /** @characterization */
+    it('converts a SubRip caption file via API route', async () => {
+        const mediaApiService = getMediaApiService();
+        const httpClientPostSpy = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({
+            data: { mediaId: 'web-vtt-id' },
+        });
+
+        const response = await mediaApiService.convertCaptionFile('srt-id');
+
+        expect(response).toEqual({ mediaId: 'web-vtt-id' });
+        expect(httpClientPostSpy).toHaveBeenCalledWith(
+            '/_action/media/srt-id/convert-caption-file',
+            null,
+            expect.objectContaining({
+                headers: expect.objectContaining({ Authorization: expect.any(String) }),
+            }),
+        );
+    });
+
+    /** @characterization */
+    it('reads the text of a caption file via API route', async () => {
+        const mediaApiService = getMediaApiService();
+        const httpClientGetSpy = jest.spyOn(mediaApiService.httpClient, 'get').mockResolvedValue({
+            data: 'WEBVTT',
+        });
+
+        const content = await mediaApiService.getVideoCaptionFile('caption-id');
+
+        expect(content).toBe('WEBVTT');
+        expect(httpClientGetSpy).toHaveBeenCalledWith(
+            '/_action/media/caption-id/video-caption-file',
+            expect.objectContaining({
+                responseType: 'text',
+                headers: expect.objectContaining({ Authorization: expect.any(String) }),
+            }),
+        );
+    });
+
+    /** @characterization */
+    it('assigns video captions via API route', async () => {
+        const mediaApiService = getMediaApiService();
+        const httpClientPostSpy = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({
+            data: null,
+        });
+        const captions = [{ mediaId: 'caption-id', language: 'en', label: null, default: true }];
+
+        await mediaApiService.assignVideoCaptions('media-id', captions);
+
+        expect(httpClientPostSpy).toHaveBeenCalledWith(
+            '/_action/media/media-id/video-captions',
+            JSON.stringify({ captions }),
+            expect.objectContaining({
+                headers: expect.objectContaining({ Authorization: expect.any(String) }),
+            }),
+        );
     });
 
     it('assigns video cover via API route', async () => {
@@ -395,5 +542,40 @@ describe('storeService', () => {
                 }),
             }),
         );
+    });
+
+    /** @characterization */
+    it('sends the AI origin the file declares with the upload', async () => {
+        detectAiOrigin.mockResolvedValueOnce('ai_generated');
+        const mediaApiService = getMediaApiService();
+        const post = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({ data: {} });
+        const file = new File(['image'], 'image.jpg', { type: 'image/jpeg' });
+
+        await mediaApiService._startUpload({ ...uploadTaskMock, src: file });
+
+        expect(detectAiOrigin).toHaveBeenCalledWith(file);
+        expect(post.mock.calls[0][2].params).toEqual({
+            extension: uploadTaskMock.extension,
+            fileName: uploadTaskMock.fileName,
+            aiOrigin: 'ai_generated',
+        });
+    });
+
+    /** @characterization */
+    it('sends no AI origin for a file that declares none', async () => {
+        detectAiOrigin.mockResolvedValueOnce(null);
+        const mediaApiService = getMediaApiService();
+        const post = jest.spyOn(mediaApiService.httpClient, 'post').mockResolvedValue({ data: {} });
+
+        await mediaApiService._startUpload({
+            ...uploadTaskMock,
+            src: new File(['image'], 'image.jpg', { type: 'image/jpeg' }),
+        });
+
+        expect(post.mock.calls[0][2].params).toEqual({
+            extension: uploadTaskMock.extension,
+            fileName: uploadTaskMock.fileName,
+            aiOrigin: null,
+        });
     });
 });

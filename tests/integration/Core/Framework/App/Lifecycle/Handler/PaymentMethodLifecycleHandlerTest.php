@@ -12,6 +12,7 @@ use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\Lifecycle\AppManager;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppPersistContext;
 use Shopware\Core\Framework\App\Lifecycle\Handler\PaymentMethodLifecycleHandler;
+use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -87,6 +88,12 @@ class PaymentMethodLifecycleHandlerTest extends TestCase
         $appFixture = static::getContainer()->get(AppFixture::class);
         static::assertInstanceOf(AppFixture::class, $appFixture);
         $this->appFixture = $appFixture;
+    }
+
+    protected function tearDown(): void
+    {
+        // the resolver caches the app directory by name and version, which other fixtures share
+        static::getContainer()->get(SourceResolver::class)->reset();
     }
 
     public function testUpdateReusesExistingIconMediaWhenOriginalMediaLinkIsMissing(): void
@@ -271,7 +278,7 @@ class PaymentMethodLifecycleHandlerTest extends TestCase
      */
     private function getTranslatedNames(): array
     {
-        return $this->getTranslations(static fn (PaymentMethodTranslationEntity $translation) => $translation->getName());
+        return $this->getTranslations(static fn (PaymentMethodTranslationEntity $translation): ?string => $translation->getName());
     }
 
     /**
@@ -279,7 +286,7 @@ class PaymentMethodLifecycleHandlerTest extends TestCase
      */
     private function getTranslatedDescriptions(): array
     {
-        return $this->getTranslations(static fn (PaymentMethodTranslationEntity $translation) => $translation->getDescription());
+        return $this->getTranslations(static fn (PaymentMethodTranslationEntity $translation): ?string => $translation->getDescription());
     }
 
     /**

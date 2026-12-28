@@ -93,6 +93,7 @@ jobs:
         with:
           test-path: ${{ matrix.test.path }}
           test-testsuite: ${{ matrix.test.testsuite }}
+          phpunit-options: --display-phpunit-notices --fail-on-phpunit-notice
           # no codecov-upload step: the major run's signal is the gate, not Test Analytics
       - name: Upload junit report for the failure tracking issue
         if: failure() && github.event_name != 'pull_request' && github.event_name != 'merge_group'
@@ -121,6 +122,7 @@ jobs:
         with:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
+          php-version: "8.5"
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -159,6 +161,7 @@ jobs:
           shopware-version: ${{ github.ref }}
           shopware-repository: ${{ github.repository }}
           install-storefront: true
+          php-version: "8.5"
 
       - name: Run Jest Storefront with major features
         working-directory: src/Storefront/Resources/app/storefront

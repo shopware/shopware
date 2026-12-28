@@ -102,7 +102,19 @@
           "description": "Activate the all new Shopware Store and get access to loads of helpful extensions and modern themes that can be integrated into your Shop seemlessly - without any programming skills."
         },
         "defaults": {
-            "modalTitle": "Setup default values"
+            "modalTitle": "Setup default values",
+            "titleDefaultSalesChannel": "Default Sales Channel",
+            "messageSaveError": "Default values could not be saved. Please try again.",
+            "aiDiscoverability": {
+                "title": "AI discoverability",
+                "label": "Make your shop discoverable by AI assistants",
+                "description": "Publishes llms.txt and AGENTS.md and lets AI assistants browse the catalog in all Storefront and Headless Sales Channels, so they can find and understand your products. AI assistants cannot place orders. This can be changed later in the Sales Channel settings.",
+                "descriptionActiveInAll": "Already active in all Storefront and Headless Sales Channels. This can be changed in the Sales Channel settings.",
+                "descriptionInitialRunOnly": "This option is only available during the initial setup. You can switch on llms.txt and AGENTS.md in the Sales Channel settings.",
+                "linkLabel": "Learn more about Agentic files",
+                "linkUrl": "https://docs.shopware.com/en/shopware-6/configuration/swsaleschannel/saleschannel/#agentic-files",
+                "messageLoadError": "Sales Channels for AI discoverability could not be loaded."
+            }
         },
         "finish": {
             "headlineAllDone": "All done!",

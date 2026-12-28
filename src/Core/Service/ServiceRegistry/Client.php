@@ -98,7 +98,7 @@ class Client implements ResetInterface
         } while ($page <= ($response['pagination']['pages'] ?? 1));
 
         $this->services = array_map(
-            static fn (array $service) => new ServiceEntry(
+            static fn (array $service): ServiceEntry => new ServiceEntry(
                 $service['name'],
                 $service['label'],
                 $service['host'],

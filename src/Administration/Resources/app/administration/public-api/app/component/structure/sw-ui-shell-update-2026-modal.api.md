@@ -5,7 +5,7 @@
 API report of component `sw-ui-shell-update-2026-modal` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-ui-shell-update-2026-modal  private  ts  [private]
+component sw-ui-shell-update-2026-modal  private  ts  [deprecated tag:v6.9.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/structure/sw-ui-shell-update-2026-modal/index.ts  [private]
   template src/app/component/structure/sw-ui-shell-update-2026-modal/sw-ui-shell-update-2026-modal.html.twig  [private]

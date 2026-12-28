@@ -73,4 +73,9 @@ blocks
         sw_sales_channel_detail_product_comparison_input_footer
       sw_sales_channel_detail_product_comparison_header
         sw_sales_channel_detail_product_comparison_input_header
+
+position-ids
+  sw-sales-channel-detail-product-comparison  card  host=mt-card  block=sw_sales_channel_detail_product_comparison
+  sw-sales-channel-detail-product-comparison__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_product_comparison
+  sw-sales-channel-detail-product-comparison__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_sales_channel_detail_product_comparison
 ```

@@ -21,8 +21,8 @@ inject
 slots
   result-item  { ...{ item, index, labelProperty, valueProperty: 'id', searchTerm, highlightSearchTerm, isSelected, addItem, getKey } }  block=sw_cms_element_product_listing_config_available_sortings  [until v6.8.0] [private]
   result-item  { ...{ item, index, labelProperty, valueProperty: 'id', searchTerm, highlightSearchTerm, isSelected, addItem, getKey } }  block=sw_cms_element_product_listing_config_mt_available_sortings  [from v6.8.0] [private]
-  result-label-property  { ...{ item, index, labelProperty, valueProperty: 'id', searchTerm, highlightSearchTerm, getKey } }  block=sw_cms_element_product_listing_config_mt_available_sortings_result_label  [from v6.8.0] [private]
   result-label-property  { ...{ item, index, labelProperty, valueProperty: 'id', searchTerm, highlightSearchTerm, getKey } }  block=sw_entity_multi_select_base_results_list_result_label  [until v6.8.0] [private]
+  result-label-property  { ...{ item, index, labelProperty, valueProperty: 'id', searchTerm, highlightSearchTerm, getKey } }  block=sw_cms_element_product_listing_config_mt_available_sortings_result_label  [from v6.8.0] [private]
 
 data
   activeTab: any  [private]
@@ -145,4 +145,9 @@ blocks
 crossings
   v-if  sw_cms_element_product_listing_config_filter_property_grid -> sw_cms_element_product_listing_config_filter_empty_state  [until v6.8.0] [private]
   v-if  sw_cms_element_product_listing_config_mt_filter_property_grid -> sw_cms_element_product_listing_config_mt_filter_empty_state  [from v6.8.0] [private]
+
+position-ids
+  sw-cms-element-config-product-listing  tabs  host=sw-tabs>mt-tabs  block=sw_cms_element_product_listing_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-product-listing  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_element_product_listing_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-product-listing  tabs  host=mt-tabs  block=sw_cms_element_product_listing_config_mt_tabs  [from v6.8.0] [public]
 ```

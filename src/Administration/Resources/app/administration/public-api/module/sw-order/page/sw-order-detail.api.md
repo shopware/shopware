@@ -75,13 +75,14 @@ methods
   convertMissingProductLineItems(): any
   createNewVersionId(): any
   createdComponent(): any
+  deprecatedOnChangeLanguage(languageId: any): any  [deprecated tag:v6.8.0] [private]
   handleCartErrors(response: any): any
   handleOrderAddressUpdate(addressMappings: any): Promise<any>
   onAskAndSaveEditsCancel(): any
   onAskAndSaveEditsConfirm(): Promise<any>
   onCancelEditing(): Promise<any>
   onChangeLanguage(): any  [deprecated tag:v6.8.0]
-  onError(error: any): any
+  onError(error: any, isRecalculation?: any = false): any
   onLeaveModalClose(): any
   onLeaveModalConfirm(): any
   onPageHide(event: any): any
@@ -123,6 +124,15 @@ blocks
 
 crossings
   v-if  sw_order_detail_header_title -> sw_order_detail_header_title_new
+
+position-ids
+  sw-order-detail  tabs  host=sw-tabs>mt-tabs  block=sw_order_detail_content_tabs  [until v6.8.0]
+  sw-order-detail  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_order_detail_content_tabs  [until v6.8.0]
+  sw-order-detail  tabs  host=mt-tabs  block=sw_order_detail_content_mt_tabs  [from v6.8.0]
+  sw-order-detail__before-content  componentSection  host=sw-extension-component-section  block=sw_order_detail_content
+
+data-sets
+  sw-order-detail-base__order  path=order
 
 refs
   baseComponent  -> router-view  block=sw_order_detail_content_view

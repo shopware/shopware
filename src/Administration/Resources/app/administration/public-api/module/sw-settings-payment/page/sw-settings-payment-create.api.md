@@ -43,6 +43,20 @@ blocks
     sw_settings_payment_detail_header  [inherited]
     sw_settings_payment_detail_language_switch  [replaced]
 
+position-ids
+  sw-settings-payment-detail-condition-container  card  host=mt-card  block=sw_settings_payment_detail_top_rule
+  sw-settings-payment-detail-condition-container__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_top_rule
+  sw-settings-payment-detail-condition-container__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_top_rule
+  sw-settings-payment-detail-content  card  host=mt-card  block=sw_settings_payment_detail_content_card
+  sw-settings-payment-detail-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_content_card
+  sw-settings-payment-detail-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_content_card
+  sw-settings-payment-detail-custom-field-sets  card  host=mt-card  block=sw_settings_payment_detail_custom_field_sets
+  sw-settings-payment-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_custom_field_sets
+  sw-settings-payment-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_custom_field_sets
+  sw-settings-payment-detail-delete  card  host=mt-card  block=sw_settings_payment_detail_delete_payment_method
+  sw-settings-payment-detail-delete__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_delete_payment_method
+  sw-settings-payment-detail-delete__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_payment_detail_delete_payment_method
+
 refs
   mediaSidebarItem  -> sw-sidebar-media-item  block=sw_settings_payment_detail
 ```

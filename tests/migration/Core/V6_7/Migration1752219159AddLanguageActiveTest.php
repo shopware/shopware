@@ -68,6 +68,11 @@ class Migration1752219159AddLanguageActiveTest extends TestCase
         }
     }
 
+    protected function tearDown(): void
+    {
+        $this->migration->update($this->connection);
+    }
+
     public function testGetCreationTimestamp(): void
     {
         static::assertSame(1752219159, $this->migration->getCreationTimestamp());

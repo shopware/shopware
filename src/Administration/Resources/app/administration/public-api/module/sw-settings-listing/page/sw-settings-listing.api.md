@@ -110,6 +110,14 @@ blocks
 crossings
   v-if  sw_settings_listing_content_card_view_options_card_grid -> sw_settings_listing_content_card_view_options_card_empty_state
 
+position-ids
+  sw-settings-listing-sales-channel  card  host=mt-card  block=sw_settings_listing_content_card_view_default_sales_channel
+  sw-settings-listing-sales-channel__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_listing_content_card_view_default_sales_channel
+  sw-settings-listing-sales-channel__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_listing_content_card_view_default_sales_channel
+  sw-settings-listing-sorting-options  card  host=mt-card  block=sw_settings_listing_content_card_view_options_card
+  sw-settings-listing-sorting-options__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_listing_content_card_view_options_card
+  sw-settings-listing-sorting-options__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_listing_content_card_view_options_card
+
 refs
   defaultSalesChannelCard  -> sw-settings-listing-default-sales-channel  block=sw_settings_listing_content_card_view_default_sales_channel
   systemConfig  -> sw-system-config  block=sw_settings_listing_content_card_view_system_config

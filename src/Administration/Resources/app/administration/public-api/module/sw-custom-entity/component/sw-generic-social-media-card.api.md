@@ -46,4 +46,9 @@ methods
 
 blocks
   sw_generic_social_media_card  [private]
+
+position-ids
+  sw-generic-social-media-card  card  host=mt-card  block=sw_generic_social_media_card  [public]
+  sw-generic-social-media-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_generic_social_media_card  [public]
+  sw-generic-social-media-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_generic_social_media_card  [public]
 ```

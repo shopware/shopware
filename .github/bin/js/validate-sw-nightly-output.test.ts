@@ -55,7 +55,7 @@ describe('validateNightlyOutput', () => {
             ],
         });
         assert.ok(violations.some((v) => v.includes('confidence invalid')));
-        assert.ok(violations.some((v) => v.includes('owner_label not null and not in DOMAINS.md catalogue')));
+        assert.ok(violations.some((v) => v.includes('owner_label not null and not in the .github/domains.json catalogue')));
         assert.ok(violations.some((v) => v.includes('.tests count must be 1-30')));
         assert.ok(violations.some((v) => v.includes('.evidence_quotes count must be 1-5')));
     });

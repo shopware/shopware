@@ -89,7 +89,7 @@ final class ZugferdCreditNoteRenderer extends AbstractDocumentRenderer
             return $result;
         }
 
-        $ids = \array_map(static fn (DocumentGenerateOperation $operation) => $operation->getOrderId(), $operations);
+        $ids = \array_map(static fn (DocumentGenerateOperation $operation): string => $operation->getOrderId(), $operations);
 
         if ($ids === []) {
             return $result;
@@ -174,7 +174,7 @@ final class ZugferdCreditNoteRenderer extends AbstractDocumentRenderer
                 $creditNoteItemIds = $this->getPreviouslyCreditedIdsForInvoice($referencedInvoiceId);
 
                 $creditItems = $liveCreditItems->filter(
-                    static fn (OrderLineItemEntity $item) => !\in_array($item->getId(), $invoiceCreditIds, true)
+                    static fn (OrderLineItemEntity $item): bool => !\in_array($item->getId(), $invoiceCreditIds, true)
                         && !\in_array($item->getId(), $creditNoteItemIds, true)
                 );
 
@@ -251,17 +251,11 @@ final class ZugferdCreditNoteRenderer extends AbstractDocumentRenderer
         Context $context,
         DocumentRendererConfig $rendererConfig
     ): OrderEntity {
-        $languageId = $this->getOrdersLanguageId(
+        $languageIdChain = $this->getOrderLanguageIdChain($this->getOrdersLanguageId(
             [$operation->getOrderId()],
             $versionId,
             $this->connection
-        )[0]['language_id'];
-
-        $languageIdChain = \array_values(
-            \array_unique(
-                \array_filter([$languageId, ...$context->getLanguageIdChain()])
-            )
-        );
+        )[0] ?? throw DocumentException::orderNotFound($operation->getOrderId()));
 
         $order = $this->loadOrder($operation, $versionId, $context, $languageIdChain, $rendererConfig);
 

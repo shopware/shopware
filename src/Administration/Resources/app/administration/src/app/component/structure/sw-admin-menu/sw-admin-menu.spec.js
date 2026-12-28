@@ -208,6 +208,25 @@ describe('src/app/component/structure/sw-admin-menu', () => {
         expect(userTitle.text()).toBe('Copyreader');
     });
 
+    /**
+     * Users with several roles saw only the first role, without a hint that there are more.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22795
+     */
+    it('should hint at further acl roles when the user has more than one', async () => {
+        Shopware.Store.get('session').setCurrentUser({
+            admin: false,
+            title: null,
+            aclRoles: [{ name: 'Copyreader' }, { name: 'Editor' }],
+        });
+
+        await flushPromises();
+
+        const userTitle = wrapper.find('.sw-admin-menu__user-type');
+
+        expect(userTitle.text()).toBe('global.sw-admin-menu.firstRoleAndMore');
+    });
+
     it('should suppress the menu transitions while the viewport is resizing', async () => {
         jest.useFakeTimers();
 

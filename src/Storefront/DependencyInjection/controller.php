@@ -2,7 +2,6 @@
 
 namespace Shopware\Storefront\DependencyInjection;
 
-use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\ProductLineItemFactory;
 use Shopware\Core\Checkout\Cart\LineItemFactoryRegistry;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartLoadRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartReorderRoute;
@@ -41,6 +40,8 @@ use Shopware\Core\Content\Category\Service\CategoryUrlGenerator;
 use Shopware\Core\Content\Cms\SalesChannel\CmsRoute;
 use Shopware\Core\Content\ContactForm\SalesChannel\ContactFormRoute;
 use Shopware\Core\Content\Cookie\SalesChannel\CookieRoute;
+use Shopware\Core\Content\Media\MediaService;
+use Shopware\Core\Content\Media\Service\VideoCaptionService;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterConfirmRoute;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterSubscribeRoute;
 use Shopware\Core\Content\Newsletter\SalesChannel\NewsletterUnsubscribeRoute;
@@ -96,6 +97,7 @@ use Shopware\Storefront\Controller\SearchController;
 use Shopware\Storefront\Controller\SitemapController;
 use Shopware\Storefront\Controller\StorybookController;
 use Shopware\Storefront\Controller\VerificationHashController;
+use Shopware\Storefront\Controller\VideoCaptionController;
 use Shopware\Storefront\Controller\WellKnownController;
 use Shopware\Storefront\Controller\WishlistController;
 use Shopware\Storefront\Framework\Captcha\BasicCaptcha;
@@ -228,7 +230,6 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(CartLineItemController::class)
         ->args([
             service(CartService::class),
-            service(ProductLineItemFactory::class),
             service(HtmlSanitizer::class),
             service(ProductListRoute::class),
             service(LineItemFactoryRegistry::class),
@@ -351,6 +352,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(ProductReviewLoader::class),
             service(ProductPurchaseLimitRoute::class),
             service(GaranLabelRoute::class),
+            service(SystemConfigService::class),
         ])
         ->call('setContainer', [service('service_container')]);
 
@@ -460,6 +462,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->public()
         ->args([
             service(RobotsPageLoader::class),
+        ])
+        ->call('setContainer', [service('service_container')]);
+
+    $services->set(VideoCaptionController::class)
+        ->public()
+        ->args([
+            service(VideoCaptionService::class),
+            service(MediaService::class),
         ])
         ->call('setContainer', [service('service_container')]);
 

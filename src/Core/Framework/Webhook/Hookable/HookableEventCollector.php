@@ -173,7 +173,7 @@ class HookableEventCollector implements ResetInterface
     {
         $response = $this->businessEventCollector->collect($context);
 
-        return array_map(function (BusinessEventDefinition $businessEventDefinition) {
+        return array_map(function (BusinessEventDefinition $businessEventDefinition): array {
             $privileges = $this->getPrivilegesFromBusinessEventDefinition($businessEventDefinition);
 
             return [

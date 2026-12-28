@@ -77,7 +77,7 @@ class ProductShippingCostRoute extends AbstractProductShippingCostRoute
 
     private function _shippingCostsByProduct(string $productId, Criteria $criteria, SalesChannelContext $salesChannelContext): ShippingCostRouteResponse
     {
-        return Profiler::trace('shipping-cost-calculator::product', function () use ($productId, $criteria, $salesChannelContext) {
+        return Profiler::trace('shipping-cost-calculator::product', function () use ($productId, $criteria, $salesChannelContext): ShippingCostRouteResponse {
             $clonedContext = clone $salesChannelContext;
             $product = $this->loadProduct($productId, $clonedContext);
 
@@ -133,13 +133,13 @@ class ProductShippingCostRoute extends AbstractProductShippingCostRoute
     {
         $criteria
             ->addFilter(new EqualsFilter('active', true))
-            ->addFilter(new EqualsAnyFilter('availabilityRuleId', [null, ...$context->getRuleIds()]))
+            ->addFilter(new EqualsAnyFilter('availabilityRuleId', [null, ...array_values($context->getRuleIds())]))
             ->addFilter(new EqualsFilter('salesChannels.id', $context->getSalesChannelId()))
             ->addAssociations(['deliveryTime', 'tax'])
             ->setTitle('cart::shipping-methods');
 
         $criteria->getAssociation('prices')
-            ->addFilter(new EqualsAnyFilter('ruleId', [null, ...$context->getRuleIds()]));
+            ->addFilter(new EqualsAnyFilter('ruleId', [null, ...array_values($context->getRuleIds())]));
 
         return $this->shippingMethodRepository->search($criteria, $context->getContext())->getEntities();
     }

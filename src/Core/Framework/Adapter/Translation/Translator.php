@@ -240,6 +240,9 @@ class Translator extends AbstractTranslator
         $this->translator->setLocale($this->defaultLocale);
         if ($this->translator instanceof SymfonyTranslator) {
             // Reset FallbackLocale in memory cache of symfony implementation
+            // Symfony 8.1+ keeps the loaded catalogues when the fallback locales do not change,
+            // so set an empty list first to always drop the catalogues with the merged snippets
+            $this->translator->setFallbackLocales([]);
             // set fallback values from Framework/Resources/config/translation.yaml
             $this->translator->setFallbackLocales($this->defaultFallbackLocales);
         }
@@ -371,7 +374,7 @@ class Translator extends AbstractTranslator
         $keySuffix = $effectiveLocale ? '-' . $effectiveLocale : '';
         $key = \sprintf('translation.catalog.%s.%s', $this->salesChannelId ?: 'DEFAULT', $snippetSetId . $keySuffix);
 
-        return $this->cache->get($key, function (ItemInterface $item) use ($catalog, $snippetSetId, $effectiveLocale) {
+        return $this->cache->get($key, function (ItemInterface $item) use ($catalog, $snippetSetId, $effectiveLocale): array {
             $item->tag(self::ALL_CACHE_TAG);
             $item->tag(self::tag($snippetSetId));
             $item->tag(self::tag($this->salesChannelId ?: 'DEFAULT'));

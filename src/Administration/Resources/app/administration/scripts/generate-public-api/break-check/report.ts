@@ -149,6 +149,7 @@ function isFinding(value: unknown): value is DetailedFinding {
             value.fix,
             value.possibleRename,
             value.at,
+            value.accepted,
         ].every((field) => field === undefined || isText(field)) &&
         (value.alsoAffects === undefined || isTextList(value.alsoAffects))
     );

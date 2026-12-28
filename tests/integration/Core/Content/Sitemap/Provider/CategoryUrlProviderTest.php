@@ -6,6 +6,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Content\Sitemap\Provider\CategoryUrlProvider;
+use Shopware\Core\Content\Sitemap\Struct\Url;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
@@ -75,7 +76,7 @@ class CategoryUrlProviderTest extends TestCase
     public function testExcludeCategoryLinkAndFolder(): void
     {
         $urlResult = $this->getCategoryUrlProvider()->getUrls($this->salesChannelContext, 10);
-        $ids = array_map(static fn ($url) => $url->getIdentifier(), $urlResult->getUrls());
+        $ids = array_map(static fn (Url $url): string => $url->getIdentifier(), $urlResult->getUrls());
 
         // link
         static::assertNotContains('0191233394c57345a56e1b4df4db81c3', $ids);

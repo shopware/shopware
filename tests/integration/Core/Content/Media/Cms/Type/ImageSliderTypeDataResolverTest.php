@@ -10,6 +10,7 @@ use Shopware\Core\Content\Cms\DataResolver\FieldConfig;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfigCollection;
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\EntityResolverContext;
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\ResolverContext;
+use Shopware\Core\Content\Cms\SalesChannel\Struct\ImageSliderItemStruct;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\ImageSliderStruct;
 use Shopware\Core\Content\Media\Cms\DefaultMediaResolver;
 use Shopware\Core\Content\Media\Cms\Type\ImageSliderTypeDataResolver;
@@ -234,7 +235,7 @@ class ImageSliderTypeDataResolverTest extends TestCase
         static::assertIsArray($sliderItems);
 
         $expectedSliderIds = ['media0', 'media1', 'media2', 'media3', 'media4'];
-        $imageSliderIds = array_map(static fn ($value) => $value->getMedia()?->getId() ?? '', $sliderItems);
+        $imageSliderIds = array_map(static fn (ImageSliderItemStruct $value): string => $value->getMedia()?->getId() ?? '', $sliderItems);
 
         static::assertSame($expectedSliderIds, $imageSliderIds);
     }
@@ -271,7 +272,7 @@ class ImageSliderTypeDataResolverTest extends TestCase
         static::assertCount(5, $sliderItems);
 
         $expectedSliderIds = ['media0', 'media1', 'media2', 'media3', 'media4'];
-        $imageSliderIds = array_map(fn ($value) => $value->getMedia()?->getId() ?? '', $sliderItems);
+        $imageSliderIds = array_map(fn (ImageSliderItemStruct $value): string => $value->getMedia()?->getId() ?? '', $sliderItems);
         static::assertSame($expectedSliderIds, $imageSliderIds);
     }
 
@@ -340,7 +341,7 @@ class ImageSliderTypeDataResolverTest extends TestCase
 
         // Cover image appears at first position
         $expectedSliderIds = ['media2', 'media0', 'media1', 'media3', 'media4'];
-        $imageSliderIds = array_map(static fn ($value) => $value->getMedia()?->getId() ?? '', $sliderItems);
+        $imageSliderIds = array_map(static fn (ImageSliderItemStruct $value): string => $value->getMedia()?->getId() ?? '', $sliderItems);
 
         static::assertSame($expectedSliderIds, $imageSliderIds);
     }
@@ -414,7 +415,7 @@ class ImageSliderTypeDataResolverTest extends TestCase
 
         // Cover image appears at first position
         $expectedSliderIds = ['media0', 'media1', 'media2', 'media3', 'media4'];
-        $imageSliderIds = array_map(static fn ($value) => $value->getMedia()?->getId() ?? '', $sliderItems);
+        $imageSliderIds = array_map(static fn (ImageSliderItemStruct $value): string => $value->getMedia()?->getId() ?? '', $sliderItems);
 
         static::assertSame($expectedSliderIds, $imageSliderIds);
     }

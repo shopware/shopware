@@ -21,4 +21,7 @@ computed
 
 blocks
   sw_cms_block_app_preview_renderer  [private]
+
+position-ids
+  sw-cms-block-3d-object  teaserPopover  host=sw-extension-teaser-popover  block=sw_cms_block_app_preview_renderer  [public]
 ```

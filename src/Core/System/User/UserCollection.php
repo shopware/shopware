@@ -18,12 +18,12 @@ class UserCollection extends EntityCollection
      */
     public function getLocaleIds(): array
     {
-        return $this->fmap(static fn (UserEntity $user) => $user->getLocaleId());
+        return $this->fmap(static fn (UserEntity $user): string => $user->getLocaleId());
     }
 
     public function filterByLocaleId(string $id): self
     {
-        return $this->filter(static fn (UserEntity $user) => $user->getLocaleId() === $id);
+        return $this->filter(static fn (UserEntity $user): bool => $user->getLocaleId() === $id);
     }
 
     public function getApiAlias(): string

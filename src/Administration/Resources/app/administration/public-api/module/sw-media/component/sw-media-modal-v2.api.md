@@ -109,6 +109,11 @@ blocks
       sw_media_modal_v2_button_cancel
       sw_media_modal_v2_button_confirm_selection
 
+position-ids
+  sw-media-modal  tabs  host=sw-tabs>mt-tabs  block=sw_media_modal_v2_tabs  [until v6.8.0]
+  sw-media-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_media_modal_v2_tabs  [until v6.8.0]
+  sw-media-modal  tabs  host=mt-tabs  block=sw_media_modal_v2_mt_tabs  [from v6.8.0]
+
 refs
   mediaLibrary  -> sw-media-library  block=sw_media_modal_v2_media_library  [until v6.8.0]
   mediaLibrary  -> sw-media-library  block=sw_media_modal_v2_mt_media_library  [from v6.8.0]

@@ -27,6 +27,7 @@ The `app/` directory contains the Vue application layer, including entry points,
 - **`decorator/`** - Service and component decorators
 - **`directive/`** - Vue directives
 - **`filter/`** - Vue filters for data transformation
+- **`helper/`** - Utility functions that use the app layer, e.g. its stores or services (`core/helper/` must not)
 - **`init/`** - Application initialization modules
 - **`init-pre/`** - Pre-initialization hooks
 - **`init-post/`** - Post-initialization hooks
@@ -98,8 +99,6 @@ Contains metadata, configuration files, and test datasets used throughout the ap
 ### Files:
 
 - **`baseline.ts`** - Baseline configuration and constants
-- **`data-sets.json`** - Test and demo datasets
-- **`position-identifiers.json`** - UI positioning and layout identifiers
 - **`meta.spec.js`** - Metadata tests
 
 ## Module Layer (`module/`)

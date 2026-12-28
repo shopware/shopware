@@ -5,7 +5,7 @@
 API report of component `sw-boolean-radio-group` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-boolean-radio-group  private  js  [private]
+component sw-boolean-radio-group  private  js  [deprecated tag:v6.9.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-boolean-radio-group/index.js  [private]
   visibility-source export  [private]

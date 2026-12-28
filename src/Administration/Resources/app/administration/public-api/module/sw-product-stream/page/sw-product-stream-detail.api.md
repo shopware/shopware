@@ -108,6 +108,20 @@ blocks
     sw_product_stream_detail_header  [private]
     sw_product_stream_detail_language_switch  [private]
 
+position-ids
+  sw-product-stream-detail-basic-info  card  host=mt-card  block=sw_product_stream_detail_basic_info  [public]
+  sw-product-stream-detail-basic-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_stream_detail_basic_info  [public]
+  sw-product-stream-detail-basic-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_stream_detail_basic_info  [public]
+  sw-product-stream-detail-custom-field-sets  card  host=mt-card  block=sw_prouct_stream_detail_custom_field_sets  [public]
+  sw-product-stream-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_prouct_stream_detail_custom_field_sets  [public]
+  sw-product-stream-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_prouct_stream_detail_custom_field_sets  [public]
+  sw-product-stream-detail-filter  card  host=mt-card  block=sw_product_stream_detail_filter  [public]
+  sw-product-stream-detail-filter__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_stream_detail_filter  [public]
+  sw-product-stream-detail-filter__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_stream_detail_filter  [public]
+
+data-sets
+  sw-product-stream-detail__productStream  path=productStream  [public]
+
 refs
   modalPreview  -> sw-product-stream-modal-preview  block=sw_prouct_stream_detail_preview_modal  [private]
 ```

@@ -22,6 +22,8 @@ class MailTemplateMediaEntity extends Entity
 
     protected string $mediaId;
 
+    protected int $position;
+
     protected ?MediaEntity $media = null;
 
     protected ?MailTemplateEntity $mailTemplate = null;
@@ -54,6 +56,16 @@ class MailTemplateMediaEntity extends Entity
     public function setMediaId(string $mediaId): void
     {
         $this->mediaId = $mediaId;
+    }
+
+    public function getPosition(): int
+    {
+        return $this->position;
+    }
+
+    public function setPosition(int $position): void
+    {
+        $this->position = $position;
     }
 
     public function getMedia(): ?MediaEntity

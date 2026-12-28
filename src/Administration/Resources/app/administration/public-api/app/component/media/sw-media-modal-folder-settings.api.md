@@ -111,4 +111,13 @@ blocks
                 sw_media_modal_folder_settings_thumbnail_size_switch  [scope: active, index, size] [until v6.8.0] [private]
       sw_media_modal_folder_settings_tab_item_settings  [scope: active] [until v6.8.0] [private]
       sw_media_modal_folder_settings_tab_item_thumbnails  [scope: active] [until v6.8.0] [private]
+
+position-ids
+  sw-media-modal-folder-settings  tabs  host=sw-tabs>mt-tabs  block=sw_media_modal_folder_settings_tabs  [until v6.8.0] [public]
+  sw-media-modal-folder-settings  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_media_modal_folder_settings_tabs  [until v6.8.0] [public]
+  sw-media-modal-folder-settings  tabs  host=mt-tabs  block=sw_media_modal_folder_settings_mt_tabs  [from v6.8.0] [public]
+
+data-sets
+  sw-media-modal-folder-settings__configuration  path=configuration  [public]
+  sw-media-modal-folder-settings__mediaFolder  path=mediaFolder  [public]
 ```

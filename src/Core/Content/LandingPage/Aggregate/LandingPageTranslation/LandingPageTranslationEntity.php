@@ -16,6 +16,8 @@ class LandingPageTranslationEntity extends TranslationEntity
 
     protected string $landingPageId;
 
+    protected string $landingPageVersionId;
+
     protected ?LandingPageEntity $landingPage = null;
 
     protected ?string $name = null;
@@ -41,6 +43,16 @@ class LandingPageTranslationEntity extends TranslationEntity
     public function setLandingPageId(string $landingPageId): void
     {
         $this->landingPageId = $landingPageId;
+    }
+
+    public function getLandingPageVersionId(): string
+    {
+        return $this->landingPageVersionId;
+    }
+
+    public function setLandingPageVersionId(string $landingPageVersionId): void
+    {
+        $this->landingPageVersionId = $landingPageVersionId;
     }
 
     public function getLandingPage(): ?LandingPageEntity

@@ -49,6 +49,10 @@ export default {
     },
 
     computed: {
+        appliedFilterCount() {
+            return this.includeOptions.length;
+        },
+
         modalTitle() {
             return this.$t('sw-product.list.variantModalTitle', {
                 productName: this.productEntity.translated.name,
@@ -314,14 +318,24 @@ export default {
         this.createdComponent();
     },
 
+    mounted() {
+        document.addEventListener('click', this.closeFilterMenuOnOutsideClick);
+    },
+
+    beforeUnmount() {
+        document.removeEventListener('click', this.closeFilterMenuOnOutsideClick);
+    },
+
     methods: {
         createdComponent() {
             this.isLoading = true;
 
             return Promise.all([
-                this.fetchProductMedias(),
                 this.fetchProductConfiguration(),
-                this.fetchSystemCurrency().then(() => this.fetchProductVariants()),
+                Promise.all([
+                    this.fetchProductMedias(),
+                    this.fetchSystemCurrency(),
+                ]).then(() => this.fetchProductVariants()),
                 this.loadGroups(),
             ]).finally(() => {
                 this.isLoading = false;
@@ -331,6 +345,7 @@ export default {
         fetchProductMedias() {
             const criteria = new Criteria();
             criteria.addFilter(Criteria.equals('productId', this.productEntity.id));
+            criteria.addAssociation('media');
 
             return this.productMediaRepository.search(criteria).then((response) => {
                 this.productEntity.media = response;
@@ -718,10 +733,20 @@ export default {
                     id: option.id,
                     groupId: option.parentId,
                 });
+            } else {
+                // Remove option from option list which is unchecked
+                this.includeOptions = this.includeOptions.filter((includeOption) => includeOption.id !== option.id);
+            }
+
+            this.fetchProductVariants();
+        },
+
+        closeFilterMenuOnOutsideClick(event) {
+            if (!this.filterWindowOpen || event.composedPath().includes(this.$refs.filterList)) {
                 return;
             }
-            // Remove option from option list which is unchecked
-            this.includeOptions = this.includeOptions.filter((includeOption) => includeOption.id !== option.id);
+
+            this.filterWindowOpen = false;
         },
 
         getOptionsForGroup(groupId) {

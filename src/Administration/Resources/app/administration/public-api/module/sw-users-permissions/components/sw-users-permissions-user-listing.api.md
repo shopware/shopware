@@ -19,6 +19,7 @@ inject
   repositoryFactory
   ssoSettingsService
   userService
+  userVerificationService
 
 emits
   get-list(...args: any[])
@@ -44,6 +45,7 @@ computed
   userRepository: any
 
 methods
+  canDeleteUser(user: any): any
   closeInvitationModal(): any
   deleteUser(context: any): any
   getItemToDelete(item: any): any
@@ -59,8 +61,8 @@ methods
 
 blocks
   sw_settings_user_list
-    sw_settings_user_list_content  [after v-if]
-      sw_settings_user_list_content_grid  [after v-if]
+    sw_settings_user_list_content
+      sw_settings_user_list_content_grid
         sw_settings_user_list_column_email
           sw_settings_user_list_column_email_content  [scope: item]
         sw_settings_user_list_column_status
@@ -81,4 +83,9 @@ blocks
     sw_settings_user_list_smart_bar_actions
       sw_settings_user_list_actions_create_user
       sw_settings_user_list_search_bar
+
+position-ids
+  sw-users-permissions-user-listing  card  host=mt-card  block=sw_settings_user_list
+  sw-users-permissions-user-listing__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_user_list
+  sw-users-permissions-user-listing__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_user_list
 ```

@@ -21,6 +21,7 @@ use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
@@ -32,6 +33,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MinAg
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\RangeAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\SumAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\BucketResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\DateHistogramResult;
@@ -437,7 +439,7 @@ class ElasticsearchProductTest extends TestCase
             $products = $searcher->search($this->productDefinition, $criteria, $this->context);
 
             static::assertCount(\count($expectedProducts), $products->getIds());
-            static::assertSame(\array_map(static fn ($item) => $data->get($item), $expectedProducts), $products->getIds());
+            static::assertSame(\array_map(static fn (string $item): string => $data->get($item), $expectedProducts), $products->getIds());
         } catch (\Exception $e) {
             $this->tearDown();
 
@@ -1107,7 +1109,7 @@ class ElasticsearchProductTest extends TestCase
             $result = $aggregations->get('manufacturer-count');
             static::assertInstanceOf(CountResult::class, $result);
 
-            static::assertSame(6, $result->getCount());
+            static::assertSame(3, $result->getCount());
         } catch (\Exception $e) {
             $this->tearDown();
 
@@ -1163,7 +1165,7 @@ class ElasticsearchProductTest extends TestCase
             static::assertSame(2, $bucket->getCount());
             $stock = $bucket->getResult();
             static::assertInstanceOf(CountResult::class, $stock);
-            static::assertSame(2, $stock->getCount());
+            static::assertSame(1, $stock->getCount());
         } catch (\Exception $e) {
             $this->tearDown();
 
@@ -1476,6 +1478,80 @@ class ElasticsearchProductTest extends TestCase
 
             throw $e;
         }
+    }
+
+    /**
+     * @param list<array{string, string}> $filters
+     * @param float|list<string> $expected
+     */
+    #[DataProvider('filterAggregationWithNestedFilterProvider')]
+    public function testFilterAggregationWithNestedFilterMatchesDal(Aggregation $aggregation, array $filters, float|array $expected): void
+    {
+        $data = self::$indexedIds;
+
+        $criteria = new Criteria($data->prefixed('product-'));
+        $criteria->addAggregation(new FilterAggregation(
+            'filter',
+            $aggregation,
+            array_map(static fn (array $filter): EqualsFilter => new EqualsFilter($filter[0], $data->get($filter[1])), $filters)
+        ));
+
+        $dalResult = $this->productRepository->aggregate(clone $criteria, $this->context)->get($aggregation->getName());
+
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $esResult = $this->createEntityAggregator()
+            ->aggregate($this->productDefinition, $criteria, $this->context)
+            ->get($aggregation->getName());
+
+        if (\is_array($expected)) {
+            $expected = $data->getList($expected);
+            sort($expected);
+        }
+
+        static::assertSame($expected, $this->normalizeAggregationResult($dalResult));
+        static::assertSame($expected, $this->normalizeAggregationResult($esResult));
+    }
+
+    /**
+     * @return iterable<string, array{Aggregation, list<array{string, string}>, float|list<string>}>
+     */
+    public static function filterAggregationWithNestedFilterProvider(): iterable
+    {
+        yield 'max with a nested filter first' => [
+            new MaxAggregation('max-stock', 'product.stock'),
+            [['product.properties.id', 'red']],
+            100.0,
+        ];
+
+        yield 'terms with a nested filter first' => [
+            new TermsAggregation('manufacturers', 'product.manufacturerId'),
+            [['product.properties.id', 'red']],
+            ['m1', 'm2'],
+        ];
+
+        yield 'max with a plain filter before a nested filter' => [
+            new MaxAggregation('max-stock', 'product.stock'),
+            [['product.manufacturerId', 'm2'], ['product.properties.id', 'red']],
+            100.0,
+        ];
+
+        yield 'max with two nested filters on different associations' => [
+            new MaxAggregation('max-stock', 'product.stock'),
+            [['product.properties.id', 'green'], ['product.categories.id', 'c1']],
+            10.0,
+        ];
+
+        yield 'terms with a nested filter first and a filter on the aggregated association' => [
+            new TermsAggregation('properties', 'product.properties.id'),
+            [['product.categories.id', 'c3'], ['product.properties.groupId', 'color']],
+            ['red'],
+        ];
+
+        yield 'terms with two filters on one association without a common row' => [
+            new TermsAggregation('manufacturers', 'product.manufacturerId'),
+            [['product.properties.id', 'red'], ['product.properties.groupId', 'size']],
+            [],
+        ];
     }
 
     public function testFilterForProperties(): void
@@ -1979,6 +2055,22 @@ class ElasticsearchProductTest extends TestCase
         }
     }
 
+    public function testCheapestPriceFilterRoundsConvertedFallbackPrice(): void
+    {
+        $context = new Context(new SystemSource(), currencyId: Uuid::randomHex(), currencyFactor: 1.137);
+        $context->getRounding()->setInterval(0.05);
+
+        $id = self::$indexedIds->get('p.1');
+        $criteria = new Criteria([$id, self::$indexedIds->get('p.5')]);
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+        $criteria->addFilter(new EqualsFilter('product.cheapestPrice', 79.60));
+        $criteria->addSorting(new FieldSorting('product.cheapestPrice'));
+
+        $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $context);
+
+        static::assertSame([$id], array_values($result->getIds()), 'The default price of 70 converts to 79.59 and rounds to 79.60.');
+    }
+
     public function testCheapestPriceFilter(): void
     {
         $ids = self::$indexedIds;
@@ -2251,7 +2343,7 @@ class ElasticsearchProductTest extends TestCase
                 $result = $searcher->search($this->productDefinition, $criteria, $context->getContext());
 
                 static::assertCount(is_countable($case['ids']) ? \count($case['ids']) : 0, $result->getIds(), \sprintf('Case `%s` failed', $message));
-                static::assertSame(array_map(static fn (string $id) => $ids->get($id), $case['ids']), $result->getIds(), \sprintf('Case `%s` failed', $message));
+                static::assertSame(array_map(static fn (string $id): string => $ids->get($id), $case['ids']), $result->getIds(), \sprintf('Case `%s` failed', $message));
             }
         } catch (\Exception $e) {
             $this->tearDown();
@@ -2481,7 +2573,7 @@ class ElasticsearchProductTest extends TestCase
 
         $product = $products[$ids->get('dal-1')];
 
-        static::assertSame('2019-01-01T10:11:00+00:00', $product['releaseDate']);
+        static::assertSame('2019-01-01T10:11:00.000+00:00', $product['releaseDate']);
     }
 
     public function testProductSizeWidthHeightStockSales(): void
@@ -2667,29 +2759,29 @@ class ElasticsearchProductTest extends TestCase
         $searcher = $this->createEntitySearcher();
 
         try {
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addSorting(new FieldSorting('customFields.test_date', FieldSorting::DESCENDING));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
 
             static::assertSame($ids->get('product-1'), $result[0]);
             static::assertSame($ids->get('product-2'), $result[1]);
 
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addFilter(new EqualsFilter('customFields.test_date', '2000-01-01 00:00:00.000'));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
             static::assertContains($ids->get('product-2'), $result);
 
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addFilter(new RangeFilter('customFields.test_date', ['gte' => '2000-01-01 00:00:00.000']));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
             static::assertContains($ids->get('product-2'), $result);
 
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addFilter(new EqualsFilter('customFields.test_date', '2000-01-01'));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
             static::assertContains($ids->get('product-2'), $result);
 
-            $criteria = new EsAwareCriteria();
+            $criteria = $this->createEsAwareCriteria();
             $criteria->addFilter(new EqualsFilter('customFields.test_date', '2000/01/01'));
             $result = $searcher->search($this->productDefinition, $criteria, $context)->getIds();
             static::assertContains($ids->get('product-2'), $result);
@@ -2920,46 +3012,131 @@ class ElasticsearchProductTest extends TestCase
 
     public function testFilterCoreDateFields(): void
     {
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->setLimit(1);
         $criteria->addSorting(new FieldSorting('createdAt', FieldSorting::ASCENDING));
         $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->setLimit(1);
         $criteria->addSorting(new FieldSorting('releaseDate', FieldSorting::ASCENDING));
         $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('releaseDate', '2019-01-01 10:11:00.000'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
         static::assertCount(4, $result->getIds());
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('createdAt', '2019-01-01 10:11:00.000'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
         static::assertCount(1, $result->getIds());
 
         // Test with non-zero ms
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('createdAt', '2019-01-01 10:11:00.123'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
-        static::assertCount(1, $result->getIds());
+        static::assertCount(0, $result->getIds());
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('releaseDate', '2019/01/01 10:11:00'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
         static::assertCount(4, $result->getIds());
 
-        $criteria = new EsAwareCriteria();
+        $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('createdAt', '2019/01/01 10:11:00'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
         static::assertCount(1, $result->getIds());
+    }
+
+    public function testDateFieldsKeepMillisecondsLikeTheDal(): void
+    {
+        $ids = self::$indexedIds;
+
+        $this->productRepository->upsert([
+            (new ProductBuilder($ids, 'ms-late', 10))
+                ->price(100)
+                ->visibility()
+                ->releaseDate('2019-01-03 10:11:00.357')
+                ->createdAt('2019-01-03 10:11:00.357')
+                ->build(),
+            (new ProductBuilder($ids, 'ms-early', 10))
+                ->price(100)
+                ->visibility()
+                ->releaseDate('2019-01-03 10:11:00.123')
+                ->createdAt('2019-01-03 10:11:00.123')
+                ->build(),
+        ], $this->context);
+
+        try {
+            $document = $this->definition->fetch([$ids->getBytes('ms-late')], $this->createIndexingContext())[$ids->get('ms-late')];
+            static::assertSame('2019-01-03T10:11:00.357+00:00', $document['createdAt']);
+            static::assertSame('2019-01-03T10:11:00.357+00:00', $document['releaseDate']);
+
+            $cases = [
+                'equals with milliseconds' => [
+                    (new Criteria($ids->getList(['ms-early', 'ms-late'])))
+                        ->addFilter(new EqualsFilter('createdAt', '2019-01-03 10:11:00.357')),
+                    ['ms-late'],
+                ],
+                'gte with milliseconds' => [
+                    (new Criteria($ids->getList(['ms-early', 'ms-late'])))
+                        ->addFilter(new RangeFilter('createdAt', [RangeFilter::GTE => '2019-01-03 10:11:00.200'])),
+                    ['ms-late'],
+                ],
+                'ascending within one second' => [
+                    (new Criteria($ids->getList(['ms-late', 'ms-early'])))
+                        ->addSorting(new FieldSorting('createdAt', FieldSorting::ASCENDING)),
+                    ['ms-early', 'ms-late'],
+                ],
+                'descending within one second' => [
+                    (new Criteria($ids->getList(['ms-early', 'ms-late'])))
+                        ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING)),
+                    ['ms-late', 'ms-early'],
+                ],
+            ];
+
+            foreach ($cases as $case => [$criteria, $expected]) {
+                $esCriteria = clone $criteria;
+                $esCriteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+
+                $results = [
+                    'DAL' => $this->productRepository->searchIds($criteria, $this->context)->getIds(),
+                    'Elasticsearch' => $this->createEntitySearcher()->search($this->productDefinition, $esCriteria, $this->context)->getIds(),
+                ];
+
+                foreach ($results as $source => $actual) {
+                    static::assertSame(array_values($ids->getList($expected)), $actual, $source . ': ' . $case);
+                }
+            }
+
+            $criteria = new Criteria($ids->getList(['ms-early', 'ms-late']));
+            $criteria->addAggregation(new MaxAggregation('max-created-at', 'product.createdAt'));
+
+            $esCriteria = clone $criteria;
+            $esCriteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+
+            $results = [
+                'DAL' => $this->productRepository->aggregate($criteria, $this->context),
+                'Elasticsearch' => $this->createEntityAggregator()->aggregate($this->productDefinition, $esCriteria, $this->context),
+            ];
+
+            foreach ($results as $source => $aggregations) {
+                $max = $aggregations->get('max-created-at');
+                static::assertInstanceOf(MaxResult::class, $max);
+
+                $value = $max->getMax();
+                $millis = \is_string($value) ? (int) (new \DateTimeImmutable($value))->format('Uv') : (int) $value;
+                static::assertSame(1546510260357, $millis, $source);
+            }
+        } finally {
+            $this->productRepository->delete([['id' => $ids->get('ms-late')], ['id' => $ids->get('ms-early')]], $this->context);
+        }
     }
 
     protected function getDiContainer(): ContainerInterface
@@ -3195,19 +3372,30 @@ class ElasticsearchProductTest extends TestCase
         $connection = static::getContainer()->get(Connection::class);
         $connection->executeStatement('UPDATE `product_search_config` SET `excluded_terms` = "[]"');
     }
-}
 
-/**
- * @internal
- *
- * @phpstan-ignore class.extendsFinalByPhpDoc
- */
-class EsAwareCriteria extends Criteria
-{
-    public function __construct(?array $ids = null)
+    /**
+     * @return float|list<string>
+     */
+    private function normalizeAggregationResult(?AggregationResult $result): float|array
     {
-        parent::__construct($ids);
+        if ($result instanceof MaxResult) {
+            static::assertIsNumeric($result->getMax());
 
-        $this->addState(self::STATE_ELASTICSEARCH_AWARE);
+            return (float) $result->getMax();
+        }
+
+        static::assertInstanceOf(TermsResult::class, $result);
+        $keys = $result->getKeys();
+        sort($keys);
+
+        return $keys;
+    }
+
+    private function createEsAwareCriteria(): Criteria
+    {
+        $criteria = new Criteria();
+        $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+
+        return $criteria;
     }
 }

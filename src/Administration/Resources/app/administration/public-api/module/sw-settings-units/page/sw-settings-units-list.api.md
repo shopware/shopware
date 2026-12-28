@@ -52,6 +52,11 @@ methods
 blocks
   sw_settings_units  [private]
 
+position-ids
+  sw-settings-units-content  card  host=mt-card  block=sw_settings_units  [public]
+  sw-settings-units-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_units  [public]
+  sw-settings-units-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_units  [public]
+
 refs
   swDataGrid  -> sw-data-grid  block=sw_settings_units  [private]
 ```

@@ -18,6 +18,9 @@ class DataValidator
     {
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function getViolations(array $data, DataValidationDefinition $definition, string $path = ''): ConstraintViolationList
     {
         $violations = new ConstraintViolationList();
@@ -29,6 +32,9 @@ class DataValidator
         return $violations;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     public function validate(array $data, DataValidationDefinition $definition, string $path = ''): void
     {
         $violations = $this->getViolations($data, $definition, $path);
@@ -39,6 +45,9 @@ class DataValidator
         throw new ConstraintViolationException($violations, $data);
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function validateProperties(array $data, DataValidationDefinition $definition, string $path): ConstraintViolationList
     {
         $constraintViolations = new ConstraintViolationList();
@@ -69,6 +78,9 @@ class DataValidator
         return $constraintViolations;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function validateSubDefinitions(array $data, DataValidationDefinition $definition, string $path): ConstraintViolationList
     {
         $constraintViolations = new ConstraintViolationList();
@@ -83,6 +95,9 @@ class DataValidator
         return $constraintViolations;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function validateListDefinitions(array $data, DataValidationDefinition $definition, string $path): ConstraintViolationList
     {
         $constraintViolations = new ConstraintViolationList();

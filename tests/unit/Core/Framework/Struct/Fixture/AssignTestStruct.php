@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Core\Framework\Struct\Fixture;
 
+use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
 use Shopware\Core\Framework\Struct\Collection;
@@ -48,12 +49,16 @@ class AssignTestStruct extends Struct
 
     protected string|\stdClass|AssignTestStruct|null $mixedType = null;
 
-    // @phpstan-ignore missingType.generics
+    /**
+     * @var Collection<mixed>|null
+     */
     protected ?Collection $collection = null;
 
     protected ?AssignTestCollection $assignCollection = null;
 
-    // @phpstan-ignore missingType.generics
+    /**
+     * @var AssignTestCollection|EntityCollection<Entity>|null
+     */
     protected AssignTestCollection|EntityCollection|null $doubleTypeCollection = null;
 
     protected (\JsonSerializable&\Countable)|null $intersectionType = null;
@@ -130,7 +135,9 @@ class AssignTestStruct extends Struct
         $this->mixedType = $value;
     }
 
-    // @phpstan-ignore missingType.generics
+    /**
+     * @param Collection<mixed>|null $value
+     */
     public function setCollection(?Collection $value): void
     {
         $this->collection = $value;
@@ -141,7 +148,9 @@ class AssignTestStruct extends Struct
         $this->assignCollection = $value;
     }
 
-    // @phpstan-ignore missingType.generics
+    /**
+     * @param AssignTestCollection|EntityCollection<Entity>|null $value
+     */
     public function setDoubleTypeCollection(AssignTestCollection|EntityCollection|null $value): void
     {
         $this->doubleTypeCollection = $value;
@@ -215,7 +224,9 @@ class AssignTestStruct extends Struct
         return $this->mixedType;
     }
 
-    // @phpstan-ignore missingType.generics
+    /**
+     * @return Collection<mixed>|null
+     */
     public function getCollection(): ?Collection
     {
         return $this->collection;
@@ -226,7 +237,9 @@ class AssignTestStruct extends Struct
         return $this->assignCollection;
     }
 
-    // @phpstan-ignore missingType.generics
+    /**
+     * @return AssignTestCollection|EntityCollection<Entity>|null
+     */
     public function getDoubleTypeCollection(): AssignTestCollection|EntityCollection|null
     {
         return $this->doubleTypeCollection;

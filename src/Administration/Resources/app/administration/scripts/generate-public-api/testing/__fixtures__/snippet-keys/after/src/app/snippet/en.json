@@ -1,0 +1,10 @@
+{
+  "global": {
+    "default": {
+      "save": "Save"
+    },
+    "sw-example": {
+      "labelExample": "Example"
+    }
+  }
+}

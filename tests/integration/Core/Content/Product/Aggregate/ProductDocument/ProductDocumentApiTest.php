@@ -6,6 +6,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Events\InvalidateProductCache;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Immutable;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminFunctionalTestBehaviour;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
@@ -80,6 +81,8 @@ class ProductDocumentApiTest extends TestCase
         static::assertSame(400, $response->getStatusCode());
         $error = json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR)['errors'][0];
         static::assertSame('The field "product_id" of "product_document" is immutable and cannot be updated.', $error['detail']);
+        static::assertSame('/0/productId', $error['source']['pointer']);
+        static::assertSame(Immutable::VIOLATION_IMMUTABLE_FIELD_CHANGED, $error['code']);
     }
 
     /**

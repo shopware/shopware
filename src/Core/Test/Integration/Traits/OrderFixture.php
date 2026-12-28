@@ -61,7 +61,7 @@ trait OrderFixture
         $salutationId = $this->getValidSalutationId();
         $countryId = $this->getValidCountryId(TestDefaults::SALES_CHANNEL);
 
-        $order = [
+        return [
             [
                 'id' => $orderId,
                 'orderNumber' => $orderNumber,
@@ -185,7 +185,5 @@ trait OrderFixture
                 ],
             ],
         ];
-
-        return $order;
     }
 }

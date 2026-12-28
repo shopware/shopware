@@ -20,6 +20,7 @@ use Shopware\Administration\Controller\DashboardController;
 use Shopware\Administration\Controller\UserConfigController;
 use Shopware\Administration\Dashboard\OrderAmountService;
 use Shopware\Administration\Framework\Adapter\Cache\Http\AdministrationCacheControlListener;
+use Shopware\Administration\Framework\Routing\AdministrationRouteScope;
 use Shopware\Administration\Framework\Routing\KnownIps\KnownIpsCollector;
 use Shopware\Administration\Service\AdminSearcher;
 use Shopware\Administration\Snippet\AdministrationSnippetService;
@@ -62,7 +63,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 return static function (ContainerConfigurator $containerConfigurator): void {
     $containerConfigurator->parameters()
-        ->set('env(SHOPWARE_ADMINISTRATION_PATH_NAME)', 'admin')
+        ->set('env(SHOPWARE_ADMINISTRATION_PATH_NAME)', AdministrationRouteScope::ALLOWED_PATH)
         ->set('shopware_administration.path_name', env('SHOPWARE_ADMINISTRATION_PATH_NAME')->resolve());
 
     $services = $containerConfigurator->services();

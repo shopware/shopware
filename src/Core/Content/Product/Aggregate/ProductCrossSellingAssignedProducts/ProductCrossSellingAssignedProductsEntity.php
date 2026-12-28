@@ -20,6 +20,8 @@ class ProductCrossSellingAssignedProductsEntity extends Entity
 
     protected string $productId;
 
+    protected string $productVersionId;
+
     protected ?ProductEntity $product = null;
 
     protected ?ProductCrossSellingEntity $crossSelling = null;
@@ -44,6 +46,16 @@ class ProductCrossSellingAssignedProductsEntity extends Entity
     public function setProductId(string $productId): void
     {
         $this->productId = $productId;
+    }
+
+    public function getProductVersionId(): string
+    {
+        return $this->productVersionId;
+    }
+
+    public function setProductVersionId(string $productVersionId): void
+    {
+        $this->productVersionId = $productVersionId;
     }
 
     public function getProduct(): ?ProductEntity

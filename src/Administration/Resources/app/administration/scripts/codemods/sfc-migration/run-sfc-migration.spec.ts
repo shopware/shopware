@@ -357,7 +357,9 @@ describe('scripts/codemods/sfc-migration/run-sfc-migration', () => {
         });
 
         it('carries the inline overrides through, which own no component directory', () => {
-            expect(result.inlineOverrides).toEqual([{ file: path.join(tmpDir, 'index.js'), name: 'sw-simple-card' }]);
+            expect(result.inlineRegistrations).toEqual([
+                expect.objectContaining({ file: path.join(tmpDir, 'index.js'), kind: 'override', name: 'sw-simple-card' }),
+            ]);
         });
 
         it('is idempotent: a second run reports already-migrated and re-converts nothing', async () => {

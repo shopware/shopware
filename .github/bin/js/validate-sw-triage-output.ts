@@ -22,6 +22,8 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 
+import { loadDomainConfig } from './domain-label.ts';
+
 const FILE = process.argv[2];
 if (!FILE) {
     console.error('usage: validate-sw-triage-output.ts <triage-output.json>');
@@ -69,31 +71,11 @@ const CHANGE_SIZES = new Set<string>([
     'unknown',
 ]);
 
-// The closed label catalogue. KEEP IN SYNC with the canonical list in
-// .agents/skills/sw-triage/references/DOMAINS.md — when a label is added/removed
-// there, mirror it here (and vice-versa). Kept as a hardcoded set on purpose:
-// parsing the prose doc at runtime would make this gate fragile and non-hermetic.
-const COMPONENT_LABELS = new Set<string>(['component/core', 'component/administration', 'component/storefront']);
-const VALID_LABELS = new Set<string>([
-    'domain/framework',
-    'domain/inventory',
-    'domain/discovery',
-    'domain/checkout',
-    'domain/crm-after-sales',
-    'domain/b2b',
-    'domain/dx-tools',
-    'domain/quality-ops',
-    'domain/service-enablement',
-    'domain/ux',
-    'domain/customer-support',
-    'domain/product-ops',
-    'service/data-intelligence',
-    'service/business-capabilities',
-    'service/data-&-ai-enablement',
-    'service/shopping-experience',
-    'service/databus-nexus',
-    ...COMPONENT_LABELS,
-]);
+// The closed label catalogue lives in .github/domains.json, shared with the pull request labeler.
+// Triage may only pick a layer component (core, administration, storefront) as the second label.
+const DOMAIN_CONFIG = loadDomainConfig();
+const COMPONENT_LABELS = new Set<string>(DOMAIN_CONFIG.layerComponents.map((rule) => rule.component));
+const VALID_LABELS = new Set<string>([...DOMAIN_CONFIG.labels, ...COMPONENT_LABELS]);
 
 const LIMITS = {
     reasoning: 2000,
@@ -276,7 +258,7 @@ if (!Array.isArray(payload.suggested_labels)) {
     for (const [i, l] of labels.entries()) {
         if (typeof l !== 'string') violations.push(`suggested_labels[${i}] must be a string`);
         else if (!VALID_LABELS.has(l))
-            violations.push(`suggested_labels[${i}] not in DOMAINS.md catalogue: ${JSON.stringify(l)}`);
+            violations.push(`suggested_labels[${i}] not in the .github/domains.json catalogue: ${JSON.stringify(l)}`);
     }
     // domain/framework requires an accompanying component/* label (DOMAINS.md "Required second label").
     if (

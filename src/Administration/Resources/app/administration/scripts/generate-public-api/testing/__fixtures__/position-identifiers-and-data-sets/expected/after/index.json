@@ -1,0 +1,42 @@
+{
+    "components": {
+        "sw-example-card": {
+            "file": "app/component/base/sw-example-card",
+            "visibility": "public",
+            "extends": null,
+            "blocks": [
+                "sw_example_card",
+                "sw_example_card_details",
+                "sw_example_card_footer",
+                "sw_example_card_tabs"
+            ]
+        }
+    },
+    "services": {},
+    "stores": {},
+    "globals": {},
+    "mixins": {},
+    "modules": {},
+    "positionIdentifiers": {
+        "sw-example-card": [
+            "sw-example-card"
+        ],
+        "sw-example-card-actions": [
+            "sw-example-card"
+        ],
+        "sw-example-card-details": [
+            "sw-example-card"
+        ],
+        "sw-example-card-tabs": [
+            "sw-example-card"
+        ]
+    },
+    "dynamicPositionIdentifiers": {},
+    "dataSets": {
+        "sw-example-card__item": [
+            "sw-example-card"
+        ]
+    },
+    "virtualModules": {},
+    "announcements": []
+}

@@ -17,6 +17,12 @@ declare module '*.html?raw' {
     export default content;
 }
 
+declare module '*.wasm?url' {
+    const url: string;
+
+    export default url;
+}
+
 declare module '*.vue' {
     import type { DefineComponent } from 'vue';
 

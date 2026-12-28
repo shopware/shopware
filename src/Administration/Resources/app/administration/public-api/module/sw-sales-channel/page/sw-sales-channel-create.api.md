@@ -39,4 +39,7 @@ blocks
       sw_sales_channel_detail_header_headline  [inherited]
     sw_sales_channel_detail_language_switch  [replaced]
     sw_sales_channel_detail_sidebar  [inherited]
+
+data-sets
+  sw-sales-channel-detail__salesChannel  path=salesChannel
 ```

@@ -5,6 +5,8 @@ namespace Shopware\Core\Content\ImportExport\Aggregate\ImportExportFile;
 use Shopware\Core\Content\ImportExport\Aggregate\ImportExportLog\ImportExportLogEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityIdTrait;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeWidening;
+use Shopware\Core\Framework\Deprecation\BCChange\ReturnTypeWidening;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
 
@@ -22,7 +24,7 @@ class ImportExportFileEntity extends Entity
 
     protected \DateTimeInterface $expireDate;
 
-    protected int $size;
+    protected ?int $size = null;
 
     protected ?ImportExportLogEntity $log = null;
 
@@ -58,11 +60,14 @@ class ImportExportFileEntity extends Entity
         $this->expireDate = $expireDate;
     }
 
+    #[ReturnTypeWidening(version: 'v6.8.0', newType: '?int')]
     public function getSize(): int
     {
-        return $this->size;
+        /** @deprecated tag:v6.8.0 - Remove the fallback when the return type becomes nullable. */
+        return $this->size ?? 0;
     }
 
+    #[ParameterTypeWidening(version: 'v6.8.0', parameterName: 'size', newType: '?int')]
     public function setSize(int $size): void
     {
         $this->size = $size;

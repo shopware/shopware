@@ -89,7 +89,7 @@ class SitemapGenerateCommandTest extends TestCase
 
         $this->exporter->expects($this->once())
             ->method('generate')
-            ->with(static::callback(static function (SalesChannelContext $context) use ($storefrontId) {
+            ->with(static::callback(static function (SalesChannelContext $context) use ($storefrontId): bool {
                 static::assertSame($storefrontId, $context->getSalesChannelId());
 
                 return true;
@@ -181,7 +181,7 @@ class SitemapGenerateCommandTest extends TestCase
         // exactly one generation run: only the external storefront domain qualifies the language
         $this->exporter->expects($this->once())
             ->method('generate')
-            ->with(static::callback(static function (SalesChannelContext $context) use ($headlessId) {
+            ->with(static::callback(static function (SalesChannelContext $context) use ($headlessId): bool {
                 static::assertSame($headlessId, $context->getSalesChannelId());
                 static::assertSame(Defaults::LANGUAGE_SYSTEM, $context->getLanguageId());
 

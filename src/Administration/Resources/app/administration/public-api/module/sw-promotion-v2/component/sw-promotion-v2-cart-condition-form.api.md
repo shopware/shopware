@@ -49,9 +49,14 @@ blocks
       sw_promotion_v2_cart_condition_setgroup_card_context_action  [scope: group, index]
         sw_promotion_v2_cart_condition_setgroup_card_context_action_delete  [scope: group, index]
         sw_promotion_v2_cart_condition_setgroup_card_context_action_duplicate  [scope: group, index]
-      sw_promotion_v2_cart_condition_setgroup_card_title  [scope: group, index]
+      sw_promotion_v2_cart_condition_setgroup_card_title  [scope: group, index] [deprecated tag:v6.8.0]
       sw_promotion_v2_cart_condition_setgroup_mode_field  [scope: group, index]
       sw_promotion_v2_cart_condition_setgroup_rules_field  [scope: group, index]
       sw_promotion_v2_cart_condition_setgroup_sorting_field  [scope: group, index]
       sw_promotion_v2_cart_condition_setgroup_value_field  [scope: group, index]
+
+position-ids
+  sw-promotion-cart-condition-setgroup  card  host=mt-card  block=sw_promotion_v2_cart_condition_setgroup_card
+  sw-promotion-cart-condition-setgroup__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_cart_condition_setgroup_card
+  sw-promotion-cart-condition-setgroup__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_promotion_v2_cart_condition_setgroup_card
 ```

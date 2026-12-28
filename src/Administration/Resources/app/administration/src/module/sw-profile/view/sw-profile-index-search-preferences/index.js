@@ -10,7 +10,7 @@ const { Module, Store, Mixin } = Shopware;
 export default {
     template,
 
-    inject: ['searchPreferencesService', 'searchRankingService'],
+    inject: ['searchPreferencesService', 'searchRankingService', 'acl'],
 
     mixins: [Mixin.getByName('notification')],
 

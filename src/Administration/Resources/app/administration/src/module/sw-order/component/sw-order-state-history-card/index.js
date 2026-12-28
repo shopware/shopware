@@ -2,14 +2,14 @@ import template from './sw-order-state-history-card.html.twig';
 
 /**
  * @sw-package checkout
- *
- * @deprecated tag:v6.8.0 - will be removed, no usages found
  */
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+/**
+ * @deprecated tag:v6.8.0 - will be removed, no usages found
+ */
 export default {
     template,
 
@@ -77,6 +77,14 @@ export default {
 
         transaction() {
             if (!Shopware.Feature.isActive('v6.8.0.0')) {
+                const primaryTransaction = this.order.primaryOrderTransactionId
+                    ? this.order.transactions.find((transaction) => transaction.id === this.order.primaryOrderTransactionId)
+                    : null;
+
+                if (primaryTransaction) {
+                    return primaryTransaction;
+                }
+
                 for (let i = 0; i < this.order.transactions.length; i += 1) {
                     if (!['cancelled', 'failed'].includes(this.order.transactions[i].stateMachineState.technicalName)) {
                         return this.order.transactions[i];

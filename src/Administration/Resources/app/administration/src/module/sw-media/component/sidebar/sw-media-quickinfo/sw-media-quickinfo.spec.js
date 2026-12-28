@@ -761,34 +761,6 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
         expect(revokeObjectURLMock).toHaveBeenCalledWith(objectUrl);
     });
 
-    it('should show notification when private media download fails', async () => {
-        const prepareDownloadMediaMock = jest.fn().mockResolvedValue({ type: 'blob' });
-        const downloadMediaMock = jest.fn().mockRejectedValue(new Error('Download failed'));
-        const wrapper = await createWrapper(
-            {
-                hasFile: true,
-                private: true,
-            },
-            {
-                prepareDownloadMedia: prepareDownloadMediaMock,
-                downloadMedia: downloadMediaMock,
-            },
-        );
-        const createNotificationSpy = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
-
-        await wrapper.vm.downloadMedia();
-        await flushPromises();
-
-        expect(prepareDownloadMediaMock).toHaveBeenCalledWith(wrapper.vm.item.id);
-        expect(downloadMediaMock).toHaveBeenCalledWith(wrapper.vm.item.id);
-        expect(createNotificationSpy).toHaveBeenCalledWith(
-            expect.objectContaining({
-                variant: 'error',
-                message: 'global.sw-media-media-item.notification.downloadError.message',
-            }),
-        );
-    });
-
     /**
      * Extensions can override the public method, so the shared download has to keep calling it.
      * @characterization

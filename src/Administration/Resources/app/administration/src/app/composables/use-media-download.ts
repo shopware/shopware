@@ -12,7 +12,8 @@ type DownloadableMedia = {
 
 type TriggerDownload = (url: string, fileName?: string | null) => void;
 
-function triggerDownload(url: string, fileName?: string | null): void {
+/** @private */
+export function triggerDownload(url: string, fileName?: string | null): void {
     const link = document.createElement('a');
     link.href = url;
 
@@ -35,10 +36,7 @@ function triggerDownload(url: string, fileName?: string | null): void {
  */
 export default function useMediaDownload(mediaService: MediaService): {
     downloadMedia: (media: DownloadableMedia, trigger?: TriggerDownload) => Promise<void>;
-    triggerDownload: TriggerDownload;
 } {
-    const { createNotificationError } = useNotification();
-
     /**
      * Components with a public `triggerDownload` method pass it as `trigger`, so that overrides of it keep working.
      */
@@ -63,11 +61,11 @@ export default function useMediaDownload(mediaService: MediaService): {
                 URL.revokeObjectURL(objectUrl);
             }
         } catch {
-            createNotificationError({
+            useNotification().createNotificationError({
                 message: 'global.sw-media-media-item.notification.downloadError.message',
             });
         }
     }
 
-    return { downloadMedia, triggerDownload };
+    return { downloadMedia };
 }

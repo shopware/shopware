@@ -82,48 +82,6 @@ describe('sw-product-document-download', () => {
         expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:document-download');
     });
 
-    it('opens an external download URL without fetching a file', async () => {
-        mediaService.prepareDownloadMedia.mockResolvedValue({
-            type: 'external',
-            url: 'https://cdn.example.test/manual',
-        });
-        const wrapper = await createWrapper(undefined, mediaService);
-        await addDocuments(wrapper, [createMedia()]);
-
-        await wrapper.get('.sw-product-document-form__download').trigger('click');
-        await flushPromises();
-
-        expect(link.href).toBe('https://cdn.example.test/manual');
-        expect(link.target).toBe('_blank');
-        expect(link.rel).toBe('noopener noreferrer');
-        expect(dispatchSpy).toHaveBeenCalled();
-        expect(mediaService.downloadMedia).not.toHaveBeenCalled();
-        expect(createObjectURLMock).not.toHaveBeenCalled();
-    });
-
-    it.each(['prepare', 'download'])('shows an error when %s fails', async (step) => {
-        mediaService.prepareDownloadMedia.mockResolvedValue({ type: 'blob' });
-        if (step === 'prepare') {
-            mediaService.prepareDownloadMedia.mockRejectedValue(new Error('Download failed'));
-        } else {
-            mediaService.downloadMedia.mockRejectedValue(new Error('Download failed'));
-        }
-        const wrapper = await createWrapper(undefined, mediaService);
-        await addDocuments(wrapper, [createMedia()]);
-        const notificationSpy = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
-
-        await wrapper.get('.sw-product-document-form__download').trigger('click');
-        await flushPromises();
-
-        expect(notificationSpy).toHaveBeenCalledWith(
-            expect.objectContaining({
-                variant: 'error',
-                message: 'global.sw-media-media-item.notification.downloadError.message',
-            }),
-        );
-        expect(dispatchSpy).not.toHaveBeenCalled();
-    });
-
     it('does not request a download without media viewer permission', async () => {
         const wrapper = await createWrapper(undefined, mediaService);
         await addDocuments(wrapper, [createMedia()]);

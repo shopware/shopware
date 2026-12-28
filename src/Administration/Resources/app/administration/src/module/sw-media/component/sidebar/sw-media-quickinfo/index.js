@@ -1,4 +1,4 @@
-import useMediaDownload from 'src/app/composables/use-media-download';
+import useMediaDownload, { triggerDownload } from 'src/app/composables/use-media-download';
 import { isPlayableMediaFormat, shouldShowUnsupportedFormatWarning } from 'src/app/service/media-format.service';
 import { isCaptionFile, isSubRipFile } from 'src/app/service/video-caption.service';
 import template from './sw-media-quickinfo.html.twig';
@@ -508,7 +508,7 @@ export default {
         },
 
         triggerDownload(url, fileName = null) {
-            useMediaDownload(this.mediaService).triggerDownload(url, fileName);
+            triggerDownload(url, fileName);
         },
     },
 };

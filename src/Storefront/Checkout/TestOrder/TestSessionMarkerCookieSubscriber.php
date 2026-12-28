@@ -24,7 +24,7 @@ class TestSessionMarkerCookieSubscriber implements EventSubscriberInterface
     /**
      * Whether the session is marked, absent while unknown.
      */
-    private const ATTRIBUTE_MARKED = 'sw-test-session-marked';
+    final public const ATTRIBUTE_MARKED = 'sw-test-session-marked';
 
     public static function getSubscribedEvents(): array
     {

@@ -22,6 +22,8 @@ use Shopware\Core\Content\Product\SalesChannel\Suggest\ProductSuggestRouteRespon
 use Shopware\Core\Content\Product\SalesChannel\Suggest\ResolvedCriteriaProductSuggestRoute;
 use Shopware\Core\Content\Product\SearchKeyword\ProductSearchBuilderInterface;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
@@ -78,6 +80,38 @@ class ResolvedCriteriaProductSuggestRouteTest extends TestCase
 
         static::assertInstanceOf(Criteria::class, $decorated->criteria);
         static::assertSame($expected, array_keys($decorated->criteria->getAggregations()));
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     * @param list<string> $expected
+     */
+    #[DataProvider('requestedAggregationProvider')]
+    public function testAggregationsOfTheCriteriaAreKeptUnlessTheClientResetsThem(array $query, array $expected): void
+    {
+        $decorated = new SuggestRouteStub();
+        $route = $this->createRouteWithListingProcessors($decorated);
+
+        $requested = new TermsAggregation('manufacturer', 'product.manufacturerId');
+        $criteria = (new Criteria())->addAggregation($requested, new CountAggregation('total', 'product.id'));
+
+        $route->load(new Request(array_merge(['search' => 'foo'], $query)), static::createStub(SalesChannelContext::class), $criteria);
+
+        static::assertInstanceOf(Criteria::class, $decorated->criteria);
+        static::assertSame($expected, array_keys($decorated->criteria->getAggregations()));
+
+        if ($query === []) {
+            static::assertSame($requested, $decorated->criteria->getAggregation('manufacturer'));
+        }
+    }
+
+    public static function requestedAggregationProvider(): \Generator
+    {
+        yield 'without the flag, only the aggregations of the criteria are computed' => [[], ['manufacturer', 'total']];
+
+        yield 'a true flag also resets the aggregations of the criteria' => [['no-aggregations' => '1'], []];
+
+        yield 'a false flag adds the listing aggregations' => [['no-aggregations' => '0'], ['manufacturer', 'total', 'price', 'shipping-free-filter']];
     }
 
     #[DisabledFeatures(['v6.8.0.0'])]

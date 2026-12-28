@@ -55,12 +55,6 @@ class ResolvedCriteriaProductSuggestRoute extends AbstractProductSuggestRoute
             throw ProductException::missingRequestParameter('search');
         }
 
-        if (Feature::isActive('v6.8.0.0')
-            && RequestParamHelper::get($request, 'no-aggregations') === null
-            && !RequestParamHelper::get($request, 'only-aggregations')) {
-            $request->request->set('no-aggregations', true);
-        }
-
         $criteria->addState(ProductSuggestRoute::STATE);
         $criteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
 
@@ -70,7 +64,16 @@ class ResolvedCriteriaProductSuggestRoute extends AbstractProductSuggestRoute
 
         $this->searchBuilder->build($request, $criteria, $context);
 
+        $requestedAggregations = $criteria->getAggregations();
+
         $this->processor->prepare($request, $criteria, $context);
+
+        if (Feature::isActive('v6.8.0.0')
+            && RequestParamHelper::get($request, 'no-aggregations') === null
+            && !RequestParamHelper::get($request, 'only-aggregations')) {
+            $criteria->resetAggregations();
+            $criteria->addAggregation(...array_values($requestedAggregations));
+        }
 
         $this->eventDispatcher->dispatch(
             new ProductSuggestCriteriaEvent($request, $criteria, $context),

@@ -1105,7 +1105,8 @@ A tool that only calls `applyDefaultIncludes()` keeps returning the whole `trans
 
 With the next major, `/store-api/search-suggest` computes the listing aggregations only when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`.
 A search suggestion does not show them, but every suggest request pays for an aggregation query and for loading the manufacturers and property options of the buckets.
-Clients that read aggregations from the suggest response can send `no-aggregations` with the value `0` now, which does not change the response in 6.7.
+Aggregations sent in the criteria are still computed.
+Clients that read the listing aggregations from the suggest response can send `no-aggregations` with the value `0` now, which does not change the response in 6.7.
 Clients that do not need them can send `no-aggregations` with the value `1` now to skip them.
 
 ### Product stream preview requires `product:read`

@@ -65,6 +65,7 @@
     "./scripts/codemods/**/*.ts",
     "./scripts/extensionTooling/**/*.ts",
     "./scripts/generate-public-api/**/*.ts",
+    "./scripts/generate-global-components/**/*.ts",
     "./scripts/generate-shopware-modules/**/*.ts",
     "./test/**/*.d.ts",
     "./test/**/*.ts",

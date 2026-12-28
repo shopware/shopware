@@ -9,6 +9,8 @@ use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\AvgAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MaxAggregation;
@@ -16,6 +18,9 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MinAg
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\SumAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\Bucket;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\DateHistogramResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Bucket\TermsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\AvgResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\CountResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\MaxResult;
@@ -23,6 +28,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\StatsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\SumResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntityAggregatorHydrator;
 
@@ -33,6 +39,65 @@ use Shopware\Elasticsearch\Framework\DataAbstractionLayer\ElasticsearchEntityAgg
 #[CoversClass(ElasticsearchEntityAggregatorHydrator::class)]
 class ElasticsearchEntityAggregatorHydratorTest extends TestCase
 {
+    public function testHydrateTermsSortedByCount(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAggregation(new TermsAggregation('manufacturers', 'manufacturerId', null, new FieldSorting('_count', FieldSorting::DESCENDING)));
+
+        $hydrator = new ElasticsearchEntityAggregatorHydrator(static::createStub(DefinitionInstanceRegistry::class));
+        $result = $hydrator->hydrate(new ProductDefinition(), $criteria, Context::createDefaultContext(), [
+            'aggregations' => [
+                'manufacturers' => ['buckets' => [
+                    ['key' => 'm2', 'doc_count' => 3],
+                    ['key' => 'm1', 'doc_count' => 1],
+                ]],
+            ],
+        ]);
+
+        static::assertEquals(
+            new TermsResult('manufacturers', [new Bucket('m2', 3, null), new Bucket('m1', 1, null)]),
+            $result->get('manufacturers')
+        );
+    }
+
+    /**
+     * @param list<Bucket> $expected
+     */
+    #[DataProvider('dateHistogramSortedByCountProvider')]
+    public function testHydrateDateHistogramSortedByCount(string $direction, array $expected): void
+    {
+        $criteria = new Criteria();
+        $criteria->addAggregation(new DateHistogramAggregation('histogram', 'releaseDate', DateHistogramAggregation::PER_MONTH, new FieldSorting('_count', $direction)));
+
+        $hydrator = new ElasticsearchEntityAggregatorHydrator(static::createStub(DefinitionInstanceRegistry::class));
+        $result = $hydrator->hydrate(new ProductDefinition(), $criteria, Context::createDefaultContext(), [
+            'aggregations' => [
+                'histogram' => ['buckets' => [
+                    ['key' => ['histogram.key' => '2019-01-01 00:00:00'], 'doc_count' => 2],
+                    ['key' => ['histogram.key' => '2019-02-01 00:00:00'], 'doc_count' => 1],
+                    ['key' => ['histogram.key' => '2019-03-01 00:00:00'], 'doc_count' => 3],
+                ]],
+            ],
+        ]);
+
+        static::assertEquals(new DateHistogramResult('histogram', $expected), $result->get('histogram'));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<Bucket>}>
+     */
+    public static function dateHistogramSortedByCountProvider(): iterable
+    {
+        yield 'fullest interval first' => [
+            FieldSorting::DESCENDING,
+            [new Bucket('2019-03-01 00:00:00', 3, null), new Bucket('2019-01-01 00:00:00', 2, null), new Bucket('2019-02-01 00:00:00', 1, null)],
+        ];
+        yield 'emptiest interval first' => [
+            FieldSorting::ASCENDING,
+            [new Bucket('2019-02-01 00:00:00', 1, null), new Bucket('2019-01-01 00:00:00', 2, null), new Bucket('2019-03-01 00:00:00', 3, null)],
+        ];
+    }
+
     /**
      * @param array<string, mixed> $response
      */

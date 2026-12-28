@@ -105,6 +105,59 @@ class CriteriaParserTest extends TestCase
         ], $esAgg->toArray());
     }
 
+    /**
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('termsSortedByCountProvider')]
+    public function testTermsSortedByCountUseTheBucketOrderOfTheServer(?int $limit, string $direction, array $expected): void
+    {
+        $aggregation = new TermsAggregation('manufacturers', 'manufacturerId', $limit, new FieldSorting('_count', $direction));
+
+        $esAgg = (new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        ))->parseAggregation($aggregation, $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertInstanceOf(\OpenSearchDSL\Aggregation\Bucketing\TermsAggregation::class, $esAgg);
+        static::assertSame(['terms' => $expected], $esAgg->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{?int, string, array<string, mixed>}>
+     */
+    public static function termsSortedByCountProvider(): iterable
+    {
+        yield 'all buckets' => [
+            null,
+            FieldSorting::DESCENDING,
+            ['field' => 'manufacturerId', 'size' => 10000, 'order' => ['_count' => 'desc']],
+        ];
+        yield 'every shard reports more buckets than the limit' => [
+            3,
+            FieldSorting::ASCENDING,
+            ['field' => 'manufacturerId', 'size' => '3', 'order' => ['_count' => 'asc'], 'shard_size' => 10000],
+        ];
+    }
+
+    public function testDateHistogramSortedByCountHasNoSortingSource(): void
+    {
+        $aggregation = new DateHistogramAggregation('histogram', 'releaseDate', DateHistogramAggregation::PER_DAY, new FieldSorting('_count', FieldSorting::DESCENDING));
+
+        $esAgg = (new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        ))->parseAggregation($aggregation, $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertInstanceOf(CompositeAggregation::class, $esAgg);
+        static::assertSame(
+            ['histogram.key'],
+            array_map(static fn (array $source): string => (string) array_key_first($source), $esAgg->toArray()['composite']['sources']),
+            'A source on _count drops every document, because no document has that field'
+        );
+    }
+
     public function testDateHistogramRequestsMoreBucketsThanTheServerDefault(): void
     {
         $aggregation = new DateHistogramAggregation('histogram', 'releaseDate', DateHistogramAggregation::PER_DAY);

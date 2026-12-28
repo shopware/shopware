@@ -303,7 +303,9 @@ class CriteriaParser
 
     protected function parseTermsAggregation(TermsAggregation $aggregation, string $fieldName, EntityDefinition $definition, Context $context): AbstractAggregation
     {
-        if ($aggregation->getSorting() === null) {
+        $fieldSorting = $aggregation->getSorting();
+
+        if ($fieldSorting === null || $fieldSorting->getField() === '_count') {
             $terms = new Bucketing\TermsAggregation($aggregation->getName(), $fieldName);
 
             if ($nested = $aggregation->getAggregation()) {
@@ -319,15 +321,23 @@ class CriteriaParser
                 $terms->addParameter('size', (string) $aggregation->getLimit());
             }
 
+            if ($fieldSorting) {
+                $terms->addParameter('order', ['_count' => $fieldSorting->getDirection() === FieldSorting::ASCENDING ? 'asc' : 'desc']);
+
+                if ($aggregation->getLimit()) {
+                    $terms->addParameter('shard_size', ElasticsearchHelper::MAX_SIZE_VALUE);
+                }
+            }
+
             return $terms;
         }
 
         $composite = new CompositeAggregation($aggregation->getName());
 
-        $accessor = $this->buildAccessor($definition, $aggregation->getSorting()->getField(), $context);
+        $accessor = $this->buildAccessor($definition, $fieldSorting->getField(), $context);
 
         $sorting = new Bucketing\TermsAggregation($aggregation->getName() . '.sorting', $accessor);
-        $sorting->addParameter('order', $aggregation->getSorting()->getDirection());
+        $sorting->addParameter('order', $fieldSorting->getDirection());
         $composite->addSource($sorting);
 
         $terms = new Bucketing\TermsAggregation($aggregation->getName() . '.key', $fieldName);
@@ -393,7 +403,8 @@ class CriteriaParser
     {
         $composite = new CompositeAggregation($aggregation->getName());
 
-        if ($fieldSorting = $aggregation->getSorting()) {
+        $fieldSorting = $aggregation->getSorting();
+        if ($fieldSorting && $fieldSorting->getField() !== '_count') {
             $accessor = $this->buildAccessor($definition, $fieldSorting->getField(), $context);
 
             $sorting = new Bucketing\TermsAggregation($aggregation->getName() . '.sorting', $accessor);

@@ -34,6 +34,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\StatsResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\Metric\SumResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Elasticsearch\ElasticsearchException;
@@ -211,6 +212,12 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
             $buckets[] = new Bucket($value, $bucket['doc_count'], $nested);
         }
 
+        $sorting = $aggregation->getSorting();
+        if ($sorting?->getField() === '_count') {
+            $direction = $sorting->getDirection() === FieldSorting::ASCENDING ? 1 : -1;
+            usort($buckets, static fn (Bucket $a, Bucket $b): int => $direction * ($a->getCount() <=> $b->getCount()));
+        }
+
         return new DateHistogramResult($aggregation->getName(), $buckets);
     }
 
@@ -219,7 +226,7 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
      */
     private function hydrateTermsAggregation(TermsAggregation $aggregation, array $result, Context $context): ?TermsResult
     {
-        if ($aggregation->getSorting()) {
+        if ($aggregation->getSorting() && $aggregation->getSorting()->getField() !== '_count') {
             return $this->hydrateSortedTermsAggregation($aggregation, $result, $context);
         }
 

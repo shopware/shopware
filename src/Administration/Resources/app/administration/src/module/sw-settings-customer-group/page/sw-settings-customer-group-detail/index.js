@@ -97,6 +97,7 @@ export default {
             criteria
                 .getAssociation('registrationSalesChannels')
                 .getAssociation('seoUrls')
+                .addFilter(Criteria.equals('foreignKey', this.customerGroupId))
                 .addFilter(Criteria.equals('pathInfo', `/customer-group-registration/${this.customerGroupId}`))
                 .addFilter(Criteria.equals('isCanonical', true))
                 .addAssociation('language');
@@ -111,6 +112,7 @@ export default {
                 .addAssociation('domains')
                 .addAssociation('seoUrls')
                 .getAssociation('seoUrls')
+                .addFilter(Criteria.equals('foreignKey', this.customerGroupId))
                 .addFilter(Criteria.equals('pathInfo', `/customer-group-registration/${this.customerGroupId}`))
                 .addFilter(Criteria.equals('isCanonical', true))
                 .addAssociation('language');

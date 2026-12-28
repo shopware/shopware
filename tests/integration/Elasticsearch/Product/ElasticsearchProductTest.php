@@ -2481,7 +2481,7 @@ class ElasticsearchProductTest extends TestCase
 
         $product = $products[$ids->get('dal-1')];
 
-        static::assertSame('2019-01-01T10:11:00+00:00', $product['releaseDate']);
+        static::assertSame('2019-01-01T10:11:00.000+00:00', $product['releaseDate']);
     }
 
     public function testProductSizeWidthHeightStockSales(): void
@@ -2947,7 +2947,7 @@ class ElasticsearchProductTest extends TestCase
         $criteria->addFilter(new EqualsFilter('createdAt', '2019-01-01 10:11:00.123'));
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
-        static::assertCount(1, $result->getIds());
+        static::assertCount(0, $result->getIds());
 
         $criteria = $this->createEsAwareCriteria();
         $criteria->addFilter(new EqualsFilter('releaseDate', '2019/01/01 10:11:00'));
@@ -2960,6 +2960,91 @@ class ElasticsearchProductTest extends TestCase
         $result = $this->createEntitySearcher()->search($this->productDefinition, $criteria, $this->context);
 
         static::assertCount(1, $result->getIds());
+    }
+
+    public function testDateFieldsKeepMillisecondsLikeTheDal(): void
+    {
+        $ids = self::$indexedIds;
+
+        $this->productRepository->upsert([
+            (new ProductBuilder($ids, 'ms-late', 10))
+                ->price(100)
+                ->visibility()
+                ->releaseDate('2019-01-03 10:11:00.357')
+                ->createdAt('2019-01-03 10:11:00.357')
+                ->build(),
+            (new ProductBuilder($ids, 'ms-early', 10))
+                ->price(100)
+                ->visibility()
+                ->releaseDate('2019-01-03 10:11:00.123')
+                ->createdAt('2019-01-03 10:11:00.123')
+                ->build(),
+        ], $this->context);
+
+        try {
+            $document = $this->definition->fetch([$ids->getBytes('ms-late')], $this->createIndexingContext())[$ids->get('ms-late')];
+            static::assertSame('2019-01-03T10:11:00.357+00:00', $document['createdAt']);
+            static::assertSame('2019-01-03T10:11:00.357+00:00', $document['releaseDate']);
+
+            $cases = [
+                'equals with milliseconds' => [
+                    (new Criteria($ids->getList(['ms-early', 'ms-late'])))
+                        ->addFilter(new EqualsFilter('createdAt', '2019-01-03 10:11:00.357')),
+                    ['ms-late'],
+                ],
+                'gte with milliseconds' => [
+                    (new Criteria($ids->getList(['ms-early', 'ms-late'])))
+                        ->addFilter(new RangeFilter('createdAt', [RangeFilter::GTE => '2019-01-03 10:11:00.200'])),
+                    ['ms-late'],
+                ],
+                'ascending within one second' => [
+                    (new Criteria($ids->getList(['ms-late', 'ms-early'])))
+                        ->addSorting(new FieldSorting('createdAt', FieldSorting::ASCENDING)),
+                    ['ms-early', 'ms-late'],
+                ],
+                'descending within one second' => [
+                    (new Criteria($ids->getList(['ms-early', 'ms-late'])))
+                        ->addSorting(new FieldSorting('createdAt', FieldSorting::DESCENDING)),
+                    ['ms-late', 'ms-early'],
+                ],
+            ];
+
+            foreach ($cases as $case => [$criteria, $expected]) {
+                $esCriteria = clone $criteria;
+                $esCriteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+
+                $results = [
+                    'DAL' => $this->productRepository->searchIds($criteria, $this->context)->getIds(),
+                    'Elasticsearch' => $this->createEntitySearcher()->search($this->productDefinition, $esCriteria, $this->context)->getIds(),
+                ];
+
+                foreach ($results as $source => $actual) {
+                    static::assertSame(array_values($ids->getList($expected)), $actual, $source . ': ' . $case);
+                }
+            }
+
+            $criteria = new Criteria($ids->getList(['ms-early', 'ms-late']));
+            $criteria->addAggregation(new MaxAggregation('max-created-at', 'product.createdAt'));
+
+            $esCriteria = clone $criteria;
+            $esCriteria->addState(Criteria::STATE_ELASTICSEARCH_AWARE);
+
+            $results = [
+                'DAL' => $this->productRepository->aggregate($criteria, $this->context),
+                'Elasticsearch' => $this->createEntityAggregator()->aggregate($this->productDefinition, $esCriteria, $this->context),
+            ];
+
+            foreach ($results as $source => $aggregations) {
+                $max = $aggregations->get('max-created-at');
+                static::assertInstanceOf(MaxResult::class, $max);
+
+                $value = $max->getMax();
+                $millis = \is_string($value) ? (int) (new \DateTimeImmutable($value))->format('Uv') : (int) $value;
+                static::assertSame(1546510260357, $millis, $source);
+            }
+        } finally {
+            $this->productRepository->delete([['id' => $ids->get('ms-late')], ['id' => $ids->get('ms-early')]], $this->context);
+        }
     }
 
     protected function getDiContainer(): ContainerInterface

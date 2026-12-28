@@ -1108,6 +1108,18 @@ A `translated` block without any listed field is dropped, and listing `translate
 MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
 A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
 
+### Product stream preview requires `product:read`
+
+`POST /api/_admin/product-stream-preview/{salesChannelId}` now returns HTTP 403 for users and integrations without the `product:read` privilege.
+Add `product:read` to custom roles that use this route.
+The optional query parameter `ignoreVisibility` lists the products of every sales channel and is `false` by default.
+
+### Unreachable external media URLs return HTTP 400
+
+`POST /api/_action/media/external-link` now returns HTTP 400 with code `CONTENT__MEDIA_CANNOT_OPEN_SOURCE_STREAM_TO_READ` when the external URL redirects, returns an error or is unreachable.
+Before, these requests failed with HTTP 500.
+Send the final URL of the file, because redirects are not followed.
+
 ## App System
 
 ### Send mails from custom flow events triggered through the API

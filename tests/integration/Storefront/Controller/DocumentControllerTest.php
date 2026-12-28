@@ -441,9 +441,7 @@ class DocumentControllerTest extends TestCase
         static::getContainer()->get('product.repository')
             ->create($products, Context::createDefaultContext());
 
-        $cart = static::getContainer()->get(Processor::class)->process($cart, $this->salesChannelContext, new CartBehavior());
-
-        return $cart;
+        return static::getContainer()->get(Processor::class)->process($cart, $this->salesChannelContext, new CartBehavior());
     }
 
     private function persistCart(Cart $cart): string

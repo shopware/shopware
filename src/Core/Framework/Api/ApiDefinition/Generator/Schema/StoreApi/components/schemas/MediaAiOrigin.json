@@ -1,0 +1,14 @@
+{
+    "openapi": "3.2.0",
+    "info": [],
+    "paths": [],
+    "components": {
+        "schemas": {
+            "MediaAiOrigin": {
+                "type": "string",
+                "enum": ["ai_generated", "ai_modified"],
+                "description": "Whether the file was generated (`ai_generated`) or edited (`ai_modified`) with generative AI. The value is self-declared by the uploader and not verified."
+            }
+        }
+    }
+}

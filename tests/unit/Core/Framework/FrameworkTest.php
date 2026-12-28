@@ -22,6 +22,7 @@ use Shopware\Core\Framework\Framework;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\Api\Acl\fixtures\AclTestController;
 use Shopware\Core\Framework\Test\DependencyInjection\CompilerPass\ContainerVisibilityCompilerPass;
+use Shopware\Core\Framework\Test\DependencyInjection\CompilerPass\FixedOAuthEncryptionKeyCompilerPass;
 use Shopware\Core\Framework\Test\RateLimiter\DisableRateLimiterCompilerPass;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInstanceRegistry;
@@ -73,6 +74,7 @@ class FrameworkTest extends TestCase
         $passes = $container->getCompilerPassConfig()->getBeforeOptimizationPasses();
         static::assertNotCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof DisableRateLimiterCompilerPass));
         static::assertNotCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof ContainerVisibilityCompilerPass));
+        static::assertNotCount(0, array_filter($passes, static fn (CompilerPassInterface $pass): bool => $pass instanceof FixedOAuthEncryptionKeyCompilerPass));
     }
 
     #[TestDox('boot registers the feature flags and applies the runtime configuration')]

@@ -71,7 +71,7 @@ class SystemCheckCommand extends Command
         $this->printOutput($input, $output, $verbose, $result, $format);
 
         foreach ($result as $check) {
-            if ($check->healthy !== true) {
+            if ($check->healthy === false) {
                 return Command::FAILURE;
             }
         }

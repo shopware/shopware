@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\System\CustomEntity\Xml;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\CustomEntity\CustomEntityException;
@@ -55,6 +56,7 @@ class CustomEntityXmlSchemaValidatorTest extends TestCase
     }
 
     #[DataProvider('validFieldNameProvider')]
+    #[DoesNotPerformAssertions]
     public function testValidateAllowsValidFieldNames(string $fieldName): void
     {
         $dom = new \DOMDocument();
@@ -68,8 +70,6 @@ class CustomEntityXmlSchemaValidatorTest extends TestCase
         $entities = Entities::fromArray([
             'entities' => [Entity::fromXml($dom->documentElement)],
         ]);
-
-        static::expectNotToPerformAssertions();
 
         (new CustomEntityXmlSchemaValidator(new CustomEntityNameValidator()))->validate(new CustomEntityXmlSchema(__DIR__, $entities));
     }

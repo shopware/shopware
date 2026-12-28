@@ -8,7 +8,7 @@ use OpenSearchDSL\Aggregation\Bucketing\CompositeAggregation;
 use OpenSearchDSL\Aggregation\Bucketing\NestedAggregation;
 use OpenSearchDSL\Aggregation\Bucketing\ReverseNestedAggregation;
 use OpenSearchDSL\Aggregation\Metric;
-use OpenSearchDSL\Aggregation\Metric\ValueCountAggregation;
+use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\BuilderInterface;
 use OpenSearchDSL\Query\Compound\BoolQuery;
 use OpenSearchDSL\Query\Compound\DisMaxQuery;
@@ -94,7 +94,8 @@ class CriteriaParser
     public function __construct(
         private readonly EntityDefinitionQueryHelper $helper,
         private readonly CustomFieldService $customFieldService,
-        private readonly AbstractKeyValueStorage $storage
+        private readonly AbstractKeyValueStorage $storage,
+        private readonly ?int $precisionThreshold = null,
     ) {
     }
 
@@ -526,13 +527,22 @@ class CriteriaParser
             $aggregation instanceof MaxAggregation => new Metric\MaxAggregation($aggregation->getName(), $fieldName),
             $aggregation instanceof MinAggregation => new Metric\MinAggregation($aggregation->getName(), $fieldName),
             $aggregation instanceof SumAggregation => new Metric\SumAggregation($aggregation->getName(), $fieldName),
-            $aggregation instanceof CountAggregation => new ValueCountAggregation($aggregation->getName(), $fieldName),
+            $aggregation instanceof CountAggregation => $this->parseCountAggregation($aggregation, $fieldName),
             $aggregation instanceof FilterAggregation => $this->parseFilterAggregation($aggregation, $definition, $context),
             $aggregation instanceof TermsAggregation => $this->parseTermsAggregation($aggregation, $fieldName, $definition, $context),
             $aggregation instanceof DateHistogramAggregation => $this->parseDateHistogramAggregation($aggregation, $fieldName, $definition, $context),
             $aggregation instanceof RangeAggregation => $this->parseRangeAggregation($aggregation, $fieldName),
             default => throw ElasticsearchException::unsupportedAggregation($aggregation::class),
         };
+    }
+
+    private function parseCountAggregation(CountAggregation $aggregation, string $fieldName): CardinalityAggregation
+    {
+        $cardinality = new CardinalityAggregation($aggregation->getName());
+        $cardinality->setField($fieldName);
+        $cardinality->setPrecisionThreshold($this->precisionThreshold);
+
+        return $cardinality;
     }
 
     private function parseEqualsFilter(EqualsFilter $filter, EntityDefinition $definition, Context $context): BuilderInterface

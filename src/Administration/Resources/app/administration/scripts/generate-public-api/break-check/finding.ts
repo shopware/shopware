@@ -10,8 +10,8 @@ import type { SourceLine } from '../model/source-line';
 /**
  * @private
  *
- * In this order the summary prints the groups. `Allowed` is a change that a marker announced, and `Private` a
- * change to a private element, which is never public API.
+ * In this order the summary prints the groups. `Allowed` is a change that a marker announced or a break that
+ * `accepted-breaks.ts` accepts, and `Private` a change to a private element, which is never public API.
  */
 export const FINDING_GROUPS = [
     'Break',
@@ -29,7 +29,7 @@ export type FindingGroup = (typeof FINDING_GROUPS)[number];
  *
  * One change the break check reports. `element` is the element id, for example
  * `component:sw-card/block:sw_card_header`. `alsoAffects` names the extend children that inherit the change, or
- * the services that share the change of their class.
+ * the services that share the change of their class. `accepted` is the reason why a break is made on purpose.
  */
 export interface Finding {
     group: FindingGroup;
@@ -41,6 +41,7 @@ export interface Finding {
     possibleRename?: string;
     alsoAffects?: string[];
     at?: string;
+    accepted?: string;
 }
 
 /**

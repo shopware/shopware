@@ -65,10 +65,11 @@ class ApiAwareTest extends TestCase
         $expected = \json_decode($expected, true, flags: \JSON_THROW_ON_ERROR);
 
         if (Feature::isActive('v6.8.0.0')) {
-            // Deprecated fields removed with v6.8.0.0; user_recovery.createdAt loses ApiAware
-            // because defineFields() now overrides the ApiAware default field
+            // Deprecated fields removed with v6.8.0.0; the user_recovery definition is unregistered
+            // entirely, the table is owned by UserRecoveryStorage through SQL
             $expected = array_values(array_diff($expected, [
                 'user_recovery.createdAt',
+                'user_recovery.updatedAt',
                 'category.cmsPageIdSwitched',
                 'product.states',
                 'order_address.vatId',

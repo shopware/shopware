@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@currents/playwright": "2.3.3",
-    "@shopware-ag/acceptance-test-suite": "12.28.1",
+    "@shopware-ag/acceptance-test-suite": "12.28.3",
     "@shopware/api-client": "1.4.0",
     "lighthouse": "12.6.1",
     "playwright-lighthouse": "4.0.0"
@@ -60,6 +60,9 @@
     "js-yaml": "4.3.2",
     "tmp": "0.2.7",
     "i18next": "26.3.4",
-    "ws": "8.23.1"
+    "ws": "8.23.1",
+    "semver@5": "5.7.3",
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6"
   }
 }

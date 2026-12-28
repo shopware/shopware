@@ -162,11 +162,19 @@ class CustomerRecoveryService
 
     private function findByToken(#[\SensitiveParameter] string $token, Context $context): ?CustomerRecoveryEntity
     {
+        $fingerprint = $this->hasher->fingerprint($token);
         $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('hash', $this->hasher->fingerprint($token)));
+        $criteria->addFilter(new EqualsFilter('hash', $fingerprint));
         $criteria->addAssociation('customer');
 
-        return $this->customerRecoveryRepository->search($criteria, $context)->getEntities()->first();
+        $recovery = $this->customerRecoveryRepository->search($criteria, $context)->getEntities()->first();
+
+        // The database collation can match a different spelling of the stored token.
+        if ($recovery === null || !hash_equals($recovery->getHash(), $fingerprint)) {
+            return null;
+        }
+
+        return $recovery;
     }
 
     private function isExpired(CustomerRecoveryEntity $recovery): bool

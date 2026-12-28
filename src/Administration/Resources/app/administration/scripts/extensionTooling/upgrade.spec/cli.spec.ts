@@ -57,7 +57,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
 
         expect(exitCode).toBe(0);
         expect(report).toContain('Dry run, nothing was written.');
-        expect(report).toContain('bin/console administration:upgrade-extensions -- --only=AcmeUpgrade --target=6.8 --write');
+        expect(report).toContain('bin/console administration:upgrade-extensions -- --only=AcmeUpgrade --target=6.9 --write');
     });
 
     it('says so when a non-interactive run upgrades every writable extension', async () => {
@@ -151,7 +151,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
         ]);
 
         expect(exitCode).toBe(2);
-        expect(output.join('\n')).toContain('ships codemods up to 6.8');
+        expect(output.join('\n')).toContain('ships codemods up to 6.9');
     });
 
     it('lists the codemods per target', async () => {

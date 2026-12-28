@@ -60,6 +60,8 @@ class DefinitionValidator
         'product.cheapest_price_accessor',
         'sales_channel_domain.external_storefront_language_id',
         'product_document.media',
+        // @deprecated tag:v6.8.0 - Remove, user recovery is managed outside of the DAL entirely.
+        'user_recovery.token_verifier',
     ];
 
     /**

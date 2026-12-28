@@ -2,6 +2,58 @@
     "openapi": "3.2.0",
     "info": [],
     "paths": {
+        "/_action/user/user-recovery/token/check": {
+            "post": {
+                "tags": ["Authorization & Authentication"],
+                "summary": "Check an administration password recovery token",
+                "description": "Checks whether the token from a recovery link can still be used to reset an administration password. Checking a token leaves it available for redemption. The token travels in the request body so that it is not recorded in access logs or caches.",
+                "operationId": "checkUserRecoveryToken",
+                "security": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["token"],
+                                "properties": {
+                                    "token": {
+                                        "type": "string",
+                                        "description": "The token from the recovery link."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": { "description": "The token is valid." },
+                    "400": { "description": "The token is missing, invalid, expired, its account is no longer eligible, or recovery is disabled." }
+                }
+            }
+        },
+        "/_action/user/user-recovery/hash": {
+            "get": {
+                "tags": ["Authorization & Authentication"],
+                "summary": "Check an administration password recovery token",
+                "description": "Deprecated in 6.7 and removed in 6.8, because the token appears in the query string. Use POST /_action/user/user-recovery/token/check instead.",
+                "operationId": "checkUserRecoveryHashLegacy",
+                "deprecated": true,
+                "security": [],
+                "parameters": [
+                    {
+                        "name": "hash",
+                        "in": "query",
+                        "required": true,
+                        "schema": { "type": "string" }
+                    }
+                ],
+                "responses": {
+                    "200": { "description": "The token is valid." },
+                    "400": { "description": "The token is missing, invalid, expired, its account is no longer eligible, or recovery is disabled." }
+                }
+            }
+        },
         "\/_action\/user\/logout": {
             "post": {
                 "tags": [

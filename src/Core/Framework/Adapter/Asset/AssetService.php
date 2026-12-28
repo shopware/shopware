@@ -9,10 +9,15 @@ use League\Flysystem\UnableToCreateDirectory;
 use League\Flysystem\UnableToDeleteDirectory;
 use League\Flysystem\UnableToReadFile;
 use League\Flysystem\Visibility;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatch;
 use Shopware\Core\Framework\Adapter\Filesystem\Plugin\CopyBatchInput;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
+use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Deprecation\BCChange\ClassMoved;
@@ -26,6 +31,7 @@ use Shopware\Core\Framework\Plugin\Exception\PluginNotFoundException;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Framework\Plugin\PluginException;
 use Shopware\Core\Framework\Util\Hasher;
+use Shopware\Core\Installer\Installer;
 use Symfony\Component\DependencyInjection\Exception\ParameterNotFoundException;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Filesystem\Path;
@@ -55,6 +61,8 @@ class AssetService
         private readonly SourceResolver $sourceResolver,
         private readonly ParameterBagInterface $parameterBag,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly LoggerInterface $logger = new NullLogger(),
+        private readonly AppAssetFileFilter $appAssetFileFilter = new AppAssetFileFilter(),
     ) {
     }
 
@@ -65,6 +73,7 @@ class AssetService
      * @throws UnableToCheckExistence
      * @throws UnableToCreateDirectory
      * @throws UnableToDeleteDirectory
+     * @throws AdapterException if the bundle name resolves to no asset directory of its own or a file path resolves outside of it
      */
     public function copyAssetsFromBundle(string $bundleName, bool $force = false): void
     {
@@ -77,6 +86,7 @@ class AssetService
      * @throws UnableToCreateDirectory
      * @throws UnableToCheckExistence
      * @throws FilesystemException
+     * @throws AdapterException if the bundle name resolves to no asset directory of its own or a file path resolves outside of it
      */
     public function copyAssets(BundleInterface $bundle, bool $force = false): void
     {
@@ -99,21 +109,27 @@ class AssetService
      * @throws UnableToCheckExistence
      * @throws UnableToCreateDirectory
      * @throws UnableToDeleteDirectory
+     * @throws AdapterException
      */
     public function copyAssetsFromApp(string $appName, string $appPath, bool $force = false): void
     {
-        $fs = $this->sourceResolver->filesystemForAppName($appName);
+        $this->getAppAssetDirectory($appName);
 
-        if (!$fs->has(self::EXTENSION_RESOURCES_DIRECTORY)) {
+        $fs = $this->sourceResolver->filesystemForAppName($appName);
+        $publicDirectory = $fs->path(self::EXTENSION_RESOURCES_DIRECTORY);
+
+        if (!$fs->has(self::EXTENSION_RESOURCES_DIRECTORY) || !\is_dir($publicDirectory)) {
+            // Files published by a previous version may include unsafe ones, which must not stay public.
+            $this->removeObsoleteAppAssets($appName);
+
             return;
         }
-
-        $publicDirectory = $fs->path(self::EXTENSION_RESOURCES_DIRECTORY);
 
         $this->copyAssetsFromBundleOrApp(
             $publicDirectory,
             $appName,
             $force,
+            isApp: true,
         );
     }
 
@@ -153,7 +169,7 @@ class AssetService
     {
         $deleteFiles = \func_num_args() > 1 ? (bool) \func_get_arg(1) : true;
 
-        if ($deleteFiles) {
+        if ($deleteFiles && $this->getAssetDirectory($name) !== null) {
             $this->assetFilesystem->deleteDirectory($this->getTargetDirectory($name));
         }
 
@@ -161,6 +177,78 @@ class AssetService
 
         unset($manifest[mb_strtolower($name)]);
         $this->writeManifest($manifest);
+    }
+
+    /**
+     * @internal
+     *
+     * @param list<string> $allAppNames
+     *
+     * @throws \JsonException
+     * @throws FilesystemException
+     * @throws UnableToDeleteDirectory
+     */
+    public function removeAssetsOfApp(string $appName, array $allAppNames): void
+    {
+        $assetDirectory = $this->getAssetDirectory($appName);
+
+        if ($assetDirectory === null
+            || $this->findBundleByAssetDirectory($assetDirectory) !== null
+            || $this->findOtherAppByAssetDirectory($appName, $assetDirectory, $allAppNames) !== null
+        ) {
+            return;
+        }
+
+        $this->removeAssets($appName);
+    }
+
+    /**
+     * @internal
+     *
+     * @param list<string> $allAppNames
+     *
+     * @throws AdapterException if the app has no asset directory of its own below "bundles" or a file in "Resources/public" lies outside of it
+     */
+    public function validateAppAssetDirectory(Manifest $manifest, array $allAppNames): void
+    {
+        $appName = $manifest->getMetadata()->getName();
+        $assetDirectory = $this->getAppAssetDirectory($appName);
+        $otherAppName = $this->findOtherAppByAssetDirectory($appName, $assetDirectory, $allAppNames);
+
+        if ($otherAppName !== null) {
+            throw AdapterException::assetDirectoryInUse($appName, $otherAppName);
+        }
+
+        $publicDirectory = $this->sourceResolver->filesystemForManifest($manifest)->path(self::EXTENSION_RESOURCES_DIRECTORY);
+
+        if (!is_dir($publicDirectory)) {
+            return;
+        }
+
+        foreach ($this->getBundleFiles($publicDirectory, isApp: false) as $file) {
+            if (!$this->isInsideAssetDirectory($file->getRelativePathname())) {
+                throw AdapterException::invalidAssetPath($this->getTargetDirectory($appName), $file->getRelativePathname());
+            }
+        }
+    }
+
+    /**
+     * @throws \JsonException
+     * @throws FilesystemException
+     */
+    private function removeObsoleteAppAssets(string $appName): void
+    {
+        $appName = mb_strtolower($appName);
+
+        if (!isset($this->getManifest()[$appName]) && !$this->assetFilesystem->directoryExists($this->getTargetDirectory($appName))) {
+            return;
+        }
+
+        $this->removeAssetsOfApp($appName, []);
+
+        if (!EnvironmentHelper::getVariable('SHOPWARE_SKIP_ASSET_INSTALL_CACHE_INVALIDATION', false)) {
+            $this->cacheInvalidator->invalidate(['asset-metaData'], true);
+        }
     }
 
     /**
@@ -174,6 +262,7 @@ class AssetService
         string $originDirectory,
         string $bundleOrAppName,
         bool $force,
+        bool $isApp = false,
     ): void {
         if (!is_dir($originDirectory)) {
             return;
@@ -207,7 +296,7 @@ class AssetService
         }
 
         $localBundleManifest = $this->buildBundleManifest(
-            $this->getBundleFiles($originDirectory)
+            $this->getBundleFiles($originDirectory, $isApp)
         );
 
         if ($remoteBundleManifest === $localBundleManifest) {
@@ -227,12 +316,21 @@ class AssetService
     /**
      * @return array<SplFileInfo>
      */
-    private function getBundleFiles(string $directory): array
+    private function getBundleFiles(string $directory, bool $isApp): array
     {
         $files = Finder::create()
             ->ignoreDotFiles(false)
             ->files()
             ->in($directory)
+            ->filter(function (SplFileInfo $file) use ($isApp): bool {
+                if (!$isApp || $this->appAssetFileFilter->isPublishable($file->getRelativePathname())) {
+                    return true;
+                }
+
+                $this->logger->warning('Skipped unsafe public app asset.', ['path' => $file->getPathname()]);
+
+                return false;
+            })
             ->getIterator();
 
         return array_values(iterator_to_array($files, false));
@@ -259,11 +357,114 @@ class AssetService
      * Adopted from symfony, as they also strip the bundle suffix:
      * https://github.com/symfony/symfony/blob/7.2/src/Symfony/Bundle/FrameworkBundle/Command/AssetsInstallCommand.php#L128
      */
-    private function getTargetDirectory(string $name): string
+    private function getAssetDirectory(string $name): ?string
     {
+        if ($this->filesystemRefusesPath($name)) {
+            return null;
+        }
+
         $assetDir = (string) preg_replace('/bundle$/D', '', mb_strtolower($name));
 
+        if ($assetDir === '' || str_starts_with($assetDir, '.') || strpbrk($assetDir, '/\\') !== false) {
+            return null;
+        }
+
+        return $assetDir;
+    }
+
+    /**
+     * @throws AdapterException
+     */
+    private function getTargetDirectory(string $name): string
+    {
+        $assetDir = $this->getAssetDirectory($name);
+
+        if ($assetDir === null) {
+            throw AdapterException::invalidAssetDirectory($name);
+        }
+
         return Path::join('bundles', $assetDir);
+    }
+
+    /**
+     * @throws AdapterException if the name has no asset directory of its own or a kernel bundle or plugin owns it
+     */
+    private function getAppAssetDirectory(string $appName): string
+    {
+        $assetDirectory = $this->getAssetDirectory($appName);
+
+        if ($assetDirectory === null) {
+            throw AdapterException::invalidAssetDirectory($appName);
+        }
+
+        $bundleName = $this->findBundleByAssetDirectory($assetDirectory);
+
+        if ($bundleName !== null) {
+            throw AdapterException::assetDirectoryInUse($appName, $bundleName);
+        }
+
+        return $assetDirectory;
+    }
+
+    /**
+     * The owner of an asset directory is found by name and not by reading the directories below "bundles":
+     * a directory exists only after its owner published files, and the directory of the app itself exists on every update and removal.
+     *
+     * `assets:install` publishes the Installer without it being a kernel bundle.
+     * The additional bundles of inactive plugins stay out, as their classes may not load on this Shopware version.
+     */
+    private function findBundleByAssetDirectory(string $assetDirectory): ?string
+    {
+        $bundles = [
+            ...array_values($this->kernel->getBundles()),
+            new Installer(),
+            ...array_values($this->pluginLoader->getPluginInstances()->all()),
+        ];
+
+        foreach ($bundles as $bundle) {
+            if ($this->getAssetDirectory($bundle->getName()) === $assetDirectory) {
+                return $bundle->getName();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<string> $allAppNames
+     */
+    private function findOtherAppByAssetDirectory(string $appName, string $assetDirectory, array $allAppNames): ?string
+    {
+        foreach ($allAppNames as $otherAppName) {
+            // App names are unique regardless of case, so a different spelling of the same name is the app itself.
+            if (mb_strtolower($otherAppName) !== mb_strtolower($appName)
+                && $this->getAssetDirectory($otherAppName) === $assetDirectory
+            ) {
+                return $otherAppName;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The filesystem treats backslashes as directory separators.
+     */
+    private function isInsideAssetDirectory(string $relativePath): bool
+    {
+        if ($this->filesystemRefusesPath($relativePath)) {
+            return false;
+        }
+
+        return !\in_array('..', explode('/', str_replace('\\', '/', $relativePath)), true);
+    }
+
+    /**
+     * The filesystem throws on control and format characters and on invalid UTF-8, for which the match fails.
+     */
+    private function filesystemRefusesPath(string $path): bool
+    {
+        return preg_match('#\p{C}#u', $path) !== 0;
     }
 
     /**
@@ -291,6 +492,12 @@ class AssetService
             $filesToDelete,
         ));
 
+        foreach ($uploadEvent->filesToUpload as $file) {
+            if (!$this->isInsideAssetDirectory($file)) {
+                throw AdapterException::invalidAssetPath($targetDirectory, $file);
+            }
+        }
+
         $batches = [];
         foreach ($uploadEvent->filesToUpload as $file) {
             $batches[] = new CopyBatchInput(
@@ -304,7 +511,9 @@ class AssetService
 
         // Delete remote files, that are not present locally
         foreach ($uploadEvent->filesToDelete as $file) {
-            $this->assetFilesystem->delete(Path::join($targetDirectory, $file));
+            if ($this->isInsideAssetDirectory($file)) {
+                $this->assetFilesystem->delete(Path::join($targetDirectory, $file));
+            }
         }
     }
 

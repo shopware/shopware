@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\App;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\App\AppArchiveValidator;
 use Shopware\Core\Framework\App\Exception\AppArchiveValidationFailure;
@@ -86,22 +87,20 @@ class AppArchiveValidatorTest extends TestCase
         $validator->validate($archive, 'TestApp');
     }
 
+    #[DoesNotPerformAssertions]
     public function testWithValidArchive(): void
     {
         $archive = $this->openArchive('App.zip');
         $validator = new AppArchiveValidator();
 
-        $this->expectNotToPerformAssertions();
-
         $validator->validate($archive, 'TestApp');
     }
 
+    #[DoesNotPerformAssertions]
     public function testWithValidArchiveWithoutExpectedName(): void
     {
         $archive = $this->openArchive('App.zip');
         $validator = new AppArchiveValidator();
-
-        $this->expectNotToPerformAssertions();
 
         $validator->validate($archive);
     }

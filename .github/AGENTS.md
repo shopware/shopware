@@ -60,6 +60,12 @@ Three mechanisms decide how much runs:
   The migration suite also sets the matching Composer root version; feature flags do not select migration namespaces.
 - **`markdown-only-changes`** — a first job in each heavy workflow that
   short-circuits docs-only PRs.
+  In `php.yml` the same job also skips the `PHP lint` job of a PR or merge queue entry that changes none of its inputs
+  (PHP files, `composer.json` files, snippet files, the workflow itself); the rule lives in `.github/bin/js/php-lint-inputs.ts`.
+  A merge queue entry is compared with its base branch, so the entries queued ahead of it count as well.
+  It also skips the `PHPStan` job of a PR, never of a merge queue entry, when every changed file lies where PHPStan never reads:
+  the frontend roots, the Storefront templates and snippets, the acceptance tests, `.github` and markdown files.
+  A PHPStan rule that starts reading a file in one of these places has to list it in `PHPSTAN_READ_FILES` of that script.
 
 The `major/<version>` and `major/<version>-cleanup` labels are bookkeeping, not a
 fourth mechanism: they record which unreleased major a PR affects and gate nothing.

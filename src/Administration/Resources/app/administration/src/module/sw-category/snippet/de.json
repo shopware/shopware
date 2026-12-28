@@ -13,6 +13,7 @@
       "treeHeadline": "Kategorien",
       "treeHeadSelected": "{count} ausgewählt",
       "emptyStateHeadline": "Keine Kategorie ausgewählt",
+      "messageCategoryNotFound": "Die Kategorie konnte nicht gefunden werden. Sie wurde möglicherweise gelöscht.",
       "errorNavigationEntryPoint": "Diese Kategorie ist als {entryPointLabel} in mind. einem Verkaufskanal definiert und kann deshalb nicht gelöscht werden.",
       "errorNavigationEntryPointMultiple": "Eine oder mehrere Kategorien sind als Hauptnavigation in mind. einem Verkaufskanal definiert und können deshalb nicht gelöscht werden.",
       "actions": {

@@ -1,5 +1,6 @@
 import template from './sw-duplicated-media-v2.html.twig';
 import './sw-duplicated-media-v2.scss';
+import detectAiOrigin from 'src/core/helper/ai-origin.helper';
 
 const { Context, Filter } = Shopware;
 const { Criteria } = Shopware.Data;
@@ -362,7 +363,7 @@ export default {
         async presignedUpload(uploadTask, mediaId) {
             const mimeType = uploadTask.src.type || 'application/octet-stream';
 
-            const [result, dimensions] = await Promise.all([
+            const [result, dimensions, aiOrigin] = await Promise.all([
                 this.mediaPresignedUploadService.prepareUpload({
                     fileName: uploadTask.fileName,
                     extension: uploadTask.extension,
@@ -371,6 +372,7 @@ export default {
                     fileSize: uploadTask.src.size,
                 }),
                 this.mediaPresignedUploadService.getImageDimensions(uploadTask.src),
+                detectAiOrigin(uploadTask.src),
             ]);
 
             await this.mediaPresignedUploadService.uploadToPresignedUrl(result.url, uploadTask.src, mimeType);
@@ -382,6 +384,7 @@ export default {
                 path: result.path,
                 width: dimensions?.width ?? null,
                 height: dimensions?.height ?? null,
+                aiOrigin,
             });
 
             return result.mediaId;

@@ -17,6 +17,26 @@
       }
     ]
   },
+  "timeRange": {
+    "operatorSet": null,
+    "fields": {
+      "fromTime": {
+        "name": "fromTime",
+        "type": "time",
+        "config": []
+      },
+      "toTime": {
+        "name": "toTime",
+        "type": "time",
+        "config": []
+      },
+      "timezone": {
+        "name": "timezone",
+        "type": "timezone",
+        "config": []
+      }
+    }
+  },
   "dayOfWeek": {
     "operatorSet": {
       "operators": [
@@ -40,6 +60,11 @@
             7
           ]
         }
+      },
+      {
+        "name": "timezone",
+        "type": "timezone",
+        "config": {}
       }
     ]
   },

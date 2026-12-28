@@ -351,7 +351,7 @@ export default {
             Shopware.Store.get('swOrderDetail').setLoading(['recalculation', false]);
 
             if (this.swOrderDetailOnError) {
-                this.swOrderDetailOnError(error);
+                this.swOrderDetailOnError(error, true);
             } else {
                 this.$emit('error', error);
             }

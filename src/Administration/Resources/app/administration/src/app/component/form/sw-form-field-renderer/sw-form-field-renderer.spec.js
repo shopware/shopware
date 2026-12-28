@@ -141,4 +141,25 @@ describe('components/form/sw-form-field-renderer', () => {
 
         expect(wrapper.vm.bind.enableMultiSelection).toBe(true);
     });
+
+    it.each([
+        ['an optional number custom field', { customFieldType: 'number', numberType: 'int' }, null],
+        ['a required number custom field', { customFieldType: 'number', numberType: 'int', validation: 'required' }, 0],
+        ['a number field outside custom fields', { numberType: 'int' }, 0],
+    ])('should emit the cleared value of %s', async (_, config, expectedValue) => {
+        const wrapper = await createWrapper({
+            props: {
+                type: 'int',
+                config: { type: 'number', componentName: 'sw-field', ...config },
+                value: 7,
+            },
+        });
+        await flushPromises();
+
+        const input = wrapper.find('.sw-form-field-renderer input');
+        await input.setValue('');
+        await input.trigger('change');
+
+        expect(wrapper.emitted('update:value').at(-1)).toStrictEqual([expectedValue]);
+    });
 });

@@ -41,6 +41,7 @@ class ThemeFilesystemResolverTest extends TestCase
         $fs = $resolver->getFilesystemForStorefrontConfig($pluginConfig);
 
         static::assertSame($bundle->getPath(), $fs->location);
+        static::assertFalse($resolver->isApp($pluginConfig));
     }
 
     public function testGetFilesystemDelegatesToAppSourceResolverForApps(): void
@@ -57,6 +58,7 @@ class ThemeFilesystemResolverTest extends TestCase
         $fs = $resolver->getFilesystemForStorefrontConfig($pluginConfig);
 
         static::assertSame('/app-root', $fs->location);
+        static::assertTrue($resolver->isApp($pluginConfig));
     }
 
     public function testGetFilesystemForPluginUsesBundleBasePath(): void
@@ -83,5 +85,20 @@ class ThemeFilesystemResolverTest extends TestCase
 
         static::assertSame('/some/project/custom/plugins/CoolPlugin', $fs->location);
         static::assertFalse($fs->restrictToLocation);
+        static::assertFalse($resolver->isApp($pluginConfig));
+    }
+
+    public function testAppProvenanceTakesPrecedenceOverABundleWithTheSameName(): void
+    {
+        $kernel = static::createStub(Kernel::class);
+        $kernel->method('getBundles')->willReturn(['Storefront' => new MockStorefront()]);
+        $resolver = new ThemeFilesystemResolver(new StaticSourceResolver([
+            'Storefront' => new StaticFilesystem(),
+        ]), $kernel);
+        $config = new StorefrontPluginConfiguration('Storefront');
+        $config->setIsApp(true);
+
+        static::assertTrue($resolver->isApp($config));
+        static::assertSame('/app-root', $resolver->getFilesystemForStorefrontConfig($config)->location);
     }
 }

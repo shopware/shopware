@@ -22,7 +22,16 @@ import { CliUsageError, parseCli, renderHelp } from './cli';
 import type { CommandSpec } from './cli';
 import { promptSelection } from './select';
 import { discoverProjects, setupExtensionTooling } from './setup';
-import { filterSelectedProjects, isWithin, normalizeSelection, pluginsConfigPath, relativePosix } from './shared';
+import { normalizeFeatureFlag } from '../feature-flags';
+import {
+    filterSelectedProjects,
+    isWithin,
+    normalizeSelection,
+    pluginsConfigPath,
+    relativePosix,
+    resolveApiTarget,
+    resolveToolingCommands,
+} from './shared';
 import type { ExtensionToolingProject } from './shared';
 
 /** The config file names Jest itself looks for, in its own order of preference. */
@@ -37,6 +46,12 @@ const COMPONENT_IMPORTS_FILE = 'test/_helper_/componentWrapper/component-imports
 
 const RESULTS_PROCESSOR = path.join(__dirname, 'jest-results-processor.js');
 
+/** Names the extension of a Jest run, for the `--only` hints of the harness in `extension-tooling/jest.mjs`. */
+const EXTENSION_NAME_VARIABLE = 'SHOPWARE_ADMIN_EXTENSION_NAME';
+
+/** Names the command of the install layout that runs the specs, for the same hints. */
+const TEST_COMMAND_VARIABLE = 'SHOPWARE_ADMIN_EXTENSION_TEST_COMMAND';
+
 /** Matches a Jest config that builds on the Administration's test harness: the bridge, the factory, or a call of it. */
 const HARNESS_IMPORT = /shopwareAdminJest|\.shopware\/jest\.mjs|extension-tooling\/jest\.mjs/;
 
@@ -49,8 +64,14 @@ export interface JestOutcome {
 /**
  * Runs Jest with one config file and resolves with its exit code and test count.
  * `ownJestBin` is the extension's own Jest; without it, the Administration's runs.
+ * `env` adds to the environment of the Jest process.
  */
-export type JestRunner = (configPath: string, jestArgs: string[], ownJestBin?: string) => Promise<JestOutcome>;
+export type JestRunner = (
+    configPath: string,
+    jestArgs: string[],
+    ownJestBin?: string,
+    env?: Record<string, string>,
+) => Promise<JestOutcome>;
 
 export interface TestExtensionsOptions {
     projectRoot: string;
@@ -72,6 +93,8 @@ export interface TestExtensionsOptions {
     onJestRun?: (extension: string, config: string, ownJest: boolean) => void;
     /** Generates the component import map `wrapTestComponent` reads; returns the exit code. */
     generateComponentImports?: () => number;
+    /** The next major as `--target` names it, e.g. `6.8`: run the specs with its version flag on. */
+    target?: string;
 }
 
 export interface JestRun {
@@ -235,7 +258,7 @@ function declaresJest(packageJsonPath: string): boolean {
 export function createJestRunner(administrationRoot: string, stdio: StdioOptions = 'inherit'): JestRunner {
     const administrationJestBin = path.join(administrationRoot, 'node_modules', 'jest', 'bin', 'jest.js');
 
-    return async (configPath, jestArgs, ownJestBin) => {
+    return async (configPath, jestArgs, ownJestBin, env) => {
         const countsTests =
             !isWatchRun(jestArgs) &&
             !jestArgs.some((arg) => new RegExp(`^--(?:${optionPattern('testResultsProcessor')})(=|$)`).test(arg)) &&
@@ -255,7 +278,11 @@ export function createJestRunner(administrationRoot: string, stdio: StdioOptions
                 ],
                 {
                     cwd: path.dirname(configPath),
-                    env: resultsFile ? { ...process.env, SW_TEST_EXTENSIONS_RESULTS_FILE: resultsFile } : process.env,
+                    env: {
+                        ...process.env,
+                        ...env,
+                        ...(resultsFile ? { SW_TEST_EXTENSIONS_RESULTS_FILE: resultsFile } : {}),
+                    },
                     stdio,
                 },
             );
@@ -592,10 +619,30 @@ function selectionDiagnostic(
 }
 
 /**
+ * The environment that switches the version flag of `--target` on in the
+ * Jest harness, which also switches on every flag that names it as its major.
+ *
+ * @throws {CliUsageError} when `target` is no next major of the installed Administration.
+ */
+function majorFlagEnvironment(
+    target: string | undefined,
+    publicApi: Parameters<typeof resolveApiTarget>[1],
+): Record<string, string> {
+    const resolved = resolveApiTarget(target, publicApi);
+
+    if ('error' in resolved) {
+        throw new CliUsageError(resolved.error);
+    }
+
+    return resolved.target ? { [normalizeFeatureFlag(resolved.target.majorFlag)]: '1' } : {};
+}
+
+/**
  * Runs setup, then the Jest configs of the selected extensions one after another.
  *
  * @throws {CliUsageError} when the Jest options start watch mode and the run has
- *   no or several Jest configs; nothing runs then.
+ *   no or several Jest configs, or when `target` is no next major of the
+ *   installed Administration; nothing runs then.
  */
 export async function testExtensions(options: TestExtensionsOptions): Promise<TestExtensionsResult> {
     const projectRoot = path.resolve(options.projectRoot);
@@ -610,6 +657,7 @@ export async function testExtensions(options: TestExtensionsOptions): Promise<Te
     const strictVendor = options.strictVendor === true;
     const plan = planTestRun(projectRoot, selection.projects, namedOnPurpose, strictVendor);
     const testWarnings = setupResult.warnings.filter((warning) => !warning.typeCheckOrLintOnly);
+    const jestEnvironment = majorFlagEnvironment(options.target, setupResult.manifest.publicApi);
 
     const result = (runs: JestRun[], fatalDiagnostics: string[]): TestExtensionsResult => ({
         runs,
@@ -646,13 +694,18 @@ export async function testExtensions(options: TestExtensionsOptions): Promise<Te
 
     const runs: JestRun[] = [];
     const runJestArgs = withPassWithNoTests(jestArgs, plan.configCount);
+    const testCommand = resolveToolingCommands(projectRoot, administrationRoot).test;
 
     for (const { project, configs } of plan.configsByExtension) {
         for (const config of configs) {
             const relativeConfig = relativePosix(projectRoot, config);
             const ownJestBin = plan.ownJestBins.get(config);
             options.onJestRun?.(project.name, relativeConfig, ownJestBin !== undefined);
-            const { exitCode, testCount } = await runJest(config, runJestArgs, ownJestBin);
+            const { exitCode, testCount } = await runJest(config, runJestArgs, ownJestBin, {
+                ...jestEnvironment,
+                [EXTENSION_NAME_VARIABLE]: project.name,
+                [TEST_COMMAND_VARIABLE]: testCommand,
+            });
 
             runs.push({
                 extension: project.name,
@@ -728,6 +781,14 @@ const TEST_COMMAND: CommandSpec = {
             description: 'Fail on failing specs in vendor-installed (read-only) extensions.',
         },
         {
+            name: '--target',
+            value: 'required',
+            valueName: '<major>',
+            description:
+                'Run the specs with the feature flags of this major on. Only the next major of the installed ' +
+                'Administration, e.g. 6.8.',
+        },
+        {
             name: '--project-root',
             value: 'required',
             valueName: '<path>',
@@ -801,6 +862,7 @@ async function runTestCommand(argv: string[]): Promise<number> {
         administrationRoot,
         only,
         strictVendor: parsed.flags.has('--strict-vendor'),
+        target: parsed.values['--target'],
         jestArgs,
         onJestRun: (extension, config, ownJest) =>
             console.log(colors.bold(`\n▶ ${extension} · ${config}${ownJest ? ' (own Jest)' : ''}`)),

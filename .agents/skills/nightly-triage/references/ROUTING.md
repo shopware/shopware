@@ -1,8 +1,8 @@
 # Routing: Package → Domain Label, Overrides, Known Causes
 
 The base mapping lives in the triage skill —
-`.agents/skills/triage/references/DOMAINS.md` (CI-validated by
-`.github/bin/js/validate-triage-output.ts`). This file adds what nightly
+`.agents/skills/sw-triage/references/DOMAINS.md` (rules in
+`.github/domains.json`, which the CI validators read). This file adds what nightly
 triage needs on top: routing overrides, root-cause-owner rules, and the
 catalogue of already-seen clusters.
 
@@ -19,7 +19,8 @@ catalogue of already-seen clusters.
 | `innovation`, `buyers-experience` | no label — path heuristic |
 
 Path-mapped labels: `tests/acceptance/**` → `domain/quality-ops`;
-`.github/**`, `bin/**`, CI tooling → `domain/dx-tools`.
+`.github/**` and CI tooling → `domain/product-ops` (owner of `.github/` in `.codeowners`);
+`bin/**` → `domain/dx-tools`.
 
 ## Team-routing overrides (beat the code marker)
 

@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Content\ProductExport\Tracking;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -69,10 +70,9 @@ class SalesChannelTrackingListenerTest extends TestCase
         static::assertFalse($request->getSession()->has(SalesChannelTrackingListener::SESSION_KEY_REFERRAL_CODE));
     }
 
+    #[DoesNotPerformAssertions]
     public function testStoreReferralCodeDoesNothingIfRequestHasNoSession(): void
     {
-        $this->expectNotToPerformAssertions();
-
         $channelId = Uuid::randomHex();
         $listener = $this->createListener(salesChannelIds: [$channelId]);
 

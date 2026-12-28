@@ -25,6 +25,14 @@ class Context extends Struct
 
     final public const SKIP_TRIGGER_FLOW = 'skipTriggerFlow';
 
+    /**
+     * The write runs in a transaction that is rolled back afterwards (a preview), so it never becomes durable.
+     * Everything that would happen because the write succeeded must not happen: the DAL dispatches no
+     * written events and runs no success callbacks, and webhooks are not delivered.
+     * Whoever sets it must roll the write back and must remove it again afterwards.
+     */
+    final public const DRY_RUN = 'dryRun';
+
     final public const ELASTICSEARCH_EXPLAIN_MODE = 'explain-mode';
     final public const SYSTEM_SCOPE_DAL_WRITE_EVENT = 'system-scope-dal-write-event';
 

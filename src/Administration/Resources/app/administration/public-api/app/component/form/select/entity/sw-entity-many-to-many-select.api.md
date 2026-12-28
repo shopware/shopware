@@ -5,7 +5,7 @@
 API report of component `sw-entity-many-to-many-select` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-entity-many-to-many-select  private  js  [private]
+component sw-entity-many-to-many-select  private  js  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/select/entity/sw-entity-many-to-many-select/index.js  [private]
   template src/app/component/form/select/entity/sw-entity-many-to-many-select/sw-entity-many-to-many-select.html.twig  [private]

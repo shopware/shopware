@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerVatIdentificat
 use Shopware\Core\Checkout\Document\Struct\DocumentGenerateOperation;
 use Shopware\Core\Checkout\DocumentV2\Renderer\AbstractDocumentRenderer as DocumentV2Renderer;
 use Shopware\Core\Checkout\Order\OrderEntity;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Deprecation\BCChange\ExperimentalReplacement;
 use Shopware\Core\Framework\Feature;
@@ -44,15 +45,30 @@ abstract class AbstractDocumentRenderer
     {
         return $connection->fetchAllAssociative(
             '
-            SELECT LOWER(HEX(language_id)) as language_id, GROUP_CONCAT(DISTINCT LOWER(HEX(id))) as ids
+            SELECT LOWER(HEX(`order`.language_id)) as language_id, LOWER(HEX(`language`.parent_id)) as parent_id, GROUP_CONCAT(DISTINCT LOWER(HEX(`order`.id))) as ids
             FROM `order`
-            WHERE `id` IN (:ids)
-            AND `version_id` = :versionId
-            AND `language_id` IS NOT NULL
-            GROUP BY `language_id`',
+            LEFT JOIN `language` ON `language`.id = `order`.language_id
+            WHERE `order`.`id` IN (:ids)
+            AND `order`.`version_id` = :versionId
+            AND `order`.`language_id` IS NOT NULL
+            GROUP BY `order`.`language_id`, `language`.`parent_id`',
             ['ids' => Uuid::fromHexToBytesList($ids), 'versionId' => Uuid::fromHexToBytes($versionId)],
             ['ids' => ArrayParameterType::BINARY]
         );
+    }
+
+    /**
+     * @param array<string, mixed> $orderLanguage a row of getOrdersLanguageId()
+     *
+     * @return list<string>
+     */
+    protected function getOrderLanguageIdChain(array $orderLanguage): array
+    {
+        return \array_values(\array_unique(\array_filter([
+            $orderLanguage['language_id'] ?? null,
+            $orderLanguage['parent_id'] ?? null,
+            Defaults::LANGUAGE_SYSTEM,
+        ], \is_string(...))));
     }
 
     /**

@@ -133,7 +133,7 @@ class SlotConfigOverrideMediaUsageIndexerTest extends TestCase
         $iterator->method('getQuery')->willReturn($query);
         $iterator->method('fetch')->willReturn([Uuid::fromHexToBytes($categoryId) => $categoryId]);
         $iteratorFactory = static::createStub(IteratorFactory::class);
-        $iteratorFactory->method('createIterator')->willReturn($iterator);
+        $iteratorFactory->method('createIndexingIterator')->willReturn($iterator);
 
         $message = $this->createIndexer($iteratorFactory)->iterate(null);
 

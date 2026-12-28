@@ -298,6 +298,7 @@ class FileSaver
             'metaData' => $metadata,
             'mediaTypeRaw' => serialize($mediaType),
             'uploadedAt' => $this->clock->now(),
+            'aiOrigin' => $mediaFile->getAiOrigin()?->value,
         ];
 
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($data): void {

@@ -78,6 +78,17 @@ export default {
             return this.initialNavigationSalesChannels.length > 0;
         },
 
+        hasHomePageSalesChannels() {
+            const unsupportedTypeIds = [
+                Shopware.Defaults.productComparisonTypeId,
+                Shopware.Defaults.agenticCommerceTypeId,
+            ];
+
+            return this.category.navigationSalesChannels.some(
+                (salesChannel) => !unsupportedTypeIds.includes(salesChannel.typeId),
+            );
+        },
+
         salesChannelSelectionLabel() {
             if (this.hasExistingNavigation) {
                 return this.$t('sw-category.base.entry-point-card.labelSalesChannelsAdd');

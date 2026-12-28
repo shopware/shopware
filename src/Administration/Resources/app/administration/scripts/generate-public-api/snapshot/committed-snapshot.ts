@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { ADMINISTRATION_ROOT, currentMajorFlags } from '../source/checkout';
+import { ADMINISTRATION_ROOT, currentSnapshotOptions } from '../source/checkout';
 import { generateSnapshot } from './snapshot';
 import type { Snapshot, SnapshotFiles } from './snapshot';
 
@@ -16,7 +16,7 @@ const GENERATED_FILE = /(?:\.api\.md|^index\.json)$/;
 
 /** @private */
 export function generateCurrentSnapshot(): Snapshot {
-    return generateSnapshot(ADMINISTRATION_ROOT, { majorFlags: currentMajorFlags() });
+    return generateSnapshot(ADMINISTRATION_ROOT, currentSnapshotOptions());
 }
 
 function committedFiles(): string[] {

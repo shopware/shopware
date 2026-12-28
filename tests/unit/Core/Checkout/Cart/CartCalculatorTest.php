@@ -138,6 +138,47 @@ class CartCalculatorTest extends TestCase
         }
     }
 
+    public function testCalculateNew(): void
+    {
+        $paymentMethod = new PaymentMethodEntity();
+        $paymentMethod->setId('19d144ffe15f4772860d59fca7f207c1');
+
+        $shippingMethod = new ShippingMethodEntity();
+        $shippingMethod->setId('8beeb66e9dda46b18891a059257a590e');
+
+        $context = Generator::generateSalesChannelContext(
+            paymentMethod: $paymentMethod,
+            shippingMethod: $shippingMethod,
+        );
+        $context->getSalesChannel()->setTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
+
+        $cart = $this->getCart();
+
+        $cartRuleLoader = $this->createMock(CartRuleLoader::class);
+        $cartRuleLoader->expects($this->never())->method('loadByToken');
+        $cartRuleLoader->expects($this->never())->method('loadByCart');
+        $cartRuleLoader
+            ->expects($this->once())
+            ->method('loadNew')
+            ->with($context, 'hatoken')
+            ->willReturn(new RuleLoaderResult($cart, new RuleCollection()));
+
+        $calculator = new CartCalculator(
+            $cartRuleLoader,
+            new CartContextHasher(new EventDispatcher()),
+            new CartMetricsInstrumentor(new Telemetry(static::createStub(Meter::class), 'test'), new SalesChannelTypeResolver(new LabelMappingRegistry([], 'other'))),
+        );
+
+        $calculatedCart = $calculator->calculateNew('hatoken', $context);
+
+        static::assertSame(self::EXPECTED_HASH, $calculatedCart->getHash());
+        static::assertFalse($calculatedCart->isModified());
+
+        foreach ($calculatedCart->getLineItems() as $lineItem) {
+            static::assertFalse($lineItem->isModified());
+        }
+    }
+
     private function getCart(): Cart
     {
         $cart = new Cart('hatoken');

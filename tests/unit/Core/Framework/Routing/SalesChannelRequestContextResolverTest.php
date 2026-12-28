@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\RequestContextResolverInterface;
 use Shopware\Core\Framework\Routing\RouteScopeRegistry;
 use Shopware\Core\Framework\Routing\SalesChannelRequestContextResolver;
+use Shopware\Core\Framework\Routing\SessionContextTokenAccessor;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterface;
@@ -115,5 +116,101 @@ class SalesChannelRequestContextResolverTest extends TestCase
         );
 
         $resolver->resolve($request);
+    }
+
+    public function testMarksParametersAsNewTokenWhenHeaderWasMissing(): void
+    {
+        $capturedParameters = null;
+        $contextService = $this->createMock(SalesChannelContextServiceInterface::class);
+        $contextService
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function (SalesChannelContextServiceParameters $parameters) use (&$capturedParameters): SalesChannelContext {
+                $capturedParameters = $parameters;
+
+                return static::createStub(SalesChannelContext::class);
+            });
+
+        $request = new Request();
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID, TestDefaults::SALES_CHANNEL);
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [StoreApiRouteScope::ID]);
+
+        $resolver = new SalesChannelRequestContextResolver(
+            static::createStub(RequestContextResolverInterface::class),
+            $contextService,
+            new EventDispatcher(),
+            new RouteScopeRegistry([new StoreApiRouteScope()])
+        );
+
+        $resolver->resolve($request);
+
+        static::assertInstanceOf(SalesChannelContextServiceParameters::class, $capturedParameters);
+        static::assertTrue($capturedParameters->isNewToken());
+    }
+
+    public function testConsumesMatchingMintedSessionTokenAttribute(): void
+    {
+        $capturedParameters = null;
+        $contextService = $this->createMock(SalesChannelContextServiceInterface::class);
+        $contextService
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function (SalesChannelContextServiceParameters $parameters) use (&$capturedParameters): SalesChannelContext {
+                $capturedParameters = $parameters;
+
+                return static::createStub(SalesChannelContext::class);
+            });
+
+        $request = new Request();
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID, TestDefaults::SALES_CHANNEL);
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [StoreApiRouteScope::ID]);
+        $request->attributes->set(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN, 'minted-token');
+        $request->headers->set(PlatformRequest::HEADER_CONTEXT_TOKEN, 'minted-token');
+
+        $resolver = new SalesChannelRequestContextResolver(
+            static::createStub(RequestContextResolverInterface::class),
+            $contextService,
+            new EventDispatcher(),
+            new RouteScopeRegistry([new StoreApiRouteScope()])
+        );
+
+        $resolver->resolve($request);
+
+        static::assertInstanceOf(SalesChannelContextServiceParameters::class, $capturedParameters);
+        static::assertTrue($capturedParameters->isNewToken());
+        static::assertFalse($request->attributes->has(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN));
+    }
+
+    public function testIgnoresMismatchedMintedSessionTokenAttribute(): void
+    {
+        $capturedParameters = null;
+        $contextService = $this->createMock(SalesChannelContextServiceInterface::class);
+        $contextService
+            ->expects($this->once())
+            ->method('get')
+            ->willReturnCallback(static function (SalesChannelContextServiceParameters $parameters) use (&$capturedParameters): SalesChannelContext {
+                $capturedParameters = $parameters;
+
+                return static::createStub(SalesChannelContext::class);
+            });
+
+        $request = new Request();
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_ID, TestDefaults::SALES_CHANNEL);
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_ROUTE_SCOPE, [StoreApiRouteScope::ID]);
+        $request->attributes->set(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN, 'minted-token');
+        $request->headers->set(PlatformRequest::HEADER_CONTEXT_TOKEN, 'replaced-existing-token');
+
+        $resolver = new SalesChannelRequestContextResolver(
+            static::createStub(RequestContextResolverInterface::class),
+            $contextService,
+            new EventDispatcher(),
+            new RouteScopeRegistry([new StoreApiRouteScope()])
+        );
+
+        $resolver->resolve($request);
+
+        static::assertInstanceOf(SalesChannelContextServiceParameters::class, $capturedParameters);
+        static::assertFalse($capturedParameters->isNewToken());
+        static::assertFalse($request->attributes->has(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN));
     }
 }

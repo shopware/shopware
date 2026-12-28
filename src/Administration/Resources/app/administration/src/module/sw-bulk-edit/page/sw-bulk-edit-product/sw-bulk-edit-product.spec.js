@@ -225,6 +225,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                     'mt-text-field': true,
                     'mt-tabs': true,
                     'sw-media-collapse': true,
+                    ...customMocks.stubs,
                 },
                 provide: {
                     customFieldDataProviderService: {
@@ -1076,6 +1077,69 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         const priceChanges = wrapper.vm.bulkEditSelected.filter((field) => field.field === 'price');
         expect(priceChanges).toHaveLength(1);
         expect(priceChanges[0].value).toBeNull();
+    });
+
+    describe('variants of a parent without purchase prices', () => {
+        async function createVariantWrapper() {
+            return createWrapper(
+                undefined,
+                {
+                    name: 'sw.bulk.edit.product',
+                    params: { parentId: 'productId' },
+                },
+                {
+                    productRepositoryMock: {
+                        create: jest.fn(() => ({
+                            isNew: () => true,
+                        })),
+                        get: jest.fn(() => {
+                            return Promise.resolve({
+                                id: 'productId',
+                                name: 'parentProduct',
+                                price: [
+                                    {
+                                        currencyId: 'currencyId1',
+                                        gross: 10,
+                                        net: 8.4,
+                                        linked: true,
+                                    },
+                                ],
+                                purchasePrices: null,
+                            });
+                        }),
+                    },
+                    stubs: {
+                        'sw-bulk-edit-form-field-renderer': await wrapTestComponent('sw-bulk-edit-form-field-renderer'),
+                        'sw-inheritance-switch': await wrapTestComponent('sw-inheritance-switch'),
+                    },
+                },
+            );
+        }
+
+        it('shows an empty purchase price field', async () => {
+            const wrapper = await createVariantWrapper();
+            await flushPromises();
+
+            const purchasePriceField = wrapper.find('.sw-bulk-edit-change-field-purchasePrices .sw-price-field');
+            expect(purchasePriceField.exists()).toBe(true);
+            expect(purchasePriceField.find('.sw-price-field__gross input').element.value).toBe('');
+        });
+
+        it('keeps the empty purchase price field when the price inheritance is restored', async () => {
+            const wrapper = await createVariantWrapper();
+            await flushPromises();
+
+            const inheritanceSwitch = '.sw-bulk-edit-change-field-isPriceInherited .sw-inheritance-switch .mt-icon';
+            await wrapper.find(inheritanceSwitch).trigger('click');
+            await wrapper.find(inheritanceSwitch).trigger('click');
+            await flushPromises();
+
+            const purchasePriceField = wrapper.find('.sw-bulk-edit-change-field-purchasePrices .sw-price-field');
+            expect(
+                wrapper.find('.sw-bulk-edit-change-field-isPriceInherited .sw-inheritance-switch--is-inherited').exists(),
+            ).toBe(true);
+            expect(purchasePriceField.find('.sw-price-field__gross input').element.value).toBe('');
+        });
     });
 
     it('should be correct data when select categories', async () => {

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Administration;
 use Composer\Autoload\ClassLoader;
 use Pentatrion\ViteBundle\PentatrionViteBundle;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Administration\Administration;
 use Shopware\Administration\DependencyInjection\AdministrationMigrationCompilerPass;
@@ -64,6 +65,7 @@ class AdministrationTest extends TestCase
         static::assertCount(1, $additionalBundles);
     }
 
+    #[DoesNotPerformAssertions]
     public function testBootAcceptsTheDefaultAdministrationPath(): void
     {
         $container = new ContainerBuilder();
@@ -72,17 +74,14 @@ class AdministrationTest extends TestCase
         $administration = new Administration();
         $administration->setContainer($container);
 
-        $this->expectNotToPerformAssertions();
-
         $administration->boot();
     }
 
+    #[DoesNotPerformAssertions]
     public function testBootAcceptsAMissingAdministrationPath(): void
     {
         $administration = new Administration();
         $administration->setContainer(new ContainerBuilder());
-
-        $this->expectNotToPerformAssertions();
 
         $administration->boot();
     }
@@ -109,6 +108,7 @@ class AdministrationTest extends TestCase
      * @deprecated tag:v6.8.0 - Remove together with the configurable Administration path.
      */
     #[DisabledFeatures(['v6.8.0.0'])]
+    #[DoesNotPerformAssertions]
     public function testBootKeepsACustomAdministrationPathWorkingBeforeTheMajor(): void
     {
         $container = new ContainerBuilder();
@@ -116,8 +116,6 @@ class AdministrationTest extends TestCase
 
         $administration = new Administration();
         $administration->setContainer($container);
-
-        $this->expectNotToPerformAssertions();
 
         $administration->boot();
     }

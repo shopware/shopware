@@ -13,7 +13,13 @@ import tseslint from 'typescript-eslint';
 import swDeprecationRules from 'eslint-plugin-sw-deprecation-rules';
 import swPluginRules from 'eslint-plugin-plugin-rules';
 import swCoreRules from 'eslint-plugin-sw-core-rules';
-import { legacyTwigConfig, defaultTwigFiles, resolveVueParser } from './legacy-twig.mjs';
+import {
+    legacyTwigConfig,
+    defaultTwigFiles,
+    resolveVueParser,
+    vueRecommendedConfig,
+    vueRuleOptions,
+} from './legacy-twig.mjs';
 
 const javascriptFilePatterns = ['**/*.js', '**/*.mjs', '**/*.cjs'];
 const typescriptFilePatterns = ['**/*.ts', '**/*.tsx'];
@@ -41,6 +47,36 @@ const typedRules = Object.assign({}, ...tseslint.configs.recommendedTypeChecked.
 const vueParser = resolveVueParser();
 
 /**
+ * The checks of the public API data: against the installed Administration,
+ * on by default, and against the next major, off without a target so a plain
+ * `check` and the editor stay as they are.
+ */
+function publicApiConfig(
+    files,
+    {
+        apiTarget = process.env.SHOPWARE_ADMIN_API_TARGET || undefined,
+        publicApiTargetSeverity,
+        publicApiSeverity = 'warn',
+        publicApiPrivateHints = true,
+    },
+) {
+    const targetSeverity = publicApiTargetSeverity ?? (apiTarget ? 'warn' : 'off');
+
+    return {
+        name: 'shopware/admin-extension/public-api',
+        files,
+        plugins: {
+            'sw-deprecation-rules': swDeprecationRules,
+        },
+        rules: {
+            'sw-deprecation-rules/no-unknown-public-api': [publicApiSeverity, { privateHints: publicApiPrivateHints }],
+            'sw-deprecation-rules/no-removed-public-api':
+                targetSeverity === 'off' ? 'off' : [targetSeverity, { target: apiTarget }],
+        },
+    };
+}
+
+/**
  * Creates the shared flat config for Administration extensions.
  *
  * - `tsconfigRootDir` (required): the directory ESLint resolves tsconfigs
@@ -58,6 +94,19 @@ const vueParser = resolveVueParser();
  *   consume internal APIs may lower this in their own config.
  * - `vite8DeprecationSeverity`: severity of the rules for code that breaks
  *   with Vite 8, the build tool of Shopware 6.8 (defaults to `warn`).
+ * - `apiTarget`: the next major of the installed Administration, e.g. `'6.8'`.
+ *   Warns about uses of the Administration that it removes or changes, from
+ *   the data `admin:setup-extension-tooling` writes. Defaults to the
+ *   `SHOPWARE_ADMIN_API_TARGET` environment variable, which
+ *   `admin:check-extensions --target` sets.
+ * - `publicApiTargetSeverity`: severity of that check (defaults to `warn`
+ *   with an `apiTarget`, otherwise `off`).
+ * - `publicApiSeverity`: severity of the check against the installed
+ *   Administration (defaults to `warn`): blocks, `$super` calls and snippet
+ *   keys it does not have, and uses of its private components and members.
+ * - `publicApiPrivateHints`: `false` hides the hints on private components
+ *   and members of that check and keeps its other findings (defaults to
+ *   `true`).
  * - `ignores`: additional global ignore patterns.
  *
  * Host options — the Administration's own config composes this factory too
@@ -84,6 +133,10 @@ export function shopwareAdminExtension(options = {}) {
         legacyTwig = true,
         internalApiSeverity = 'error',
         vite8DeprecationSeverity = 'warn',
+        apiTarget,
+        publicApiTargetSeverity,
+        publicApiSeverity,
+        publicApiPrivateHints,
         ignores = [],
         deprecatedApiSeverity = internalApiSeverity,
         templateDeprecationSeverity = internalApiSeverity,
@@ -150,11 +203,7 @@ export function shopwareAdminExtension(options = {}) {
                 },
             },
         })),
-        ...pluginVue.configs['flat/recommended'].map((vueConfig, index) => ({
-            ...vueConfig,
-            name: `shopware/admin-extension/vue-${index}`,
-            files: scope(vueFilePatterns),
-        })),
+        ...vueRecommendedConfig(scope(vueFilePatterns), 'shopware/admin-extension/vue'),
         {
             name: 'shopware/admin-extension/vue-typescript',
             files: scope(vueFilePatterns),
@@ -258,8 +307,15 @@ export function shopwareAdminExtension(options = {}) {
                 'sw-deprecation-rules/no-deprecated-component-usage': templateDeprecationSeverity,
                 'sw-deprecation-rules/no-sw-empty-state-usage': templateDeprecationSeverity,
                 'sw-deprecation-rules/no-sw-loader-usage': templateDeprecationSeverity,
+                'sw-deprecation-rules/no-sw-radio-field-usage': templateDeprecationSeverity,
             },
         },
+        publicApiConfig(scope([...javascriptFilePatterns, ...typescriptFilePatterns, ...templateFilePatterns]), {
+            apiTarget,
+            publicApiTargetSeverity,
+            publicApiSeverity,
+            publicApiPrivateHints,
+        }),
         // typescript-eslint types `.vue` SFCs only partially — without the Vue
         // language service the program falls back to `any` for some Vue surfaces
         // (component instances, `defineExpose`/`useTemplateRef`, async components),
@@ -311,6 +367,6 @@ export function shopwareAdminExtension(options = {}) {
     return config;
 }
 
-export { legacyTwigConfig, pluginVue, swCoreRules, swDeprecationRules, swPluginRules, tseslint };
+export { legacyTwigConfig, pluginVue, swCoreRules, swDeprecationRules, swPluginRules, tseslint, vueRuleOptions };
 
 export default shopwareAdminExtension;

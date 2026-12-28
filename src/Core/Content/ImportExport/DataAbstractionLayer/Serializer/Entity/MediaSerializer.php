@@ -9,6 +9,7 @@ use Shopware\Core\Content\ImportExport\Struct\Config;
 use Shopware\Core\Content\Media\Aggregate\MediaFolder\MediaFolderCollection;
 use Shopware\Core\Content\Media\File\FileSaver;
 use Shopware\Core\Content\Media\File\MediaFile;
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaCollection;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Context;
@@ -59,6 +60,13 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
         $entity = \is_array($entity) ? $entity : iterator_to_array($entity);
         $deserialized = parent::deserialize($config, $definition, $entity);
         $deserialized = \is_array($deserialized) ? $deserialized : iterator_to_array($deserialized);
+
+        $aiOrigin = isset($deserialized['aiOrigin']) ? (string) $deserialized['aiOrigin'] : null;
+        if ($aiOrigin !== null && MediaAiOrigin::tryFrom($aiOrigin) === null) {
+            $deserialized['_error'] = ImportExportException::deserializationFailed('aiOrigin', $aiOrigin, MediaAiOrigin::class);
+
+            return $deserialized;
+        }
 
         $url = $entity['url'] ?? null;
 
@@ -128,6 +136,8 @@ class MediaSerializer extends AbstractMediaSerializer implements ResetInterface
                 }
             }
         }
+
+        $mediaFile->setAiOrigin($aiOrigin !== null ? MediaAiOrigin::from($aiOrigin) : null);
 
         $this->cacheMediaFiles[(string) $deserialized['id']] = [
             'media' => $mediaFile,

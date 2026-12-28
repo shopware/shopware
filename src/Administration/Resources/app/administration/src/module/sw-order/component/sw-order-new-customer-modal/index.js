@@ -61,6 +61,7 @@ export default {
                     'street',
                     'city',
                     'countryId',
+                    'zipcode',
                 ],
             },
         }),
@@ -124,6 +125,7 @@ export default {
                 }
 
                 if (newValue === true) {
+                    Shopware.Store.get('error').removeApiError(`customer_address.${this.customer.defaultShippingAddressId}`);
                     this.customer.defaultShippingAddressId = this.customer.defaultBillingAddressId;
 
                     // remove all addresses but default billing...
@@ -376,7 +378,7 @@ export default {
                     return;
                 }
 
-                errorStore.removeApiError(`customer_address.${addressId}.company`);
+                errorStore.removeApiError(`customer_address.${addressId}`);
             });
 
             if (this.customer?.id) {

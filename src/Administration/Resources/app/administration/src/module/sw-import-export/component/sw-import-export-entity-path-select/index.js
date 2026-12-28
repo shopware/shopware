@@ -118,6 +118,9 @@ export default {
                 'listPrice.net',
                 'listPrice.gross',
                 'listPrice.linked',
+                'regulationPrice.net',
+                'regulationPrice.gross',
+                'regulationPrice.linked',
             ],
             visibilityProperties: ['all', 'link', 'search'],
             notMappedItem: {
@@ -258,6 +261,7 @@ export default {
                     'visibilities',
                     'price',
                     'listPrice',
+                    'regulationPrice',
                     'purchasePrices',
                 ].includes(part);
             });

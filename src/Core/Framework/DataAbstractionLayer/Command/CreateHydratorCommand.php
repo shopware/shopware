@@ -149,7 +149,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
 EOF;
 
-        uksort($uses, 'strcasecmp');
+        uksort($uses, strcasecmp(...));
         $useStatements = array_map(static fn (string $class): string => 'use ' . $class . ';', $uses);
 
         $classes['Core/Framework/DependencyInjection/hydrator.php'] = str_replace(
@@ -334,7 +334,7 @@ EOF;
     {
         $parts = explode('_', $definition->getEntityName());
 
-        $parts = array_map('ucfirst', $parts);
+        $parts = array_map(ucfirst(...), $parts);
 
         return implode('', $parts) . 'Hydrator';
     }

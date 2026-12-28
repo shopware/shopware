@@ -49,6 +49,10 @@ export default {
     },
 
     computed: {
+        appliedFilterCount() {
+            return this.includeOptions.length;
+        },
+
         modalTitle() {
             return this.$t('sw-product.list.variantModalTitle', {
                 productName: this.productEntity.translated.name,
@@ -312,6 +316,14 @@ export default {
 
     created() {
         this.createdComponent();
+    },
+
+    mounted() {
+        document.addEventListener('click', this.closeFilterMenuOnOutsideClick);
+    },
+
+    beforeUnmount() {
+        document.removeEventListener('click', this.closeFilterMenuOnOutsideClick);
     },
 
     methods: {
@@ -721,10 +733,20 @@ export default {
                     id: option.id,
                     groupId: option.parentId,
                 });
+            } else {
+                // Remove option from option list which is unchecked
+                this.includeOptions = this.includeOptions.filter((includeOption) => includeOption.id !== option.id);
+            }
+
+            this.fetchProductVariants();
+        },
+
+        closeFilterMenuOnOutsideClick(event) {
+            if (!this.filterWindowOpen || event.composedPath().includes(this.$refs.filterList)) {
                 return;
             }
-            // Remove option from option list which is unchecked
-            this.includeOptions = this.includeOptions.filter((includeOption) => includeOption.id !== option.id);
+
+            this.filterWindowOpen = false;
         },
 
         getOptionsForGroup(groupId) {

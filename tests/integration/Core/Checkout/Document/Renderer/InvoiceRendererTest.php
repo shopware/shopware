@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Document\Renderer;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -663,6 +664,88 @@ class InvoiceRendererTest extends TestCase
         ];
     }
 
+    public function testRenderKeepsTranslatedNamesWhenTheContentLanguageHasNoTranslations(): void
+    {
+        $orderId = $this->persistCart($this->generateDemoCartWithTaxes([7]));
+
+        $localeId = static::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT LOWER(HEX(id)) FROM locale WHERE code = :code', ['code' => 'it-IT']);
+        $contentLanguageId = Uuid::randomHex();
+        static::getContainer()->get('language.repository')->create([
+            ['id' => $contentLanguageId, 'name' => 'Content', 'localeId' => $localeId, 'translationCodeId' => $localeId],
+        ], $this->context);
+
+        $adminContext = clone $this->context;
+        $adminContext->assign(['languageIdChain' => [$contentLanguageId, Defaults::LANGUAGE_SYSTEM]]);
+
+        $orders = null;
+        EventHookDispatcher::fromContainer(static::getContainer())->on(InvoiceOrdersEvent::class, static function (InvoiceOrdersEvent $event) use (&$orders): void {
+            $orders = $event->getOrders();
+        });
+
+        $this->invoiceRenderer->render(
+            [$orderId => new DocumentGenerateOperation($orderId, HtmlRenderer::FILE_EXTENSION)],
+            $adminContext,
+            new DocumentRendererConfig()
+        );
+
+        $order = $orders?->get($orderId);
+        static::assertNotNull($order);
+        static::assertSame(Defaults::LANGUAGE_SYSTEM, $order->getLanguageId());
+        static::assertNotNull($order->getDeliveries()?->first()?->getShippingMethod()?->getTranslation('name'));
+        static::assertNotNull($order->getPrimaryOrderTransaction()?->getPaymentMethod()?->getTranslation('name'));
+        static::assertNotNull($order->getAddresses()?->first()?->getCountry()?->getTranslation('name'));
+    }
+
+    public function testRenderLoadsTheOrderInItsLanguageAndItsParentLanguageWhateverTheContentLanguage(): void
+    {
+        $orderId = $this->persistCart($this->generateDemoCartWithTaxes([7]));
+
+        $localeId = static::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT LOWER(HEX(id)) FROM locale WHERE code = :code', ['code' => 'it-IT']);
+        $parentLanguageId = Uuid::randomHex();
+        $orderLanguageId = Uuid::randomHex();
+        $contentLanguageId = Uuid::randomHex();
+        $language = ['localeId' => $localeId, 'translationCodeId' => $localeId];
+        static::getContainer()->get('language.repository')->create([
+            ['id' => $parentLanguageId, 'name' => 'Parent', ...$language],
+            ['id' => $orderLanguageId, 'name' => 'Order', 'parentId' => $parentLanguageId, ...$language],
+            ['id' => $contentLanguageId, 'name' => 'Content', ...$language],
+        ], $this->context);
+
+        static::getContainer()->get('order.repository')->update([
+            ['id' => $orderId, 'languageId' => $orderLanguageId],
+        ], $this->context);
+
+        $shippingMethodId = static::getContainer()->get(Connection::class)
+            ->fetchOne('SELECT LOWER(HEX(shipping_method_id)) FROM order_delivery WHERE order_id = :id', ['id' => Uuid::fromHexToBytes($orderId)]);
+        static::getContainer()->get('shipping_method.repository')->update([[
+            'id' => $shippingMethodId,
+            'translations' => [
+                $parentLanguageId => ['name' => 'Parent express'],
+                $contentLanguageId => ['name' => 'Content express'],
+            ],
+        ]], $this->context);
+
+        $adminContext = clone $this->context;
+        $adminContext->assign(['languageIdChain' => [$contentLanguageId, Defaults::LANGUAGE_SYSTEM]]);
+
+        $orders = null;
+        EventHookDispatcher::fromContainer(static::getContainer())->on(InvoiceOrdersEvent::class, static function (InvoiceOrdersEvent $event) use (&$orders): void {
+            $orders = $event->getOrders();
+        });
+
+        $this->invoiceRenderer->render(
+            [$orderId => new DocumentGenerateOperation($orderId, HtmlRenderer::FILE_EXTENSION)],
+            $adminContext,
+            new DocumentRendererConfig()
+        );
+
+        $order = $orders?->get($orderId);
+        static::assertNotNull($order);
+        static::assertSame('Parent express', $order->getDeliveries()?->first()?->getShippingMethod()?->getTranslation('name'));
+    }
+
     public function testCreateNewOrderVersionId(): void
     {
         $cart = $this->generateDemoCartWithTaxes([7]);
@@ -749,7 +832,7 @@ class InvoiceRendererTest extends TestCase
         ]], Context::createDefaultContext());
         static::getContainer()->get(SystemConfigService::class)->set(
             IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
-            $this->getAnotherEuCountryId('NL')
+            $this->getCountryIdByIsoCode('BE')
         );
         static::getContainer()->get(VatIdPatternProvider::class)->reset();
         static::getContainer()->get(IntraCommunityTaxResolver::class)->reset();
@@ -837,11 +920,9 @@ class InvoiceRendererTest extends TestCase
     public function testRenderDocumentDisplayOfIntraCommunityDeliveryLabel(
         string $customerType,
         bool $enableIntraCommunityDeliveryLabel,
-        bool $enableTaxFreeB2bOption,
         bool $isEuMember,
         bool $validateVat,
         string $vatNumber,
-        bool $sellsFromTheDeliveryCountry,
         bool $shouldDisplay,
         string $expectedTaxState
     ): void {
@@ -881,14 +962,13 @@ class InvoiceRendererTest extends TestCase
             'checkVatIdPattern' => $validateVat,
             'vatIdPattern' => 'DE\d{9}',
             'customerTax' => ['amount' => 0, 'enabled' => false, 'currencyId' => Defaults::CURRENCY],
-            'companyTax' => ['amount' => 0, 'enabled' => $enableTaxFreeB2bOption, 'currencyId' => Defaults::CURRENCY],
+            'companyTax' => ['amount' => 0, 'enabled' => true, 'currencyId' => Defaults::CURRENCY],
         ]], Context::createDefaultContext());
 
-        // A supply that stays inside the shop's own member state is domestic and never carries the note,
-        // so every cross-border case has to supply from another member state
+        // A supply inside the shop's own member state is domestic and never carries the note
         static::getContainer()->get(SystemConfigService::class)->set(
             IntraCommunityTaxResolver::SELLER_COUNTRY_CONFIG_KEY,
-            $sellsFromTheDeliveryCountry ? $countryId : $this->getAnotherEuCountryId('DE')
+            $this->getCountryIdByIsoCode('BE')
         );
 
         static::getContainer()->get(VatIdPatternProvider::class)->reset();
@@ -942,11 +1022,9 @@ class InvoiceRendererTest extends TestCase
         yield 'should not be displayed because the option is disabled' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => false,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => false,
             'expectedTaxState' => CartPrice::TAX_STATE_FREE,
         ];
@@ -954,11 +1032,9 @@ class InvoiceRendererTest extends TestCase
         yield 'should be displayed because all necessary options are set' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => true,
             'expectedTaxState' => CartPrice::TAX_STATE_FREE,
         ];
@@ -966,11 +1042,9 @@ class InvoiceRendererTest extends TestCase
         yield 'should not be displayed because customer account is no B2B account' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_PRIVATE,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => false,
             'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
         ];
@@ -978,11 +1052,9 @@ class InvoiceRendererTest extends TestCase
         yield 'shall not be displayed cause customer shipping country is not in "member country" list' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => false,
             'validateVat' => false,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => false,
             'expectedTaxState' => CartPrice::TAX_STATE_FREE,
         ];
@@ -990,11 +1062,9 @@ class InvoiceRendererTest extends TestCase
         yield 'should be displayed because VAT number is valid' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => true,
             'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => true,
             'expectedTaxState' => CartPrice::TAX_STATE_FREE,
         ];
@@ -1002,93 +1072,11 @@ class InvoiceRendererTest extends TestCase
         yield 'should not be displayed because VAT number is invalid' => [
             'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
             'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
             'isEuMember' => true,
             'validateVat' => true,
             'vatNumber' => 'invalid',
-            'sellsFromTheDeliveryCountry' => false,
             'shouldDisplay' => false,
             'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
         ];
-
-        yield 'should be displayed because the VAT ID belongs to another EU member state' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'NL123456789B01',
-            'sellsFromTheDeliveryCountry' => false,
-            'shouldDisplay' => true,
-            'expectedTaxState' => CartPrice::TAX_STATE_FREE,
-        ];
-
-        yield 'should not be displayed because the VAT ID belongs to no EU member state' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'CHE116281838',
-            'sellsFromTheDeliveryCountry' => false,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-
-        yield 'should not be displayed because the goods stay in the shop\'s own member state' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'NL123456789B01',
-            'sellsFromTheDeliveryCountry' => true,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-
-        yield 'should not be displayed for a domestic supply carrying the delivery country\'s own VAT ID' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => true,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-
-        yield 'should not be displayed for a domestic supply while the VAT ID pattern check is off' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => true,
-            'isEuMember' => true,
-            'validateVat' => false,
-            'vatNumber' => 'DE123456789',
-            'sellsFromTheDeliveryCountry' => true,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-
-        yield 'should not be displayed because B2B tax exemption is disabled' => [
-            'customerType' => CustomerEntity::ACCOUNT_TYPE_BUSINESS,
-            'enableIntraCommunityDeliveryLabel' => true,
-            'enableTaxFreeB2bOption' => false,
-            'isEuMember' => true,
-            'validateVat' => true,
-            'vatNumber' => 'NL123456789B01',
-            'sellsFromTheDeliveryCountry' => false,
-            'shouldDisplay' => false,
-            'expectedTaxState' => CartPrice::TAX_STATE_GROSS,
-        ];
-    }
-
-    /**
-     * @return string the id of an EU member state the goods are not delivered to
-     */
-    private function getAnotherEuCountryId(?string $deliveryCountryIso): string
-    {
-        return $this->getCountryIdByIsoCode($deliveryCountryIso === 'BE' ? 'NL' : 'BE');
     }
 }

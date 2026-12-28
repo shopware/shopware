@@ -3,24 +3,32 @@ import deepmerge from 'deepmerge';
 export default class SliderSettingsHelper {
 
     /**
-     * Returns the merged object between the base options and the responsive viewport options of the slider
+     * Resolves the slider settings for the current viewport and motion preference.
      *
      * @param {Object} options
      * @param {String} viewport
      */
     static getViewportSettings(options, viewport) {
-        const settings = Object.assign({}, options);
+        const baseSettings = Object.assign({}, options);
         const responsiveSettings = options.responsive;
-        delete settings.responsive;
+        delete baseSettings.responsive;
 
         const viewportWidth = window.breakpoints[viewport.toLowerCase()];
         const selectedViewportSettings = responsiveSettings[viewportWidth];
+        const settings = selectedViewportSettings ? deepmerge(baseSettings, selectedViewportSettings) : baseSettings;
 
-        if (!selectedViewportSettings) {
-            return settings;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            // Autoplay sliders mute the live region only to avoid announcing the rotation.
+            // Others keep their value, e.g. the gallery thumbnails leave announcements to the main slider.
+            if (settings.autoplay) {
+                settings.ariaLive = true;
+            }
+
+            settings.speed = 0;
+            settings.autoplay = false;
         }
 
-        return deepmerge(settings, selectedViewportSettings);
+        return settings;
     }
 
     /**

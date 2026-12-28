@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\Struct;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\System\User\Recovery\UserRecoveryStruct;
 
 /**
  * @internal
@@ -20,6 +21,19 @@ use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 class ApiAliasTest extends TestCase
 {
     use KernelTestBehaviour;
+
+    /**
+     * A struct that deliberately mirrors the alias of an entity it replaces, while the deprecated entity
+     * still exists. Keyed by class, so only the one documented overlap passes.
+     *
+     * @deprecated tag:v6.8.0 - Remove the `user_recovery` entry with UserRecoveryDefinition. UserRecoveryStruct
+     * carries the entity's alias so the `user.recovery.request` mail data keeps its shape across the removal.
+     *
+     * @var array<string, class-string>
+     */
+    private const DEPRECATED_ALIAS_OVERLAPS = [
+        'user_recovery' => UserRecoveryStruct::class,
+    ];
 
     public function testUniqueAliases(): void
     {
@@ -55,6 +69,10 @@ class ApiAliasTest extends TestCase
             $alias = $instance->getApiAlias();
 
             if ($alias === 'aggregation-' || $alias === 'dal_entity_search_result') {
+                continue;
+            }
+
+            if ((self::DEPRECATED_ALIAS_OVERLAPS[$alias] ?? null) === $class) {
                 continue;
             }
 

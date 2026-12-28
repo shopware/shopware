@@ -3,11 +3,20 @@
     {% block sw_product_variants_delivery_listing_mode %}
     <div class="sw-product-variants-delivery-listing-mode">
         {% block sw_product_variants_delivery_listing_mode_selection %}
-        <sw-radio-field
-            :value="product.listingMode"
-            :options="listingModeOptions"
-            @update:value="updateListingMode"
-        />
+        <mt-radio-group-root
+            :model-value="product.listingMode"
+            @update:model-value="updateListingMode"
+        >
+            <mt-radio-group-list>
+                <mt-radio-group-item
+                    v-for="(option, index) in listingModeOptions"
+                    :id="`sw-product-variants-delivery-listing__listing-mode-${index}`"
+                    :key="index"
+                    :value="option.value"
+                    :label="option.name"
+                />
+            </mt-radio-group-list>
+        </mt-radio-group-root>
         {% endblock %}
     </div>
     {% endblock %}
@@ -22,13 +31,22 @@
         >
 
             {% block sw_product_variants_delivery_variant_mode_selection %}
-            <sw-radio-field
+            <mt-radio-group-root
                 class="sw-product-variants-delivery-listing_variant-selection"
-                :value="variantMode"
-                :options="mainVariantModeOptions"
+                :model-value="variantMode"
                 :disabled="isDisabledListingMode('single')"
-                @update:value="updateVariantMode"
-            />
+                @update:model-value="updateVariantMode"
+            >
+                <mt-radio-group-list>
+                    <mt-radio-group-item
+                        v-for="(option, index) in mainVariantModeOptions"
+                        :id="`sw-product-variants-delivery-listing__variant-mode-${index}`"
+                        :key="index"
+                        :value="option.value"
+                        :label="option.name"
+                    />
+                </mt-radio-group-list>
+            </mt-radio-group-root>
             {% endblock %}
 
             {% block sw_product_variants_delivery_listing_config_single_main_variant_label %}

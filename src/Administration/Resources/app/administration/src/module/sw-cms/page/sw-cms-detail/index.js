@@ -1,3 +1,5 @@
+import useDetailPageEntityChange from 'src/app/composables/use-detail-page-entity-change';
+import useNotification from 'src/app/composables/use-notification';
 import template from './sw-cms-detail.html.twig';
 import './sw-cms-detail.scss';
 
@@ -11,6 +13,7 @@ const { warn } = Shopware.Utils.debug;
 const { Criteria } = Shopware.Data;
 const { CMS } = Shopware.Constants;
 const debounceTimeout = 800;
+const listingRoute = { name: 'sw.cms.index' };
 
 /**
  * @private
@@ -115,6 +118,8 @@ export default {
             isDefaultLayout: false,
             showMissingElementModal: false,
             missingElements: [],
+            /** @private */
+            isLeaving: false,
         };
     },
 
@@ -296,6 +301,11 @@ export default {
             return Shopware.Context.api;
         },
 
+        /** @private */
+        isLiveVersion() {
+            return this.page.versionId === Shopware.Context.api.liveVersionId;
+        },
+
         ...mapPropertyErrors('page', [
             'name',
             'sections',
@@ -312,11 +322,29 @@ export default {
     },
 
     created() {
+        useDetailPageEntityChange({
+            entity: 'cms_page',
+            // No ID while a draft version is open, so the helper ignores every change: apps change the live layout.
+            getId: () => (this.isLiveVersion ? this.pageId : null),
+            reload: () => this.loadPage(this.pageId),
+            hasUnsavedChanges: () => this.hasUnsavedChanges(),
+            // No saving flag: isLoading covers a save and its reload, and edits compare only with a loaded layout.
+            isSaving: () => this.isLoading,
+            listingRoute,
+        });
         this.createdComponent();
     },
 
     beforeRouteLeave() {
         Shopware.Store.get('shopwareApps').selectedIds = [];
+        this.isLeaving = true;
+        // A later guard or a failed push can keep the editor open after this guard ran.
+        const removeHook = this.$router.afterEach((to, from, failure) => {
+            removeHook();
+            if (failure) {
+                this.isLeaving = false;
+            }
+        });
     },
 
     beforeUnmount() {
@@ -376,7 +404,15 @@ export default {
             this.isLoading = true;
 
             try {
-                this.page = await this.pageRepository.get(pageId, Shopware.Context.api, this.loadPageCriteria);
+                const page = await this.pageRepository.get(pageId, Shopware.Context.api, this.loadPageCriteria);
+
+                if (!page) {
+                    this.onPageNotFound();
+
+                    return;
+                }
+
+                this.page = page;
                 this.cmsPageState.setCurrentPageType(this.page.type);
 
                 if (this.acl.can('system_config:read')) {
@@ -387,7 +423,7 @@ export default {
             } catch (exception) {
                 this.createNotificationError({
                     title: exception.message,
-                    message: exception.response.statusText,
+                    message: exception.response?.statusText || this.$t('sw-cms.detail.notification.messageLayoutNotLoaded'),
                 });
 
                 warn(this._name, exception.message, exception.response);
@@ -397,6 +433,19 @@ export default {
                 this.restoreActiveBlock();
                 this.isLoading = false;
             }
+        },
+
+        /** @private */
+        onPageNotFound() {
+            // Whoever leaves the editor, such as an app that reported the deletion, already decided what comes next.
+            if (this.isLeaving) {
+                return;
+            }
+
+            void this.$router.push(listingRoute);
+            useNotification().createNotificationError({
+                message: this.$t('sw-cms.detail.notification.messageLayoutNotFound'),
+            });
         },
 
         async hydratePage() {
@@ -1186,9 +1235,8 @@ export default {
             const response = await this.systemConfigApiService.getValues('core.cms');
             const productDetailId = response['core.cms.default_category_cms_page'];
             const productListId = response['core.cms.default_product_cms_page'];
-            const isLiveVersion = this.page.versionId === Shopware.Context.api.liveVersionId;
 
-            if (isLiveVersion && [productDetailId, productListId].includes(this.pageId)) {
+            if (this.isLiveVersion && [productDetailId, productListId].includes(this.pageId)) {
                 this.isDefaultLayout = true;
             }
         },
@@ -1222,7 +1270,7 @@ export default {
             if (window.history.length > 2) {
                 await this.$router.back();
             } else {
-                await this.$router.push({ name: 'sw.cms.index' });
+                await this.$router.push(listingRoute);
             }
         },
 

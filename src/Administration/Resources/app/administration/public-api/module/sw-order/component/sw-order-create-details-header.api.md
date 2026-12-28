@@ -5,7 +5,7 @@
 API report of component `sw-order-create-details-header` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-order-create-details-header  public  js
+component sw-order-create-details-header  public  js  [deprecated tag:v6.8.0]
   registered src/module/sw-order/index.js
   source src/module/sw-order/component/sw-order-create-details-header/index.js
   template src/module/sw-order/component/sw-order-create-details-header/sw-order-create-details-header.html.twig

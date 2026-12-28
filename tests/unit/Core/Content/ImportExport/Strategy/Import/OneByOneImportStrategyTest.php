@@ -34,6 +34,9 @@ class OneByOneImportStrategyTest extends ImportStrategyTestCase
         );
     }
 
+    /**
+     * @param non-empty-string $method
+     */
     #[DataProvider('importProvider')]
     public function testSuccessfulImport(Config $config, string $method): void
     {

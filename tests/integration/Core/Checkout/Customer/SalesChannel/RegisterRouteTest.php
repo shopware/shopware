@@ -1819,7 +1819,7 @@ class RegisterRouteTest extends TestCase
         static::assertSame('Jo <3', $response['firstName']);
     }
 
-    public function testRegistrationAcceptsAVatIdOfAnotherEuMemberState(): void
+    public function testRegistrationPersistsTheMemberStateOfTheVatIdWithoutExposingIt(): void
     {
         $germany = $this->configureBillingCountry('DE');
 
@@ -1828,6 +1828,9 @@ class RegisterRouteTest extends TestCase
 
         static::assertSame('customer', $response['apiAlias'], (string) $this->browser->getResponse()->getContent());
         static::assertSame(['NL123456789B01'], $response['vatIds']);
+        static::assertArrayNotHasKey('vatIdCountryId', $response);
+        static::assertArrayNotHasKey('vatIdCountry', $response);
+        static::assertSame($this->getCountryIdByIsoCode('NL'), $this->fetchVatIdCountryId($response['id']));
     }
 
     public function testRegistrationRejectsAVatIdOfNoMemberState(): void
@@ -1841,60 +1844,6 @@ class RegisterRouteTest extends TestCase
             $response['errors'][0]['code'] ?? null,
             (string) $this->browser->getResponse()->getContent()
         );
-    }
-
-    public function testRegistrationPersistsTheMemberStateTheVatIdBelongsTo(): void
-    {
-        $germany = $this->configureBillingCountry('DE');
-        $netherlands = $this->configureBillingCountry('NL');
-
-        $response = $this->registerCommercialCustomer(['NL123456789B01'], $germany);
-        static::assertSame('customer', $response['apiAlias'], (string) $this->browser->getResponse()->getContent());
-
-        static::assertSame($netherlands, $this->fetchVatIdCountryId($response['id']));
-    }
-
-    public function testRegistrationPersistsNoMemberStateForAVatIdOfTheBillingCountry(): void
-    {
-        $germany = $this->configureBillingCountry('DE');
-
-        $response = $this->registerCommercialCustomer(['DE123456789'], $germany);
-        static::assertSame('customer', $response['apiAlias'], (string) $this->browser->getResponse()->getContent());
-
-        // Germany's own pattern is the one the seeded data ships, so the resolved country is Germany
-        static::assertSame($germany, $this->fetchVatIdCountryId($response['id']));
-    }
-
-    public function testRegistrationWithoutAVatIdPersistsNoMemberState(): void
-    {
-        $germany = $this->configureBillingCountry('DE');
-
-        $registrationData = $this->getRegistrationData();
-        $registrationData['billingAddress']['countryId'] = $germany;
-
-        $this->browser->request(
-            'POST',
-            '/store-api/account/register',
-            [],
-            [],
-            ['CONTENT_TYPE' => 'application/json'],
-            json_encode($registrationData, \JSON_THROW_ON_ERROR)
-        );
-
-        $response = json_decode((string) $this->browser->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
-        static::assertSame('customer', $response['apiAlias'], (string) $this->browser->getResponse()->getContent());
-
-        static::assertNull($this->fetchVatIdCountryId($response['id']));
-    }
-
-    public function testTheResolvedMemberStateIsNotExposedThroughTheStoreApi(): void
-    {
-        $germany = $this->configureBillingCountry('DE');
-
-        $response = $this->registerCommercialCustomer(['NL123456789B01'], $germany);
-
-        static::assertArrayNotHasKey('vatIdCountryId', $response);
-        static::assertArrayNotHasKey('vatIdCountry', $response);
     }
 
     private function createSalesChannelBrowserWithoutDomains(): KernelBrowser

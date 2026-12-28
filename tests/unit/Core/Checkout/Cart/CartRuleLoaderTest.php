@@ -116,6 +116,56 @@ class CartRuleLoaderTest extends TestCase
         static::assertSame($calculatedCart, $cartRuleLoader->loadByToken($salesChannelContext, $salesChannelContext->getToken())->getCart());
     }
 
+    public function testLoadNewCreatesCartWithoutCallingPersister(): void
+    {
+        $newCart = new Cart('test');
+        $factory = $this->createMock(CartFactory::class);
+        $factory
+            ->expects($this->once())
+            ->method('createNew')
+            ->with('test')
+            ->willReturn($newCart);
+
+        $persister = $this->createMock(AbstractCartPersister::class);
+        $persister->expects($this->never())->method('load');
+
+        $salesChannelContext = $this->createMock(SalesChannelContext::class);
+        $salesChannelContext
+            ->expects($this->exactly(2))
+            ->method('getContext')
+            ->willReturn(Context::createDefaultContext());
+
+        $calculatedCart = new Cart('calculated');
+        $processor = $this->createMock(Processor::class);
+        $processor
+            ->expects($this->exactly(3))
+            ->method('process')
+            ->with(static::isInstanceOf(Cart::class), $salesChannelContext, static::isInstanceOf(CartBehavior::class))
+            ->willReturn($calculatedCart);
+
+        $ruleLoader = $this->createMock(RuleLoader::class);
+        $ruleLoader
+            ->expects($this->once())
+            ->method('load')
+            ->with($salesChannelContext->getContext())
+            ->willReturn(new RuleCollection());
+
+        $cartRuleLoader = new CartRuleLoader(
+            $persister,
+            $processor,
+            new NullLogger(),
+            static::createStub(CacheInterface::class),
+            $ruleLoader,
+            static::createStub(TaxDetector::class),
+            static::createStub(Connection::class),
+            $factory,
+            new ExtensionDispatcher(static::createStub(EventDispatcherInterface::class)),
+            static::createStub(AbstractTranslator::class),
+        );
+
+        static::assertSame($calculatedCart, $cartRuleLoader->loadNew($salesChannelContext, 'test')->getCart());
+    }
+
     public function testProcessorHasCorrectRuleIds(): void
     {
         $country = new CountryEntity();

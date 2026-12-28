@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Content\Product\SearchKeyword;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\SearchKeyword\KeywordLoader;
 use Shopware\Core\Defaults;
@@ -99,7 +100,7 @@ class KeywordLoaderTest extends TestCase
         ];
 
         yield 'words with the same start' => [
-            ['st' => ['normal' => ['st%'], 'reversed' => ['st%']], 'steel' => $steel, 'steel 1' => ['normal' => ['steel_1%'], 'reversed' => ['1_leets%']]],
+            ['st' => ['normal' => ['st%'], 'reversed' => []], 'steel' => $steel, 'steel 1' => ['normal' => ['steel_1%'], 'reversed' => ['1_leets%']]],
             [
                 ['Ökosteel', '0', '1', '0'],
                 ['steel', '1', '1', '0'],
@@ -203,17 +204,7 @@ class KeywordLoaderTest extends TestCase
         $this->insertKeywords(['steel', 'zinc steel', 'stone', ...self::OTHER_KEYWORDS]);
 
         $plan = [];
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('executeQuery');
-        $connection->expects($this->once())
-            ->method('iterateNumeric')
-            ->willReturnCallback(function (string $sql, array $params) use (&$plan): \Traversable {
-                $plan = $this->connection->fetchAllAssociative('EXPLAIN ' . $sql, $params);
-
-                return $this->connection->iterateNumeric($sql, $params);
-            });
-
-        $rows = (new KeywordLoader($connection))->fetch(
+        $rows = (new KeywordLoader($this->createExplainingConnection($plan)))->fetch(
             [
                 'steel' => ['normal' => ['steel%', 'st_el%'], 'reversed' => ['leets%', 'le_ts%']],
                 'stone' => ['normal' => ['stone%'], 'reversed' => ['enots%']],
@@ -228,8 +219,22 @@ class KeywordLoaderTest extends TestCase
                 ['idx.product_keyword_dictionary.language_id_reversed', 'idx.product_keyword_dictionary.language_id_reversed', 'range'],
                 ['idx.product_keyword_dictionary.language_id_reversed', 'idx.product_keyword_dictionary.language_id_reversed', 'range'],
             ],
-            array_map(static fn (array $select): array => [$select['possible_keys'], $select['key'], $select['type']], $plan)
+            $plan
         );
+    }
+
+    public function testFetchReadsOnlyTheKeywordIndexForShortWords(): void
+    {
+        $this->insertKeywords(['steel', 'zinc steel', 'stone', ...self::OTHER_KEYWORDS]);
+
+        $plan = [];
+        $rows = (new KeywordLoader($this->createExplainingConnection($plan)))->fetch(
+            ['st' => ['normal' => ['st%'], 'reversed' => []]],
+            Context::createDefaultContext()
+        );
+
+        static::assertSame([['steel', '1'], ['stone', '1']], $rows);
+        static::assertSame([['uniq.language_id_keyword', 'uniq.language_id_keyword', 'range']], $plan);
     }
 
     public function testFetchIgnoresKeywordsOfOtherLanguages(): void
@@ -242,6 +247,26 @@ class KeywordLoaderTest extends TestCase
         );
 
         static::assertSame([], $rows);
+    }
+
+    /**
+     * @param list<list<string>> $plan
+     */
+    private function createExplainingConnection(array &$plan): Connection&MockObject
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('executeQuery');
+        $connection->expects($this->once())
+            ->method('iterateNumeric')
+            ->willReturnCallback(function (string $sql, array $params) use (&$plan): \Traversable {
+                foreach ($this->connection->fetchAllAssociative('EXPLAIN ' . $sql, $params) as $select) {
+                    $plan[] = [$select['possible_keys'], $select['key'], $select['type']];
+                }
+
+                return $this->connection->iterateNumeric($sql, $params);
+            });
+
+        return $connection;
     }
 
     /**

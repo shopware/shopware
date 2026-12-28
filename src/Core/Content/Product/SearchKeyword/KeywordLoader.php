@@ -38,7 +38,7 @@ class KeywordLoader
         $keywordSlops = array_filter(array_column($tokenSlops, 'normal'));
         $reversedSlops = array_filter(array_column($tokenSlops, 'reversed'));
 
-        if ($reversedSlops === [] || preg_grep('/^[%_]/', array_merge(...$reversedSlops)) !== []) {
+        if (preg_grep('/^[^%]/', array_merge(...$keywordSlops)) === [] || preg_grep('/^[%_]/', array_merge(...$reversedSlops)) !== []) {
             return $this->fetchByTableScan($tokenSlops, $context);
         }
 

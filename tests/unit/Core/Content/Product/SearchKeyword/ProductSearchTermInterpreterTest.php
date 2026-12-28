@@ -95,6 +95,32 @@ class ProductSearchTermInterpreterTest extends TestCase
         $interpreter->interpret($term, Context::createDefaultContext());
     }
 
+    public function testShortWordsOnlyMatchTheStartOfKeywords(): void
+    {
+        $keywordLoader = $this->createMock(KeywordLoader::class);
+        $keywordLoader->expects($this->once())
+            ->method('fetch')
+            ->with([
+                'k' => ['normal' => ['k%'], 'reversed' => []],
+                'kl' => ['normal' => ['kl%'], 'reversed' => []],
+            ])
+            ->willReturn([]);
+
+        $configLoader = static::createStub(SearchConfigLoader::class);
+        $configLoader->method('load')->willReturn([['min_search_length' => 1, 'excluded_terms' => []]]);
+
+        $interpreter = new ProductSearchTermInterpreter(
+            static::createStub(Connection::class),
+            new Tokenizer(new HtmlSanitizer(cacheEnabled: false), 1),
+            static::createStub(LoggerInterface::class),
+            new TokenFilter($configLoader),
+            $keywordLoader,
+            $configLoader,
+        );
+
+        $interpreter->interpret('k kl', Context::createDefaultContext());
+    }
+
     public function testExactScoringMatches(): void
     {
         $term = 'Aerodynamic Aluminum Chambermaid Placemats';

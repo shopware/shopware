@@ -187,6 +187,10 @@ class ProductSearchTermInterpreterTest extends TestCase
                 '9000',
                 ['SW-9000'],
             ],
+            'a short word does not match keywords that end with it backwards' => [
+                'ge',
+                ['gezeichnet', 'Gelber Sessel', 'Gelber Camping Sessel'],
+            ],
             'test it uses only first 8 keywords' => [
                 '10',
                 ['10', '100', '101', '102', '103', '10000', '10001', '10002'],

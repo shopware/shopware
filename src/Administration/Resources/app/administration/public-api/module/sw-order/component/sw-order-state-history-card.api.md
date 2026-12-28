@@ -5,7 +5,7 @@
 API report of component `sw-order-state-history-card` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-order-state-history-card  public  js
+component sw-order-state-history-card  public  js  [deprecated tag:v6.8.0]
   registered src/module/sw-order/index.js
   source src/module/sw-order/component/sw-order-state-history-card/index.js
   template src/module/sw-order/component/sw-order-state-history-card/sw-order-state-history-card.html.twig

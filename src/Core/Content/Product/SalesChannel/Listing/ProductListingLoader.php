@@ -15,7 +15,9 @@ use Shopware\Core\Content\Product\SalesChannel\AbstractProductCloseoutFilterFact
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Product\SalesChannel\Search\ResolvedCriteriaProductSearchRoute;
 use Shopware\Core\Content\Product\SalesChannel\Suggest\ProductSuggestRoute;
+use Shopware\Core\Content\Product\SearchKeyword\ScoredMatchesMarker;
 use Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\AndFilter;
@@ -168,7 +170,7 @@ class ProductListingLoader
             function: $this->resolveIds(...)
         );
 
-        $aggregations = $this->productRepository->aggregate($clone, $context);
+        $aggregations = $this->aggregate($clone, $context);
 
         $ids = $idResult->getIds();
         // no products found, no need to continue
@@ -210,7 +212,7 @@ class ProductListingLoader
             array_push($fields, ...$filter->getFields());
         }
 
-        $fields = array_map(static fn (string $field) => preg_replace('/^product./', '', $field), $fields);
+        $fields = array_map(static fn (string $field): ?string => preg_replace('/^product./', '', $field), $fields);
 
         if (\in_array('options.id', $fields, true) || \in_array('properties.id', $fields, true)) {
             return true;
@@ -492,6 +494,15 @@ class ProductListingLoader
             $criteria->getFilters(),
             static fn (Filter $filter): bool => $filter instanceof ProductAvailableFilter
         ));
+    }
+
+    private function aggregate(Criteria $criteria, SalesChannelContext $context): AggregationResultCollection
+    {
+        $criteria->addState(ScoredMatchesMarker::AGGREGATION_STATE);
+        $aggregations = $this->productRepository->aggregate($criteria, $context);
+        $criteria->removeState(ScoredMatchesMarker::AGGREGATION_STATE);
+
+        return $aggregations;
     }
 
     private function shouldSkipGrouping(Criteria $criteria): bool

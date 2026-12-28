@@ -59,7 +59,7 @@ class SalesChannelDomainUtilTest extends TestCase
 
         $util = $this->getUtil();
 
-        $result = $util->runAsSalesChannelRequest(static function () {
+        $result = $util->runAsSalesChannelRequest(static function (): Result {
             return new Result(
                 'test',
                 Status::OK,
@@ -79,7 +79,7 @@ class SalesChannelDomainUtilTest extends TestCase
     {
         $util = $this->getUtil();
 
-        $result = $util->runAsSalesChannelRequest(static function () {
+        $result = $util->runAsSalesChannelRequest(static function (): Result {
             return new Result(
                 'test',
                 Status::OK,
@@ -98,7 +98,7 @@ class SalesChannelDomainUtilTest extends TestCase
 
         $util = $this->getUtil();
 
-        $result = $util->runWhileTrustingAllHosts(static function () {
+        $result = $util->runWhileTrustingAllHosts(static function (): Result {
             // check that trusted hosts are empty during the callback
             static::assertSame([], Request::getTrustedHosts());
 

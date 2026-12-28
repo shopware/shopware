@@ -243,7 +243,7 @@ class FlowDispatcherTest extends TestCase
             ->method('warning')
             ->with(
                 "Could not execute flow with error message:\nFlow name: Order enters status in progress\nFlow id: flow-1\nSequence id: sequence-1\nFlow action transaction could not be committed and was rolled back. Exception: An exception occurred in the driver: Table not found\nError Code: 0\n",
-                static::callback(static function (array $context) {
+                static::callback(static function (array $context): bool {
                     return $context['exception'] instanceof ExecuteSequenceException;
                 })
             );

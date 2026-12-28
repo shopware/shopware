@@ -286,7 +286,7 @@
         {% for review in reviewData.entities %}
             {% set reviewItem = {
                 '@type': 'Review',
-                author: {'@type': 'Person', name: review.externalUser},
+                author: {'@type': 'Person', name: review.externalUser ?: 'detail.reviewAnonymousAuthor'|trans|striptags},
                 datePublished: review.createdAt|format_date(pattern='Y-MM-dd'),
                 reviewRating: {
                     '@type': 'Rating',

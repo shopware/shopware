@@ -82,6 +82,9 @@ class SwagTestSkipRebuild extends Plugin
         return $_SERVER['FAKE_MIGRATION_NAMESPACE'] ?? parent::getMigrationNamespace();
     }
 
+    /**
+     * @return list<FooBarBundle>
+     */
     public function getAdditionalBundles(AdditionalBundleParameters $parameters): array
     {
         require_once __DIR__ . '/../../../bundles/FooBarBundle.php';

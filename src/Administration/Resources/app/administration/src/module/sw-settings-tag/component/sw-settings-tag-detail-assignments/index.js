@@ -321,7 +321,7 @@ export default {
             let deletedPromise = Promise.resolve();
 
             if (toBeAdded.length) {
-                const inheritedAddedCriteria = new Criteria(1, 25);
+                const inheritedAddedCriteria = new Criteria(1, null);
                 inheritedAddedCriteria.addFilter(
                     Criteria.multi('AND', [Criteria.equals('tags.id', null), Criteria.equalsAny('parentId', toBeAdded)]),
                 );
@@ -338,7 +338,7 @@ export default {
             }
 
             if (toBeDeleted.length) {
-                const inheritedDeletedCriteria = new Criteria(1, 25);
+                const inheritedDeletedCriteria = new Criteria(1, null);
                 inheritedDeletedCriteria.addFilter(Criteria.equals('tags.id', null));
                 inheritedDeletedCriteria.addFilter(Criteria.equalsAny('parentId', toBeDeleted));
                 if (toBeAdded.length) {

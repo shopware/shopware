@@ -36,7 +36,7 @@ class ProductDescriptionTeaserIndexer extends PostUpdateIndexer
 
     public function iterate(?array $offset): ?EntityIndexingMessage
     {
-        $iterator = $this->iteratorFactory->createIterator('product', $offset);
+        $iterator = $this->iteratorFactory->createIndexingIterator('product', $offset);
 
         $ids = $iterator->fetch();
         if ($ids === []) {
@@ -95,7 +95,7 @@ class ProductDescriptionTeaserIndexer extends PostUpdateIndexer
 
     public function getTotal(): int
     {
-        return $this->iteratorFactory->createIterator('product')->fetchCount();
+        return $this->iteratorFactory->createIndexingIterator('product')->fetchCount();
     }
 
     public function getDecorated(): EntityIndexer

@@ -40,6 +40,11 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
 {
     private const ORDER_ID = '0192b305fddb7347be83a311a82f0649';
 
+    /**
+     * @var list<string>|null
+     */
+    private ?array $orderSearchLanguageIdChain = null;
+
     public function testSupports(): void
     {
         static::assertSame(
@@ -81,6 +86,42 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
         static::assertStringStartsWith('<?xml', $rendered->getContent());
         static::assertSame('invoice-document-id', $operation->getReferencedDocumentId());
         static::assertSame(Defaults::LIVE_VERSION, $operation->getOrderVersionId());
+    }
+
+    public function testRenderLoadsTheOrderInItsOwnLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+
+        $renderer = $this->createRenderer($this->createOrderSearchResult($this->createOrder(), $context));
+
+        $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        static::assertSame([Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
+    }
+
+    public function testRenderReportsTheOrderAsNotFoundWhenTheInvoicedOrderVersionHasNoLanguage(): void
+    {
+        $context = Context::createDefaultContext();
+
+        $renderer = $this->createRenderer(
+            $this->createOrderSearchResult($this->createOrder(), $context),
+            orderLanguages: [],
+        );
+
+        $result = $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        $error = $result->getOrderError(self::ORDER_ID);
+        static::assertInstanceOf(DocumentException::class, $error);
+        static::assertSame(DocumentException::orderNotFound(self::ORDER_ID)->getMessage(), $error->getMessage());
     }
 
     public function testRenderThrowsErrorWhenNoInvoiceExists(): void
@@ -143,11 +184,13 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
 
     /**
      * @param EntitySearchResult<OrderCollection>|null $orderSearchResult
+     * @param list<array<string, string>> $orderLanguages rows of the order language query
      */
     private function createRenderer(
         ?EntitySearchResult $orderSearchResult = null,
         ?ZugferdBuilder $builder = null,
         ?bool $hasInvoice = true,
+        array $orderLanguages = [['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => self::ORDER_ID]],
     ): ZugferdCancellationInvoiceRenderer {
         $invoiceData = [
             'id' => 'invoice-document-id',
@@ -161,7 +204,11 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
 
         if ($orderSearchResult !== null) {
             $orderRepository = static::createStub(EntityRepository::class);
-            $orderRepository->method('search')->willReturn($orderSearchResult);
+            $orderRepository->method('search')->willReturnCallback(function (Criteria $criteria, Context $context) use ($orderSearchResult): EntitySearchResult {
+                $this->orderSearchLanguageIdChain = $context->getLanguageIdChain();
+
+                return $orderSearchResult;
+            });
         } else {
             $orderRepository = $this->createMock(EntityRepository::class);
             $orderRepository->expects($this->never())->method('search');
@@ -178,9 +225,7 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
             );
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['language_id' => Defaults::LANGUAGE_SYSTEM, 'ids' => self::ORDER_ID],
-        ]);
+        $connection->method('fetchAllAssociative')->willReturn($orderLanguages);
 
         $eventDispatcher = static::createStub(EventDispatcherInterface::class);
         $eventDispatcher->method('dispatch')->willReturnArgument(0);

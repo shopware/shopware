@@ -129,7 +129,7 @@ class ServiceLifecycleTest extends TestCase
         $this->eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static fn ($event) => $event instanceof ServiceInstalledEvent && $event->service === 'MyCoolService'));
+            ->with(static::callback(static fn ($event): bool => $event instanceof ServiceInstalledEvent && $event->service === 'MyCoolService'));
 
         $this->logger->expects($this->once())->method('debug');
 
@@ -351,7 +351,7 @@ class ServiceLifecycleTest extends TestCase
 
         $app = AppFixture::createAppEntity(name: 'MyCoolService');
         $appRepo = StaticEntityRepository::of(AppCollection::class, [
-            static function (Criteria $criteria) use ($app) {
+            static function (Criteria $criteria) use ($app): array {
                 static::assertCount(2, $criteria->getFilters());
 
                 $filters = $criteria->getFilters();
@@ -366,12 +366,12 @@ class ServiceLifecycleTest extends TestCase
 
                 return [$app];
             },
-            static function (Criteria $criteria) use ($app) { // load service for activation
+            static function (Criteria $criteria) use ($app): array { // load service for activation
                 $app->setSelfManaged(true);
 
                 return [$app];
             },
-            static function (Criteria $criteria) use ($app) { // load service during update
+            static function (Criteria $criteria) use ($app): array { // load service during update
                 $app->setSelfManaged(true);
 
                 return [$app];
@@ -402,7 +402,7 @@ class ServiceLifecycleTest extends TestCase
         $this->eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static fn ($event) => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
+            ->with(static::callback(static fn ($event): bool => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
 
         $this->logger->expects($this->once())->method('debug');
 
@@ -449,7 +449,7 @@ class ServiceLifecycleTest extends TestCase
         $this->appManager->expects($this->once())->method('install');
         $this->eventDispatcher->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static fn ($event) => $event instanceof ServiceInstalledEvent && $event->service === 'MyCoolService'));
+            ->with(static::callback(static fn ($event): bool => $event instanceof ServiceInstalledEvent && $event->service === 'MyCoolService'));
         $this->logger->expects($this->once())->method('debug')->with('Installed service "MyCoolService"');
 
         static::assertTrue($this->createLifecycle($this->buildAppRepository())->install($this->entry, Context::createDefaultContext()));
@@ -556,7 +556,7 @@ class ServiceLifecycleTest extends TestCase
         $this->eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static fn ($event) => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
+            ->with(static::callback(static fn ($event): bool => $event instanceof ServiceUpdatedEvent && $event->service === 'MyCoolService'));
 
         $this->logger->expects($this->once())->method('debug');
 
@@ -1028,7 +1028,7 @@ class ServiceLifecycleTest extends TestCase
         }
 
         return new StaticEntityRepository(array_map(
-            static fn (array $apps) => new AppCollection($apps),
+            static fn (array $apps): AppCollection => new AppCollection($apps),
             $searches
         ));
     }

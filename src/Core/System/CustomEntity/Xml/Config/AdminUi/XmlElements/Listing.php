@@ -22,6 +22,9 @@ final class Listing extends ConfigXmlElement
         return $this->columns;
     }
 
+    /**
+     * @return array{columns: Columns}
+     */
     protected static function parse(\DOMElement $element): array
     {
         return ['columns' => Columns::fromXml($element)];

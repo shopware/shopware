@@ -1,0 +1,23 @@
+{% block sw_example_card %}
+<div class="sw-example-card">
+    {% block sw_example_card_title %}
+    <h2 class="sw-example-card__title">
+        {{ title }}
+    </h2>
+    {% endblock %}
+
+    <template v-if="feature.isActive('v6.8.0.0')">
+        {% block sw_example_card_badge %}
+        <span class="sw-example-card__badge">
+            {{ title }}
+        </span>
+        {% endblock %}
+    </template>
+
+    {% block sw_example_card_content %}
+    <div class="sw-example-card__content">
+        <slot></slot>
+    </div>
+    {% endblock %}
+</div>
+{% endblock %}

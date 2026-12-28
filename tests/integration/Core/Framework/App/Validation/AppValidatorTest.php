@@ -40,7 +40,7 @@ class AppValidatorTest extends TestCase
 
         static::assertTrue($result->isOk(), \sprintf(
             'No error expected, got: %s',
-            implode(', ', array_map(static fn ($error) => $error->getMessage(), $result->errors ?? []))
+            implode(', ', array_map(static fn (Error $error): string => $error->getMessage(), $result->errors ?? []))
         ));
     }
 

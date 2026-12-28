@@ -310,7 +310,7 @@ class EntityForeignKeyResolver implements ResetInterface
             }
         }
 
-        $primaryKeys = $association->getReferenceDefinition()->getPrimaryKeys()->filter(static function (Field $field) {
+        $primaryKeys = $association->getReferenceDefinition()->getPrimaryKeys()->filter(static function (Field $field): bool {
             if ($field instanceof ReferenceVersionField || $field instanceof VersionField) {
                 return false;
             }
@@ -368,7 +368,7 @@ class EntityForeignKeyResolver implements ResetInterface
             if ($resolved !== []) {
                 $affected = array_values(array_filter(
                     $affected,
-                    static fn (array $row) => !isset($resolved[$row[$property]])
+                    static fn (array $row): bool => !isset($resolved[$row[$property]])
                 ));
             }
         }

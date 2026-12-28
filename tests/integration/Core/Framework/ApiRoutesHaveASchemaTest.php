@@ -289,7 +289,7 @@ class ApiRoutesHaveASchemaTest extends TestCase
     private function matchRouteMethodsToSchema(Route $route, string $subPath): void
     {
         $schemaMethods = array_keys($this->schemaRoutes[$subPath]);
-        $routeMethods = array_map('strtolower', $route->getMethods()) ?: $schemaMethods;
+        $routeMethods = array_map(strtolower(...), $route->getMethods()) ?: $schemaMethods;
         static::assertContainsOnlyString($routeMethods);
 
         foreach ($routeMethods as $method) {

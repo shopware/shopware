@@ -70,7 +70,7 @@ responses.addResponse({
     },
 });
 
-async function createWrapper(condition = {}, component = 'sw-condition-generic') {
+async function createWrapper(condition = {}, component = 'sw-condition-generic', mocks = {}) {
     condition.getEntityName = () => 'rule_condition';
 
     const conditionDataProviderService = new ConditionDataProviderService();
@@ -86,6 +86,7 @@ async function createWrapper(condition = {}, component = 'sw-condition-generic')
             isDisabled: false,
         },
         global: {
+            mocks,
             renderStubDefaultSlot: true,
             stubs: {
                 'sw-condition-operator-select': await wrapTestComponent('sw-condition-operator-select'),
@@ -146,6 +147,13 @@ async function createWrapper(condition = {}, component = 'sw-condition-generic')
         },
     });
 }
+
+Shopware.Service().register('timezoneService', () => ({
+    getTimezoneOptions: () => [
+        { label: 'UTC', value: 'UTC' },
+        { label: '(UTC +01:00) Europe/Berlin', value: 'Europe/Berlin' },
+    ],
+}));
 
 describe('components/rule/condition-type/sw-condition-generic', () => {
     beforeEach(() => {
@@ -241,6 +249,98 @@ describe('components/rule/condition-type/sw-condition-generic', () => {
         await flushPromises();
 
         expect(wrapper.vm.condition.value.taxDisplay).toBe('net');
+    });
+
+    /**
+     * @behavior
+     * @see adr/2022-05-23-rule-condition-field-abstraction.md
+     */
+    it('should show, clear and select the time zone of a condition', async () => {
+        const condition = {
+            type: 'dayOfWeek',
+            value: { operator: '=', dayOfWeek: 3, timezone: 'Europe/Berlin' },
+        };
+
+        const wrapper = await createWrapper(condition, 'sw-condition-generic', { $te: () => false });
+        await flushPromises();
+
+        const timezoneSelect = wrapper.findAll('.mt-select')[1];
+        const input = timezoneSelect.get('input');
+
+        expect(input.element.value).toBe('(UTC +01:00) Europe/Berlin');
+
+        await timezoneSelect.get('[data-clearable-button]').trigger('click');
+        await flushPromises();
+
+        expect(input.element.value).toBe('');
+        expect(input.attributes('placeholder')).toBe('global.sw-condition-generic.timezone.placeholder');
+        expect(condition.value).toEqual({ operator: '=', dayOfWeek: 3, timezone: null });
+
+        await timezoneSelect.get('.mt-select__selection').trigger('click');
+        await flushPromises();
+
+        await wrapper.get('.mt-select-option--0').trigger('click');
+        await flushPromises();
+
+        expect(input.element.value).toBe('UTC');
+        expect(condition.value).toEqual({ operator: '=', dayOfWeek: 3, timezone: 'UTC' });
+    });
+
+    /**
+     * @behavior
+     * @see adr/2022-05-23-rule-condition-field-abstraction.md
+     */
+    it.each([
+        { fromTime: '08:15', toTime: '20:45', timezone: 'Europe/Berlin' },
+        { fromTime: '8:15', toTime: '20:45' },
+    ])('should leave the stored time range %j untouched when it is opened', async (value) => {
+        const condition = { type: 'timeRange', value: { ...value } };
+
+        const wrapper = await createWrapper(condition);
+        await flushPromises();
+
+        const [fromTime, toTime] = wrapper.findAll('.mt-datepicker__wrapper input');
+
+        expect(fromTime.element.value).toBe('08:15');
+        expect(toTime.element.value).toBe('20:45');
+        expect(JSON.stringify(condition.value)).toBe(JSON.stringify(value));
+    });
+
+    /**
+     * @behavior
+     * @see adr/2022-05-23-rule-condition-field-abstraction.md
+     */
+    it('should change only the edited time of a time range', async () => {
+        const condition = {
+            type: 'timeRange',
+            value: { fromTime: '08:15', toTime: '20:45', timezone: 'Europe/Berlin' },
+        };
+
+        const wrapper = await createWrapper(condition);
+        await flushPromises();
+
+        await wrapper.get('.mt-datepicker__wrapper input').trigger('click');
+        await flushPromises();
+
+        document.body.querySelector('[data-test-id="hours-time-inc-btn-0"]').click();
+        await flushPromises();
+
+        expect(condition.value).toEqual({ fromTime: '09:15', toTime: '20:45', timezone: 'Europe/Berlin' });
+    });
+
+    /**
+     * @behavior
+     * @see adr/2022-05-23-rule-condition-field-abstraction.md
+     */
+    it.each([
+        { type: 'dayOfWeek', reason: 'has operators', isRow: true },
+        { type: 'timeRange', reason: 'has several fields', isRow: true },
+        { type: 'cartTaxDisplay', reason: 'has a single field without operators', isRow: false },
+    ])('should render $type as a row: $isRow, because it $reason', async ({ type, isRow }) => {
+        const wrapper = await createWrapper({ type });
+        await flushPromises();
+
+        expect(wrapper.get('.sw-condition-generic').classes('sw-condition__condition-value')).toBe(isRow);
     });
 
     /**

@@ -16,6 +16,7 @@ use Shopware\Core\Content\Product\SalesChannel\AbstractProductCloseoutFilterFact
 use Shopware\Core\Content\Product\SalesChannel\Listing\ProductListingLoader;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Product\SalesChannel\Search\ResolvedCriteriaProductSearchRoute;
+use Shopware\Core\Content\Product\SearchKeyword\ScoredMatchesMarker;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\AggregationResult\AggregationResultCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
@@ -28,6 +29,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Grouping\FieldGrouping;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Query\ScoreQuery;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
@@ -83,7 +85,7 @@ class ProductListingLoaderTest extends TestCase
             static::assertCount(1, $criteria->getGroupFields());
             static::assertTrue(array_filter(
                 $criteria->getFilters(),
-                static fn ($filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
+                static fn (Filter $filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
             ) !== []);
 
             return $this->createIdSearchResult($criteria, [
@@ -137,7 +139,7 @@ class ProductListingLoaderTest extends TestCase
             static::assertCount(0, $criteria->getGroupFields());
             static::assertFalse(array_filter(
                 $criteria->getFilters(),
-                static fn ($filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
+                static fn (Filter $filter): bool => $filter instanceof NotEqualsFilter && $filter->getField() === 'displayGroup'
             ) !== []);
 
             return $this->createIdSearchResult($criteria, [
@@ -475,6 +477,58 @@ class ProductListingLoaderTest extends TestCase
         static::assertSame([$ids->get('main-a')], $resultIds);
     }
 
+    public function testFlagsOnlyTheAggregationForTheScoredMatchesCheck(): void
+    {
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsAnyFilter('product.searchKeywords.keyword', ['saphir']));
+        $criteria->addQuery(new ScoreQuery(new EqualsFilter('product.searchKeywords.keyword', 'saphir'), 0.4, 'product.searchKeywords.ranking'));
+        $queries = $criteria->getQueries();
+
+        [$searchCriteria, $aggregationCriteria] = $this->loadWithoutProducts($criteria);
+
+        static::assertTrue($aggregationCriteria->hasState(ScoredMatchesMarker::AGGREGATION_STATE));
+        static::assertEquals($queries, $aggregationCriteria->getQueries());
+        static::assertFalse($searchCriteria->hasState(ScoredMatchesMarker::AGGREGATION_STATE));
+        static::assertEquals($queries, $searchCriteria->getQueries());
+        static::assertFalse($criteria->hasState(ScoredMatchesMarker::AGGREGATION_STATE));
+    }
+
+    /**
+     * @return array{Criteria, Criteria}
+     */
+    private function loadWithoutProducts(Criteria $criteria): array
+    {
+        $this->systemConfigService
+            ->expects($this->atLeastOnce())
+            ->method('getBool')
+            ->willReturnCallback(static fn (string $key): bool => match ($key) {
+                'core.listing.partialDataLoading', 'core.listing.hideCloseoutProductsWhenOutOfStock' => false,
+                default => throw new \RuntimeException('Unexpected config key ' . $key),
+            });
+
+        $searchCriteria = null;
+        $aggregationCriteria = null;
+        $repository = StaticSalesChannelRepository::of(ProductCollection::class, [
+            function (Criteria $criteria) use (&$searchCriteria): IdSearchResult {
+                $searchCriteria = $criteria;
+
+                return $this->createIdSearchResult($criteria, []);
+            },
+            static function (Criteria $criteria) use (&$aggregationCriteria): AggregationResultCollection {
+                $aggregationCriteria = clone $criteria;
+
+                return new AggregationResultCollection();
+            },
+        ]);
+
+        $this->createLoader($repository)->load($criteria, $this->salesChannelContext);
+
+        static::assertInstanceOf(Criteria::class, $searchCriteria);
+        static::assertInstanceOf(Criteria::class, $aggregationCriteria);
+
+        return [$searchCriteria, $aggregationCriteria];
+    }
+
     /**
      * @param list<array{variantListingConfig: string, id: string, parentId: string}> $configRows
      * @param list<Filter> $postFilters
@@ -505,7 +559,7 @@ class ProductListingLoaderTest extends TestCase
 
             return $this->createIdSearchResult($criteria, array_fill_keys($availableIds, []));
         };
-        $search = fn (Criteria $criteria): EntitySearchResult => $this->createProductSearchResult($criteria, array_values(array_filter($criteria->getIds(), 'is_string')));
+        $search = fn (Criteria $criteria): EntitySearchResult => $this->createProductSearchResult($criteria, array_values(array_filter($criteria->getIds(), is_string(...))));
 
         $criteria ??= new Criteria();
         foreach ($postFilters as $postFilter) {

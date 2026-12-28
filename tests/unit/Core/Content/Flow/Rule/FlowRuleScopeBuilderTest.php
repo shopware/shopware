@@ -63,4 +63,24 @@ class FlowRuleScopeBuilderTest extends TestCase
 
         static::assertEquals($expected, $this->scopeBuilder->build($order, $context));
     }
+
+    public function testBuildDoesNotReuseScopeOfReloadedOrder(): void
+    {
+        $this->orderConverter->method('assembleSalesChannelContext')->willReturn(static::createStub(SalesChannelContext::class));
+        $this->orderConverter->method('convertToCart')->willReturn(new Cart('test'));
+        $this->deliveryBuilder->method('build')->willReturn(new DeliveryCollection());
+        $this->cartDataCollector->expects($this->exactly(2))->method('collect');
+
+        $order = new OrderEntity();
+        $order->setId(Uuid::randomHex());
+        $reloadedOrder = clone $order;
+        $context = Context::createDefaultContext();
+
+        static::assertSame($order, $this->scopeBuilder->build($order, $context)->getOrder());
+
+        $scope = $this->scopeBuilder->build($reloadedOrder, $context);
+
+        static::assertSame($reloadedOrder, $scope->getOrder());
+        static::assertSame($scope, $this->scopeBuilder->build($reloadedOrder, $context));
+    }
 }

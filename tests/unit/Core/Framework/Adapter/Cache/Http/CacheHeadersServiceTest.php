@@ -26,12 +26,14 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Test\TestCaseBase\EventDispatcherBehaviour;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\SalesChannelRequest;
 use Shopware\Core\System\Country\Aggregate\CountryState\CountryStateEntity;
 use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\Tax\TaxCollection;
 use Shopware\Core\System\Tax\TaxEntity;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -98,7 +100,7 @@ class CacheHeadersServiceTest extends TestCase
         if ($hasCookie) {
             static::assertTrue($response->headers->has('set-cookie'));
 
-            $cookies = array_filter($response->headers->getCookies(), static fn (Cookie $cookie) => $cookie->getName() === HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
+            $cookies = array_filter($response->headers->getCookies(), static fn (Cookie $cookie): bool => $cookie->getName() === HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE);
 
             static::assertCount(1, $cookies);
             $cookie = array_shift($cookies);
@@ -160,6 +162,39 @@ class CacheHeadersServiceTest extends TestCase
         yield 'Test with logged in customer' => [$customer, $emptyCart, true, 'logged-in'];
         yield 'Test with filled cart and logged in customer' => [$customer, $filledCart, true, 'logged-in'];
         yield 'Test with guest customer' => [$guest, $emptyCart, true, 'guest'];
+    }
+
+    #[DataProvider('clearedCookieSecureProvider')]
+    public function testClearedCacheHashCookieUsesRequestScheme(string $uri, bool $expectedSecure): void
+    {
+        $request = Request::create($uri);
+        $request->cookies->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, 'foo');
+
+        $response = new Response();
+
+        $this->cacheHeadersService->applyCacheHash(
+            $request,
+            $this->createCacheHashContext(Defaults::LANGUAGE_SYSTEM),
+            new Cart('empty'),
+            $response,
+        );
+
+        $cookies = array_values(array_filter(
+            $response->headers->getCookies(),
+            static fn (Cookie $cookie): bool => $cookie->getName() === HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE,
+        ));
+
+        static::assertCount(1, $cookies);
+        static::assertSame($expectedSecure, $cookies[0]->isSecure());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function clearedCookieSecureProvider(): iterable
+    {
+        yield 'HTTP request clears an insecure cookie' => ['http://localhost', false];
+        yield 'HTTPS request clears a secure cookie' => ['https://localhost', true];
     }
 
     public function testTheSameContextHashesTheSameInEveryScope(): void
@@ -387,6 +422,34 @@ class CacheHeadersServiceTest extends TestCase
         );
 
         static::assertInstanceOf(HttpCacheCookieEvent::class, $event);
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement
+     */
+    #[DataProvider('legacyDomainCurrencyProvider')]
+    #[DisabledFeatures(['CACHE_REWORK', 'v6.8.0.0'])]
+    public function testLegacyCacheHashUsesTheDomainCurrencyAsDefault(string $currencyId, bool $requiresHash): void
+    {
+        $request = new Request(attributes: [SalesChannelRequest::ATTRIBUTE_DOMAIN_CURRENCY_ID => 'domain-currency']);
+
+        $event = $this->cacheHeadersService->applyCacheHash(
+            $request,
+            $this->createCacheHashContext(Defaults::LANGUAGE_SYSTEM, currencyId: $currencyId),
+            new Cart('empty'),
+            new Response(),
+        );
+
+        static::assertSame($requiresHash, $event instanceof HttpCacheCookieEvent);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function legacyDomainCurrencyProvider(): iterable
+    {
+        yield 'configured domain currency needs no hash' => ['domain-currency', false];
+        yield 'sales channel currency differs from domain currency and needs a hash' => [Defaults::CURRENCY, true];
     }
 
     public function testCurrencyChangeLeadsToDifferentCacheHash(): void
@@ -621,6 +684,7 @@ class CacheHeadersServiceTest extends TestCase
         string $paymentMethodId = 'payment-default',
         string $shippingMethodId = 'shipping-default',
         ?ProspectiveCustomer $prospectiveCustomer = null,
+        string $currencyId = Defaults::CURRENCY,
     ): SalesChannelContext {
         $salesChannelContext = static::createStub(SalesChannelContext::class);
         $salesChannelContext->method('getCustomer')->willReturn(null);
@@ -628,7 +692,7 @@ class CacheHeadersServiceTest extends TestCase
         $salesChannelContext->method('getRuleIds')->willReturn([]);
         $salesChannelContext->method('getRuleIdsByAreas')->willReturn([]);
         $salesChannelContext->method('getVersionId')->willReturn(Defaults::LIVE_VERSION);
-        $salesChannelContext->method('getCurrencyId')->willReturn(Defaults::CURRENCY);
+        $salesChannelContext->method('getCurrencyId')->willReturn($currencyId);
         $salesChannelContext->method('getLanguageId')->willReturn($languageId);
         $salesChannelContext->method('getTaxState')->willReturn('gross');
         $salesChannelContext->method('getShippingLocation')->willReturn(self::createShippingLocation($shippingCountryId));

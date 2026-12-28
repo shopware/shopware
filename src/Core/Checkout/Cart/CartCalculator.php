@@ -46,6 +46,18 @@ class CartCalculator
         });
     }
 
+    /**
+     * Calculates a brand-new empty cart for a freshly generated token without querying the persister.
+     */
+    public function calculateNew(string $token, SalesChannelContext $context): Cart
+    {
+        return $this->cartMetrics->measure($context, function () use ($token, $context): Cart {
+            $cart = $this->cartRuleLoader->loadNew($context, $token)->getCart();
+
+            return $this->markCalculated($cart, $context);
+        });
+    }
+
     private function markCalculated(Cart $cart, SalesChannelContext $context): Cart
     {
         $cart->setHash($this->cartContextHasher->generate($cart, $context));

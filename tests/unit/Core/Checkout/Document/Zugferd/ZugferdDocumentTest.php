@@ -7,6 +7,7 @@ use horstoeko\zugferd\ZugferdDocumentBuilder;
 use horstoeko\zugferd\ZugferdProfiles;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
@@ -22,6 +23,8 @@ use Shopware\Core\Checkout\Cart\Tax\TaxCalculator;
 use Shopware\Core\Checkout\Document\DocumentConfigurationFactory;
 use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Checkout\Document\Zugferd\ZugferdDocument;
+use Shopware\Core\Checkout\DocumentV2\Template\Enum\TaxCategory;
+use Shopware\Core\Checkout\DocumentV2\Template\View\TaxExemptionView;
 use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderCustomer\OrderCustomerEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
@@ -81,37 +84,21 @@ class ZugferdDocumentTest extends TestCase
             ->withProductLineItem($lineItem, '');
     }
 
-    #[TestWith([true], 'should not throw when negative price is allowed')]
-    #[TestWith([false], 'should throw when negative price is disallowed')]
-    public function testWithNegativePrice(bool $allowNegative): void
+    #[DoesNotPerformAssertions]
+    public function testWithNegativePriceDoesNotThrowWhenNegativePricesAreAllowed(): void
     {
-        if ($allowNegative) {
-            static::expectNotToPerformAssertions();
-        } else {
-            static::expectExceptionObject(DocumentException::generationError('Price can\'t be negative'));
-        }
-
-        $lineItem = new OrderLineItemEntity();
-        $lineItem->setLabel('Test Item');
-        $lineItem->setUnitPrice(-10);
-        $lineItem->setTotalPrice(-10);
-        $lineItem->setPosition(1);
-        $lineItem->setQuantity(1);
-
-        $lineItem->setPrice(new CalculatedPrice(
-            $lineItem->getUnitPrice(),
-            $lineItem->getTotalPrice(),
-            new CalculatedTaxCollection(),
-            new TaxRuleCollection()
-        ));
-
         $zugferdDocument = new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3));
+        $zugferdDocument->allowNegativeProductLineItems();
 
-        if ($allowNegative) {
-            $zugferdDocument->allowNegativeProductLineItems();
-        }
+        $zugferdDocument->withProductLineItem($this->createNegativePriceLineItem(), '');
+    }
 
-        $zugferdDocument->withProductLineItem($lineItem, '');
+    public function testWithNegativePriceThrowsWhenNegativePricesAreDisallowed(): void
+    {
+        static::expectExceptionObject(DocumentException::generationError('Price can\'t be negative'));
+
+        (new ZugferdDocument(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3)))
+            ->withProductLineItem($this->createNegativePriceLineItem(), '');
     }
 
     /**
@@ -186,8 +173,8 @@ class ZugferdDocumentTest extends TestCase
         );
 
         $prices = new PriceCollection(array_filter([
-            ...array_map(static fn (OrderLineItemEntity $item) => $item->getPrice(), [...$lineItems, ...$discounts]),
-            ...array_values($deliveries->map(static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts())),
+            ...array_map(static fn (OrderLineItemEntity $item): ?CalculatedPrice => $item->getPrice(), [...$lineItems, ...$discounts]),
+            ...array_values($deliveries->map(static fn (OrderDeliveryEntity $delivery): CalculatedPrice => $delivery->getShippingCosts())),
         ]));
         $taxes = $calculator->calculateTaxes($prices, $calculationType, $taxStatus, $itemRounding);
         $positionTotal = round(array_sum($lineItemGross) + array_sum($discountGross) + array_sum($deliveryGross), 2);
@@ -354,6 +341,57 @@ class ZugferdDocumentTest extends TestCase
             [],
             ['78.31', '0.00', '0.00', '78.31', '0.00', '83.80'],
         ];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[TestWith([11.03, 11.05, ['9.27', '1.76', '11.03', '0.02', '11.05']])]
+    #[TestWith([-11.03, -11.05, ['-9.27', '-1.76', '-11.03', '-0.02', '-11.05']])]
+    #[TestWith([11.07, 11.05, ['9.30', '1.77', '11.07', '-0.02', '11.05']])]
+    #[TestWith([11.03, 11.05, ['9.27', '1.76', '11.03', '0.02', '0.00'], 11.05])]
+    #[TestWith([10.055, 10.06, ['8.45', '1.61', '10.06', '0.00', '10.06'], 0.0, 3, .01])]
+    #[TestWith([-10.055, -10.06, ['-8.45', '-1.61', '-10.06', '0.00', '-10.06'], 0.0, 3, .01])]
+    #[TestWith([11.025, 11.05, ['9.27', '1.76', '11.03', '0.02', '11.05'], 0.0, 3, .05])]
+    #[TestWith([10.105, 10.10, ['8.49', '1.61', '10.10', '0.00', '10.10'], 0.0, 3, .05])]
+    #[TestWith([10.053, 10.05, ['8.45', '1.61', '10.06', '-0.01', '10.05'], 0.0, 3, .01])]
+    public function testCashRoundingDifferenceIsWrittenAsRoundingAmount(float $gross, float $total, array $expected, float $paid = 0.0, int $itemDecimals = 2, float $totalInterval = .05): void
+    {
+        $itemRounding = new CashRoundingConfig($itemDecimals, .01, true);
+        $calculator = new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator());
+        $document = $this->createDocument(isGross: true);
+        $document->allowNegativeProductLineItems();
+
+        $document->withPaidAmount($paid);
+
+        $lineItem = $this->createOrderLineItem($gross, 19.0, true, 1);
+        $price = $lineItem->getPrice();
+        static::assertNotNull($price);
+        $price->getCalculatedTaxes()->first()?->setTax(round($gross - $gross / 1.19, $itemDecimals));
+        $document->withProductLineItem($lineItem, '');
+
+        $taxes = $calculator->calculateTaxes(new PriceCollection([$price]), SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL, CartPrice::TAX_STATE_GROSS, $itemRounding);
+        $net = round($gross - $taxes->getAmount(), $itemDecimals);
+        $document->withTaxes(new CartPrice($net, $total, $gross, $taxes, new TaxRuleCollection(), CartPrice::TAX_STATE_GROSS, $gross));
+
+        $order = new OrderEntity();
+        $order->setTaxCalculationType(SalesChannelDefinition::CALCULATION_TYPE_HORIZONTAL);
+        $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
+        $order->setItemRounding($itemRounding);
+        $order->setTotalRounding(new CashRoundingConfig(2, $totalInterval, true));
+        $order->setAmountTotal($total);
+        $order->setAmountNet($net);
+
+        $dom = $document->getDomContent($order, $calculator);
+        $summation = $dom->getElementsByTagName('SpecifiedTradeSettlementHeaderMonetarySummation')->item(0);
+
+        static::assertSame($expected, [
+            self::nodeValue($summation, 'TaxBasisTotalAmount'),
+            self::nodeValue($summation, 'TaxTotalAmount'),
+            self::nodeValue($summation, 'GrandTotalAmount'),
+            self::nodeValue($summation, 'RoundingAmount'),
+            self::nodeValue($summation, 'DuePayableAmount'),
+        ]);
     }
 
     public function testWithDocumentInformation(): void
@@ -696,6 +734,25 @@ class ZugferdDocumentTest extends TestCase
         );
 
         $this->validateDocument($document->getDomContent($order, $calculator), ['100.00', '0.00', '0.00', '100.00', '0.00', '100.00', '100.00', '0.00']);
+    }
+
+    public function testProductEanUsesGtinScheme(): void
+    {
+        $product = new ProductEntity();
+        $product->setProductNumber('123');
+        $product->setEan('4012345001235');
+
+        $lineItem = $this->createOrderLineItem(price: 10.0, taxRate: 7.0, isGross: false, position: 1);
+        $lineItem->setProduct($product);
+
+        $builder = ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3);
+        (new ZugferdDocument($builder))->withProductLineItem($lineItem, '');
+
+        $productIdentifier = $builder->getContentAsDomDocument()->getElementsByTagName('GlobalID')->item(0);
+
+        static::assertInstanceOf(\DOMElement::class, $productIdentifier);
+        static::assertSame('0160', $productIdentifier->getAttribute('schemeID'));
+        static::assertSame('4012345001235', $productIdentifier->textContent);
     }
 
     #[DataProvider('basisQuantityProvider')]
@@ -1058,6 +1115,95 @@ class ZugferdDocumentTest extends TestCase
         static::assertSame('0.00', self::nodeValue($tax, 'RateApplicablePercent'));
     }
 
+    public function testAnIntraCommunitySupplyStatesCategoryKOnEveryPositionAndOneExemptBreakdown(): void
+    {
+        $document = $this->createIntraCommunitySupplyDocument(new TaxExemptionView(TaxCategory::INTRA_COMMUNITY_SUPPLY, 'FR12345678901', $this->createShippingAddress('75001')));
+        $this->addTaxFreePositions($document);
+        $dom = $this->getDom($document);
+
+        $categories = [];
+        foreach ($dom->getElementsByTagName('CategoryCode') as $category) {
+            $categories[] = $category->nodeValue;
+        }
+        // the product line, the shipping charge, the allowance and the breakdown
+        static::assertSame(['K', 'K', 'K', 'K'], $categories);
+
+        $breakdown = $dom->getElementsByTagName('ApplicableTradeTax')->item(1);
+        static::assertNotNull($breakdown);
+        static::assertSame('Intra-community supply', self::nodeValue($breakdown, 'ExemptionReason'));
+        static::assertSame('VATEX-EU-IC', self::nodeValue($breakdown, 'ExemptionReasonCode'));
+        static::assertSame('0.00', self::nodeValue($breakdown, 'RateApplicablePercent'));
+        static::assertSame('0.00', self::nodeValue($breakdown, 'CalculatedAmount'));
+        static::assertSame('100.00', self::nodeValue($breakdown, 'BasisAmount'));
+    }
+
+    public function testAnIntraCommunitySupplyNamesTheBuyerVatIdAndTheDeliveryAddress(): void
+    {
+        $document = $this->createIntraCommunitySupplyDocument(new TaxExemptionView(TaxCategory::INTRA_COMMUNITY_SUPPLY, 'FR12345678901', $this->createShippingAddress('75001')));
+        $dom = $this->getDom($document);
+
+        $buyerVatId = $dom->getElementsByTagName('BuyerTradeParty')->item(0)?->getElementsByTagName('SpecifiedTaxRegistration')->item(0);
+        static::assertNotNull($buyerVatId);
+        static::assertSame('VA', $buyerVatId->getElementsByTagName('ID')->item(0)?->getAttribute('schemeID'));
+        static::assertSame('FR12345678901', self::nodeValue($buyerVatId, 'ID'));
+
+        $shipTo = $dom->getElementsByTagName('ShipToTradeParty')->item(0);
+        static::assertNotNull($shipTo);
+        static::assertSame('1 Rue de Rivoli', self::nodeValue($shipTo, 'LineOne'));
+        static::assertSame('75001', self::nodeValue($shipTo, 'PostcodeCode'));
+        static::assertSame('Paris', self::nodeValue($shipTo, 'CityName'));
+        static::assertSame('FR', self::nodeValue($shipTo, 'CountryID'));
+    }
+
+    public function testWithoutATaxExemptionThePositionsKeepTheRateBasedCategory(): void
+    {
+        $document = $this->createIntraCommunitySupplyDocument(null);
+        $this->addTaxFreePositions($document);
+        $dom = $this->getDom($document);
+
+        foreach ($dom->getElementsByTagName('CategoryCode') as $category) {
+            static::assertSame('Z', $category->nodeValue);
+        }
+        static::assertSame(0, $dom->getElementsByTagName('ExemptionReason')->length);
+        static::assertSame(0, $dom->getElementsByTagName('ExemptionReasonCode')->length);
+        static::assertSame(0, $dom->getElementsByTagName('BuyerTradeParty')->item(0)?->getElementsByTagName('SpecifiedTaxRegistration')->length);
+        static::assertSame(0, $dom->getElementsByTagName('ShipToTradeParty')->length);
+    }
+
+    public function testReverseChargeStatesCategoryAEOnEveryPositionAndOneExemptBreakdown(): void
+    {
+        $document = $this->createIntraCommunitySupplyDocument(new TaxExemptionView(TaxCategory::REVERSE_CHARGE, 'NL123456789B01', null));
+        $this->addTaxFreePositions($document);
+        $dom = $this->getDom($document);
+
+        $categories = [];
+        foreach ($dom->getElementsByTagName('CategoryCode') as $category) {
+            $categories[] = $category->nodeValue;
+        }
+        // the product line, the shipping charge, the allowance and the breakdown
+        static::assertSame(['AE', 'AE', 'AE', 'AE'], $categories);
+
+        $breakdown = $dom->getElementsByTagName('ApplicableTradeTax')->item(1);
+        static::assertNotNull($breakdown);
+        static::assertSame('Reverse charge', self::nodeValue($breakdown, 'ExemptionReason'));
+        static::assertSame('VATEX-EU-AE', self::nodeValue($breakdown, 'ExemptionReasonCode'));
+        static::assertSame('0.00', self::nodeValue($breakdown, 'RateApplicablePercent'));
+        static::assertSame('0.00', self::nodeValue($breakdown, 'CalculatedAmount'));
+        static::assertSame('100.00', self::nodeValue($breakdown, 'BasisAmount'));
+    }
+
+    public function testReverseChargeNamesTheBuyerVatIdWithoutADeliverToAddress(): void
+    {
+        $document = $this->createIntraCommunitySupplyDocument(new TaxExemptionView(TaxCategory::REVERSE_CHARGE, 'NL123456789B01', null));
+        $dom = $this->getDom($document);
+
+        $buyerVatId = $dom->getElementsByTagName('BuyerTradeParty')->item(0)?->getElementsByTagName('SpecifiedTaxRegistration')->item(0);
+        static::assertNotNull($buyerVatId);
+        static::assertSame('VA', $buyerVatId->getElementsByTagName('ID')->item(0)?->getAttribute('schemeID'));
+        static::assertSame('NL123456789B01', self::nodeValue($buyerVatId, 'ID'));
+        static::assertSame(0, $dom->getElementsByTagName('ShipToTradeParty')->length);
+    }
+
     public function testGetBuilderReturnsTheBuilderTheDocumentWritesTo(): void
     {
         $builder = ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3);
@@ -1065,9 +1211,28 @@ class ZugferdDocumentTest extends TestCase
         static::assertSame($builder, (new ZugferdDocument($builder))->getBuilder());
     }
 
-    private function createDocument(bool $isGross = false): ZugferdDocumentMock
+    private function createNegativePriceLineItem(): OrderLineItemEntity
     {
-        return new ZugferdDocumentMock(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3), $isGross);
+        $lineItem = new OrderLineItemEntity();
+        $lineItem->setLabel('Test Item');
+        $lineItem->setUnitPrice(-10);
+        $lineItem->setTotalPrice(-10);
+        $lineItem->setPosition(1);
+        $lineItem->setQuantity(1);
+
+        $lineItem->setPrice(new CalculatedPrice(
+            $lineItem->getUnitPrice(),
+            $lineItem->getTotalPrice(),
+            new CalculatedTaxCollection(),
+            new TaxRuleCollection()
+        ));
+
+        return $lineItem;
+    }
+
+    private function createDocument(bool $isGross = false, ?TaxExemptionView $taxExemption = null): ZugferdDocumentMock
+    {
+        return new ZugferdDocumentMock(ZugferdDocumentBuilder::createNew(ZugferdProfiles::PROFILE_XRECHNUNG_3), $isGross, $taxExemption);
     }
 
     /**
@@ -1083,6 +1248,65 @@ class ZugferdDocumentTest extends TestCase
         $order->setTotalRounding(new CashRoundingConfig(2, .01, false));
 
         return $document->getDomContent($order, new AmountCalculator(new CashRounding(), new PercentageTaxRuleBuilder(), new TaxCalculator()));
+    }
+
+    private function createIntraCommunitySupplyDocument(?TaxExemptionView $taxExemption): ZugferdDocumentMock
+    {
+        $customer = new OrderCustomerEntity();
+        $customer->setFirstName('Max');
+        $customer->setLastName('Mustermann');
+        $customer->setEmail('max@example.com');
+
+        $document = $this->createDocument(taxExemption: $taxExemption);
+        $document->withBuyerInformation($customer, $this->createBillingAddress(countryIso: 'FR', stateShortCode: ''));
+
+        return $document;
+    }
+
+    private function createShippingAddress(string $zipcode): OrderAddressEntity
+    {
+        $country = new CountryEntity();
+        $country->setId(Uuid::randomHex());
+        $country->setIso('FR');
+
+        $address = new OrderAddressEntity();
+        $address->setId(Uuid::randomHex());
+        $address->setStreet('1 Rue de Rivoli');
+        $address->setZipcode($zipcode);
+        $address->setCity('Paris');
+        $address->setCountry($country);
+
+        return $address;
+    }
+
+    /**
+     * A tax-free product line of 100.00, shipping costs of 10.00 and a discount of 10.00.
+     */
+    private function addTaxFreePositions(ZugferdDocumentMock $document): void
+    {
+        $product = new OrderLineItemEntity();
+        $product->setId(Uuid::randomHex());
+        $product->setLabel('Widget');
+        $product->setQuantity(1);
+        $product->setPosition(1);
+        $product->setPrice(new CalculatedPrice(100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $discount = new OrderLineItemEntity();
+        $discount->setId(Uuid::randomHex());
+        $discount->setLabel('TENOFF');
+        $discount->setQuantity(1);
+        $discount->setPosition(2);
+        $discount->setPrice(new CalculatedPrice(-10.0, -10.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $delivery = new OrderDeliveryEntity();
+        $delivery->setId(Uuid::randomHex());
+        $delivery->setShippingCosts(new CalculatedPrice(10.0, 10.0, new CalculatedTaxCollection(), new TaxRuleCollection()));
+
+        $document
+            ->withDelivery(new OrderDeliveryCollection([$delivery]))
+            ->withTaxes(new CartPrice(100.0, 100.0, 100.0, new CalculatedTaxCollection(), new TaxRuleCollection(), CartPrice::TAX_STATE_FREE))
+            ->withProductLineItem($product, '')
+            ->withDiscountItem($discount);
     }
 
     private function createBillingAddress(string $countryIso, string $stateShortCode): OrderAddressEntity

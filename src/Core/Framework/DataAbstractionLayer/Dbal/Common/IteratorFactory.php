@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\DataAbstractionLayer\Dbal\Common;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
@@ -26,11 +27,24 @@ class IteratorFactory
 {
     /**
      * @internal
+     *
+     * @param positive-int $indexingBatchSize
      */
     public function __construct(
         private readonly Connection $connection,
-        private readonly DefinitionInstanceRegistry $registry
+        private readonly DefinitionInstanceRegistry $registry,
+        private readonly int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE
     ) {
+    }
+
+    /**
+     * @internal
+     *
+     * @param array{offset: int|null}|null $lastId
+     */
+    public function createIndexingIterator(string|EntityDefinition $definition, ?array $lastId = null, ?string $versionId = null): IterableQuery
+    {
+        return $this->createIterator($definition, $lastId, $this->indexingBatchSize, $versionId);
     }
 
     /**
@@ -61,7 +75,7 @@ class IteratorFactory
             if ($definition instanceof EntityTranslationDefinition) {
                 $parent = $definition->getParentDefinition()->getClass();
                 $referenceVersion = $definition->getPrimaryKeys()->filter(
-                    static fn (Field $field) => $field instanceof ReferenceVersionField && $field->getVersionReferenceClass() === $parent
+                    static fn (Field $field): bool => $field instanceof ReferenceVersionField && $field->getVersionReferenceClass() === $parent
                 )->first();
 
                 if (!$referenceVersion instanceof ReferenceVersionField) {

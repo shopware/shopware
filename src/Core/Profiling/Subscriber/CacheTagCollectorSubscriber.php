@@ -54,7 +54,7 @@ class CacheTagCollectorSubscriber extends AbstractDataCollector implements Event
 
     public function getTotal(): int
     {
-        return array_sum(array_map('count', $this->getData()));
+        return array_sum(array_map(count(...), $this->getData()));
     }
 
     public function collect(Request $request, Response $response, ?\Throwable $exception = null): void

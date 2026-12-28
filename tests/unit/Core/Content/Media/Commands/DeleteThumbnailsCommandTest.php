@@ -205,7 +205,7 @@ class DeleteThumbnailsCommandTest extends TestCase
 
         $thumbnailRepository->expects($this->once())
             ->method('delete')
-            ->with(array_map(static fn (string $id) => ['id' => $id], array_keys($thumbnails)), static::isInstanceOf(Context::class));
+            ->with(array_map(static fn (string $id): array => ['id' => $id], array_keys($thumbnails)), static::isInstanceOf(Context::class));
 
         $commandTester->execute([]);
 

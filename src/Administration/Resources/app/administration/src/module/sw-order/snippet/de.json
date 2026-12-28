@@ -252,7 +252,7 @@
       "labelCustomerComment": "Zusätzliche Informationen",
       "labelInternalComment": "Interner Kommentar",
       "buttonContinueOnVersionedOrder": "Laden",
-      "buttonAddDeliveryAddress": "Neue Addresse hinzufügen",
+      "buttonAddDeliveryAddress": "Neue Adresse hinzufügen",
       "labelSameDeliveryAndBillingAddress": "Rechnungs- und Lieferadresse sind identisch",
       "tax": "Enthaltene Steuern:",
       "shippingCostsTax": "{taxRate}%: {tax}",

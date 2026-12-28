@@ -10,12 +10,16 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition;
 use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
 use Shopware\Core\System\User\UserEntity;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 
 /**
  * @internal
+ *
+ * @deprecated tag:v6.8.0 - Remove with UserRecoveryEntity.
  */
 #[Package('fundamentals@framework')]
 #[CoversClass(UserRecoveryEntity::class)]
+#[DisabledFeatures(['v6.8.0.0'])]
 class UserRecoveryEntityTest extends TestCase
 {
     protected function tearDown(): void

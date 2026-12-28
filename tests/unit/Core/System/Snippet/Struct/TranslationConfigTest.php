@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\System\Snippet\Struct;
 
 use GuzzleHttp\Psr7\Uri;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Snippet\DataTransfer\Language\Language;
@@ -88,13 +89,12 @@ class TranslationConfigTest extends TestCase
         static::assertSame('MappedPluginWithMapping', $mappedName);
     }
 
+    #[DoesNotPerformAssertions]
     public function testAssertLocalesAreConfiguredAcceptsKnownLocales(): void
     {
         $config = $this->getConfig(['en-GB', 'de-DE']);
 
         $config->assertLocalesAreConfigured(['de-DE']);
-
-        $this->expectNotToPerformAssertions();
     }
 
     public function testAssertLocalesAreConfiguredThrowsWhenEmpty(): void

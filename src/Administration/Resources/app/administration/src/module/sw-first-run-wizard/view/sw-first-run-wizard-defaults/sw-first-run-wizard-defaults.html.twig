@@ -1,10 +1,24 @@
 {% block sw_first_run_wizard_defaults %}
 <div class="sw-first-run-wizard-defaults">
+    {% block sw_first_run_wizard_defaults_sales_channel_title %}
+    <h3 class="sw-first-run-wizard-defaults__title">
+        {{ $t('sw-first-run-wizard.defaults.titleDefaultSalesChannel') }}
+    </h3>
+    {% endblock %}
+
     {% block sw_first_run_wizard_defaults_sales_channel_card %}
     <sw-settings-listing-default-sales-channel
         ref="defaultSalesChannelCard"
         :is-loading="isLoading"
         @vue:mounted="() => defaultSalesChannelCardLoaded = true"
+    />
+    {% endblock %}
+
+    {% block sw_first_run_wizard_defaults_ai_discoverability %}
+    <sw-first-run-wizard-ai-discoverability
+        ref="aiDiscoverability"
+        @loading="aiDiscoverabilityLoading = true"
+        @loaded="aiDiscoverabilityLoading = false"
     />
     {% endblock %}
 </div>

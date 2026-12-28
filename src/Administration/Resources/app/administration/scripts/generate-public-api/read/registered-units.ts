@@ -6,7 +6,7 @@
  */
 import type ts from 'typescript';
 import type { Marker } from '../../../eslint-rules/deprecation-rules/utils/api-markers';
-import { existingIn } from '../model/flag-states';
+import { existingIn, existingInSomeState } from '../model/flag-states';
 import type { FlagContext, FlagStates } from '../model/flag-states';
 import { DECLARED_KINDS } from '../model/members';
 import type { Member, UnitMembers } from '../model/members';
@@ -66,7 +66,8 @@ export function registerCallOn(accessor: RegExp): (node: ts.Node) => node is Met
 /**
  * @private
  *
- * Every registration of the kind in the tree, in the order of the files and of the calls in them.
+ * Every registration of the kind in the tree, in the order of the files and of the calls in them. A registration
+ * in the legacy branch of a released flag runs in no state and is left out.
  */
 export function findRegistrations<Registration extends { name: string }>(
     calls: RegistrationCalls<Registration>,
@@ -74,7 +75,7 @@ export function findRegistrations<Registration extends { name: string }>(
     declarations: Declarations,
     flags: FlagContext,
 ): (Registration & Registered)[] {
-    return tree.files
+    const registrations = tree.files
         .filter((file) => isScriptFile(file) && calls.mention.test(tree.read(file)))
         .flatMap((file) => {
             const source = declarations.parse(file);
@@ -100,6 +101,8 @@ export function findRegistrations<Registration extends { name: string }>(
                 throw new Error(`${file}:${lineOf(call, source).line}: ${calls.needs}, so the snapshot can name it.`);
             });
         });
+
+    return existingInSomeState(registrations);
 }
 
 /**

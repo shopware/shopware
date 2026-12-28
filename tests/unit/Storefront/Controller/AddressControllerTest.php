@@ -236,7 +236,7 @@ class AddressControllerTest extends TestCase
             ->expects($this->once())
             ->method('switchContext')
             ->with(
-                static::callback(static function ($arg) use ($id) {
+                static::callback(static function ($arg) use ($id): bool {
                     static::assertInstanceOf(RequestDataBag::class, $arg);
                     static::assertFalse($arg->has(SalesChannelContextService::BILLING_ADDRESS_ID));
                     static::assertSame($id, $arg->get(SalesChannelContextService::SHIPPING_ADDRESS_ID));
@@ -283,7 +283,7 @@ class AddressControllerTest extends TestCase
             ->expects($this->once())
             ->method('switchContext')
             ->with(
-                static::callback(static function ($arg) use ($id) {
+                static::callback(static function ($arg) use ($id): bool {
                     static::assertInstanceOf(RequestDataBag::class, $arg);
                     static::assertFalse($arg->has(SalesChannelContextService::SHIPPING_ADDRESS_ID));
                     static::assertSame($id, $arg->get(SalesChannelContextService::BILLING_ADDRESS_ID));

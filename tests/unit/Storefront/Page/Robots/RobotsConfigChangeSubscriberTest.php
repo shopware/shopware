@@ -196,7 +196,7 @@ class RobotsConfigChangeSubscriberTest extends TestCase
         $logger->expects($this->once())->method('error')
             ->with(
                 static::stringContains('Robots.txt parsing issue'),
-                static::callback(static fn (array $context) => $context['scope'] === 'Global')
+                static::callback(static fn (array $context): bool => $context['scope'] === 'Global')
             );
 
         $subscriber = new RobotsConfigChangeSubscriber($parser, $logger);
@@ -224,7 +224,7 @@ class RobotsConfigChangeSubscriberTest extends TestCase
         $logger->expects($this->once())->method('error')
             ->with(
                 static::stringContains('Robots.txt parsing issue'),
-                static::callback(static fn (array $context) => $context['scope'] === $salesChannelId)
+                static::callback(static fn (array $context): bool => $context['scope'] === $salesChannelId)
             );
 
         $subscriber = new RobotsConfigChangeSubscriber($parser, $logger);

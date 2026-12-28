@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\DeleteCommand;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
@@ -88,6 +89,21 @@ class VideoCaptionCleanupSubscriberTest extends TestCase
         );
 
         static::assertSame([Context::SYSTEM_SCOPE], $scopes);
+    }
+
+    public function testMatchesVideosByMimeTypePrefix(): void
+    {
+        $repository = new StaticEntityRepository([new MediaCollection()]);
+
+        (new VideoCaptionCleanupSubscriber($repository))->removeDanglingCaptionReferences(
+            $this->deleteEvent(self::ENGLISH_FILE_ID)
+        );
+
+        static::assertContainsEquals(
+            new PrefixFilter('mimeType', 'video/'),
+            $repository->searchedCriteria[0]->getFilters(),
+            'Only a prefix match can use the mime type index, anything else scans the whole media table'
+        );
     }
 
     public function testRemovesTheCaptionsKeyWithTheLastCaptionFile(): void

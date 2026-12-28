@@ -395,7 +395,7 @@ class CacheInvalidationSubscriber
     {
         Feature::triggerDeprecationOrThrow('v6.8.0.0', 'Cache invalidation is handled automatically on DAL media writes.');
 
-        $mediaIds = Feature::silent('v6.8.0.0', static fn () => $event->getIds());
+        $mediaIds = Feature::silent('v6.8.0.0', static fn (): array => $event->getIds());
         $this->invalidateMediaIds($mediaIds);
     }
 

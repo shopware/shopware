@@ -199,7 +199,7 @@
                                     "type": "array",
                                     "items": {
                                         "type": "object",
-                                        "required": ["name"],
+                                        "required": ["name", "deprecated"],
                                         "properties": {
                                             "name": {
                                                 "type": "string",
@@ -216,6 +216,14 @@
                                                 "items": {"type": "string"},
                                                 "description": "Tool names that are automatically included when this tool is selected."
                                             },
+                                            "deprecated": {
+                                                "type": "boolean",
+                                                "description": "Whether the tool is deprecated."
+                                            },
+                                            "replacedBy": {
+                                                "type": ["string", "null"],
+                                                "description": "Name of the tool that replaces a deprecated tool."
+                                            },
                                             "requiredPrivileges": {
                                                 "oneOf": [
                                                     {
@@ -223,7 +231,20 @@
                                                         "properties": {
                                                             "static": {"type": "array", "items": {"type": "string"}},
                                                             "entityParam": {"type": ["string", "null"]},
-                                                            "operations": {"type": "array", "items": {"type": "string"}}
+                                                            "operations": {"type": "array", "items": {"type": "string"}},
+                                                            "entityRequirements": {
+                                                                "type": "array",
+                                                                "description": "One entry per entity privilege declaration. A call needs every entry; an entry with `dependsOnArguments` needs the operations its call performs, which follow the arguments of the call.",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "required": ["entityParam", "operations", "dependsOnArguments"],
+                                                                    "properties": {
+                                                                        "entityParam": {"type": "string"},
+                                                                        "operations": {"type": "array", "items": {"type": "string"}},
+                                                                        "dependsOnArguments": {"type": "boolean"}
+                                                                    }
+                                                                }
+                                                            }
                                                         }
                                                     },
                                                     {"type": "null"}
@@ -270,11 +291,13 @@
                                             "type": "array",
                                             "items": {
                                                 "type": "object",
-                                                "required": ["name"],
+                                                "required": ["name", "deprecated"],
                                                 "properties": {
                                                     "name": {"type": "string", "example": "shopware-entity-search"},
                                                     "description": {"type": ["string", "null"]},
                                                     "dependencies": {"type": "array", "items": {"type": "string"}},
+                                                    "deprecated": {"type": "boolean", "description": "Whether the tool is deprecated."},
+                                                    "replacedBy": {"type": ["string", "null"], "description": "Name of the tool that replaces a deprecated tool."},
                                                     "requiredPrivileges": {
                                                         "oneOf": [
                                                             {
@@ -282,7 +305,20 @@
                                                                 "properties": {
                                                                     "static": {"type": "array", "items": {"type": "string"}},
                                                                     "entityParam": {"type": ["string", "null"]},
-                                                                    "operations": {"type": "array", "items": {"type": "string"}}
+                                                                    "operations": {"type": "array", "items": {"type": "string"}},
+                                                                    "entityRequirements": {
+                                                                        "type": "array",
+                                                                        "description": "One entry per entity privilege declaration. A call needs every entry; an entry with `dependsOnArguments` needs the operations its call performs, which follow the arguments of the call.",
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "required": ["entityParam", "operations", "dependsOnArguments"],
+                                                                            "properties": {
+                                                                                "entityParam": {"type": "string"},
+                                                                                "operations": {"type": "array", "items": {"type": "string"}},
+                                                                                "dependsOnArguments": {"type": "boolean"}
+                                                                            }
+                                                                        }
+                                                                    }
                                                                 }
                                                             },
                                                             {"type": "null"}

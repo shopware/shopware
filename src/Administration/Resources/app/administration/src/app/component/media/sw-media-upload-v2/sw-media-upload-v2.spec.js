@@ -5,6 +5,9 @@
  */
 import { mount } from '@vue/test-utils';
 import FileValidationService from 'src/app/service/file-validation.service';
+import { startC2pa } from 'src/core/helper/ai-origin.helper';
+
+jest.mock('src/core/helper/ai-origin.helper', () => ({ startC2pa: jest.fn(() => Promise.resolve({})) }));
 
 let repositoryFactoryMock;
 let mediaServiceMock;
@@ -126,6 +129,11 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
             get: fileInputValueGet,
             set: fileInputValueSet,
         });
+    });
+
+    /** @characterization */
+    it('starts the C2PA SDK in the background, so the AI origin of a first upload is detected without waiting', () => {
+        expect(startC2pa).toHaveBeenCalled();
     });
 
     /**
@@ -878,5 +886,14 @@ describe('src/app/component/media/sw-media-upload-v2', () => {
 
             expect(syncDeletedMock).toHaveBeenCalledWith(['media-1'], expect.anything());
         });
+    });
+
+    /**
+     * A hard-coded id made every second upload on one page invalid HTML.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/761
+     */
+    it('does not set a fixed id on the file input', async () => {
+        expect(wrapper.find('input[type="file"]').attributes('id')).toBeUndefined();
     });
 });

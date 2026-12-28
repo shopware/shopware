@@ -34,6 +34,17 @@ describe('extension tooling typed spec files (e2e)', () => {
             '    });',
             '});',
         ]);
+        // A spec that asserts a deprecation the way the README and the failure message say.
+        writeFile(
+            path.join(projectRoot, 'custom/plugins/SpecPlugin/src/Resources/app/administration/src/asserted.spec.ts'),
+            [
+                "import { deprecations } from 'test/_helper_/deprecations';",
+                '',
+                "it('asserts a deprecation', () => {",
+                "    expect(deprecations).toHaveTriggered('Shopware.State is deprecated');",
+                '});',
+            ],
+        );
         writePluginsConfig(projectRoot, [
             {
                 technicalName: 'SpecPlugin',
@@ -60,6 +71,9 @@ describe('extension tooling typed spec files (e2e)', () => {
             expect(specs.output).toContain('main.spec.ts');
             // jest globals are typed, so `describe` is not an unknown name.
             expect(specs.output).not.toContain("Cannot find name 'describe'");
+            // The deprecation helper and its matcher are typed, and the harness types they pull in check cleanly.
+            expect(specs.output).not.toContain('asserted.spec.ts');
+            expect(specs.surfaceDiagnostics).toBe(0);
             expect(check.exitCode).toBe(1);
         },
         CHECK_TIMEOUT,

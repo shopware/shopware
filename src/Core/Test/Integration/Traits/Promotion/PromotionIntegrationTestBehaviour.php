@@ -56,9 +56,7 @@ trait PromotionIntegrationTestBehaviour
     {
         $lineItem = (new PromotionLineItemFactory())->create(['referencedId' => $code], $context);
 
-        $cart = $cartService->add($cart, $lineItem, $context);
-
-        return $cart;
+        return $cartService->add($cart, $lineItem, $context);
     }
 
     /**

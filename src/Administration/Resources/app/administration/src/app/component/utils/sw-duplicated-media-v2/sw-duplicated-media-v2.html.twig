@@ -89,11 +89,20 @@
     {% endblock %}
 
     {% block sw_duplicated_media_v2_body_options %}
-    <sw-radio-field
-        v-model:value="selectedOption"
+    <mt-radio-group-root
+        v-model="selectedOption"
         class="sw-duplicated-media-v2__options"
-        :options="options"
-    />
+    >
+        <mt-radio-group-list>
+            <mt-radio-group-item
+                v-for="(option, index) in options"
+                :id="`sw-duplicated-media-v2__option-${index}`"
+                :key="index"
+                :value="option.value"
+                :label="option.name"
+            />
+        </mt-radio-group-list>
+    </mt-radio-group-root>
     {% endblock %}
     {% endblock %}
 

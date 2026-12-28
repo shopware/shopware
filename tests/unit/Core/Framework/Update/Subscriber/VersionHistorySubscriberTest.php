@@ -36,7 +36,7 @@ class VersionHistorySubscriberTest extends TestCase
 
         static::assertSame(
             [['6.7.16.0', 'install'], ['6.7.17.0', 'update']],
-            array_map(static fn (array $entry) => [$entry['version'], $entry['type']], $updatedVersionHistory->all()),
+            array_map(static fn (array $entry): array => [$entry['version'], $entry['type']], $updatedVersionHistory->all()),
         );
     }
 }

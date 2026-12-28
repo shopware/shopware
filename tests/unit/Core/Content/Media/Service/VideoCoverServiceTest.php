@@ -54,7 +54,7 @@ class VideoCoverServiceTest extends TestCase
         $this->mediaRepository
             ->expects($this->exactly(2))
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover) {
+            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover): EntitySearchResult {
                 $id = $criteria->getIds()[0];
                 if ($id === $videoId) {
                     return $this->createSearchResult($video);
@@ -70,7 +70,7 @@ class VideoCoverServiceTest extends TestCase
             ->expects($this->once())
             ->method('update')
             ->with(
-                static::callback(static function (array $updates) use ($videoId, $coverId) {
+                static::callback(static function (array $updates) use ($videoId, $coverId): bool {
                     static::assertCount(1, $updates);
                     static::assertSame($videoId, $updates[0]['id']);
                     static::assertSame(['video' => ['coverMediaId' => $coverId]], $updates[0]['metaData']);
@@ -104,7 +104,7 @@ class VideoCoverServiceTest extends TestCase
             ->expects($this->once())
             ->method('update')
             ->with(
-                static::callback(static function (array $updates) use ($videoId) {
+                static::callback(static function (array $updates) use ($videoId): bool {
                     static::assertCount(1, $updates);
                     static::assertSame($videoId, $updates[0]['id']);
                     static::assertNull($updates[0]['metaData']);
@@ -158,7 +158,7 @@ class VideoCoverServiceTest extends TestCase
         $this->mediaRepository
             ->expects($this->exactly(2))
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $video) {
+            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $video): EntitySearchResult {
                 $id = $criteria->getIds()[0];
                 if ($id === $videoId) {
                     return $this->createSearchResult($video);
@@ -183,7 +183,7 @@ class VideoCoverServiceTest extends TestCase
         $this->mediaRepository
             ->expects($this->exactly(2))
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover) {
+            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover): EntitySearchResult {
                 $id = $criteria->getIds()[0];
                 if ($id === $videoId) {
                     return $this->createSearchResult($video);
@@ -216,7 +216,7 @@ class VideoCoverServiceTest extends TestCase
         $this->mediaRepository
             ->expects($this->exactly(2))
             ->method('search')
-            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover) {
+            ->willReturnCallback(function (Criteria $criteria, Context $context) use ($videoId, $coverId, $video, $cover): EntitySearchResult {
                 $id = $criteria->getIds()[0];
                 if ($id === $videoId) {
                     return $this->createSearchResult($video);
@@ -232,7 +232,7 @@ class VideoCoverServiceTest extends TestCase
             ->expects($this->once())
             ->method('update')
             ->with(
-                static::callback(static function (array $updates) use ($videoId, $coverId) {
+                static::callback(static function (array $updates) use ($videoId, $coverId): bool {
                     static::assertCount(1, $updates);
                     static::assertSame($videoId, $updates[0]['id']);
                     static::assertSame(

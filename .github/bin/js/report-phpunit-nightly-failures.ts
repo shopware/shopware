@@ -16,6 +16,8 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
+import { loadDomainConfig } from './domain-label.ts';
+
 export interface FailedTest {
     className: string;
     testName: string;
@@ -47,22 +49,11 @@ interface IssuePayload {
 const MAX_TESTS_PER_DOMAIN = 40;
 const UNROUTED_LABEL = 'needs manual routing';
 
-// Package key → domain label. KEEP IN SYNC with the canonical catalogue in
-// .agents/skills/sw-triage/references/DOMAINS.md (also mirrored by
-// .github/bin/js/validate-sw-triage-output.ts). Keys that map to no label
+// Package key → domain label, from .github/domains.json. Keys that map to no label
 // there (innovation, buyers-experience) intentionally stay unrouted here.
-const PACKAGE_LABELS: Record<string, string> = {
-    framework: 'domain/framework',
-    'fundamentals@framework': 'domain/framework',
-    'framework:fundamentals': 'domain/framework',
-    checkout: 'domain/checkout',
-    discovery: 'domain/discovery',
-    'fundamentals@discovery': 'domain/discovery',
-    inventory: 'domain/inventory',
-    'after-sales': 'domain/crm-after-sales',
-    'fundamentals@after-sales': 'domain/crm-after-sales',
-    'data-services': 'service/data-intelligence',
-};
+const PACKAGE_LABELS: Record<string, string> = Object.fromEntries(
+    Object.entries(loadDomainConfig().packages).filter((entry): entry is [string, string] => entry[1] !== null),
+);
 
 const PACKAGE_ATTRIBUTE = /#\[Package\('([^']+)'\)\]|@sw-package\s+([\w@:-]+)/;
 

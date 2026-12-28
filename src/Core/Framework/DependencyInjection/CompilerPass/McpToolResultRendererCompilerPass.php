@@ -4,6 +4,10 @@ namespace Shopware\Core\Framework\DependencyInjection\CompilerPass;
 
 use Mcp\Capability\Registry\ReferenceHandler;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeEnforcer;
+use Shopware\Core\Framework\Mcp\Privilege\McpToolPrivilegeReferenceHandler;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultParser;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultReferenceHandler;
 use Shopware\Core\Framework\Mcp\Result\McpToolResultRenderer;
@@ -24,6 +28,9 @@ use Symfony\Component\DependencyInjection\Reference;
  * app tool templates, otherwise none, in which case the builder falls back to a plain ReferenceHandler
  * over the service locator it passes to setContainer(). The wrapper keeps whichever it finds as the
  * inner handler, so it has to run after McpPass, hence the negative priority where it is registered.
+ *
+ * On the Admin API server it puts {@see McpToolPrivilegeReferenceHandler} between the two, so the privileges a
+ * tool declares are checked before the tool runs, and a denied call is rendered like any other failure.
  */
 #[Package('framework')]
 class McpToolResultRendererCompilerPass implements CompilerPassInterface
@@ -48,11 +55,20 @@ class McpToolResultRendererCompilerPass implements CompilerPassInterface
                 continue;
             }
 
+            if ($server === 'admin' && $container->hasDefinition(McpToolPrivilegeEnforcer::class)) {
+                $inner = new Definition(McpToolPrivilegeReferenceHandler::class, [
+                    $inner,
+                    new Reference(McpToolPrivilegeEnforcer::class),
+                    new Reference(McpContextProvider::class),
+                ]);
+            }
+
             $builder->removeMethodCall('setReferenceHandler');
             $builder->addMethodCall('setReferenceHandler', [new Definition(McpToolResultReferenceHandler::class, [
                 $inner,
                 new Reference(McpToolResultRenderer::class),
                 new Reference(McpToolResultParser::class),
+                new Reference(McpToolErrorMapper::class),
             ])]);
         }
     }

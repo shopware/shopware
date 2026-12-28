@@ -2,6 +2,7 @@
  * @sw-package framework
  */
 
+import { useEntityChangeListener } from 'src/app/helper/refetch-on-entity-change.helper';
 import template from './sw-entity-listing.html.twig';
 
 const { Criteria } = Shopware.Data;
@@ -158,6 +159,17 @@ export default {
             required: false,
             default: 1000,
         },
+
+        /**
+         * Set by pages that follow app changes: the items that apps delete leave the selection.
+         *
+         * @private
+         */
+        deselectDeletedByApps: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
     },
 
     data() {
@@ -209,6 +221,20 @@ export default {
 
             if (this.internalDataSource) {
                 this.applyResult(this.internalDataSource);
+            }
+
+            if (this.deselectDeletedByApps) {
+                useEntityChangeListener(this.repository.entityName, this.deselectDeletedItems);
+            }
+        },
+
+        // Items that apps delete leave the selection, so bulk actions only target items that still exist.
+        deselectDeletedItems({ changes }) {
+            const deletedIds = changes.filter(({ operation }) => operation === 'delete').flatMap(({ ids }) => ids);
+            const kept = Object.entries(this.selection).filter(([id]) => !deletedIds.includes(id));
+
+            if (kept.length < this.selectionCount) {
+                this.selection = Object.fromEntries(kept);
             }
         },
 

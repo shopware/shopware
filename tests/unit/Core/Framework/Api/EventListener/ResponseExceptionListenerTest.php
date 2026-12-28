@@ -12,6 +12,8 @@ use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Framework\Api\EventListener\ResponseExceptionListener;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiterException;
+use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
@@ -20,6 +22,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * @internal
@@ -94,6 +98,45 @@ class ResponseExceptionListenerTest extends TestCase
         (new ResponseExceptionListener(false))->onKernelException($event);
 
         static::assertStringContainsString('<h1>Oops! An Error Occurred</h1>', (string) $event->getResponse()?->getContent());
+    }
+
+    public function testSensitiveHtmlConnectionErrorIsNeverCachedEvenInDebugMode(): void
+    {
+        $event = $this->createEvent($this->createConnectionException(), 'text/html');
+        $event->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_SENSITIVE_REQUEST, true);
+
+        (new ResponseExceptionListener(debug: true))->onKernelException($event);
+
+        $response = $event->getResponse();
+        static::assertNotNull($response);
+        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $response->getStatusCode());
+        static::assertSame('text/html; charset=UTF-8', $response->headers->get('Content-Type'));
+        static::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        static::assertStringNotContainsString(self::DRIVER_MESSAGE, (string) $response->getContent());
+    }
+
+    #[DataProvider('sensitiveRequests')]
+    public function testInputValueAndTraceAreRedactedOnlyForSensitiveRequests(bool $sensitive): void
+    {
+        $violation = new ConstraintViolation('Too short.', null, ['{{ limit }}' => 8, '{{ value }}' => 'input'], null, 'field', 'input');
+        $event = $this->createEvent(new WriteConstraintViolationException(new ConstraintViolationList([$violation])), 'application/json');
+        $event->getRequest()->attributes->set(PlatformRequest::ATTRIBUTE_SENSITIVE_REQUEST, $sensitive);
+
+        (new ResponseExceptionListener(debug: true))->onKernelException($event);
+
+        $response = $event->getResponse();
+        static::assertNotNull($response);
+        $error = json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR)['errors'][0];
+        static::assertSame(8, $error['meta']['parameters']['{{ limit }}']);
+        static::assertSame(!$sensitive, \array_key_exists('{{ value }}', $error['meta']['parameters']));
+        static::assertSame(!$sensitive, \array_key_exists('trace', $error));
+        static::assertSame($sensitive, $response->headers->hasCacheControlDirective('no-store'));
+    }
+
+    public static function sensitiveRequests(): \Generator
+    {
+        yield 'ordinary request retains diagnostics' => [false];
+        yield 'credential-bearing request redacts diagnostics' => [true];
     }
 
     public function testConnectionErrorIsHiddenForJsonRequestsWithoutDebugMode(): void

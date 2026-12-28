@@ -5,12 +5,15 @@ namespace Shopware\Tests\Unit\Storefront\DependencyInjection;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Storefront\Theme\DatabaseSalesChannelThemeLoader;
+use Shopware\Storefront\Theme\ThemeCompiler;
 use Shopware\Storefront\Theme\ThemeService;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
 
 /**
  * Guards the service definitions of the Storefront theme.php.
@@ -49,5 +52,12 @@ class ThemeServiceConfigTest extends TestCase
             [['method' => 'reset']],
             $this->container->getDefinition($serviceId)->getTag('kernel.reset'),
         );
+    }
+
+    public function testThemeCompilerReceivesAppAssetFileFilter(): void
+    {
+        $arguments = $this->container->getDefinition(ThemeCompiler::class)->getArguments();
+
+        static::assertEquals(new Reference(AppAssetFileFilter::class), end($arguments));
     }
 }

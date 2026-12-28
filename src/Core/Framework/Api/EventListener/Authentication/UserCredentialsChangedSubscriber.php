@@ -44,6 +44,13 @@ class UserCredentialsChangedSubscriber implements EventSubscriberInterface
     {
         foreach ($event->getWriteResults() as $writeResult) {
             $payload = $writeResult->getPayload();
+
+            if ($writeResult->getOperation() !== EntityWriteResult::OPERATION_INSERT
+                && $this->outstandingRecoveryBecameUnsafe($payload)
+            ) {
+                $this->invalidateRecoveries($payload['id']);
+            }
+
             if ($this->userCredentialsChanged($payload)) {
                 if ($writeResult->getOperation() !== EntityWriteResult::OPERATION_INSERT) {
                     $this->revokeUserTokens($payload['id']);
@@ -68,6 +75,21 @@ class UserCredentialsChangedSubscriber implements EventSubscriberInterface
     private function userCredentialsChanged(array $payload): bool
     {
         return isset($payload['password']) || (\array_key_exists('active', $payload) && $payload['active'] === false);
+    }
+
+    /**
+     * An outstanding recovery link must not survive a change that alters who may use it.
+     *
+     * @param array<string, mixed> $payload
+     */
+    private function outstandingRecoveryBecameUnsafe(array $payload): bool
+    {
+        return $this->userCredentialsChanged($payload) || isset($payload['email']);
+    }
+
+    private function invalidateRecoveries(string $userId): void
+    {
+        $this->connection->delete('user_recovery', ['user_id' => Uuid::fromHexToBytes($userId)]);
     }
 
     private function updateLastUpdatedPasswordTimestamp(string $userId): void

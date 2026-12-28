@@ -608,21 +608,6 @@
                     "apiAlias": {
                         "type": "string",
                         "const": "product"
-                    },
-                    "variantListingConfig": {
-                        "oneOf": [
-                            {
-                                "type": "object",
-                                "properties": {
-                                    "displayParent": {
-                                        "type": "boolean"
-                                    }
-                                }
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
                     }
                 },
                 "type": "object"

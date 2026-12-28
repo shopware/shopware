@@ -59,7 +59,7 @@ class ResolveListingExtensionTest extends TestCase
         $result = (new ExtensionDispatcher($dispatcher))->publish(
             name: ResolveListingExtension::NAME,
             extension: $extension,
-            function: static function () {
+            function: static function (): EntitySearchResult {
                 return new EntitySearchResult(
                     'product',
                     1,

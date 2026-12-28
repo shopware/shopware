@@ -68,11 +68,20 @@
                         :options="emailAgentOptions"
                     />
 
-                    <sw-radio-field
+                    <mt-radio-group-root
                         v-if="mailerSettings['core.mailerSettings.emailAgent'] === 'local'"
-                        v-model:value="mailerSettings['core.mailerSettings.sendMailOptions']"
-                        :options="emailSendmailOptions"
-                    />
+                        v-model="mailerSettings['core.mailerSettings.sendMailOptions']"
+                    >
+                        <mt-radio-group-list>
+                            <mt-radio-group-item
+                                v-for="(option, index) in emailSendmailOptions"
+                                :id="`sw-settings-mailer__sendmail-option-${index}`"
+                                :key="index"
+                                :value="option.value"
+                                :label="option.name"
+                            />
+                        </mt-radio-group-list>
+                    </mt-radio-group-root>
                     {% endblock %}
                 </div>
 

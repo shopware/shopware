@@ -1,6 +1,9 @@
 /**
  * @sw-package framework
- *
+ */
+import { isOriginOf } from 'src/app/helper/extension.helper';
+
+/**
  * @private
  */
 export default function initializeMediaModal(): void {
@@ -37,16 +40,4 @@ export default function initializeMediaModal(): void {
     Shopware.ExtensionAPI.handle('uiMediaModalOpenSaveMedia', (saveModalConfig) => {
         Shopware.Store.get('mediaModal').openSaveModal(saveModalConfig);
     });
-}
-
-/**
- * Whether the message origin is exactly the origin of the app's base URL (no prefix match, so
- * `https://app.example.evil` is not `https://app.example`).
- */
-function isOriginOf(baseUrl: string, origin: string): boolean {
-    try {
-        return new URL(baseUrl).origin === origin;
-    } catch {
-        return false;
-    }
 }

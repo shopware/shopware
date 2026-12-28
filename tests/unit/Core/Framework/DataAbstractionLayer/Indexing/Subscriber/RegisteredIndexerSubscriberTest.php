@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Indexing\Subscriber;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\Infrastructure\Path\MediaPathPostUpdater;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
@@ -112,7 +113,7 @@ class RegisteredIndexerSubscriberTest extends TestCase
         $indexerRegistry
             ->expects($this->exactly(2))
             ->method('getIndexer')
-            ->willReturnCallback(static fn (string $name) => $name === 'product.indexer' ? $productIndexer : null);
+            ->willReturnCallback(static fn (string $name): ?Stub => $name === 'product.indexer' ? $productIndexer : null);
 
         $indexerRegistry->expects($this->once())->method('sendIndexingMessage')->with(['product.indexer'], ['search', 'other-stuff']);
 

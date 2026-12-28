@@ -45,7 +45,7 @@ class Migration1788947575AddOAuthAuthCodeTableTest extends TestCase
         $uniqueIndexes = array_column(
             array_filter(
                 $table->indexes,
-                static fn (Index $index) => $index->type === IndexType::UNIQUE->name
+                static fn (Index $index): bool => $index->type === IndexType::UNIQUE->name
             ),
             'name'
         );

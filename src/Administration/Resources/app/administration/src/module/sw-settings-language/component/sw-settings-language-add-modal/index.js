@@ -109,6 +109,8 @@ export default {
         async loadExistingLanguageLocales() {
             const criteria = new Criteria(1, 500);
             criteria.addAssociation('locale');
+            criteria.addIncludes({ language: ['locale'], locale: ['code'] });
+            criteria.setTotalCountMode(0);
 
             const languages = await this.languageRepository.search(criteria).catch(() => {
                 this.createNotificationError({

@@ -280,7 +280,7 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
     }
 
     /**
-     * @param list<array<string, string>> $pks
+     * @param array<string, array<string, string>> $pks
      */
     private function prefetch(EntityDefinition $definition, array $pks, WriteParameterBag $parameters): void
     {

@@ -1118,7 +1118,7 @@ class SeoUrlPersisterTest extends TestCase
         $seoUrls = $seoUrlRepository->search($criteria, Context::createDefaultContext())->getEntities();
         static::assertInstanceOf(SeoUrlCollection::class, $seoUrls);
 
-        return $seoUrls->map(static fn (SeoUrlEntity $url) => [
+        return $seoUrls->map(static fn (SeoUrlEntity $url): array => [
             'seoPathInfo' => $url->getSeoPathInfo(),
             'isCanonical' => $url->getIsCanonical(),
             'isDeleted' => $url->getIsDeleted(),
@@ -1143,7 +1143,7 @@ class SeoUrlPersisterTest extends TestCase
         $seoUrls = $seoUrlRepository->search($criteria, Context::createDefaultContext())->getEntities();
         static::assertInstanceOf(SeoUrlCollection::class, $seoUrls);
 
-        return $seoUrls->map(static fn (SeoUrlEntity $url) => [
+        return $seoUrls->map(static fn (SeoUrlEntity $url): array => [
             'seoPathInfo' => $url->getSeoPathInfo(),
             'isCanonical' => $url->getIsCanonical(),
             'isDeleted' => $url->getIsDeleted(),
@@ -1167,7 +1167,7 @@ class SeoUrlPersisterTest extends TestCase
         $seoUrls = $seoUrlRepository->search($criteria, Context::createDefaultContext())->getEntities();
         static::assertInstanceOf(SeoUrlCollection::class, $seoUrls);
 
-        return $seoUrls->map(static fn (SeoUrlEntity $url) => [
+        return $seoUrls->map(static fn (SeoUrlEntity $url): array => [
             'seoPathInfo' => $url->getSeoPathInfo(),
             'isCanonical' => $url->getIsCanonical(),
             'isDeleted' => $url->getIsDeleted(),

@@ -34,6 +34,7 @@ use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Entity;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaIdsException;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Feature;
@@ -303,7 +304,7 @@ class RecalculationService
         $this->deleteOldDiscountDeliveries($orderData, $order, $context);
 
         // change scope to be able to write protected state fields of transactions and deliveries
-        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderRepository->upsert([$orderData], $context));
+        $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderRepository->upsert([$orderData], $context));
     }
 
     /**
@@ -316,8 +317,8 @@ class RecalculationService
         $toDeleteIds = \array_values(\array_diff($originalIds, $newIds));
 
         if ($toDeleteIds !== []) {
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderLineItemRepository->delete(
-                \array_map(static fn (string $id) => ['id' => $id], $toDeleteIds),
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderLineItemRepository->delete(
+                \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));
         }
@@ -340,17 +341,17 @@ class RecalculationService
         }
 
         $newIds = \array_column(
-            \array_filter($deliveries, static fn (array $delivery) => $delivery['shippingCosts']->getTotalPrice() < 0),
+            \array_filter($deliveries, static fn (array $delivery): bool => $delivery['shippingCosts']->getTotalPrice() < 0),
             'id',
         );
         $originalIds = $order->getDeliveries()?->filter(
-            static fn (OrderDeliveryEntity $delivery) => $delivery->getShippingCosts()->getTotalPrice() < 0,
+            static fn (OrderDeliveryEntity $delivery): bool => $delivery->getShippingCosts()->getTotalPrice() < 0,
         )->getKeys() ?? [];
         $toDeleteIds = \array_values(\array_diff($originalIds, $newIds));
 
         if ($toDeleteIds !== []) {
-            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context) => $this->orderDeliveryRepository->delete(
-                \array_map(static fn (string $id) => ['id' => $id], $toDeleteIds),
+            $context->scope(Context::SYSTEM_SCOPE, fn (Context $context): EntityWrittenContainerEvent => $this->orderDeliveryRepository->delete(
+                \array_map(static fn (string $id): array => ['id' => $id], $toDeleteIds),
                 $context
             ));
         }
@@ -494,10 +495,10 @@ class RecalculationService
 
             // validate cart against the context rules
             $validatedCart = $this->cartRuleLoader->loadByCart($live, $cart, $behavior)->getCart();
-            $validatedIds = $validatedCart->getErrors()->map(static fn (Error $error) => $error->getId());
+            $validatedIds = $validatedCart->getErrors()->map(static fn (Error $error): string => $error->getId());
 
             $validatedCart->addErrors(...$cart->getErrors()->filter(
-                static fn (Error $error) => !$error->isPersistent() && !\in_array($error->getId(), $validatedIds, true)
+                static fn (Error $error): bool => !$error->isPersistent() && !\in_array($error->getId(), $validatedIds, true)
             ));
 
             return $validatedCart;

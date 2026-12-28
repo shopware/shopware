@@ -102,6 +102,12 @@ keys
   sw-settings-language.list.snippetStatusLoadError
   sw-settings-language.list.textHeadline
   sw-settings-language.list.titleSidebarItemRefresh
+  sw-settings-language.list.translationSource.buttonLabel
+  sw-settings-language.list.translationSource.loadError
+  sw-settings-language.list.translationSource.loadNewest
+  sw-settings-language.list.translationSource.loadNewestSuccess
+  sw-settings-language.list.translationSource.loadRelease  {version}
+  sw-settings-language.list.translationSource.loadReleaseSuccess  {version}
   sw-settings-language.list.updateSnippetsError
   sw-settings-language.list.updateSnippetsProgress  {processed, total}
   sw-settings-language.list.updateSnippetsSuccess

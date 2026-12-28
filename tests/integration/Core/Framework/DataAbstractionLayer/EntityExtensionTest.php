@@ -616,7 +616,7 @@ class EntityExtensionTest extends TestCase
         static::assertInstanceOf(JsonField::class, $data);
 
         $propertyNames = array_map(
-            static fn (Field $field) => $field->getPropertyName(),
+            static fn (Field $field): string => $field->getPropertyName(),
             $data->getPropertyMapping()
         );
         static::assertSame(['gross', 'net', 'foo', 'extended'], $propertyNames);
@@ -638,7 +638,7 @@ class EntityExtensionTest extends TestCase
             Context::createDefaultContext()
         );
 
-        $data = [
+        return [
             'id' => $id,
             'productNumber' => Uuid::randomHex(),
             'stock' => 1,
@@ -664,8 +664,6 @@ class EntityExtensionTest extends TestCase
                 ],
             ],
         ];
-
-        return $data;
     }
 
     /**
@@ -684,7 +682,7 @@ class EntityExtensionTest extends TestCase
             Context::createDefaultContext()
         );
 
-        $data = [
+        return [
             'id' => $id,
             'productNumber' => Uuid::randomHex(),
             'stock' => 1,
@@ -702,7 +700,5 @@ class EntityExtensionTest extends TestCase
                 ],
             ],
         ];
-
-        return $data;
     }
 }

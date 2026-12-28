@@ -29,4 +29,5 @@ keys
   sw-settings-basic-information.general.mainMenuItemGeneral
   sw-settings-basic-information.general.messageSaveSuccess
   sw-settings-basic-information.general.textHeadline
+  sw-settings-basic-information.sellerCountryNotification.message
 ```

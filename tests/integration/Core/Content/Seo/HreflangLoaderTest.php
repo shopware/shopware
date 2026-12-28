@@ -487,7 +487,7 @@ class HreflangLoaderTest extends TestCase
         static::assertInstanceOf(TaxEntity::class, $first);
         $taxId = $first->getId();
 
-        $products = [
+        return [
             [
                 'id' => Uuid::randomHex(),
                 'productNumber' => Uuid::randomHex(),
@@ -549,8 +549,6 @@ class HreflangLoaderTest extends TestCase
                 ],
             ],
         ];
-
-        return $products;
     }
 
     /**

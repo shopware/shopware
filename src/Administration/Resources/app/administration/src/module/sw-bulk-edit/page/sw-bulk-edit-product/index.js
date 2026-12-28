@@ -1191,7 +1191,14 @@ export default {
 
             if (this.isChild && !types.isEmpty(this.parentProduct)) {
                 this.product.price = this.parentProduct.price;
-                this.product.purchasePrices = this.parentProduct.purchasePrices;
+                this.product.purchasePrices = this.parentProduct.purchasePrices ?? [
+                    {
+                        currencyId: this.currency.id,
+                        net: null,
+                        linked: true,
+                        gross: null,
+                    },
+                ];
                 this.setProductPrice('listPrice');
                 this.setProductPrice('regulationPrice');
 
@@ -1644,7 +1651,12 @@ export default {
             }
             if (item.name === 'isPriceInherited') {
                 this.product.price[0] = parentProductFrozen.price[0];
-                this.product.purchasePrices[0] = parentProductFrozen.purchasePrices[0];
+                this.product.purchasePrices[0] = parentProductFrozen.purchasePrices?.[0] ?? {
+                    currencyId: this.currency.id,
+                    net: null,
+                    linked: true,
+                    gross: null,
+                };
 
                 const listPrice = !types.isEmpty(parentProductFrozen.price[0].listPrice)
                     ? parentProductFrozen.price[0].listPrice

@@ -51,7 +51,7 @@ describe('test/_helper_/deprecations - platform run', () => {
         expect(failureOfEndDeprecationLog()).toContain(`1. ${oldFunctionMessage}`);
     });
 
-    describe('in the Jest run of an extension', () => {
+    describe('in the Jest run of an extension outside the shared Jest config', () => {
         beforeEach(() => {
             useSpecPath(extensionSpecPath);
         });

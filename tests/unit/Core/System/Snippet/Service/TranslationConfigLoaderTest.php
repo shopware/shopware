@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\System\Snippet\Service;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
@@ -151,6 +152,83 @@ class TranslationConfigLoaderTest extends TestCase
         $this->translationConfigLoader->setConfigFileName('translation_without_archive.yaml');
 
         static::assertNull($this->translationConfigLoader->load()->archiveManifestUrl);
+    }
+
+    public function testLoadsTheArchivePackagesUrl(): void
+    {
+        static::assertSame(
+            'https://github.com/shopware/translations/releases/download',
+            (string) $this->translationConfigLoader->load()->archivePackagesUrl,
+        );
+    }
+
+    public function testOverrideArchivePackagesUrl(): void
+    {
+        $loader = new TestableTranslationConfigLoader(new Filesystem(), ['archive_packages_url' => 'https://example.com/packages']);
+
+        static::assertSame('https://example.com/packages', (string) $loader->load()->archivePackagesUrl);
+    }
+
+    public function testConfigWithoutArchivePackagesUrlHasNoPackages(): void
+    {
+        $this->translationConfigLoader->setConfigFileName('translation_without_archive.yaml');
+
+        static::assertNull($this->translationConfigLoader->load()->archivePackagesUrl);
+    }
+
+    public function testLoadsThePackageFilesUrl(): void
+    {
+        static::assertSame(
+            'https://raw.githubusercontent.com/shopware/translations',
+            (string) $this->translationConfigLoader->load()->packageFilesUrl,
+        );
+    }
+
+    public function testOverridePackageFilesUrl(): void
+    {
+        $loader = new TestableTranslationConfigLoader(new Filesystem(), ['package_files_url' => 'https://example.com/files']);
+
+        static::assertSame('https://example.com/files', (string) $loader->load()->packageFilesUrl);
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     */
+    #[DataProvider('customRepositoryProvider')]
+    public function testCustomRepositoryIsNotBypassedByTheShippedPackageFiles(array $overrides, ?string $expected): void
+    {
+        $loader = new TestableTranslationConfigLoader(new Filesystem(), $overrides);
+
+        static::assertSame($expected, $loader->load()->packageFilesUrl?->__toString());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, string|null}>
+     */
+    public static function customRepositoryProvider(): iterable
+    {
+        yield 'custom repository' => [['repository_url' => 'https://example.com/repo'], null];
+        yield 'custom metadata' => [['metadata_url' => 'https://example.com/metadata.json'], null];
+        yield 'custom archive manifest' => [['archive_manifest_url' => 'https://example.com/manifest.json'], null];
+        yield 'archive manifest of the shipped repository keeps the shipped package files' => [
+            ['archive_manifest_url' => 'https://github.com/shopware/translations/releases/latest/download/manifest.json'],
+            'https://raw.githubusercontent.com/shopware/translations',
+        ];
+        yield 'custom archive manifest with its own package files' => [
+            ['archive_manifest_url' => 'https://example.com/manifest.json', 'package_files_url' => 'https://example.com/files'],
+            'https://example.com/files',
+        ];
+        yield 'custom repository with its own package files' => [
+            ['repository_url' => 'https://example.com/repo', 'package_files_url' => 'https://example.com/files'],
+            'https://example.com/files',
+        ];
+    }
+
+    public function testConfigWithoutPackageFilesUrlHasNoPackageFiles(): void
+    {
+        $this->translationConfigLoader->setConfigFileName('translation_without_archive.yaml');
+
+        static::assertNull($this->translationConfigLoader->load()->packageFilesUrl);
     }
 
     public function testOverrideMetadataUrl(): void

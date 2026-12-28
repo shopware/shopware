@@ -22,6 +22,7 @@ export default {
         'customerValidationService',
         'companyAccountNameFieldsService',
         'customFieldDataProviderService',
+        'customerVatIdService',
     ],
 
     mixins: [Mixin.getByName('notification')],
@@ -35,6 +36,7 @@ export default {
             isSaveSuccessful: false,
             isLoading: false,
             customerCustomFieldSets: null,
+            billingCountry: null,
         };
     },
 
@@ -67,6 +69,10 @@ export default {
             }
 
             return Boolean(this.customer.firstName?.trim().length && this.customer.lastName?.trim().length);
+        },
+
+        isVatIdRequired() {
+            return this.customerVatIdService.isVatIdRequired(this.customer, this.billingCountry);
         },
 
         languageRepository() {
@@ -110,6 +116,10 @@ export default {
     },
 
     watch: {
+        async 'address.countryId'(countryId) {
+            this.billingCountry = await this.customerVatIdService.loadCountry(countryId);
+        },
+
         'customer.salesChannelId'(salesChannelId) {
             this.loadCompanyNamesRequired();
 
@@ -260,6 +270,10 @@ export default {
                 hasError = true;
             }
 
+            if (!(await this.validVatIdField())) {
+                hasError = true;
+            }
+
             if (hasError) {
                 this.createNotificationError({
                     message: this.$t('sw-customer.detail.messageSaveError'),
@@ -278,6 +292,10 @@ export default {
                 this.customer.lastName ??= '';
                 this.address.firstName ??= '';
                 this.address.lastName ??= '';
+            }
+
+            if (this.customer.vatIds) {
+                this.customer.vatIds = this.customerVatIdService.normalizeVatIds(this.customer.vatIds);
             }
 
             const languageId = await this.languageId;
@@ -328,6 +346,10 @@ export default {
                     }),
                 });
             });
+        },
+
+        async validVatIdField() {
+            return this.customerVatIdService.validateVatIdsByCountryId(this.customer, this.address.countryId);
         },
 
         createErrorMessageForCompanyField() {

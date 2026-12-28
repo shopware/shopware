@@ -15,7 +15,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
-use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Choice as ChoiceConstraint;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -79,8 +78,6 @@ class StringFieldSerializer extends AbstractFieldSerializer
 
     /**
      * @param StringField $field
-     *
-     * @return Constraint[]
      */
     protected function getConstraints(Field $field): array
     {

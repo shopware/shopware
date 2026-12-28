@@ -106,7 +106,7 @@ class Migration1781508123UpdateLineItemPurchasePriceRuleConditionsTest extends T
     private function getConditionValues(): array
     {
         return array_map(
-            fn (string $json) => json_decode($json, true, 512, \JSON_THROW_ON_ERROR),
+            fn (string $json): mixed => json_decode($json, true, 512, \JSON_THROW_ON_ERROR),
             $this->connection->fetchAllKeyValue(
                 'SELECT `id`, `value` FROM `rule_condition` WHERE `rule_id` = :ruleId',
                 ['ruleId' => $this->ids->getBytes('rule')]

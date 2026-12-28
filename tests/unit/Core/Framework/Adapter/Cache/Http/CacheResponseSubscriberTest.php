@@ -307,10 +307,11 @@ class CacheResponseSubscriberTest extends TestCase
         yield 'currency' => [Defaults::CURRENCY];
     }
 
+    #[DataProvider('clearedCookieSecureProvider')]
     #[DisabledFeatures(['v6.8.0.0', 'PERFORMANCE_TWEAKS', 'CACHE_REWORK'])]
-    public function testStatesGetDeletedOnEmptyState(): void
+    public function testStatesGetDeletedOnEmptyState(string $uri, bool $expectedSecure): void
     {
-        $request = new Request();
+        $request = Request::create($uri);
         $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, static::createStub(SalesChannelContext::class));
         $request->cookies->set(HttpCacheKeyGenerator::SYSTEM_STATE_COOKIE, 'cart-filled');
 
@@ -334,6 +335,16 @@ class CacheResponseSubscriberTest extends TestCase
         static::assertCount(1, $cookies);
         static::assertNull($cookies[0]->getValue());
         static::assertSame(1, $cookies[0]->getExpiresTime());
+        static::assertSame($expectedSecure, $cookies[0]->isSecure());
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function clearedCookieSecureProvider(): iterable
+    {
+        yield 'HTTP request clears an insecure cookie' => ['http://localhost', false];
+        yield 'HTTPS request clears a secure cookie' => ['https://localhost', true];
     }
 
     public function testAdminPagesNotCached(): void
@@ -458,6 +469,117 @@ class CacheResponseSubscriberTest extends TestCase
         ));
 
         static::assertSame('public, s-maxage=100, stale-if-error=6, stale-while-revalidate=5', $response->headers->get('cache-control'));
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement
+     */
+    #[DataProvider('cacheHashValidationWithoutCacheReworkProvider')]
+    #[DisabledFeatures(['CACHE_REWORK', 'v6.8.0.0'])]
+    public function testCacheHashValidationWithoutCacheRework(?string $clientHash, ?string $clientHeader, ?string $serviceHash, bool $expectCacheable, ?int $initialSharedMaxAge = null): void
+    {
+        $request = new Request();
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, static::createStub(SalesChannelContext::class));
+        if ($clientHash !== null) {
+            $request->cookies->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, $clientHash);
+        }
+        if ($clientHeader !== null) {
+            $request->headers->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, $clientHeader);
+        }
+
+        $event = null;
+        if ($serviceHash !== null) {
+            $event = static::createStub(HttpCacheCookieEvent::class);
+            $event->method('getHash')->willReturn($serviceHash);
+            $event->method('shouldResponseBeCached')->willReturn(true);
+        }
+
+        $this->cartService->expects($this->once())
+            ->method('getCart');
+        $this->cacheHeadersService->expects($this->once())
+            ->method('applyCacheHash')
+            ->willReturn($event);
+
+        $response = new Response();
+        if ($initialSharedMaxAge !== null) {
+            $response->setSharedMaxAge($initialSharedMaxAge);
+        }
+
+        $this->subscriber->setResponseCache($this->createResponseEvent($request, $response));
+
+        static::assertSame($expectCacheable, $response->isCacheable());
+        static::assertSame($expectCacheable, $response->headers->hasCacheControlDirective('s-maxage'));
+        static::assertSame($expectCacheable, $response->headers->hasCacheControlDirective('public'));
+        static::assertSame(!$expectCacheable, $response->headers->hasCacheControlDirective('private'));
+        static::assertSame(!$expectCacheable, $response->headers->hasCacheControlDirective('no-store'));
+        static::assertSame($expectCacheable ? null : '1', $response->headers->get(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS));
+    }
+
+    /**
+     * @return iterable<string, array{clientHash: ?string, clientHeader: ?string, serviceHash: ?string, expectCacheable: bool, initialSharedMaxAge?: int}>
+     */
+    public static function cacheHashValidationWithoutCacheReworkProvider(): iterable
+    {
+        yield 'guest without hash -> cacheable' => ['clientHash' => null, 'clientHeader' => null, 'serviceHash' => null, 'expectCacheable' => true];
+        yield 'logged in with matching hash -> cacheable' => ['clientHash' => 'logged-in', 'clientHeader' => null, 'serviceHash' => 'logged-in', 'expectCacheable' => true];
+        yield 'guest with stale hash of expired session -> not cacheable' => ['clientHash' => 'logged-in', 'clientHeader' => null, 'serviceHash' => null, 'expectCacheable' => false];
+        yield 'logged in without hash -> not cacheable' => ['clientHash' => null, 'clientHeader' => null, 'serviceHash' => 'logged-in', 'expectCacheable' => false];
+        yield 'mismatching header with matching cookie -> not cacheable' => ['clientHash' => 'logged-in', 'clientHeader' => 'other', 'serviceHash' => 'logged-in', 'expectCacheable' => false];
+        yield 'stale hash with a previously cacheable response -> not cacheable' => [
+            'clientHash' => 'logged-in',
+            'clientHeader' => null,
+            'serviceHash' => null,
+            'expectCacheable' => false,
+            'initialSharedMaxAge' => 60,
+        ];
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Will be removed without replacement
+     */
+    #[DataProvider('doNotStoreWithStaleCacheHashWithoutCacheReworkProvider')]
+    #[DisabledFeatures(['CACHE_REWORK', 'v6.8.0.0'])]
+    public function testDoNotStoreWithStaleCacheHashWithoutCacheRework(bool $noStoreRoute, string $expectedCacheControl): void
+    {
+        $context = static::createStub(SalesChannelContext::class);
+        $request = new Request();
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_HTTP_CACHE, true);
+        if ($noStoreRoute) {
+            $request->attributes->set(PlatformRequest::ATTRIBUTE_NO_STORE, true);
+        }
+        $request->attributes->set(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT, $context);
+        $request->cookies->set(HttpCacheKeyGenerator::CONTEXT_CACHE_COOKIE, 'stale-hash');
+
+        $cacheHashEvent = new HttpCacheCookieEvent($request, $context, [HttpCacheCookieEvent::LOGGED_IN_STATE => CacheHeadersService::LOGGED_IN_STATE_LOGGED_IN]);
+        $cacheHashEvent->doNotStore = true;
+
+        $this->cartService->expects($this->once())
+            ->method('getCart');
+        $this->cacheHeadersService->expects($this->once())
+            ->method('applyCacheHash')
+            ->willReturn($cacheHashEvent);
+
+        $response = new Response();
+        $response->setSharedMaxAge(60);
+        $response->setMaxAge(120);
+        $response->headers->addCacheControlDirective('stale-while-revalidate', '30');
+        $response->headers->addCacheControlDirective('stale-if-error', '30');
+
+        $this->subscriber->setResponseCache($this->createResponseEvent($request, $response));
+
+        static::assertFalse($response->isCacheable());
+        static::assertSame($expectedCacheControl, $response->headers->get('cache-control'));
+        static::assertSame('1', $response->headers->get(HttpCacheKeyGenerator::HEADER_DYNAMIC_CACHE_BYPASS));
+    }
+
+    /**
+     * @return iterable<string, array{noStoreRoute: bool, expectedCacheControl: string}>
+     */
+    public static function doNotStoreWithStaleCacheHashWithoutCacheReworkProvider(): iterable
+    {
+        yield 'directives of an extension are dropped' => ['noStoreRoute' => false, 'expectedCacheControl' => 'no-store, private'];
+        yield 'no-store route keeps its own directives' => ['noStoreRoute' => true, 'expectedCacheControl' => 'max-age=0, must-revalidate, no-cache, no-store, private'];
     }
 
     /**

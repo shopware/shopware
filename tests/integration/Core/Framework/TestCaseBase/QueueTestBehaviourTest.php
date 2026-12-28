@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Framework\TestCaseBase;
 
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
@@ -16,11 +17,11 @@ class QueueTestBehaviourTest extends TestCase
     use KernelTestBehaviour;
     use QueueTestBehaviour;
 
+    #[DoesNotPerformAssertions]
     public function testNoAssertionIsPerformedInTheTrait(): void
     {
         // Ensures runWorker() and getDispatchedMessageCount() do not perform any PHPUnit assertions,
         // and clearQueue() is implicitly verified via its #[Before]/#[After] hooks around this test.
-        static::expectNotToPerformAssertions();
 
         $this->runWorker();
         $this->getDispatchedMessageCount(\stdClass::class);

@@ -105,7 +105,7 @@ class EntitySerializerTest extends TestCase
      * @param string|bool|int|array<string, string>|\DateTimeImmutable $expectedValue
      */
     #[DataProvider('validValues')]
-    public function testDeserialize(array $value, string $key, $expectedValue): void
+    public function testDeserialize(array $value, string $key, string|bool|int|array|\DateTimeImmutable $expectedValue): void
     {
         $mapping = $this->getDefaultMapping();
 

@@ -392,7 +392,7 @@ class RegisterRoute extends AbstractRegisterRoute
         $salesChannelDomainCollection = $context->getSalesChannel()->getDomains();
         \assert($salesChannelDomainCollection instanceof SalesChannelDomainCollection);
 
-        return array_values(array_map(static fn (SalesChannelDomainEntity $domainEntity) => rtrim($domainEntity->getUrl(), '/'), $salesChannelDomainCollection->getElements()));
+        return array_values(array_map(static fn (SalesChannelDomainEntity $domainEntity): string => rtrim($domainEntity->getUrl(), '/'), $salesChannelDomainCollection->getElements()));
     }
 
     private function getBirthday(DataBag $data): ?\DateTimeInterface

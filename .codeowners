@@ -55,6 +55,8 @@ src/Administration/Resources/app/administration/eslint.config.ts @shopware/produ
 src/Administration/Resources/app/administration/eslint-rules/** @shopware/product-cc-framework
 src/Administration/Resources/app/administration/extension-tooling/eslint.mjs @shopware/product-cc-framework
 & .github/bin/js/check-baseline-growth.ts @shopware/product-cc-framework
+# An entry lets a break of the Administration public API pass the break check
+src/Administration/Resources/app/administration/public-api-accepted-breaks.json @shopware/product-cc-framework
 
 # product-operations
 .github/** @shopware/product-operations

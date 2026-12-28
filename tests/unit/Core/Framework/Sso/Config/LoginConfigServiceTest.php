@@ -430,7 +430,7 @@ class LoginConfigServiceTest extends TestCase
     public function createLoginConfigService(array $rawConfig, bool $passwordRecoveryEnabled = true): LoginConfigService
     {
         $router = static::createStub(RouterInterface::class);
-        $router->method('generate')->willReturnCallback(static function ($name, $parameter) {
+        $router->method('generate')->willReturnCallback(static function ($name, $parameter): string {
             return $name . '?' . \http_build_query($parameter);
         });
 
@@ -444,7 +444,7 @@ class LoginConfigServiceTest extends TestCase
         $routes->add('oauth.sso.auth', new Route('/api/oauth/sso/auth'));
         $routes->add('api.oauth.sso.code', new Route('/api/oauth/sso/code'));
 
-        return new Router(new ClosureLoader(), static fn () => $routes, [], $context);
+        return new Router(new ClosureLoader(), static fn (): RouteCollection => $routes, [], $context);
     }
 
     /**

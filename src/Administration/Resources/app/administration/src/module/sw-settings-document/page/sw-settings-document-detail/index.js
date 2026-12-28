@@ -569,6 +569,21 @@ export default {
         },
     },
 
+    watch: {
+        documentConfigId(documentConfigId) {
+            if (documentConfigId !== this.documentConfig.id) {
+                // these are only set again when a document type is picked, which a new config does not have yet
+                this.paymentDueDateIsValid = true;
+                this.isShowDisplayNoteDelivery = false;
+                this.isShowDivergentDeliveryAddress = false;
+                this.documentConfigSalesChannels = [];
+                this.alreadyAssignedSalesChannelIdsToType = [];
+                this.documentConfigSalesChannelOptionsCollection = [];
+                this.createdComponent();
+            }
+        },
+    },
+
     methods: {
         async createdComponent() {
             this.isLoading = true;
@@ -657,6 +672,7 @@ export default {
             this.isShowDivergentDeliveryAddress = documentType.technicalName === DOCUMENT_TYPE_TECHNICAL_NAMES.INVOICE;
             this.isShowDisplayNoteDelivery = [
                 DOCUMENT_TYPE_TECHNICAL_NAMES.CANCELLATION,
+                DOCUMENT_TYPE_TECHNICAL_NAMES.CREDIT_NOTE,
                 DOCUMENT_TYPE_TECHNICAL_NAMES.DELIVERY_NOTE,
                 DOCUMENT_TYPE_TECHNICAL_NAMES.INVOICE,
             ].includes(documentType.technicalName);

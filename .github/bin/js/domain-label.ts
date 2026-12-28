@@ -13,7 +13,7 @@
  *    `framework`, end up in `domain/discovery`.
  *
  * Production files weigh 3, test files 1; a path rule can lower that, so a CI file changed next to
- * product code does not pull in `domain/dx-tools`. Every label with at least half the weight of the top one
+ * product code does not pull in `domain/product-ops`. Every label with at least half the weight of the top one
  * is suggested; when several domains are involved, each of them gets the pull request and can hand it on.
  *
  * The domain and component labels of the issues the pull request closes are suggested as well. A triager

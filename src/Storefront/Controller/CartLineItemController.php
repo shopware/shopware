@@ -6,7 +6,6 @@ use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartException;
 use Shopware\Core\Checkout\Cart\Error\Error;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
-use Shopware\Core\Checkout\Cart\LineItemFactoryHandler\LineItemFactoryInterface;
 use Shopware\Core\Checkout\Cart\LineItemFactoryRegistry;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartReorderRoute;
 use Shopware\Core\Checkout\Cart\SalesChannel\CartService;
@@ -44,7 +43,6 @@ class CartLineItemController extends StorefrontController
      */
     public function __construct(
         private readonly CartService $cartService,
-        private readonly LineItemFactoryInterface $productLineItemFactory,
         private readonly HtmlSanitizer $htmlSanitizer,
         private readonly AbstractProductListRoute $productListRoute,
         private readonly LineItemFactoryRegistry $lineItemFactoryRegistry,
@@ -259,7 +257,11 @@ class CartLineItemController extends StorefrontController
 
             $productId = array_shift($data);
 
-            $product = $this->productLineItemFactory->create(['id' => $productId, 'referencedId' => $productId], $context);
+            $product = $this->lineItemFactoryRegistry->create([
+                'id' => $productId,
+                'referencedId' => $productId,
+                'type' => LineItem::PRODUCT_LINE_ITEM_TYPE,
+            ], $context);
 
             $cart = $this->cartService->getCart($context->getToken(), $context);
 

@@ -16,13 +16,7 @@ const CMS_ELEMENT_DESCRIPTOR: ComposableDescriptor = {
     members: {
         ...CMS_STATE_MEMBERS,
         ...refMembers(['cmsElements']),
-        ...methodMembers([
-            'initElementConfig',
-            'initBaseConfig',
-            'applyContentOverride',
-            'initElementData',
-            'getDemoValue',
-        ]),
+        ...methodMembers(['initElementConfig', 'initBaseConfig', 'applyContentOverride', 'initElementData', 'getDemoValue']),
     },
     // initElementConfig runs the other two, both config steps look the element type up in the
     // registry, and the override reads the inherited config of the content entity.

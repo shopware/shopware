@@ -5,10 +5,9 @@ namespace Shopware\Elasticsearch\Framework;
 use AsyncAws\Core\Configuration;
 use AsyncAws\Core\Credentials\ChainProvider;
 use GuzzleHttp\Client as GuzzleClient;
-use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Uri;
-use GuzzleHttp\Utils;
 use OpenSearch\Client;
 use OpenSearch\ClientBuilder;
 use OpenSearch\HttpClient\GuzzleHttpClientFactory;
@@ -105,7 +104,24 @@ class ClientFactory
             $credentialProvider = ChainProvider::createDefaultChain(null, $logger);
 
             $signer = new AsyncAwsSigner($configuration, $logger, $service, $region, $credentialProvider);
-            $clientBuilder->setHandler($signer);
+            $defaultHandler = ClientBuilder::defaultHandler();
+
+            $clientBuilder->setHandler(
+                /**
+                 * @param array{http_method: string, scheme: string, uri: string, body: ?string, headers: array{Host: list<string>}&array<string, list<string>>} $request
+                 */
+                static function (array $request) use ($signer, $defaultHandler) {
+                    $signed = $signer(new Request(
+                        $request['http_method'],
+                        $request['scheme'] . '://' . $request['headers']['Host'][0] . $request['uri'],
+                        $request['headers'],
+                        $request['body'],
+                    ));
+                    $request['headers'] = $signed->getHeaders();
+
+                    return $defaultHandler($request);
+                }
+            );
         }
 
         return $clientBuilder->build();
@@ -130,9 +146,6 @@ class ClientFactory
             $options['ssl_key'] = [$sslConfig['cert_key_path'], $sslConfig['cert_key_password'] ?? ''];
         }
 
-        $stack = new HandlerStack();
-        $stack->setHandler(Utils::chooseHandler());
-
         if ($sslConfig['sigV4']['enabled'] ?? false) {
             $region = $sslConfig['sigV4']['region'] ?? '';
             $service = $sslConfig['sigV4']['service'] ?? 'es';
@@ -146,11 +159,12 @@ class ClientFactory
 
             $credentialProvider = ChainProvider::createDefaultChain(null, $logger);
 
-            $stack->push(Middleware::mapRequest(
-                new AsyncAwsSigner($configuration, $logger, $service, $region, $credentialProvider)
-            ));
+            $options['middleware'] = [
+                'sigv4' => Middleware::mapRequest(
+                    new AsyncAwsSigner($configuration, $logger, $service, $region, $credentialProvider)
+                ),
+            ];
         }
-        $options['handler'] = $stack;
 
         return (new GuzzleHttpClientFactory(logger: $debug ? $logger : null))->create($options);
     }

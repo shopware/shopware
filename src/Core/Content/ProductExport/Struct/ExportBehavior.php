@@ -13,7 +13,8 @@ class ExportBehavior
         private readonly bool $batchMode = false,
         private readonly bool $generateHeader = true,
         private readonly bool $generateFooter = true,
-        private readonly int $offset = 0
+        private readonly int $offset = 0,
+        private readonly bool $allowEmpty = false,
     ) {
     }
 
@@ -48,5 +49,10 @@ class ExportBehavior
     public function offset(): int
     {
         return $this->offset;
+    }
+
+    public function allowEmpty(): bool
+    {
+        return $this->allowEmpty;
     }
 }

@@ -8,12 +8,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
     key: 'system',
     roles: {
         logging: {
-            privileges: [
-                'log_entry:read',
-                'log_entry:create',
-                'log_entry:update',
-                'log_entry:delete',
-            ],
+            privileges: ['log_entry:read', 'log_entry:create', 'log_entry:update', 'log_entry:delete'],
             dependencies: [],
         },
     },

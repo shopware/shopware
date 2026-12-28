@@ -8,7 +8,7 @@
  * baseline marker must honor it.
  */
 
-import { DEFAULT_TOOLING_COMMANDS, resolveToolingCommands } from '../shared';
+import { DEFAULT_TOOLING_COMMANDS, resolveToolingCommands, toolingCommandsOfAdministration } from '../shared';
 import { serializeBaseline } from '../baseline';
 import { checkReport, extension, owned, project, run, setupReport, setupResult } from './helpers';
 
@@ -28,7 +28,13 @@ describe('extension tooling command layout', () => {
             setup: 'bin/console administration:setup-extension-tooling',
             generateSchema: 'bin/console administration:generate-entity-schema-types',
             upgrade: 'bin/console administration:upgrade-extensions',
+            test: 'bin/console administration:test-extensions',
         });
+    });
+
+    it('tells the layout from the Administration root alone, for a Jest run without test-extensions', () => {
+        expect(toolingCommandsOfAdministration(FLEX_ADMIN_ROOT)).toEqual(flexCommands);
+        expect(toolingCommandsOfAdministration(MONOREPO_ADMIN_ROOT)).toEqual(DEFAULT_TOOLING_COMMANDS);
     });
 
     it('writes the layout-aware refresh command into the baseline marker', () => {

@@ -29,6 +29,10 @@ final readonly class McpToolError
 
     public const REQUIRED_FIELD_MISSING = 'required_field_missing';
 
+    public const UNKNOWN_FIELD = 'unknown_field';
+
+    public const READ_ONLY_FIELD = 'read_only_field';
+
     public const REFERENCE_NOT_FOUND = 'reference_not_found';
 
     public const DUPLICATE_VALUE = 'duplicate_value';

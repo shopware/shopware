@@ -17,7 +17,8 @@ const categoryID = 'TEST-CATEGORY-ID';
 const productID = 'TEST-PRODUCT-ID';
 const mediaID = 'TEST-MEDIA-ID';
 
-async function createWrapper(versionId = '0fa91ce3e96a4bc2be4bd9ce752c3425') {
+// Without afterEach by default, like the router mocks of plugin tests
+async function createWrapper(versionId = '0fa91ce3e96a4bc2be4bd9ce752c3425', $router = { push: jest.fn() }) {
     const cmsPageTypeService = new CmsPageTypeService();
     const repositoryFactoryCmsBlockMock = {
         clone: jest.fn(() =>
@@ -186,6 +187,7 @@ async function createWrapper(versionId = '0fa91ce3e96a4bc2be4bd9ce752c3425') {
                 },
                 mocks: {
                     $route: reactive({ params: { id: '1a' } }),
+                    $router,
                     $device: {
                         getSystemKey: () => 'Strg',
                     },
@@ -287,7 +289,8 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
     });
 
     it('should select the displayed layout for app action buttons', async () => {
-        const wrapper = await createWrapper();
+        // Leaving waits for the outcome of the navigation.
+        const wrapper = await createWrapper(undefined, { push: jest.fn(), afterEach: jest.fn() });
         await flushPromises();
 
         expect(Shopware.Store.get('shopwareApps').selectedIds).toEqual(['1a']);
@@ -457,11 +460,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         await save([{ type: 'buy-box' }]);
         expect(missing()).toBe('productDescriptionReviews,crossSelling');
 
-        await save([
-            { type: 'buy-box' },
-            { type: 'product-description-reviews' },
-            { type: 'cross-selling' },
-        ]);
+        await save([{ type: 'buy-box' }, { type: 'product-description-reviews' }, { type: 'cross-selling' }]);
         expect(missing()).toBe('');
     });
 
@@ -668,12 +667,7 @@ describe('module/sw-cms/page/sw-cms-detail', () => {
         const wrapper = await createWrapper();
         const criteria = wrapper.vm.loadPageCriteria;
 
-        [
-            'categories',
-            'landingPages',
-            'products',
-            'products.manufacturer',
-        ].forEach((association) => {
+        ['categories', 'landingPages', 'products', 'products.manufacturer'].forEach((association) => {
             expect(criteria.getAssociation(association).getLimit()).toBe(25);
         });
     });

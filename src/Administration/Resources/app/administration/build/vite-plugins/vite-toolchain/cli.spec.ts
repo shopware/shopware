@@ -17,12 +17,7 @@ describe('build/vite-plugins/vite-toolchain/cli', () => {
 
         return execFileSync(
             process.execPath,
-            [
-                require.resolve('ts-node/dist/bin.js'),
-                '-T',
-                path.join(__dirname, 'cli.ts'),
-                '--version',
-            ],
+            [require.resolve('ts-node/dist/bin.js'), '-T', path.join(__dirname, 'cli.ts'), '--version'],
             {
                 cwd: administrationRoot,
                 env: { ...process.env, PROJECT_ROOT: projectRoot },

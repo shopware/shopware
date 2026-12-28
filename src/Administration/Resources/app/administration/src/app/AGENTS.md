@@ -21,7 +21,7 @@ import repositoryFactory from '...';
 
 ### Global Components Only
 ```ts
-// ✅ Registered globally in init/component.init.ts
+// ✅ Registered globally: app components in src/app/component/index.ts, module components in the module's index
 Shopware.Component.register('sw-product-list', () => import('./page'));
 
 // ❌ Local imports break plugin system

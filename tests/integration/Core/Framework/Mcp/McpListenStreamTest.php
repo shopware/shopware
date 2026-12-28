@@ -3,36 +3,39 @@
 namespace Shopware\Tests\Integration\Core\Framework\Mcp;
 
 use Doctrine\DBAL\Connection;
+use Mcp\Capability\Registry;
 use Mcp\Schema\Enum\ProtocolVersion;
+use Mcp\Schema\Tool;
+use Mcp\Server\Builder;
 use Mcp\Server\Stateless\RequestMeta;
 use Mcp\Server\Stateless\StatelessProtocol;
 use PHPUnit\Framework\Attributes\Depends;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\NullLogger;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersions;
 use Shopware\Core\Framework\Mcp\Notification\McpListVersionsNotificationBus;
+use Shopware\Core\Framework\Mcp\RateLimit\McpListenStreamLimiter;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Kernel;
 use Shopware\Core\PlatformRequest;
-use Shopware\Tests\Integration\Core\Framework\Mcp\DualEra\DualEraServerFixture;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Process\PhpProcess;
-use Symfony\Contracts\Cache\CacheInterface;
 
 /**
- * List changes on the stateless era, end to end: the Admin API server gets the list version bus the way
- * `shopware.mcp.protocol_era.admin: auto` wires it, the Store API server gets none.
+ * List changes on the stateless era, end to end, with the servers the container wires for
+ * `shopware.mcp.protocol_era: auto`: the Admin API server gets the list version bus, the Store API server none.
  *
- * Like {@see McpDualEraConformanceTest}, this boots a kernel of its own and lets {@see DualEraServerFixture}
- * swap servers with both protocol legs into the controllers. It runs without a database transaction on purpose: the bump comes from another PHP
- * process and must be committed to be seen. The list versions are restored afterwards.
+ * It boots a kernel of its own to shorten the stream lifetime of the Admin API server. It runs without a
+ * database transaction on purpose: the bump comes from another PHP process and must be committed to be seen.
+ * The list versions are restored afterwards.
  *
  * What this cannot cover is a real PHP-FPM worker behind a web server; see "List change notifications" in
  * `src/Core/Framework/Mcp/AGENTS.md` for the manual check.
@@ -45,6 +48,7 @@ class McpListenStreamTest extends TestCase
     use AdminApiTestBehaviour;
     use KernelTestBehaviour;
     use SalesChannelApiTestBehaviour;
+    use StoreApiMcpTestBehaviour;
 
     /**
      * Shorter than the production lifetime, so the test does not hold a stream for 25 seconds.
@@ -73,18 +77,13 @@ class McpListenStreamTest extends TestCase
         $kernel = KernelLifecycleManager::createKernel();
         $kernel->boot();
 
+        // Nothing has built the Admin API server yet, so it is built with this lifetime. The rest is the wiring
+        // of `auto`, the default era: the list version bus for the Admin API server, none for the Store API server.
         $container = $kernel->getContainer()->get('test.service_container');
         \assert($container instanceof ContainerInterface);
-
-        $listVersions = $container->get(McpListVersions::class);
-        $cache = $container->get('cache.app');
-        \assert($listVersions instanceof McpListVersions && $cache instanceof CacheInterface);
-
-        DualEraServerFixture::install(
-            $container,
-            new McpListVersionsNotificationBus($listVersions, $cache, new NullLogger()),
-            self::LIFETIME,
-        );
+        $builder = $container->get('mcp.server.admin.builder');
+        \assert($builder instanceof Builder);
+        $builder->setSubscriptionLifetime(self::LIFETIME);
 
         self::$listenKernel = $kernel;
     }
@@ -108,12 +107,50 @@ class McpListenStreamTest extends TestCase
         static::assertTrue($admin['tools']['listChanged'] ?? null);
         static::assertTrue($admin['prompts']['listChanged'] ?? null);
 
-        $browser = $this->createSalesChannelBrowser(self::$listenKernel);
+        $browser = $this->createStoreApiMcpBrowser(self::$listenKernel);
         $browser->request('POST', '/store-api/_mcp', [], [], $this->buildStatelessServerParameters('server/discover'), (string) json_encode($this->buildRequestBody('server/discover')));
         $store = $this->extractCapabilities($browser->getInternalResponse()->getContent());
         static::assertArrayHasKey('tools', $store);
         static::assertIsArray($store['tools']);
         static::assertArrayNotHasKey('listChanged', $store['tools']);
+    }
+
+    /**
+     * The loaders fill the Admin API registry on every server build, so on FPM on every request. That is no list
+     * change: if it reached the bus, every request would bump `mcp_list_version` and every stream would be told
+     * the lists changed. The shared kernel has built its server long before, so this boots a kernel of its own.
+     */
+    public function testBuildingTheAdminServerDoesNotMoveTheListVersions(): void
+    {
+        $kernel = KernelLifecycleManager::createKernel();
+        $kernel->boot();
+
+        $container = $kernel->getContainer()->get('test.service_container');
+        \assert($container instanceof ContainerInterface);
+        $connection = $container->get(Connection::class);
+        $saved = $connection->fetchAllAssociative('SELECT * FROM `mcp_list_version`');
+        $versions = static fn (): array => $connection->fetchAllKeyValue('SELECT `list`, `version` FROM `mcp_list_version`');
+
+        try {
+            $before = $versions();
+
+            $container->get('mcp.server.admin');
+            $registry = $container->get('mcp.server.admin.registry');
+            static::assertInstanceOf(Registry::class, $registry);
+            static::assertNotSame([], $registry->getTools()->references, 'the build must have filled the registry');
+
+            static::assertSame($before, $versions(), 'filling the registry while the server is built is no list change');
+
+            // A registration after the build is a change, so the bus is wired and the assertion above can fail.
+            $registry->registerTool(new Tool('mcp-listen-stream-test-tool', null, ['type' => 'object', 'properties' => []], null, null), static fn (): string => '');
+            static::assertNotSame($before, $versions());
+        } finally {
+            $connection->executeStatement('DELETE FROM `mcp_list_version`');
+            foreach ($saved as $row) {
+                $connection->insert('mcp_list_version', $row);
+            }
+            $kernel->shutdown();
+        }
     }
 
     public function testABumpFromAnotherProcessReachesAnOpenListenStream(): void
@@ -155,6 +192,35 @@ class McpListenStreamTest extends TestCase
         static::assertNull($this->findFirstFrameWith($frames, 'notifications/prompts/list_changed', required: false), 'only the bumped list is announced');
 
         static::assertStringContainsString('"resultType":"complete"', end($frames)[1], 'the stream ends gracefully after its lifetime');
+    }
+
+    public function testAStreamOverThePerPrincipalCapIsRefusedUntilAnotherOneEnds(): void
+    {
+        $cap = $this->getListenContainer()->getParameter('shopware.mcp.listen_streams_per_principal');
+        static::assertIsInt($cap);
+        $client = $this->createClient(self::$listenKernel);
+        $listen = fn (): Request => $this->createAdminRequest('subscriptions/listen', ['notifications' => ['toolsListChanged' => true]], $client);
+
+        $open = [];
+        for ($i = 0; $i < $cap; ++$i) {
+            $open[] = $response = $this->getListenKernel()->handle($listen());
+            static::assertInstanceOf(StreamedResponse::class, $response, 'a stream within the cap must open');
+        }
+
+        $refused = $this->getListenKernel()->handle($listen());
+        static::assertNotInstanceOf(StreamedResponse::class, $refused, 'a stream over the cap must not open');
+        static::assertSame(Response::HTTP_TOO_MANY_REQUESTS, $refused->getStatusCode());
+        static::assertSame((string) McpListenStreamLimiter::RETRY_AFTER, $refused->headers->get('Retry-After'));
+        static::assertStringContainsString('"code":-32000', (string) $refused->getContent());
+
+        $closed = array_shift($open);
+        static::assertInstanceOf(StreamedResponse::class, $closed);
+        $frames = $this->sendAndTimeFrames($closed, static function (): void {});
+        static::assertStringContainsString('"resultType":"complete"', end($frames)[1], 'the stream ends after its lifetime');
+
+        $reopened = $this->getListenKernel()->handle($listen());
+        static::assertInstanceOf(StreamedResponse::class, $reopened, 'a closed stream must free its slot');
+        static::assertCount($cap - 1, $open);
     }
 
     #[Depends('testOnlyTheServerWithTheBusAnnouncesListChangedOnDiscover')]
@@ -235,10 +301,11 @@ class McpListenStreamTest extends TestCase
 
     /**
      * @param array<string, mixed> $params
+     * @param KernelBrowser|null $browser the authenticated client, by default a new one with a new user
      */
-    private function createAdminRequest(string $method, array $params = []): Request
+    private function createAdminRequest(string $method, array $params = [], ?KernelBrowser $browser = null): Request
     {
-        $browser = $this->createClient(self::$listenKernel);
+        $browser ??= $this->createClient(self::$listenKernel);
 
         $server = $this->buildStatelessServerParameters($method) + [
             'HTTP_AUTHORIZATION' => (string) $browser->getServerParameter('HTTP_Authorization'),

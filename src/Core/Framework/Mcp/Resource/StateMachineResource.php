@@ -19,7 +19,7 @@ use Shopware\Core\System\StateMachine\StateMachineCollection;
 #[McpResource(
     uri: 'shopware://state-machines',
     name: 'shopware-state-machines',
-    description: 'All state machines with their states and transitions. Use this to understand valid actions for shopware-order-state.'
+    description: 'All state machines with their states and transitions. Use this to understand valid actions for shopware-state-transition.'
 )]
 class StateMachineResource
 {

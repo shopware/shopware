@@ -7,6 +7,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
+use Shopware\Core\DevOps\Environment\EnvironmentHelperTransformerData;
+use Shopware\Core\DevOps\Environment\EnvironmentHelperTransformerInterface;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Feature\Triggerer;
@@ -463,6 +465,122 @@ class FeatureTest extends TestCase
         $_SERVER['FEATURE_ALL'] = $orgFeatureAll;
     }
 
+    public function testIsActiveHandlesNullAndLowercaseEnvOverrides(): void
+    {
+        Feature::resetRegisteredFeatures();
+        Feature::registerFeatures([
+            'FEATURE_ONE' => ['default' => true],
+            'FEATURE_TWO' => ['default' => false],
+        ]);
+
+        // Null in $_SERVER with no $_ENV still counts as explicit env override (false)
+        $_SERVER['FEATURE_ONE'] = null;
+        unset($_ENV['FEATURE_ONE']);
+        static::assertFalse(Feature::isActive('FEATURE_ONE'));
+
+        // Null in $_SERVER falls back to $_ENV value
+        $_ENV['FEATURE_ONE'] = '1';
+        static::assertTrue(Feature::isActive('FEATURE_ONE'));
+
+        // False in $_SERVER overrides truthy $_ENV
+        $_SERVER['FEATURE_ONE'] = false;
+        $_ENV['FEATURE_ONE'] = '1';
+        static::assertFalse(Feature::isActive('FEATURE_ONE'));
+
+        // Lowercase env var activates feature
+        unset($_SERVER['FEATURE_TWO'], $_ENV['FEATURE_TWO']);
+        $_SERVER['feature_two'] = '1';
+        static::assertTrue(Feature::isActive('FEATURE_TWO'));
+
+        // Uppercase false wins over lowercase true
+        $_SERVER['FEATURE_TWO'] = 'false';
+        static::assertFalse(Feature::isActive('FEATURE_TWO'));
+    }
+
+    public function testIsActiveHandlesMajorChainsAndCycles(): void
+    {
+        Feature::resetRegisteredFeatures();
+        Feature::registerFeatures([
+            'v9.1.0.0' => ['default' => false, 'major' => 'v9.2.0.0'],
+            'v9.2.0.0' => ['default' => true],
+            'FEATURE_CHAIN' => ['default' => false, 'major' => 'v9.1.0.0'],
+            'FEATURE_DEFAULT_TRUE' => ['default' => true, 'major' => 'v9.3.0.0'],
+            'v9.3.0.0' => ['default' => false, 'active' => false],
+            'v9.4.0.0' => ['default' => false, 'major' => 'v9.4.0.0'],
+            'FEATURE_CYCLIC' => ['default' => false, 'major' => 'v9.4.0.0'],
+            'FEATURE_UNREGISTERED_MAJOR' => ['default' => false, 'major' => 'v9.9.0.0'],
+        ]);
+
+        // Grandparent major active enables leaf feature
+        static::assertTrue(Feature::isActive('FEATURE_CHAIN'));
+
+        // Inactive parent major does not override child default => true
+        static::assertTrue(Feature::isActive('FEATURE_DEFAULT_TRUE'));
+
+        // Cyclic major terminates safely and evaluates to false
+        static::assertFalse(Feature::isActive('FEATURE_CYCLIC'));
+
+        // Unregistered major does not activate or trigger an unknown-feature warning
+        $triggerer = $this->createMock(Triggerer::class);
+        $triggerer->expects($this->never())->method('error');
+        Feature::$triggerer = $triggerer;
+        $_SERVER['APP_ENV'] = 'dev';
+        static::assertFalse(Feature::isActive('FEATURE_UNREGISTERED_MAJOR'));
+    }
+
+    public function testIsActiveRespectsEnvironmentHelperTransformers(): void
+    {
+        Feature::resetRegisteredFeatures();
+        Feature::registerFeatures([
+            'v9.1.0.0' => ['default' => false],
+            'FEATURE_DIRECT' => ['default' => false],
+            'FEATURE_LOWER' => ['default' => false],
+            'FEATURE_VIA_MAJOR' => ['default' => false, 'major' => 'v9.1.0.0'],
+            'FEATURE_ALL_TARGET' => ['default' => false],
+        ]);
+
+        $_SERVER['FEATURE_DIRECT'] = 'false';
+        $_SERVER['feature_lower'] = 'false';
+        $_SERVER['V9_1_0_0'] = 'false';
+        unset($_SERVER['FEATURE_ALL'], $_ENV['FEATURE_ALL']);
+
+        EnvironmentHelper::addTransformer(ForceFeatureValuesTransformer::class);
+
+        try {
+            static::assertTrue(Feature::isActive('FEATURE_DIRECT'));
+            static::assertTrue(Feature::isActive('FEATURE_LOWER'));
+            static::assertTrue(Feature::isActive('FEATURE_VIA_MAJOR'));
+            static::assertFalse(Feature::isActive('FEATURE_ALL_TARGET'));
+
+            $_SERVER['FEATURE_ALL'] = 'enable_all';
+            static::assertTrue(Feature::isActive('FEATURE_ALL_TARGET'));
+        } finally {
+            EnvironmentHelper::removeAllTransformers();
+        }
+    }
+
+    public function testIsActiveWarnsOnUnknownFeatureOnlyOutsideProd(): void
+    {
+        Feature::resetRegisteredFeatures();
+        Feature::registerFeature('KNOWN_FEATURE');
+
+        $devTriggerer = $this->createMock(Triggerer::class);
+        $devTriggerer->expects($this->once())
+            ->method('error')
+            ->with('Unknown feature "UNKNOWN_FEATURE"', \E_USER_WARNING);
+        Feature::$triggerer = $devTriggerer;
+        $_SERVER['APP_ENV'] = 'dev';
+
+        static::assertFalse(Feature::isActive('UNKNOWN_FEATURE'));
+
+        $prodTriggerer = $this->createMock(Triggerer::class);
+        $prodTriggerer->expects($this->never())->method('error');
+        Feature::$triggerer = $prodTriggerer;
+        $_SERVER['APP_ENV'] = 'prod';
+
+        static::assertFalse(Feature::isActive('UNKNOWN_FEATURE'));
+    }
+
     public static function deprecatedMethodMessageProvider(): \Generator
     {
         yield 'message with class and method string' => [
@@ -488,5 +606,22 @@ class FeatureTest extends TestCase
         yield 'Execute a callable with inactivated feature flag and throw a deprecation prefixed with the introduction version' => [
             'v6.4.0.0', 'deprecated message', 'v6.3.0.0',
         ];
+    }
+}
+
+/**
+ * @internal
+ */
+class ForceFeatureValuesTransformer implements EnvironmentHelperTransformerInterface
+{
+    public static function transform(EnvironmentHelperTransformerData $data): void
+    {
+        if (\in_array($data->getKey(), ['FEATURE_DIRECT', 'feature_lower', 'V9_1_0_0'], true)) {
+            $data->setValue('1');
+        }
+
+        if ($data->getKey() === 'FEATURE_ALL' && $data->getValue() === 'enable_all') {
+            $data->setValue('1');
+        }
     }
 }

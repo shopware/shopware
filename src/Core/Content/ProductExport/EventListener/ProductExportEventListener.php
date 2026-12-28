@@ -9,8 +9,10 @@ use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\Service\ProductExportFileHandlerInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWriteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Command\ChangeSetAware;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -35,8 +37,18 @@ class ProductExportEventListener implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
+            EntityWriteEvent::class => 'requestChangeSet',
             'product_export.written' => 'afterWrite',
         ];
+    }
+
+    public function requestChangeSet(EntityWriteEvent $event): void
+    {
+        foreach ($event->getCommandsForEntity(ProductExportDefinition::ENTITY_NAME) as $command) {
+            if ($command instanceof ChangeSetAware) {
+                $command->requestChangeSet();
+            }
+        }
     }
 
     public function afterWrite(EntityWrittenEvent $event): void
@@ -76,11 +88,13 @@ class ProductExportEventListener implements EventSubscriberInterface
 
     private function keepsFile(EntityWriteResult $writeResult, ProductExportEntity $productExport): bool
     {
-        $payload = $writeResult->getPayload();
+        $changeSet = $writeResult->getChangeSet();
 
         return $writeResult->getOperation() === EntityWriteResult::OPERATION_UPDATE
-            && !\array_key_exists('fileName', $payload)
-            && !\array_key_exists('accessKey', $payload)
+            && $changeSet?->getBefore('file_name') === $productExport->getFileName()
+            && $changeSet->getBefore('access_key') === $productExport->getAccessKey()
+            && $changeSet->getBefore('encoding') === $productExport->getEncoding()
+            && $changeSet->getBefore('file_format') === $productExport->getFileFormat()
             && $productExport->isGenerateByCronjob()
             && $productExport->getInterval() !== 0;
     }

@@ -742,18 +742,32 @@ class SearchCasesTest extends TestCase
         ];
 
         $ids = new IdsCollection();
+        yield 'fraction query finds the fraction written with a Unicode fraction slash' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j9-target', 'DE-J9-1', "Wrench 1\u{2044}16 Inch"),
+                self::product($ids, 'j9-other', 'DE-J9-2', 'Wrench 5/16 Inch'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'wrench 1/16',
+            'expectedFirst' => 'j9-target',
+        ];
+
+        $ids = new IdsCollection();
         yield 'query with a word ending in a one-letter stop word does not find its first part alone' => [
             'ids' => $ids,
             'products' => [
-                self::product($ids, 'j9-target', 'DE-J9-1', 'CAT-6A Kabel'),
-                self::product($ids, 'j9-other', 'DE-J9-2', 'CAT 5 Kabel'),
+                self::product($ids, 'j10-target', 'DE-J10-1', 'CAT-6A Kabel'),
+                self::product($ids, 'j10-other', 'DE-J10-2', 'CAT 5 Kabel'),
             ],
             'searchFields' => ['name'],
             'searchScores' => ['name' => 1000],
             'minScore' => null,
             'term' => 'cat-6a',
-            'expectedFirst' => 'j9-target',
-            'mustNotContainKeys' => ['j9-other'],
+            'expectedFirst' => 'j10-target',
+            'mustNotContainKeys' => ['j10-other'],
         ];
 
         $ids = new IdsCollection();

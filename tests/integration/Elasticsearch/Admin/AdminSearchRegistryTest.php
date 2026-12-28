@@ -125,13 +125,13 @@ class AdminSearchRegistryTest extends TestCase
                                 'type' => 'custom',
                                 'tokenizer' => 'whitespace',
                                 'char_filter' => ['sw_decimal_normalize', 'sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect'],
-                                'filter' => ['sw_word_delimiter_filter', 'flatten_graph', 'lowercase', 'sw_length_min', 'remove_duplicates'],
+                                'filter' => ['sw_word_delimiter_filter', 'sw_fraction_restore', 'sw_decimal_restore', 'flatten_graph', 'lowercase', 'sw_length_min', 'remove_duplicates'],
                             ],
                             'sw_admin_completion_search_analyzer' => [
                                 'type' => 'custom',
                                 'tokenizer' => 'whitespace',
                                 'char_filter' => ['sw_decimal_normalize', 'sw_unit_glue', 'sw_fraction_protect', 'sw_decimal_protect'],
-                                'filter' => ['sw_short_part_keyword_marker', 'sw_plus_suffix_token', 'sw_word_delimiter_filter', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter'],
+                                'filter' => ['sw_short_part_keyword_marker', 'sw_plus_suffix_token', 'sw_word_delimiter_filter', 'sw_fraction_restore', 'sw_decimal_restore', 'lowercase', 'sw_length_min', 'remove_duplicates', 'sw_unique_filter'],
                             ],
                         ],
                         'filter' => [
@@ -151,6 +151,16 @@ class AdminSearchRegistryTest extends TestCase
                                 'split_on_numerics' => true,
                                 'ignore_keywords' => true,
                                 'type_table' => ['\u2044 => DIGIT', '\u2396 => DIGIT'],
+                            ],
+                            'sw_fraction_restore' => [
+                                'type' => 'pattern_replace',
+                                'pattern' => "\u{2044}",
+                                'replacement' => '/',
+                            ],
+                            'sw_decimal_restore' => [
+                                'type' => 'pattern_replace',
+                                'pattern' => "\u{2396}",
+                                'replacement' => '.',
                             ],
                             'sw_short_part_keyword_marker' => [
                                 'type' => 'keyword_marker',

@@ -128,6 +128,7 @@ const config: Config = shopwareAdminJest({
     // Platform-only mappings, matched before the harness mappings of the factory.
     moduleNameMapper: {
         '^lodash-es/debounce$': '<rootDir>/test/_mocks_/lodash-es-debounce.js',
+        '^@contentauth/c2pa-web/resources/c2pa\\.wasm\\?url$': '<rootDir>/test/_mocks_/c2pa-wasm-url.js',
         '^test(.*)$': '<rootDir>/test$1',
     },
 

@@ -147,7 +147,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-product-compa
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
-        it.deprecated('v6.8.0.0')('applies an override of isAgenticCommerce without reporting it', async () => {
+        it.deprecated('v6.8.0.0')('applies an override of isAgenticCommerce, reporting only the override', async () => {
             Shopware.Component.override('sw-sales-channel-detail-product-comparison', {
                 computed: {
                     isAgenticCommerce() {
@@ -159,8 +159,9 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-product-compa
             const wrapper = await createWrapper();
 
             expect(wrapper.find('.sw-sales-channel-detail-product-comparison__reset-action').exists()).toBe(true);
+            expect(deprecations).toHaveTriggered('overrides the deprecated computed "isAgenticCommerce"');
             expect(deprecations).not.toHaveTriggered(
-                'sw-sales-channel-detail-product-comparison.isAgenticCommerce is deprecated',
+                /^sw-sales-channel-detail-product-comparison\.isAgenticCommerce is deprecated/,
             );
         });
 

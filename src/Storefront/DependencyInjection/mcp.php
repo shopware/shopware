@@ -2,6 +2,7 @@
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
+use Shopware\Core\Framework\Mcp\Result\McpToolErrorMapper;
 use Shopware\Storefront\Mcp\Tool\ThemeConfigTool;
 use Shopware\Storefront\Theme\ThemeService;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -16,6 +17,7 @@ return static function (ContainerConfigurator $container): void {
             service(ThemeService::class),
             service(McpContextProvider::class),
             service(Connection::class),
+            service(McpToolErrorMapper::class),
         ])
         ->tag('mcp.tool');
 };

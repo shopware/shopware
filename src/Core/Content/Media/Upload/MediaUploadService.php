@@ -286,7 +286,8 @@ readonly class MediaUploadService
             $media->getMimeType(),
             $params->getFileNameExtension(),
             $media->getFileSize(),
-            $media->getHash()
+            $media->getHash(),
+            $params->aiOrigin
         );
 
         $mediaId = $this->createMedia($params, $context);

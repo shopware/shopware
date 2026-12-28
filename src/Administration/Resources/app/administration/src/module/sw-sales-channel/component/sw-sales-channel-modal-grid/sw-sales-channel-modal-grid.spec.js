@@ -208,23 +208,29 @@ describe('sw-sales-channel-modal-grid', () => {
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
-        it.deprecated('v6.8.0.0')('applies an override of showAgenticCommerceType() without reporting it', async () => {
-            Shopware.Component.override('sw-sales-channel-modal-grid', {
-                methods: {
-                    showAgenticCommerceType() {
-                        return true;
+        it.deprecated('v6.8.0.0')(
+            'applies an override of showAgenticCommerceType(), reporting only the override',
+            async () => {
+                Shopware.Component.override('sw-sales-channel-modal-grid', {
+                    methods: {
+                        showAgenticCommerceType() {
+                            return true;
+                        },
                     },
-                },
-            });
+                });
 
-            const wrapper = await createWrapper();
-            await flushPromises();
+                const wrapper = await createWrapper();
+                await flushPromises();
 
-            const buttons = wrapper.findAll('.sw-sales-channel-modal__add-channel-action');
-            const agenticIndex = mockSalesChannelTypes.findIndex((type) => type.id === AGENTIC_COMMERCE_TYPE_ID);
-            expect(buttons[agenticIndex].attributes('disabled')).toBeUndefined();
-            expect(deprecations).not.toHaveTriggered('sw-sales-channel-modal-grid.showAgenticCommerceType() is deprecated');
-        });
+                const buttons = wrapper.findAll('.sw-sales-channel-modal__add-channel-action');
+                const agenticIndex = mockSalesChannelTypes.findIndex((type) => type.id === AGENTIC_COMMERCE_TYPE_ID);
+                expect(buttons[agenticIndex].attributes('disabled')).toBeUndefined();
+                expect(deprecations).toHaveTriggered('overrides the deprecated method "showAgenticCommerceType"');
+                expect(deprecations).not.toHaveTriggered(
+                    /^sw-sales-channel-modal-grid\.showAgenticCommerceType\(\) is deprecated/,
+                );
+            },
+        );
 
         it.activeFeatureFlags(['v6.8.0.0'])(
             'treats the agentic commerce type as if the deprecated members were removed',

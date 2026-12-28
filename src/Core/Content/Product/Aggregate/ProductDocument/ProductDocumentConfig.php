@@ -6,6 +6,7 @@ use Shopware\Core\Content\Media\Upload\MediaFileExtensionListProvider;
 use Shopware\Core\Content\Product\Events\ProductDocumentAllowedExtensionsEvent;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
+use Symfony\Component\Mime\MimeTypes;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -41,5 +42,20 @@ readonly class ProductDocumentConfig
                 $event->getAllowedExtensions(),
             ),
         )));
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public function getMimeTypesByExtension(Context $context): array
+    {
+        $mimeTypes = MimeTypes::getDefault();
+
+        $mimeTypesByExtension = [];
+        foreach ($this->getAllowedExtensions($context) as $extension) {
+            $mimeTypesByExtension[$extension] = array_values(array_unique($mimeTypes->getMimeTypes($extension)));
+        }
+
+        return $mimeTypesByExtension;
     }
 }

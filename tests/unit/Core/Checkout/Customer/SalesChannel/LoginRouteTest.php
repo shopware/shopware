@@ -3,22 +3,29 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Customer\SalesChannel;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Checkout\Customer\CustomerCollection;
 use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Extension\LoginRouteExtension;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\LoginRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\System\SalesChannel\ContextTokenResponse;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
+use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Validator\Validation;
 
 /**
  * @internal
@@ -27,11 +34,47 @@ use Symfony\Component\HttpFoundation\RequestStack;
 #[CoversClass(LoginRoute::class)]
 class LoginRouteTest extends TestCase
 {
+    #[DataProvider('provideInvalidEmails')]
+    public function testRejectsInvalidEmailBeforeLookupAndRateLimiting(string $field, string $email): void
+    {
+        $requestStack = new RequestStack();
+        $requestStack->push(new Request());
+        $accountService = $this->createMock(AccountService::class);
+        $accountService->expects($this->never())->method('loginByCredentials');
+        $rateLimiter = $this->createMock(RateLimiter::class);
+        $rateLimiter->expects($this->never())->method('ensureAccepted');
+        $rateLimiter->expects($this->never())->method('ensureAcceptedIfConfigured');
+        $customers = StaticEntityRepository::of(CustomerCollection::class);
+
+        $route = new LoginRoute(
+            $accountService,
+            $requestStack,
+            $rateLimiter,
+            new ExtensionDispatcher(new EventDispatcher()),
+            new CustomerAccountLookup($customers),
+            Validation::createValidator(),
+        );
+
+        $this->expectExceptionObject(CustomerException::badCredentials());
+        $route->login(new RequestDataBag([$field => $email, 'password' => 'pw']), Generator::generateSalesChannelContext());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideInvalidEmails(): iterable
+    {
+        yield 'blank' => ['email', '  '];
+        yield 'invalid syntax' => ['email', 'invalid'];
+        yield 'soft hyphen' => ['email', "te\u{00AD}st@example.com"];
+        yield 'legacy username' => ['username', 'josé@example.com'];
+    }
+
     public function testRateLimiterIsCalledWithCorrectKeys(): void
     {
         $email = " \u{00A0}Test@Example.COM\u{3000}  ";
         $ip = '192.168.0.1';
-        $expectedEmailKey = 'test@example.com';
+        $expectedEmailKey = 'email-' . RateLimitKey::getIdentifierKey('test@example.com');
         $expectedCombinedKey = $expectedEmailKey . '-' . $ip;
 
         $ensureAcceptedCalls = [];
@@ -55,7 +98,14 @@ class LoginRouteTest extends TestCase
         $requestStack = new RequestStack();
         $requestStack->push(new Request(server: ['REMOTE_ADDR' => $ip]));
 
-        $route = new LoginRoute($accountService, $requestStack, $rateLimiter, new ExtensionDispatcher(new EventDispatcher()));
+        $route = new LoginRoute(
+            $accountService,
+            $requestStack,
+            $rateLimiter,
+            new ExtensionDispatcher(new EventDispatcher()),
+            new CustomerAccountLookup(StaticEntityRepository::of(CustomerCollection::class, [[]])),
+            Validation::createValidator(),
+        );
         $route->login(new RequestDataBag(['email' => $email, 'password' => 'shopware']), static::createStub(SalesChannelContext::class));
 
         static::assertSame([[RateLimiter::LOGIN_ROUTE, $expectedCombinedKey]], $ensureAcceptedCalls);
@@ -67,9 +117,9 @@ class LoginRouteTest extends TestCase
 
     public function testRateLimitersAreResetOnSuccessfulLogin(): void
     {
-        $email = " \u{00A0}user@example.com\u{3000}  ";
+        $email = " \u{00A0}user@example.com  ";
         $ip = '10.0.0.1';
-        $combinedKey = 'user@example.com-' . $ip;
+        $combinedKey = 'customer-id-' . $ip;
 
         $rateLimiter = $this->createMock(RateLimiter::class);
         $rateLimiter->expects($this->once())
@@ -84,17 +134,28 @@ class LoginRouteTest extends TestCase
             });
 
         $accountService = $this->createMock(AccountService::class);
-        $accountService->expects($this->once())->method('loginByCredentials')->willReturn('test-token');
+        $accountService->expects($this->once())->method('loginByCredentials')
+            ->with($email, 'shopware', static::anything())
+            ->willReturn('test-token');
 
         $requestStack = new RequestStack();
         $requestStack->push(new Request(server: ['REMOTE_ADDR' => $ip]));
+        $customers = StaticEntityRepository::of(CustomerCollection::class, [['customer-id']]);
 
-        $route = new LoginRoute($accountService, $requestStack, $rateLimiter, new ExtensionDispatcher(new EventDispatcher()));
+        $route = new LoginRoute(
+            $accountService,
+            $requestStack,
+            $rateLimiter,
+            new ExtensionDispatcher(new EventDispatcher()),
+            new CustomerAccountLookup($customers),
+            Validation::createValidator(),
+        );
         $route->login(new RequestDataBag(['email' => $email, 'password' => 'shopware']), static::createStub(SalesChannelContext::class));
 
+        static::assertContainsEquals(new EqualsFilter('customer.email', 'user@example.com'), $customers->searchedCriteria[0]->getFilters());
         static::assertSame([
             [RateLimiter::LOGIN_CLIENT, $ip],
-            [RateLimiter::LOGIN_USER, 'user@example.com'],
+            [RateLimiter::LOGIN_USER, 'customer-id'],
         ], $resetIfConfiguredCalls);
     }
 
@@ -112,6 +173,8 @@ class LoginRouteTest extends TestCase
             $requestStack,
             $rateLimiter,
             new ExtensionDispatcher(new EventDispatcher()),
+            new CustomerAccountLookup(StaticEntityRepository::of(CustomerCollection::class, [[]])),
+            Validation::createValidator(),
         );
 
         $this->expectException(CustomerException::class);
@@ -133,7 +196,14 @@ class LoginRouteTest extends TestCase
         $accountService = $this->createMock(AccountService::class);
         $accountService->expects($this->once())->method('loginByCredentials')->willReturn('test-token');
 
-        $route = new LoginRoute($accountService, new RequestStack(), $rateLimiter, new ExtensionDispatcher(new EventDispatcher()));
+        $route = new LoginRoute(
+            $accountService,
+            new RequestStack(),
+            $rateLimiter,
+            new ExtensionDispatcher(new EventDispatcher()),
+            new CustomerAccountLookup(StaticEntityRepository::of(CustomerCollection::class, [[]])),
+            Validation::createValidator(),
+        );
 
         $response = $route->login(
             new RequestDataBag(['email' => 'test@example.com', 'password' => 'pw']),
@@ -162,6 +232,8 @@ class LoginRouteTest extends TestCase
             static::createStub(RequestStack::class),
             static::createStub(RateLimiter::class),
             new ExtensionDispatcher($dispatcher),
+            new CustomerAccountLookup(StaticEntityRepository::of(CustomerCollection::class, [[]])),
+            Validation::createValidator(),
         );
 
         static::assertSame($response, $route->login($data, $context));

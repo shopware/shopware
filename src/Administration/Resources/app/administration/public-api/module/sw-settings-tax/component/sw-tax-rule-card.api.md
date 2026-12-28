@@ -61,7 +61,7 @@ blocks
     sw_tax_rule_card_empty_state  [after v-if]
       sw_tax_rule_card_empty_state_button
     sw_tax_rule_card_empty_state_image  [after v-if] [deprecated tag:v6.8.0]
-    sw_tax_rule_card_empty_state_label  [after v-if]
+    sw_tax_rule_card_empty_state_label  [after v-if] [deprecated tag:v6.8.0]
     sw_tax_rule_card_grid
       sw_settings_tax_list_grid_action_modals
         sw_settings_tax_list_delete_modal  [scope: item]

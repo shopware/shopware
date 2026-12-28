@@ -320,6 +320,16 @@ class AuthControllerTest extends TestCase
         static::assertSame('frontend.account.convert.page', $this->controller->recorder()->forwardToRoute);
     }
 
+    public function testThrottledRecoveryReturnsToRequestForm(): void
+    {
+        $loader = static::createStub(AccountRecoverPasswordPageLoader::class);
+        $loader->method('load')->willThrowException(new RateLimitExceededException(time() + 60));
+        $controller = $this->createController(recoverPasswordRoute: $loader);
+        $controller->resetPasswordForm(new Request(attributes: ['hash' => 'recovery-hash']), Generator::generateSalesChannelContext());
+
+        static::assertArrayHasKey('frontend.account.recover.request', $controller->recorder()->redirected);
+    }
+
     public function testResetPasswordFormRendersFormViolationsForwardedFromResetPassword(): void
     {
         $page = new AccountRecoverPasswordPage();

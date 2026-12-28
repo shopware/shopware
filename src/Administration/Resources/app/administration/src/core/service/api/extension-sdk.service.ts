@@ -60,4 +60,19 @@ export default class ExtensionSdkService extends ApiService {
                 return ApiService.handleResponse(response);
             });
     }
+
+    getAclToken(appName: string): Promise<{ token: string; expiresAt: string }> {
+        return this.httpClient
+            .post(
+                `/app-system/${encodeURIComponent(appName)}/acl-token`,
+                {},
+                {
+                    params: {},
+                    headers: this.getBasicHeaders(),
+                },
+            )
+            .then((response: HttpResponse<{ token: string; expiresAt: string }>) => {
+                return ApiService.handleResponse(response);
+            });
+    }
 }

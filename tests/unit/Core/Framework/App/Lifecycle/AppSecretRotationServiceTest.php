@@ -393,6 +393,34 @@ class AppSecretRotationServiceTest extends TestCase
         $this->service->rotateNow($appId, $context, AppSecretRotationService::TRIGGER_CLI);
     }
 
+    public function testOnlyAdoptedSecretsAreTriedInGivenOrder(): void
+    {
+        $appId = Uuid::randomHex();
+        $context = Context::createDefaultContext();
+
+        $app = $this->createAppOnIntegration($appId, Uuid::randomHex());
+        $this->unconfirmedSecrets = ['pending-secret'];
+        $app->setAppSecret('committed-secret');
+        $this->setupAppLookup($app);
+        $this->setupResolvableManifest();
+
+        $tried = [];
+        $this->registrationService->method('reRegisterWithAppHeldSecret')
+            ->willReturnCallback(static function (Manifest $manifest, string $id, string $secretAccessKey, Context $context, string $appHeldSecret) use (&$tried): void {
+                $tried[] = $appHeldSecret;
+
+                throw AppException::appRegistrationRejected('TestApp', 'the app does not trust this secret');
+            });
+
+        try {
+            $this->service->rotateNow($appId, $context, AppSecretRotationService::TRIGGER_CLI, ['adopted-1', 'adopted-2']);
+            static::fail('Expected recovery to fail when every candidate is rejected');
+        } catch (AppException) {
+        }
+
+        static::assertSame(['adopted-1', 'adopted-2'], $tried);
+    }
+
     /**
      * Builds the service under test. The doubles a given test needs to assert on (a real mock with
      * expectations) are passed in; everything else falls back to the shared setUp double.

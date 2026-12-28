@@ -5,13 +5,16 @@
 API report of component `sw-product-price-form` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-product-price-form  public  js  [until v6.8.0]
+component sw-product-price-form  public  js  [until v6.8.0] [deprecated tag:v6.8.0]
   registered src/module/sw-product/index.js
   source src/module/sw-product/component/sw-product-price-form/index.js
   template src/module/sw-product/component/sw-product-price-form/sw-product-price-form.html.twig
 
 mixins
   placeholder
+
+inject
+  feature  [until v6.8.0]
 
 props
   allowEdit?: boolean  default=true  [until v6.8.0]
@@ -23,6 +26,7 @@ computed
   currencies: any  [until v6.8.0]
   defaultCurrency: any  [until v6.8.0]
   defaultPrice: any  [until v6.8.0]
+  deprecatedShowModeSetting: any  [until v6.8.0] [deprecated tag:v6.8.0] [private]
   isLoading: any  [until v6.8.0]
   parentPrices: any  [until v6.8.0]
   parentProduct: any  [until v6.8.0]
@@ -32,7 +36,7 @@ computed
   productPurchasePricesError: any  [until v6.8.0]
   productTaxIdError: any  [until v6.8.0]
   productTaxRate: any  [until v6.8.0]
-  showModeSetting: any  [until v6.8.0]
+  showModeSetting: any  [until v6.8.0] [deprecated tag:v6.8.0]
   taxRateHelpText: any  [until v6.8.0]
   taxRateOptions: any  [until v6.8.0]
   taxes: any  [until v6.8.0]

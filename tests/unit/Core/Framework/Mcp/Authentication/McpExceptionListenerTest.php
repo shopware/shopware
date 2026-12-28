@@ -14,6 +14,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Authentication\McpExceptionListener;
 use Shopware\Core\Framework\Mcp\Authentication\McpOAuthMetadata;
 use Shopware\Core\Framework\Mcp\McpAllowedHostsProvider;
+use Shopware\Core\Framework\Mcp\McpException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -277,6 +278,36 @@ class McpExceptionListenerTest extends TestCase
         $body = json_decode($content, true, 512, \JSON_THROW_ON_ERROR);
         static::assertSame(Error::SERVER_ERROR, $body['error']['code']);
         static::assertSame('Something went wrong', $body['error']['message']);
+    }
+
+    #[TestDox('puts the error code of a Shopware exception into the error data')]
+    public function testPutsTheShopwareErrorCodeIntoTheErrorData(): void
+    {
+        $listener = $this->createListener();
+        $event = $this->createExceptionEvent('/store-api/_mcp', 'store-api.mcp.endpoint', McpException::storeApiDisabled(), method: 'POST');
+
+        $listener->onException($event);
+
+        $response = $event->getResponse();
+        static::assertNotNull($response);
+        static::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
+
+        $body = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertSame(Error::INVALID_REQUEST, $body['error']['code']);
+        static::assertSame('The Store API MCP endpoint is not enabled for this sales channel.', $body['error']['message']);
+        static::assertSame(['errorCode' => 'MCP__STORE_API_DISABLED'], $body['error']['data']);
+    }
+
+    #[TestDox('adds no error data for an exception without a Shopware error code')]
+    public function testAddsNoErrorDataWithoutAShopwareErrorCode(): void
+    {
+        $listener = $this->createListener();
+        $event = $this->createExceptionEvent('/api/_mcp', 'api.mcp.endpoint', new \RuntimeException('Something went wrong'));
+
+        $listener->onException($event);
+
+        $body = json_decode((string) $event->getResponse()?->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        static::assertArrayNotHasKey('data', $body['error']);
     }
 
     /**

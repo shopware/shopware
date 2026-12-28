@@ -12,6 +12,7 @@ use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
 use Shopware\Core\Content\ProductExport\ProductExportException;
 use Shopware\Core\Content\ProductExport\Service\ProductExporterInterface;
+use Shopware\Core\Content\ProductExport\Struct\ExportBehavior;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -88,7 +89,9 @@ class ProductExportGenerateCommandTest extends TestCase
         $this->productExportRepository->method('search')->willReturn($this->createSearchResult([], $context));
 
         $productExporter = $this->createMock(ProductExporterInterface::class);
-        $productExporter->expects($this->once())->method('export');
+        $productExporter->expects($this->once())
+            ->method('export')
+            ->with($salesChannelContext, new ExportBehavior(ignoreCache: false, includeInactive: true, allowEmpty: true));
 
         $commandTester = $this->createCommandTester($productExporter);
         $commandTester->execute([

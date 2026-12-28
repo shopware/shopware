@@ -1,0 +1,24 @@
+{% block sw_example_card %}
+<div class="sw-example-card">
+    <template v-if="!feature.isActive('v6.8.0.0')">
+        {% block sw_example_card_legacy_title %}
+        <h3 class="sw-example-card__legacy-title">
+            {{ title }}
+        </h3>
+        {% endblock %}
+    </template>
+    <template v-else>
+        {% block sw_example_card_title %}
+        <h2 class="sw-example-card__title">
+            {{ title }}
+        </h2>
+        {% endblock %}
+    </template>
+
+    {% block sw_example_card_content %}
+    <div class="sw-example-card__content">
+        <slot></slot>
+    </div>
+    {% endblock %}
+</div>
+{% endblock %}

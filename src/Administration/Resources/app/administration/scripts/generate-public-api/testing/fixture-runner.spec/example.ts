@@ -405,7 +405,7 @@ export const FIXTURE: FixtureCase = {
     name: 'example',
     beforeRoot: '/fixtures/example/before',
     afterRoot: '/fixtures/example/after',
-    majorFlags: ['v6.8.0.0'],
+    options: { majorFlags: ['v6.8.0.0'] },
     expected: EXPECTED,
 };
 

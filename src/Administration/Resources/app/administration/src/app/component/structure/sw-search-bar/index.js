@@ -51,7 +51,12 @@ export default {
     ],
 
     shortcuts: {
-        f: 'setFocus',
+        f: {
+            active(event) {
+                return !(event?.ctrlKey || event?.altKey || event?.metaKey);
+            },
+            method: 'setFocus',
+        },
     },
 
     props: {

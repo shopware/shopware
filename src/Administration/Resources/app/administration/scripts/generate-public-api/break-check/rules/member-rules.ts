@@ -50,6 +50,7 @@ import {
     becamePrivateTexts,
     inMajorState,
     isBcChange,
+    patternFix,
     removalFix,
     removalTag,
     renameTag,
@@ -242,7 +243,9 @@ const IN_SCRIPT: RemovalPolicy = {
     gone: ({ kind }) => `The ${label(kind)} is gone`,
     marker: ({ rename }, flags) => scriptComment(rename === undefined ? removalTag(flags) : renameTag(rename, flags)),
     fix: ({ kind, name, rename }, marker) =>
-        rename === undefined ? removalFix(label(kind), marker) : `pattern "Rename". Keep ${name} and mark it ${marker}.`,
+        rename === undefined
+            ? removalFix(label(kind), marker)
+            : `${patternFix('Rename')} Keep ${name} and mark it ${marker}.`,
     additionFix: ADDITION_FIX,
 };
 
@@ -321,8 +324,8 @@ const IN_SNIPPET_FOLDER: RemovalPolicy = {
         `"${name}": "${rename === undefined ? removalTag(flags) : renameTag(rename, flags)}"`,
     fix: ({ name, rename }, marker) =>
         rename === undefined
-            ? `pattern "Removal". Keep the snippet key and add ${marker} to ${MARKER_FILE}.`
-            : `pattern "Rename". Keep ${name} and add ${marker} to ${MARKER_FILE}.`,
+            ? `${patternFix('Removal')} Keep the snippet key and add ${marker} to ${MARKER_FILE}.`
+            : `${patternFix('Rename')} Keep ${name} and add ${marker} to ${MARKER_FILE}.`,
 };
 
 /**
@@ -567,7 +570,7 @@ const propNowRequired = rule({
         return {
             headline: `The prop ${name} is now required`,
             explanation: `The prop is now required, so plugin templates that render ${component} without ${name} fail prop validation.`,
-            fix: `pattern "Prop becomes required". Keep ${name} optional, call triggerDeprecationOrThrow when it is missing, and mark it ${tag}.`,
+            fix: `${patternFix('Prop becomes required')} Keep ${name} optional, call triggerDeprecationOrThrow when it is missing, and mark it ${tag}.`,
             marker: scriptComment(tag),
         };
     },
@@ -770,7 +773,7 @@ function typeChanged(kind: TypedKind, holder: (name: string) => string): Rule {
         texts: ({ name, from, to }) => ({
             headline: `The type of the ${label(kind)} ${name} changed`,
             explanation: `The declared type of the ${label(kind)} changed from ${from} to ${to}, so ${holder(name)}.`,
-            fix: `pattern "Rename". Keep ${name} with the type ${from} and add a ${label(kind)} with the new type under a new name.`,
+            fix: `${patternFix('Rename')} Keep ${name} with the type ${from} and add a ${label(kind)} with the new type under a new name.`,
         }),
     });
 }
@@ -1032,7 +1035,7 @@ const paramMissing = rule({
                 moved.length === 0
                     ? `The parameter ${parameter} is gone, so ${use.withoutParameter(name)}.`
                     : `The parameter ${parameter} is gone and ${moved.join(', ')} moved up, so ${use.calls(name)} pass their values in the wrong place.`,
-            fix: `pattern "Parameter removal". Keep ${parameter}, mark the ${label(kind)} ${tag}, and remove it in the major.`,
+            fix: `${patternFix('Parameter removal')} Keep ${parameter}, mark the ${label(kind)} ${tag}, and remove it in the major.`,
             marker: scriptComment(tag),
         };
     },
@@ -1066,7 +1069,7 @@ const paramNowRequired = rule({
             explanation: isNew
                 ? `The ${label(kind)} has a new required parameter ${parameter}, so ${use.calls(name)} that pass the old arguments leave it undefined.`
                 : `The parameter ${parameter} lost its default, so ${use.calls(name)} that do not pass it leave it undefined.`,
-            fix: `pattern "New required parameter". Keep ${parameter} optional, call triggerDeprecationOrThrow when it is missing, and mark the ${label(kind)} ${tag}.`,
+            fix: `${patternFix('New required parameter')} Keep ${parameter} optional, call triggerDeprecationOrThrow when it is missing, and mark the ${label(kind)} ${tag}.`,
             marker: scriptComment(tag),
         };
     },
@@ -1145,7 +1148,7 @@ const refTargetChanged = rule({
     texts: ({ name, from, to }) => ({
         headline: `The template ref ${name} now points to ${to}`,
         explanation: `The template ref ${name} now points to ${to} instead of ${from}, so plugin code that calls methods on it fails.`,
-        fix: `pattern "Rename". Keep the ref ${name} on ${from} and give the ref on ${to} another name.`,
+        fix: `${patternFix('Rename')} Keep the ref ${name} on ${from} and give the ref on ${to} another name.`,
     }),
 });
 
@@ -1198,7 +1201,7 @@ const positionKindChanged = rule({
     texts: ({ name, lost, added, to }) => ({
         headline: `The position identifier ${name} no longer sits on ${lost}`,
         explanation: `The position identifier ${name} now sits on ${to} and no longer on ${lost}, so what extensions add there for ${lost} is no longer rendered.`,
-        fix: `pattern "Rename". Keep the position identifier ${name} on ${lost}${added === '' ? '' : ` and give ${added} another one`}.`,
+        fix: `${patternFix('Rename')} Keep the position identifier ${name} on ${lost}${added === '' ? '' : ` and give ${added} another one`}.`,
     }),
 });
 
@@ -1388,7 +1391,7 @@ function placeholderWords(placeholders: string[]): { list: string; them: string 
 
 /** Callers of a key cannot follow a change to what they pass or get, so the text moves to a new key. */
 function newKeyFix(name: string, flags: FlagContext): string {
-    return `pattern "Rename". Keep ${name} as it was, add the new text under a new key, and add ${IN_SNIPPET_FOLDER.marker({ kind: 'snippet', name, rename: '<new key>' }, flags)} to ${MARKER_FILE}.`;
+    return `${patternFix('Rename')} Keep ${name} as it was, add the new text under a new key, and add ${IN_SNIPPET_FOLDER.marker({ kind: 'snippet', name, rename: '<new key>' }, flags)} to ${MARKER_FILE}.`;
 }
 
 /**
@@ -1500,7 +1503,7 @@ const privilegeCategoryChanged = keptMemberRule('privilege', {
             headline: `The privilege ${name} is in the category ${to} now`,
             explanation: `The privilege ${name} is now in the category ${to} instead of ${from}, so plugin entries with its key and the category ${from} no longer extend it, and the privileges they add to ${name} are not granted.`,
             fix:
-                `pattern "Category change". Keep the entry in the category ${from} while ${flags.majorFlag} is off ` +
+                `${patternFix('Category change')} Keep the entry in the category ${from} while ${flags.majorFlag} is off ` +
                 `and mark it ${scriptComment(tag)}, and register it in ${to} only with the flag on.`,
             marker: scriptComment(tag),
         };
@@ -1665,7 +1668,7 @@ function roleItemMissing(list: RoleList): Rule {
             return {
                 headline: `The privilege ${name} no longer ${verb} ${what}`,
                 explanation: `The privilege ${name} no longer ${verb} ${what}, so a role that gets ${name} in the role editor from now on ${lost(what)}, and so does a plugin role that depends on ${name}.`,
-                fix: `pattern "Removal". Keep ${itemCode({ name: item, grantsOf })} in the ${list} of ${name} and mark it ${scriptComment(tag)}.`,
+                fix: `${patternFix('Removal')} Keep ${itemCode({ name: item, grantsOf })} in the ${list} of ${name} and mark it ${scriptComment(tag)}.`,
                 marker: scriptComment(tag),
             };
         },

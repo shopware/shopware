@@ -508,7 +508,9 @@ class SyncControllerTest extends TestCase
     {
         $products = [];
         $taxId = Uuid::randomHex();
-        for ($i = 0; $i < 51; ++$i) {
+        $batchSize = static::getContainer()->getParameter('shopware.dal.indexing_batch_size');
+        static::assertIsInt($batchSize);
+        for ($i = 0; $i <= $batchSize; ++$i) {
             $products[] = [
                 'id' => Uuid::randomHex(),
                 'productNumber' => Uuid::randomHex(),

@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 
@@ -280,6 +281,27 @@ class VideoCaptionServiceTest extends TestCase
             self::VIDEO_ID,
             new VideoCaptionCollection([new VideoCaption(mediaId: self::OTHER_VIDEO_ID, language: 'en')]),
             $this->context,
+        );
+    }
+
+    public function testLooksForOtherVideosByMimeTypePrefix(): void
+    {
+        $repository = new StaticEntityRepository([
+            new MediaCollection([$this->video(self::VIDEO_ID)]),
+            new MediaCollection([$this->captionFile(self::ENGLISH_FILE_ID)]),
+            new MediaCollection(),
+        ]);
+
+        (new VideoCaptionService($repository))->assignCaptionsToVideo(
+            self::VIDEO_ID,
+            new VideoCaptionCollection([new VideoCaption(mediaId: self::ENGLISH_FILE_ID, language: 'en')]),
+            $this->context,
+        );
+
+        static::assertContainsEquals(
+            new PrefixFilter('mimeType', 'video/'),
+            $repository->searchedCriteria[2]->getFilters(),
+            'Only a prefix match can use the mime type index, anything else scans the whole media table'
         );
     }
 

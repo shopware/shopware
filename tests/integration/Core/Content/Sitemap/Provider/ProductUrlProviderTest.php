@@ -292,7 +292,7 @@ class ProductUrlProviderTest extends TestCase
      */
     private function getProductTestData(): array
     {
-        $products = [
+        return [
             array_merge([
                 'id' => Uuid::randomHex(),
                 'productNumber' => Uuid::randomHex(),
@@ -319,8 +319,6 @@ class ProductUrlProviderTest extends TestCase
                 'name' => 'test product 5',
             ], $this->getBasicProductData()),
         ];
-
-        return $products;
     }
 
     private function getComparisonUrl(string $productId): string

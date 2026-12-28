@@ -524,6 +524,18 @@ describe('src/app/component/structure/sw-search-bar', () => {
         expect(setFocusSpy).toHaveBeenCalledTimes(1);
     });
 
+    it('should not focus the search input with the f shortcut while a modifier key is held', async () => {
+        wrapper = await createWrapper();
+
+        const shortcut = swSearchBarComponent.shortcuts.f;
+
+        expect(shortcut.method).toBe('setFocus');
+        expect(shortcut.active({ key: 'f' })).toBe(true);
+        expect(shortcut.active({ key: 'f', ctrlKey: true })).toBe(false);
+        expect(shortcut.active({ key: 'f', metaKey: true })).toBe(false);
+        expect(shortcut.active({ key: 'f', altKey: true })).toBe(false);
+    });
+
     /**
      * The module filter dropdown stayed open on the first search bar focus.
      * @regression

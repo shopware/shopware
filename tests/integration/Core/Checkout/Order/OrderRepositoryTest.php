@@ -291,7 +291,7 @@ class OrderRepositoryTest extends TestCase
         $countryStateId = Uuid::randomHex();
         $salutation = $this->getValidSalutationId();
 
-        $order = [
+        return [
             [
                 'id' => $orderId,
                 'itemRounding' => json_decode(json_encode(new CashRoundingConfig(2, 0.01, true), \JSON_THROW_ON_ERROR), true, 512, \JSON_THROW_ON_ERROR),
@@ -403,7 +403,5 @@ class OrderRepositoryTest extends TestCase
                 ],
             ],
         ];
-
-        return $order;
     }
 }

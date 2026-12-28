@@ -161,12 +161,12 @@ These labels exist on `shopware/shopware` but have no `#[Package(...)]` counterp
 | Label | Apply when |
 |---|---|
 | `domain/b2b` | Issue is about B2B Suite (employee management, order approvals, quote management, quick orders, shopping lists, organization units, Digital Sales Rooms, Sales Agent). The code lives in `src/Commercial/B2B/` (a separate package not always present in this repo). Trigger on keywords: B2B, employee, quote, approval, organisation/organization unit, shopping list, quick order. |
-| `domain/dx-tools` | Issue is about developer tooling: `shopware-cli` (separate repo), root-level `.github/` scripts, CI workflows, AI triage / AI tooling. Touched paths: `.github/`, `bin/`, dev composer/npm scripts. |
+| `domain/dx-tools` | Issue is about developer tooling: `shopware-cli` (separate repo), `bin/` and the dev composer/npm scripts. CI and repository automation under `.github/` belong to `domain/product-ops`. |
 | `domain/quality-ops` | Issue is about the acceptance test suite (Playwright), `tests/acceptance/`, or QA tooling/processes. |
 | `domain/service-enablement` | Issue is about the App System, webhooks, Shopware services or the bridge to external services. Code: `src/Core/Framework/App/`, `src/Core/Framework/Webhook/`, `src/Core/Framework/SystemCheck/`, `src/Core/Service/`, admin `sw-settings-services`, `sw-settings-webhook`, `sw-settings-system-health`. The files are marked `framework`; the path rule in `.github/domains.json` overrides that. |
 | `domain/ux` | Issue is about the design system / Meteor Component Library / shared admin look-and-feel. The Meteor library lives in a separate repo. |
 | `domain/customer-support` | Pure support tickets where no engineering work is expected. Use sparingly and usually as the **only** domain label — issues that need code changes get a real `domain/*` instead. |
-| `domain/product-ops` | Product Operations / cross-cutting process work. Rare on engineering issues. |
+| `domain/product-ops` | Product Operations / cross-cutting process work, and everything under `.github/`: CI workflows, repository automation, AI triage. Product Operations owns `.github/` in `.codeowners`. |
 | `service/business-capabilities` | Issue is about Service Purchase + Transaction Gateway, SwagRecommendation, SwagAIImageEditor. Code lives outside this repo. |
 | `service/data-&-ai-enablement` | Cross-cutting data & AI enablement work. |
 | `service/shopping-experience` | Issue is about AI Proxy, Insider Previews, 3D Preview Generator, Copilot, CAD→GLB, AI Copilot commercial features (image keyword assistant, product description/properties generator, review summary/translator, search by context/image, text-to-image), or Spatial Commerce (3D + AR, DIVE viewer, 3D scene editor). Code lives outside this repo. |

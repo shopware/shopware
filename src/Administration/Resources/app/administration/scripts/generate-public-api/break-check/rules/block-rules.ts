@@ -14,7 +14,7 @@ import { isMajorOnly } from '../finding';
 import { blockOverride } from '../plugin-use';
 import { rule } from './rule';
 import type { Rule } from './rule';
-import { bcChangeTag, inMajorState, removalTag, renameTag, twigComment } from './texts';
+import { bcChangeTag, inMajorState, patternFix, removalTag, renameTag, twigComment } from './texts';
 
 /** The block as the element of a change, or something `below` it such as `/scope:item`. A plugin overrides it. */
 function blockElement({ name, at }: BlockFacts, below = '') {
@@ -127,7 +127,7 @@ const blockMissing = rule({
             return {
                 headline,
                 explanation,
-                fix: `pattern "Rename". ${keep} and mark it ${marker}.`,
+                fix: `${patternFix('Rename')} ${keep} and mark it ${marker}.`,
                 marker,
                 possibleRename: rename,
             };
@@ -140,8 +140,8 @@ const blockMissing = rule({
             explanation,
             fix:
                 parent === undefined
-                    ? `pattern "Removal". Keep the block, even empty, and mark it ${marker}.`
-                    : `pattern "Removal". Keep {% parent %} in ${parent}, so ${component} still inherits ${name}, or keep the block and mark it ${marker}.`,
+                    ? `${patternFix('Removal')} Keep the block, even empty, and mark it ${marker}.`
+                    : `${patternFix('Removal')} Keep {% parent %} in ${parent}, so ${component} still inherits ${name}, or keep the block and mark it ${marker}.`,
             marker,
         };
     },
@@ -225,7 +225,7 @@ const blockMovedParent = rule({
             headline: `The block ${name} moved to ${listed(to)}`,
             explanation: `The block moved from ${listed(from)} to ${listed(to)}, so ${movedOverrideEffects(from, to)}.`,
             fix:
-                `pattern "Block move". Keep the block under ${listed(from)} while ${flags.majorFlag} is off, move it only ` +
+                `${patternFix('Block move')} Keep the block under ${listed(from)} while ${flags.majorFlag} is off, move it only ` +
                 `with the flag on, and mark it ${marker}.`,
             marker,
         };
@@ -318,7 +318,7 @@ const blockScopeMissing = rule({
                 `The template variable ${variable} from a ${kind} is no longer available in block ${name}, so plugin ` +
                 `overrides that use ${variable} fail at render time.`,
             fix:
-                `pattern "Scope variable removal". Keep ${variable} available in the block while ${flags.majorFlag} is off, ` +
+                `${patternFix('Scope variable removal')} Keep ${variable} available in the block while ${flags.majorFlag} is off, ` +
                 `and mark the block ${marker}.`,
             marker,
         };

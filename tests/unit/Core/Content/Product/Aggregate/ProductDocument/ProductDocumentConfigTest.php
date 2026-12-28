@@ -73,6 +73,17 @@ class ProductDocumentConfigTest extends TestCase
         static::assertSame(['pdf', 'zip'], $config->getAllowedExtensions($context));
     }
 
+    public function testMapsEachAllowedFileTypeToItsMimeTypes(): void
+    {
+        $config = self::config(['pdf', 'zip', 'docx'], publicMediaExtensions: ['pdf', 'docx']);
+
+        $mimeTypes = $config->getMimeTypesByExtension(Context::createDefaultContext());
+
+        static::assertSame(['pdf', 'docx'], array_keys($mimeTypes));
+        static::assertContains('application/pdf', $mimeTypes['pdf']);
+        static::assertContains('application/vnd.openxmlformats-officedocument.wordprocessingml.document', $mimeTypes['docx']);
+    }
+
     /**
      * @param list<string|int> $allowedExtensions
      * @param list<string> $publicMediaExtensions

@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductTranslation\ProductTranslationDefinition;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamMappingIndexingMessage;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -58,7 +59,7 @@ class ProductStreamUpdaterTest extends TestCase
 
         $repo = new StaticEntityRepository([]);
 
-        $languageRepo = new StaticEntityRepository([]);
+        $languageLoader = new ProductIndexingLanguageLoader(new StaticEntityRepository([]));
 
         $updater = new ProductStreamUpdater(
             $connectionMock,
@@ -66,7 +67,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repo,
             $messageBusMock,
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $languageRepo,
+            $languageLoader,
             false,
         );
 
@@ -102,7 +103,7 @@ class ProductStreamUpdaterTest extends TestCase
 
         $repo = new StaticEntityRepository([]);
 
-        $languageRepo = new StaticEntityRepository([]);
+        $languageLoader = new ProductIndexingLanguageLoader(new StaticEntityRepository([]));
 
         $updater = new ProductStreamUpdater(
             $connectionMock,
@@ -110,7 +111,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repo,
             $messageBusMock,
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $languageRepo,
+            $languageLoader,
             true,
         );
 
@@ -147,7 +148,7 @@ class ProductStreamUpdaterTest extends TestCase
 
         $repo = new StaticEntityRepository([]);
 
-        $languageRepo = new StaticEntityRepository([]);
+        $languageLoader = new ProductIndexingLanguageLoader(new StaticEntityRepository([]));
 
         $updater = new ProductStreamUpdater(
             $connectionMock,
@@ -155,7 +156,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repo,
             $messageBusMock,
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $languageRepo,
+            $languageLoader,
             true,
         );
 
@@ -204,7 +205,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -263,7 +264,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             $manyToManyFieldUpdater,
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -327,11 +328,46 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             $manyToManyFieldUpdater,
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
         $updater->handle($message);
+    }
+
+    public function testHandleUsesConfiguredEntityBatchSize(): void
+    {
+        $ids = [Uuid::randomHex(), Uuid::randomHex(), Uuid::randomHex()];
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAssociative')->willReturn([
+            'invalid' => 0,
+            'api_filter' => json_encode([['type' => 'equals', 'field' => 'active', 'value' => true]], \JSON_THROW_ON_ERROR),
+        ]);
+        $connection->method('fetchFirstColumn')->willReturn([]);
+        $connection->method('transactional')->willReturnCallback(static fn (\Closure $closure): mixed => $closure($connection));
+        $definition = new ProductDefinition();
+        $repository = StaticEntityRepository::of(ProductCollection::class, [self::page($ids), []], $definition);
+        $batches = [];
+        $manyToManyUpdater = $this->createMock(ManyToManyIdFieldUpdater::class);
+        $manyToManyUpdater->expects($this->exactly(2))->method('update')->willReturnCallback(
+            static function (string $entity, array $ids) use (&$batches): void {
+                $batches[] = $ids;
+            }
+        );
+        $updater = new ProductStreamUpdater(
+            $connection,
+            $definition,
+            $repository,
+            static::createStub(MessageBusInterface::class),
+            $manyToManyUpdater,
+            $this->createDefaultLanguageLoader(),
+            true,
+            indexingBatchSize: 2,
+        );
+
+        $updater->handle(new ProductStreamMappingIndexingMessage(Uuid::randomHex()));
+
+        static::assertSame([\array_slice($ids, 0, 2), [$ids[2]]], $batches);
     }
 
     public function testInvalidFilter(): void
@@ -388,15 +424,18 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             $manyToManyFieldUpdater,
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
         $updater->handle($message);
     }
 
+    /**
+     * @param positive-int $batchSize
+     */
     #[DataProvider('searchPageSizeProvider')]
-    public function testHandleLoadsStreamPageByPage(?bool $elasticsearchEnabled, ?int $maxResultWindow, int $pageSize): void
+    public function testHandleLoadsStreamPageByPage(?bool $elasticsearchEnabled, ?int $maxResultWindow, int $pageSize, int $batchSize): void
     {
         $message = new ProductStreamMappingIndexingMessage(Uuid::randomHex());
 
@@ -456,12 +495,13 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             $manyToManyFieldUpdater,
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
             parameterBag: new ParameterBag($elasticsearchEnabled === null ? [] : [
                 'elasticsearch.enabled' => $elasticsearchEnabled,
                 'elasticsearch.index_settings.max_result_window' => $maxResultWindow,
             ]),
+            indexingBatchSize: $batchSize,
         );
 
         $updater->handle($message);
@@ -470,15 +510,15 @@ class ProductStreamUpdaterTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{?bool, ?int, int}>
+     * @return iterable<string, array{?bool, ?int, int, positive-int}>
      */
     public static function searchPageSizeProvider(): iterable
     {
-        yield 'without OpenSearch the batch is capped at 50k' => [null, null, 50000];
-        yield 'disabled OpenSearch does not restrict SQL batches' => [false, 500, 50000];
-        yield 'small result windows are respected' => [true, 500, 500];
-        yield 'the default OpenSearch window limits the batch to 10k' => [true, 10000, 10000];
-        yield 'larger OpenSearch windows do not exceed the 50k cap' => [true, 100000, 50000];
+        yield 'without OpenSearch the search page is capped at 50k' => [null, null, 50000, 500];
+        yield 'disabled OpenSearch does not restrict search pages' => [false, 500, 50000, 500];
+        yield 'small result windows are respected' => [true, 2, 2, 3];
+        yield 'the default OpenSearch window limits the page to 10k' => [true, 10000, 10000, 500];
+        yield 'larger OpenSearch windows do not exceed the 50k cap' => [true, 100000, 50000, 100000];
     }
 
     public function testRejectsAnEmptyResultWindow(): void
@@ -491,7 +531,7 @@ class ProductStreamUpdaterTest extends TestCase
             StaticEntityRepository::of(ProductCollection::class, []),
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             indexingEnabled: true,
             parameterBag: new ParameterBag([
                 'elasticsearch.enabled' => true,
@@ -540,7 +580,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -601,7 +641,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -662,7 +702,7 @@ class ProductStreamUpdaterTest extends TestCase
             StaticEntityRepository::of(ProductCollection::class, [static fn (): array => [$productId]], $definition),
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createDefaultLanguageRepo(),
+            $this->createDefaultLanguageLoader(),
             true,
         );
 
@@ -720,7 +760,7 @@ class ProductStreamUpdaterTest extends TestCase
             $repository,
             static::createStub(MessageBusInterface::class),
             static::createStub(ManyToManyIdFieldUpdater::class),
-            $this->createTwoLanguagesRepo(),
+            $this->createTwoLanguagesLoader(),
             true,
         );
 
@@ -933,23 +973,15 @@ class ProductStreamUpdaterTest extends TestCase
         return $page;
     }
 
-    /**
-     * @return StaticEntityRepository<LanguageCollection>
-     */
-    private function createDefaultLanguageRepo(): StaticEntityRepository
+    private function createDefaultLanguageLoader(): ProductIndexingLanguageLoader
     {
         $language = new LanguageEntity();
         $language->setId(Defaults::LANGUAGE_SYSTEM);
 
-        $repo = new StaticEntityRepository([new LanguageCollection([$language])]);
-
-        return $repo;
+        return new ProductIndexingLanguageLoader(new StaticEntityRepository([new LanguageCollection([$language])]));
     }
 
-    /**
-     * @return StaticEntityRepository<LanguageCollection>
-     */
-    private function createTwoLanguagesRepo(): StaticEntityRepository
+    private function createTwoLanguagesLoader(): ProductIndexingLanguageLoader
     {
         $defaultLanguage = new LanguageEntity();
         $defaultLanguage->setId(Defaults::LANGUAGE_SYSTEM);
@@ -960,6 +992,6 @@ class ProductStreamUpdaterTest extends TestCase
         $secondLanguage->setId($secondLanguageId);
         $secondLanguage->setUniqueIdentifier($secondLanguageId);
 
-        return new StaticEntityRepository([new LanguageCollection([$defaultLanguage, $secondLanguage])]);
+        return new ProductIndexingLanguageLoader(new StaticEntityRepository([new LanguageCollection([$defaultLanguage, $secondLanguage])]));
     }
 }

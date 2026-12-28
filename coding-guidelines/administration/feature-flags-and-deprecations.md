@@ -111,7 +111,8 @@ See the [ADR](../../adr/2026-10-23-fail-on-administration-deprecations-only-in-c
 
 Jest lets known usages of deprecated APIs pass when they are listed in the deprecation baseline.
 In the running Administration, a deprecation whose message is listed in the baseline logs a console error instead of throwing once the major flag is active.
-To update it, run both commands:
+The baseline only shrinks: CI fails a pull request that adds an entry, see the [lint gate](../../src/Administration/Resources/app/administration/technical-docs/11-code-quality/01-lint-gate.md#deprecation-baseline).
+After removing a use, drop its entries with both commands:
 
 ```bash
 DEPRECATION_BASELINE=update composer admin:unit

@@ -123,19 +123,20 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
     });
 
     /**
-     * Deleting variants removes the configurator settings of all options without a variant. Settings saved before the
-     * variants were lost when a value was deselected while a new property was added.
+     * Deleting variants removes the configurator settings of all options without a variant, so settings saved before were
+     * lost. Settings saved after creating the variants were missing when only a part of the variants could be created.
      * @regression
      * @see https://github.com/shopware/shopware/issues/16252
      */
-    it('should save the restrictions and listing config before the variants and the configurator settings last', async () => {
+    it('should save the configurator settings after deleting and before creating variants', async () => {
         const wrapper = await createWrapper();
         const calls = [];
+        const saveVariants = jest.fn().mockResolvedValue();
 
         await wrapper.setData({
             showUploadModal: true,
-            variantGenerationQueue: { createQueue: [createQueueItem()], deleteQueue: [] },
-            variantsGenerator: createVariantsGenerator(calls, () => Promise.resolve()),
+            variantGenerationQueue: { createQueue: [createQueueItem()], deleteQueue: ['blue-variant-id'] },
+            variantsGenerator: createVariantsGenerator(calls, saveVariants),
         });
 
         await wrapper.get('.sw-product-variant-generation__generate-action').trigger('click');
@@ -146,6 +147,11 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
             'saveVariantListingConfig',
             'saveVariants',
             'saveConfiguratorSettings',
+            'saveVariants',
+        ]);
+        expect(saveVariants.mock.calls).toEqual([
+            [{ deleteQueue: ['blue-variant-id'], extendQueue: [], createQueue: [] }],
+            [{ deleteQueue: [], extendQueue: [], createQueue: [expect.objectContaining({ id: createQueueItem().id })] }],
         ]);
         expect(wrapper.emitted('variations-finish-generate')).toHaveLength(1);
     });
@@ -154,8 +160,9 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         const wrapper = await createWrapper();
         const saveVariants = jest
             .fn()
+            .mockResolvedValueOnce()
             .mockRejectedValueOnce(new Error('timeout of 30000ms exceeded'))
-            .mockResolvedValueOnce();
+            .mockResolvedValue();
 
         await wrapper.setData({
             showUploadModal: true,
@@ -172,7 +179,9 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         await generateButton.trigger('click');
         await flushPromises();
 
-        const [firstAttempt, secondAttempt] = saveVariants.mock.calls.map(([queues]) => queues.createQueue);
+        const [firstAttempt, secondAttempt] = saveVariants.mock.calls
+            .map(([queues]) => queues.createQueue)
+            .filter((createQueue) => createQueue.length > 0);
         expect(secondAttempt).toEqual(firstAttempt);
         expect(firstAttempt).toEqual([
             expect.objectContaining({
@@ -190,9 +199,9 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
      */
     it('should announce and save the existing variants extended with a new property', async () => {
         const wrapper = await createWrapper(createConfiguratorSettings(), createTranslateMocks());
-        const variantsGenerator = createVariantsGenerator([], jest.fn().mockResolvedValue());
+        const saveVariants = jest.fn().mockResolvedValue();
+        const variantsGenerator = createVariantsGenerator([], saveVariants);
         const saveConfiguratorSettings = jest.spyOn(variantsGenerator, 'saveConfiguratorSettings');
-        const saveVariants = jest.spyOn(variantsGenerator, 'saveVariants');
         const extendQueue = [{ id: 'red-variant-id', options: [{ id: 'small-id' }] }];
 
         await wrapper.setData({
@@ -209,7 +218,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         await flushPromises();
 
         expect(saveConfiguratorSettings.mock.calls[0][1]).toEqual(extendQueue);
-        expect(saveVariants.mock.calls[0][0].extendQueue).toEqual(extendQueue);
+        expect(saveVariants).toHaveBeenLastCalledWith({ deleteQueue: [], extendQueue, createQueue: [] });
     });
 
     it('should send only the ids of the variant options', async () => {
@@ -229,7 +238,7 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         await wrapper.get('.sw-product-variant-generation__generate-action').trigger('click');
         await flushPromises();
 
-        const [[queues]] = saveVariants.mock.calls;
+        const [queues] = saveVariants.mock.lastCall;
         expect(queues.createQueue[0].options).toEqual([{ id: 'red-id' }]);
     });
 
@@ -264,6 +273,35 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         expect(savedSettingIds).toEqual(['red-setting-id', 'green-setting-id']);
         expect(configuratorSettings).toHaveLength(1);
         expect(configuratorSettings.get('green-setting-id')).toBe(greenSetting);
+    });
+
+    /**
+     * Settings are saved after the variants, so a deselected value was saved again after its variant was deleted.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16252
+     */
+    it('should not save a value deselected after add only was switched off again', async () => {
+        const configuratorSettings = createConfiguratorSettings([
+            { id: 'red-setting-id', optionId: 'red-id', option: { id: 'red-id', groupId: 'color-id' } },
+            { id: 'blue-setting-id', optionId: 'blue-id', option: { id: 'blue-id', groupId: 'color-id' } },
+        ]);
+        const wrapper = await createWrapper(configuratorSettings);
+        const variantsGenerator = createVariantsGenerator([], () => Promise.resolve());
+        const saveConfiguratorSettings = jest.spyOn(variantsGenerator, 'saveConfiguratorSettings');
+
+        await wrapper.setData({ isAddOnly: true });
+        await wrapper.setData({ isAddOnly: false });
+        configuratorSettings.remove('blue-setting-id');
+        await wrapper.setData({
+            showUploadModal: true,
+            variantGenerationQueue: { createQueue: [], deleteQueue: ['blue-variant-id'] },
+            variantsGenerator,
+        });
+
+        await wrapper.get('.sw-product-variant-generation__generate-action').trigger('click');
+        await flushPromises();
+
+        expect(saveConfiguratorSettings.mock.calls[0][0].map(({ id }) => id)).toEqual(['red-setting-id']);
     });
 
     it.each([

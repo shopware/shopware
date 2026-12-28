@@ -388,16 +388,12 @@ export default {
 
             this.variantsGenerator
                 .saveVariantRestrictions()
-                .then(() => {
-                    return this.variantsGenerator.saveVariantListingConfig();
-                })
-                .then(() => {
-                    return this.variantsGenerator.saveVariants(queues);
-                })
-                .then(() => {
-                    // Deleting variants removes the settings of all options without a variant, so the settings are saved last
-                    return this.variantsGenerator.saveConfiguratorSettings(configuratorSettings, savedVariants);
-                })
+                .then(() => this.variantsGenerator.saveVariantListingConfig())
+                // Deleting variants removes the settings of all options without a variant, so the settings are saved after it.
+                // They are saved before the new variants, so that they exist even when only a part of the variants is saved.
+                .then(() => this.variantsGenerator.saveVariants({ ...queues, extendQueue: [], createQueue: [] }))
+                .then(() => this.variantsGenerator.saveConfiguratorSettings(configuratorSettings, savedVariants))
+                .then(() => this.variantsGenerator.saveVariants({ ...queues, deleteQueue: [] }))
                 .then(() => {
                     this.$emit('variations-finish-generate');
                     this.$emit('modal-close');
@@ -587,6 +583,7 @@ export default {
             this.originalConfiguratorSettings.forEach((configSetting) => {
                 this.product.configuratorSettings.add(configSetting);
             });
+            this.originalConfiguratorSettings = [];
             this.calcVariantsNumber();
         },
 

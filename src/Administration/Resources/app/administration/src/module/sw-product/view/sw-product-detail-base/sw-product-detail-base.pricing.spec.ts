@@ -50,10 +50,6 @@ describe('sw-product-detail-base pricing', () => {
         store.$reset();
         store.product.id = 'productId' as typeof store.product.id;
         store.product.isNew = productIsNew;
-        // A digital product skips the deprecated `productStates` fallback of the download card,
-        // which logs an error in tests that activate the major flag.
-        store.product.type = 'digital';
-        store.creationType = 'digital';
         store.modeSettings = ['prices'];
     });
 

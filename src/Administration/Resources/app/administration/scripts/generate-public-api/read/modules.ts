@@ -6,13 +6,7 @@
 import ts from 'typescript';
 import type { SourceTree } from '../source/source-tree';
 
-const MODULE_SUFFIXES = [
-    '',
-    '.ts',
-    '.js',
-    '/index.ts',
-    '/index.js',
-];
+const MODULE_SUFFIXES = ['', '.ts', '.js', '/index.ts', '/index.js'];
 
 const SCRIPT_FILE = /\.(?:js|ts)$/;
 

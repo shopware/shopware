@@ -42,12 +42,7 @@ export function createSkeletonAdmin(projectRoot: string): string {
         'administration',
     );
 
-    for (const fileName of [
-        'admin-types.d.ts',
-        'spec-types.d.ts',
-        'eslint.mjs',
-        'legacy-twig.mjs',
-    ]) {
+    for (const fileName of ['admin-types.d.ts', 'spec-types.d.ts', 'eslint.mjs', 'legacy-twig.mjs']) {
         writeFile(path.join(administrationRoot, 'extension-tooling', fileName));
     }
 
@@ -204,6 +199,9 @@ export function createVendorAdmin(projectRoot: string, options: { entitySchema: 
 
     fs.symlinkSync(path.join(realAdministrationRoot, 'node_modules'), path.join(administrationRoot, 'node_modules'), 'dir');
     fs.symlinkSync(path.join(realAdministrationRoot, 'eslint-rules'), path.join(administrationRoot, 'eslint-rules'), 'dir');
+    // The package ships both: the spec type surface reaches the Jest harness types in test/, and they import scripts/.
+    fs.symlinkSync(path.join(realAdministrationRoot, 'test'), path.join(administrationRoot, 'test'), 'dir');
+    fs.symlinkSync(path.join(realAdministrationRoot, 'scripts'), path.join(administrationRoot, 'scripts'), 'dir');
     fs.copyFileSync(path.join(realAdministrationRoot, 'package.json'), path.join(administrationRoot, 'package.json'));
 
     return administrationRoot;

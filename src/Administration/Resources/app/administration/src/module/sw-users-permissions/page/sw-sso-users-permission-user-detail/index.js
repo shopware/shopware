@@ -18,19 +18,19 @@ const MODE = Object.freeze({
 export default {
     template,
 
-    inject: [
-        'acl',
-        'repositoryFactory',
-        'integrationService',
-        'userService',
-        'userVerificationService',
-    ],
+    inject: ['acl', 'repositoryFactory', 'integrationService', 'userService', 'userVerificationService'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('salutation')],
 
     shortcuts: {
         'SYSTEMKEY+S': 'onSave',
         ESCAPE: 'onCancel',
+    },
+
+    watch: {
+        '$route.params.id'() {
+            this.createdComponent();
+        },
     },
 
     created() {

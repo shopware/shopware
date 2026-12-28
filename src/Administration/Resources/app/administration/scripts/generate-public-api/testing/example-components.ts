@@ -82,11 +82,7 @@ function componentFiles(
         ...otherFiles,
         [index]:
             script ??
-            [
-                `import template from './${name}.html.twig';`,
-                preamble,
-                `export default { template, ${options} };`,
-            ].join('\n'),
+            [`import template from './${name}.html.twig';`, preamble, `export default { template, ${options} };`].join('\n'),
         [`${FOLDER}/${name}/${name}.html.twig`]: template,
     };
 }

@@ -165,14 +165,7 @@ function writeCodemodConfig(administrationRoot: string, codemods: EslintCodemod[
     return configPath;
 }
 
-const VITE_CONFIG_NAMES = [
-    'js',
-    'mjs',
-    'cjs',
-    'ts',
-    'mts',
-    'cts',
-].map((extension) => `vite.config.${extension}`);
+const VITE_CONFIG_NAMES = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'].map((extension) => `vite.config.${extension}`);
 
 /** An extension's own Vite config sits next to its `src` folder, so the source folders alone would miss it. */
 function viteConfigFiles(sourceDirectories: string[]): string[] {
@@ -355,6 +348,29 @@ async function runSfcMigration(context: CodemodRunContext, codemod: SfcMigration
                 tally.manual.push({
                     file: componentFile,
                     message: 'Converted with TODO(sfc-migration) comments that need a review.',
+                });
+            }
+
+            // An override patches another component instead of defining one, and a directory nothing
+            // registers is often no component at all, so only registered components are listed.
+            if (
+                component.outcome === 'skipped' &&
+                component.registration !== 'override' &&
+                component.registration !== 'unregistered'
+            ) {
+                tally.manual.push({
+                    file: toPosix(path.relative(context.extensionRoot, component.dir)),
+                    message: `${component.name} was not converted: ${component.reasons.join('; ')}`,
+                });
+            }
+        }
+
+        for (const registration of migration.inlineRegistrations) {
+            if (registration.kind !== 'override') {
+                tally.manual.push({
+                    file: toPosix(path.relative(context.extensionRoot, registration.file)),
+                    line: registration.line,
+                    message: `${registration.name} was not converted (inline Component.${registration.kind}(...): ${registration.reason})`,
                 });
             }
         }

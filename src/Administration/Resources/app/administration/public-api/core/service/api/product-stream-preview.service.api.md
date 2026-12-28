@@ -23,5 +23,5 @@ properties
 methods
   getApiBasePath(id?: string | number, prefix?: any = ''): string  [private]
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders  [private]
-  preview(salesChannelId: any, criteria: any, filter: any, additionalHeaders?: any = {}, displayAsGroup?: any = true): Promise<any>  [private]
+  preview(salesChannelId: any, criteria: any, filter: any, additionalHeaders?: any = {}, displayAsGroup?: any = true, ignoreVisibility?: any = false): Promise<any>  [private]
 ```

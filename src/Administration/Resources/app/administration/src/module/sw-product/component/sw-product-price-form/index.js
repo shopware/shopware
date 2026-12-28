@@ -3,6 +3,7 @@
  */
 
 import template from './sw-product-price-form.html.twig';
+import readDeprecatedComputed from 'src/core/helper/read-deprecated-computed.helper';
 import './sw-product-price-form.scss';
 
 const { Mixin } = Shopware;
@@ -18,6 +19,8 @@ export default {
         version: 'v6.8.0.0',
         comment: 'Use sw-product-price-card-form instead.',
     },
+
+    inject: ['feature'],
 
     mixins: [Mixin.getByName('placeholder')],
 
@@ -52,8 +55,27 @@ export default {
             return Shopware.Store.get('swProductDetail').productTaxRate;
         },
 
+        /**
+         * @deprecated tag:v6.8.0 - Will be removed without replacement, the product detail page always shows all tabs, cards and fields since the advanced mode was removed
+         */
         showModeSetting() {
-            return Shopware.Store.get('swProductDetail').showModeSetting;
+            Shopware.Feature.triggerDeprecationOrThrow(
+                'V6_8_0_0',
+                'sw-product-price-form.showModeSetting is deprecated. Will be removed without replacement.',
+            );
+
+            return true;
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `showModeSetting`
+         *
+         * Reads `showModeSetting` for core with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedShowModeSetting() {
+            return readDeprecatedComputed('V6_8_0_0', this, 'showModeSetting');
         },
 
         product() {

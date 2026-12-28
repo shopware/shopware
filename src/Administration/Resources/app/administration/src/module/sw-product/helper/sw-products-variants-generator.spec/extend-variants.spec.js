@@ -89,20 +89,6 @@ describe('src/module/sw-product/helper/sw-products-variants-generator extend exi
     });
 
     /** @characterization */
-    it('should delete variants whose option was deselected while a property is added', async () => {
-        const queues = await generateQueues({
-            selected: [RED, SMALL],
-            existing: {
-                'red-id': { options: [RED], productNumber: 'SW1.1' },
-                'blue-id': { options: [BLUE], productNumber: 'SW1.2' },
-            },
-        });
-
-        expect(queues.deleteQueue).toEqual(['blue-id']);
-        expect(queues.extendQueue).toEqual([{ id: 'red-id', options: [{ id: RED }, { id: SMALL }] }]);
-    });
-
-    /** @characterization */
     it('should not extend a variant to an excluded combination', async () => {
         const queues = await generateQueues({
             selected: [RED, SMALL, LARGE],

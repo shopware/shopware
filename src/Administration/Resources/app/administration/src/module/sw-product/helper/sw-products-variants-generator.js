@@ -309,53 +309,31 @@ export default class VariantsGenerator extends EventEmitter {
             let increment = 1;
             const validRestrictions = this.getValidRestrictions();
 
-            // Check if the new variation exists on the server.
-            newVariationsSorted.forEach((variation) => {
+            // Variations that are neither excluded nor on the server yet
+            const missingVariations = newVariationsSorted.filter((variation) => {
                 if (this.isVariationRestricted(variation, validRestrictions)) {
-                    return;
+                    return false;
                 }
 
                 const hash = md5(JSON.stringify(variation));
-                const exist = hashed[hash];
 
-                /*
-                When the variation exists on the server and in the user selection,
-                then remove it from the delete queue. Otherwise create a new variation
-                 */
-                if (exist !== undefined) {
-                    delete deleteQueue[hash];
+                if (hashed[hash] === undefined) {
+                    return true;
                 }
+
+                // The variation exists on the server and in the user selection, so keep it
+                delete deleteQueue[hash];
+
+                return false;
             });
 
-            const { extendQueue, claimedVariations } = this.extendExistingVariants(
-                deleteQueue,
-                variationOnServer,
-                newVariationsSorted.filter((variation) => {
-                    return (
-                        !this.isVariationRestricted(variation, validRestrictions) &&
-                        hashed[md5(JSON.stringify(variation))] === undefined
-                    );
-                }),
-            );
+            const extendQueue = this.extendExistingVariants(deleteQueue, variationOnServer, missingVariations);
 
             Object.keys(deleteQueue).forEach((hash) => {
                 delete numbers[numberMap[hash]];
             });
 
-            // Check if the new variation exists on the server.
-            newVariationsSorted.forEach((variation) => {
-                if (claimedVariations.has(variation) || this.isVariationRestricted(variation, validRestrictions)) {
-                    return;
-                }
-
-                const hash = md5(JSON.stringify(variation));
-                const exist = hashed[hash];
-
-                // handled in above loop
-                if (exist !== undefined) {
-                    return;
-                }
-
+            missingVariations.forEach((variation) => {
                 const variations = variation.map((optionId) => {
                     return { id: optionId };
                 });
@@ -464,14 +442,13 @@ export default class VariantsGenerator extends EventEmitter {
     }
 
     /**
-     * Keeps variants that only lack options of newly added property groups. Each one takes over the first free
-     * new variation that contains all its options and is removed from the given delete queue.
+     * Keeps variants that only lack options of newly added property groups. Each one takes over the first
+     * missing variation that contains all its options. Matches are removed from both given lists.
      *
      * @private
      */
     extendExistingVariants(deleteQueue, variationOnServer, missingVariations) {
         const extendQueue = [];
-        const claimedVariations = new Set();
 
         // Variants with more options fit fewer variations, so they choose first
         const candidates = Object.entries(deleteQueue).sort(([, firstId], [, secondId]) => {
@@ -480,21 +457,21 @@ export default class VariantsGenerator extends EventEmitter {
 
         candidates.forEach(([hash, id]) => {
             const { options } = variationOnServer[id];
-            const match = missingVariations.find((variation) => {
-                return !claimedVariations.has(variation) && options.every((optionId) => variation.includes(optionId));
+            const matchIndex = missingVariations.findIndex((variation) => {
+                return options.every((optionId) => variation.includes(optionId));
             });
 
-            if (!match) {
+            if (matchIndex === -1) {
                 return;
             }
 
-            claimedVariations.add(match);
+            const [match] = missingVariations.splice(matchIndex, 1);
             // Contains the existing options as well, so that their missing configurator settings get saved
             extendQueue.push({ id, options: match.map((optionId) => ({ id: optionId })) });
             delete deleteQueue[hash];
         });
 
-        return { extendQueue, claimedVariations };
+        return extendQueue;
     }
 
     createNumber(prefix, increment, numbers) {

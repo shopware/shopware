@@ -122,7 +122,13 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         jest.restoreAllMocks();
     });
 
-    it('should save the configurator settings, restrictions and listing config before the variants', async () => {
+    /**
+     * Deleting variants removes the configurator settings of all options without a variant. Settings saved before the
+     * variants were lost when a value was deselected while a new property was added.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/16252
+     */
+    it('should save the restrictions and listing config before the variants and the configurator settings last', async () => {
         const wrapper = await createWrapper();
         const calls = [];
 
@@ -136,10 +142,10 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         await flushPromises();
 
         expect(calls).toEqual([
-            'saveConfiguratorSettings',
             'saveVariantRestrictions',
             'saveVariantListingConfig',
             'saveVariants',
+            'saveConfiguratorSettings',
         ]);
         expect(wrapper.emitted('variations-finish-generate')).toHaveLength(1);
     });
@@ -237,11 +243,11 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-modal-v
         const configuratorSettings = createConfiguratorSettings([redSetting]);
         const wrapper = await createWrapper(configuratorSettings);
         const savedSettingIds = [];
-        const variantsGenerator = createVariantsGenerator([], () => Promise.reject(new Error('Request failed')));
+        const variantsGenerator = createVariantsGenerator([], () => Promise.resolve());
         variantsGenerator.saveConfiguratorSettings = (settings) => {
             savedSettingIds.push(...settings.map((setting) => setting.id));
 
-            return Promise.resolve();
+            return Promise.reject(new Error('Request failed'));
         };
 
         await wrapper.setData({ isAddOnly: true });

@@ -66,8 +66,8 @@ describe('src/module/sw-product/helper/sw-products-variants-generator extend exi
 
         expect(queues.deleteQueue).toEqual([]);
         expect(queues.extendQueue).toEqual([
-            { id: 'red-id', options: [{ id: SMALL }] },
-            { id: 'blue-id', options: [{ id: SMALL }] },
+            { id: 'red-id', options: [{ id: RED }, { id: SMALL }] },
+            { id: 'blue-id', options: [{ id: BLUE }, { id: SMALL }] },
         ]);
         expect(optionIds(queues.createQueue)).toEqual([
             [RED, LARGE],
@@ -77,13 +77,13 @@ describe('src/module/sw-product/helper/sw-products-variants-generator extend exi
     });
 
     /** @regression */
-    it('should add one option per property when several properties are added', async () => {
+    it('should extend a variant with one option per property when several properties are added', async () => {
         const queues = await generateQueues({
             selected: [RED, SMALL, COTTON],
             existing: { 'red-id': { options: [RED], productNumber: 'SW1.1' } },
         });
 
-        expect(optionIds(queues.extendQueue)).toEqual([[COTTON, SMALL]]);
+        expect(optionIds(queues.extendQueue)).toEqual([[RED, COTTON, SMALL]]);
         expect(queues.createQueue).toEqual([]);
         expect(queues.deleteQueue).toEqual([]);
     });
@@ -99,7 +99,7 @@ describe('src/module/sw-product/helper/sw-products-variants-generator extend exi
         });
 
         expect(queues.deleteQueue).toEqual(['blue-id']);
-        expect(queues.extendQueue).toEqual([{ id: 'red-id', options: [{ id: SMALL }] }]);
+        expect(queues.extendQueue).toEqual([{ id: 'red-id', options: [{ id: RED }, { id: SMALL }] }]);
     });
 
     /** @characterization */
@@ -111,7 +111,7 @@ describe('src/module/sw-product/helper/sw-products-variants-generator extend exi
         });
 
         expect(queues.deleteQueue).toEqual([]);
-        expect(queues.extendQueue).toEqual([{ id: 'red-id', options: [{ id: LARGE }] }]);
+        expect(queues.extendQueue).toEqual([{ id: 'red-id', options: [{ id: RED }, { id: LARGE }] }]);
         expect(queues.createQueue).toEqual([]);
     });
 
@@ -126,7 +126,7 @@ describe('src/module/sw-product/helper/sw-products-variants-generator extend exi
         });
 
         expect(queues.deleteQueue).toEqual([]);
-        expect(queues.extendQueue).toEqual([{ id: 'red-id', options: [{ id: LARGE }] }]);
+        expect(queues.extendQueue).toEqual([{ id: 'red-id', options: [{ id: RED }, { id: LARGE }] }]);
         expect(queues.createQueue).toEqual([]);
     });
 
@@ -140,7 +140,9 @@ describe('src/module/sw-product/helper/sw-products-variants-generator extend exi
             },
         });
 
-        expect(queues.extendQueue).toEqual([{ id: 'red-small-id', options: [{ id: COTTON }] }]);
+        expect(queues.extendQueue).toEqual([
+            { id: 'red-small-id', options: [{ id: RED }, { id: COTTON }, { id: SMALL }] },
+        ]);
         expect(queues.deleteQueue).toEqual(['red-id']);
     });
 

@@ -489,10 +489,8 @@ export default class VariantsGenerator extends EventEmitter {
             }
 
             claimedVariations.add(match);
-            extendQueue.push({
-                id,
-                options: match.filter((optionId) => !options.includes(optionId)).map((optionId) => ({ id: optionId })),
-            });
+            // Contains the existing options as well, so that their missing configurator settings get saved
+            extendQueue.push({ id, options: match.map((optionId) => ({ id: optionId })) });
             delete deleteQueue[hash];
         });
 

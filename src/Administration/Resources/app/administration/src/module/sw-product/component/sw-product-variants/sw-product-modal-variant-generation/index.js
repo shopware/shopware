@@ -384,16 +384,19 @@ export default {
                 ...this.product.configuratorSettings.filter((setting) => !originalOptionIds.has(setting.optionId)),
             ];
 
+            const savedVariants = [...queues.extendQueue, ...queues.createQueue];
+
             this.variantsGenerator
-                .saveConfiguratorSettings(configuratorSettings, [...queues.extendQueue, ...queues.createQueue])
-                .then(() => {
-                    return this.variantsGenerator.saveVariantRestrictions();
-                })
+                .saveVariantRestrictions()
                 .then(() => {
                     return this.variantsGenerator.saveVariantListingConfig();
                 })
                 .then(() => {
                     return this.variantsGenerator.saveVariants(queues);
+                })
+                .then(() => {
+                    // Deleting variants removes the settings of all options without a variant, so the settings are saved last
+                    return this.variantsGenerator.saveConfiguratorSettings(configuratorSettings, savedVariants);
                 })
                 .then(() => {
                     this.$emit('variations-finish-generate');

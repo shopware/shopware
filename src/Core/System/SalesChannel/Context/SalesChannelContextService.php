@@ -156,9 +156,10 @@ class SalesChannelContextService implements SalesChannelContextServiceInterface
                 $context->setImitatingUserId(null);
             }
 
-            // skip cart calculation on ESI sub-requests if it has already been done.
+            // Skip cart calculation on ESI sub-requests if it has already been done and its rules are in the session.
+            // Fragments of error pages reuse the token of the page, but their session is not initialized.
             $esiRequest = $currentRequest?->attributes->has('_esi') ?? false;
-            if (!$this->cartService->hasCart($token) || !$esiRequest) {
+            if (!$this->cartService->hasCart($token) || !$esiRequest || $requestSession === null || !$requestSession->has(self::RULE_IDS)) {
                 // @deprecated tag:v6.8.0 - Permission will always be true
                 $cart = $context->withPermissions(
                     [AbstractCartPersister::PERSIST_CART_ERROR_PERMISSION => Feature::isActive('DEFERRED_CART_ERRORS')],
@@ -173,8 +174,8 @@ class SalesChannelContextService implements SalesChannelContextServiceInterface
                 $requestSession?->set(self::RULE_IDS, $context->getRuleIds());
                 $requestSession?->set(self::AREA_RULE_IDS, $context->getAreaRuleIds());
             } else {
-                $context->setRuleIds($requestSession?->get(self::RULE_IDS) ?? []);
-                $context->setAreaRuleIds($requestSession?->get(self::AREA_RULE_IDS) ?? []);
+                $context->setRuleIds($requestSession->get(self::RULE_IDS));
+                $context->setAreaRuleIds($requestSession->get(self::AREA_RULE_IDS) ?? []);
             }
 
             return $context;

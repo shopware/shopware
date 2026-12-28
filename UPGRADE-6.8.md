@@ -2289,7 +2289,7 @@ The members that synced the old component state were removed:
 
 - `sw-order-detail`: the provides `swOrderDetailOnCreatedByIdChange`, `swOrderDetailOnLoadingChange` and `swOrderDetailOnEditingChange`
 - `sw-order-detail`: the data `isEditing` (use the computed `editing`) and `createdById` (read `order.createdById`), and the computed `isLoading` (read `loading.order`)
-- `sw-order-detail`: the methods `updateCreatedById()`, `onChangeLanguage()`, `onStartEditing()`, `onSaveAndReload()` (use `saveAndReload()`), `onUpdateLoading()` and `onUpdateEditing()` (use `updateEditing(value)`)
+- `sw-order-detail`: the methods `updateCreatedById()`, `onStartEditing()`, `onSaveAndReload()` (use `saveAndReload()`), `onUpdateLoading()` and `onUpdateEditing()` (use `updateEditing(value)`)
 - `sw-order-detail-general` and `sw-order-detail-details`: the prop `isSaveSuccessful`, the computed `isLoading` and the method `updateLoading()`
 - `sw-order-detail-documents`: the computed `isV68Active`
 

@@ -247,14 +247,7 @@ export default {
 
     watch: {
         orderId() {
-            this.beforeDestroyComponent();
-
-            this.hasOrderDeepEdit = false;
-            this.missingProductLineItems = [];
-            this.promotionsToDelete = [];
-            this.deliveryDiscountsToDelete = [];
-
-            this.createdComponent();
+            this.restartEditing();
         },
 
         isOrderEditing(value) {
@@ -316,6 +309,20 @@ export default {
             });
         },
 
+        /**
+         * Drops the current draft with its edits and loads the order into a new one.
+         */
+        restartEditing() {
+            this.beforeDestroyComponent();
+
+            this.hasOrderDeepEdit = false;
+            this.missingProductLineItems = [];
+            this.promotionsToDelete = [];
+            this.deliveryDiscountsToDelete = [];
+
+            this.createdComponent();
+        },
+
         onPageHide(event) {
             if (event.persisted) {
                 return;
@@ -357,27 +364,27 @@ export default {
             this.createdById = createdById;
         },
 
-        /**
-         * @deprecated tag:v6.8.0 - will be removed without replacement
-         */
-        onChangeLanguage() {
-            Shopware.Feature.triggerDeprecationOrThrow(
-                'V6_8_0_0',
-                'sw-order-detail.onChangeLanguage() is deprecated. Will be removed without replacement.',
-            );
+        abortOnLanguageChange() {
+            return this.isOrderEditing;
         },
 
-        /**
-         * @private
-         * @deprecated tag:v6.8.0 - Will be removed with `onChangeLanguage`
-         *
-         * Calls `onChangeLanguage` for the template with its deprecation silenced,
-         * so an override of it keeps working.
-         */
-        deprecatedOnChangeLanguage(languageId) {
-            Shopware.Feature.silence('V6_8_0_0', () => {
-                this.onChangeLanguage(languageId);
-            });
+        async saveOnLanguageChange() {
+            await this.onSaveEdits();
+
+            if (!this.isSaveSuccessful) {
+                // Keeps the current language, as changing it would discard the edits.
+                return Promise.reject();
+            }
+
+            return true;
+        },
+
+        onChangeLanguage() {
+            Store.get('error').resetApiErrors();
+            // Removes the order views, because they load their own translated data only when they are created.
+            Store.get('swOrderDetail').order = null;
+
+            this.restartEditing();
         },
 
         saveEditsFinish() {

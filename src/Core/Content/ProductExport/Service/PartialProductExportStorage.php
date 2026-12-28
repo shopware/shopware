@@ -68,12 +68,19 @@ final readonly class PartialProductExportStorage
      */
     public function reset(ProductExportEntity $productExport, ?string $runId = null): void
     {
-        $this->fileSystem->deleteDirectory($this->getChunkDirectory($productExport, $runId));
+        $this->deleteChunks($productExport, $runId);
 
         // @deprecated tag:v6.8.0 - Cumulative `.partial` files are no longer written. Remove the cleanup with the next major.
         $legacyPartialFilePath = $this->productExportFileHandler->getFilePath($productExport, true);
         if ($this->fileSystem->fileExists($legacyPartialFilePath)) {
             $this->fileSystem->delete($legacyPartialFilePath);
+        }
+    }
+
+    public function discard(ProductExportEntity $productExport, ?string $runId): void
+    {
+        if ($runId !== null) {
+            $this->deleteChunks($productExport, $runId);
         }
     }
 
@@ -120,6 +127,8 @@ final readonly class PartialProductExportStorage
         try {
             foreach ($chunks as $chunk) {
                 if (!$isRunActive()) {
+                    $this->discard($productExport, $runId);
+
                     return false;
                 }
 
@@ -139,8 +148,14 @@ final readonly class PartialProductExportStorage
             }
         }
 
+        if (!$isRunActive()) {
+            $this->discard($productExport, $runId);
+
+            return false;
+        }
+
         $finalFilePath = $this->productExportFileHandler->getFilePath($productExport);
-        if (!$isRunActive() || !$this->productExportFileHandler->finalizePartialProductExport($bodyPath, $finalFilePath, $headerContent, $footerContent)) {
+        if (!$this->productExportFileHandler->finalizePartialProductExport($bodyPath, $finalFilePath, $headerContent, $footerContent)) {
             return false;
         }
 
@@ -151,6 +166,14 @@ final readonly class PartialProductExportStorage
         }
 
         return true;
+    }
+
+    private function deleteChunks(ProductExportEntity $productExport, ?string $runId): void
+    {
+        try {
+            $this->fileSystem->deleteDirectory($this->getChunkDirectory($productExport, $runId));
+        } catch (\RuntimeException) {
+        }
     }
 
     private function getChunkDirectory(ProductExportEntity $productExport, ?string $runId): string

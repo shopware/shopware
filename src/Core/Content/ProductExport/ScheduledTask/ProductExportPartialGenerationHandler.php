@@ -73,6 +73,8 @@ final readonly class ProductExportPartialGenerationHandler
             $runId = $this->startRun($productExport, $context);
             $this->partialStorage->reset($productExport);
         } elseif (!$this->refreshHeartbeat($productExport, $runId)) {
+            $this->partialStorage->discard($productExport, $runId);
+
             return;
         }
 
@@ -227,6 +229,8 @@ final readonly class ProductExportPartialGenerationHandler
     private function finalizeExport(ProductExportEntity $productExport, ?string $runId, int $lastStartOffset, $lastContent): void
     {
         if (!$this->refreshHeartbeat($productExport, $runId)) {
+            $this->partialStorage->discard($productExport, $runId);
+
             return;
         }
 

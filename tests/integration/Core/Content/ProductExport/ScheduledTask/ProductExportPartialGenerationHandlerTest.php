@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Content\ProductExport\ScheduledTask;
 
 use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
+use League\Flysystem\StorageAttributes;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\ProductExport\ProductExportCollection;
 use Shopware\Core\Content\ProductExport\ProductExportEntity;
@@ -76,7 +77,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         static::assertSame([0, 100, 200], $this->consume($this->createMessage()));
 
         static::assertSame("header\nABCfooter\n", $this->fileSystem->read('export/PartialTestexport.csv'));
-        static::assertSame([], $this->fileSystem->listContents('export/PartialTestexport.csv.chunks')->toArray());
+        static::assertSame([], $this->listChunks());
         static::assertFalse($this->getProductExport()->getIsRunning());
         static::assertNotNull($this->getProductExport()->getGeneratedAt());
     }
@@ -92,6 +93,7 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         });
 
         static::assertSame([0, 100], $renderedOffsets);
+        static::assertSame([], $this->listChunks());
         static::assertSame('published', $this->fileSystem->read('export/PartialTestexport.csv'));
         static::assertFalse($this->getProductExport()->getIsRunning());
         static::assertNull($this->getProductExport()->getGeneratedAt());
@@ -136,6 +138,25 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
 
         static::assertSame("edited\nABCfooter\n", $this->fileSystem->read('export/PartialTestexport.csv'));
         static::assertNotNull($this->getProductExport()->getGeneratedAt());
+    }
+
+    public function testRunThatWasReplacedBetweenItsBatchesLeavesNoChunksBehind(): void
+    {
+        $newRun = null;
+        $renderedOffsets = $this->consume($this->createMessage(), function (int $offset) use (&$newRun): void {
+            if ($offset === 100) {
+                $newRun = $this->handle($this->createMessage(), $this->createGenerator());
+            }
+        });
+
+        static::assertSame([0, 100], $renderedOffsets);
+        static::assertCount(1, $this->listChunks());
+
+        static::assertInstanceOf(ProductExportPartialGeneration::class, $newRun);
+        $this->consume($newRun);
+
+        static::assertSame("header\nABCfooter\n", $this->fileSystem->read('export/PartialTestexport.csv'));
+        static::assertSame([], $this->listChunks());
     }
 
     public function testEditWhileTheFeedIsPublishedKeepsTheExportDue(): void
@@ -287,6 +308,18 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
             new NativeClock(),
             $workUnitSeconds,
         );
+    }
+
+    /**
+     * @return array<string>
+     */
+    private function listChunks(): array
+    {
+        return $this->fileSystem
+            ->listContents('export/PartialTestexport.csv.chunks', true)
+            ->filter(static fn (StorageAttributes $attributes): bool => $attributes->isFile())
+            ->map(static fn (StorageAttributes $attributes): string => $attributes->path())
+            ->toArray();
     }
 
     private function createMessage(): ProductExportPartialGeneration

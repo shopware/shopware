@@ -215,9 +215,10 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         yield 'redelivery renders fewer batches' => [[[0, 100], [100, 300], [100, 200], [300, 400]]];
     }
 
-    public function testContinuationOfAnEndedRunRendersNothing(): void
+    public function testContinuationOfAnEndedRunRendersNothingAndRemovesItsChunks(): void
     {
         $this->isRunning = false;
+        $this->fileSystem->write(self::CHUNK_DIRECTORY . '/' . self::RUN_ID . '/00000000000000000000-00000000000000000200-14', '<item>1</item>');
         $generator = $this->createGenerator([]);
 
         $this->createHandler($generator, workUnitSeconds: 20)->__invoke($this->createMessage(offset: 200));
@@ -226,6 +227,23 @@ class ProductExportPartialGenerationHandlerTest extends TestCase
         static::assertFalse($this->fileSystem->fileExists(self::FEED_PATH));
         static::assertSame([], $this->messageBus->getMessages());
         static::assertSame([], $this->productExportRepository->updates);
+        static::assertSame([], $this->listChunks());
+    }
+
+    public function testRunThatEndedDuringItsLastWorkUnitRemovesItsChunks(): void
+    {
+        $this->fileSystem->write(self::CHUNK_DIRECTORY . '/' . self::RUN_ID . '/00000000000000000000-00000000000000000200-14', '<item>1</item>');
+        $generator = static::createStub(ProductExportGeneratorInterface::class);
+        $generator->method('generate')->willReturnCallback(function (): ProductExportResult {
+            $this->isRunning = false;
+
+            return new ProductExportResult('<item>2</item>', [], offset: 300, hasNextBatch: false);
+        });
+
+        $this->createHandler($generator, workUnitSeconds: 0)->__invoke($this->createMessage(offset: 200));
+
+        static::assertFalse($this->fileSystem->fileExists(self::FEED_PATH));
+        static::assertSame([], $this->listChunks());
     }
 
     public function testWorkUnitStopsBetweenBatchesWhenTheRunHasEnded(): void

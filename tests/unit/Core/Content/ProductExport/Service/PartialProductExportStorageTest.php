@@ -7,6 +7,7 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\StorageAttributes;
+use League\Flysystem\UnableToDeleteDirectory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -28,6 +29,10 @@ class PartialProductExportStorageTest extends TestCase
     private const RUN_ID = '018f6f36d2a0413497b334c53c53cc6f';
 
     private const CHUNK_DIRECTORY = 'export/feed.xml.chunks/' . self::RUN_ID;
+
+    private const OTHER_RUN_ID = '018f6f36d2a0413497b334c53c53cc70';
+
+    private const OTHER_RUN_CHUNK = 'export/feed.xml.chunks/' . self::OTHER_RUN_ID . '/00000000000000000000-00000000000000000200-6';
 
     private Filesystem $fileSystem;
 
@@ -245,6 +250,7 @@ class PartialProductExportStorageTest extends TestCase
 
         static::assertSame($activeChecks + 1, $checks);
         static::assertSame('<feed><old/></feed>', $this->fileSystem->read('export/feed.xml'));
+        static::assertSame(['export/feed.xml'], $this->listFiles());
     }
 
     public static function endedRunProvider(): \Generator
@@ -256,15 +262,63 @@ class PartialProductExportStorageTest extends TestCase
 
     public function testFinalizeKeepsTheChunksOfAnotherRun(): void
     {
-        $this->storage->writeChunk($this->productExport, '018f6f36d2a0413497b334c53c53cc70', 0, 200, $this->createBuffer('<new/>'));
+        $this->storage->writeChunk($this->productExport, self::OTHER_RUN_ID, 0, 200, $this->createBuffer('<new/>'));
 
         $this->storage->finalize($this->productExport, self::RUN_ID, '<feed>', 0, $this->createBuffer('<a/>'), '</feed>', $this->activeRun());
 
         static::assertSame('<feed><a/></feed>', $this->fileSystem->read('export/feed.xml'));
         static::assertEqualsCanonicalizing([
             'export/feed.xml',
-            'export/feed.xml.chunks/018f6f36d2a0413497b334c53c53cc70/00000000000000000000-00000000000000000200-6',
+            self::OTHER_RUN_CHUNK,
         ], array_values($this->listFiles()));
+    }
+
+    public function testDiscardRemovesOnlyTheChunksOfTheGivenRun(): void
+    {
+        $this->storage->writeChunk($this->productExport, self::RUN_ID, 0, 200, $this->createBuffer('<old/>'));
+        $this->storage->writeChunk($this->productExport, self::OTHER_RUN_ID, 0, 200, $this->createBuffer('<new/>'));
+
+        $this->storage->discard($this->productExport, self::RUN_ID);
+
+        static::assertSame([self::OTHER_RUN_CHUNK], array_values($this->listFiles()));
+    }
+
+    public function testDiscardOfARunWithoutAnIdKeepsTheChunksOfOtherRuns(): void
+    {
+        $this->storage->writeChunk($this->productExport, self::OTHER_RUN_ID, 0, 200, $this->createBuffer('<new/>'));
+
+        $this->storage->discard($this->productExport, null);
+
+        static::assertSame([self::OTHER_RUN_CHUNK], $this->listFiles());
+    }
+
+    #[DataProvider('concurrentDeletionProvider')]
+    public function testCleanupToleratesThatAnotherWorkerDeletesTheSameChunks(\Throwable $exception): void
+    {
+        $this->createStorage(new class($exception) extends InMemoryFilesystemAdapter {
+            public function __construct(private readonly \Throwable $exception)
+            {
+                parent::__construct();
+            }
+
+            public function deleteDirectory(string $path): void
+            {
+                throw $this->exception;
+            }
+        });
+        $this->fileSystem->write('export/feed.xml.partial', '<a/>');
+
+        $this->storage->discard($this->productExport, self::RUN_ID);
+        $this->storage->reset($this->productExport);
+
+        static::assertSame([], $this->listFiles());
+    }
+
+    public static function concurrentDeletionProvider(): \Generator
+    {
+        yield 'file is already gone' => [UnableToDeleteDirectory::atLocation('export/feed.xml.chunks')];
+        yield 'directory disappears while it is listed' => [new \UnexpectedValueException('Failed to open directory')];
+        yield 'file disappears while it is inspected' => [new \RuntimeException('Lstat failed')];
     }
 
     public function testAppendFailsWhenTheContentIsNotWritten(): void

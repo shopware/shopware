@@ -121,10 +121,22 @@ describe('scripts/codemods/sfc-migration/component-source-model', () => {
             ]),
         );
         // An inline override owns no directory, so it is carried by call site instead.
-        expect(index.inlineOverrides).toEqual([{ file: path.join(tmpDir, 'module.ts'), name: 'sw-inline' }]);
+        expect(index.inlineRegistrations).toEqual([
+            {
+                file: path.join(tmpDir, 'module.ts'),
+                line: 8,
+                kind: 'override',
+                name: 'sw-inline',
+                reason: "Component.override config (patches another component's template)",
+            },
+        ]);
     });
 
-    it('ignores inline register and extend calls, which own no component directory', () => {
+    /**
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23907
+     */
+    it('keeps inline register and extend calls outside an index file off every directory', () => {
         writeFile(
             'inline.js',
             [
@@ -137,7 +149,162 @@ describe('scripts/codemods/sfc-migration/component-source-model', () => {
         const index = collectComponentSourceIndex(tmpDir);
 
         expect(index.registrationsByDir.size).toBe(0);
-        expect(index.inlineOverrides).toEqual([]);
+        expect(index.components.size).toBe(0);
+        expect(index.inlineRegistrations).toEqual([
+            expect.objectContaining({
+                line: 1,
+                kind: 'register',
+                name: 'sw-inline-register',
+                reason: 'not in an index.js or index.ts',
+            }),
+            expect.objectContaining({
+                line: 4,
+                kind: 'extend',
+                name: 'sw-inline-child',
+                reason: 'not in an index.js or index.ts',
+            }),
+        ]);
+    });
+
+    describe('inline registrations in an index file', () => {
+        const DIRECT_REGISTRATION = [
+            "import template from './sw-direct.html.twig';",
+            "import './sw-direct.scss';",
+            '',
+            'const { Component } = Shopware;',
+            '',
+            "Component.register('sw-direct', {",
+            '    template,',
+            '});',
+            '',
+        ];
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/23907
+         */
+        it('owns its directory and reads its options as the default export', () => {
+            const indexFile = writeComponent('sw-direct', DIRECT_REGISTRATION.join('\n'));
+            const original = fs.readFileSync(indexFile, 'utf8');
+
+            const index = collectComponentSourceIndex(tmpDir);
+            const component = sourceFor(indexFile, index);
+
+            expect(index.registrationsByDir.get(path.join(tmpDir, 'sw-direct'))).toEqual([
+                expect.objectContaining({ kind: 'register', name: 'sw-direct', inline: true }),
+            ]);
+            expect(index.inlineRegistrations).toEqual([]);
+            expect(component.inlineRegistration).toEqual({ bootCode: null });
+            expect(component.source).toContain(
+                `${'export default'.padEnd("Component.register('sw-direct', ".length)}{\n    template,\n}  \n`,
+            );
+            // Rewritten in place, so the Twig import range stays valid for both texts.
+            expect(component.source).toHaveLength(original.length);
+            expect(component.template?.twigPath).toBe(path.join(tmpDir, 'sw-direct', 'sw-direct.html.twig'));
+            expect(component.source.slice(component.template?.importRange.start, component.template?.importRange.end)).toBe(
+                "import template from './sw-direct.html.twig';",
+            );
+        });
+
+        /**
+         * @regression
+         * @see https://github.com/shopware/shopware/issues/23907
+         */
+        it('reads options wrapped in a helper, and an extend child the same way', () => {
+            const wrapped = writeComponent(
+                'sw-wrapped',
+                "Shopware.Component.register('sw-wrapped', Shopware.Component.wrapComponentConfig({ template: '' }));\n",
+            );
+            const child = writeComponent('sw-child', "Component.extend('sw-child', 'sw-direct', { template: '' });\n");
+
+            const index = collectComponentSourceIndex(tmpDir);
+
+            expect(sourceFor(wrapped, index).source).toContain('export default');
+            expect(index.registrationsByDir.get(path.join(tmpDir, 'sw-child'))).toEqual([
+                expect.objectContaining({ kind: 'extend', name: 'sw-child', parent: 'sw-direct', inline: true }),
+            ]);
+            expect(sourceFor(child, index).inlineRegistration).toBeDefined();
+        });
+
+        /** @characterization */
+        it.each([
+            [
+                'nested in a block',
+                "if (!Shopware.Component.getComponentRegistry().has('sw-nested')) {\n    Component.register('sw-nested', {});\n}\n",
+                'not a top-level statement',
+            ],
+            [
+                'next to a default export',
+                "Component.register('sw-nested', {});\n\nexport default {};\n",
+                'its file has a default export of its own',
+            ],
+        ])('owns no directory when %s', (_label, source, reason) => {
+            writeComponent('sw-nested', source);
+
+            const index = collectComponentSourceIndex(tmpDir);
+
+            expect(index.registrationsByDir.size).toBe(0);
+            expect(index.inlineRegistrations).toEqual([
+                expect.objectContaining({ kind: 'register', name: 'sw-nested', reason }),
+            ]);
+        });
+
+        /** @characterization */
+        it('makes its directory ambiguous when the file holds several', () => {
+            const indexFile = writeComponent(
+                'sw-several',
+                "Component.register('sw-several', {});\nComponent.register('sw-several-other', {});\n",
+            );
+
+            const index = collectComponentSourceIndex(tmpDir);
+
+            expect(index.registrationsByDir.get(path.join(tmpDir, 'sw-several'))).toHaveLength(2);
+            expect(sourceFor(indexFile, index).inlineRegistration).toBeUndefined();
+            expect(index.diagnostics).toEqual(
+                expect.arrayContaining([expect.objectContaining({ label: 'registration/registration-ambiguous' })]),
+            );
+        });
+
+        const RUNS_CODE = 'index.ts runs code besides the registration at plugin boot';
+
+        /** @characterization */
+        it.each([
+            ['a stylesheet import', "import './sw-boot.scss';", null],
+            ['an import with bindings', "import { helper } from './helper';", null],
+            ['declarations', 'const { Mixin } = Shopware;\nfunction helper() {}\nclass Helper {}', null],
+            ['a Shopware lookup', 'const { mapState } = Shopware.Component.getComponentHelper();', null],
+            ['a built-in', "const STATUSES = Object.freeze(new Set(['open']));", null],
+            ['functions that call', 'const f = (a = g()) => g(a);\nclass H { a = g(); run() { g(); } }', null],
+            ['a type declaration', 'type Options = Record<string, unknown>;', null],
+            ['a store registration', "const store = Shopware.Store.register({ id: 'swagBoot' });", RUNS_CODE],
+            ['a constructor call', 'const handler = new Handler();', RUNS_CODE],
+            ['a static initialiser', "class R { static s = Shopware.Store.register({ id: 'swagBoot' }); }", RUNS_CODE],
+            ['a side-effect import', "import './store';", "index.ts imports './store' for its side effects at plugin boot"],
+            ['another statement', "Shopware.Locale.extend('en-GB', {});", RUNS_CODE],
+            ['a named export', 'export const options = {};', 'index.ts has exports other modules may import'],
+        ])('names what has to keep running at plugin boot, given %s', (_label, statement, expected) => {
+            const indexFile = writeFile('sw-boot/index.ts', `${statement}\n\nComponent.register('sw-boot', {});\n`);
+
+            expect(sourceFor(indexFile, collectComponentSourceIndex(tmpDir)).inlineRegistration).toEqual({
+                bootCode: expected,
+            });
+        });
+
+        /** @characterization */
+        it('treats an exported registration as an export', () => {
+            const indexFile = writeComponent(
+                'sw-exported',
+                "export default Shopware.Component.register('sw-exported', {});\n",
+            );
+
+            const index = collectComponentSourceIndex(tmpDir);
+
+            expect(index.registrationsByDir.get(path.join(tmpDir, 'sw-exported'))).toHaveLength(1);
+            expect(sourceFor(indexFile, index)).toMatchObject({
+                source: `${'export default'.padEnd("export default Shopware.Component.register('sw-exported', ".length)}{}  \n`,
+                inlineRegistration: { bootCode: 'index.js has exports other modules may import' },
+            });
+        });
     });
 
     it.each([

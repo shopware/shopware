@@ -35,22 +35,10 @@ const LIST_PATH = 'extension-tooling/upgrade-tooling.json';
  * Where a run starts. The npm script runs `upgrade.ts`.
  * ESLint loads `codemods.mjs` through the config file the runner writes, so no import leads to it.
  */
-const ENTRIES = [
-    'scripts/extensionTooling/upgrade.ts',
-    'extension-tooling/codemods.mjs',
-];
+const ENTRIES = ['scripts/extensionTooling/upgrade.ts', 'extension-tooling/codemods.mjs'];
 
 const SOURCE_FILE = /\.[cm]?[jt]s$/;
-const RESOLVE_SUFFIXES = [
-    '',
-    '.ts',
-    '.js',
-    '.mjs',
-    '.cjs',
-    '.json',
-    '/index.ts',
-    '/index.js',
-];
+const RESOLVE_SUFFIXES = ['', '.ts', '.js', '.mjs', '.cjs', '.json', '/index.ts', '/index.js'];
 
 const list = JSON.parse(fs.readFileSync(path.join(ADMINISTRATION_ROOT, LIST_PATH), 'utf8')) as UpgradeToolingList;
 const manifest = JSON.parse(fs.readFileSync(path.join(ADMINISTRATION_ROOT, 'package.json'), 'utf8')) as {
@@ -68,10 +56,7 @@ function resolveFile(base: string): string | null {
 }
 
 function packageName(specifier: string): string {
-    const [
-        first,
-        second,
-    ] = specifier.split('/');
+    const [first, second] = specifier.split('/');
 
     return specifier.startsWith('@') && second ? `${first}/${second}` : first;
 }
@@ -142,15 +127,7 @@ function specifiersOf(file: string): { specifier: string; isGuess: boolean }[] {
 const localPackages = new Map(
     Object.entries(declared)
         .filter(([, version]) => version.startsWith('file:'))
-        .map(
-            ([
-                name,
-                version,
-            ]) => [
-                name,
-                path.resolve(ADMINISTRATION_ROOT, version.slice('file:'.length)),
-            ],
-        ),
+        .map(([name, version]) => [name, path.resolve(ADMINISTRATION_ROOT, version.slice('file:'.length))]),
 );
 
 function localPackageFile(name: string, subpath: string): string | null {
@@ -279,10 +256,7 @@ describe('extension-tooling/upgrade-tooling.json', () => {
 
     /** @characterization */
     it('names only paths that exist', () => {
-        const gone = [
-            ...list.paths.imported,
-            ...list.paths.readByPath,
-        ].filter((entry) => {
+        const gone = [...list.paths.imported, ...list.paths.readByPath].filter((entry) => {
             const stats = fs.statSync(path.join(ADMINISTRATION_ROOT, entry), { throwIfNoEntry: false });
 
             return !(entry.endsWith('/') ? stats?.isDirectory() : stats?.isFile());
@@ -306,10 +280,7 @@ describe('extension-tooling/upgrade-tooling.json', () => {
 
     /** @characterization */
     it('names only packages the Administration declares, each once', () => {
-        const packages = [
-            ...list.packages.imported,
-            ...list.packages.notImported,
-        ];
+        const packages = [...list.packages.imported, ...list.packages.notImported];
 
         expect(packages.filter((name) => !(name in declared))).toEqual([]);
         expect(packages.filter((name, index) => packages.indexOf(name) !== index)).toEqual([]);

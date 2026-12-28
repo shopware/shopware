@@ -58,7 +58,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
 
         expect(exitCode).toBe(0);
         expect(report).toContain('Dry run, nothing was written.');
-        expect(report).toContain('bin/console administration:upgrade-extensions -- --only=AcmeUpgrade --target=6.8 --write');
+        expect(report).toContain('bin/console administration:upgrade-extensions -- --only=AcmeUpgrade --target=6.9 --write');
     });
 
     it('says so when a non-interactive run upgrades every writable extension', async () => {
@@ -152,7 +152,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
         ]);
 
         expect(exitCode).toBe(2);
-        expect(output.join('\n')).toContain('ships codemods up to 6.8');
+        expect(output.join('\n')).toContain('ships codemods up to 6.9');
     });
 
     /** @characterization */
@@ -268,7 +268,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
 
             expect(exitCode).toBe(0);
             expect(output.join('\n')).toContain(
-                `bin/console administration:upgrade-extensions -- --extension=${PLUGIN} --extension=${standalone} --target=6.8 --write`,
+                `bin/console administration:upgrade-extensions -- --extension=${PLUGIN} --extension=${standalone} --target=6.9 --write`,
             );
         });
 
@@ -316,7 +316,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
             expect(document).toMatchObject({
                 schemaVersion: 1,
                 exitCode: 0,
-                target: '6.8',
+                target: '6.9',
                 write: false,
                 fatalDiagnostics: [],
                 extensions: [{ name: 'AcmeUpgrade', path: path.join(projectRoot, PLUGIN), skipped: null }],

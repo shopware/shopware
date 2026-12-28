@@ -14,12 +14,7 @@ const types = Shopware.Utils.types;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'customFieldDataProviderService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'acl', 'customFieldDataProviderService', 'feature'],
 
     mixins: [
         Mixin.getByName('notification'),
@@ -239,9 +234,8 @@ export default {
 
     watch: {
         customerGroupId() {
-            if (!this.customerGroupId) {
-                this.createdComponent();
-            }
+            this.registrationTitleError = null;
+            this.createdComponent();
         },
         'customerGroup.registrationTitle'() {
             this.registrationTitleError = null;

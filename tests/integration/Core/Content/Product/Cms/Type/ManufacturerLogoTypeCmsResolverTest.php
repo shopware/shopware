@@ -121,6 +121,7 @@ class ManufacturerLogoTypeCmsResolverTest extends TestCase
         $product->setManufacturerId('manufacturer_01');
         $manufacturer = new ProductManufacturerEntity();
         $manufacturer->setId('manufacturer_01');
+        $manufacturer->setMediaId('media_01');
         $product->setManufacturer($manufacturer);
 
         $resolverContext = new EntityResolverContext(
@@ -145,5 +146,32 @@ class ManufacturerLogoTypeCmsResolverTest extends TestCase
         $criteria = $collection->all()[ProductManufacturerDefinition::class]['mapped_product_manufacturer_id'];
         static::assertSame(['manufacturer_01'], $criteria->getIds());
         static::assertArrayHasKey('media', $criteria->getAssociations());
+    }
+
+    public function testCollectSkipsMappedManufacturerWithoutMediaIdInEntityContext(): void
+    {
+        $product = new SalesChannelProductEntity();
+        $product->setId('product_01');
+        $product->setManufacturerId('manufacturer_01');
+        $manufacturer = new ProductManufacturerEntity();
+        $manufacturer->setId('manufacturer_01');
+        $product->setManufacturer($manufacturer);
+
+        $resolverContext = new EntityResolverContext(
+            static::createStub(SalesChannelContext::class),
+            new Request(),
+            static::getContainer()->get(SalesChannelProductDefinition::class),
+            $product
+        );
+
+        $fieldConfig = new FieldConfigCollection();
+        $fieldConfig->add(new FieldConfig('media', FieldConfig::SOURCE_MAPPED, 'product.manufacturer.media'));
+
+        $slot = new CmsSlotEntity();
+        $slot->setUniqueIdentifier('id');
+        $slot->setType('manufacturer-logo');
+        $slot->setFieldConfig($fieldConfig);
+
+        static::assertNull($this->manufacturerLogoCmsElementResolver->collect($slot, $resolverContext));
     }
 }

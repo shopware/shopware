@@ -240,6 +240,48 @@ class ProductBoxCmsElementResolverTest extends TestCase
         }
     }
 
+    public function testEnrichShowsHiddenCloseoutParentWithVariants(): void
+    {
+        $this->systemConfig->method('getBool')->willReturn(true);
+
+        $productId = Uuid::randomHex();
+        $product = new SalesChannelProductEntity();
+        $product->setId($productId);
+        $product->setStock(0);
+        $product->setIsCloseout(true);
+        $product->setChildCount(2);
+        $product->internalSetEntityData('product', new FieldVisibility([]));
+
+        $salesChannelContext = static::createStub(SalesChannelContext::class);
+        $salesChannelContext->method('getSalesChannelId')->willReturn('f3489c46df62422abdea4aa1bb03511c');
+
+        $resolverContext = new ResolverContext($salesChannelContext, new Request());
+        $result = new ElementDataCollection();
+        $result->add('product_id', new EntitySearchResult(
+            'product',
+            1,
+            new ProductCollection([$product]),
+            null,
+            new Criteria(),
+            $resolverContext->getSalesChannelContext()->getContext()
+        ));
+
+        $fieldConfig = new FieldConfigCollection();
+        $fieldConfig->add(new FieldConfig('product', FieldConfig::SOURCE_STATIC, $productId));
+
+        $slot = new CmsSlotEntity();
+        $slot->setUniqueIdentifier('id');
+        $slot->setType('');
+        $slot->setFieldConfig($fieldConfig);
+
+        $this->boxCmsElementResolver->enrich($slot, $resolverContext, $result);
+
+        $productBoxStruct = $slot->getData();
+
+        static::assertInstanceOf(ProductBoxStruct::class, $productBoxStruct);
+        static::assertSame($product, $productBoxStruct->getProduct());
+    }
+
     /**
      * @return iterable<array<bool|int>> closeout, hidden, availableStock
      */

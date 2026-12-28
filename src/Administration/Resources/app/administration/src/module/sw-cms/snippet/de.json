@@ -172,7 +172,9 @@
         "messageMissingSections": "Dieses Layout enthält keine Sektionen.",
         "messageRedundantElements": "Es exitieren Blöcke, die nur einmal vorhanden sein dürfen. ({names})",
         "messageMissingBlocks": "Du kannst keine leere Seite speichern. Bitte füge zuerst einen Block hinzu.",
-        "messageMissingElements": "Konfiguration erforderlich. Bitte konfiguriere alle Elemente Deines Layouts."
+        "messageMissingElements": "Konfiguration erforderlich. Bitte konfiguriere alle Elemente Deines Layouts.",
+        "messageLayoutNotFound": "Das Layout konnte nicht gefunden werden. Es wurde möglicherweise gelöscht.",
+        "messageLayoutNotLoaded": "Das Layout konnte nicht geladen werden."
       },
       "placeholder": {
         "demoEntity": "Wähle einen Datensatz zur Vorschau ..."

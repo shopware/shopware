@@ -570,6 +570,16 @@ export const CODEMODS: Codemod[] = [
         optIn: true,
         kind: 'sfc-migration',
     },
+    {
+        id: 'mt-radio-group',
+        title: 'sw-radio-field → mt-radio-group-root',
+        target: '6.9',
+        since: '6.7.18.0',
+        optIn: false,
+        kind: 'eslint',
+        rule: 'sw-deprecation-rules/no-sw-radio-field-usage',
+        scope: 'template',
+    },
 ];
 
 function compareVersions(left: string, right: string): number {

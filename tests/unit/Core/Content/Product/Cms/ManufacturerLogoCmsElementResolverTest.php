@@ -117,7 +117,43 @@ class ManufacturerLogoCmsElementResolverTest extends TestCase
         static::assertArrayHasKey('media', $criteria->getAssociations());
     }
 
-    public function testCollectionWithMediaIsEmptyAndManufacturerIsLoadedAndHasNoMedia(): void
+    public function testCollectionWithMediaIsEmptyAndManufacturerIsLoadedWithMediaId(): void
+    {
+        $config = new FieldConfigCollection([
+            new FieldConfig('media', FieldConfig::SOURCE_MAPPED, 'product.manufacturer.media'),
+        ]);
+
+        $slot = new CmsSlotEntity();
+        $slot->setId('slot-1');
+        $slot->setFieldConfig($config);
+
+        $manufacturer = new ProductManufacturerEntity();
+        $manufacturer->setId('manufacturer-1');
+        $manufacturer->setMediaId('media-1');
+
+        $product = new SalesChannelProductEntity();
+        $product->setId('product-1');
+        $product->setManufacturerId('manufacturer-1');
+        $product->setManufacturer($manufacturer);
+
+        $context = new EntityResolverContext(
+            Generator::generateSalesChannelContext(),
+            new Request(),
+            new SalesChannelProductDefinition(),
+            $product
+        );
+
+        $resolver = new ManufacturerLogoCmsElementResolver();
+        $collection = $resolver->collect($slot, $context);
+
+        static::assertInstanceOf(CriteriaCollection::class, $collection);
+        static::assertArrayHasKey(ProductManufacturerDefinition::class, $collection->all());
+        $criteria = $collection->all()[ProductManufacturerDefinition::class]['mapped_product_manufacturer_slot-1'];
+        static::assertSame(['manufacturer-1'], $criteria->getIds());
+        static::assertArrayHasKey('media', $criteria->getAssociations());
+    }
+
+    public function testCollectSkipsMappedProductCriteriaWhenLoadedManufacturerHasNoMediaId(): void
     {
         $config = new FieldConfigCollection([
             new FieldConfig('media', FieldConfig::SOURCE_MAPPED, 'product.manufacturer.media'),
@@ -143,13 +179,7 @@ class ManufacturerLogoCmsElementResolverTest extends TestCase
         );
 
         $resolver = new ManufacturerLogoCmsElementResolver();
-        $collection = $resolver->collect($slot, $context);
-
-        static::assertInstanceOf(CriteriaCollection::class, $collection);
-        static::assertArrayHasKey(ProductManufacturerDefinition::class, $collection->all());
-        $criteria = $collection->all()[ProductManufacturerDefinition::class]['mapped_product_manufacturer_slot-1'];
-        static::assertSame(['manufacturer-1'], $criteria->getIds());
-        static::assertArrayHasKey('media', $criteria->getAssociations());
+        static::assertNull($resolver->collect($slot, $context));
     }
 
     public function testCollectSkipsMappedProductCriteriaWhenMappedMediaAlreadyLoaded(): void

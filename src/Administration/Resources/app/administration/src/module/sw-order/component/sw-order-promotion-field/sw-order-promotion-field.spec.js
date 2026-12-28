@@ -104,7 +104,7 @@ function overrideHasOrderUnsavedChanges(hasOrderUnsavedChanges) {
     });
 }
 
-async function createWrapper(privileges = []) {
+async function createWrapper(privileges = [], provide = {}) {
     const notificationMixin = {
         methods: {
             createNotificationError() {},
@@ -180,6 +180,7 @@ async function createWrapper(privileges = []) {
                         return privileges.includes(identifier);
                     },
                 },
+                ...provide,
             },
         },
         mixins: [notificationMixin],
@@ -282,6 +283,24 @@ describe('src/module/sw-order/component/sw-order-promotion-field', () => {
         expect(autoPromotions).toEqual(['05b5decd-072f-437e-84a3-8be5fb5e5fa7', 'auto-applied-promotion']);
         expect(wrapper.emitted('error')).toBeUndefined();
         expect(wrapper.emitted('reload-entity-data')).toBeTruthy();
+    });
+
+    /** @characterization */
+    it('should report rejected automatic promotions as a recalculation error', async () => {
+        createStateMapper();
+
+        const error = new Error('promotions rejected');
+        const onError = jest.fn();
+        const wrapper = await createWrapper(['order.editor'], {
+            orderService: { applyAutomaticPromotions: () => Promise.reject(error) },
+            swOrderDetailOnSaveAndReload: (afterSaveFn) => afterSaveFn(),
+            swOrderDetailOnError: onError,
+        });
+
+        await wrapper.find('.sw-order-promotion-field__apply_auto_promotions__button').trigger('click');
+        await flushPromises();
+
+        expect(onError).toHaveBeenCalledWith(error, true);
     });
 
     it('should save versioned order before removing promotion code', async () => {

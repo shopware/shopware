@@ -121,10 +121,7 @@ describe('core/factory/reconnect-cross-block-conditionals.ts', () => {
         });
 
         it.each([
-            [
-                'a chain that stayed inside one block',
-                '<sw-block name="sw_one"><p v-if="x">a</p><p v-else>b</p></sw-block>',
-            ],
+            ['a chain that stayed inside one block', '<sw-block name="sw_one"><p v-if="x">a</p><p v-else>b</p></sw-block>'],
             [
                 'blocks without conditionals',
                 '<sw-block name="sw_one"><p>a</p></sw-block><sw-block name="sw_two"><p>b</p></sw-block>',
@@ -154,10 +151,7 @@ describe('core/factory/reconnect-cross-block-conditionals.ts', () => {
                     '<sw-block name="sw_second"><p v-else>b</p></sw-block>',
                 ),
             ],
-            [
-                'nothing before the continuation opens a chain',
-                '<sw-block name="sw_second"><p v-else>b</p></sw-block>',
-            ],
+            ['nothing before the continuation opens a chain', '<sw-block name="sw_second"><p v-else>b</p></sw-block>'],
         ])('reports the orphan when %s', (_label, source) => {
             expect(normalizeCrossBlockConditionals(source)).toEqual({
                 template: null,
@@ -205,14 +199,8 @@ describe('core/factory/reconnect-cross-block-conditionals.ts', () => {
         });
 
         it.each([
-            [
-                'no extension point',
-                '<div><p v-if="a">1</p><p v-else>2</p></div>',
-            ],
-            [
-                'no chain continuation',
-                `<div>${wrap('sw_one', '<p v-if="a">1</p>')}<p>2</p></div>`,
-            ],
+            ['no extension point', '<div><p v-if="a">1</p><p v-else>2</p></div>'],
+            ['no chain continuation', `<div>${wrap('sw_one', '<p v-if="a">1</p>')}<p>2</p></div>`],
         ])('hands the template back untouched when it has %s', (_label, html) => {
             // The same instance, so callers can compare by identity and skip further work.
             expect(reconnectCrossBlockConditionals(html, 'sw-test')).toBe(html);

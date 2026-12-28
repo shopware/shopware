@@ -977,9 +977,9 @@
             "domain/framework"
         ],
         "expected": [
-            "domain/dx-tools"
+            "domain/product-ops"
         ],
-        "note": "Only CI files change, which the path rules give to dx-tools.",
+        "note": "Only CI files change, which the path rules give to Product Operations, the owner of .github/.",
         "files": [
             {
                 "path": ".github/bin/generate-phpunit-matrix.php",

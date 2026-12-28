@@ -200,6 +200,15 @@ class ProductDetailRoute extends AbstractProductDetailRoute
      */
     private function buildMergedCmsSlotConfig(SalesChannelProductEntity $product, SalesChannelContext $context): ?array
     {
+        // Variants can't use this shortcut: without a system language row, their translated slotConfig reads as null
+        if (
+            $product->getParentId() === null
+            && \array_key_exists('slotConfig', $product->getTranslated())
+            && $product->getTranslation('slotConfig') === null
+        ) {
+            return null;
+        }
+
         return $this->cmsSlotConfigInheritanceBuilder->build(
             $this->loadProductTranslations($product, $context),
             $context,

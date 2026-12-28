@@ -153,6 +153,69 @@ Usages with custom `icon` slot content, markup in the default slot, conditional 
 Check the `TODO Codemod` comment the rule adds above each converted usage.
 It names removed props and bound values that no longer fall back to the module icon or description.
 
+## Product detail `showProductCard()` and `modeSettings` removed
+
+The product detail page always shows all tabs and cards since the advanced mode was removed in 6.8.
+These members, which still told which card to show, were removed without replacement:
+
+- `sw-product-detail-base` and `sw-product-detail-specifications`: the method `showProductCard()`
+- `sw-product-detail`: the computed property `modeSettings`
+- the `swProductDetail` store: the state `modeSettings` and the action `showProductCard()`
+
+Remove conditions on them from your overrides, for example `v-show="showProductCard('media')"`, because the content they guarded always shows.
+
+## `sw-radio-field`, `sw-boolean-radio-group` and `sw-radio-panel` removed
+
+The deprecated radio components were removed.
+Use the Meteor radio group instead:
+
+```html
+<!-- Before -->
+<sw-radio-field
+    v-model:value="shippingMode"
+    label="Shipping"
+    description="Applies to new orders"
+    :options="shippingModes"
+/>
+
+<!-- After -->
+<mt-radio-group-root
+    v-model="shippingMode"
+    label="Shipping"
+    hint="Applies to new orders"
+>
+    <mt-radio-group-list>
+        <mt-radio-group-item
+            v-for="(option, index) in shippingModes"
+            :id="`my-plugin-shipping-mode-${index}`"
+            :key="index"
+            :value="option.value"
+            :label="option.name"
+        />
+    </mt-radio-group-list>
+</mt-radio-group-root>
+```
+
+Each item needs an `id` that is unique on the page.
+Fields with `block` become `mt-radio-group-card-item`s, and so do options with a `description` or `helpText`, which the card item shows as its `description`.
+Options with custom content, which `sw-radio-field` rendered from its `custom-field-*` slots, become `mt-radio-group-custom-item`s, which render their default slot as the option.
+`bordered`, `required` and the inheritance props have no equivalent, and overrides of the `sw_radio_field*` and `sw_radio_panel*` Twig blocks no longer apply.
+
+`sw-boolean-radio-group` becomes a root with two items whose values are `true` and `false`.
+Each `sw-radio-panel` becomes an `mt-radio-group-card-item`, and the panels that share a `v-model` become one root.
+The `radio` type of `sw-form-field-renderer` and `sw-order-saveable-field` was removed, render the radio group yourself.
+
+The `sw-deprecation-rules/no-sw-radio-field-usage` ESLint rule of the Administration extension tooling converts most `sw-radio-field` usages automatically:
+
+```bash
+bin/console administration:check-extensions -- --only=MyPlugin --fix
+```
+
+Fields with `block` get `mt-radio-group-card-item`s, all others `mt-radio-group-item`s.
+Usages with slot content, dynamic bindings, a bound `block` or inheritance props, and usages in a loop or a scoped slot like a data grid cell, are only reported and have to be migrated manually.
+Check the `TODO Codemod` comment the rule adds above each converted usage.
+It names the props and option fields the converted markup no longer renders.
+
 ## Legacy document components removed
 
 The legacy document services and components in the Administration were removed:

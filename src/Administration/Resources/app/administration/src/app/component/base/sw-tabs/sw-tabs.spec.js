@@ -85,24 +85,9 @@ describe('src/app/component/base/sw-tabs', () => {
      * @see https://github.com/shopware/shopware/issues/18863
      */
     it.each([
-        [
-            'plain text',
-            'Label {{ locale }}',
-            'Label en-GB',
-            'Label de-DE',
-        ],
-        [
-            'an element',
-            '<span>Label {{ locale }}</span>',
-            'en-GB',
-            'de-DE',
-        ],
-        [
-            'nothing',
-            '',
-            'en-GB',
-            'de-DE',
-        ],
+        ['plain text', 'Label {{ locale }}', 'Label en-GB', 'Label de-DE'],
+        ['an element', '<span>Label {{ locale }}</span>', 'en-GB', 'de-DE'],
+        ['nothing', '', 'en-GB', 'de-DE'],
     ])('should resolve the labels of v-for tab items whose slot holds %s', async (_, slotContent, first, second) => {
         const wrapper = await createWrapper({
             props: {

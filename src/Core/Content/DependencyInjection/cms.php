@@ -25,6 +25,7 @@ use Shopware\Core\Framework\Adapter\Cache\CacheTagCollector;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
+use Shopware\Core\System\Language\LanguageLoader;
 use Shopware\Core\System\Salutation\AbstractSalutationsSorter;
 use Shopware\Core\System\Salutation\SalesChannel\SalutationRoute;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
@@ -105,7 +106,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
 
     $services->set(EntityCmsSlotConfigInheritanceBuilder::class)
         ->args([
-            service(Connection::class),
+            service(LanguageLoader::class),
         ]);
 
     $services->set(CmsRoute::class)

@@ -370,7 +370,7 @@ readonly class MediaUploadService
         try {
             $headers = $client->request('HEAD', $url, $options)->getHeaders();
         } catch (HttpClientExceptionInterface $e) {
-            throw MediaException::cannotOpenSourceStreamToRead($url, $e);
+            throw MediaException::cannotReadExternalUrl($url, $e);
         }
 
         if (!\array_key_exists('content-length', $headers)) {

@@ -72,7 +72,7 @@ class ThemeFileResolver
             $themeConfig,
             $configurationCollection,
             $onlySourceFiles,
-            static fn (StorefrontPluginConfiguration $configuration) => $configuration->getStyleFiles(),
+            static fn (StorefrontPluginConfiguration $configuration): FileCollection => $configuration->getStyleFiles(),
             [],
             [],
             []

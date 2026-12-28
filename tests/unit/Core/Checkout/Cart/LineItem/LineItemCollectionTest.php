@@ -536,7 +536,7 @@ class LineItemCollectionTest extends TestCase
         $filtered = $collection->filterFlatByType('discount');
 
         static::assertCount(2, $filtered);
-        static::assertSame(['child-discount', 'top-discount'], array_map(static fn (LineItem $item) => $item->getId(), $filtered));
+        static::assertSame(['child-discount', 'top-discount'], array_map(static fn (LineItem $item): string => $item->getId(), $filtered));
     }
 
     public function testFilterGoodsFlatIncludesNestedGoodsOnly(): void
@@ -555,7 +555,7 @@ class LineItemCollectionTest extends TestCase
 
         $goods = $collection->filterGoodsFlat();
 
-        static::assertSame(['child-good', 'top-good'], array_map(static fn (LineItem $item) => $item->getId(), $goods));
+        static::assertSame(['child-good', 'top-good'], array_map(static fn (LineItem $item): string => $item->getId(), $goods));
     }
 
     public function testGetFlatReturnsParentsAndChildren(): void
@@ -566,7 +566,7 @@ class LineItemCollectionTest extends TestCase
 
         $collection = new LineItemCollection([$parent]);
 
-        static::assertSame(['parent', 'child'], array_map(static fn (LineItem $item) => $item->getId(), $collection->getFlat()));
+        static::assertSame(['parent', 'child'], array_map(static fn (LineItem $item): string => $item->getId(), $collection->getFlat()));
     }
 
     public function testGetTypesReturnsTheTypeOfEveryLineItem(): void

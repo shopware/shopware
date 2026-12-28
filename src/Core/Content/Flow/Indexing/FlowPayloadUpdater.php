@@ -62,7 +62,7 @@ class FlowPayloadUpdater
 
         $updated = [];
         foreach ($listFlowSequence as $flowId => $flowSequences) {
-            $flowSequences = array_map(static fn (array $flowSequence) => Sequence::createFromDb($flowSequence), $flowSequences);
+            $flowSequences = array_map(static fn (array $flowSequence): Sequence => Sequence::createFromDb($flowSequence), $flowSequences);
             usort($flowSequences, static function (Sequence $a, Sequence $b): int {
                 $result = $a->displayGroup <=> $b->displayGroup;
 

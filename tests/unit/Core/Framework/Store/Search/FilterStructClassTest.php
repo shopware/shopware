@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Store\Search\EqualsFilterStruct;
 use Shopware\Core\Framework\Store\Search\FilterStruct;
 use Shopware\Core\Framework\Store\Search\MultiFilterStruct;
+use Shopware\Core\Framework\Store\StoreException;
 
 /**
  * @internal
@@ -18,7 +19,8 @@ class FilterStructClassTest extends TestCase
 {
     public function testCreateInvalidType(): void
     {
-        static::expectException(\InvalidArgumentException::class);
+        static::expectExceptionObject(StoreException::invalidFilterType('invalid'));
+
         FilterStruct::fromArray(['type' => 'invalid']);
     }
 

@@ -48,6 +48,7 @@ describe('src/module/sw-order/component/sw-order-state-history-modal: pagination
             deliveries: getCollection('order_delivery', [
                 {
                     id: 'd1',
+                    shippingCosts: { totalPrice: 4.99 },
                     createdAt: '2022-10-10T10:00:00.000+00:00',
                     stateMachineState: state('delivery-now'),
                     getEntityName: () => 'order_delivery',

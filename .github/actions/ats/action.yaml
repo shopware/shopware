@@ -124,6 +124,9 @@ runs:
         install-storefront: true
         env: prod
         php-version: ${{ inputs.php-version }}
+        # setup-shopware's default list without pcov, which nothing reads here; a leading colon disables an extension.
+        # Keep in sync with the action's default when it changes.
+        php-extensions: gd, xml, dom, curl, pdo, mysqli, mbstring, pdo_mysql, bcmath, zip, :pcov
 
     - name: Build js
       if: ${{ inputs.build && (inputs.install == '' || inputs.install == 'false') }}

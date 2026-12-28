@@ -10,7 +10,7 @@
 import { isTemplateSourceFile } from '../../public-api-source-files';
 import { byCodePoint } from '../helpers/code-point-order';
 import { createFlagContext, existingIn, FLAG_STATES } from '../model/flag-states';
-import type { FlagContext } from '../model/flag-states';
+import type { FlagContext, FlagOptions } from '../model/flag-states';
 import type { UnitMembers } from '../model/members';
 import type { ComponentUnit, Model, Registration, UnusedBlock } from '../model/model';
 import type { SourceTree } from '../source/source-tree';
@@ -81,14 +81,9 @@ function assertUniqueNames(registrations: Registration[], flags: FlagContext): v
     });
 }
 
-function unusedBlocks(
-    { registrations, overrides }: ComponentCalls,
-    templates: ReadonlyMap<string, TemplateSource>,
-): UnusedBlock[] {
-    const used = new Set([...registrations.map(markupOf), ...overrides.map(({ template }) => template)]);
-
+function unusedBlocks({ usedTemplates }: ComponentCalls, templates: ReadonlyMap<string, TemplateSource>): UnusedBlock[] {
     return [...templates.values()]
-        .filter(({ file }) => !used.has(file))
+        .filter(({ file }) => !usedTemplates.has(file))
         .flatMap(({ file, tree }) => listBlocks(tree).map(({ name }) => ({ block: name, file })));
 }
 
@@ -152,12 +147,12 @@ function mergeMembers(...parts: UnitMembers[]): UnitMembers {
 }
 
 /** A source without an options object that can be read declares members the snapshot does not know. */
-function declaredMembers(registration: Registration, sources: SourceTree): UnitMembers {
+function declaredMembers(registration: Registration, sources: SourceTree, declarations: Declarations): UnitMembers {
     const options = componentOptions(registration, sources);
 
     return options === undefined
         ? { ...NO_MEMBERS, notes: [`unresolved options ${registration.sfc ?? registration.source}`] }
-        : readOptionMembers(options);
+        : readOptionMembers(options, declarations);
 }
 
 /** The component, the relays of the position identifier that it takes, and the components it renders without one. */
@@ -165,13 +160,14 @@ function componentUnit(
     registration: Registration,
     { tree, states }: ResolvedTemplate,
     sources: SourceTree,
+    declarations: Declarations,
     flags: FlagContext,
 ): { unit: ComponentUnit; relays: Relay[]; bare: BareHost[] } {
     const template = renderTemplate(tree);
     const { contexts, crossings } = readStructure(template);
     const { relays, bare, ...templateMembers } = readTemplateMembers(template, flags);
     const members = mergeMembers(
-        declaredMembers(registration, sources),
+        declaredMembers(registration, sources, declarations),
         readDataSets(registration, sources),
         templateMembers,
     );
@@ -191,14 +187,11 @@ function componentUnit(
 }
 
 /** @private */
-export interface SnapshotOptions {
-    /** The feature flags that are on in the major state, for example `v6.8.0.0`. */
-    majorFlags: readonly string[];
-}
+export type SnapshotOptions = FlagOptions;
 
 /** @private */
 export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
-    const flags = createFlagContext(options.majorFlags);
+    const flags = createFlagContext(options);
     const templates = new Map(
         tree.files
             .filter(isTemplateSourceFile)
@@ -213,7 +206,9 @@ export function buildModel(tree: SourceTree, options: SnapshotOptions): Model {
     assertEveryOverrideCoversItsComponent(calls, flags);
 
     const resolved = resolveTemplates(componentTemplates(calls, templates));
-    const read = registrations.map((registration, index) => componentUnit(registration, resolved[index], tree, flags));
+    const read = registrations.map((registration, index) =>
+        componentUnit(registration, resolved[index], tree, declarations, flags),
+    );
     const components = withInheritedDataSets(withRelayedPositions(read)).sort((a, b) => byCodePoint(a.name, b.name));
     const droppedBlocks = resolved
         .flatMap(({ dropped }) => dropped)

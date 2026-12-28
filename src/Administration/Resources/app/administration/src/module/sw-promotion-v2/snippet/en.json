@@ -21,6 +21,7 @@
             "deleteDisabledToolTip": "Promotion is currently in use and cannot be deleted."
         },
         "detail": {
+            "messagePromotionNotFound": "The promotion could not be found. It may have been deleted.",
             "header": {
                 "titleCreate": "New promotion",
                 "titleEdit": "Promotion"

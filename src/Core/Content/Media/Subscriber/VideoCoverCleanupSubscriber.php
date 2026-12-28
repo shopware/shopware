@@ -11,6 +11,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -53,7 +54,7 @@ class VideoCoverCleanupSubscriber implements EventSubscriberInterface
 
         $filters = [
             new NotEqualsFilter('metaData', null),
-            new ContainsFilter('mimeType', 'video/'),
+            new PrefixFilter('mimeType', 'video/'),
             new MultiFilter(MultiFilter::CONNECTION_OR, $coverIdFilters),
         ];
 

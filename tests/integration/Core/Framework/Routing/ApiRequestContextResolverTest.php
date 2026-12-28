@@ -1346,12 +1346,10 @@ class ApiRequestContextResolverTest extends TestCase
 
     private function createIntegrationAccessKey(string $integrationId): string
     {
-        $accessKey = static::getContainer()->get(Connection::class)->fetchOne(
+        return static::getContainer()->get(Connection::class)->fetchOne(
             'SELECT access_key FROM integration WHERE id = :id',
             ['id' => Uuid::fromHexToBytes($integrationId)]
         );
-
-        return $accessKey;
     }
 
     private function createIntegration(string $integrationId, bool $admin = false): string

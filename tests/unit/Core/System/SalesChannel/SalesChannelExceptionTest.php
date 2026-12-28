@@ -7,8 +7,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Exception\MissingPrivilegeException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\ShopwareHttpException;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -23,6 +25,13 @@ class SalesChannelExceptionTest extends TestCase
         $e = SalesChannelException::mcpToolResultNotFound('abc');
 
         static::assertSame('Tool result "abc" not found. It may have expired or been stored by another caller.', $e->uri);
+    }
+
+    public function testMcpOpenApiEntityNotFoundMatchesTheAdminApiServer(): void
+    {
+        $e = SalesChannelException::mcpOpenApiEntityNotFound('product');
+
+        static::assertSame('No OpenAPI schema for entity "product". It does not exist, the API does not expose it, or the caller may not read it.', $e->uri);
     }
 
     #[DataProvider('exceptionDataProvider')]
@@ -130,5 +139,24 @@ class SalesChannelExceptionTest extends TestCase
         static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
         static::assertSame(SalesChannelException::INVALID_TYPE, $exception->getErrorCode());
         static::assertSame('The includes must be of the type array, string given', $exception->getMessage());
+    }
+
+    public function testInvalidRequestParameter(): void
+    {
+        $exception = SalesChannelException::invalidRequestParameter('type');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(SalesChannelException::INVALID_REQUEST_PARAMETER_CODE, $exception->getErrorCode());
+        static::assertSame('The parameter "type" is invalid.', $exception->getMessage());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testInvalidRequestParameterDeprecated(): void
+    {
+        $exception = SalesChannelException::invalidRequestParameter('type');
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $exception->getStatusCode());
+        static::assertSame(RoutingException::INVALID_REQUEST_PARAMETER_CODE, $exception->getErrorCode());
+        static::assertSame('The parameter "type" is invalid.', $exception->getMessage());
     }
 }

@@ -79,7 +79,7 @@ class RegisterConfirmRoute extends AbstractRegisterConfirmRoute
 
         $customer = $this->customerRepository->search($criteria, $context->getContext())->getEntities()->first();
         if (!$customer) {
-            throw CustomerException::customerNotFoundByHash($dataBag->get('hash'));
+            throw CustomerException::customerNotFoundByHash();
         }
 
         $this->validator->validate(

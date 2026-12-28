@@ -72,6 +72,11 @@ readonly class AppSecretStore
         $this->connection->delete('app_recovery', ['type' => $type]);
     }
 
+    public function deleteExpired(): void
+    {
+        $this->connection->executeStatement('DELETE FROM app_recovery WHERE expires_at <= :now', ['now' => $this->clock->now()->format(Defaults::STORAGE_DATE_TIME_FORMAT)]);
+    }
+
     /**
      * @param array<string, string|null> $row
      */

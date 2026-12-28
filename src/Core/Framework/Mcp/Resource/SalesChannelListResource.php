@@ -5,10 +5,10 @@ namespace Shopware\Core\Framework\Mcp\Resource;
 use Mcp\Capability\Attribute\McpResource;
 use Mcp\Schema\Result\ReadResourceResult;
 use Mcp\Server\RequestContext;
-use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Context\McpContextProvider;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 
@@ -30,6 +30,7 @@ class SalesChannelListResource
      */
     public function __construct(
         private readonly EntityRepository $salesChannelRepository,
+        private readonly McpContextProvider $contextProvider,
     ) {
     }
 
@@ -39,7 +40,7 @@ class SalesChannelListResource
         $criteria->addAssociation('domains');
         $criteria->addAssociation('type');
 
-        $result = $this->salesChannelRepository->search($criteria, Context::createDefaultContext());
+        $result = $this->salesChannelRepository->search($criteria, $this->contextProvider->getContext());
 
         $channels = [];
         foreach ($result->getEntities() as $channel) {

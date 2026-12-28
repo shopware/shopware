@@ -15,6 +15,8 @@ use Shopware\Core\Checkout\DocumentV2\Template\Enum\AllowanceChargeReason;
 use Shopware\Core\Checkout\DocumentV2\Template\Enum\TaxCategory;
 use Shopware\Core\Checkout\DocumentV2\Template\View\AllowanceChargeView;
 use Shopware\Core\Checkout\DocumentV2\Template\View\LineItemView;
+use Shopware\Core\Checkout\DocumentV2\Template\View\TaxExemptionView;
+use Shopware\Core\Checkout\Order\Aggregate\OrderAddress\OrderAddressEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryCollection;
 use Shopware\Core\Checkout\Order\Aggregate\OrderDelivery\OrderDeliveryEntity;
 use Shopware\Core\Checkout\Order\Aggregate\OrderLineItem\OrderLineItemCollection;
@@ -33,6 +35,32 @@ use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 #[CoversClass(AllowanceChargeView::class)]
 class AllowanceChargeViewTest extends TestCase
 {
+    public function testAnExemptionDecidesTheTaxCategory(): void
+    {
+        $taxExemption = new TaxExemptionView(TaxCategory::INTRA_COMMUNITY_SUPPLY, 'FR12345678901', new OrderAddressEntity());
+
+        $promotion = fn (?CalculatedTax $tax): OrderLineItemEntity => $this->createPromotionLineItem(
+            label: 'FIXED5',
+            type: LineItem::PROMOTION_LINE_ITEM_TYPE,
+            unitPrice: -5.0,
+            total: -5.0,
+            taxes: $tax ? [$tax] : [],
+            payload: ['discountType' => 'absolute', 'value' => 5],
+        );
+        $zeroTax = new CalculatedTax(0.0, 0.0, 10.0);
+
+        $views = AllowanceChargeView::listFromOrder($this->createOrder(
+            CartPrice::TAX_STATE_FREE,
+            deliveries: [$this->createDelivery(10.0, []), $this->createDelivery(10.0, [$zeroTax])],
+            lineItems: [$promotion(null), $promotion($zeroTax)],
+        ), [], $taxExemption);
+
+        static::assertCount(4, $views);
+        foreach ($views as $view) {
+            static::assertSame(TaxCategory::INTRA_COMMUNITY_SUPPLY, $view->taxCategory);
+        }
+    }
+
     public function testListFromOrderEmitsDeliveryEntryPerTax(): void
     {
         $order = $this->createOrder(

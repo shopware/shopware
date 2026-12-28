@@ -70,6 +70,13 @@ export default {
             return this.repositoryFactory.create('media');
         },
 
+        aiOriginOptions() {
+            return ['ai_generated', 'ai_modified'].map((aiOrigin) => ({
+                value: aiOrigin,
+                label: this.$t(`sw-media.aiOrigin.${aiOrigin}`),
+            }));
+        },
+
         isMediaObject() {
             return this.item.type === 'media';
         },
@@ -321,6 +328,12 @@ export default {
 
         onSubmitTitle(value) {
             this.item.title = value;
+
+            return this.onSave();
+        },
+
+        onChangeAiOrigin(value) {
+            this.item.aiOrigin = value || null;
 
             return this.onSave();
         },

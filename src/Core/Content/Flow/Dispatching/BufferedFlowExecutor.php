@@ -54,7 +54,7 @@ class BufferedFlowExecutor
 
         if ($flowExecutionDepth >= self::MAXIMUM_EXECUTION_DEPTH) {
             $eventNames = array_map(
-                static fn (BufferedFlow $bufferedFlow) => $bufferedFlow->eventName,
+                static fn (BufferedFlow $bufferedFlow): string => $bufferedFlow->eventName,
                 $this->bufferedFlowQueue->dequeueFlows(),
             );
 

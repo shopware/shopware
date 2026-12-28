@@ -230,7 +230,7 @@ class McpAuthenticationListenerTest extends TestCase
 
         return new ControllerEvent(
             static::createStub(HttpKernelInterface::class),
-            static fn () => null,
+            static fn (): null => null,
             $request,
             HttpKernelInterface::MAIN_REQUEST,
         );

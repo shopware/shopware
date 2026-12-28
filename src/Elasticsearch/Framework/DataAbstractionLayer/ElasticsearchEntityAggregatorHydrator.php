@@ -87,27 +87,14 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
      */
     private function hydrateAggregation(Aggregation $aggregation, array $result, Context $context): ?AggregationResult
     {
+        $metricResult = $this->hydrateMetricAggregation($aggregation, $result);
+        if ($metricResult !== null) {
+            return $metricResult;
+        }
+
         switch (true) {
-            case $aggregation instanceof StatsAggregation:
-                return new StatsResult($aggregation->getName(), $result['min'], $result['max'], $result['avg'], $result['sum']);
-
-            case $aggregation instanceof AvgAggregation:
-                return new AvgResult($aggregation->getName(), $result['value']);
-
-            case $aggregation instanceof CountAggregation:
-                return new CountResult($aggregation->getName(), $result['value']);
-
             case $aggregation instanceof EntityAggregation:
                 return $this->hydrateEntityAggregation($aggregation, $result, $context);
-
-            case $aggregation instanceof MaxAggregation:
-                return new MaxResult($aggregation->getName(), $result['value']);
-
-            case $aggregation instanceof MinAggregation:
-                return new MinResult($aggregation->getName(), $result['value']);
-
-            case $aggregation instanceof SumAggregation:
-                return new SumResult($aggregation->getName(), $result['value']);
 
             case $aggregation instanceof FilterAggregation:
                 $nested = $aggregation->getAggregation();
@@ -139,6 +126,27 @@ class ElasticsearchEntityAggregatorHydrator extends AbstractElasticsearchAggrega
             default:
                 throw ElasticsearchException::unsupportedAggregation($aggregation::class);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     */
+    private function hydrateMetricAggregation(Aggregation $aggregation, array $result): ?AggregationResult
+    {
+        $nestedResult = $result[$aggregation->getName()] ?? null;
+        if (\is_array($nestedResult)) {
+            $result = $nestedResult;
+        }
+
+        return match (true) {
+            $aggregation instanceof StatsAggregation => new StatsResult($aggregation->getName(), $result['min'], $result['max'], $result['avg'], $result['sum']),
+            $aggregation instanceof AvgAggregation => new AvgResult($aggregation->getName(), $result['value']),
+            $aggregation instanceof CountAggregation => new CountResult($aggregation->getName(), $result['value']),
+            $aggregation instanceof MaxAggregation => new MaxResult($aggregation->getName(), $result['value']),
+            $aggregation instanceof MinAggregation => new MinResult($aggregation->getName(), $result['value']),
+            $aggregation instanceof SumAggregation => new SumResult($aggregation->getName(), $result['value']),
+            default => null,
+        };
     }
 
     /**

@@ -15,6 +15,8 @@ function getPlaceholderSnippet(fieldType: string): string {
         case 'date':
         case 'time':
             return `sw-datepicker.${fieldType}.placeholder`;
+        case 'timezone':
+            return 'global.sw-condition-generic.timezone.placeholder';
         default:
             return '';
     }

@@ -54,6 +54,13 @@ class FirstRunWizardService
     private const FRW_MAX_FAILURES = 3;
 
     /**
+     * @todo Tighten to the exact file name and content format once the Store team confirms the verification file contract
+     */
+    private const VERIFICATION_FILE_NAME_PATTERN = '/^[A-Za-z0-9_-]+\.(html|txt)$/D';
+
+    private const VERIFICATION_CONTENT_PATTERN = '/^[A-Za-z0-9]{1,1024}$/D';
+
+    /**
      * @param EntityRepository<UserConfigCollection> $userConfigRepository
      */
     public function __construct(
@@ -212,7 +219,7 @@ class FirstRunWizardService
         $currentLicenseDomain = $this->configService->getString(StoreService::CONFIG_KEY_STORE_LICENSE_DOMAIN);
         $currentLicenseDomain = $currentLicenseDomain ? idn_to_utf8($currentLicenseDomain) : null;
 
-        $domains = array_map(static function ($data) use ($currentLicenseDomain) {
+        $domains = array_map(static function (array $data) use ($currentLicenseDomain) {
             $domain = idn_to_utf8($data['domain']);
 
             return (new LicenseDomainStruct())->assign([
@@ -336,11 +343,29 @@ class FirstRunWizardService
 
     private function storeVerificationSecret(string $domain, DomainVerificationRequestStruct $validationRequest): void
     {
+        if (!$this->isValidVerificationFile($validationRequest)) {
+            throw StoreException::licenseDomainVerificationFailure($domain);
+        }
+
         try {
             $this->filesystem->write($validationRequest->getFileName(), $validationRequest->getContent());
         } catch (UnableToWriteFile) {
             throw StoreException::licenseDomainVerificationFailure($domain);
         }
+    }
+
+    /**
+     * Only a bare file name with an allowed extension and short alphanumeric content is accepted
+     */
+    private function isValidVerificationFile(DomainVerificationRequestStruct $validationRequest): bool
+    {
+        $fileName = $validationRequest->getFileName();
+
+        if (preg_match(self::VERIFICATION_FILE_NAME_PATTERN, $fileName) !== 1) {
+            return false;
+        }
+
+        return preg_match(self::VERIFICATION_CONTENT_PATTERN, $validationRequest->getContent()) === 1;
     }
 
     private function getFrwState(): FrwState

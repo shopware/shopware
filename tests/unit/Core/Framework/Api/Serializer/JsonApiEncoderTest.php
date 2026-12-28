@@ -142,7 +142,7 @@ class JsonApiEncoderTest extends TestCase
         static::assertSame($sharedChildId, $result['data']['relationships']['childB']['data']['id']);
 
         // The shared child should appear only ONCE in included
-        $childIncludes = array_filter($result['included'], fn ($item) => $item['type'] === 'test_child');
+        $childIncludes = array_filter($result['included'], fn (array $item): bool => $item['type'] === 'test_child');
         static::assertCount(1, $childIncludes, 'Child should appear exactly once in included');
 
         // Get the child's items relationship data
@@ -156,7 +156,7 @@ class JsonApiEncoderTest extends TestCase
         static::assertCount(1, $itemIds, 'Only item-1 should be present');
 
         // item-1 should also be in included
-        $itemIncludes = array_filter($result['included'], fn ($item) => $item['type'] === 'test_item');
+        $itemIncludes = array_filter($result['included'], fn (array $item): bool => $item['type'] === 'test_item');
         static::assertCount(1, $itemIncludes, 'item-1 should be in included');
         static::assertSame('item-1', array_values($itemIncludes)[0]['id']);
     }
@@ -231,7 +231,7 @@ class JsonApiEncoderTest extends TestCase
         static::assertCount(2, $result['data']);
 
         // Child should appear only ONCE in included
-        $childIncludes = array_filter($result['included'], fn ($item) => $item['type'] === 'test_child');
+        $childIncludes = array_filter($result['included'], fn (array $item): bool => $item['type'] === 'test_child');
         static::assertCount(1, $childIncludes, 'Child should appear exactly once');
 
         // CRITICAL: The child should have items from parentB's reference
@@ -242,7 +242,7 @@ class JsonApiEncoderTest extends TestCase
         static::assertContains($productId, $itemIds, 'Product should be merged from parentB reference');
 
         // Product should be in included
-        $productIncludes = array_filter($result['included'], fn ($item) => $item['type'] === 'test_item');
+        $productIncludes = array_filter($result['included'], fn (array $item): bool => $item['type'] === 'test_item');
         static::assertCount(1, $productIncludes, 'Product should be in included');
     }
 

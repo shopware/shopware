@@ -31,7 +31,7 @@ class SetScopeDiscountPackagerTest extends TestCase
         $builder = static::createStub(LineItemGroupBuilder::class);
         $builder
             ->method('findGroupPackages')
-            ->willReturnCallback(static function (array $groupDefinitions) use ($ruleCollection, $ruleId) {
+            ->willReturnCallback(static function (array $groupDefinitions) use ($ruleCollection, $ruleId): LineItemGroupBuilderResult {
                 static::assertCount(2, $groupDefinitions);
                 static::assertInstanceOf(LineItemGroupDefinition::class, $groupDefinitions[0]);
                 static::assertInstanceOf(LineItemGroupDefinition::class, $groupDefinitions[1]);

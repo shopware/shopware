@@ -35,7 +35,7 @@ class ProductGatewayTest extends TestCase
         $repository = static::createStub(SalesChannelRepository::class);
         $repository->method('search')->willReturn(self::createEmptySearchResult($context));
 
-        $validator = static::callback(static fn ($subject) => $subject instanceof ProductGatewayCriteriaEvent);
+        $validator = static::callback(static fn ($subject): bool => $subject instanceof ProductGatewayCriteriaEvent);
 
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $eventDispatcher->expects($this->once())->method('dispatch')->with($validator);

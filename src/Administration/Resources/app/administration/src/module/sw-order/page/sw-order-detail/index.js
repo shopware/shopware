@@ -372,9 +372,26 @@ export default {
             );
         },
 
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed with `onChangeLanguage`
+         *
+         * Calls `onChangeLanguage` for the template with its deprecation silenced,
+         * so an override of it keeps working.
+         */
+        deprecatedOnChangeLanguage(languageId) {
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.onChangeLanguage(languageId);
+            });
+        },
+
         saveEditsFinish() {
             this.isSaveSuccessful = false;
-            this.isEditing = false;
+
+            // @deprecated tag:v6.8.0 - Will be removed, the editing state moved to the `swOrderDetail` store
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                this.isEditing = false;
+            }
         },
 
         /**
@@ -479,6 +496,7 @@ export default {
 
         onCancelEditing() {
             Store.get('swOrderDetail').setLoading(['order', true]);
+            Store.get('error').resetApiErrors();
 
             const oldVersionContext = this.versionContext;
             Store.get('swOrderDetail').versionContext = Shopware.Context.api;
@@ -518,7 +536,7 @@ export default {
                     .then(this.handleCartErrors.bind(this));
                 await this.reloadEntityData();
             } catch (error) {
-                this.onError(error);
+                this.onError(error, true);
             } finally {
                 Store.get('swOrderDetail').setLoading(['recalculation', false]);
             }
@@ -539,14 +557,17 @@ export default {
         async saveAndReload(afterSaveFn = null) {
             Store.get('swOrderDetail').setLoading(['recalculation', true]);
 
+            let isRecalculation = false;
+
             try {
                 await this.orderRepository.save(this.order, this.versionContext);
                 if (afterSaveFn) {
+                    isRecalculation = true;
                     await afterSaveFn();
                 }
                 await this.reloadEntityData();
             } catch (error) {
-                this.onError(error);
+                this.onError(error, isRecalculation);
             } finally {
                 Store.get('swOrderDetail').setLoading(['recalculation', false]);
             }
@@ -561,7 +582,9 @@ export default {
                 'sw-order-detail.onUpdateLoading() is deprecated. Use loading.order instead.',
             );
 
-            this.isLoading = loadingValue;
+            Shopware.Feature.silence('V6_8_0_0', () => {
+                this.isLoading = loadingValue;
+            });
         },
 
         /**
@@ -576,17 +599,23 @@ export default {
             this.isEditing = editingValue;
         },
 
-        onError(error) {
-            let errorDetails = null;
+        onError(error, isRecalculation = false) {
+            const apiError = error?.response?.data?.errors?.[0];
+            const translationKey = `global.error-codes.${apiError?.code}`;
+            const details = this.$te(translationKey) ? this.$t(translationKey) : (apiError?.detail ?? '');
 
-            try {
-                errorDetails = error.response.data.errors[0].detail;
-            } catch (_e) {
-                errorDetails = '';
+            if (isRecalculation) {
+                this.createNotificationError({
+                    message: this.$t('sw-order.detail.messageRecalculationError') + details,
+                });
+
+                return;
             }
 
+            const message = this.$t('sw-order.detail.messageSaveError');
+
             this.createNotificationError({
-                message: this.$t('sw-order.detail.messageRecalculationError') + errorDetails,
+                message: details ? `${message}: ${details}` : message,
             });
         },
 

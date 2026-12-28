@@ -40,6 +40,7 @@ use Shopware\Core\Framework\Util\Exception\ComparatorException;
 use Shopware\Core\System\Currency\CurrencyDefinition;
 use Shopware\Storefront\Framework\Media\Exception\MediaValidatorMissingException;
 use Shopware\Storefront\Theme\Exception\InvalidThemeBundleException;
+use Shopware\Storefront\Theme\Exception\InvalidThemeConfigException;
 use Shopware\Storefront\Theme\Exception\ThemeAssignmentException;
 
 /**
@@ -57,7 +58,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
     #[DataProvider('exceptionProvider')]
     public function testLegacyConstructionAndMetadataRemainUsable(string $class, array $arguments): void
     {
-        $exception = Feature::fake([], static fn () => new $class(...$arguments));
+        $exception = Feature::fake([], static fn (): object => new $class(...$arguments));
 
         // Error formatting must remain safe even if a legacy object survives a flag-state change.
         Feature::fake(['v6.8.0.0'], static function () use ($exception): void {
@@ -73,7 +74,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
 
     public function testExistingExceptionMetadataRemainsCallableInMajorMode(): void
     {
-        $exceptions = Feature::fake([], static fn () => [
+        $exceptions = Feature::fake([], static fn (): array => [
             new LogNotWritableException(['id']),
             new MappingException(),
             new SalesChannelNotFoundException('id'),
@@ -100,7 +101,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
     {
         static::expectExceptionObject(FeatureException::error('Tried to access deprecated functionality: ' . Feature::deprecatedMethodMessage(ComparatorException::class, ComparatorException::class . '::operatorNotSupported', 'v6.8.0.0')));
 
-        Feature::fake(['v6.8.0.0'], static fn () => ComparatorException::operatorNotSupported('invalid'));
+        Feature::fake(['v6.8.0.0'], static fn (): ComparatorException => ComparatorException::operatorNotSupported('invalid'));
     }
 
     /**
@@ -114,7 +115,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
     {
         static::expectExceptionObject(FeatureException::error('Tried to access deprecated functionality: ' . Feature::deprecatedClassMessage($class, 'v6.8.0.0')));
 
-        Feature::fake(['v6.8.0.0'], static fn () => new $class(...$arguments));
+        Feature::fake(['v6.8.0.0'], static fn (): object => new $class(...$arguments));
     }
 
     /**
@@ -124,6 +125,7 @@ class DeprecatedExceptionCompatibilityTest extends TestCase
     {
         yield 'missing media validator' => [MediaValidatorMissingException::class, ['image']];
         yield 'invalid theme bundle' => [InvalidThemeBundleException::class, ['theme']];
+        yield 'invalid theme config' => [InvalidThemeConfigException::class, ['field']];
         yield 'license verification' => [LicenseDomainVerificationException::class, ['domain']];
         yield 'invalid sync operation' => [InvalidSyncOperationException::class, ['invalid']];
         yield 'missing API type' => [ApiTypeNotFoundException::class, ['type']];

@@ -3,7 +3,7 @@
  */
 import { mount } from '@vue/test-utils';
 
-async function createWrapper() {
+async function createWrapper({ hash = '', updateUserPassword = () => Promise.resolve() } = {}) {
     return mount(await wrapTestComponent('sw-login-recovery-recovery', { sync: true }), {
         global: {
             stubs: {
@@ -12,17 +12,15 @@ async function createWrapper() {
             },
             provide: {
                 userRecoveryService: {
-                    checkHash: () => {
+                    checkToken: () => {
                         return Promise.resolve();
                     },
-                    updateUserPassword: () => {
-                        return Promise.resolve();
-                    },
+                    updateUserPassword,
                 },
             },
         },
         props: {
-            hash: '',
+            hash,
         },
     });
 }
@@ -66,7 +64,7 @@ describe('src/module/sw-login/view/sw-login-recovery-recovery', () => {
                 },
                 provide: {
                     userRecoveryService: {
-                        checkHash: () => Promise.reject(),
+                        checkToken: () => Promise.reject(),
                         updateUserPassword: () => Promise.resolve(),
                     },
                 },
@@ -101,6 +99,30 @@ describe('src/module/sw-login/view/sw-login-recovery-recovery', () => {
             message: 'Bad gateway',
         });
         expect(wrapper.emitted('is-not-loading')).toBeTruthy();
+    });
+
+    it('maps a password field error without storing the recovery token in the error key', async () => {
+        const errorStore = Shopware.Store.get('error');
+        const addError = jest.spyOn(errorStore, 'addApiError');
+        wrapper = await createWrapper({
+            hash: 'recovery-token',
+            updateUserPassword: jest.fn().mockRejectedValue({
+                message: 'Request failed with status code 400',
+                response: { data: { errors: [{ code: 'VIOLATION::TOO_SHORT_ERROR' }] } },
+            }),
+        });
+        await flushPromises();
+        const [password, confirmation] = wrapper.findAll('input[type="password"]');
+        await password.setValue('short');
+        await confirmation.setValue('short');
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(addError).toHaveBeenCalledWith({
+            expression: expect.stringMatching(/^user\.[0-9a-f]{32}\.password$/),
+            error: expect.any(Shopware.Classes.ShopwareError),
+        });
+        addError.mockRestore();
     });
 
     it('should call updateUserPassword when submit button is clicked', async () => {

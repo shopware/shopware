@@ -33,7 +33,7 @@ FROM app
 LEFT JOIN acl_role ar on app.acl_role_id = ar.id
 WHERE app.active = 1 AND app.base_app_url is not null');
 
-        return array_map(static function (array $item) {
+        return array_map(static function (array $item): array {
             $privileges = $item['privileges'] ? json_decode($item['privileges'], true, 512, \JSON_THROW_ON_ERROR) : [];
 
             $item['privileges'] = [];

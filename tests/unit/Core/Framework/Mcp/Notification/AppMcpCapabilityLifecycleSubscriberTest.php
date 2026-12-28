@@ -140,7 +140,7 @@ class AppMcpCapabilityLifecycleSubscriberTest extends TestCase
     {
         $detector = static::createStub(AppMcpCapabilityDetector::class);
         $detector->method('persistedForApp')
-            ->willReturnCallback(static fn (string $id) => $id === $appId ? $persisted : McpListChangedNotificationSet::none());
+            ->willReturnCallback(static fn (string $id): McpListChangedNotificationSet => $id === $appId ? $persisted : McpListChangedNotificationSet::none());
 
         $notifier = static::createStub(McpListChangedNotifier::class);
         $notifier->method('notify')

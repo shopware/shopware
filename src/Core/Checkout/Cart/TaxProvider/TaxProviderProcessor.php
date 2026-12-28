@@ -115,7 +115,7 @@ class TaxProviderProcessor
                 $result = $this->appCapability->whenGranted(
                     $app->getId(),
                     Tax::PERMISSION,
-                    fn () => $this->handleAppRequest($app, $processUrl, $cart, $context)
+                    fn (): ?TaxProviderResult => $this->handleAppRequest($app, $processUrl, $cart, $context)
                 );
 
                 if ($result !== null) {

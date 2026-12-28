@@ -66,6 +66,11 @@ parameters:
                 - src/Core/Framework/Rule/RuleCollection.php
                 - src/Core/Framework/DataAbstractionLayer/CompiledFieldCollection.php
 
+        # declares the trait once for Symfony 7 and once for Symfony 8, Composer maps a trait name to one file
+        -
+            identifier: symplify.multipleClassLikeInFile
+            path: src/Core/Framework/DataAbstractionLayer/SymfonyLazyGhostTrait.php
+
         # allowed extension of internal classes with @final annotation only for specific classes
         -
             message: '#.*extends @final class Shopware\\Core\\Framework\\DataAbstractionLayer\\EntityRepository.#'
@@ -76,6 +81,24 @@ parameters:
             message: '#.*extends @final class Shopware\\Core\\System\\SalesChannel\\Entity\\SalesChannelRepository.#'
             paths:
                 - src/Core/Test/Stub/DataAbstractionLayer/StaticSalesChannelRepository.php
+
+        # The factory builds the telemetry value for PHPUnit 11, 12 and 13 on purpose, PHPStan only knows the signatures of the installed version
+        # @deprecated tag:v6.8.0 - Remove once only PHPUnit 13 is supported
+        -
+            identifiers:
+                - arguments.count
+                - function.alreadyNarrowedType
+            path: tests/unit/Core/Test/PHPUnit/TelemetryInfoFactory.php
+            reportUnmatched: false
+
+        # lcobucci/jwt 5.7 deprecates the constraint, its replacement validates differently and needs its own change
+        -
+            message: '#deprecated class Lcobucci\\JWT\\Validation\\Constraint\\LooseValidAt#'
+            paths:
+                - src/Core/Framework/Api/OAuth/JWTConfigurationFactory.php
+                - src/Core/Framework/Sso/TokenService/IdTokenParser.php
+                - tests/unit/Core/Framework/JWT/SalesChannel/JWTGeneratorTest.php
+            reportUnmatched: false
 
         # Route scopes for controllers
         -

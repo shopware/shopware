@@ -172,6 +172,12 @@
         "empty": "Diese Datei enthält keine Untertitel.",
         "unreadable": "Diese Datei kann nicht gelesen werden."
       }
+    },
+    "aiOrigin": {
+      "label": "KI-Ursprung",
+      "placeholder": "Nicht gekennzeichnet",
+      "ai_generated": "KI-generiert",
+      "ai_modified": "KI-bearbeitet"
     }
   },
   "sw-privileges": {

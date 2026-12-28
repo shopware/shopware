@@ -217,6 +217,26 @@ describe('src/module/sw-product/component/sw-product-variants/sw-product-variant
         expect(cover.attributes().source).toBe('media1');
     });
 
+    it('should show the loaded cover media of the parent before its media list is loaded', async () => {
+        await wrapper.setProps({
+            isInherited: true,
+            parentProduct: {
+                media: new EntityCollection('/test-entity', 'testEntity', null, { isShopwareContext: true }, [], 0, null),
+                coverId: 'coverId',
+                cover: {
+                    id: 'coverId',
+                    mediaId: 'coverMediaId',
+                    media: 'coverMedia',
+                },
+            },
+        });
+        await flushPromises();
+
+        const cover = wrapper.find('.sw-product-variants-media-upload__preview-cover sw-media-preview-v2-stub');
+
+        expect(cover.attributes().source).toBe('coverMedia');
+    });
+
     it('should remove media correctly.', async () => {
         const entities = [
             {

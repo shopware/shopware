@@ -57,7 +57,7 @@ readonly class SystemLanguageChangedSubscriber implements EventSubscriberInterfa
             return;
         }
 
-        $appsWithSnippets = array_values(array_unique($snippets->map(static fn (AppAdministrationSnippetEntity $snippet) => $snippet->getAppId())));
+        $appsWithSnippets = array_values(array_unique($snippets->map(static fn (AppAdministrationSnippetEntity $snippet): string => $snippet->getAppId())));
 
         $previousLocaleId = $this->getLocaleId($event->previousLocaleCode, $context);
         $newLocaleId = $this->getLocaleId($event->newLocaleCode, $context);
@@ -110,7 +110,7 @@ readonly class SystemLanguageChangedSubscriber implements EventSubscriberInterfa
         string $appId,
         string $localeId
     ): ?AppAdministrationSnippetEntity {
-        return $snippets->filter(static function (AppAdministrationSnippetEntity $snippet) use ($appId, $localeId) {
+        return $snippets->filter(static function (AppAdministrationSnippetEntity $snippet) use ($appId, $localeId): bool {
             return $appId === $snippet->getAppId() && $snippet->getLocaleId() === $localeId;
         })->first();
     }

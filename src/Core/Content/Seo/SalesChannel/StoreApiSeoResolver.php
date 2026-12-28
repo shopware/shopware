@@ -201,7 +201,7 @@ class StoreApiSeoResolver implements EventSubscriberInterface
     private function getRouteNames(string $entityName, SalesChannelContext $context): array
     {
         $routeNames = array_values(array_map(
-            static fn (SeoUrlRouteConfigRoute $seoUrlRoute) => $seoUrlRoute->getConfig()->getRouteName(),
+            static fn (SeoUrlRouteConfigRoute $seoUrlRoute): string => $seoUrlRoute->getConfig()->getRouteName(),
             $this->seoUrlRouteRegistry->findByDefinition($entityName)
         ));
 

@@ -73,6 +73,45 @@ class ProductExporterTest extends TestCase
         static::assertCount(4, $csvRows);
     }
 
+    public function testExportWithoutProductsReplacesTheFeedWithOnlyTheHeader(): void
+    {
+        $filePath = \sprintf('%s/Empty.csv', static::getContainer()->getParameter('product_export.directory'));
+        $exportId = $this->createExport('Empty.csv', $this->createEmptyProductStream());
+        $this->fileSystem->write($filePath, 'feed of the previous run');
+
+        $this->service->export($this->salesChannelContext, new ExportBehavior(ignoreCache: true, allowEmpty: true));
+
+        static::assertSame(['name,url'], $this->readLines($filePath));
+
+        $productExport = $this->repository->search(new Criteria([$exportId]), $this->context)->getEntities()->first();
+        static::assertInstanceOf(ProductExportEntity::class, $productExport);
+        static::assertNotNull($productExport->getGeneratedAt());
+    }
+
+    public function testExportWithoutProductsWritesAnEmptyFileWithoutHeaderAndFooterTemplates(): void
+    {
+        $filePath = \sprintf('%s/Empty.jsonl', static::getContainer()->getParameter('product_export.directory'));
+        $exportId = $this->createExport('Empty.jsonl', $this->createEmptyProductStream());
+        $this->repository->update([['id' => $exportId, 'headerTemplate' => null, 'fileFormat' => ProductExportEntity::FILE_FORMAT_JSONL]], $this->context);
+        $this->fileSystem->write($filePath, 'feed of the previous run');
+
+        $this->service->export($this->salesChannelContext, new ExportBehavior(ignoreCache: true, allowEmpty: true));
+
+        static::assertSame('', $this->fileSystem->read($filePath));
+    }
+
+    public function testExportGeneratesTheOtherExportsWhenOneHasNoProducts(): void
+    {
+        $this->createExport('Empty.csv', $this->createEmptyProductStream());
+        $this->createTestEntity();
+
+        $this->service->export($this->salesChannelContext, new ExportBehavior(ignoreCache: true, allowEmpty: true));
+
+        $directory = static::getContainer()->getParameter('product_export.directory');
+        static::assertSame(['name,url'], $this->readLines($directory . '/Empty.csv'));
+        static::assertSame(['name,url', 'Test', 'Test'], $this->readLines($directory . '/Testexport.csv'));
+    }
+
     public function testExportNotFound(): void
     {
         $this->expectExceptionObject(new ExportNotFoundException());
@@ -116,19 +155,24 @@ class ProductExporterTest extends TestCase
     {
         $this->createProductStream();
 
+        return $this->createExport('Testexport.csv', '137b079935714281ba80b40f83f8d7eb');
+    }
+
+    private function createExport(string $fileName, string $productStreamId): string
+    {
         $id = Uuid::randomHex();
         $salesChannelDomain = $this->getSalesChannelDomain();
         $this->repository->upsert([
             [
                 'id' => $id,
-                'fileName' => 'Testexport.csv',
+                'fileName' => $fileName,
                 'accessKey' => Uuid::randomHex(),
                 'encoding' => ProductExportEntity::ENCODING_UTF8,
                 'fileFormat' => ProductExportEntity::FILE_FORMAT_CSV,
                 'interval' => 0,
                 'headerTemplate' => 'name,url',
                 'bodyTemplate' => '{{ product.name }}',
-                'productStreamId' => '137b079935714281ba80b40f83f8d7eb',
+                'productStreamId' => $productStreamId,
                 'storefrontSalesChannelId' => $salesChannelDomain->getSalesChannelId(),
                 'salesChannelId' => $this->getSalesChannelId(),
                 'salesChannelDomainId' => $salesChannelDomain->getId(),
@@ -138,6 +182,27 @@ class ProductExporterTest extends TestCase
         ], $this->context);
 
         return $id;
+    }
+
+    private function createEmptyProductStream(): string
+    {
+        $id = Uuid::randomHex();
+        static::getContainer()->get(Connection::class)->insert('product_stream', [
+            'id' => Uuid::fromHexToBytes($id),
+            'api_filter' => json_encode([['type' => 'equals', 'field' => 'product.productNumber', 'value' => 'does-not-exist']], \JSON_THROW_ON_ERROR),
+            'invalid' => 0,
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function readLines(string $filePath): array
+    {
+        return array_values(array_filter(array_map(trim(...), explode(\PHP_EOL, $this->fileSystem->read($filePath)))));
     }
 
     private function createProductStream(): void

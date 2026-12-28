@@ -42,7 +42,7 @@ class BasicOrderProductTest extends TestCase
 
         $this->assertLineItemTotalPrice($cart, $product->id, 100);
 
-        $orderId = $this->mailListener(function (MailEventListener $listener) use ($cart, $context) {
+        $orderId = $this->mailListener(function (MailEventListener $listener) use ($cart, $context): string {
             $orderId = $this->order($cart, $context);
             static::getContainer()->get(BufferedFlowExecutor::class)->executeBufferedFlows();
 

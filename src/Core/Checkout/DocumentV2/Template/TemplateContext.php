@@ -87,12 +87,12 @@ final readonly class TemplateContext implements \ArrayAccess
         return $this->properties[(string) $offset] ?? null;
     }
 
-    public function offsetSet(mixed $offset, mixed $value): void
+    public function offsetSet(mixed $offset, mixed $value): never
     {
         throw DocumentV2Exception::templateContextReadOnly((string) $offset);
     }
 
-    public function offsetUnset(mixed $offset): void
+    public function offsetUnset(mixed $offset): never
     {
         throw DocumentV2Exception::templateContextReadOnly((string) $offset);
     }

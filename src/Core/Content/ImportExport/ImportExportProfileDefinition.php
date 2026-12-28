@@ -39,13 +39,29 @@ class ImportExportProfileDefinition extends EntityDefinition
         return '6.0.0.0';
     }
 
+    public function getDefaults(): array
+    {
+        return [
+            'systemDefault' => false,
+            'type' => ImportExportProfileEntity::TYPE_IMPORT_EXPORT,
+        ];
+    }
+
     protected function defineFields(): FieldCollection
     {
+        $type = (new StringField('type', 'type'))->setDescription('Import-export type can be orders, customers, categories.');
+        $systemDefault = (new BoolField('system_default', 'systemDefault'))->setDescription('When boolean value is true `true`, then its a system default profile.');
+
+        if (Feature::isActive('v6.8.0.0')) {
+            $type->addFlags(new Required());
+            $systemDefault->addFlags(new Required());
+        }
+
         $fields = new FieldCollection([
             (new IdField('id', 'id'))->addFlags(new PrimaryKey(), new Required())->setDescription('Unique identity of import-export profile.'),
             (new StringField('technical_name', 'technicalName'))->addFlags(new Required(), new SearchRanking(SearchRanking::HIGH_SEARCH_RANKING)),
-            (new StringField('type', 'type'))->setDescription('Import-export type can be orders, customers, categories.'),
-            (new BoolField('system_default', 'systemDefault'))->setDescription('When boolean value is true `true`, then its a system default profile.'),
+            $type,
+            $systemDefault,
             (new StringField('source_entity', 'sourceEntity'))->addFlags(new Required()),
             (new StringField('file_type', 'fileType'))->addFlags(new Required())->setDescription('Type of file like PDF.'),
             (new StringField('delimiter', 'delimiter'))->addFlags(new Required())->setDescription('Characters used as the delimiter for the specific profile, aiding in proper data parsing during import-export operations.'),

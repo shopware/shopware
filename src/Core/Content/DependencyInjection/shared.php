@@ -97,10 +97,12 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ])
         ->tag('shopware.mail.data_provider', ['key' => 'state_machine_state']);
 
+    // @deprecated tag:v6.8.0 - Recovery mail data comes from UserRecoveryRequestEvent::getRecoveryData().
     $services->set(UserRecoveryProvider::class)
         ->args([
             service('event_dispatcher'),
             service('service_container'),
         ])
-        ->tag('shopware.mail.data_provider', ['key' => 'user_recovery']);
+        ->tag('shopware.mail.data_provider', ['key' => 'user_recovery'])
+        ->tag('shopware.inactiveFeature', ['flag' => 'v6.8.0.0']);
 };

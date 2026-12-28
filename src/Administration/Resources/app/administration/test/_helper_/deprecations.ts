@@ -7,7 +7,15 @@ import type { DeprecationOptions } from 'src/core/feature';
 import { getDefaultActiveFeatureFlags } from './defaultActiveFeatureFlags';
 import { isSameFlag } from '../../scripts/feature-flags';
 import { location, ownFrames, usageSite } from './deprecationUsageSite';
-import { isBaselined, isListed, recordUsedBaselineEntry } from './deprecationBaseline';
+import {
+    baselineSite,
+    hasExtensionBaseline,
+    isBaselined,
+    isCoreDebt,
+    isListed,
+    recordUsedBaselineEntry,
+} from './deprecationBaseline';
+import { extensionDeprecationUpdateCommand } from './extensionDeprecationBaseline';
 import { isBaselineUpdateRun } from './isBaselineUpdateRun';
 import { isPlatformDeprecationRun } from './platformDeprecationRun';
 
@@ -214,13 +222,96 @@ function isUnasserted(entry: RecordedDeprecation, allowed: readonly Expected[]):
 /**
  * Whether the baseline still needs `entry`, so its reporter keeps the usage listed: a listed usage always does,
  * even when the test asserted or allowed it, as the running Administration reaches it too. An update run adds
- * only the usages the test neither asserted nor allowed.
+ * only the usages the test neither asserted nor allowed, and leaves core's debt out of an extension's baseline.
  *
  * @example
  * deprecations.entries.filter((entry) => needsBaselineEntry(entry, deprecations.allowed));
  */
 function needsBaselineEntry(entry: RecordedDeprecation, allowed: readonly Expected[]): boolean {
-    return isListed(entry) || (isBaselineUpdateRun() && isUnasserted(entry, allowed));
+    return isListed(entry) || (isBaselineUpdateRun() && isUnasserted(entry, allowed) && !isCoreDebt(entry));
+}
+
+/**
+ * Whether unasserted deprecations fail the test: in the platform's own run, and in an extension's run on
+ * `extension-tooling/jest.mjs`, which can baseline the ones it cannot fix yet.
+ *
+ * @example
+ * if (failsOnUnassertedDeprecations()) { throw error; }
+ */
+function failsOnUnassertedDeprecations(): boolean {
+    return isPlatformDeprecationRun() || hasExtensionBaseline();
+}
+
+/**
+ * Whether the extension's deprecation baseline lets a guard call outside a test pass, for example while a spec
+ * file imports the extension's modules. The production guard would throw there once the major is active, as no
+ * test records it. Records the usage for the baseline's reporter. Always false in the platform's own run, inside a
+ * test, for core's debt, which the production guard lets pass by itself, and for a silenced usage, as in a test.
+ * Asks `isSilenced` only outside a test, so a spec of the production guard sees its silence checks asked as often
+ * as the guard asks them.
+ *
+ * @private
+ * @example
+ * if (isBaselinedOutsideTest(message, options?._blame, () => Feature.isSilenced(majorFlag))) { return; }
+ */
+export function isBaselinedOutsideTest(
+    message: string,
+    blame: DeprecationOptions['_blame'] | undefined,
+    isSilenced: () => boolean,
+): boolean {
+    if (isTestRunning || !hasExtensionBaseline() || isSilenced()) {
+        return false;
+    }
+
+    const entry = { message: withoutWrappedSuffix(message), usageSite: usageSite(new Error(), blame) };
+
+    if (isCoreDebt(entry) || !isBaselined(entry)) {
+        return false;
+    }
+
+    recordUsedBaselineEntry(entry);
+
+    return true;
+}
+
+/**
+ * The lines that tell an extension on the shared Jest config how to baseline a usage it cannot fix yet, with the
+ * update command of this run. None in the platform's own run.
+ *
+ * @example
+ * [...failureLines, ...baselineUpdateHint()];
+ */
+function baselineUpdateHint(): string[] {
+    const updateCommand = extensionDeprecationUpdateCommand();
+
+    return updateCommand === undefined
+        ? []
+        : [
+              'To fix it later, add it to the deprecation baseline with a full run:',
+              `    DEPRECATION_BASELINE=update ${updateCommand}`,
+          ];
+}
+
+/**
+ * `error` of the production guard, with `baselineUpdateHint()` added when it throws outside a test, for example
+ * while a spec file of an extension imports its modules in the major run.
+ *
+ * @private
+ * @example
+ * try { guard(); } catch (error) { throw withBaselineUpdateHintOutsideTest(error); }
+ */
+export function withBaselineUpdateHintOutsideTest(error: unknown): unknown {
+    const hint = baselineUpdateHint();
+
+    if (isTestRunning || hint.length === 0 || !(error instanceof Error)) {
+        return error;
+    }
+
+    const message = [error.message, ...hint].join('\n');
+    error.stack = error.stack?.replace(error.message, () => message);
+    error.message = message;
+
+    return error;
 }
 
 /**
@@ -238,8 +329,8 @@ export function startDeprecationLog(): void {
 /**
  * Ends the log of the current test and clears it with its allowances, then throws one error listing every
  * deprecation that fails the test, each with where it is used and the frames that lead there. The usages the
- * deprecation baseline still needs go to its reporter. Only the platform's own run throws, see
- * `isPlatformDeprecationRun()`. The Jest setup calls it after each test.
+ * deprecation baseline still needs go to its reporter. Only the platform's own run and an extension's run on the
+ * shared Jest config throw, see `failsOnUnassertedDeprecations()`. The Jest setup calls it after each test.
  *
  * @private
  * @example
@@ -255,17 +346,18 @@ export function endDeprecationLog(): void {
     deprecations.entries.length = 0;
     deprecations.allowed.length = 0;
 
-    if (failing.length === 0 || !isPlatformDeprecationRun()) {
+    if (failing.length === 0 || !failsOnUnassertedDeprecations()) {
         return;
     }
 
     const message = [
         'The test ran into deprecations it did not assert. Fix each usage, or assert it with',
         '`expect(deprecations).toHaveTriggered(message)` from `test/_helper_/deprecations`.',
+        ...baselineUpdateHint(),
         ...failing.map(({ message: deprecation, error: usage, usageSite: site }, index) =>
             [
                 `\n${index + 1}. ${deprecation}`,
-                `   used in ${site}`,
+                `   used in ${baselineSite(site)}`,
                 ...ownFrames(usage.stack).map((frame) => `   ↳ ${location(frame)}`),
             ].join('\n'),
         ),

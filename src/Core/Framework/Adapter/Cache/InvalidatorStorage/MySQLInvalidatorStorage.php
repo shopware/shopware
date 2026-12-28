@@ -27,7 +27,7 @@ class MySQLInvalidatorStorage extends AbstractInvalidatorStorage
 
     public function __construct(private readonly Connection $connection, private readonly LoggerInterface $logger, ?\Closure $debug = null)
     {
-        $this->debug = $debug ?? (static fn () => null)(...);
+        $this->debug = $debug ?? (static fn (): null => null)(...);
     }
 
     public function store(array $tags): void
@@ -40,7 +40,7 @@ class MySQLInvalidatorStorage extends AbstractInvalidatorStorage
         $insertQueue->addInserts(
             self::TABLE_NAME,
             array_map(
-                static fn (string $tag) => ['id' => Uuid::randomBytes(), 'tag' => $tag],
+                static fn (string $tag): array => ['id' => Uuid::randomBytes(), 'tag' => $tag],
                 array_values($tags)
             )
         );

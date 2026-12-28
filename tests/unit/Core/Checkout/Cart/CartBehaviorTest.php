@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shopware\Tests\Unit\Core\Checkout\Cart;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\CartBehavior;
 use Shopware\Core\Checkout\CheckoutPermissions;
@@ -36,10 +37,9 @@ class CartBehaviorTest extends TestCase
         static::assertFalse($cartBehavior->hasPermission(CheckoutPermissions::ALLOW_PRODUCT_LABEL_OVERWRITES));
     }
 
+    #[DoesNotPerformAssertions]
     public function testDeprecatedIsRecalculationParameterDoesNotTriggerWhenOmitted(): void
     {
-        $this->expectNotToPerformAssertions();
-
         new CartBehavior([], true);
     }
 

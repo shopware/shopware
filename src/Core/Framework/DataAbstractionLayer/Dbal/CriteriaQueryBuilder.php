@@ -24,6 +24,8 @@ use Shopware\Core\Framework\Log\Package;
 #[Package('framework')]
 class CriteriaQueryBuilder
 {
+    private const SCORE_ROUNDING_TOLERANCE = 1e-9;
+
     public function __construct(
         private readonly SqlQueryParser $parser,
         private readonly EntityDefinitionQueryHelper $helper,
@@ -213,13 +215,13 @@ class CriteriaQueryBuilder
             $criteria->addSorting(new FieldSorting(Criteria::SCORE_FIELD, FieldSorting::DESCENDING));
         }
 
-        $minScore = array_map(static fn (ScoreQuery $query) => $query->getScore(), $criteria->getQueries());
+        $minScore = array_map(static fn (ScoreQuery $query): float => $query->getScore(), $criteria->getQueries());
         \assert($minScore !== []);
 
         $minScore = min($minScore);
 
         $query->andHaving('_score >= :_minScore');
-        $query->setParameter('_minScore', $minScore);
+        $query->setParameter('_minScore', $minScore - abs($minScore) * self::SCORE_ROUNDING_TOLERANCE);
         $query->addState(Criteria::SCORE_FIELD);
 
         foreach ($queries->getParameters() as $key => $value) {

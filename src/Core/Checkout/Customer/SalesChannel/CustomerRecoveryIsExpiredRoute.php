@@ -2,18 +2,14 @@
 
 namespace Shopware\Core\Checkout\Customer\SalesChannel;
 
-use Psr\Clock\ClockInterface;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryCollection;
-use Shopware\Core\Checkout\Customer\Aggregate\CustomerRecovery\CustomerRecoveryEntity;
-use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Checkout\Customer\Extension\CustomerRecoveryIsExpiredRouteExtension;
+use Shopware\Core\Checkout\Customer\Service\CustomerRecoveryService;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
+use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
@@ -23,6 +19,7 @@ use Shopware\Core\Framework\Validation\DataValidator;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -35,15 +32,14 @@ class CustomerRecoveryIsExpiredRoute extends AbstractCustomerRecoveryIsExpiredRo
 {
     /**
      * @internal
-     *
-     * @param EntityRepository<CustomerRecoveryCollection> $customerRecoveryRepository
      */
     public function __construct(
-        private readonly EntityRepository $customerRecoveryRepository,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly DataValidator $validator,
-        private readonly ClockInterface $clock,
         private readonly ExtensionDispatcher $extensions,
+        private readonly CustomerRecoveryService $customerRecoveryService,
+        private readonly RequestStack $requestStack,
+        private readonly RateLimiter $rateLimiter,
     ) {
     }
 
@@ -66,17 +62,13 @@ class CustomerRecoveryIsExpiredRoute extends AbstractCustomerRecoveryIsExpiredRo
     {
         $this->validateHash($data, $context);
 
-        $hash = $data->get('hash');
-
-        $customerHashCriteria = new Criteria();
-        $customerHashCriteria->addFilter(new EqualsFilter('hash', $hash));
-
-        $customerRecovery = $this->customerRecoveryRepository->search($customerHashCriteria, $context->getContext())->getEntities()->first();
-        if (!$customerRecovery) {
-            throw CustomerException::customerNotFoundByHash($hash);
+        if (($request = $this->requestStack->getMainRequest()) !== null) {
+            $this->rateLimiter->ensureAccepted(RateLimiter::CUSTOMER_RECOVERY_TOKEN, RateLimitKey::getNetworkKey($request->getClientIp()));
         }
 
-        return new CustomerRecoveryIsExpiredResponse($this->isExpired($customerRecovery));
+        return new CustomerRecoveryIsExpiredResponse(
+            $this->customerRecoveryService->isTokenExpired($data->get('hash'), $context->getContext())
+        );
     }
 
     /**
@@ -99,12 +91,5 @@ class CustomerRecoveryIsExpiredRoute extends AbstractCustomerRecoveryIsExpiredRo
     {
         $validationEvent = new BuildValidationEvent($definition, $data, $context);
         $this->eventDispatcher->dispatch($validationEvent, $validationEvent->getName());
-    }
-
-    private function isExpired(CustomerRecoveryEntity $customerRecovery): bool
-    {
-        $validDateTime = $this->clock->now()->sub(new \DateInterval('PT2H'));
-
-        return $validDateTime > $customerRecovery->getCreatedAt();
     }
 }

@@ -20,12 +20,12 @@ class ProductPriceCollection extends EntityCollection
 
     public function filterByRuleId(string $ruleId): self
     {
-        return $this->filter(static fn (ProductPriceEntity $price) => $ruleId === $price->getRuleId());
+        return $this->filter(static fn (ProductPriceEntity $price): bool => $ruleId === $price->getRuleId());
     }
 
     public function sortByQuantity(): void
     {
-        $this->sort(static fn (ProductPriceEntity $a, ProductPriceEntity $b) => $a->getQuantityStart() <=> $b->getQuantityStart());
+        $this->sort(static fn (ProductPriceEntity $a, ProductPriceEntity $b): int => $a->getQuantityStart() <=> $b->getQuantityStart());
     }
 
     public function sortByPrice(Context $context): void

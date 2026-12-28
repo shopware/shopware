@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Adapter\Asset\AssetService;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\App\Source\SourceResolver;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Migration\MigrationCollectionLoader;
@@ -283,6 +284,13 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SourceResolver::class),
             service('parameter_bag'),
             service('event_dispatcher'),
+            service('logger'),
+            service(AppAssetFileFilter::class),
+        ]);
+
+    $services->set(AppAssetFileFilter::class)
+        ->args([
+            param('shopware.filesystem.allowed_extensions'),
         ]);
 
     // @deprecated tag:v6.8.0 Will be removed

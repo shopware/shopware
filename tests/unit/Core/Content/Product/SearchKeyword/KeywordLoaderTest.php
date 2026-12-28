@@ -30,7 +30,7 @@ class KeywordLoaderTest extends TestCase
         $connection->method('getDatabasePlatform')->willReturn(new MySQLPlatform());
         $connection->expects($this->once())
             ->method('executeQuery')
-            ->with(static::anything(), static::callback(static function (array $params) use ($slops) {
+            ->with(static::anything(), static::callback(static function (array $params) use ($slops): bool {
                 foreach ($slops as $slop) {
                     static::assertContains($slop, $params);
                 }

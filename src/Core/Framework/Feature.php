@@ -47,6 +47,16 @@ class Feature
      */
     private static array $normalizedNames = [];
 
+    /**
+     * @var array<string, string>
+     */
+    private static array $lowercaseNames = [];
+
+    /**
+     * @var array<string, bool>
+     */
+    private static array $majorVersionFlags = [];
+
     public static function normalizeName(string $name): string
     {
         /*
@@ -64,7 +74,9 @@ class Feature
      */
     public static function isMajorVersionFlag(string $name): bool
     {
-        return (bool) \preg_match('/^V\d+_\d+_0_0$/D', self::normalizeName($name));
+        $normalized = self::$normalizedNames[$name] ?? self::normalizeName($name);
+
+        return self::$majorVersionFlags[$normalized] ??= (bool) \preg_match('/^V\d+_\d+_0_0$/D', $normalized);
     }
 
     /**
@@ -144,47 +156,90 @@ class Feature
      */
     public static function isActive(string $feature): bool
     {
-        $env = EnvironmentHelper::getVariable('APP_ENV', 'prod');
-        $feature = self::normalizeName($feature);
+        $feature = self::$normalizedNames[$feature] ?? self::normalizeName($feature);
+        $config = self::$registeredFeatures[$feature] ?? null;
 
-        if (self::$registeredFeatures !== []
-            && !isset(self::$registeredFeatures[$feature])
-            && $env !== 'prod'
+        if ($config === null
+            && self::$registeredFeatures !== []
+            && EnvironmentHelper::getVariable('APP_ENV', 'prod') !== 'prod'
         ) {
             (self::$triggerer ??= new Triggerer())->error('Unknown feature "' . $feature . '"', \E_USER_WARNING);
         }
 
-        // Specific configurations are higher priority then FEATURE_ALL
-        if (self::featureInEnv($feature)) {
-            return self::getFeatureInEnv($feature);
+        if (EnvironmentHelper::hasTransformers()) {
+            return self::resolveActiveWithTransformers($feature, $config);
         }
 
-        if (self::hasConfiguration($feature, 'active')) {
-            return self::getConfiguration($feature, 'active');
+        // Specific configurations have higher priority than FEATURE_ALL
+        if (\array_key_exists($feature, $_SERVER) || \array_key_exists($feature, $_ENV)) {
+            $value = (string) ($_SERVER[$feature] ?? $_ENV[$feature] ?? '');
+
+            return $value && $value !== 'false';
         }
 
-        if (self::isTrue((string) EnvironmentHelper::getVariable('FEATURE_ALL', ''))
-            && (self::$registeredFeatures === [] || \array_key_exists($feature, self::$registeredFeatures))
-        ) {
+        $lowerFeature = self::$lowercaseNames[$feature] ??= \strtolower($feature);
+        if (\array_key_exists($lowerFeature, $_SERVER) || \array_key_exists($lowerFeature, $_ENV)) {
+            $value = (string) ($_SERVER[$lowerFeature] ?? $_ENV[$lowerFeature] ?? '');
+
+            return $value && $value !== 'false';
+        }
+
+        if ($config !== null && \array_key_exists('active', $config)) {
+            return (bool) $config['active'];
+        }
+
+        $featureAll = (string) ($_SERVER['FEATURE_ALL'] ?? $_ENV['FEATURE_ALL'] ?? '');
+        if ($featureAll && $featureAll !== 'false' && ($config !== null || self::$registeredFeatures === [])) {
             return true;
         }
 
-        $major = self::$registeredFeatures[$feature]['major'] ?? null;
-        if (\is_string($major)
-            && self::isMajorVersionFlag($major)
-            && isset(self::$registeredFeatures[self::normalizeName($major)])
-            && self::isActive($major)
-        ) {
+        if ($config === null) {
+            return false;
+        }
+
+        if ((bool) ($config['default'] ?? false)) {
             return true;
         }
 
-        if (!EnvironmentHelper::hasVariable($feature) && !EnvironmentHelper::hasVariable(\strtolower($feature))) {
-            $fallback = self::$registeredFeatures[$feature]['default'] ?? false;
+        $major = $config['major'] ?? null;
+        $hops = 0;
+        while (\is_string($major) && $hops < 10) {
+            ++$hops;
+            $normalizedMajor = self::$normalizedNames[$major] ?? self::normalizeName($major);
+            if (!(self::$majorVersionFlags[$normalizedMajor] ?? self::isMajorVersionFlag($normalizedMajor))) {
+                return false;
+            }
 
-            return (bool) $fallback;
+            $majorConfig = self::$registeredFeatures[$normalizedMajor] ?? null;
+            if ($majorConfig === null) {
+                return false;
+            }
+
+            if (\array_key_exists($normalizedMajor, $_SERVER) || \array_key_exists($normalizedMajor, $_ENV)) {
+                $value = (string) ($_SERVER[$normalizedMajor] ?? $_ENV[$normalizedMajor] ?? '');
+
+                return $value && $value !== 'false';
+            }
+
+            $lowerMajor = self::$lowercaseNames[$normalizedMajor] ??= \strtolower($normalizedMajor);
+            if (\array_key_exists($lowerMajor, $_SERVER) || \array_key_exists($lowerMajor, $_ENV)) {
+                $value = (string) ($_SERVER[$lowerMajor] ?? $_ENV[$lowerMajor] ?? '');
+
+                return $value && $value !== 'false';
+            }
+
+            if (\array_key_exists('active', $majorConfig)) {
+                return (bool) $majorConfig['active'];
+            }
+
+            if ((bool) ($majorConfig['default'] ?? false)) {
+                return true;
+            }
+
+            $major = $majorConfig['major'] ?? null;
         }
 
-        return self::isTrue(trim((string) EnvironmentHelper::getVariable($feature)));
+        return false;
     }
 
     public static function ifActive(string $flagName, \Closure $closure): void
@@ -367,7 +422,7 @@ class Feature
 
     public static function has(string $flag): bool
     {
-        $flag = self::normalizeName($flag);
+        $flag = self::$normalizedNames[$flag] ?? self::normalizeName($flag);
 
         return isset(self::$registeredFeatures[$flag]);
     }
@@ -482,33 +537,48 @@ class Feature
         return \strtolower(\str_replace(['_'], '.', $name));
     }
 
-    private static function hasConfiguration(string $feature, string $key): bool
-    {
-        return \array_key_exists($feature, self::$registeredFeatures) && \array_key_exists($key, self::$registeredFeatures[$feature]);
-    }
-
-    private static function getConfiguration(string $feature, string $key): bool
-    {
-        if (!self::hasConfiguration($feature, $key)) {
-            return false;
-        }
-
-        return (bool) (self::$registeredFeatures[$feature][$key] ?? false);
-    }
-
-    private static function featureInEnv(string $feature): bool
-    {
-        return EnvironmentHelper::hasVariable($feature) || EnvironmentHelper::hasVariable(\strtolower($feature));
-    }
-
-    private static function getFeatureInEnv(string $feature): bool
+    /**
+     * @param FeatureFlagConfig|null $config
+     */
+    private static function resolveActiveWithTransformers(string $feature, ?array $config, int $depth = 0): bool
     {
         if (EnvironmentHelper::hasVariable($feature)) {
             return self::isTrue((string) EnvironmentHelper::getVariable($feature));
         }
 
-        if (EnvironmentHelper::hasVariable(\strtolower($feature))) {
-            return self::isTrue((string) EnvironmentHelper::getVariable(\strtolower($feature)));
+        $lowerFeature = self::$lowercaseNames[$feature] ??= \strtolower($feature);
+        if (EnvironmentHelper::hasVariable($lowerFeature)) {
+            return self::isTrue((string) EnvironmentHelper::getVariable($lowerFeature));
+        }
+
+        if ($config !== null && \array_key_exists('active', $config)) {
+            return (bool) $config['active'];
+        }
+
+        if (self::isTrue((string) EnvironmentHelper::getVariable('FEATURE_ALL', ''))
+            && ($config !== null || self::$registeredFeatures === [])
+        ) {
+            return true;
+        }
+
+        if ($config === null) {
+            return false;
+        }
+
+        if ((bool) ($config['default'] ?? false)) {
+            return true;
+        }
+
+        $major = $config['major'] ?? null;
+        if ($depth < 10 && \is_string($major)) {
+            $normalizedMajor = self::$normalizedNames[$major] ?? self::normalizeName($major);
+            $majorConfig = self::$registeredFeatures[$normalizedMajor] ?? null;
+            if ($majorConfig !== null
+                && (self::$majorVersionFlags[$normalizedMajor] ?? self::isMajorVersionFlag($normalizedMajor))
+                && self::resolveActiveWithTransformers($normalizedMajor, $majorConfig, $depth + 1)
+            ) {
+                return true;
+            }
         }
 
         return false;

@@ -778,7 +778,7 @@ class ProductBuilder
         }
 
         foreach ($grouped as &$group) {
-            usort($group, static fn (array $a, array $b) => $a['quantityStart'] <=> $b['quantityStart']);
+            usort($group, static fn (array $a, array $b): int => $a['quantityStart'] <=> $b['quantityStart']);
         }
         unset($group);
 

@@ -18,6 +18,7 @@ use Shopware\Core\Framework\Log\Package;
 class CodeCoverageIgnoreEvaluationRuleTest extends RuleTestCase
 {
     private const FIXTURE_DIR = __DIR__ . '/data/CodeCoverageIgnoreEvaluation/';
+    private const INLINE_MESSAGE = 'Inline %s is not allowed. Cover the code, or extract it to a method that carries @codeCoverageIgnore and a @see pointing to an existing integration test that exercises it.';
     private const FQCN_PREFIX = 'Shopware\\Tests\\DevOps\\Core\\DevOps\\StaticAnalyse\\PHPStan\\Rules\\data\\CodeCoverageIgnoreEvaluation\\';
 
     /**
@@ -28,7 +29,7 @@ class CodeCoverageIgnoreEvaluationRuleTest extends RuleTestCase
     #[DataProvider('caseProvider')]
     public function testRule(array $fixtures, array $expectedErrors): void
     {
-        $files = array_map(static fn (string $f) => self::FIXTURE_DIR . $f, $fixtures);
+        $files = array_map(static fn (string $f): string => self::FIXTURE_DIR . $f, $fixtures);
 
         $this->analyse($files, $expectedErrors);
     }
@@ -46,7 +47,19 @@ class CodeCoverageIgnoreEvaluationRuleTest extends RuleTestCase
 
         yield 'method-level ignore on pure getter passes' => [['MethodLevelIgnoreOnPureGetterClass.php'], []];
 
-        yield 'no annotation but logic present passes' => [['IgnoreStartEndOnlyClass.php'], []];
+        yield 'an inline block fails' => [
+            ['IgnoreStartEndOnlyClass.php'],
+            [[\sprintf(self::INLINE_MESSAGE, '@codeCoverageIgnoreStart'), 9]],
+        ];
+
+        yield 'inline annotations in a method, a closure and a function fail, a prose mention passes' => [
+            ['InlineIgnoreClass.php'],
+            [
+                [\sprintf(self::INLINE_MESSAGE, '@codeCoverageIgnore'), 9],
+                [\sprintf(self::INLINE_MESSAGE, '@codeCoverageIgnoreStart'), 18],
+                [\sprintf(self::INLINE_MESSAGE, '@codeCoverageIgnoreStart'), 35],
+            ],
+        ];
 
         yield 'prose mention of the annotation is not an annotation' => [['ProseMentionClass.php'], []];
 

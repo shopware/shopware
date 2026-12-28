@@ -72,7 +72,7 @@ class CartServiceTest extends TestCase
         $cartItemRemoveRoute = $this->createMock(AbstractCartItemRemoveRoute::class);
         $cartItemRemoveRoute->expects($this->once())
             ->method('remove')
-            ->with(static::callback(static function (Request $actualRequest) use ($ids) {
+            ->with(static::callback(static function (Request $actualRequest) use ($ids): bool {
                 static::assertSame($ids, $actualRequest->request->all('ids'));
 
                 return true;
@@ -93,7 +93,7 @@ class CartServiceTest extends TestCase
         $cartItemRemoveRoute = $this->createMock(AbstractCartItemRemoveRoute::class);
         $cartItemRemoveRoute->expects($this->once())
             ->method('remove')
-            ->with(static::callback(static function (Request $actualRequest) use ($id) {
+            ->with(static::callback(static function (Request $actualRequest) use ($id): bool {
                 static::assertSame([$id], $actualRequest->request->all('ids'));
 
                 return true;
@@ -114,7 +114,7 @@ class CartServiceTest extends TestCase
         $cartItemUpdateRoute = $this->createMock(AbstractCartItemUpdateRoute::class);
         $cartItemUpdateRoute->expects($this->once())
             ->method('change')
-            ->with(static::callback(static function (Request $actualRequest) use ($id) {
+            ->with(static::callback(static function (Request $actualRequest) use ($id): bool {
                 $items = $actualRequest->request->all('items');
                 static::assertCount(1, $items);
                 static::assertSame($id, $items[0]['id']);
@@ -149,7 +149,7 @@ class CartServiceTest extends TestCase
         $cartItemUpdateRoute = $this->createMock(AbstractCartItemUpdateRoute::class);
         $cartItemUpdateRoute->expects($this->once())
             ->method('change')
-            ->with(static::callback(static function (Request $actualRequest) use ($items) {
+            ->with(static::callback(static function (Request $actualRequest) use ($items): bool {
                 static::assertSame($items, $actualRequest->request->all('items'));
 
                 return true;

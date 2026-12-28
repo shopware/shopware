@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Media\DataAbstractionLayer\ThumbnailReadProjection;
 use Shopware\Core\Content\Media\MediaDefinition;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\JsonField;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -32,7 +33,7 @@ class ThumbnailReadProjectionTest extends TestCase
     public function testNestedProjectionUsesMediaAlias(): void
     {
         $query = new QueryBuilder(static::createStub(Connection::class));
-        $this->projection->project(null, $this->definition, new JsonField('thumbnails_ro', 'thumbnailsRo'), 'product.cover.media', $query);
+        $this->projection->project(null, $this->definition, new JsonField('thumbnails_ro', 'thumbnailsRo'), 'product.cover.media', $query, Context::createDefaultContext());
 
         $select = array_values($query->getSelectParts());
         static::assertCount(1, $select);
@@ -47,7 +48,7 @@ class ThumbnailReadProjectionTest extends TestCase
         $before = $query->getSelectParts();
         $criteria = (new Criteria())->addAssociation('thumbnails');
 
-        $this->projection->project($criteria, $this->definition, new JsonField('thumbnails_ro', 'thumbnailsRo'), 'media', $query);
+        $this->projection->project($criteria, $this->definition, new JsonField('thumbnails_ro', 'thumbnailsRo'), 'media', $query, Context::createDefaultContext());
 
         static::assertSame($before, $query->getSelectParts());
     }
@@ -57,7 +58,7 @@ class ThumbnailReadProjectionTest extends TestCase
         $query = new QueryBuilder(static::createStub(Connection::class));
         $projection = new ThumbnailReadProjection(remoteThumbnailsEnabled: true);
 
-        $projection->project(null, $this->definition, new JsonField('thumbnails_ro', 'thumbnailsRo'), 'media', $query);
+        $projection->project(null, $this->definition, new JsonField('thumbnails_ro', 'thumbnailsRo'), 'media', $query, Context::createDefaultContext());
 
         static::assertSame([], $query->getSelectParts());
     }

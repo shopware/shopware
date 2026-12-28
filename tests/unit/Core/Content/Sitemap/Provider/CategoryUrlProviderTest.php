@@ -166,7 +166,7 @@ class CategoryUrlProviderTest extends TestCase
 
         $this->queryBuilder
             ->method('andWhere')
-            ->willReturnCallback(function ($parameter) {
+            ->willReturnCallback(function ($parameter): ?QueryBuilder {
                 $this->assertNotSame(
                     '`category`.id NOT IN (:categoryIds)',
                     $parameter,

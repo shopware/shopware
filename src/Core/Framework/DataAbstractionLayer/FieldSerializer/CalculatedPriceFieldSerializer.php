@@ -60,7 +60,7 @@ class CalculatedPriceFieldSerializer extends JsonFieldSerializer
         }
 
         $taxRules = array_map(
-            static fn (array $tax) => new TaxRule(
+            static fn (array $tax): TaxRule => new TaxRule(
                 (float) $tax['taxRate'],
                 (float) $tax['percentage']
             ),
@@ -68,7 +68,7 @@ class CalculatedPriceFieldSerializer extends JsonFieldSerializer
         );
 
         $calculatedTaxes = array_map(
-            static fn (array $tax) => new CalculatedTax(
+            static fn (array $tax): CalculatedTax => new CalculatedTax(
                 (float) $tax['tax'],
                 (float) $tax['taxRate'],
                 (float) $tax['price'],

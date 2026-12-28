@@ -49,7 +49,7 @@ class MaintenanceModeResolverTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(MaintenanceModeRequestEvent::class))
-            ->willReturnCallback(static function (MaintenanceModeRequestEvent $event) {
+            ->willReturnCallback(static function (MaintenanceModeRequestEvent $event): MaintenanceModeRequestEvent {
                 static::assertTrue($event->isClientAllowed());
                 $event->disallowClient();
 
@@ -67,7 +67,7 @@ class MaintenanceModeResolverTest extends TestCase
         $eventDispatcher->expects($this->once())
             ->method('dispatch')
             ->with(static::isInstanceOf(MaintenanceModeRequestEvent::class))
-            ->willReturnCallback(static function (MaintenanceModeRequestEvent $event) {
+            ->willReturnCallback(static function (MaintenanceModeRequestEvent $event): MaintenanceModeRequestEvent {
                 static::assertFalse($event->isClientAllowed());
                 $event->allowClient();
 

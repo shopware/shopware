@@ -18,7 +18,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\Validation;
 
 /**
@@ -42,13 +43,11 @@ class FlowTemplateConfigFieldSerializerTest extends TestCase
 
     public function testSerializeWithInvalidConfigArray(): void
     {
-        static::expectException(WriteConstraintViolationException::class);
-
-        $this->encode([
+        WriteViolations::assertRejectedAt(['/someId/eventName' => Type::INVALID_TYPE_ERROR], fn (): ?string => $this->encode([
             'eventName' => 111,
             'description' => 'description test',
             'sequences' => [],
-        ]);
+        ]));
     }
 
     public function testSerializeWithValidConfigArray(): void

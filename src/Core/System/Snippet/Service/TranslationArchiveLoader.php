@@ -35,6 +35,7 @@ class TranslationArchiveLoader
         private readonly TranslationConfig $config,
         private readonly Filesystem $filesystem,
         private readonly string $cacheDir,
+        private readonly TranslationSourceResolver $sourceResolver,
     ) {
     }
 
@@ -43,10 +44,14 @@ class TranslationArchiveLoader
      */
     public function download(array $locales, ?\DateTimeInterface $newestUpdatedAt = null): void
     {
-        foreach ($locales as $locale) {
-            if (!$this->config->languages->has($locale)) {
-                throw SnippetException::languageDoesNotExist($locale);
-            }
+        $this->assertLanguagesExist($locales);
+
+        $package = $this->sourceResolver->getPackage();
+
+        if ($package !== null) {
+            $this->downloadPackage($locales, $package);
+
+            return;
         }
 
         $manifestUrl = $this->config->archiveManifestUrl;
@@ -55,6 +60,48 @@ class TranslationArchiveLoader
             throw SnippetException::translationArchiveUnavailable('no archive manifest is configured');
         }
 
+        $this->downloadFromManifest($locales, $manifestUrl, $newestUpdatedAt);
+    }
+
+    /**
+     * @param list<string> $locales
+     */
+    public function downloadPackage(array $locales, string $package): void
+    {
+        $this->assertLanguagesExist($locales);
+
+        $packagesUrl = $this->config->archivePackagesUrl;
+
+        if ($packagesUrl === null) {
+            throw SnippetException::translationArchiveUnavailable('no archive packages URL is configured');
+        }
+
+        if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*\z/', $package) !== 1) {
+            throw SnippetException::translationArchiveUnavailable(\sprintf('"%s" is not a valid package name', $package));
+        }
+
+        $manifestPath = rtrim($packagesUrl->getPath(), '/') . '/' . $package . '/manifest.json';
+
+        $this->downloadFromManifest($locales, $packagesUrl->withPath($manifestPath));
+    }
+
+    /**
+     * @param list<string> $locales
+     */
+    private function assertLanguagesExist(array $locales): void
+    {
+        foreach ($locales as $locale) {
+            if (!$this->config->languages->has($locale)) {
+                throw SnippetException::languageDoesNotExist($locale);
+            }
+        }
+    }
+
+    /**
+     * @param list<string> $locales
+     */
+    private function downloadFromManifest(array $locales, UriInterface $manifestUrl, ?\DateTimeInterface $newestUpdatedAt = null): void
+    {
         [$archiveUrl, $checksum, $committedAt] = $this->fetchManifest($manifestUrl);
 
         if ($newestUpdatedAt !== null && ($committedAt === null || $committedAt->getTimestamp() < $newestUpdatedAt->getTimestamp())) {
@@ -96,7 +143,7 @@ class TranslationArchiveLoader
     /**
      * @return array{UriInterface, string, \DateTimeImmutable|null}
      */
-    private function fetchManifest(Uri $manifestUrl): array
+    private function fetchManifest(UriInterface $manifestUrl): array
     {
         try {
             $manifest = json_decode($this->client->request('GET', $manifestUrl)->getBody()->getContents(), true, flags: \JSON_THROW_ON_ERROR);

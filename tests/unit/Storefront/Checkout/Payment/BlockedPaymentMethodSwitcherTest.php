@@ -71,7 +71,7 @@ class BlockedPaymentMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof PaymentMethodChangedError
+            static fn ($error): bool => $error instanceof PaymentMethodChangedError
         );
 
         static::assertCount(0, $errorCollectionFiltered);
@@ -88,7 +88,7 @@ class BlockedPaymentMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof PaymentMethodChangedError
+            static fn ($error): bool => $error instanceof PaymentMethodChangedError
         );
         static::assertCount(1, $errorCollectionFiltered);
         $error = $errorCollectionFiltered->first();
@@ -121,7 +121,7 @@ class BlockedPaymentMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof PaymentMethodChangedError
+            static fn ($error): bool => $error instanceof PaymentMethodChangedError
         );
         static::assertCount(1, $errorCollectionFiltered);
         $error = $errorCollectionFiltered->first();
@@ -147,7 +147,7 @@ class BlockedPaymentMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof PaymentMethodChangedError
+            static fn ($error): bool => $error instanceof PaymentMethodChangedError
         );
         static::assertCount(2, $errorCollectionFiltered);
 
@@ -187,7 +187,7 @@ class BlockedPaymentMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof PaymentMethodChangedError
+            static fn ($error): bool => $error instanceof PaymentMethodChangedError
         );
 
         static::assertCount(1, $errorCollectionFiltered);
@@ -231,7 +231,7 @@ class BlockedPaymentMethodSwitcherTest extends TestCase
         static::assertSame('default-payment-method-id', $newPaymentMethod->getId());
 
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof PaymentMethodChangedError
+            static fn ($error): bool => $error instanceof PaymentMethodChangedError
         );
         static::assertCount(1, $errorCollectionFiltered);
         $error = $errorCollectionFiltered->first();
@@ -260,7 +260,7 @@ class BlockedPaymentMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof PaymentMethodChangedError
+            static fn ($error): bool => $error instanceof PaymentMethodChangedError
         );
 
         static::assertCount(0, $errorCollectionFiltered);
@@ -286,7 +286,7 @@ class BlockedPaymentMethodSwitcherTest extends TestCase
 
         // Assert notices
         $errorCollectionFiltered = $errorCollection->filter(
-            static fn ($error) => $error instanceof PaymentMethodChangedError
+            static fn ($error): bool => $error instanceof PaymentMethodChangedError
         );
         static::assertCount(1, $errorCollectionFiltered);
         $error = $errorCollectionFiltered->first();

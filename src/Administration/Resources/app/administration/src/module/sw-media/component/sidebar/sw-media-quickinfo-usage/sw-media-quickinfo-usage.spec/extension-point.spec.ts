@@ -70,7 +70,7 @@ describe('sw-media-quickinfo-usage extension point', () => {
             global: {
                 stubs: {
                     'router-link': RouterLinkStub,
-                    'sw-loader': true,
+                    'mt-loader': true,
                     'sw-extension-component-section': await wrapTestComponent('sw-extension-component-section', {
                         sync: true,
                     }),

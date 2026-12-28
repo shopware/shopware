@@ -78,6 +78,7 @@
 
             {% block sw_login_login_password_field %}
             <mt-password-field
+                ref="swLoginLoginPasswordField"
                 v-model="password"
                 name="sw-field--password"
                 :label="$t('sw-login.index.labelPassword')"

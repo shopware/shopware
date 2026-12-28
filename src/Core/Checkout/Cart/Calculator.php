@@ -61,12 +61,10 @@ class Calculator
         }
 
         return $calculated->filter(
-            static function (LineItem $lineItem) use ($filter, $context) {
-                $match = $filter->match(
+            static function (LineItem $lineItem) use ($filter, $context): bool {
+                return $filter->match(
                     new LineItemScope($lineItem, $context)
                 );
-
-                return $match;
             }
         );
     }

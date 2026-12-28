@@ -15,11 +15,9 @@ use Shopware\Core\Framework\Webhook\Message\WebhookEventMessage;
 use Shopware\Core\Framework\Webhook\Outbox\DeliveryResponse;
 use Shopware\Core\Framework\Webhook\Outbox\OutboxEntry;
 use Shopware\Core\Framework\Webhook\Outbox\OutboxInsert;
-use Shopware\Core\Framework\Webhook\Outbox\StreamLockService;
 use Shopware\Core\Framework\Webhook\Outbox\WebhookOutboxStore;
 use Shopware\Core\Test\Integration\Builder\Webhook\WebhookBuilder;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
-use Symfony\Component\Clock\MockClock;
 
 /**
  * @internal
@@ -690,12 +688,8 @@ class WebhookOutboxStoreTest extends TestCase
         static::assertNull($this->store->markRunning($this->ids->get('evt-1')));
     }
 
-    public function testDeliveryWriteRestartsOrphanCleanupGracePeriod(): void
+    public function testRecordOutboxEntryLeavesAnExistingStreamRowUntouched(): void
     {
-        $clock = new MockClock(new \DateTimeImmutable('2024-01-01 12:00:00'));
-        $store = new WebhookOutboxStore($this->connection, $clock);
-        $streamLockService = new StreamLockService($this->connection, $clock);
-
         WebhookBuilder::withoutOwner()->id($this->ids->get('wh-1'))->insert($this->connection);
         $message = $this->createMessage('evt-1', 'wh-1');
         $partitionKey = Hasher::hashBinary($message->getPartitionKey(), 'xxh128');
@@ -703,23 +697,16 @@ class WebhookOutboxStoreTest extends TestCase
         $this->connection->insert('webhook_stream', [
             'id' => Uuid::randomBytes(),
             'partition_key' => $partitionKey,
-            'created_at' => $clock->now()
-                ->modify(\sprintf('-%d seconds', StreamLockService::ORPHAN_GRACE_SECONDS + 1))
-                ->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+            'created_at' => '2024-01-01 12:00:00.000',
         ]);
+        $streamRow = $this->connection->fetchAssociative('SELECT * FROM webhook_stream WHERE partition_key = :pk', ['pk' => $partitionKey]);
 
-        static::assertNotNull($store->recordOutboxEntry($this->toEntry($message)));
+        static::assertNotNull($this->store->recordOutboxEntry($this->toEntry($message)));
 
-        // Remove the delivery so cleanup must rely on the refreshed grace window.
-        $this->connection->executeStatement(
-            'DELETE FROM webhook_delivery WHERE partition_key = :pk',
-            ['pk' => $partitionKey]
-        );
-
-        $streamLockService->deleteOrphanedStreams(100);
-        static::assertNotFalse(
-            $this->connection->fetchOne('SELECT 1 FROM webhook_stream WHERE partition_key = :pk', ['pk' => $partitionKey]),
-            'a delivery write must restart the stream cleanup grace period'
+        static::assertSame(
+            $streamRow,
+            $this->connection->fetchAssociative('SELECT * FROM webhook_stream WHERE partition_key = :pk', ['pk' => $partitionKey]),
+            'every enqueue of a partition shares this row; writing it inside a caller\'s transaction fails with 1020 under MariaDB snapshot isolation'
         );
     }
 

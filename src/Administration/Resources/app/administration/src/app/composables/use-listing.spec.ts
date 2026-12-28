@@ -4,6 +4,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createRouter, createWebHashHistory } from 'vue-router';
 import type { RouteLocationRaw, Router } from 'vue-router';
+import type { EntityChange } from 'src/app/service/entity-change.service';
 import useListing from './use-listing';
 import type { UseListingOptions, UseListingReturn } from './use-listing';
 
@@ -348,5 +349,75 @@ describe('src/app/composables/use-listing', () => {
 
         await expect(listing.addQueryScores('shirt', originalCriteria)).resolves.toBe(originalCriteria);
         expect(listing.searchRankingFields.value).toEqual({});
+    });
+});
+
+describe('src/app/composables/use-listing refetch on entity changes', () => {
+    const productChange: EntityChange = { entity: 'product', ids: ['product-id'], operation: 'upsert' };
+
+    // A list page on page 2 of 100 rows; it records the loads after the first, with the listing state they read.
+    async function openListPage(refetchOnChangeOf?: string) {
+        const loads: Array<{ silent?: boolean; page: number; term?: string }> = [];
+        let listing: UseListingReturn | undefined = undefined;
+        const page = await mountListing(
+            {
+                refetchOnChangeOf,
+                getList: jest.fn((options?: { silent?: boolean }) => {
+                    if (listing) {
+                        loads.push({ ...options, page: listing.page.value, term: listing.term.value });
+                    }
+                }),
+            },
+            { name: 'sw.product.index', query: { page: '2', limit: '25', term: 'shirt' } },
+        );
+        listing = page.listing;
+        listing.total.value = 100;
+
+        return { ...page, loads };
+    }
+
+    async function publish(change: EntityChange): Promise<void> {
+        Shopware.Service('entityChangeService').publish([change], {
+            name: 'Copilot',
+            baseUrl: 'https://app.example',
+            permissions: {},
+            type: 'app',
+        });
+        await flushPromises();
+    }
+
+    /** @characterization */
+    it('should refetch silently with its current criteria when an app changes the entity it lists', async () => {
+        const { loads } = await openListPage('product');
+
+        await publish(productChange);
+
+        expect(loads).toEqual([{ silent: true, page: 2, term: 'shirt' }]);
+    });
+
+    /** @characterization */
+    it('should go back one page silently when deletions empty the current page', async () => {
+        const { listing, loads, router } = await openListPage('product');
+        listing.total.value = 25;
+
+        await publish({ ...productChange, operation: 'delete' });
+
+        expect(router.currentRoute.value.query.page).toBe('1');
+        expect(loads).toEqual([
+            { silent: true, page: 2, term: 'shirt' },
+            { silent: true, page: 1, term: 'shirt' },
+        ]);
+    });
+
+    /** @characterization */
+    it('should load the page a merchant opens while going back one page waits for the router', async () => {
+        const { listing, loads, router } = await openListPage('product');
+        listing.total.value = 25;
+        router.beforeEach((to) => to.query.page !== '1' || new Promise<boolean>(() => {}));
+
+        await publish({ ...productChange, operation: 'delete' });
+        await router.push({ query: { ...router.currentRoute.value.query, page: '3' } });
+
+        expect(loads.at(-1)).toEqual({ page: 3, term: 'shirt' });
     });
 });

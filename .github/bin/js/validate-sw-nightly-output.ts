@@ -5,10 +5,9 @@
  *  - Shape + length: enforce the field rules the agent only had as prompt hints.
  *  - Secret-pattern scan: catches accidental or attacker-induced leakage.
  *
- * The secret patterns and the label catalogue are duplicated from
- * validate-sw-triage-output.ts on purpose (that file validates at top level and
- * cannot be imported without executing) — KEEP THEM IN SYNC, and keep the label
- * set in sync with .agents/skills/sw-triage/references/DOMAINS.md.
+ * The secret patterns are duplicated from validate-sw-triage-output.ts on purpose
+ * (that file validates at top level and cannot be imported without executing) —
+ * KEEP THEM IN SYNC. The label catalogue comes from .github/domains.json.
  *
  * No runtime dependencies; run with `node validate-sw-nightly-output.ts <file>`
  * (Node >= 22.6 strips types natively). Invoked by
@@ -18,30 +17,14 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 
+import { loadDomainConfig } from './domain-label.ts';
+
 const CONFIDENCES = new Set<string>(['confirmed', 'plausible', 'mechanism-tbd']);
 
-// KEEP IN SYNC with validate-sw-triage-output.ts and DOMAINS.md.
+const DOMAIN_CONFIG = loadDomainConfig();
 const VALID_LABELS = new Set<string>([
-    'domain/framework',
-    'domain/inventory',
-    'domain/discovery',
-    'domain/checkout',
-    'domain/crm-after-sales',
-    'domain/b2b',
-    'domain/dx-tools',
-    'domain/quality-ops',
-    'domain/service-enablement',
-    'domain/ux',
-    'domain/customer-support',
-    'domain/product-ops',
-    'service/data-intelligence',
-    'service/business-capabilities',
-    'service/data-&-ai-enablement',
-    'service/shopping-experience',
-    'service/databus-nexus',
-    'component/core',
-    'component/administration',
-    'component/storefront',
+    ...DOMAIN_CONFIG.labels,
+    ...DOMAIN_CONFIG.layerComponents.map((rule) => rule.component),
 ]);
 
 const LIMITS = {
@@ -201,7 +184,7 @@ export function validateNightlyOutput(parsed: unknown): string[] {
             }
             if (cluster.owner_label !== null && !VALID_LABELS.has(cluster.owner_label as string)) {
                 violations.push(
-                    `${at}.owner_label not null and not in DOMAINS.md catalogue: ${JSON.stringify(cluster.owner_label)}`,
+                    `${at}.owner_label not null and not in the .github/domains.json catalogue: ${JSON.stringify(cluster.owner_label)}`,
                 );
             }
             if (typeof cluster.known_cluster !== 'boolean') {

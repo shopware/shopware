@@ -9,6 +9,10 @@ snippets sw-media
   source src/module/sw-media/snippet/en.json
 
 keys
+  sw-media.aiOrigin.ai_generated
+  sw-media.aiOrigin.ai_modified
+  sw-media.aiOrigin.label
+  sw-media.aiOrigin.placeholder
   sw-media.captions.addModal.buttonAdd  {count}  plural/2
   sw-media.captions.addModal.buttonNext
   sw-media.captions.addModal.buttonUpload

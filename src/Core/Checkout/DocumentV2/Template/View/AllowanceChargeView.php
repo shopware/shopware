@@ -49,18 +49,18 @@ final readonly class AllowanceChargeView
      *
      * @return list<self>
      */
-    public static function listFromOrder(OrderEntity $order, array $lineItems): array
+    public static function listFromOrder(OrderEntity $order, array $lineItems, ?TaxExemptionView $taxExemption = null): array
     {
         $isGross = NetAmount::isOrderGross($order);
 
         $views = [
-            ...self::fromDeliveryCosts($order, $isGross),
-            ...self::fromPromotionLineItems($order, $isGross),
+            ...self::fromDeliveryCosts($order, $isGross, $taxExemption),
+            ...self::fromPromotionLineItems($order, $isGross, $taxExemption),
         ];
 
         return [
             ...$views,
-            ...self::fromRoundingDifferences($order, $isGross, $lineItems, $views),
+            ...self::fromRoundingDifferences($order, $isGross, $lineItems, $views, $taxExemption),
         ];
     }
 
@@ -70,7 +70,7 @@ final readonly class AllowanceChargeView
      *
      * @return list<self>
      */
-    private static function fromRoundingDifferences(OrderEntity $order, bool $isGross, array $lineItems, array $allowanceCharges): array
+    private static function fromRoundingDifferences(OrderEntity $order, bool $isGross, array $lineItems, array $allowanceCharges, ?TaxExemptionView $taxExemption): array
     {
         if ($order->getTaxCalculationType() !== SalesChannelDefinition::CALCULATION_TYPE_VERTICAL) {
             return [];
@@ -112,7 +112,7 @@ final readonly class AllowanceChargeView
                 calculationPercent: null,
                 reasonCode: null,
                 reason: 'Rounding difference',
-                taxCategory: TaxCategory::fromRate($taxRate),
+                taxCategory: TaxExemptionView::getTaxCategory($taxExemption, $taxRate),
                 taxRate: $taxRate,
             );
         }
@@ -123,7 +123,7 @@ final readonly class AllowanceChargeView
     /**
      * @return list<self>
      */
-    private static function fromDeliveryCosts(OrderEntity $order, bool $isGross): array
+    private static function fromDeliveryCosts(OrderEntity $order, bool $isGross, ?TaxExemptionView $taxExemption): array
     {
         $views = [];
 
@@ -144,7 +144,7 @@ final readonly class AllowanceChargeView
                     calculationPercent: null,
                     reasonCode: AllowanceChargeReason::SHIPPING_AND_HANDLING,
                     reason: AllowanceChargeReason::SHIPPING_AND_HANDLING->defaultLabel(),
-                    taxCategory: TaxCategory::ZERO_RATED,
+                    taxCategory: TaxExemptionView::getTaxCategory($taxExemption, 0.0),
                     taxRate: 0.0,
                 );
 
@@ -164,7 +164,7 @@ final readonly class AllowanceChargeView
                     calculationPercent: null,
                     reasonCode: AllowanceChargeReason::SHIPPING_AND_HANDLING,
                     reason: AllowanceChargeReason::SHIPPING_AND_HANDLING->defaultLabel(),
-                    taxCategory: TaxCategory::fromRate($tax->getTaxRate()),
+                    taxCategory: TaxExemptionView::getTaxCategory($taxExemption, $tax->getTaxRate()),
                     taxRate: $tax->getTaxRate(),
                 );
             }
@@ -176,10 +176,10 @@ final readonly class AllowanceChargeView
     /**
      * @return list<self>
      */
-    private static function fromPromotionLineItems(OrderEntity $order, bool $isGross): array
+    private static function fromPromotionLineItems(OrderEntity $order, bool $isGross, ?TaxExemptionView $taxExemption): array
     {
         $views = [];
-        self::appendPromotionLineItems($order->getLineItems(), $isGross, $views);
+        self::appendPromotionLineItems($order->getLineItems(), $isGross, $views, $taxExemption);
 
         return $views;
     }
@@ -191,10 +191,11 @@ final readonly class AllowanceChargeView
         ?OrderLineItemCollection $lineItems,
         bool $isGross,
         array &$views,
+        ?TaxExemptionView $taxExemption,
     ): void {
         foreach ($lineItems ?? [] as $lineItem) {
-            self::appendPromotionLineItem($lineItem, $isGross, $views);
-            self::appendPromotionLineItems($lineItem->getChildren(), $isGross, $views);
+            self::appendPromotionLineItem($lineItem, $isGross, $views, $taxExemption);
+            self::appendPromotionLineItems($lineItem->getChildren(), $isGross, $views, $taxExemption);
         }
     }
 
@@ -205,6 +206,7 @@ final readonly class AllowanceChargeView
         OrderLineItemEntity $lineItem,
         bool $isGross,
         array &$views,
+        ?TaxExemptionView $taxExemption,
     ): void {
         if (!\in_array(
             $lineItem->getType(),
@@ -239,6 +241,7 @@ final readonly class AllowanceChargeView
                 $isCharge,
                 $isPercentage,
                 $discountValue,
+                $taxExemption,
             );
 
             return;
@@ -261,7 +264,7 @@ final readonly class AllowanceChargeView
                 calculationPercent: $isPercentage ? $discountValue : null,
                 reasonCode: $isCharge ? null : AllowanceChargeReason::DISCOUNT,
                 reason: $lineItem->getReferencedId() ?? ($lineItem->getLabel() ?: AllowanceChargeReason::DISCOUNT->defaultLabel()),
-                taxCategory: TaxCategory::fromRate($tax->getTaxRate()),
+                taxCategory: TaxExemptionView::getTaxCategory($taxExemption, $tax->getTaxRate()),
                 taxRate: $tax->getTaxRate(),
             );
         }
@@ -274,6 +277,7 @@ final readonly class AllowanceChargeView
         bool $isCharge,
         bool $isPercentage,
         float $discountValue,
+        ?TaxExemptionView $taxExemption,
     ): self {
         $amount = self::signedAmount(
             $isCharge,
@@ -291,7 +295,7 @@ final readonly class AllowanceChargeView
             calculationPercent: $isPercentage ? $discountValue : null,
             reasonCode: $isCharge ? null : AllowanceChargeReason::DISCOUNT,
             reason: $lineItem->getReferencedId() ?? ($lineItem->getLabel() ?: AllowanceChargeReason::DISCOUNT->defaultLabel()),
-            taxCategory: TaxCategory::ZERO_RATED,
+            taxCategory: TaxExemptionView::getTaxCategory($taxExemption, 0.0),
             taxRate: 0.0,
         );
     }

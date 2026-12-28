@@ -49,6 +49,9 @@ class BatchImportStrategyTest extends ImportStrategyTestCase
         static::assertSame([], $result->failedRecords);
     }
 
+    /**
+     * @param non-empty-string $method
+     */
     #[DataProvider('importProvider')]
     public function testSuccessfulCommit(Config $config, string $method): void
     {
@@ -92,7 +95,7 @@ class BatchImportStrategyTest extends ImportStrategyTestCase
         $writeResult = new EntityWrittenContainerEvent(Context::createDefaultContext(), new NestedEventCollection(), []);
 
         $this->repository->expects($this->exactly(3))->method('create')->willReturnCallback(
-            static function () use ($writeResult) {
+            static function () use ($writeResult): EntityWrittenContainerEvent {
                 static $counter = 0;
                 if ($counter++ < 2) {
                     throw new \Exception('Error');

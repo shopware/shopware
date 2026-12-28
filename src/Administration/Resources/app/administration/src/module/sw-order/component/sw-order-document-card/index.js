@@ -349,8 +349,17 @@ export default {
                 return document.documentType?.translated?.name ?? document.documentType?.name ?? '';
             }
 
+            // @deprecated tag:v6.9.0 - Removed with document generation v1, together with the legacy ZUGFeRD document types.
+            // Those are labelled by their family, matching v2 where ZUGFeRD is a file format. Only where the formats
+            // column tells them apart: not with document generation v1, whose formats do not name ZUGFeRD, and not in
+            // the attach view, which has no formats column.
+            const labelledByFamily = this.feature.isActive('DOCUMENT_GENERATION_REWORK') && !this.attachView;
+            const documentType = labelledByFamily
+                ? (this.documentV2Service.getDocumentFamily(technicalName) ?? technicalName)
+                : technicalName;
+
             return this.documentV2Service.getDocumentTypeLabel(
-                technicalName,
+                documentType,
                 this.supportedDocumentTypes[technicalName]?.label,
             );
         },

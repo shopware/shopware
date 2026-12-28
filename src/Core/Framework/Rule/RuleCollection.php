@@ -49,7 +49,7 @@ class RuleCollection extends Collection
         return new static(
             array_filter(
                 $this->flat,
-                static fn (Rule $rule) => $rule instanceof $class
+                static fn (Rule $rule): bool => $rule instanceof $class
             )
         );
     }

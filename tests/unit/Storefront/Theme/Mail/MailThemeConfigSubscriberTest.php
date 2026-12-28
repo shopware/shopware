@@ -10,6 +10,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextService;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelException;
 use Shopware\Core\Test\Generator;
@@ -102,7 +103,7 @@ class MailThemeConfigSubscriberTest extends TestCase
         $contextFactory
             ->expects($this->exactly(2))
             ->method('create')
-            ->willReturnCallback(static function (string $token, string $salesChannelId, array $options) use (&$requestedOptions, $context, $salesChannelContext) {
+            ->willReturnCallback(static function (string $token, string $salesChannelId, array $options) use (&$requestedOptions, $context, $salesChannelContext): SalesChannelContext {
                 $requestedOptions[] = $options;
                 if (\array_key_exists(SalesChannelContextService::CURRENCY_ID, $options)) {
                     throw SalesChannelException::currencyNotFound($context->getCurrencyId());
@@ -138,7 +139,7 @@ class MailThemeConfigSubscriberTest extends TestCase
         $contextFactory
             ->expects($this->exactly(2))
             ->method('create')
-            ->willReturnCallback(static function (string $token, string $salesChannelId, array $options) use (&$requestedOptions, $context, $salesChannelContext) {
+            ->willReturnCallback(static function (string $token, string $salesChannelId, array $options) use (&$requestedOptions, $context, $salesChannelContext): SalesChannelContext {
                 $requestedOptions[] = $options;
                 if (\array_key_exists(SalesChannelContextService::LANGUAGE_ID, $options)) {
                     throw SalesChannelException::providedLanguageNotAvailable($context->getLanguageId(), [Uuid::randomHex()]);
@@ -174,7 +175,7 @@ class MailThemeConfigSubscriberTest extends TestCase
         $contextFactory
             ->expects($this->exactly(3))
             ->method('create')
-            ->willReturnCallback(static function (string $token, string $salesChannelId, array $options) use (&$requestedOptions, $context, $salesChannelContext) {
+            ->willReturnCallback(static function (string $token, string $salesChannelId, array $options) use (&$requestedOptions, $context, $salesChannelContext): SalesChannelContext {
                 $requestedOptions[] = $options;
                 if (\array_key_exists(SalesChannelContextService::CURRENCY_ID, $options)) {
                     throw SalesChannelException::currencyNotFound($context->getCurrencyId());

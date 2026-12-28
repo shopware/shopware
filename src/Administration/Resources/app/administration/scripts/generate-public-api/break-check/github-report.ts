@@ -67,14 +67,18 @@ export function printAnnotations(findings: Finding[], level: AnnotationLevel, ad
 /**
  * @private
  *
- * The summary of the job in Markdown: the summary of the break check as text, and a note when breaks do not
- * fail the check.
+ * The summary of the job in Markdown: the summary of the break check as text, a note when breaks do not fail
+ * the check, and a link to `details`, the page that shows the findings.
  */
-export function printJobSummary(findings: Finding[], level: AnnotationLevel): string {
+export function printJobSummary(
+    findings: Finding[],
+    { level, details }: { level: AnnotationLevel; details?: string },
+): string {
     return [
         '## Administration public API',
         '',
         ...(level === 'warning' ? ['Report only: unannounced breaks do not fail this check yet.', ''] : []),
+        ...(details === undefined ? [] : [`[Open the findings with their fixes](${details})`, '']),
         '```text',
         printFindings(findings).trimEnd(),
         '```',

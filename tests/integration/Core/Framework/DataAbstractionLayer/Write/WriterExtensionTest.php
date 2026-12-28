@@ -111,7 +111,7 @@ class WriterExtensionTest extends TestCase
         static::assertInstanceOf(EntityCollection::class, $productExtensions);
         static::assertContainsOnlyInstancesOf(ArrayEntity::class, $productExtensions);
         /** @var EntityCollection<ArrayEntity> $productExtensions */
-        $productExtensions->sort(static fn (ArrayEntity $a, ArrayEntity $b) => $a->get('name') <=> $b->get('name'));
+        $productExtensions->sort(static fn (ArrayEntity $a, ArrayEntity $b): int => $a->get('name') <=> $b->get('name'));
 
         static::assertCount(2, $productExtensions);
         $first = $productExtensions->first();
@@ -151,7 +151,7 @@ class WriterExtensionTest extends TestCase
         static::assertInstanceOf(EntityCollection::class, $productExtensions);
         static::assertContainsOnlyInstancesOf(ArrayEntity::class, $productExtensions);
         /** @var EntityCollection<ArrayEntity> $productExtensions */
-        $productExtensions->sort(static fn (ArrayEntity $a, ArrayEntity $b) => $a->get('name') <=> $b->get('name'));
+        $productExtensions->sort(static fn (ArrayEntity $a, ArrayEntity $b): int => $a->get('name') <=> $b->get('name'));
 
         static::assertCount(2, $productExtensions);
         $first = $productExtensions->first();

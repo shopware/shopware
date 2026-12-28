@@ -445,4 +445,39 @@ describe('module/sw-import-export/components/sw-import-export-edit-profile-modal
         visibleMappings = wrapper.findAll('.sw-data-grid__body .sw-data-grid__row');
         expect(visibleMappings).toHaveLength(3);
     });
+
+    /**
+     * Moving a mapping after the search was cleared, but before the list was refreshed, dropped all other mappings.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/4448
+     */
+    it('should keep the mappings hidden by a stale search filter when moving a mapping', async () => {
+        const profile = getProfileMock();
+        profile.systemDefault = false;
+
+        wrapper = await createWrapper(profile);
+        await flushPromises();
+
+        const searchInput = wrapper.find('.mt-search input');
+
+        searchInput.element.value = 'i';
+        await searchInput.trigger('input');
+        await searchInput.trigger('change');
+
+        expect(wrapper.findAll('.sw-data-grid__body .sw-data-grid__row')).toHaveLength(2);
+
+        searchInput.element.value = '';
+        await searchInput.trigger('input');
+
+        const downwardsButton = wrapper.find('.sw-data-grid__row--0 .sw-data-grid__cell--position button:last-of-type');
+        expect(downwardsButton.attributes('disabled')).toBeUndefined();
+
+        await downwardsButton.trigger('click');
+
+        const emittedMappings = wrapper.emitted('update-mapping')[0][0];
+
+        expect(emittedMappings.map((mapping) => mapping.key)).toEqual(['id', 'parentId', 'productNumber']);
+        expect(profile.mapping.map((mapping) => mapping.key)).toEqual(['id', 'parentId', 'productNumber']);
+        expect(wrapper.findAll('.sw-data-grid__body .sw-data-grid__row')).toHaveLength(3);
+    });
 });

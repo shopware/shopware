@@ -84,7 +84,7 @@ async function createWrapper({
                     emits: ['click'],
                     template: '<button @click="$emit(\'click\')"><slot></slot></button>',
                 },
-                'sw-loader': true,
+                'mt-loader': true,
             },
         },
     });

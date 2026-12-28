@@ -33,11 +33,47 @@ type BetweenValue = {
     to: string | null;
 };
 
-/**
- * Field types whose compared value is a list. Used to pick the "is one of / is none of" operator labels
- * over "is equal to / is not equal to".
- */
-const LIST_VALUED_FIELD_TYPES = ['multi-entity-id-select', 'multi-select', 'tagged'];
+const FIELD_TYPE = {
+    BOOL: 'bool',
+    DATE: 'date',
+    DATETIME: 'datetime',
+    MULTI_ENTITY_SELECT: 'multi-entity-id-select',
+    MULTI_SELECT: 'multi-select',
+    SINGLE_ENTITY_SELECT: 'single-entity-id-select',
+    SINGLE_SELECT: 'single-select',
+    TAGGED: 'tagged',
+    TIMEZONE: 'timezone',
+} as const;
+
+const FIELD_TYPE_GROUP: Record<'DATE' | 'ENTITY_SELECT' | 'LIST_VALUED' | 'OPTION_SELECT', string[]> = {
+    DATE: [FIELD_TYPE.DATE, FIELD_TYPE.DATETIME],
+    ENTITY_SELECT: [FIELD_TYPE.MULTI_ENTITY_SELECT, FIELD_TYPE.SINGLE_ENTITY_SELECT],
+    LIST_VALUED: [FIELD_TYPE.MULTI_ENTITY_SELECT, FIELD_TYPE.MULTI_SELECT, FIELD_TYPE.TAGGED],
+    OPTION_SELECT: [FIELD_TYPE.MULTI_SELECT, FIELD_TYPE.SINGLE_SELECT],
+};
+
+const FIELD_DEFAULT = {
+    DESCRIPTION_POSITION: 'bottom',
+    NAME_PREFIX: 'sw-field--',
+    TAGGED_COMPONENT: 'sw-multi-tag-select',
+} as const;
+
+const OPERATOR = {
+    BETWEEN: 'between',
+} as const;
+
+const SNIPPET = {
+    BASE_PATH: 'global.sw-condition-generic',
+    NO: 'global.default.no',
+    OPTIONS: 'options',
+    PLACEHOLDER: 'placeholder',
+    YES: 'global.default.yes',
+} as const;
+
+const CSS_CLASS = {
+    CONDITION_TYPE_PREFIX: 'sw-condition__condition-type-',
+    CONDITION_VALUE: 'sw-condition__condition-value',
+} as const;
 
 /* Mixin uses many untyped dependencies */
 /* eslint-disable @typescript-eslint/no-unsafe-call,@typescript-eslint/no-unsafe-member-access,@typescript-eslint/no-unsafe-return,@typescript-eslint/no-unsafe-assignment */
@@ -88,7 +124,7 @@ export default Mixin.register(
                 }
 
                 const isMultiValue = Object.values(this.config.fields ?? {}).some((field) =>
-                    LIST_VALUED_FIELD_TYPES.includes(field.type),
+                    FIELD_TYPE_GROUP.LIST_VALUED.includes(field.type),
                 );
 
                 // @ts-expect-error
@@ -117,7 +153,7 @@ export default Mixin.register(
                             // @ts-expect-error
                             this.ensureValueExist();
 
-                            if (['multi-entity-id-select', 'multi-select', 'tagged'].includes(type)) {
+                            if (FIELD_TYPE_GROUP.LIST_VALUED.includes(type)) {
                                 // @ts-expect-error
                                 return this.condition.value[name] || [];
                             }
@@ -145,21 +181,25 @@ export default Mixin.register(
             boolOptions() {
                 return [
                     {
-                        label: this.$t('global.default.yes'),
+                        label: this.$t(SNIPPET.YES),
                         value: true,
                     },
                     {
-                        label: this.$t('global.default.no'),
+                        label: this.$t(SNIPPET.NO),
                         value: false,
                     },
                 ];
             },
 
+            timezoneOptions(): { label: string; value: string }[] {
+                return Shopware.Service('timezoneService').getTimezoneOptions();
+            },
+
             conditionValueClasses(): { [key: string]: boolean } {
                 return {
-                    'sw-condition__condition-value': !!this.config.operatorSet,
+                    [CSS_CLASS.CONDITION_VALUE]: !!this.config.operatorSet || Object.values(this.config.fields).length > 1,
                     // @ts-expect-error
-                    [`sw-condition__condition-type-${this.condition.type}`]: true,
+                    [`${CSS_CLASS.CONDITION_TYPE_PREFIX}${this.condition.type}`]: true,
                 };
             },
         },
@@ -167,52 +207,55 @@ export default Mixin.register(
         methods: {
             getBind(field: Field) {
                 const fieldClone = Shopware.Utils.object.cloneDeep(field);
+
                 const snippetBasePath = [
-                    'global',
-                    'sw-condition-generic',
+                    SNIPPET.BASE_PATH,
                     // @ts-expect-error
                     this.condition.type,
                     fieldClone.name,
                 ];
-                const placeholderPath = [...snippetBasePath, 'placeholder'].join('.');
 
-                if (
-                    ['multi-entity-id-select', 'single-entity-id-select'].includes(fieldClone.type) &&
-                    fieldClone.config.criteria
-                ) {
+                const placeholderPath = [
+                    ...snippetBasePath,
+                    SNIPPET.PLACEHOLDER,
+                ].join('.');
+
+                if (FIELD_TYPE_GROUP.ENTITY_SELECT.includes(fieldClone.type) && fieldClone.config.criteria) {
                     fieldClone.config.criteria = createCriteriaFromArray(fieldClone.config.criteria);
                 }
 
-                if (
-                    (fieldClone.type === 'single-select' || fieldClone.type === 'multi-select') &&
-                    fieldClone.config.options
-                ) {
+                if (FIELD_TYPE_GROUP.OPTION_SELECT.includes(fieldClone.type) && fieldClone.config.options) {
                     fieldClone.config.options = fieldClone.config.options.map((value) => {
                         return {
-                            label: this.$t([...snippetBasePath, 'options', value].join('.')),
+                            label: this.$t([...snippetBasePath, SNIPPET.OPTIONS, value].join('.')),
                             value,
                         };
                     });
                 }
 
                 if (fieldClone.config.descriptionProperty) {
-                    fieldClone.config.descriptionPosition ??= 'bottom';
+                    fieldClone.config.descriptionPosition ??= FIELD_DEFAULT.DESCRIPTION_POSITION;
                 }
 
-                if (fieldClone.type === 'bool') {
-                    fieldClone.type = 'single-select';
+                if (fieldClone.type === FIELD_TYPE.BOOL) {
+                    fieldClone.type = FIELD_TYPE.SINGLE_SELECT;
                     fieldClone.config.options = this.boolOptions;
                 }
 
-                if (fieldClone.type === 'tagged') {
-                    fieldClone.config.componentName ??= 'sw-multi-tag-select';
+                if (fieldClone.type === FIELD_TYPE.TIMEZONE) {
+                    fieldClone.type = FIELD_TYPE.SINGLE_SELECT;
+                    fieldClone.config.options = this.timezoneOptions;
+                }
+
+                if (fieldClone.type === FIELD_TYPE.TAGGED) {
+                    fieldClone.config.componentName ??= FIELD_DEFAULT.TAGGED_COMPONENT;
                 }
 
                 if (this.$te(placeholderPath)) {
                     fieldClone.config.placeholder = this.$t(placeholderPath);
                 }
 
-                fieldClone.config.name = `sw-field--${fieldClone.name}`;
+                fieldClone.config.name = `${FIELD_DEFAULT.NAME_PREFIX}${fieldClone.name}`;
 
                 return fieldClone;
             },
@@ -247,11 +290,11 @@ export default Mixin.register(
 
             isBetweenDateField(field: Field): boolean {
                 // @ts-expect-error - operator is available in base component
-                if (this.operator !== 'between') {
+                if (this.operator !== OPERATOR.BETWEEN) {
                     return false;
                 }
 
-                return ['date', 'datetime'].includes(field.type);
+                return FIELD_TYPE_GROUP.DATE.includes(field.type);
             },
 
             updateBetweenDateValue(fieldName: string, value: BetweenValue) {

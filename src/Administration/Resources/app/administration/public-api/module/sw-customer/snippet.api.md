@@ -116,6 +116,9 @@ keys
   sw-customer.card.tooltipImitateCustomerInactiveSalesChannel
   sw-customer.card.tooltipImitateCustomerNoDomain
   sw-customer.card.tooltipImitateCustomerNoStorefront
+  sw-customer.card.warningVatIdFormatNotCorrect
+  sw-customer.card.warningVatIdFormatUnusual
+  sw-customer.card.warningVatIdRequired
   sw-customer.convertGuest.mail.button
   sw-customer.convertGuest.mail.description
   sw-customer.convertGuest.mail.title

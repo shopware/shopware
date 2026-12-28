@@ -427,7 +427,7 @@
                         }
                     },
                     "400": {
-                        "description": "The request is invalid, for example because `title` or `alt` is longer than 255 characters."
+                        "description": "The request is invalid, for example because `title` or `alt` is longer than 255 characters, or the external URL redirects, returns an error or is unreachable."
                     }
                 }
             }

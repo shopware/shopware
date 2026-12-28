@@ -96,9 +96,7 @@ class AuthController extends StorefrontController
             ?? ($customer?->getGuest() ? 'frontend.account.logout.page' : 'frontend.account.home.page'));
 
         if ($customer !== null) {
-            // A guest cannot open pages that require a registered customer. Sending them
-            // back to such a redirect target loops between that page and the login page,
-            // so log the guest out instead, as when no redirect target is given.
+            // Guests cannot open login-required pages; redirecting there would loop.
             if ($customer->getGuest() && !$this->isGuestAccessibleRoute($redirect)) {
                 $redirect = 'frontend.account.logout.page';
             }

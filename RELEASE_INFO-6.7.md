@@ -1268,9 +1268,9 @@ Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO
 New code should request the verification through the service.
 The core pages for users, roles and the profile no longer render the modal in their templates; the Twig blocks that held it stay in place.
 
-### Axios updated to 1.21.1
+### Axios updated to 1.22.0
 
-The Administration `httpClient` uses Axios 1.21.1, which fixes a security issue in requests sent with the fetch adapter.
+The Administration `httpClient` uses Axios 1.22.0, which fixes security issues in requests sent with the fetch adapter and in requests with a slash-only `baseURL`.
 Extensions that set default headers per method, such as `httpClient.defaults.headers.post`, must assign a plain object or an `AxiosHeaders` instance.
 An instance of any other class is now sent as a header with that name.
 Request parameters with circular references are rejected with `ERR_BAD_OPTION_VALUE`.

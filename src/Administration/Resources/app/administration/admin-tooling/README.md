@@ -51,9 +51,9 @@ Exit codes: `0` done, `1` blocked or failed, `2` wrong usage.
 
 Versions are Shopware versions with two to four parts, such as `6.7` or `6.7.5.0`.
 
-The codemods are grouped by the Shopware version they prepare for: 6.6, 6.7, 6.8.
+The codemods are grouped by the Shopware version they prepare for: 6.6, 6.7, 6.8 and 6.9.
 `--max-version` selects the newest group that is not newer than the version, and every older group runs with it.
-`--max-version 6.7.5.0` runs the codemods for 6.6 and 6.7, and `--max-version 6.9` those up to 6.8 as long as no codemod prepares for 6.9.
+`--max-version 6.7.5.0` runs the codemods for 6.6 and 6.7, and a version newer than every group runs all of them.
 If every group is newer than `--max-version`, nothing runs and the exit code is 0.
 
 `--min-version` leaves no codemod out.

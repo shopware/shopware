@@ -327,7 +327,7 @@ class ElasticsearchEntityAggregatorTest extends TestCase
         static::assertSame([
             'aggregations' => [
                 'manufacturers' => ['buckets' => [['key' => 'm1', 'doc_count' => 2]]],
-                'price-filter' => ['price-filter' => ['price' => ['avg' => null, 'sum' => null, 'min' => 79.6, 'max' => 250.0]]],
+                'price-filter' => ['price' => ['avg' => null, 'sum' => null, 'min' => 79.6, 'max' => 250.0]],
             ],
         ], $response);
     }

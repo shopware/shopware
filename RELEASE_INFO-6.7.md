@@ -871,6 +871,7 @@ the trait and the `getSubscribedEvents()`, `startProgress()`, `advanceProgress()
 
 Admin indexing had no status output, and the only indirect signal, the `message_queue_stats` entry for `AdminSearchIndexingMessage`, is gone in 6.8.
 `bin/console es:admin:status` reports the admin cluster health plus one row per entity with its index, alias, remaining document count, and whether it is live, still indexing, or waiting for its alias swap.
+
 ### MCP tools can be marked as deprecated
 
 Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming its replacement:

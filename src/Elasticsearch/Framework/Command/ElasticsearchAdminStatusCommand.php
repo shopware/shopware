@@ -56,7 +56,7 @@ class ElasticsearchAdminStatusCommand extends Command
             'SELECT `entity`, `index`, `alias`, `doc_count` FROM admin_elasticsearch_index_task ORDER BY `entity`'
         );
 
-        $pending = array_filter($tasks, static fn (array $task) => (int) $task['doc_count'] > 0);
+        $pending = array_filter($tasks, static fn (array $task): bool => (int) $task['doc_count'] > 0);
 
         $table = new Table($output);
         $table->setHeaders(['Name', 'Status']);
@@ -72,7 +72,7 @@ class ElasticsearchAdminStatusCommand extends Command
             return self::SUCCESS;
         }
 
-        $live = $this->getLiveIndices(array_unique(array_map(static fn (array $task) => (string) $task['alias'], $tasks)));
+        $live = $this->getLiveIndices(array_unique(array_map(static fn (array $task): string => (string) $task['alias'], $tasks)));
 
         $taskTable = new Table($output);
         $taskTable->setHeaders(['Entity', 'Index', 'Alias', 'Remaining documents', 'Status']);

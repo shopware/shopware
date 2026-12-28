@@ -9,6 +9,7 @@ use Shopware\Core\Content\Cms\DataResolver\FieldConfig;
 use Shopware\Core\Content\Cms\DataResolver\FieldConfigCollection;
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\ResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\ProductSliderStruct;
+use Shopware\Core\Content\Product\Cms\UnavailableParentProductFilter;
 use Shopware\Core\Content\Product\Events\ProductSliderStaticCriteriaEvent;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
@@ -30,6 +31,7 @@ class StaticProductProcessor extends AbstractProductSliderProcessor
     public function __construct(
         private readonly SystemConfigService $systemConfigService,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly UnavailableParentProductFilter $unavailableParentProductFilter,
     ) {
     }
 
@@ -76,6 +78,7 @@ class StaticProductProcessor extends AbstractProductSliderProcessor
 
         if ($this->hideUnavailableProducts($context)) {
             $products = $this->filterOutOutOfStockHiddenCloseoutProducts($products);
+            $products = $this->unavailableParentProductFilter->filter($products, $context);
         }
 
         $criteriaIds = array_unique($searchResult->getCriteria()->getIds());

@@ -20,6 +20,7 @@ use Shopware\Core\Content\Cms\DataResolver\ResolverContext\EntityResolverContext
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\ResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\ProductBoxStruct;
 use Shopware\Core\Content\Product\Cms\ProductBoxCmsElementResolver;
+use Shopware\Core\Content\Product\Cms\UnavailableParentProductFilter;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
@@ -47,7 +48,10 @@ class ProductBoxTypeDataResolverTest extends TestCase
     protected function setUp(): void
     {
         $this->systemConfig = static::createStub(SystemConfigService::class);
-        $this->productBoxResolver = new ProductBoxCmsElementResolver($this->systemConfig);
+        $this->productBoxResolver = new ProductBoxCmsElementResolver(
+            $this->systemConfig,
+            static::createStub(UnavailableParentProductFilter::class),
+        );
     }
 
     public function testType(): void

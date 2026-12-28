@@ -9,6 +9,7 @@ use Shopware\Core\Content\Cms\DataResolver\Element\ElementDataCollection;
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\EntityResolverContext;
 use Shopware\Core\Content\Cms\DataResolver\ResolverContext\ResolverContext;
 use Shopware\Core\Content\Cms\SalesChannel\Struct\ProductBoxStruct;
+use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
@@ -22,8 +23,10 @@ class ProductBoxCmsElementResolver extends AbstractCmsElementResolver
     /**
      * @internal
      */
-    public function __construct(private readonly SystemConfigService $systemConfigService)
-    {
+    public function __construct(
+        private readonly SystemConfigService $systemConfigService,
+        private readonly UnavailableParentProductFilter $unavailableParentProductFilter,
+    ) {
     }
 
     public function getType(): string
@@ -83,15 +86,24 @@ class ProductBoxCmsElementResolver extends AbstractCmsElementResolver
             return;
         }
 
-        if ($product->getIsCloseout()
-            && $product->getStock() <= 0
-            && !($product->getChildCount() > 0)
-            && $this->systemConfigService->getBool('core.listing.hideCloseoutProductsWhenOutOfStock', $salesChannelContext->getSalesChannelId())
-        ) {
+        if ($this->isHiddenCloseoutProduct($product, $salesChannelContext)) {
             return;
         }
 
         $productBox->setProduct($product);
         $productBox->setProductId($product->getId());
+    }
+
+    private function isHiddenCloseoutProduct(SalesChannelProductEntity $product, SalesChannelContext $context): bool
+    {
+        if (!$this->systemConfigService->getBool('core.listing.hideCloseoutProductsWhenOutOfStock', $context->getSalesChannelId())) {
+            return false;
+        }
+
+        if ($product->getChildCount() > 0) {
+            return $this->unavailableParentProductFilter->filter(new ProductCollection([$product]), $context)->count() === 0;
+        }
+
+        return $product->getIsCloseout() && $product->getStock() <= 0;
     }
 }

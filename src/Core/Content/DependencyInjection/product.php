@@ -69,6 +69,7 @@ use Shopware\Core\Content\Product\Cms\ProductNameCmsElementResolver;
 use Shopware\Core\Content\Product\Cms\ProductSlider\ProductStreamProcessor;
 use Shopware\Core\Content\Product\Cms\ProductSlider\StaticProductProcessor;
 use Shopware\Core\Content\Product\Cms\ProductSliderCmsElementResolver;
+use Shopware\Core\Content\Product\Cms\UnavailableParentProductFilter;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceAccessorBuilder;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceQuantitySelector;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceReadProjection;
@@ -471,9 +472,17 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(DeliveryTimeDefinition::class)
         ->tag('shopware.entity.definition');
 
+    $services->set(UnavailableParentProductFilter::class)
+        ->args([
+            service('sales_channel.product.repository'),
+            service(ProductCloseoutFilterFactory::class),
+            service(CacheTagCollector::class),
+        ]);
+
     $services->set(ProductBoxCmsElementResolver::class)
         ->args([
             service(SystemConfigService::class),
+            service(UnavailableParentProductFilter::class),
         ])
         ->tag('shopware.cms.data_resolver');
 
@@ -495,6 +504,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ->args([
             service(SystemConfigService::class),
             service('event_dispatcher'),
+            service(UnavailableParentProductFilter::class),
         ])
         ->tag('shopware.cms.product_slider.processor');
 

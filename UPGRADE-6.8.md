@@ -480,6 +480,14 @@ Successful validation returns HTTP 204.
 `POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
 Send `billingAddress.company` when you register a business account, or `shippingAddress.company` when the registration has no billing address.
 
+## Throttled Admin API logins return `FRAMEWORK__AUTH_THROTTLED`
+
+Throttled requests to `/api/oauth/token` and `/api/oauth/authorize` changed from the error code `FRAMEWORK__NOTIFICATION_THROTTLED` to `FRAMEWORK__AUTH_THROTTLED`.
+The message changed from "Notification throttled for N seconds." to "Auth throttled for N seconds.".
+The status code `429` and the wait time in `meta.parameters.seconds` stayed the same.
+If your API client checks the error code of these endpoints, check for `FRAMEWORK__AUTH_THROTTLED` instead.
+`ApiException::notificationThrottled()` and `ApiException::API_NOTIFICATION_THROTTLED` were removed, use `ApiException::authThrottled()` and `ApiException::API_AUTH_THROTTLED` instead.
+
 <details>
 
 ## Administration password recovery
@@ -868,6 +876,29 @@ return static function (RoutingConfigurator $routes): void {
 ```
 
 XML package configuration below `Resources/config/packages/` can be migrated to YAML or PHP. YAML configuration (`services.yaml`, `routes.yaml`, package YAML files) remains supported.
+
+## `EntityRepository` no longer has the lazy ghost methods of Symfony
+
+`EntityRepository` no longer used `Symfony\Component\VarExporter\LazyGhostTrait`, because Symfony 8 removed the trait.
+The methods `createLazyGhost()`, `initializeLazyObject()`, `isLazyObjectInitialized()` and `resetLazyObject()` of `EntityRepository` were removed.
+Create a lazy repository with the native lazy objects of PHP:
+
+```php
+// Before
+$repository = EntityRepository::createLazyGhost($initializer);
+$initialized = $repository->isLazyObjectInitialized();
+$repository->initializeLazyObject();
+$repository->resetLazyObject();
+
+// After
+$reflection = new \ReflectionClass(EntityRepository::class);
+$repository = $reflection->newLazyGhost($initializer);
+$initialized = !$reflection->isUninitializedLazyObject($repository);
+$reflection->initializeLazyObject($repository);
+$reflection->resetAsLazyGhost($repository, $initializer);
+```
+
+Note that `ReflectionClass::isUninitializedLazyObject()` returns the inverse of `isLazyObjectInitialized()`, and `ReflectionClass::resetAsLazyGhost()` requires `$initializer` again and returns `void` instead of `bool`.
 
 ## `ThumbnailService::updateThumbnails()` received a new optional `$force` parameter
 

@@ -71,6 +71,9 @@ function extractPackagedHarness(packageRoot: string): void {
  */
 function createComposerInstall(projectRoot: string): string {
     const administrationRoot = createVendorAdmin(projectRoot, { entitySchema: 'none' });
+    // The packaged harness replaces the checkout's test/ and scripts/ that createVendorAdmin links.
+    fs.unlinkSync(path.join(administrationRoot, 'test'));
+    fs.unlinkSync(path.join(administrationRoot, 'scripts'));
     extractPackagedHarness(path.resolve(administrationRoot, '../../..'));
 
     // The harness reads these committed sources, which the package ships but createVendorAdmin does not copy.
@@ -110,14 +113,17 @@ describe.each([
         writeFile(path.join(adminFolder, 'jest.config.mjs'), ["export { default } from './.shopware/jest.mjs';"]);
         writeFile(path.join(adminFolder, 'src/main.spec.js'), [
             "import { createId } from 'shopware:utils';",
+            "import { deprecations } from 'test/_helper_/deprecations';",
             '',
             "describe('JestPlugin', () => {",
             "    it('resolves the shopware:* virtual modules', () => {",
             '        expect(createId()).toMatch(/^[0-9a-f]{32}$/);',
             '    });',
             '',
-            "    it.deprecated('v6.8.0.0')('warns about a deprecation before its major', () => {",
+            "    it.deprecated('v6.8.0.0')('records a deprecation before its major', () => {",
             "        Shopware.Feature.triggerDeprecationOrThrow('V6_8_0_0', 'oldApi() is deprecated.');",
+            '',
+            "        expect(deprecations).toHaveTriggered('oldApi() is deprecated.');",
             '    });',
             '',
             "    it.activeFeatureFlags(['V6_8_0_0'])('throws for a deprecation once its major is active', () => {",

@@ -40,6 +40,7 @@ use Shopware\Core\Checkout\Customer\SalesChannel\ChangeCustomerProfileRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\ChangeEmailRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\ChangeLanguageRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\ChangePasswordRoute;
+use Shopware\Core\Checkout\Customer\SalesChannel\ClearWishlistRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\ConvertGuestRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\CustomerGroupRegistrationSettingsRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\CustomerRecoveryIsExpiredRoute;
@@ -636,6 +637,16 @@ return static function (ContainerConfigurator $containerConfigurator): void {
         ]);
 
     $services->set(RemoveWishlistProductRoute::class)
+        ->public()
+        ->args([
+            service('customer_wishlist.repository'),
+            service('customer_wishlist_product.repository'),
+            service(SystemConfigService::class),
+            service('event_dispatcher'),
+            service(ExtensionDispatcher::class),
+        ]);
+
+    $services->set(ClearWishlistRoute::class)
         ->public()
         ->args([
             service('customer_wishlist.repository'),

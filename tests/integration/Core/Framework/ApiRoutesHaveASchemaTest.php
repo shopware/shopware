@@ -149,6 +149,7 @@ class ApiRoutesHaveASchemaTest extends TestCase
             '/_info/stoplightio.html',
             '/context',
             '/account/customer',
+            '/customer/wishlist',
             '/account/address/{addressId}',
             '/checkout/cart/line-item',
             '/checkout/cart/line-item',

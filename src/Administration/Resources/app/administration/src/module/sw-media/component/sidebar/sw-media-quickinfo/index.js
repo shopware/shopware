@@ -1,3 +1,4 @@
+import useMediaDownload from 'src/app/composables/use-media-download';
 import { isPlayableMediaFormat, shouldShowUnsupportedFormatWarning } from 'src/app/service/media-format.service';
 import { isCaptionFile, isSubRipFile } from 'src/app/service/video-caption.service';
 import template from './sw-media-quickinfo.html.twig';
@@ -500,41 +501,14 @@ export default {
         },
 
         downloadMedia() {
-            this.mediaService
-                .prepareDownloadMedia(this.item.id)
-                .then((download) => {
-                    if (download.type === 'external') {
-                        this.triggerDownload(download.url);
-
-                        return;
-                    }
-
-                    return this.mediaService.downloadMedia(this.item.id).then((data) => {
-                        const url = window.URL.createObjectURL(data);
-                        this.triggerDownload(url, this.fileName);
-                        URL.revokeObjectURL(url);
-                    });
-                })
-                .catch(() => {
-                    this.createNotificationError({
-                        message: this.$t('global.sw-media-media-item.notification.downloadError.message'),
-                    });
-                });
+            return useMediaDownload(this.mediaService).downloadMedia(
+                { id: this.item.id, fileName: this.fileName },
+                this.triggerDownload,
+            );
         },
 
         triggerDownload(url, fileName = null) {
-            const link = document.createElement('a');
-            link.href = url;
-
-            if (fileName) {
-                link.download = fileName;
-            } else {
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-            }
-
-            link.dispatchEvent(new MouseEvent('click'));
-            link.remove();
+            useMediaDownload(this.mediaService).triggerDownload(url, fileName);
         },
     },
 };

@@ -106,8 +106,12 @@ async function createWrapper(
     mediaServiceFunctions = {},
     mediaRepositoryProvideFunctions = {},
     systemConfigApiService = createSystemConfigApiService(),
+    methodOverrides = {},
 ) {
-    return mount(await wrapTestComponent('sw-media-quickinfo', { sync: true }), {
+    const component = await wrapTestComponent('sw-media-quickinfo', { sync: true });
+    const componentWithOverrides = { ...component, methods: { ...component.methods, ...methodOverrides } };
+
+    return mount(componentWithOverrides, {
         global: {
             mocks: {
                 $route: {
@@ -757,60 +761,6 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
         expect(revokeObjectURLMock).toHaveBeenCalledWith(objectUrl);
     });
 
-    it('should directly trigger external media downloads', async () => {
-        const prepareDownloadMediaMock = jest.fn().mockResolvedValue({
-            type: 'external',
-            url: 'https://cdn.example.test/download',
-        });
-        const downloadMediaMock = jest.fn();
-        const createObjectURLMock = jest.fn();
-        const originalCreateElement = document.createElement.bind(document);
-        const link = document.createElement('a');
-        const createElementSpy = jest.spyOn(document, 'createElement').mockImplementation((tagName, options) => {
-            if (tagName === 'a') {
-                return link;
-            }
-
-            return originalCreateElement(tagName, options);
-        });
-        const dispatchEventSpy = jest.spyOn(link, 'dispatchEvent').mockImplementation(() => true);
-        const removeSpy = jest.spyOn(link, 'remove').mockImplementation(() => {});
-
-        Object.defineProperty(window.URL, 'createObjectURL', {
-            configurable: true,
-            writable: true,
-            value: createObjectURLMock,
-        });
-
-        const wrapper = await createWrapper(
-            {
-                hasFile: true,
-                private: true,
-                fileName: 'private-media',
-                fileExtension: 'jpg',
-            },
-            {
-                prepareDownloadMedia: prepareDownloadMediaMock,
-                downloadMedia: downloadMediaMock,
-            },
-        );
-
-        const downloadAction = wrapper.find('.quickaction--download');
-        await downloadAction.trigger('click');
-        await flushPromises();
-
-        expect(prepareDownloadMediaMock).toHaveBeenCalledWith(wrapper.vm.item.id);
-        expect(downloadMediaMock).not.toHaveBeenCalled();
-        expect(createObjectURLMock).not.toHaveBeenCalled();
-        expect(createElementSpy).toHaveBeenCalledWith('a');
-        expect(link.href).toBe('https://cdn.example.test/download');
-        expect(link.download).toBe('');
-        expect(link.target).toBe('_blank');
-        expect(link.rel).toBe('noopener noreferrer');
-        expect(dispatchEventSpy).toHaveBeenCalledWith(expect.any(MouseEvent));
-        expect(removeSpy).toHaveBeenCalled();
-    });
-
     it('should show notification when private media download fails', async () => {
         const prepareDownloadMediaMock = jest.fn().mockResolvedValue({ type: 'blob' });
         const downloadMediaMock = jest.fn().mockRejectedValue(new Error('Download failed'));
@@ -824,16 +774,44 @@ describe('module/sw-media/components/sw-media-quickinfo', () => {
                 downloadMedia: downloadMediaMock,
             },
         );
-        const createNotificationErrorSpy = jest.spyOn(wrapper.vm, 'createNotificationError');
+        const createNotificationSpy = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
 
         await wrapper.vm.downloadMedia();
         await flushPromises();
 
         expect(prepareDownloadMediaMock).toHaveBeenCalledWith(wrapper.vm.item.id);
         expect(downloadMediaMock).toHaveBeenCalledWith(wrapper.vm.item.id);
-        expect(createNotificationErrorSpy).toHaveBeenCalledWith({
-            message: 'global.sw-media-media-item.notification.downloadError.message',
-        });
+        expect(createNotificationSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                variant: 'error',
+                message: 'global.sw-media-media-item.notification.downloadError.message',
+            }),
+        );
+    });
+
+    /**
+     * Extensions can override the public method, so the shared download has to keep calling it.
+     * @characterization
+     */
+    it('should download through an overridden trigger method', async () => {
+        window.URL.createObjectURL = jest.fn(() => 'blob:media-download');
+        window.URL.revokeObjectURL = jest.fn();
+        const triggerDownload = jest.fn();
+        const wrapper = await createWrapper(
+            { hasFile: true, private: true, fileName: 'private-media', fileExtension: 'jpg' },
+            {
+                prepareDownloadMedia: jest.fn().mockResolvedValue({ type: 'blob' }),
+                downloadMedia: jest.fn().mockResolvedValue(new Blob(['media-content'])),
+            },
+            {},
+            undefined,
+            { triggerDownload },
+        );
+
+        await wrapper.get('.quickaction--download').trigger('click');
+        await flushPromises();
+
+        expect(triggerDownload).toHaveBeenCalledWith('blob:media-download', 'private-media.jpg');
     });
 
     it('should return the file name without an extension when none exists', async () => {

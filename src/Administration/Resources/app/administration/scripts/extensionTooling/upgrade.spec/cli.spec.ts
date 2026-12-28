@@ -221,7 +221,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
 
             expect(exitCode).toBe(0);
             expect(output.join('\n')).toContain(
-                `bin/console administration:upgrade-extensions -- --extension=${PLUGIN} --extension=${standalone} --target=6.8 --write`,
+                `bin/console administration:upgrade-extensions -- --extension=${PLUGIN} --extension=${standalone} --target=6.9 --write`,
             );
         });
 

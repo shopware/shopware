@@ -742,6 +742,20 @@ class SearchCasesTest extends TestCase
         ];
 
         $ids = new IdsCollection();
+        yield 'fraction query finds the fraction written with a Unicode fraction slash' => [
+            'ids' => $ids,
+            'products' => [
+                self::product($ids, 'j9-target', 'DE-J9-1', "Wrench 1\u{2044}16 Inch"),
+                self::product($ids, 'j9-other', 'DE-J9-2', 'Wrench 5/16 Inch'),
+            ],
+            'searchFields' => ['name'],
+            'searchScores' => ['name' => 1000],
+            'minScore' => null,
+            'term' => 'wrench 1/16',
+            'expectedFirst' => 'j9-target',
+        ];
+
+        $ids = new IdsCollection();
         yield 'query with a plus sign after a letter-digit word finds the word written without it' => [
             'ids' => $ids,
             'products' => [

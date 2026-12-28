@@ -3,7 +3,6 @@
 namespace Shopware\Core\Content\Product\SearchKeyword;
 
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Exception\DriverException;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\QueryBuilder;
 use Shopware\Core\Framework\Log\Package;
@@ -12,8 +11,6 @@ use Shopware\Core\Framework\Uuid\Uuid;
 #[Package('inventory')]
 class KeywordLoader
 {
-    private const UNKNOWN_INDEX_ERROR = 1176;
-
     private const KEYWORD_LENGTH = 500;
 
     private const LOWEST_CHARACTER = "\t";
@@ -42,15 +39,7 @@ class KeywordLoader
             return $this->fetchByTableScan($tokenSlops, $context);
         }
 
-        try {
-            return $this->fetchByIndexes($keywordSlops, $reversedSlops, \count($tokenSlops), $context);
-        } catch (DriverException $e) {
-            if ($e->getCode() !== self::UNKNOWN_INDEX_ERROR) {
-                throw $e;
-            }
-
-            return $this->fetchByTableScan($tokenSlops, $context);
-        }
+        return $this->fetchByIndexes($keywordSlops, $reversedSlops, \count($tokenSlops), $context);
     }
 
     /**
@@ -65,10 +54,10 @@ class KeywordLoader
 
         $selects = [];
         foreach ($this->groupByPrefix($keywordSlops) as $prefix => $slops) {
-            $selects[] = $this->buildSelect('uniq.language_id_keyword', 'keyword', 'keyword', (string) $prefix, $slops, $params);
+            $selects[] = $this->buildSelect('keyword', 'keyword', 'FORCE INDEX (`uniq.language_id_keyword`)', (string) $prefix, $slops, $params);
         }
         foreach ($this->groupByPrefix($reversedSlops) as $prefix => $slops) {
-            $selects[] = $this->buildSelect('idx.product_keyword_dictionary.language_id_reversed', 'reversed', 'REVERSE(reversed)', (string) $prefix, $slops, $params);
+            $selects[] = $this->buildSelect('reversed', 'REVERSE(reversed)', '', (string) $prefix, $slops, $params);
         }
 
         /** @var \Traversable<int, array{string, string, string}> $matches */
@@ -94,7 +83,7 @@ class KeywordLoader
      * @param non-empty-array<int, non-empty-list<string>> $slops
      * @param array<string, string> $params
      */
-    private function buildSelect(string $index, string $column, string $keyword, string $prefix, array $slops, array &$params): string
+    private function buildSelect(string $column, string $keyword, string $indexHint, string $prefix, array $slops, array &$params): string
     {
         $conditions = [];
         foreach ($slops as $token => $tokenSlops) {
@@ -115,10 +104,10 @@ class KeywordLoader
         }
 
         return \sprintf(
-            'SELECT WEIGHT_STRING(CONCAT(%1$s, \' \')), %1$s, %2$s FROM product_keyword_dictionary FORCE INDEX (`%3$s`) WHERE language_id = :language%4$s AND IF (%5$s, 1, 0)',
+            'SELECT WEIGHT_STRING(CONCAT(%1$s, \' \')), %1$s, %2$s FROM product_keyword_dictionary %3$s WHERE language_id = :language%4$s AND IF (%5$s, 1, 0)',
             $keyword,
             $tokens,
-            $index,
+            $indexHint,
             $prefix === '' ? '' : ' AND ' . $this->buildRange($column, $prefix, $params),
             implode(' OR ', $conditions)
         );

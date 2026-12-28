@@ -215,9 +215,9 @@ class KeywordLoaderTest extends TestCase
         static::assertSame([['steel', '1', '0'], ['stone', '0', '1'], ['zinc steel', '1', '0']], $rows);
         static::assertSame(
             [
-                ['uniq.language_id_keyword', 'uniq.language_id_keyword', 'range'],
-                ['idx.product_keyword_dictionary.language_id_reversed', 'idx.product_keyword_dictionary.language_id_reversed', 'range'],
-                ['idx.product_keyword_dictionary.language_id_reversed', 'idx.product_keyword_dictionary.language_id_reversed', 'range'],
+                ['uniq.language_id_keyword', 'range'],
+                ['idx.product_keyword_dictionary.language_id_reversed', 'range'],
+                ['idx.product_keyword_dictionary.language_id_reversed', 'range'],
             ],
             $plan
         );
@@ -234,7 +234,7 @@ class KeywordLoaderTest extends TestCase
         );
 
         static::assertSame([['steel', '1'], ['stone', '1']], $rows);
-        static::assertSame([['uniq.language_id_keyword', 'uniq.language_id_keyword', 'range']], $plan);
+        static::assertSame([['uniq.language_id_keyword', 'range']], $plan);
     }
 
     public function testFetchIgnoresKeywordsOfOtherLanguages(): void
@@ -260,7 +260,7 @@ class KeywordLoaderTest extends TestCase
             ->method('iterateNumeric')
             ->willReturnCallback(function (string $sql, array $params) use (&$plan): \Traversable {
                 foreach ($this->connection->fetchAllAssociative('EXPLAIN ' . $sql, $params) as $select) {
-                    $plan[] = [$select['possible_keys'], $select['key'], $select['type']];
+                    $plan[] = [$select['key'], $select['type']];
                 }
 
                 return $this->connection->iterateNumeric($sql, $params);

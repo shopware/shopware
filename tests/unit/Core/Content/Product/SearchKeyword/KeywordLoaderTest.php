@@ -4,8 +4,6 @@ namespace Shopware\Tests\Unit\Core\Content\Product\SearchKeyword;
 
 use Doctrine\DBAL\Cache\ArrayResult;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\Driver\AbstractException;
-use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -45,28 +43,6 @@ class KeywordLoaderTest extends TestCase
         );
     }
 
-    public function testFetchReadsTheWholeTableWhenAnIndexIsMissing(): void
-    {
-        $connection = $this->createConnectionWithTableScanResult([['foo', '1']]);
-        $connection->method('iterateNumeric')->willThrowException($this->createDriverException(1176));
-
-        static::assertSame(
-            [['foo', '1']],
-            (new KeywordLoader($connection))->fetch(self::WORD, Context::createDefaultContext())
-        );
-    }
-
-    public function testFetchThrowsOtherDatabaseErrors(): void
-    {
-        $exception = $this->createDriverException(2006);
-        $connection = $this->createConnectionWithTableScanResult([['foo', '1']]);
-        $connection->method('iterateNumeric')->willThrowException($exception);
-
-        $this->expectExceptionObject($exception);
-
-        (new KeywordLoader($connection))->fetch(self::WORD, Context::createDefaultContext());
-    }
-
     public function testFetchReadsTheWholeTableWhenOnlyNumbersAreSearched(): void
     {
         $connection = $this->createConnectionWithTableScanResult([['foo 123', '1']]);
@@ -102,11 +78,5 @@ class KeywordLoaderTest extends TestCase
         $connection->method('executeQuery')->willReturn(new Result(new ArrayResult(['keyword', '0'], $rows), $connection));
 
         return $connection;
-    }
-
-    private function createDriverException(int $code): DriverException
-    {
-        return new DriverException(new class('Database error', null, $code) extends AbstractException {
-        }, null);
     }
 }

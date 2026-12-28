@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Unit\Elasticsearch\Framework;
 
+use Doctrine\DBAL\Connection;
 use OpenSearch\Client;
 use OpenSearch\Namespaces\IndicesNamespace;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -72,7 +73,7 @@ class ElasticsearchOutdatedIndexDetectorTest extends TestCase
 
         $esHelper = static::createStub(ElasticsearchHelper::class);
 
-        $detector = new ElasticsearchOutdatedIndexDetector($client, $registry, $esHelper);
+        $detector = new ElasticsearchOutdatedIndexDetector($client, $registry, $esHelper, static::createStub(Connection::class));
         $arr = $detector->get();
         static::assertNotNull($arr);
         static::assertCount(1, $arr);
@@ -94,7 +95,36 @@ class ElasticsearchOutdatedIndexDetectorTest extends TestCase
 
         $esHelper = static::createStub(ElasticsearchHelper::class);
 
-        $detector = new ElasticsearchOutdatedIndexDetector($client, $registry, $esHelper);
+        $detector = new ElasticsearchOutdatedIndexDetector($client, $registry, $esHelper, static::createStub(Connection::class));
         static::assertSame([], $detector->get());
+    }
+
+    public function testIndexWithIndexTaskIsNotOutdated(): void
+    {
+        $index = static fn (string $name, array $aliases = []): array => [
+            'aliases' => $aliases,
+            'settings' => ['index' => ['provided_name' => $name]],
+        ];
+
+        $indices = static::createStub(IndicesNamespace::class);
+        $indices->method('get')->willReturn([
+            'sw_product_1' => $index('sw_product_1', ['sw_product' => []]),
+            'sw_product_2' => $index('sw_product_2'),
+            'sw_product_3' => $index('sw_product_3'),
+        ]);
+
+        $client = static::createStub(Client::class);
+        $client->method('indices')->willReturn($indices);
+
+        $registry = static::createStub(ElasticsearchRegistry::class);
+        $registry->method('getDefinitions')->willReturn([static::createStub(ElasticsearchProductDefinition::class)]);
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn(['sw_product_3']);
+
+        $detector = new ElasticsearchOutdatedIndexDetector($client, $registry, static::createStub(ElasticsearchHelper::class), $connection);
+
+        static::assertSame(['sw_product_2'], $detector->get());
+        static::assertCount(3, $detector->getAllUsedIndices());
     }
 }

@@ -518,6 +518,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(Client::class),
             service(ElasticsearchRegistry::class),
             service(ElasticsearchHelper::class),
+            service(Connection::class),
         ]);
 
     $services->set(ElasticsearchIndexer::class)

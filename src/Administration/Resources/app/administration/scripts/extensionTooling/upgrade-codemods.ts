@@ -574,6 +574,7 @@ export const CODEMODS: Codemod[] = [
         id: 'mt-radio-group',
         title: 'sw-radio-field → mt-radio-group-root',
         target: '6.9',
+        since: '6.7.18.0',
         optIn: false,
         kind: 'eslint',
         rule: 'sw-deprecation-rules/no-sw-radio-field-usage',

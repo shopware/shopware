@@ -110,10 +110,13 @@ class ProductSubscriber implements EventSubscriberInterface
             if ($price instanceof CheapestPriceContainer) {
                 $productId = $product->getUniqueIdentifier();
 
+                $hidden = $hiddenVariantIds[$productId] ?? [];
+                unset($hidden[$productId]);
+
+                $visiblePrice = $hidden === [] ? null : $price->withoutVariants($hidden)->resolve($event->getContext());
+
                 $product->assign([
-                    'cheapestPrice' => $hideCloseoutOutOfStock
-                        ? $price->resolveExcludingHiddenCloseoutVariants($event->getContext(), $productId, $hiddenVariantIds[$productId] ?? [])
-                        : $price->resolve($event->getContext()),
+                    'cheapestPrice' => $visiblePrice ?? $price->resolve($event->getContext()),
                     'cheapestPriceContainer' => $price,
                 ]);
             }

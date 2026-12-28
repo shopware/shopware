@@ -63,113 +63,57 @@ class CheapestPriceContainerSalesChannelTest extends TestCase
         static::assertSame(100.0, $firstPrice->getGross());
     }
 
-    public function testResolveHidesCloseoutOutOfStockVariantFromAggregation(): void
+    public function testWithoutVariantsLeavesTheGivenVariantsOut(): void
     {
-        $currentSalesChannelId = Uuid::randomHex();
-        $context = $this->createSalesChannelContext($currentSalesChannelId);
+        $context = $this->createSalesChannelContext(Uuid::randomHex());
 
         $container = new CheapestPriceContainer([
             'variant1' => [
-                'default' => $this->createPrice(50.0, 42.02, [$currentSalesChannelId]),
+                'default' => $this->createPrice(50.0, 42.02),
             ],
             'variant2' => [
-                'default' => $this->createPrice(100.0, 84.03, [$currentSalesChannelId]),
+                'default' => $this->createPrice(100.0, 84.03),
             ],
-            'hidden_closeout_variant_ids' => ['variant1' => true],
         ]);
 
-        $cheapestWithoutFlag = $container->resolve($context);
-        static::assertNotNull($cheapestWithoutFlag);
-        static::assertSame('variant1', $cheapestWithoutFlag->getVariantId());
-        $firstPriceNoFlag = $cheapestWithoutFlag->getPrice()->first();
-        static::assertNotNull($firstPriceNoFlag);
-        static::assertSame(50.0, $firstPriceNoFlag->getGross());
+        $cheapest = $container->withoutVariants(['variant1' => true, 'unknownVariant' => true])->resolve($context);
 
-        $cheapest = $container->resolveExcludingHiddenCloseoutVariants($context, 'parent', $container->getHiddenCloseoutVariantIds());
         static::assertNotNull($cheapest);
         static::assertSame('variant2', $cheapest->getVariantId());
-
         $firstPrice = $cheapest->getPrice()->first();
         static::assertNotNull($firstPrice);
         static::assertSame(100.0, $firstPrice->getGross());
+
+        static::assertSame(['variant1', 'variant2'], $container->getVariantIds());
+        static::assertSame('variant1', $container->resolve($context)?->getVariantId());
     }
 
-    public function testResolveHideCloseoutFlagKeepsVariantsNotListedAsHidden(): void
+    public function testWithoutVariantsKeepsTheStoredVisibility(): void
     {
         $currentSalesChannelId = Uuid::randomHex();
 
         $container = new CheapestPriceContainer([
             'variant1' => [
-                'default' => $this->createPrice(50.0, 42.02, [$currentSalesChannelId]),
+                'default' => $this->createPrice(50.0, 42.02),
             ],
-            'hidden_closeout_variant_ids' => ['variant2' => true],
-        ]);
-
-        $cheapest = $container->resolveExcludingHiddenCloseoutVariants($this->createSalesChannelContext($currentSalesChannelId), 'parent', $container->getHiddenCloseoutVariantIds());
-
-        static::assertNotNull($cheapest);
-        static::assertSame('variant1', $cheapest->getVariantId());
-    }
-
-    public function testResolveHideCloseoutFlagFallsBackForLegacyContainersWithoutHiddenVariants(): void
-    {
-        $currentSalesChannelId = Uuid::randomHex();
-
-        $container = new CheapestPriceContainer([
-            'variant1' => [
-                'default' => $this->createPrice(50.0, 42.02, [$currentSalesChannelId]),
+            'variant2' => [
+                'default' => $this->createPrice(70.0, 58.82),
+            ],
+            'variant3' => [
+                'default' => $this->createPrice(100.0, 84.03),
+            ],
+            'sales_channel_ids' => [
+                'parent' => [$currentSalesChannelId],
+                'variants' => ['variant2' => [Uuid::randomHex()]],
             ],
         ]);
 
-        $cheapest = $container->resolveExcludingHiddenCloseoutVariants($this->createSalesChannelContext($currentSalesChannelId), 'parent', $container->getHiddenCloseoutVariantIds());
+        $cheapest = $container->withoutVariants(['variant1' => true])->resolve($this->createSalesChannelContext($currentSalesChannelId));
 
-        static::assertNotNull($cheapest, 'Pre-#16239 containers must still resolve with the hide-closeout flag on');
-        static::assertSame('variant1', $cheapest->getVariantId());
+        static::assertSame('variant3', $cheapest?->getVariantId());
     }
 
-    public function testResolveHideCloseoutFlagFallsBackToAllVariantsWhenEveryVariantIsHidden(): void
-    {
-        $currentSalesChannelId = Uuid::randomHex();
-
-        $container = new CheapestPriceContainer([
-            'variant1' => [
-                'default' => $this->createPrice(50.0, 42.02, [$currentSalesChannelId]),
-            ],
-            'hidden_closeout_variant_ids' => ['variant1' => true],
-        ]);
-
-        $cheapest = $container->resolveExcludingHiddenCloseoutVariants($this->createSalesChannelContext($currentSalesChannelId), 'parent', $container->getHiddenCloseoutVariantIds());
-
-        static::assertNotNull($cheapest);
-        static::assertSame('variant1', $cheapest->getVariantId());
-    }
-
-    public function testResolveHideCloseoutFlagKeepsThePriceOfTheLoadedProduct(): void
-    {
-        $currentSalesChannelId = Uuid::randomHex();
-        $ruleId = Uuid::randomHex();
-
-        $container = new CheapestPriceContainer([
-            'hiddenVariant' => [
-                $ruleId => $this->createPrice(15.0, 12.61, [$currentSalesChannelId]),
-                'default' => $this->createPrice(20.0, 16.81, [$currentSalesChannelId]),
-            ],
-            'visibleVariant' => [
-                'default' => $this->createPrice(30.0, 25.21, [$currentSalesChannelId]),
-            ],
-            'hidden_closeout_variant_ids' => ['hiddenVariant' => true],
-        ]);
-
-        $cheapest = $container->resolveExcludingHiddenCloseoutVariants($this->createSalesChannelContext($currentSalesChannelId, [$ruleId]), 'hiddenVariant', $container->getHiddenCloseoutVariantIds());
-
-        static::assertNotNull($cheapest);
-        static::assertSame('hiddenVariant', $cheapest->getVariantId());
-        $firstPrice = $cheapest->getPrice()->first();
-        static::assertNotNull($firstPrice);
-        static::assertSame(15.0, $firstPrice->getGross());
-    }
-
-    public function testHiddenCloseoutVariantWithOwnRulePriceDoesNotFallBackToTheInheritedDefaultPrice(): void
+    public function testWithoutVariantsDoesNotFallBackToTheInheritedDefaultPriceOfALeftOutVariant(): void
     {
         $currentSalesChannelId = Uuid::randomHex();
         $ruleId = Uuid::randomHex();
@@ -183,10 +127,9 @@ class CheapestPriceContainerSalesChannelTest extends TestCase
             'visibleVariant' => [
                 'default' => $this->createPrice(30.0, 25.21),
             ],
-            'hidden_closeout_variant_ids' => ['hiddenVariant' => true],
         ]);
 
-        $cheapest = $container->resolveExcludingHiddenCloseoutVariants($this->createSalesChannelContext($currentSalesChannelId, [$ruleId]), 'parent', $container->getHiddenCloseoutVariantIds());
+        $cheapest = $container->withoutVariants(['hiddenVariant' => true])->resolve($this->createSalesChannelContext($currentSalesChannelId, [$ruleId]));
 
         static::assertNotNull($cheapest);
         static::assertSame('visibleVariant', $cheapest->getVariantId());
@@ -195,7 +138,7 @@ class CheapestPriceContainerSalesChannelTest extends TestCase
         static::assertSame(30.0, $firstPrice->getGross());
     }
 
-    public function testHiddenCloseoutVariantDoesNotConsumeTheInheritedDefaultPrice(): void
+    public function testWithoutVariantsKeepsTheInheritedDefaultPriceForTheOtherVariants(): void
     {
         $currentSalesChannelId = Uuid::randomHex();
 
@@ -210,10 +153,9 @@ class CheapestPriceContainerSalesChannelTest extends TestCase
             'ownPriceVariant' => [
                 'default' => $this->createPrice(30.0, 25.21),
             ],
-            'hidden_closeout_variant_ids' => ['hiddenVariant' => true],
         ]);
 
-        $cheapest = $container->resolveExcludingHiddenCloseoutVariants($this->createSalesChannelContext($currentSalesChannelId), 'parent', $container->getHiddenCloseoutVariantIds());
+        $cheapest = $container->withoutVariants(['hiddenVariant' => true])->resolve($this->createSalesChannelContext($currentSalesChannelId));
 
         static::assertNotNull($cheapest);
         static::assertSame('inheritingVariant', $cheapest->getVariantId());
@@ -233,26 +175,6 @@ class CheapestPriceContainerSalesChannelTest extends TestCase
         static::assertArrayNotHasKey('hidden_closeout_variant_ids', $container->getValue());
         static::assertSame(['variant1' => true], $container->getHiddenCloseoutVariantIds());
         static::assertSame([], (new CheapestPriceContainer([]))->getHiddenCloseoutVariantIds());
-    }
-
-    public function testResolveHideCloseoutFlagUsesTheGivenHiddenVariantIds(): void
-    {
-        $currentSalesChannelId = Uuid::randomHex();
-
-        $container = new CheapestPriceContainer([
-            'variant1' => [
-                'default' => $this->createPrice(50.0, 42.02),
-            ],
-            'variant2' => [
-                'default' => $this->createPrice(100.0, 84.03),
-            ],
-            'hidden_closeout_variant_ids' => ['variant1' => true],
-        ]);
-
-        $cheapest = $container->resolveExcludingHiddenCloseoutVariants($this->createSalesChannelContext($currentSalesChannelId), 'parent', ['variant2' => true]);
-
-        static::assertNotNull($cheapest);
-        static::assertSame('variant1', $cheapest->getVariantId());
     }
 
     public function testResolveWithNoMatchingSalesChannel(): void

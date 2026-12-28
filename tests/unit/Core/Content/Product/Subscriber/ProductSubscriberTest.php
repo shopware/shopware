@@ -331,16 +331,20 @@ class ProductSubscriberTest extends TestCase
         $firstPrice = $resolved->getPrice()->first();
         static::assertInstanceOf(Price::class, $firstPrice);
         static::assertSame($loadHiddenVariant ? 50.0 : 100.0, $firstPrice->getGross());
+        static::assertSame($cheapestPrice, $entity->getCheapestPriceContainer());
     }
 
-    #[TestWith([true])]
-    #[TestWith([false])]
-    public function testSalesChannelLoadedExcludesTheVariantsOfTheHiddenCloseoutVariantLoader(bool $hideCloseout): void
+    /**
+     * @param list<string> $hiddenVariantIds
+     */
+    #[TestWith([true, ['cheapVariant'], 'otherVariant'])]
+    #[TestWith([true, ['cheapVariant', 'otherVariant'], 'cheapVariant'])]
+    #[TestWith([true, [], 'cheapVariant'])]
+    #[TestWith([false, ['cheapVariant'], 'cheapVariant'])]
+    public function testSalesChannelLoadedExcludesTheVariantsOfTheHiddenCloseoutVariantLoader(bool $hideCloseout, array $hiddenVariantIds, string $expectedVariantId): void
     {
         $salesChannelContext = Generator::generateSalesChannelContext();
         $parentId = Uuid::randomHex();
-        $cheapVariantId = Uuid::randomHex();
-        $otherVariantId = Uuid::randomHex();
 
         $priceRow = static fn (float $gross): array => [
             'price' => [
@@ -354,8 +358,8 @@ class ProductSubscriberTest extends TestCase
         ];
 
         $cheapestPrice = new CheapestPriceContainer([
-            $cheapVariantId => ['default' => $priceRow(50.0)],
-            $otherVariantId => ['default' => $priceRow(100.0)],
+            'cheapVariant' => ['default' => $priceRow(50.0)],
+            'otherVariant' => ['default' => $priceRow(100.0)],
         ]);
 
         $entity = (new SalesChannelProductEntity())->assign([
@@ -367,7 +371,7 @@ class ProductSubscriberTest extends TestCase
         $loader->expects($hideCloseout ? $this->once() : $this->never())
             ->method('load')
             ->with([$parentId => $cheapestPrice], $salesChannelContext)
-            ->willReturn([$parentId => [$cheapVariantId => true]]);
+            ->willReturn([$parentId => array_fill_keys($hiddenVariantIds, true)]);
 
         $subscriber = new ProductSubscriber(
             static::createStub(ProductVariationBuilder::class),
@@ -396,7 +400,7 @@ class ProductSubscriberTest extends TestCase
 
         $resolved = $entity->get('cheapestPrice');
         static::assertInstanceOf(CheapestPrice::class, $resolved);
-        static::assertSame($hideCloseout ? $otherVariantId : $cheapVariantId, $resolved->getVariantId());
+        static::assertSame($expectedVariantId, $resolved->getVariantId());
     }
 
     public function testEnsurePartialsEventsConsidered(): void

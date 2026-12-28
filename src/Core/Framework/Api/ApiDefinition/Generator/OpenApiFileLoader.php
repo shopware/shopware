@@ -15,6 +15,8 @@ use Symfony\Component\Finder\Finder;
 #[Package('framework')]
 class OpenApiFileLoader
 {
+    private const NULL_SCHEMA = ['type' => 'null'];
+
     /**
      * @param string[] $paths
      */
@@ -47,6 +49,8 @@ class OpenApiFileLoader
                 throw ApiException::invalidSchemaDefinitions($entry->getPathname(), $exception);
             }
 
+            $data = $this->convertNullableKeywords($data);
+
             $spec['paths'] = \array_replace_recursive($spec['paths'], $data['paths'] ?? []);
             $spec['components'] = array_merge_recursive(
                 $spec['components'],
@@ -59,5 +63,59 @@ class OpenApiFileLoader
         }
 
         return $spec;
+    }
+
+    /**
+     * @param array<array-key, mixed> $node
+     *
+     * @return array<array-key, mixed>
+     */
+    private function convertNullableKeywords(array $node): array
+    {
+        foreach ($node as $key => $value) {
+            if (\is_array($value)) {
+                $node[$key] = $this->convertNullableKeywords($value);
+            }
+        }
+
+        $schemaKeywords = array_intersect_key($node, array_flip(['type', 'enum', '$ref', 'allOf', 'oneOf', 'anyOf']));
+        if (!\is_bool($node['nullable'] ?? null) || $schemaKeywords === []) {
+            return $node;
+        }
+
+        $nullable = $node['nullable'];
+        unset($node['nullable']);
+
+        return $nullable ? $this->allowNull($node) : $node;
+    }
+
+    /**
+     * @param array<array-key, mixed> $schema
+     *
+     * @return array<array-key, mixed>
+     */
+    private function allowNull(array $schema): array
+    {
+        if (isset($schema['type'])) {
+            $schema['type'] = array_values(array_unique([...(array) $schema['type'], 'null']));
+        }
+
+        if (\is_array($schema['enum'] ?? null) && !\in_array(null, $schema['enum'], true)) {
+            $schema['enum'][] = null;
+        }
+
+        foreach (['oneOf', 'anyOf'] as $keyword) {
+            if (\is_array($schema[$keyword] ?? null) && !\in_array(self::NULL_SCHEMA, $schema[$keyword], true)) {
+                $schema[$keyword][] = self::NULL_SCHEMA;
+            }
+        }
+
+        $branch = array_intersect_key($schema, array_flip(['$ref', 'allOf']));
+        if ($branch !== [] && !isset($schema['oneOf'])) {
+            $schema = array_diff_key($schema, $branch);
+            $schema['oneOf'] = [$branch, self::NULL_SCHEMA];
+        }
+
+        return $schema;
     }
 }

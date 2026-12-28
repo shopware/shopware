@@ -54,4 +54,46 @@ class OpenApiFileLoaderTest extends TestCase
 
         static::assertSame('Override', $spec['paths']['/_action/order_delivery/{orderDeliveryId}/state/{transition}']['post']['description']);
     }
+
+    public function testTranslatesOpenApi30NullableToOpenApi31(): void
+    {
+        $paths = [__DIR__ . '/_fixtures/Api/ApiDefinition/Generator/Schema/Nullable'];
+        $fsLoader = new OpenApiFileLoader($paths);
+
+        $spec = $fsLoader->loadOpenapiSpecification();
+
+        $properties = $spec['components']['schemas']['NullableFields']['properties'];
+        $nullBranch = ['type' => 'null'];
+
+        static::assertSame(['type' => ['string', 'null']], $properties['scalar']);
+        static::assertSame(['type' => ['string', 'null'], 'enum' => ['', 'first', null]], $properties['enumeration']);
+        static::assertSame(
+            [
+                'description' => 'A nullable reference',
+                'oneOf' => [['$ref' => '#/components/schemas/Referenced'], $nullBranch],
+            ],
+            $properties['reference']
+        );
+        static::assertSame(
+            [
+                'type' => ['object', 'null'],
+                'oneOf' => [['$ref' => '#/components/schemas/Referenced'], $nullBranch],
+            ],
+            $properties['typedReference']
+        );
+        static::assertSame(
+            ['oneOf' => [['allOf' => [['$ref' => '#/components/schemas/Referenced']]], $nullBranch]],
+            $properties['composed']
+        );
+        static::assertSame(
+            ['oneOf' => [['type' => 'string'], ['type' => 'integer'], $nullBranch]],
+            $properties['alternatives']
+        );
+        static::assertSame(['type' => 'string'], $properties['notNullable']);
+        static::assertSame(['type' => 'boolean', 'example' => ['nullable' => true]], $properties['nullable']);
+        static::assertSame(
+            ['type' => ['object', 'null']],
+            $spec['paths']['/nullable']['get']['responses']['default']['content']['application/json']['schema']
+        );
+    }
 }

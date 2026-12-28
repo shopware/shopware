@@ -43,14 +43,16 @@
         margin-right: var(--scale-size-12);
     }
 
-    // With a mouse, the × shows only on hover and keyboard focus; touch screens always show it
+    // Without a touch screen, the × shows only on hover and keyboard focus
     @media (hover: hover) {
-        &:not(:hover, :focus-within) &__link {
-            padding-right: var(--scale-size-16);
-        }
+        @media not all and (any-pointer: coarse) {
+            &:not(:hover, :focus-within) &__link {
+                padding-right: var(--scale-size-16);
+            }
 
-        &:not(:hover, :focus-within) &__dismiss {
-            display: none;
+            &:not(:hover, :focus-within) &__dismiss {
+                display: none;
+            }
         }
     }
 

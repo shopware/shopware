@@ -114,10 +114,12 @@
         }
     }
 
-    // With a mouse, the × shows only on hover and keyboard focus; touch screens always show it
+    // Without a touch screen, the × shows only on hover and keyboard focus
     @media (hover: hover) {
-        &:not(:hover, :focus-within) &__dismiss {
-            opacity: 0;
+        @media not all and (any-pointer: coarse) {
+            &:not(:hover, :focus-within) &__dismiss {
+                opacity: 0;
+            }
         }
     }
 

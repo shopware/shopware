@@ -115,14 +115,17 @@ export default Shopware.Component.wrapComponentConfig({
             // The admin menu has no apps yet, so ask for them
             try {
                 const apps = await this.appModulesService.fetchAppModules();
-                appsStore.apps = apps;
-                appsStore.appsLoaded = true;
 
-                return apps;
+                // The admin menu may have loaded them meanwhile, then its list stays
+                if (!appsStore.appsLoaded) {
+                    appsStore.apps = apps;
+                    appsStore.appsLoaded = true;
+                }
             } catch {
                 // Without the apps, the items that open the page of an app stay hidden
-                return [];
             }
+
+            return appsStore.appsLoaded ? appsStore.apps : [];
         },
 
         async loadDismissedIds(): Promise<string[]> {

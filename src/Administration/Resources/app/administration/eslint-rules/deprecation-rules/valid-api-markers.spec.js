@@ -65,6 +65,22 @@ scriptTester.run('valid-api-markers in scripts', rule, {
             name: 'a marker-like string outside a comment',
             code: "const example = '@deprecated tag:broken';",
         },
+        {
+            name: 'an experimental element with its stable version and feature',
+            code: `
+                /** @experimental stableVersion:v6.9.0 feature:ADMIN_MIXIN_COMPOSABLES */
+                export function useExample() {}
+            `,
+        },
+        {
+            name: 'markers of the next major',
+            code: `
+                // @deprecated tag:v6.8.0 - Will be removed
+                // @experimental stableVersion:v6.8.0
+                const legacy = true;
+            `,
+            options: [{ liveVersion: '6.7.9999999-dev' }],
+        },
     ],
     invalid: [
         {
@@ -126,6 +142,34 @@ function getLoadSalesChannelCriteria() {}
                 { message: '@bc-change needs "version:vX.Y.Z".' },
                 { message: 'ParameterRemoval needs "parameter:<value>".' },
                 { message: 'ParameterRemoval has no key "variable", it takes: parameter.' },
+            ],
+        },
+        {
+            name: 'an experimental element without a stable version',
+            code: '/** @experimental feature:ADMIN_MIXIN_COMPOSABLES */',
+            errors: [{ message: '@experimental needs "stableVersion:vX.Y.Z".', line: 1, column: 5 }],
+        },
+        {
+            name: 'markers whose version is released already',
+            code: `
+// @deprecated tag:v6.7.0 - Will be removed
+/** @experimental stableVersion:v6.6.0 */
+/** @bc-change BecomesPrivate version:v6.7.1 */
+            `,
+            options: [{ liveVersion: '6.7.9999999-dev' }],
+            errors: [
+                {
+                    message: '"v6.7.0" is released already, so the marker is stale. Do what it announces and remove it.',
+                    line: 2,
+                },
+                {
+                    message: '"v6.6.0" is released already, so the marker is stale. Do what it announces and remove it.',
+                    line: 3,
+                },
+                {
+                    message: '"v6.7.1" is released already, so the marker is stale. Do what it announces and remove it.',
+                    line: 4,
+                },
             ],
         },
     ],
@@ -200,6 +244,22 @@ const legacyTitle = 'title';
     {% block sw_example_card_title %}{% endblock %}
 </template>`,
             errors: [{ message: '"@depreciated" is not a tag, did you mean "@deprecated"?', line: 3 }],
+        },
+        {
+            name: 'a released version in a Twig comment',
+            filename: 'test.html.twig',
+            code: `
+<template>
+    {# @bc-change BlockMoved version:v6.7.0 parent:sw_example_card_header #}
+    {% block sw_example_card_title %}{% endblock %}
+</template>`,
+            options: [{ liveVersion: '6.7.9999999-dev' }],
+            errors: [
+                {
+                    message: '"v6.7.0" is released already, so the marker is stale. Do what it announces and remove it.',
+                    line: 3,
+                },
+            ],
         },
         {
             name: 'malformed markers in the template and the script of a single-file component',

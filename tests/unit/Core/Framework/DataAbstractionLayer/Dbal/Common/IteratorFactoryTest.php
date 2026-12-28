@@ -48,6 +48,34 @@ class IteratorFactoryTest extends TestCase
         $this->factory = new IteratorFactory(static::createStub(Connection::class), $this->registry);
     }
 
+    public function testIndexingBatchSizeIsIndependentOfTheGeneralIteratorLimit(): void
+    {
+        $definition = new MediaDefinition();
+        $definition->compile($this->registry);
+        $factory = new IteratorFactory(static::createStub(Connection::class), $this->registry, indexingBatchSize: 250);
+
+        $iterator = $factory->createIndexingIterator($definition, ['offset' => 42]);
+
+        static::assertInstanceOf(OffsetQuery::class, $iterator);
+        static::assertSame(42, $iterator->getQuery()->getFirstResult());
+        static::assertSame(250, $iterator->getQuery()->getMaxResults());
+        static::assertSame(50, $factory->createIterator($definition)->getQuery()->getMaxResults());
+        static::assertSame(37, $factory->createIterator($definition, limit: 37)->getQuery()->getMaxResults());
+        static::assertSame(0, $factory->createIterator($definition, limit: 0)->getQuery()->getMaxResults());
+    }
+
+    public function testIndexingIteratorUsesDefaultBatchSizeAndForwardsVersion(): void
+    {
+        $definition = new CategoryDefinition();
+        $definition->compile($this->registry);
+
+        $iterator = $this->factory->createIndexingIterator($definition, versionId: Defaults::LIVE_VERSION);
+
+        static::assertSame(500, $iterator->getQuery()->getMaxResults());
+        static::assertSame(Uuid::fromHexToBytes(Defaults::LIVE_VERSION), $iterator->getQuery()->getParameter('versionId'));
+        static::assertSame(50, $this->factory->createIterator($definition, versionId: Defaults::LIVE_VERSION)->getQuery()->getMaxResults());
+    }
+
     #[DisabledFeatures(['PERFORMANCE_TWEAKS'])]
     public function testSingleIdUsesUuidPagination(): void
     {

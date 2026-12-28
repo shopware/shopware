@@ -203,6 +203,14 @@ export default {
             return this.width > 40;
         },
 
+        aiOriginIsVisible() {
+            return !!this.trueSource?.aiOrigin && this.width >= 100;
+        },
+
+        aiOriginIsCompact() {
+            return this.width < 180;
+        },
+
         previewUrl() {
             if (!this.trueSource) {
                 return '';

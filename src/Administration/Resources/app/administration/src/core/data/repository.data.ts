@@ -719,8 +719,13 @@ export default class Repository<EntityName extends keyof EntitySchema.EntityKeys
         const requests = queue.map((deletion) => {
             return this.httpClient
                 .delete(`${deletion.route}/${deletion.key}`, this.buildRequestConfig(headers))
-                .catch((errorResponse) => {
-                    this.errorResolver.handleDeleteError(errorResponse);
+                .catch((errorResponse: ErrorResponse) => {
+                    const errors = errorResponse?.response?.data?.errors ?? [];
+
+                    this.errorResolver.handleDeleteError(
+                        errors.map((error) => ({ error, id: deletion.key, entityName: deletion.entity })),
+                    );
+
                     throw errorResponse;
                 });
         });

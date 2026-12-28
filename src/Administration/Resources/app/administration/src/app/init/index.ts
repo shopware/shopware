@@ -40,6 +40,7 @@ import initializeConsent from './consent.init';
 import initializeTelemetry from './telemetry.init';
 import initializeTheme from './theme.init';
 import initializeWhatsNew from './whats-new.init';
+import initializeEntityChange from './entity-change.init';
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -79,4 +80,5 @@ export default {
     telemetry: initializeTelemetry,
     theme: initializeTheme,
     whatsNew: initializeWhatsNew,
+    entityChange: initializeEntityChange,
 };

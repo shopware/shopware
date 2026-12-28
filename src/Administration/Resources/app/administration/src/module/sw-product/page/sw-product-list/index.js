@@ -2,13 +2,13 @@
  * @sw-package inventory
  */
 
-import { searchRankingPoint } from 'src/app/service/search-ranking.service';
+import { createListingLoads } from 'src/app/helper/listing-load.helper';
+import { createVariantCriteria, rankParentsOfMatchingVariants, VARIANT_PARENTS_CACHE_KEY } from './variant-parent-ranking';
 import template from './sw-product-list.html.twig';
 import './sw-product-list.scss';
 
 const { Mixin, Context } = Shopware;
 const { Criteria } = Shopware.Data;
-const { cloneDeep } = Shopware.Utils.object;
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -62,6 +62,9 @@ export default {
             activeFilterNumber: 0,
             showBulkEditModal: false,
             searchConfigEntity: 'product',
+            refetchOnChangeOf: 'product',
+            /** @private */
+            listingLoads: createListingLoads(this, 'swProductGrid'),
         };
 
         if (Shopware.Feature.isActive('v6.8.0.0')) {
@@ -295,6 +298,7 @@ export default {
     },
 
     beforeRouteLeave(to, from, next) {
+        Shopware.Service('cacheService').invalidateCaches({ cacheKey: [VARIANT_PARENTS_CACHE_KEY] });
         const goingToProductDetailPage = to.name === 'sw.product.detail.base';
 
         if (goingToProductDetailPage && this.showVariantModal) {
@@ -316,9 +320,12 @@ export default {
             };
         },
 
-        async getList() {
-            this.isLoading = true;
-
+        /**
+         * The criteria of the product search, and of the search for the variants that match the search term.
+         *
+         * @private
+         */
+        async buildListCriteria() {
             let criteria = await Shopware.Service('filterService').mergeWithStoredFilters(
                 this.storeKey,
                 this.productCriteria,
@@ -335,65 +342,51 @@ export default {
                 criteria = await this.addQueryScores(this.term, criteria);
             }
 
-            // Clone product query to its variant
-            const variantCriteria = cloneDeep(criteria).setPage(1);
-            variantCriteria.resetSorting();
-            variantCriteria.associations = [];
-            variantCriteria.setTotalCountMode(0);
-            variantCriteria.addFields('parentId');
-            variantCriteria.addIncludes({ product: ['id', 'parentId'] });
+            const variantCriteria = createVariantCriteria(criteria);
             criteria.addFilter(Criteria.equals('product.parentId', null));
-            variantCriteria.addFilter(Criteria.not('AND', [Criteria.equals('product.parentId', null)]));
 
-            this.activeFilterNumber = criteria.filters.length - 1;
+            if (this.freshSearchTerm) criteria.resetSorting();
 
+            return { criteria, variantCriteria, activeFilterNumber: criteria.filters.length - 1 };
+        },
+
+        /**
+         * A silent load leaves the loading state and the selection as they are,
+         * so the grid keeps its rows and swaps them in place.
+         */
+        async getList({ silent = false } = {}) {
+            const load = this.listingLoads.start({ silent });
+            const { criteria, variantCriteria, activeFilterNumber } = await load.endOnFailure(this.buildListCriteria());
             if (!this.entitySearchable) {
-                this.isLoading = false;
-                this.total = 0;
-
+                await load.end(() => {
+                    this.total = 0;
+                    this.activeFilterNumber = activeFilterNumber;
+                });
                 return;
             }
 
-            if (this.freshSearchTerm) {
-                criteria.resetSorting();
-            }
-
             try {
-                if (this.term) {
-                    const variants = await this.productRepository.search(variantCriteria, {
-                        ...Context.api,
-                        inheritance: true,
-                    });
-                    if (variants.length > 0) {
-                        const parentIds = [...new Set(Array.from(variants, (variant) => variant.parentId))];
+                if (this.term)
+                    await rankParentsOfMatchingVariants(this.productRepository, { criteria, variantCriteria, silent });
 
-                        criteria.addQuery(Criteria.equalsAny('id', parentIds), searchRankingPoint.HIGH_SEARCH_RANKING);
-                    }
-                }
+                const currencyCriteria = new Criteria(1, 500).addSorting(Criteria.sort('name', 'ASC', false));
 
-                const currencyCriteria = new Criteria(1, 500);
-                currencyCriteria.addSorting(Criteria.sort('name', 'ASC', false));
-
-                const result = await Promise.all([
+                const [products, currencies] = await Promise.all([
                     this.productRepository.search(criteria),
                     this.repositoryFactory.create('currency').search(currencyCriteria, Shopware.Context.api, {
                         cacheKey: ['shared-data', 'currencies', Shopware.Context.api.languageId ?? 'default'],
                         ttl: 5 * 60 * 1000,
                     }),
                 ]);
-
-                const products = result[0];
-                const currencies = result[1];
-
-                this.total = products.total;
-                this.products = products;
-
-                this.currencies = currencies;
-                this.isLoading = false;
-
-                this.selection = {};
+                await load.end(() => {
+                    this.total = products.total;
+                    this.products = products;
+                    this.currencies = currencies;
+                    this.activeFilterNumber = activeFilterNumber;
+                });
+                if (!silent) this.selection = {};
             } catch {
-                this.isLoading = false;
+                load.fail();
             }
         },
 
@@ -416,6 +409,21 @@ export default {
 
         onInlineEditCancel(product) {
             product.discardChanges();
+        },
+
+        /**
+         * Handles a save of the grid's inline edit with `onInlineEditSave`,
+         * then reloads the rows if an app changed products during the edit.
+         */
+        onGridInlineEditSave(promise, product) {
+            return this.listingLoads.afterInlineEdit(this.onInlineEditSave(promise, product));
+        },
+
+        /**
+         * Reloads the rows once the grid's inline edit is cancelled, if an app changed products during the edit.
+         */
+        onGridInlineEditCancel(promise) {
+            return this.listingLoads.afterInlineEdit(promise);
         },
 
         updateTotal({ total }) {

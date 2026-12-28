@@ -26,6 +26,7 @@ privileges
     dependency  order.viewer
     privilege  order:delete
   order.editor  category=permissions  parent=orders
+    dependency  document.viewer
     dependency  order.viewer
     privilege  document:create
     privilege  document:update

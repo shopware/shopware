@@ -14,8 +14,8 @@ component sw-product-document-form  private  ts  [private]
 inject
   acl  [private]
   entityFactory  [private]
-  fileValidationService  [private]
   mediaDefaultFolderService  [private]
+  productDocumentApiService  [private]
   repositoryFactory  [private]
 
 data
@@ -29,6 +29,7 @@ data
   showMediaModal: any  [private]
   showRestoreInheritanceModal: any  [private]
   showUploadModal: any  [private]
+  uploadSettings: any  [private]
 
 computed
   canAddDocuments: boolean  [private]
@@ -69,6 +70,8 @@ methods
   isMissingLanguageVersion(document: Entity<'product_document'>): boolean  [private]
   isValidMedia(media: Entity<'media'>, exceptDocument: Entity<'product_document'> | null): boolean  [private]
   isVariantOnly(document: Entity<'product_document'>): boolean  [private]
+  loadMediaFolderId(): Promise<void>  [private]
+  loadUploadSettings(): Promise<void>  [private]
   moveDocument(document: Entity<'product_document'>, offset: number): void  [private]
   onConfirmRestoreInheritance(): void  [private]
   onDocumentSelectionChange(selection: Record<string, Entity<'product_document'>>): void  [private]

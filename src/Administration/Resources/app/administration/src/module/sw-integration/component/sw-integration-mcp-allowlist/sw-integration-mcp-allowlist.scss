@@ -83,10 +83,16 @@
     }
 
     &__group-label {
+        font-family: inherit;
         font-size: var(--font-size-xs);
         line-height: var(--font-line-height-xs);
         color: var(--color-text-primary-default);
         flex: 1;
+        padding: 0;
+        border: 0;
+        background: none;
+        text-align: left;
+        cursor: pointer;
     }
 
     &__toggle-all {
@@ -152,6 +158,13 @@
         line-height: var(--font-line-height-xs);
     }
 
+    &__secondary-text {
+        color: var(--color-text-secondary-default);
+        font-size: var(--font-size-2xs);
+        line-height: var(--font-line-height-2xs);
+    }
+
+    &__deprecated-badge,
     &__dep-badge,
     &__requires-badge {
         margin-left: var(--scale-size-6);

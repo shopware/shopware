@@ -344,6 +344,29 @@ async function runSfcMigration(context: CodemodRunContext, codemod: SfcMigration
                     message: 'Converted with TODO(sfc-migration) comments that need a review.',
                 });
             }
+
+            // An override patches another component instead of defining one, and a directory nothing
+            // registers is often no component at all, so only registered components are listed.
+            if (
+                component.outcome === 'skipped' &&
+                component.registration !== 'override' &&
+                component.registration !== 'unregistered'
+            ) {
+                tally.manual.push({
+                    file: toPosix(path.relative(context.extensionRoot, component.dir)),
+                    message: `${component.name} was not converted: ${component.reasons.join('; ')}`,
+                });
+            }
+        }
+
+        for (const registration of migration.inlineRegistrations) {
+            if (registration.kind !== 'override') {
+                tally.manual.push({
+                    file: toPosix(path.relative(context.extensionRoot, registration.file)),
+                    line: registration.line,
+                    message: `${registration.name} was not converted (inline Component.${registration.kind}(...): ${registration.reason})`,
+                });
+            }
         }
     }
 

@@ -280,7 +280,7 @@ class NewsletterRecipientServiceTest extends TestCase
         static::assertIsString($recipientSql);
         $recipientSql = str_replace(':now', (new \DateTime())->format(Defaults::STORAGE_DATE_TIME_FORMAT), $recipientSql);
         // shortcut: these fixtures contain no semicolons in literals; use an SQL parser if that changes.
-        foreach (array_filter(array_map('trim', explode(';', $salutationSql . $recipientSql))) as $statement) {
+        foreach (array_filter(array_map(trim(...), explode(';', $salutationSql . $recipientSql))) as $statement) {
             static::getContainer()->get(Connection::class)->executeStatement($statement);
         }
     }

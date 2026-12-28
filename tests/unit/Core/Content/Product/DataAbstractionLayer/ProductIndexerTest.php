@@ -35,6 +35,7 @@ use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Struct\ArrayEntity;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Stub\MessageBus\CollectingMessageBus;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\Messenger\Envelope;
@@ -47,6 +48,98 @@ use Symfony\Component\Messenger\MessageBusInterface;
 #[CoversClass(ProductIndexer::class)]
 class ProductIndexerTest extends TestCase
 {
+    /**
+     * @param positive-int $batchSize
+     * @param list<int> $expectedSizes
+     */
+    #[DataProvider('writtenProductBatchCases')]
+    public function testUpdateChunksWrittenProducts(int $batchSize, int $count, array $expectedSizes): void
+    {
+        $ids = array_map(static fn (): string => Uuid::randomHex(), range(1, $count));
+        $context = Context::createDefaultContext();
+        $event = new EntityWrittenContainerEvent($context, new NestedEventCollection([
+            new EntityWrittenEvent(ProductDefinition::ENTITY_NAME, array_map(
+                static fn (string $id): EntityWriteResult => new EntityWriteResult($id, [], ProductDefinition::ENTITY_NAME, EntityWriteResult::OPERATION_UPDATE),
+                $ids
+            ), $context),
+        ]), []);
+        $bus = new CollectingMessageBus();
+        $indexer = $this->createIndexer(static::createStub(Connection::class), static::createStub(AbstractStockStorage::class), indexingBatchSize: $batchSize, messageBus: $bus);
+
+        $returned = $indexer->update($event);
+
+        static::assertNotNull($returned);
+        $messages = [$returned];
+        foreach ($bus->getMessages() as $envelope) {
+            $message = $envelope->getMessage();
+            static::assertInstanceOf(ProductIndexingMessage::class, $message);
+            $messages[] = $message;
+        }
+        $sizes = [];
+        $indexed = [];
+        foreach ($messages as $message) {
+            $data = $message->getData();
+            static::assertIsArray($data);
+            $sizes[] = \count($data);
+            $indexed = [...$indexed, ...$data];
+            static::assertContains(ProductIndexer::INHERITANCE_UPDATER, $message->getSkip());
+            static::assertContains(ProductIndexer::STOCK_UPDATER, $message->getSkip());
+        }
+        static::assertSame($expectedSizes, $sizes);
+        static::assertSame($ids, $indexed);
+    }
+
+    public static function writtenProductBatchCases(): \Generator
+    {
+        yield 'new default' => [ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE, 501, [500, 1]];
+        yield 'custom size' => [3, 7, [3, 3, 1]];
+        yield 'single ID messages' => [1, 3, [1, 1, 1]];
+        yield 'previous default can be restored' => [50, 51, [50, 1]];
+    }
+
+    /**
+     * @param positive-int $batchSize
+     * @param list<int> $expectedQueuedSizes
+     */
+    #[DataProvider('relatedProductBatchCases')]
+    public function testUpdateChunksRelatedProducts(int $batchSize, int $childCount, int $returnedSize, array $expectedQueuedSizes): void
+    {
+        $parent = Uuid::randomHex();
+        $children = array_map(static fn (): string => Uuid::randomHex(), range(1, $childCount));
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn($children, []);
+        $bus = new CollectingMessageBus();
+        $indexer = $this->createIndexer($connection, static::createStub(AbstractStockStorage::class), indexingBatchSize: $batchSize, messageBus: $bus);
+
+        $returned = $indexer->update($this->writtenEvent(Context::createDefaultContext(), $parent));
+
+        static::assertNotNull($returned);
+        $data = $returned->getData();
+        static::assertIsArray($data);
+        static::assertCount($returnedSize, $data);
+        $sizes = [];
+        foreach ($bus->getMessages() as $envelope) {
+            $message = $envelope->getMessage();
+            static::assertInstanceOf(ProductIndexingMessage::class, $message);
+            $chunk = $message->getData();
+            static::assertIsArray($chunk);
+            $sizes[] = \count($chunk);
+            $data = [...$data, ...$chunk];
+            static::assertNotContains(ProductIndexer::INHERITANCE_UPDATER, $message->getSkip());
+            static::assertNotContains(ProductIndexer::STOCK_UPDATER, $message->getSkip());
+        }
+        static::assertSame($expectedQueuedSizes, $sizes);
+        static::assertEqualsCanonicalizing([$parent, ...$children], array_values($data));
+    }
+
+    public static function relatedProductBatchCases(): \Generator
+    {
+        yield 'related products use the configured chunks' => [3, 5, 1, [3, 2]];
+        yield 'small families stay inline' => [4, 2, 3, []];
+        yield 'families at the boundary stay queued' => [3, 2, 1, [2]];
+        yield 'single ID related messages' => [1, 2, 1, [1, 1]];
+    }
+
     public function testHandleMarksTheIndexerEventOfAFullIndexingRun(): void
     {
         $events = [];
@@ -73,7 +166,7 @@ class ProductIndexerTest extends TestCase
         $iterator->method('getOffset')->willReturn(['offset' => 2]);
 
         $iteratorFactory = static::createStub(IteratorFactory::class);
-        $iteratorFactory->method('createIterator')->willReturn($iterator);
+        $iteratorFactory->method('createIndexingIterator')->willReturn($iterator);
 
         $message = $this->createIndexer(static::createStub(Connection::class), static::createStub(AbstractStockStorage::class), iteratorFactory: $iteratorFactory)->iterate(null);
 
@@ -195,13 +288,23 @@ class ProductIndexerTest extends TestCase
             return new Envelope($message);
         });
 
-        $indexer = $this->createIndexer($connection, static::createStub(AbstractStockStorage::class), messageBus: $bus, registry: $registry);
+        $indexer = $this->createIndexer($connection, static::createStub(AbstractStockStorage::class), indexingBatchSize: 50, messageBus: $bus, registry: $registry);
         $indexer->update($event);
         static::assertSame([$variants, [$writes[50]->getPrimaryKey()]], $batches);
     }
 
-    private function createIndexer(Connection $connection, AbstractStockStorage $stockStorage, ?EventDispatcher $eventDispatcher = null, ?IteratorFactory $iteratorFactory = null, ?MessageBusInterface $messageBus = null, ?EntityIndexerRegistry $registry = null): ProductIndexer
-    {
+    /**
+     * @param positive-int $indexingBatchSize
+     */
+    private function createIndexer(
+        Connection $connection,
+        AbstractStockStorage $stockStorage,
+        ?EventDispatcher $eventDispatcher = null,
+        ?IteratorFactory $iteratorFactory = null,
+        int $indexingBatchSize = ProductIndexer::DEFAULT_INDEXING_BATCH_SIZE,
+        ?MessageBusInterface $messageBus = null,
+        ?EntityIndexerRegistry $registry = null,
+    ): ProductIndexer {
         return new ProductIndexer(
             $iteratorFactory ?? static::createStub(IteratorFactory::class),
             static::createStub(EntityRepository::class),
@@ -221,6 +324,7 @@ class ProductIndexerTest extends TestCase
             Feature::isActive('v6.8.0.0') ? null : static::createStub(StatesUpdater::class),
             new NativeClock(),
             $registry ?? static::createStub(EntityIndexerRegistry::class),
+            $indexingBatchSize,
         );
     }
 

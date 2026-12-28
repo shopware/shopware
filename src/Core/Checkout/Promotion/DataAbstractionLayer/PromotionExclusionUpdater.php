@@ -254,8 +254,6 @@ class PromotionExclusionUpdater
             return [];
         }
 
-        $bytes = array_map(static fn (string $id): string => Uuid::fromHexToBytes($id), $validValues);
-
-        return $bytes;
+        return array_map(static fn (string $id): string => Uuid::fromHexToBytes($id), $validValues);
     }
 }

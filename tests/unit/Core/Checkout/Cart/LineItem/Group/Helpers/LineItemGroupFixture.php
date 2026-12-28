@@ -15,14 +15,12 @@ final class LineItemGroupFixture
 {
     public static function buildGroup(string $packagerKey, float $value, string $sorterKey, RuleCollection $rules): LineItemGroupDefinition
     {
-        $group = new LineItemGroupDefinition(
+        return new LineItemGroupDefinition(
             Uuid::randomBytes(),
             $packagerKey,
             $value,
             $sorterKey,
             $rules
         );
-
-        return $group;
     }
 }

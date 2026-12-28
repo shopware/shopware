@@ -111,6 +111,12 @@ export default {
         },
     },
 
+    watch: {
+        promotion() {
+            this.loadExclusions();
+        },
+    },
+
     created() {
         this.createdComponent();
     },

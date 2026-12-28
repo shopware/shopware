@@ -7,7 +7,7 @@
 import type { TwigToken } from 'src/core/factory/reconstruct-twig-template';
 import TemplateFactory from 'src/core/factory/template.factory';
 import type { ComponentUnit } from '../../../model/model';
-import { ADMINISTRATION_ROOT, currentMajorFlags } from '../../../source/checkout';
+import { ADMINISTRATION_ROOT, currentSnapshotOptions } from '../../../source/checkout';
 import { readSourceTree } from '../../../source/source-tree';
 import { buildModel } from '../../build-model';
 import { componentCalls } from '../../component-registry';
@@ -62,8 +62,7 @@ export function vueTemplate(tokens: TwigToken[], block: BlockRenderer = (_name, 
  */
 export function runtimeComponents(): RuntimeComponent[] {
     const tree = readSourceTree(ADMINISTRATION_ROOT);
-    const options = { majorFlags: currentMajorFlags() };
-    const model = buildModel(tree, options);
+    const model = buildModel(tree, currentSnapshotOptions());
     const { registrations, overrides } = componentCalls(tree, model.flags);
 
     TemplateFactory.getTemplateRegistry().clear();

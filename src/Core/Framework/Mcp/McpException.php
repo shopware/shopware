@@ -7,16 +7,20 @@ use Mcp\Exception\ResourceNotFoundException;
 use Mcp\Exception\ResourceReadException;
 use Shopware\Core\Framework\HttpException;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Mcp\Exception\McpDryRunRollbackFailedException;
 use Symfony\Component\HttpFoundation\Response;
 
 #[Package('framework')]
 class McpException extends HttpException
 {
+    final public const DRY_RUN_ROLLBACK_FAILED = 'MCP__DRY_RUN_ROLLBACK_FAILED';
+
     private const MCP_UNSUPPORTED_KEY_TYPE = 'MCP__UNSUPPORTED_KEY_TYPE';
     private const MCP_INVALID_CREDENTIALS = 'MCP__INVALID_CREDENTIALS';
     private const MCP_THROTTLED = 'MCP__THROTTLED';
     private const MCP_INVALID_SESSION_ID = 'MCP__INVALID_SESSION_ID';
     private const MCP_OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE = 'MCP__OAUTH_PROTECTED_RESOURCE_METADATA_UNAVAILABLE';
+    private const MCP_STORE_API_DISABLED = 'MCP__STORE_API_DISABLED';
     private const MCP_MISSING_AUTHENTICATION_CONTEXT = 'MCP__MISSING_AUTHENTICATION_CONTEXT';
 
     public static function missingAuthenticationContext(): self
@@ -66,6 +70,15 @@ class McpException extends HttpException
         );
     }
 
+    public static function storeApiDisabled(): self
+    {
+        return new self(
+            Response::HTTP_NOT_FOUND,
+            self::MCP_STORE_API_DISABLED,
+            'The Store API MCP endpoint is not enabled for this sales channel.',
+        );
+    }
+
     public static function oauthProtectedResourceMetadataUnavailable(string $resource, \Throwable $previous): self
     {
         return new self(
@@ -77,9 +90,30 @@ class McpException extends HttpException
         );
     }
 
+    /**
+     * The message names no cause, as both exceptions can carry SQL. The rollback exception is the previous one,
+     * the exception of the operation, if it failed too, is kept next to it.
+     */
+    public static function dryRunRollbackFailed(\Throwable $rollbackException, ?\Throwable $operationException): McpDryRunRollbackFailedException
+    {
+        return new McpDryRunRollbackFailedException(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::DRY_RUN_ROLLBACK_FAILED,
+            'Dry-run rollback failed: data may have been persisted.',
+            [],
+            $rollbackException,
+            $operationException,
+        );
+    }
+
     public static function toolResultNotFound(string $id): ResourceNotFoundException
     {
         return new ResourceNotFoundException(\sprintf('Tool result "%s" not found. It may have expired or been stored by another caller.', $id));
+    }
+
+    public static function openApiEntityNotFound(string $entity): ResourceNotFoundException
+    {
+        return new ResourceNotFoundException(\sprintf('No OpenAPI schema for entity "%s". It does not exist, the API does not expose it, or the caller may not read it.', $entity));
     }
 
     public static function appPromptResponseNotJson(string $promptName): PromptGetException

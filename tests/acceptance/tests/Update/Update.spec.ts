@@ -50,17 +50,17 @@ test(
 
         await expect(page.getByRole('heading', { name: 'Finish' })).toBeVisible({ timeout: 120000 });
 
-        await page.getByRole('button', { name: 'Open Administration' }).click();
-
         const versionResponse = await AdminApiContext.get('./_info/config');
         expect(versionResponse.ok(), '/_info/config request failed').toBeTruthy();
         const config = (await versionResponse.json()) as { version: string };
 
         // The updated instance re-enables the first run wizard, whose modal cannot be closed from
-        // the UI and covers the admin menu. Mark it as finished before interacting with the menu.
+        // the UI and covers the admin menu. Mark it as finished before the Administration loads:
+        // reloading it afterwards could abort its token refresh and revoke the session.
         const firstRunWizardResponse = await AdminApiContext.post('./_action/store/frw/finish');
         expect(firstRunWizardResponse.ok(), '/_action/store/frw/finish request failed').toBeTruthy();
-        await page.reload();
+
+        await page.getByRole('button', { name: 'Open Administration' }).click();
 
         // test admin login
         // Wait until the page is loaded

@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Content\Seo;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -68,10 +69,23 @@ class SeoUrlGeneratorTest extends TestCase
         $this->salesChannel->setTypeId(Defaults::SALES_CHANNEL_TYPE_STOREFRONT);
     }
 
-    public function testGenerateProducesSeoUrlWithCorrectFields(): void
+    /**
+     * @return \Generator<string, array{positive-int}>
+     */
+    public static function indexingBatchSizes(): \Generator
+    {
+        yield 'default entity batch' => [500];
+        yield 'configured entity batch' => [2];
+    }
+
+    /**
+     * @param positive-int $batchSize
+     */
+    #[DataProvider('indexingBatchSizes')]
+    public function testGenerateProducesSeoUrlWithCorrectFields(int $batchSize): void
     {
         $entity = $this->createTestEntity();
-        $missingIds = array_map(static fn (int $i): string => 'missing-' . $i, range(1, 50));
+        $missingIds = array_map(static fn (int $i): string => 'missing-' . $i, range(1, $batchSize));
 
         $entityRepository = new StaticEntityRepository([
             static function (Criteria $criteria) use ($missingIds): EntityCollection {
@@ -113,7 +127,8 @@ class SeoUrlGeneratorTest extends TestCase
             $parser,
             new NullLogger(),
             $router,
-            $requestStack
+            $requestStack,
+            indexingBatchSize: $batchSize
         );
 
         $ids = [...$missingIds, 'entity-1', $missingIds[0]];
@@ -583,6 +598,7 @@ class SeoUrlGeneratorTest extends TestCase
 
     /**
      * @param array<string, mixed> $repositories
+     * @param positive-int $indexingBatchSize
      */
     private function createGenerator(
         array $repositories,
@@ -590,7 +606,8 @@ class SeoUrlGeneratorTest extends TestCase
         ?TwigVariableParser $parser = null,
         ?LoggerInterface $logger = null,
         ?RouterInterface $router = null,
-        ?RequestStack $requestStack = null
+        ?RequestStack $requestStack = null,
+        int $indexingBatchSize = 500
     ): SeoUrlGenerator {
         $definitionRegistry = static::createStub(DefinitionInstanceRegistry::class);
         $definitionRegistry->method('getRepository')->willReturn($repositories[self::TEST_ENTITY_NAME]);
@@ -610,7 +627,8 @@ class SeoUrlGeneratorTest extends TestCase
             $requestStack,
             $twig,
             $parserFactory,
-            $logger
+            $logger,
+            $indexingBatchSize
         );
     }
 

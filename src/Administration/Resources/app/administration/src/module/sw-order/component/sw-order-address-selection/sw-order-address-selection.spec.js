@@ -490,6 +490,37 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
         expect(savedDefaultAddressIds).toEqual([['newCustomerAddressId', 'original-shipping-address']]);
     });
 
+    /**
+     * A rejected address stayed in the shared customer, so it was selectable and blocked every later save.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/23624
+     */
+    it('should drop an address the server rejected and keep the modal open', async () => {
+        await flushPromises();
+        jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
+
+        const createNotification = jest.spyOn(Shopware.Store.get('notification'), 'createNotification');
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+
+        orderDetailStore.loadCustomer.mockImplementation(() => {
+            orderDetailStore.customer = createCustomerMock();
+
+            return Promise.resolve(orderDetailStore.customer);
+        });
+
+        repositorySave.mockRejectedValue(new Error('ZIP_CODE_INVALID'));
+
+        await openNewAddressModal(wrapper);
+        await clickModalButton('save-address');
+
+        expect(createNotification).toHaveBeenCalledWith(
+            expect.objectContaining({ variant: 'error', message: 'sw-order.detail.messageSaveError' }),
+        );
+        expect(page().find('.sw-modal').exists()).toBe(true);
+        expect(orderDetailStore.customer.addresses.has('newCustomerAddressId')).toBe(false);
+        expect(wrapper.emitted('change-address')).toBeUndefined();
+    });
+
     it('should not turn an order address into a default address of the customer', async () => {
         await flushPromises();
         jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
@@ -818,5 +849,91 @@ describe('src/module/sw-order/component/sw-order-address-selection', () => {
 
         expect(selectedAddress.exists()).toBe(true);
         expect(selectedAddressContent.text()).toBe('Denesik Bridge, 05132 Bernierstad');
+    });
+
+    it('should load the customer of the new order when the order is replaced while the selection stays mounted', async () => {
+        await flushPromises();
+
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+        orderDetailStore.order = {
+            ...orderDetailStore.order,
+            id: 'second-order-id',
+            orderCustomer: {
+                customerId: '2b8f9d5e0c4a4b1f8e7d6c5b4a392817',
+            },
+        };
+        await flushPromises();
+
+        expect(orderDetailStore.loadCustomer).toHaveBeenLastCalledWith('2b8f9d5e0c4a4b1f8e7d6c5b4a392817');
+    });
+
+    it('should load the new customer when the customer of the same order changes', async () => {
+        await flushPromises();
+
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+        orderDetailStore.order = {
+            ...orderDetailStore.order,
+            orderCustomer: {
+                customerId: '2b8f9d5e0c4a4b1f8e7d6c5b4a392817',
+            },
+        };
+        await flushPromises();
+
+        expect(orderDetailStore.loadCustomer).toHaveBeenLastCalledWith('2b8f9d5e0c4a4b1f8e7d6c5b4a392817');
+    });
+
+    it('should load the customer again when the next order belongs to the same customer', async () => {
+        await flushPromises();
+
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+        orderDetailStore.loadCustomer.mockClear();
+
+        // the order detail page resets the customer before it loads the next order
+        orderDetailStore.resetCustomer();
+        orderDetailStore.order = { ...orderDetailStore.order, id: 'second-order-id' };
+        await flushPromises();
+
+        expect(orderDetailStore.loadCustomer).toHaveBeenCalledTimes(1);
+        expect(orderDetailStore.loadCustomer).toHaveBeenCalledWith('63e27affb5804538b5b06cb4e344b130');
+        expect(orderDetailStore.customer).not.toBeNull();
+    });
+
+    it('should drop the address state of the previous order when the order is replaced', async () => {
+        await flushPromises();
+        jest.spyOn(Shopware.EntityDefinition, 'getRequiredFields').mockReturnValue({});
+
+        const orderDetailStore = Shopware.Store.get('swOrderDetail');
+        orderDetailStore.customer.defaultShippingAddressId = 'original-shipping-address';
+
+        await openNewAddressModal(wrapper);
+        await markAsDefault(wrapper, 'shipping-address');
+
+        orderDetailStore.order = {
+            ...orderDetailStore.order,
+            id: 'second-order-id',
+        };
+        await wrapper.setProps({ address: { ...wrapper.props('address'), id: 'second-order-address-id' } });
+        await flushPromises();
+
+        expect(wrapper.findComponent('.sw-customer-address-form__options').exists()).toBe(false);
+
+        await openAddressSelect(wrapper);
+        await page().get('.sw-select-option--1').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.emitted('change-address').at(-1)).toEqual([
+            {
+                orderAddressId: 'second-order-address-id',
+                customerAddressId: '652e9e571cc94bd898077f256dcf629f',
+                type: 'billing',
+                edited: false,
+            },
+        ]);
+
+        await openNewAddressModal(wrapper);
+        await clickModalButton('save-address');
+
+        expect(repositorySave).toHaveBeenLastCalledWith('customer', orderDetailStore.customer);
+        expect(orderDetailStore.customer.defaultShippingAddressId).toBe('original-shipping-address');
     });
 });

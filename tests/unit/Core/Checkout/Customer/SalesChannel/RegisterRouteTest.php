@@ -1900,13 +1900,11 @@ class RegisterRouteTest extends TestCase
         $customerEntity->setId('customer-1');
         $customerEntity->setGuest(false);
 
-        $repository = StaticEntityRepository::of(
+        return StaticEntityRepository::of(
             CustomerCollection::class,
             [new CustomerCollection([$customerEntity])],
             new CustomerDefinition()
         );
-
-        return $repository;
     }
 
     /**

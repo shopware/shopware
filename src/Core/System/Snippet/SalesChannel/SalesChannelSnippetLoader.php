@@ -48,7 +48,7 @@ class SalesChannelSnippetLoader
             throw SnippetException::tooManyPrefixes(\count($prefixes), self::MAX_PREFIXES);
         }
 
-        $languageIds = array_values(array_unique(array_map('mb_strtolower', $languageIds)));
+        $languageIds = array_values(array_unique(array_map(mb_strtolower(...), $languageIds)));
         sort($languageIds);
 
         if ($languageIds !== []) {

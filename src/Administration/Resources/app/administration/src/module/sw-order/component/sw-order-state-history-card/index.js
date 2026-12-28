@@ -2,14 +2,14 @@ import template from './sw-order-state-history-card.html.twig';
 
 /**
  * @sw-package checkout
- *
- * @deprecated tag:v6.8.0 - will be removed, no usages found
  */
 
 const { Mixin } = Shopware;
 const { Criteria } = Shopware.Data;
 
-// eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
+/**
+ * @deprecated tag:v6.8.0 - will be removed, no usages found
+ */
 export default {
     template,
 

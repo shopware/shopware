@@ -10,6 +10,7 @@ use Shopware\Core\Checkout\Customer\SalesChannel\AbstractChangePasswordRoute;
 use Shopware\Core\Checkout\Customer\SalesChannel\AbstractDeleteCustomerRoute;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
@@ -134,6 +135,8 @@ class AccountProfileController extends StorefrontController
             $this->changeEmailRoute->change($emailParam->toRequestDataBag(), $context, $customer);
 
             $this->addFlash(self::SUCCESS, $this->trans('account.emailChangeSuccess'));
+        } catch (RateLimitExceededException $e) {
+            $this->addFlash(self::INFO, $this->trans('error.rateLimitExceeded', ['%seconds%' => $e->getWaitTime()]));
         } catch (ConstraintViolationException $formViolations) {
             $this->addFlash(self::DANGER, $this->trans('account.emailChangeNoSuccess'));
 
@@ -162,6 +165,8 @@ class AccountProfileController extends StorefrontController
             $this->changePasswordRoute->change($passwordParam->toRequestDataBag(), $context, $customer);
 
             $this->addFlash(self::SUCCESS, $this->trans('account.passwordChangeSuccess'));
+        } catch (RateLimitExceededException $e) {
+            $this->addFlash(self::INFO, $this->trans('error.rateLimitExceeded', ['%seconds%' => $e->getWaitTime()]));
         } catch (ConstraintViolationException $formViolations) {
             $this->addFlash(self::DANGER, $this->trans('account.passwordChangeNoSuccess'));
 

@@ -30,6 +30,7 @@ use Symfony\Component\HttpClient\NoPrivateNetworkHttpClient;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -366,7 +367,12 @@ readonly class MediaUploadService
             $client = new NoPrivateNetworkHttpClient($client, TrustedUrlResolver::BLOCKED_SUBNETS);
         }
 
-        $headers = $client->request('HEAD', $url, $options)->getHeaders();
+        try {
+            $headers = $client->request('HEAD', $url, $options)->getHeaders();
+        } catch (HttpClientExceptionInterface) {
+            throw MediaException::cannotOpenSourceStreamToRead($url);
+        }
+
         if (!\array_key_exists('content-length', $headers)) {
             throw MediaException::fileNotFound($url);
         }

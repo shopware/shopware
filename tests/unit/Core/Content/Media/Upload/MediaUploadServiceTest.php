@@ -359,6 +359,25 @@ class MediaUploadServiceTest extends TestCase
         $service->linkURL($url, $this->context, $params);
     }
 
+    #[DataProvider('failingRemoteResponsesProvider')]
+    public function testLinkURLRejectsUrlWhenRemoteRequestFails(MockResponse $response): void
+    {
+        $url = 'https://example.com/image.jpg';
+        $params = new MediaUploadParameters(fileName: 'test.jpg', mimeType: 'image/jpeg');
+
+        $this->expectExceptionObject(MediaException::cannotOpenSourceStreamToRead($url));
+
+        $this->buildService(httpClient: new MockHttpClient($response))->linkURL($url, $this->context, $params);
+    }
+
+    public static function failingRemoteResponsesProvider(): \Generator
+    {
+        yield 'redirects are not followed' => [new MockResponse('', ['http_code' => 301, 'response_headers' => ['location' => 'https://example.com/']])];
+        yield 'remote file does not exist' => [new MockResponse('', ['http_code' => 404])];
+        yield 'remote server fails' => [new MockResponse('', ['http_code' => 503])];
+        yield 'remote server is unreachable' => [new MockResponse('', ['error' => 'Connection timed out'])];
+    }
+
     public function testLinkURLWithDeduplication(): void
     {
         $url = 'https://example.com/image.jpg';

@@ -1,7 +1,6 @@
 import type { PropType } from 'vue';
-import type { RouteLocationNamedRaw } from 'vue-router';
 import type { DashboardNewsItem } from 'src/core/service/api/dashboard-news.api.service';
-import resolveNewsRoute from '../../helper/news-route.helper';
+import type { DashboardNewsLink } from '../../helper/news-route.helper';
 import template from './sw-dashboard-news-highlight.html.twig';
 import './sw-dashboard-news-highlight.scss';
 
@@ -19,27 +18,36 @@ export default Shopware.Component.wrapComponentConfig({
             type: Object as PropType<DashboardNewsItem>,
             required: true,
         },
-    },
 
-    inject: ['acl'],
+        link: {
+            type: Object as PropType<DashboardNewsLink>,
+            required: true,
+        },
+
+        // The only highlight is one wide card with its text
+        wide: {
+            type: Boolean,
+            required: false,
+            default: false,
+        },
+    },
 
     emits: ['dismiss'],
 
     computed: {
-        externalUrl(): string | null {
-            return 'url' in this.item.action ? this.item.action.url : null;
-        },
+        sourceLine(): string {
+            const date = Shopware.Utils.format.date(this.item.startDate, {
+                month: 'short',
+                hour: undefined,
+                minute: undefined,
+            });
 
-        adminRoute(): RouteLocationNamedRaw | null {
-            return resolveNewsRoute(this.item.action, this.$router, this.acl);
-        },
-    },
-
-    methods: {
-        openRoute() {
-            if (this.adminRoute) {
-                void this.$router.push(this.adminRoute);
-            }
+            return [
+                this.item.source,
+                date,
+            ]
+                .filter(Boolean)
+                .join(' · ');
         },
     },
 });

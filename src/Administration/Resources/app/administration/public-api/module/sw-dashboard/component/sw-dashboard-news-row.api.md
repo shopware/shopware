@@ -11,25 +11,22 @@ component sw-dashboard-news-row  private  ts  [private]
   template src/module/sw-dashboard/component/sw-dashboard-news-row/sw-dashboard-news-row.html.twig  [private]
   visibility-source export  [private]
 
-inject
-  acl  [private]
-
 props
   item: DashboardNewsItem  [private]
+  link: DashboardNewsLink  [private]
 
 emits
   dismiss(...args: any[])  [private]
 
 computed
-  adminRoute: RouteLocationNamedRaw | null  [private]
-  externalUrl: string | null  [private]
-
-methods
-  openRoute(): any  [private]
+  categoryClass: string  [private]
+  categoryIcon: string  [private]
+  date: string  [private]
 
 blocks
   sw_dashboard_news_row  [private]
-    sw_dashboard_news_row_action  [private]
-    sw_dashboard_news_row_body  [private]
-    sw_dashboard_news_row_dismiss  [after v-if] [private]
+    sw_dashboard_news_row_dismiss  [private]
+    sw_dashboard_news_row_link  [private]
+      sw_dashboard_news_row_category  [private]
+      sw_dashboard_news_row_heading  [private]
 ```

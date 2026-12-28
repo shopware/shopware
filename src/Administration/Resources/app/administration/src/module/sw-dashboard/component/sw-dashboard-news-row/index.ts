@@ -1,9 +1,17 @@
 import type { PropType } from 'vue';
-import type { RouteLocationNamedRaw } from 'vue-router';
 import type { DashboardNewsItem } from 'src/core/service/api/dashboard-news.api.service';
-import resolveNewsRoute from '../../helper/news-route.helper';
+import type { DashboardNewsLink } from '../../helper/news-route.helper';
 import template from './sw-dashboard-news-row.html.twig';
 import './sw-dashboard-news-row.scss';
+
+type Category = NonNullable<DashboardNewsItem['category']>;
+
+const CATEGORY_ICONS: Record<Category, string> = {
+    release: 'regular-megaphone',
+    product: 'regular-tag',
+    ai: 'regular-sparkles',
+    event: 'solid-clock',
+};
 
 /**
  * @sw-package after-sales
@@ -19,27 +27,32 @@ export default Shopware.Component.wrapComponentConfig({
             type: Object as PropType<DashboardNewsItem>,
             required: true,
         },
-    },
 
-    inject: ['acl'],
+        link: {
+            type: Object as PropType<DashboardNewsLink>,
+            required: true,
+        },
+    },
 
     emits: ['dismiss'],
 
     computed: {
-        externalUrl(): string | null {
-            return 'url' in this.item.action ? this.item.action.url : null;
+        categoryIcon(): string {
+            // An item without a category keeps the news icon in neutral colours
+            return this.item.category ? CATEGORY_ICONS[this.item.category] : 'regular-megaphone';
         },
 
-        adminRoute(): RouteLocationNamedRaw | null {
-            return resolveNewsRoute(this.item.action, this.$router, this.acl);
+        categoryClass(): string {
+            return `sw-dashboard-news-row__category--${this.item.category ?? 'none'}`;
         },
-    },
 
-    methods: {
-        openRoute() {
-            if (this.adminRoute) {
-                void this.$router.push(this.adminRoute);
-            }
+        date(): string {
+            return Shopware.Utils.format.date(this.item.startDate, {
+                year: undefined,
+                month: 'short',
+                hour: undefined,
+                minute: undefined,
+            });
         },
     },
 });

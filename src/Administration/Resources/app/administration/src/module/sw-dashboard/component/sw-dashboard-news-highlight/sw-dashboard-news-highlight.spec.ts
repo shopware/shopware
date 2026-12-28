@@ -1,9 +1,9 @@
 /**
  * @sw-package after-sales
  */
-import { mount } from '@vue/test-utils';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { mount, RouterLinkStub } from '@vue/test-utils';
 import type { DashboardNewsItem } from 'src/core/service/api/dashboard-news.api.service';
+import type { DashboardNewsLink } from '../../helper/news-route.helper';
 import fixture from '../../_fixtures/dashboard-news.fixture.json';
 
 const [urlItem] = fixture.items as DashboardNewsItem[];
@@ -12,50 +12,57 @@ const routeItem: DashboardNewsItem = {
     action: { route: 'sw.extension.config', params: { namespace: 'SwagPayPal' } },
 };
 
-const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-        {
-            name: 'sw.extension.config',
-            path: '/config/:namespace',
-            component: {},
-            meta: { privilege: 'system.plugin_maintain' },
-        },
-    ],
-});
+const urlLink: DashboardNewsLink = {
+    component: 'a',
+    attributes: { href: 'https://www.shopware.com/en/news/release-6-7-18/', target: '_blank', rel: 'noopener' },
+    isExternal: true,
+};
+const routeLink: DashboardNewsLink = {
+    component: 'router-link',
+    attributes: { to: { name: 'sw.extension.config', params: { namespace: 'SwagPayPal' } } },
+    isExternal: false,
+};
 
-async function createWrapper(item: DashboardNewsItem, can = () => true) {
+async function createWrapper(item: DashboardNewsItem, { link = urlLink, wide = false } = {}) {
     return mount(await wrapTestComponent('sw-dashboard-news-highlight', { sync: true }), {
-        props: { item },
+        props: { item, link, wide },
         global: {
             stubs: {
-                'mt-link': {
-                    props: ['to', 'type', 'target'],
-                    template: '<a class="mt-link" :href="to" :target="target"><slot /></a>',
-                },
+                'router-link': RouterLinkStub,
                 'mt-button': {
                     template: '<button class="mt-button"><slot /></button>',
                 },
-                'mt-icon': true,
+                'mt-icon': {
+                    props: ['name'],
+                    template: '<span class="mt-icon" :data-name="name"></span>',
+                },
             },
             mocks: {
                 $t: (path: string, params?: { title: string }) => (params ? `${path}:${params.title}` : path),
-                $router: router,
             },
-            provide: { acl: { can } },
         },
     });
 }
 
 describe('src/module/sw-dashboard/component/sw-dashboard-news-highlight', () => {
     /** @characterization */
-    it('renders title, text and image with the alt text from the feed', async () => {
+    it('renders the source line, the title and the image with the alt text from the feed', async () => {
         const wrapper = await createWrapper(urlItem);
+        const image = wrapper.find('img');
 
+        expect(wrapper.find('.sw-dashboard-news-highlight__source').text()).toBe('Shopware · 10 Dec 2026');
         expect(wrapper.find('h3').text()).toBe('Shopware 6.7.18 is out');
-        expect(wrapper.text()).toContain('See what is new in this release.');
-        expect(wrapper.find('img').attributes('src')).toBe('https://cdn.example.com/news/release-6-7-18.png');
-        expect(wrapper.find('img').attributes('alt')).toBe('Release banner for Shopware 6.7.18');
+        expect(image.attributes('src')).toBe('https://cdn.example.com/news/release-6-7-18.png');
+        expect(image.attributes('alt')).toBe('Release banner for Shopware 6.7.18');
+        expect(image.attributes('loading')).toBe('lazy');
+        expect(image.attributes('referrerpolicy')).toBe('no-referrer');
+    });
+
+    /** @characterization */
+    it('shows only the date in the source line without a source', async () => {
+        const wrapper = await createWrapper({ ...urlItem, source: undefined });
+
+        expect(wrapper.find('.sw-dashboard-news-highlight__source').text()).toBe('10 Dec 2026');
     });
 
     /** @characterization */
@@ -73,53 +80,56 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news-highlight', () => 
     });
 
     /** @characterization */
-    it('opens an external url in a new tab', async () => {
+    it('shows no text in the grid', async () => {
         const wrapper = await createWrapper(urlItem);
-        const link = wrapper.find('a.mt-link');
+
+        expect(wrapper.classes()).not.toContain('sw-dashboard-news-highlight--wide');
+        expect(wrapper.find('.sw-dashboard-news-highlight__text').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('shows the text on a wide card', async () => {
+        const wrapper = await createWrapper(urlItem, { wide: true });
+
+        expect(wrapper.classes()).toContain('sw-dashboard-news-highlight--wide');
+        expect(wrapper.find('.sw-dashboard-news-highlight__text').text()).toBe('See what is new in this release.');
+    });
+
+    /** @characterization */
+    it('opens an external url in a new tab and says so to screen readers', async () => {
+        const wrapper = await createWrapper(urlItem);
+        const link = wrapper.find('a.sw-dashboard-news-highlight__action');
 
         expect(link.attributes('href')).toBe('https://www.shopware.com/en/news/release-6-7-18/');
         expect(link.attributes('target')).toBe('_blank');
-        expect(link.text()).toBe('Read more');
+        expect(link.attributes('rel')).toBe('noopener');
+        expect(link.text()).toContain('Read more');
+        expect(link.find('.mt-icon').attributes('data-name')).toBe('regular-external-link-s');
+        expect(link.find('.visually-hidden').text()).toBe('sw-dashboard.news.opensInNewTab');
     });
 
     /** @characterization */
     it('falls back to a default label without a cta label', async () => {
-        const wrapper = await createWrapper({ ...urlItem, ctaLabel: undefined });
+        const wrapper = await createWrapper({ ...routeItem, ctaLabel: undefined }, { link: routeLink });
 
-        expect(wrapper.find('a.mt-link').text()).toBe('sw-dashboard.news.defaultCtaLabel');
+        expect(wrapper.find('.sw-dashboard-news-highlight__action').text()).toBe('sw-dashboard.news.defaultCtaLabel');
     });
 
     /** @characterization */
-    it('opens an admin page with its params', async () => {
-        const push = jest.spyOn(router, 'push').mockResolvedValue(undefined);
-        const wrapper = await createWrapper(routeItem);
+    it('links an admin page with its params', async () => {
+        const wrapper = await createWrapper(routeItem, { link: routeLink });
+        const link = wrapper.findComponent(RouterLinkStub);
 
-        await wrapper.find('.sw-dashboard-news-highlight__body .mt-button').trigger('click');
-
-        expect(push).toHaveBeenCalledWith({ name: 'sw.extension.config', params: { namespace: 'SwagPayPal' } });
-    });
-
-    /** @characterization */
-    it('renders the item without an action when the admin page cannot be opened', async () => {
-        const wrapper = await createWrapper({ ...routeItem, action: { route: 'sw.extension.config' } });
-
-        expect(wrapper.find('h3').text()).toBe('Shopware 6.7.18 is out');
-        expect(wrapper.find('.sw-dashboard-news-highlight__body .mt-button').exists()).toBe(false);
-        expect(wrapper.find('a.mt-link').exists()).toBe(false);
-    });
-
-    /** @characterization */
-    it('renders the item without an action when the user may not open the admin page', async () => {
-        const wrapper = await createWrapper(routeItem, () => false);
-
-        expect(wrapper.find('h3').text()).toBe('Shopware 6.7.18 is out');
-        expect(wrapper.find('.sw-dashboard-news-highlight__body .mt-button').exists()).toBe(false);
+        expect(link.classes()).toContain('sw-dashboard-news-highlight__action');
+        expect(link.props('to')).toEqual({ name: 'sw.extension.config', params: { namespace: 'SwagPayPal' } });
+        expect(link.find('.mt-icon').attributes('data-name')).toBe('regular-long-arrow-right');
+        expect(link.find('.visually-hidden').exists()).toBe(false);
     });
 
     /** @characterization */
     it('labels the dismiss button with the title and emits dismiss', async () => {
         const wrapper = await createWrapper(urlItem);
-        const button = wrapper.find('.sw-dashboard-news-highlight__dismiss');
+        const button = wrapper.find('.sw-dashboard-news-highlight__dismiss .mt-button');
 
         expect(button.attributes('aria-label')).toBe('sw-dashboard.news.dismissLabel:Shopware 6.7.18 is out');
 

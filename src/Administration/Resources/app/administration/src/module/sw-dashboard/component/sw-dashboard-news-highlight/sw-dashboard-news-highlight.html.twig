@@ -1,61 +1,81 @@
 {% block sw_dashboard_news_highlight %}
-<article class="sw-dashboard-news-highlight">
+<article
+    class="sw-dashboard-news-highlight"
+    :class="{ 'sw-dashboard-news-highlight--wide': wide }"
+>
     {% block sw_dashboard_news_highlight_image %}
     <img
         v-if="item.imageUrl"
         class="sw-dashboard-news-highlight__image"
         :src="item.imageUrl"
         :alt="item.imageAlt ?? ''"
+        loading="lazy"
+        referrerpolicy="no-referrer"
     >
     {% endblock %}
 
     {% block sw_dashboard_news_highlight_body %}
     <div class="sw-dashboard-news-highlight__body">
+        <p class="sw-dashboard-news-highlight__source">
+            {{ sourceLine }}
+        </p>
+
         <h3 class="sw-dashboard-news-highlight__title">
             {{ item.title }}
         </h3>
-        <p class="sw-dashboard-news-highlight__text">
+
+        <p
+            v-if="wide"
+            class="sw-dashboard-news-highlight__text"
+        >
             {{ item.text }}
         </p>
 
         {% block sw_dashboard_news_highlight_action %}
-        <mt-link
-            v-if="externalUrl"
-            as="a"
-            :to="externalUrl"
-            type="external"
-            target="_blank"
+        {# Not mt-link: it always underlines and sizes its icon to the text, the design has neither #}
+        <component
+            :is="link.component"
+            v-bind="link.attributes"
+            class="sw-dashboard-news-highlight__action"
         >
             {{ item.ctaLabel ?? $t('sw-dashboard.news.defaultCtaLabel') }}
-        </mt-link>
-        <mt-button
-            v-else-if="adminRoute"
-            variant="secondary"
-            size="small"
-            @click="openRoute"
-        >
-            {{ item.ctaLabel ?? $t('sw-dashboard.news.defaultCtaLabel') }}
-        </mt-button>
+
+            <template v-if="link.isExternal">
+                <mt-icon
+                    class="sw-dashboard-news-highlight__action-icon"
+                    name="regular-external-link-s"
+                    size="var(--scale-size-8)"
+                    decorative
+                />
+                <span class="visually-hidden">{{ $t('sw-dashboard.news.opensInNewTab') }}</span>
+            </template>
+            <mt-icon
+                v-else
+                class="sw-dashboard-news-highlight__action-icon"
+                name="regular-long-arrow-right"
+                size="var(--scale-size-12)"
+                decorative
+            />
+        </component>
         {% endblock %}
     </div>
     {% endblock %}
 
     {% block sw_dashboard_news_highlight_dismiss %}
-    <mt-button
-        class="sw-dashboard-news-highlight__dismiss"
-        variant="secondary"
-        ghost
-        square
-        size="small"
-        :aria-label="$t('sw-dashboard.news.dismissLabel', { title: item.title })"
-        @click="$emit('dismiss', item.id)"
-    >
-        <mt-icon
-            name="regular-times-s"
-            size="16px"
-            decorative
-        />
-    </mt-button>
+    <div class="sw-dashboard-news-highlight__dismiss">
+        <mt-button
+            variant="tertiary"
+            size="x-small"
+            :aria-label="$t('sw-dashboard.news.dismissLabel', { title: item.title })"
+            @click="$emit('dismiss', item.id)"
+        >
+            <mt-icon
+                name="regular-times-s"
+                size="var(--scale-size-6)"
+                decorative
+            />
+        </mt-button>
+    </div>
     {% endblock %}
 </article>
 {% endblock %}

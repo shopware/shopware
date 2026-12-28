@@ -89,9 +89,10 @@
       "linkPaidOrders": "View paid orders"
     },
     "news": {
-      "headline": "News",
+      "headline": "News and updates",
       "defaultCtaLabel": "Learn more",
-      "dismissLabel": "Dismiss {title}"
+      "dismissLabel": "Dismiss {title}",
+      "opensInNewTab": "(opens in a new tab)"
     }
   }
 }

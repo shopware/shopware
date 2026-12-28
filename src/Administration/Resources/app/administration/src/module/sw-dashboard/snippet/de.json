@@ -89,9 +89,10 @@
       "linkPaidOrders": "Bezahlte Bestellungen anzeigen"
     },
     "news": {
-      "headline": "Neuigkeiten",
+      "headline": "Neuigkeiten und Updates",
       "defaultCtaLabel": "Mehr erfahren",
-      "dismissLabel": "{title} ausblenden"
+      "dismissLabel": "{title} ausblenden",
+      "opensInNewTab": "(öffnet in neuem Tab)"
     }
   }
 }

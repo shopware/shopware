@@ -28,6 +28,8 @@
                 v-for="item in highlights"
                 :key="item.id"
                 :item="item"
+                :link="links.get(item.id)"
+                :wide="highlights.length === 1"
                 @dismiss="onDismiss"
             />
         </div>
@@ -42,6 +44,7 @@
                 v-for="item in rows"
                 :key="item.id"
                 :item="item"
+                :link="links.get(item.id)"
                 @dismiss="onDismiss"
             />
         </ul>

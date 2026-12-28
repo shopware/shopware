@@ -12,10 +12,13 @@ component sw-dashboard-news  private  ts  [private]
   visibility-source export  [private]
 
 inject
+  acl  [private]
+  appModulesService  [private]
   dashboardNewsService  [private]
   userConfigService  [private]
 
 data
+  apps: any  [private]
   dismissedIds: any  [private]
   isLoading: any  [private]
   items: any  [private]
@@ -24,11 +27,13 @@ computed
   highlights: DashboardNewsItem[]  [private]
   isEnabled: boolean  [private]
   isVisible: boolean  [private]
+  links: Map<string, DashboardNewsLink>  [private]
   rows: DashboardNewsItem[]  [private]
   visibleItems: DashboardNewsItem[]  [private]
 
 methods
   createdComponent(): Promise<any>  [private]
+  loadApps(items: DashboardNewsItem[]): Promise<AppModuleDefinition[]>  [private]
   loadDismissedIds(): Promise<string[]>  [private]
   onDismiss(id: string): Promise<any>  [private]
 

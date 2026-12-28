@@ -3748,6 +3748,10 @@ The syntax `rgb($color / 0.5)` with a color as first argument is no longer valid
 It was accepted before, but the alpha value was ignored.
 Use `rgba($color, 0.5)` instead.
 
+Values of theme configuration fields with the type `text` have to be valid SCSS.
+Text such as `Sale!` or `it's` was accepted before and now fails the theme compilation.
+Set `"scss": false` for the field in the `theme.json` if the value is not used in SCSS, or quote the stored value: `'Sale!'`.
+
 A vendor import with the `.css` extension, for example `@import '~vendor/library.min.css'`, is no longer included in the compiled CSS.
 Remove the extension for `.min.css` files: `@import '~vendor/library.min'`.
 Rename other CSS files to `.scss`.

@@ -1903,6 +1903,15 @@ The flag is also active with `v6.8.0.0`, and the new compiler becomes the defaul
 Theme compilation is faster and SCSS files can use the Sass module system with `@use` and `@forward`.
 The compiled CSS follows the output of Dart Sass, so its notation can differ, for example `rgb(80%, 85.18%, 92.55%)` instead of `#ccd9ec`.
 Parsed stylesheets are cached as PHP files in the `theme-scss` folder of the Symfony cache directory, and `bin/console cache:clear` removes them.
+Run the web server and the CLI as the same system user, because only the user who created this folder can use and delete it.
+
+The new compiler is stricter in these cases:
+
+- `rgb($color / 0.5)` is invalid, use `rgba($color, 0.5)`.
+- `@import '~vendor/library.min.css'` is no longer included in the compiled CSS, use `@import '~vendor/library.min'`.
+- Theme configuration fields with the type `text` need a valid SCSS value.
+  Text such as `Sale!` fails the compilation, so quote it or set `"scss": false` for the field.
+
 Activate the flag and run `bin/console theme:compile` to check your theme before updating to 6.8.
 If your extension uses or decorates the internal service `Shopware\Storefront\Theme\ScssPhpCompiler`, use `Shopware\Storefront\Theme\AbstractScssCompiler` instead.
 This service resolves to the active compiler and is already available.

@@ -616,7 +616,7 @@ Previously, these routes could return unrelated records or fail because the unde
 For an invalid `type` query parameter on `/store-api/_info/openapi3.json`, the exception changed from `RoutingException` to `SalesChannelException`.
 Update error handlers to use `SYSTEM__INVALID_REQUEST_PARAMETER` in place of `FRAMEWORK__INVALID_REQUEST_PARAMETER`.
 
-## Store API search suggest computes no aggregations by default
+## Store API search suggest computes no listing aggregations by default
 
 `/store-api/search-suggest` computes the listing aggregations only when the request sends `no-aggregations` with the value `0` or sets `only-aggregations`.
 Before, it computed them unless the request set `no-aggregations`.

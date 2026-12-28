@@ -518,7 +518,7 @@ class SalesChannelContextServiceTest extends TestCase
         yield 'request without a session' => [new Request(attributes: ['_esi' => true])];
 
         $lazySessionRequest = new Request(attributes: ['_esi' => true]);
-        $lazySessionRequest->setSessionFactory(static fn () => static::fail('The session must not be initialized.'));
+        $lazySessionRequest->setSessionFactory(static fn (): never => static::fail('The session must not be initialized.'));
 
         yield 'request with a session that is not initialized, as in fragments of an error page' => [$lazySessionRequest];
 

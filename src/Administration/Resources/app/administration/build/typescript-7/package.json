@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@vue/content-mapper": "4.0.0-alpha.17",
+    "@vue/content-mapper": "4.0.0-alpha.20",
     "typescript": "7.1.2"
   },
   "engines": {

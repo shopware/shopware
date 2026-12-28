@@ -22,6 +22,7 @@ Put such a change behind the major flag and keep the old markup in the branch th
 This is the pattern [Rename](#rename) for blocks:
 
 ```twig
+{# @deprecated tag:v6.8.0 - The `v-else` branch with `sw_example_select` will be removed. #}
 <template v-if="feature.isActive('v6.8.0.0')">
     {% block sw_example_entity_select %}
     <sw-entity-single-select ... />
@@ -35,7 +36,8 @@ This is the pattern [Rename](#rename) for blocks:
 </template>
 ```
 
-- Give the new markup new blocks, because a template cannot define a block twice; keep the old blocks unchanged in the `v-else` branch.
+- Either branch may come first, see [Removable flag branches](#removable-flag-branches) for the shapes and the marker above the branch.
+- Give the new markup new blocks, because a template cannot define a block twice; keep the old blocks unchanged in the old branch.
 - Mark each old block with ``{# @deprecated tag:v6.8.0 - Use `sw_example_entity_select` instead. #}``.
 - Inject `feature` in the component, the template reads it.
 - Keep the old JavaScript path running while the flag is inactive, for example the loading in `created` or a watcher, behind `!this.feature.isActive('V6_8_0_0')`.
@@ -47,6 +49,60 @@ This is the pattern [Rename](#rename) for blocks:
 - Test the new markup with `it.activeFeatureFlags(['v6.8.0.0'])` and the old one with `it.deprecated('v6.8.0.0')`, see the [Jest helper ADR](../../adr/2026-08-06-administration-jest-feature-flag-helpers.md).
   Tests of the old markup can live in a separate `<component>.legacy.spec.js` next to the main spec.
 - Document the new blocks and the switch in the release notes and the removed markup in the upgrade notes.
+
+## Removable flag branches
+
+At the major, the branches of the major flag are removed mechanically.
+The side of a branch that runs once the flag is active stays, the other side goes.
+That only works where the major flag decides the branch on its own, whatever the other operands of the condition are.
+`sw-deprecation-rules/deprecation-branch-shape` checks this in scripts and templates.
+
+These shapes are removable:
+
+- `if` and `else` in either order, also an early exit like `if (Shopware.Feature.isActive('V6_8_0_0')) { …; return; }`
+- a ternary like `Shopware.Feature.isActive('V6_8_0_0') ? newValue : oldValue`
+- a condition the flag decides alone: `isActive(…) || other` is always true in the major, `!isActive(…) && other` always false
+- `v-if` with `v-else`, and `v-show`, with the new or the old branch first
+- the flag on the first link of an `else if` or `v-else-if` chain
+
+A named flag may stand beside the major flag in such a condition, but only the major flag decides the branch.
+
+These shapes are rejected, because the sweep would have to rewrite logic:
+
+- a condition the flag leaves open, like `hasTabs && feature.isActive('v6.8.0.0')`.
+  Branch on the flag alone and keep `hasTabs` inside the branch.
+- the flag read as a value: returned, assigned, passed as an argument, bound to a prop, or used as a `??` default.
+  The sweep cannot follow the value to the code it switches, so branch where that code is.
+  A check inside a `{{ }}` interpolation is always rejected, also as the test of a ternary, so branch around the markup with `v-if` and `v-else`.
+- the flag on a later link of an `else if` or `v-else-if` chain
+- a flag that is not a string literal, because lint cannot tell which major it checks
+
+Every branch carries a marker of the flag's major directly above it, so a reader sees what the major removes:
+
+```js
+// @deprecated tag:v6.8.0 - The loading of the old settings will be removed.
+if (!Shopware.Feature.isActive('V6_8_0_0')) {
+    this.loadOldSettings();
+}
+```
+
+A ternary takes the marker directly before itself, or above the innermost statement or object property around it.
+Put it before the ternary when the ternary is the value of a member, like a `data()` entry or `provide`,
+because the public API snapshot reads a marker above the member as the member's own deprecation:
+
+```js
+data() {
+    return {
+        label:
+            // @deprecated tag:v6.8.0 - The old label will be removed.
+            Shopware.Feature.isActive('V6_8_0_0') ? this.newLabel : this.oldLabel,
+    };
+},
+```
+
+In a template the marker is a Twig comment `{# … #}` or an HTML comment `<!-- … -->` directly above the element with the condition, inside its block.
+A branch directly inside a member whose doc comment marks it `@deprecated` for the same major needs no marker of its own, because the major deletes the whole member.
+A member marked for another major does not mark the branch, so the branch needs its own marker.
 
 ## Deprecations
 

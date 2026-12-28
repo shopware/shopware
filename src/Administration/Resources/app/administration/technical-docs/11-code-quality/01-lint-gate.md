@@ -57,6 +57,7 @@ A use that would need a new entry is guarded instead:
 it runs only while the major flag is off, and core silences the deprecation it triggers on purpose.
 
 ```js
+// @deprecated tag:v6.8.0 - The call of oldMethod() will be removed.
 if (!Shopware.Feature.isActive('V6_8_0_0')) {
     Shopware.Feature.silence('V6_8_0_0', () => {
         this.oldMethod();

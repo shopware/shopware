@@ -163,6 +163,7 @@ an `if (!Feature.isActive(...))` and runs it inside the experimental `Feature.si
 of it still report:
 
 ```typescript
+// @deprecated tag:v6.8.0 - The old locale registration will be removed.
 if (!Shopware.Feature.isActive('V6_8_0_0')) {
     Shopware.Feature.silence('V6_8_0_0', () => this.initModuleLocales());
 } else {
@@ -190,6 +191,7 @@ So a wrapper like `sw-popover` silences its deprecated implementation, but not w
 `<slot />`:
 
 ```twig
+{# @deprecated tag:v6.8.0 - The `sw-popover-deprecated` branch will be removed. #}
 <sw-silence-deprecations v-if="!feature.isActive('V6_8_0_0')" flag="V6_8_0_0">
     <sw-popover-deprecated v-bind="$attrs"><slot /></sw-popover-deprecated>
 </sw-silence-deprecations>

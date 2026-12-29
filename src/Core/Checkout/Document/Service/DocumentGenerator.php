@@ -218,7 +218,7 @@ class DocumentGenerator
                     'orderId' => $operation->getOrderId(),
                     'orderVersionId' => $orderVersionId,
                     'documentNumber' => $document->getNumber(),
-                    'context' => $document->getContext() ?? $context,
+                    'skipFlow' => $document->getContext()?->hasState(Context::SKIP_TRIGGER_FLOW) ?? false,
                 ];
 
                 $result->addSuccess(new DocumentIdStruct($id, $deepLinkCode, $mediaId, $mediaIdForHtmlA11y));
@@ -237,7 +237,7 @@ class DocumentGenerator
                 $generatedDocument['orderVersionId'],
                 $documentType,
                 $generatedDocument['documentNumber'],
-                $this->createEventContext($generatedDocument['context'], $languageChains[$generatedDocument['id']] ?? null),
+                $this->createEventContext($context, $languageChains[$generatedDocument['id']] ?? null, $generatedDocument['skipFlow']),
             ));
         }
 
@@ -351,9 +351,14 @@ class DocumentGenerator
     /**
      * @param list<string>|null $languageChain
      */
-    private function createEventContext(Context $context, ?array $languageChain): Context
+    private function createEventContext(Context $context, ?array $languageChain, bool $skipFlow = false): Context
     {
-        return (clone $context)->assign([
+        $eventContext = clone $context;
+        if ($skipFlow) {
+            $eventContext->addState(Context::SKIP_TRIGGER_FLOW);
+        }
+
+        return $eventContext->assign([
             'languageIdChain' => $languageChain ?? $context->getLanguageIdChain(),
         ]);
     }

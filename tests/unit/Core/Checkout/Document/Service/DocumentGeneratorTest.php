@@ -39,6 +39,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Stub\EventDispatcher\CollectingEventDispatcher;
 use Symfony\Component\Clock\NativeClock;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
@@ -501,8 +502,10 @@ class DocumentGeneratorTest extends TestCase
         $documentTypeId = Uuid::randomHex();
 
         $context = Context::createDefaultContext();
+        $context->addState(Context::SKIP_TRIGGER_FLOW);
 
         $resultRenderer = new RenderedDocument(name: 'invoice', content: 'test', number: '1000');
+        $resultRenderer->setContext($context->createWithVersionId($orderVersionId));
 
         $result = new RendererResult();
         $result->addSuccess($orderId, $resultRenderer);
@@ -524,18 +527,7 @@ class DocumentGeneratorTest extends TestCase
         $fileRendererRegistry = static::createStub(DocumentFileRendererRegistry::class);
         $fileRendererRegistry->method('render')->willReturn('content');
 
-        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
-        $eventDispatcher->expects($this->once())
-            ->method('dispatch')
-            ->with(static::isInstanceOf(DocumentGeneratedEvent::class))
-            ->willReturnCallback(static function (DocumentGeneratedEvent $event) use ($orderId, $orderVersionId): DocumentGeneratedEvent {
-                static::assertSame($orderId, $event->orderId);
-                static::assertSame($orderVersionId, $event->orderVersionId);
-                static::assertSame('invoice', $event->documentType);
-                static::assertSame('1000', $event->documentNumber);
-
-                return $event;
-            });
+        $eventDispatcher = new CollectingEventDispatcher();
 
         $generator = new DocumentGenerator(
             $registry,
@@ -552,6 +544,15 @@ class DocumentGeneratorTest extends TestCase
         $operation->setOrderVersionId($orderVersionId);
 
         $generator->generate('invoice', [$orderId => $operation], $context);
+
+        $events = $eventDispatcher->getEventsOfClass(DocumentGeneratedEvent::class);
+        static::assertCount(1, $events);
+        static::assertSame($orderId, $events[0]->orderId);
+        static::assertSame($orderVersionId, $events[0]->orderVersionId);
+        static::assertSame('invoice', $events[0]->documentType);
+        static::assertSame('1000', $events[0]->documentNumber);
+        static::assertTrue($events[0]->getContext()->hasState(Context::SKIP_TRIGGER_FLOW));
+        static::assertSame($context->getVersionId(), $events[0]->getContext()->getVersionId());
     }
 
     public function testUploadDispatchesDocumentGeneratedEvent(): void

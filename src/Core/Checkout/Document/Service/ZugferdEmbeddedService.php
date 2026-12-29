@@ -85,8 +85,9 @@ final class ZugferdEmbeddedService
                 $pdfDocument->setContent($combined);
 
                 // The PDF carries the completion event, even when the XML renderer suppressed the flow.
-                if ($electronicDoc->getContext()?->hasState(Context::SKIP_TRIGGER_FLOW)) {
-                    $pdfContext = clone ($pdfDocument->getContext() ?? $context);
+                $pdfContext = $pdfDocument->getContext() ?? $context;
+                if ($electronicDoc->getContext()?->hasState(Context::SKIP_TRIGGER_FLOW) && !$pdfContext->hasState(Context::SKIP_TRIGGER_FLOW)) {
+                    $pdfContext = clone $pdfContext;
                     $pdfContext->addState(Context::SKIP_TRIGGER_FLOW);
                     $pdfDocument->setContext($pdfContext);
                 }

@@ -39,42 +39,18 @@ export default {
             type: String,
             required: false,
             default: 'stretch',
-            validValues: [
-                'start',
-                'end',
-                'center',
-                'stretch',
-                'left',
-                'right',
-            ],
+            validValues: ['start', 'end', 'center', 'stretch', 'left', 'right'],
             validator(value) {
-                return [
-                    'start',
-                    'end',
-                    'center',
-                    'stretch',
-                    'left',
-                    'right',
-                ].includes(value);
+                return ['start', 'end', 'center', 'stretch', 'left', 'right'].includes(value);
             },
         },
         align: {
             type: String,
             required: false,
             default: 'stretch',
-            validValues: [
-                'start',
-                'end',
-                'center',
-                'stretch',
-            ],
+            validValues: ['start', 'end', 'center', 'stretch'],
             validator(value) {
-                return [
-                    'start',
-                    'end',
-                    'center',
-                    'stretch',
-                ].includes(value);
+                return ['start', 'end', 'center', 'stretch'].includes(value);
             },
         },
         breakpoints: {

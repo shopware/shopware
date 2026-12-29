@@ -98,9 +98,7 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-hamb
     it('should label the checkbox with the translated currency name', async () => {
         const wrapper = await createWrapper(
             ['country.editor'],
-            [
-                { id: 'currencyId', name: null, translated: { name: 'Euro' } },
-            ],
+            [{ id: 'currencyId', name: null, translated: { name: 'Euro' } }],
         );
         await flushPromises();
 

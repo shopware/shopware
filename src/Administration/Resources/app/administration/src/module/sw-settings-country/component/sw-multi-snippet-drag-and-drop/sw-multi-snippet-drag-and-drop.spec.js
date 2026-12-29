@@ -1,5 +1,3 @@
-/* eslint-disable sw-test-rules/test-file-max-lines-warning */
-
 import { mount } from '@vue/test-utils';
 
 /**
@@ -199,12 +197,7 @@ describe('src/module/sw-settings-country/component/sw-multi-snippet-drag-and-dro
 
     it('should move snippets on the same line when dragging', async () => {
         const wrapper = await createWrapper({
-            value: [
-                'address/company',
-                'symbol/dash',
-                'address/department',
-                'address/city',
-            ],
+            value: ['address/company', 'symbol/dash', 'address/department', 'address/city'],
         });
         await flushPromises();
 
@@ -228,23 +221,13 @@ describe('src/module/sw-settings-country/component/sw-multi-snippet-drag-and-dro
         expect(wrapper.emitted('update:value')).toBeTruthy();
         expect(wrapper.emitted('update:value')[0]).toEqual([
             0,
-            [
-                'symbol/dash',
-                'address/department',
-                'address/company',
-                'address/city',
-            ],
+            ['symbol/dash', 'address/department', 'address/company', 'address/city'],
         ]);
     });
 
     it('should preview the dragged snippet position while dragging', async () => {
         const wrapper = await createWrapper({
-            value: [
-                'address/company',
-                'symbol/dash',
-                'address/department',
-                'address/city',
-            ],
+            value: ['address/company', 'symbol/dash', 'address/department', 'address/city'],
         });
         await flushPromises();
 
@@ -302,23 +285,13 @@ describe('src/module/sw-settings-country/component/sw-multi-snippet-drag-and-dro
         expect(wrapper.vm.hasDragPreview).toBe(false);
         expect(wrapper.emitted('update:value')[0]).toEqual([
             0,
-            [
-                'address/company',
-                'symbol/dash',
-                'address/department',
-                'address/city',
-            ],
+            ['address/company', 'symbol/dash', 'address/department', 'address/city'],
         ]);
     });
 
     it('should preview the original position after reversing across the hidden dragged snippet', async () => {
         const wrapper = await createWrapper({
-            value: [
-                'address/company',
-                'symbol/dash',
-                'address/department',
-                'address/city',
-            ],
+            value: ['address/company', 'symbol/dash', 'address/department', 'address/city'],
         });
         await flushPromises();
 
@@ -372,23 +345,13 @@ describe('src/module/sw-settings-country/component/sw-multi-snippet-drag-and-dro
 
         expect(wrapper.emitted('update:value')[0]).toEqual([
             0,
-            [
-                'address/company',
-                'symbol/dash',
-                'address/department',
-                'address/city',
-            ],
+            ['address/company', 'symbol/dash', 'address/department', 'address/city'],
         ]);
     });
 
     it('should update the drop position when entering the same snippet twice', async () => {
         const wrapper = await createWrapper({
-            value: [
-                'address/company',
-                'symbol/dash',
-                'address/department',
-                'address/city',
-            ],
+            value: ['address/company', 'symbol/dash', 'address/department', 'address/city'],
         });
         await flushPromises();
 
@@ -437,12 +400,7 @@ describe('src/module/sw-settings-country/component/sw-multi-snippet-drag-and-dro
 
         expect(wrapper.emitted('update:value')[0]).toEqual([
             0,
-            [
-                'symbol/dash',
-                'address/department',
-                'address/company',
-                'address/city',
-            ],
+            ['symbol/dash', 'address/department', 'address/company', 'address/city'],
         ]);
     });
 

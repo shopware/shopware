@@ -91,6 +91,11 @@ class McpDryRunSideEffectsTest extends TestCase
 
     private int $sentMails = 0;
 
+    /**
+     * Rows of the database queue the worker found, counted before it consumed them.
+     */
+    private int $queuedMessages = 0;
+
     private MailSender $mailSender;
 
     private InMemoryTransport $nonTransactionalTransport;
@@ -437,7 +442,7 @@ class McpDryRunSideEffectsTest extends TestCase
         static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM webhook_event_log'), 'no webhook is waiting in the outbox');
         static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM webhook_delivery'), 'no webhook delivery is waiting');
         static::assertSame(0, $this->sentMails, 'no mail is sent');
-        static::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM messenger_messages'), 'no message is waiting in the database queue');
+        static::assertSame(0, $this->queuedMessages, 'no message was waiting in the database queue for the worker');
     }
 
     private function resetEffects(): void
@@ -447,6 +452,7 @@ class McpDryRunSideEffectsTest extends TestCase
         $this->cacheInvalidations = 0;
         $this->preWriteMessages = 0;
         $this->sentMails = 0;
+        $this->queuedMessages = 0;
         $this->nonTransactionalTransport->reset();
         $this->resetHistory();
         $this->queueWebhookResponses();
@@ -459,6 +465,7 @@ class McpDryRunSideEffectsTest extends TestCase
      */
     private function drainDelayedWork(): void
     {
+        $this->queuedMessages = (int) $this->connection->fetchOne('SELECT COUNT(*) FROM messenger_messages');
         $this->runWorker();
     }
 

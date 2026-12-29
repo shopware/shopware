@@ -986,12 +986,7 @@ describe('module/sw-settings-country/component/sw-settings-country-address-handl
     });
 
     it('should be able to preview formatting with the customer', async () => {
-        wrapper = await createWrapper([
-            'country.editor',
-            'customer:read',
-            'salutation:read',
-            'customer_address:read',
-        ]);
+        wrapper = await createWrapper(['country.editor', 'customer:read', 'salutation:read', 'customer_address:read']);
         await flushPromises();
 
         expect(wrapper.find('.sw-settings-country-preview-template__content').exists()).toBe(false);
@@ -1017,12 +1012,7 @@ describe('module/sw-settings-country/component/sw-settings-country-address-handl
     });
 
     it('should update the preview when the address markup changes after selecting a customer', async () => {
-        wrapper = await createWrapper([
-            'country.editor',
-            'customer:read',
-            'salutation:read',
-            'customer_address:read',
-        ]);
+        wrapper = await createWrapper(['country.editor', 'customer:read', 'salutation:read', 'customer_address:read']);
         await flushPromises();
 
         await wrapper.get('.sw-entity-single-select input').trigger('click');

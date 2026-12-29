@@ -464,6 +464,59 @@ class ProductExportGeneratorTest extends TestCase
     }
 
     /**
+     * @param list<string> $expectedProductNumbers
+     */
+    #[DataProvider('cheapestPriceStreamProvider')]
+    public function testExportWithCheapestPriceStream(bool $includeVariants, array $expectedProductNumbers): void
+    {
+        $salesChannelId = $this->getSalesChannelDomain()->getSalesChannelId();
+        $ids = new IdsCollection();
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'cheap-parent'))
+                ->price(100)
+                ->visibility($salesChannelId)
+                ->variant((new ProductBuilder($ids, 'cheap-variant'))->price(40)->build())
+                ->variant((new ProductBuilder($ids, 'expensive-variant'))->build())
+                ->build(),
+            (new ProductBuilder($ids, 'expensive-parent'))
+                ->price(100)
+                ->visibility($salesChannelId)
+                ->variant((new ProductBuilder($ids, 'other-expensive-variant'))->build())
+                ->build(),
+        ], $this->context);
+
+        static::getContainer()->get('product_stream.repository')->create([[
+            'id' => $ids->get('stream'),
+            'name' => 'Cheap products',
+            'filters' => [
+                ['type' => 'range', 'field' => 'cheapestPrice', 'parameters' => ['gt' => 0, 'lt' => 50]],
+                ['type' => 'equalsAny', 'field' => 'id', 'value' => implode('|', $ids->getList([
+                    'cheap-parent', 'cheap-variant', 'expensive-variant', 'expensive-parent', 'other-expensive-variant',
+                ]))],
+            ],
+        ]], $this->context);
+
+        $productExportId = $this->createProductExportForProductStream($ids->get('stream'), [
+            'headerTemplate' => '',
+            'bodyTemplate' => '{{ product.productNumber }}',
+            'includeVariants' => $includeVariants,
+        ]);
+        $productExport = $this->repository->search($this->createProductExportCriteria($productExportId), $this->context)->getEntities()->first();
+        static::assertInstanceOf(ProductExportEntity::class, $productExport);
+
+        $exportResult = $this->service->generate($productExport, new ExportBehavior());
+
+        static::assertInstanceOf(ProductExportResult::class, $exportResult);
+        static::assertSame(implode(\PHP_EOL, $expectedProductNumbers) . \PHP_EOL, $exportResult->getContent());
+    }
+
+    public static function cheapestPriceStreamProvider(): \Generator
+    {
+        yield 'parent is exported by its cheapest variant when variants are excluded' => [false, ['cheap-parent']];
+        yield 'only the matching variant is exported when variants are included' => [true, ['cheap-variant']];
+    }
+
+    /**
      * @param list<string> $expectedKeys
      */
     #[DataProvider('includeInactiveProductsDataProvider')]

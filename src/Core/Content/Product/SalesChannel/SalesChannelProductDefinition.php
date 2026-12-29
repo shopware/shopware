@@ -11,6 +11,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiCriteriaAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Inherited;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\NoCriteriaInheritance;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Projected;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Runtime;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Since;
@@ -105,7 +106,7 @@ class SalesChannelProductDefinition extends ProductDefinition implements SalesCh
         if (!Feature::has('v6.9.0.0') || !Feature::isActive('v6.9.0.0')) {
             $cheapestPrice->addFlags(new Projected(CheapestPriceReadProjection::class));
         }
-        $fields->add($cheapestPrice->addFlags(new WriteProtected(), new Inherited(), new ApiCriteriaAware()));
+        $fields->add($cheapestPrice->addFlags(new WriteProtected(), new Inherited(), new NoCriteriaInheritance(), new ApiCriteriaAware()));
         $fields->add(
             (new ObjectField('cheapest_price_container', 'cheapestPriceContainer'))->addFlags(new Runtime())
         );

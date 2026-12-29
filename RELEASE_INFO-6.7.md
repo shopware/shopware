@@ -169,6 +169,16 @@ When "Hide products after clearance" (`core.listing.hideCloseoutProductsWhenOutO
 Their product pages return 404 in that storefront, so the feed linked to pages that do not exist.
 Feeds of shops with this setting enabled contain fewer products after the next generation.
 
+### Products with variants match `cheapestPrice` filters
+
+Main products with variants now store the price of their cheapest active variant for filters and sortings on `cheapestPrice`.
+Previously they never matched such a filter, so product comparison exports without variants left them out.
+The stored price is an approximation if several price rules are active, prices are set per currency, or variants are only visible in some sales channels.
+Searches on `sales_channel.product`, including `/store-api/product`, that filter by `cheapestPrice` now also return the main product.
+Exclude products whose `displayGroup` is `null` to leave it out.
+Dynamic product groups with a price condition and "Keep matching variants grouped" turned off now also show the main product in listings and cross-selling, like groups without a price condition.
+The update queues the product indexer to fill the prices of existing products.
+
 ### Larger batches for dynamic product group rebuilds
 
 Dynamic product group rebuilds use batches of up to 50,000 matching products per language.

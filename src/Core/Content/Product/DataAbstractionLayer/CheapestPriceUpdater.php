@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer;
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\FetchModeHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiUpdateQueryQueue;
@@ -86,7 +87,7 @@ class CheapestPriceUpdater
             }
         }
 
-        $variantIdsUpdated = [];
+        $updatedProductIds = [];
 
         $parentAccessors = $this->connection->fetchAllKeyValue(
             'SELECT id, cheapest_price_accessor FROM product WHERE id IN (:ids) AND version_id = :version',
@@ -117,36 +118,36 @@ class CheapestPriceUpdater
 
             $variantIds = $container->getVariantIds();
 
-            if (!$variantIds) {
-                continue;
+            $accessors = [];
+            foreach ($variantIds as $variantId) {
+                $accessors[$variantId] = $this->buildAccessor($container, $variantId);
             }
 
-            $existingAccessors = $existingAccessorsByParent[$productId] ?? [];
+            $isParent = $variantIds !== [$productId];
+            if ($isParent) {
+                $accessors[$productId] = $accessors === [] ? null : $this->buildParentAccessor($accessors);
+            }
 
-            foreach ($variantIds as $variantId) {
-                $accessor = Json::encode($this->buildAccessor($container, $variantId));
-                $binaryVariantId = Uuid::fromHexToBytes($variantId);
+            foreach ($accessors as $id => $accessor) {
+                $accessor = $accessor === null ? null : Json::encode($accessor);
+                $binaryId = Uuid::fromHexToBytes($id);
 
-                if (($existingAccessors[$binaryVariantId] ?? null) === $accessor) {
+                if (($existingAccessorsByParent[$productId][$binaryId] ?? $parentAccessors[$binaryId] ?? null) === $accessor) {
                     continue;
                 }
 
-                if (($parentAccessors[$binaryVariantId] ?? null) === $accessor) {
-                    continue;
+                if ($isParent) {
+                    $updatedProductIds[] = $id;
                 }
 
-                if ($variantId !== $productId) {
-                    $variantIdsUpdated[] = $variantId;
-                }
-
-                $updateQueue->addUpdate(Uuid::fromHexToBytes($variantId), ['cheapest_price_accessor' => $accessor]);
+                $updateQueue->addUpdate($binaryId, ['cheapest_price_accessor' => $accessor]);
             }
         }
 
         $updateQueue->execute(['version_id' => $versionId]);
 
-        if ($variantIdsUpdated !== []) {
-            $this->dispatcher->dispatch(new ProductIndexerEvent($variantIdsUpdated, $context, ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER]));
+        if ($updatedProductIds !== []) {
+            $this->dispatcher->dispatch(new ProductIndexerEvent($updatedProductIds, $context, ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER]));
         }
     }
 
@@ -175,6 +176,35 @@ class CheapestPriceUpdater
         }
 
         return $formattedPrices;
+    }
+
+    /**
+     * Approximation: several active rules, prices per currency and the visibility of variants are not considered.
+     *
+     * @param non-empty-array<string, array<string, mixed>> $variantAccessors
+     *
+     * @return array<string, mixed>
+     */
+    private function buildParentAccessor(array $variantAccessors): array
+    {
+        $currencyKey = 'currency' . Defaults::CURRENCY;
+
+        $cheapest = [];
+        foreach (array_keys(array_merge(...array_values($variantAccessors))) as $ruleKey) {
+            foreach ($variantAccessors as $accessor) {
+                $prices = $accessor[$ruleKey] ?? $accessor['ruledefault'] ?? null;
+                if ($prices === null) {
+                    continue;
+                }
+
+                $gross = $prices[$currencyKey]['gross'] ?? \INF;
+                if (!isset($cheapest[$ruleKey]) || $gross < ($cheapest[$ruleKey][$currencyKey]['gross'] ?? \INF)) {
+                    $cheapest[$ruleKey] = $prices;
+                }
+            }
+        }
+
+        return $cheapest;
     }
 
     /**

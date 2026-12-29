@@ -433,7 +433,7 @@ SELECT
     IFNULL(p.mark_as_topseller, pp.mark_as_topseller) AS markAsTopseller,
     p.auto_increment as autoIncrement,
     p.display_group as displayGroup,
-    IFNULL(p.cheapest_price_accessor, pp.cheapest_price_accessor) as cheapest_price_accessor,
+    p.cheapest_price_accessor,
     IFNULL(p.price, pp.price) as price,
     LOWER(HEX(p.parent_id)) as parentId,
     p.child_count as childCount,

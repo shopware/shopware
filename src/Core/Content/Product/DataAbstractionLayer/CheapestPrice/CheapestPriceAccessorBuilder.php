@@ -28,7 +28,6 @@ class CheapestPriceAccessorBuilder implements FieldAccessorBuilderInterface
             return null;
         }
 
-        // cheapest price is only indexed for parent product
         $keys = $context->getRuleIds();
         if (\count($keys) > $this->maxRulePrices) {
             $this->logger->warning(\sprintf('More than %d rules are active, only the first %d rules are considered for the cheapest price calculation', $this->maxRulePrices, $this->maxRulePrices));

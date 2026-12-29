@@ -65,6 +65,27 @@ trait GuzzleTestClientBehaviour
         $mockHandler->append($response);
     }
 
+    /**
+     * Lets the servers answer every request to their host for the rest of the test.
+     *
+     * @param array<string, FakeAppServer> $servers by host
+     */
+    public function serveApps(array $servers): void
+    {
+        $mockHandler = static::getContainer()->get(MockHandler::class);
+        static::assertInstanceOf(MockHandler::class, $mockHandler);
+
+        // the mock hands out each queued answer once, so this one queues itself again
+        $answer = static function (RequestInterface $request) use (&$answer, $mockHandler, $servers): ResponseInterface {
+            $mockHandler->append($answer);
+            $host = $request->getUri()->getHost();
+            static::assertArrayHasKey($host, $servers, \sprintf('No fake app server for the host "%s"', $host));
+
+            return $servers[$host]->handle($request);
+        };
+        $mockHandler->append($answer);
+    }
+
     public function didRegisterApp(): bool
     {
         $testServer = static::getContainer()->get(TestAppServer::class);

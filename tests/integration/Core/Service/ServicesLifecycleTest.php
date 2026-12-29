@@ -5,29 +5,20 @@ namespace Shopware\Tests\Integration\Core\Service;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
-use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\Event\AppPermissionsUpdated;
-use Shopware\Core\Framework\App\Manifest\Manifest;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\EnvTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
-use Shopware\Core\Framework\Util\Filesystem;
-use Shopware\Core\Service\AppInfo;
 use Shopware\Core\Service\DTO\Service;
 use Shopware\Core\Service\LifecycleManager;
 use Shopware\Core\Service\Permission\PermissionsConsent;
 use Shopware\Core\Service\Permission\PermissionsService;
-use Shopware\Core\Service\ServiceClientFactory;
-use Shopware\Core\Service\ServiceRegistry\Client;
-use Shopware\Core\Service\ServiceSourceResolver;
 use Shopware\Core\Service\ServiceStorage;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
-use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\JsonMockResponse;
-use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * @internal
@@ -38,21 +29,9 @@ class ServicesLifecycleTest extends TestCase
     use EnvTestBehaviour;
     use IntegrationTestBehaviour;
 
-    private const REGISTRY_URL = 'https://registry.services.example.com';
-
-    private const SERVICES_ENDPOINT = self::REGISTRY_URL . '/api/service/v2';
-
-    private const SELECT_APP_ENDPOINT = self::REGISTRY_URL . '/api/distribution/service/select-app/';
-
-    private const APP_ZIP_ENDPOINT = self::REGISTRY_URL . '/api/distribution/service/app-zip/';
-
     private const ONE = 'ExampleOneService';
 
     private const TWO = 'ExampleTwoService';
-
-    private const REVISION_HASH = '9f2c1b7ad4e35608c1de92f470ab35d1';
-
-    private const CONTENT_HASH = '3ab5f0c9e71d42568b0ac3fd19e77b24';
 
     private const CONFIG_KEY_CONSENT = 'core.services.permissionsConsent';
 
@@ -68,26 +47,15 @@ class ServicesLifecycleTest extends TestCase
 
     private Context $context;
 
-    /**
-     * @var list<array<string, mixed>>
-     */
-    private array $listed;
-
-    /**
-     * @var array<string, array<string, mixed>>
-     */
-    private array $appInfo;
-
-    /**
-     * @var array<string, \Closure(): MockResponse>
-     */
-    private array $responses;
+    private FakeServiceRegistry $registry;
 
     protected function setUp(): void
     {
         $this->bootKernelWithServicesEnabled();
-        $this->stubRegistry();
-        $this->serveAppFilesFromFixtures();
+        $this->registry = new FakeServiceRegistry();
+        $this->registry->publish(self::ONE, '1.0.0', ['shopware_account']);
+        $this->registry->publish(self::TWO, '1.2.0', ['service_consent']);
+        $this->registry->replaceIn(static::getContainer());
 
         $container = static::getContainer();
         $this->manager = $container->get(LifecycleManager::class);
@@ -137,8 +105,8 @@ class ServicesLifecycleTest extends TestCase
      */
     public function testReconcileSkipsInstallationWhileServicesAreDisabled(): void
     {
-        $this->listed = [self::registryEntry(name: self::TWO, label: 'Example Two', host: 'https://two.services.example.com')];
-        $this->appInfo[self::TWO] = self::appInfo(name: self::TWO, version: '1.2.0', requirements: ['services_enabled']);
+        $this->registry->unlist(self::ONE);
+        $this->registry->publish(self::TWO, '1.2.0', ['services_enabled']);
         $this->manager->disable($this->context);
 
         static::assertSame([], $this->manager->reconcile($this->context));
@@ -155,8 +123,8 @@ class ServicesLifecycleTest extends TestCase
      */
     public function testReconcileSkipsInstallationForAnUnknownRequirement(): void
     {
-        $this->listed = [self::registryEntry(name: self::TWO, label: 'Example Two', host: 'https://two.services.example.com')];
-        $this->appInfo[self::TWO] = self::appInfo(name: self::TWO, version: '1.2.0', requirements: ['example_unknown_requirement']);
+        $this->registry->unlist(self::ONE);
+        $this->registry->publish(self::TWO, '1.2.0', ['example_unknown_requirement']);
 
         static::assertSame([], $this->manager->reconcile($this->context));
         static::assertNull($this->storage->findByName(self::TWO, $this->context));
@@ -179,7 +147,7 @@ class ServicesLifecycleTest extends TestCase
         $this->manager->reconcile($this->context);
         $two = $this->assertInstalled(self::TWO, '1.2.0');
 
-        $this->appInfo[self::TWO] = self::appInfo(name: self::TWO, version: '1.3.0', requirements: ['service_consent']);
+        $this->registry->publish(self::TWO, '1.3.0', ['service_consent']);
 
         $this->manager->reconcile($this->context);
 
@@ -209,7 +177,7 @@ class ServicesLifecycleTest extends TestCase
         $this->manager->reconcile($this->context);
         $this->assertInstalled(self::TWO, '1.2.0');
 
-        $this->appInfo[self::TWO] = self::appInfo(name: self::TWO, version: '1.3.0', requirements: ['services_enabled']);
+        $this->registry->publish(self::TWO, '1.3.0', ['services_enabled']);
         $this->manager->disable($this->context);
 
         $this->manager->reconcile($this->context);
@@ -236,7 +204,7 @@ class ServicesLifecycleTest extends TestCase
         $this->manager->reconcile($this->context);
         $this->assertInstalled(self::TWO, '1.2.0');
 
-        $this->appInfo[self::TWO] = self::appInfo(name: self::TWO, version: '1.3.0', requirements: ['example_unknown_requirement']);
+        $this->registry->publish(self::TWO, '1.3.0', ['example_unknown_requirement']);
 
         $this->manager->reconcile($this->context);
 
@@ -256,7 +224,7 @@ class ServicesLifecycleTest extends TestCase
      */
     public function testDisablingServicesUninstallsTheServicesThatRequireThem(): void
     {
-        $this->appInfo[self::TWO] = self::appInfo(name: self::TWO, version: '1.2.0', requirements: ['services_enabled']);
+        $this->registry->publish(self::TWO, '1.2.0', ['services_enabled']);
         $this->logIntoShopwareAccount();
         $this->manager->reconcile($this->context);
         $this->assertInstalled(self::TWO, '1.2.0');
@@ -350,9 +318,11 @@ class ServicesLifecycleTest extends TestCase
     {
         $this->logIntoShopwareAccount();
         $this->grantConsent();
-        $this->listed = array_reverse($this->listed);
+        // lists the unsupported service first
+        $this->registry->unlist(self::ONE);
+        $this->registry->publish(self::ONE, '1.0.0', ['shopware_account']);
         $attempts = 0;
-        $this->responses[self::SELECT_APP_ENDPOINT . self::TWO] = static function () use (&$attempts): JsonMockResponse {
+        $this->registry->answerAppInfo(self::TWO, static function () use (&$attempts): JsonMockResponse {
             ++$attempts;
 
             return new JsonMockResponse([
@@ -362,7 +332,7 @@ class ServicesLifecycleTest extends TestCase
                     'available_versions' => ['6.8.0.0'],
                 ],
             ], ['http_code' => 422]);
-        };
+        });
 
         static::assertSame([self::ONE], $this->manager->reconcile($this->context));
 
@@ -421,46 +391,6 @@ class ServicesLifecycleTest extends TestCase
         KernelLifecycleManager::bootKernel();
     }
 
-    private function stubRegistry(): void
-    {
-        $this->listed = [
-            self::registryEntry(name: self::ONE, label: 'Example One', host: 'https://one.services.example.com'),
-            self::registryEntry(name: self::TWO, label: 'Example Two', host: 'https://two.services.example.com'),
-        ];
-        $this->appInfo = [
-            self::ONE => self::appInfo(name: self::ONE, version: '1.0.0', requirements: ['shopware_account']),
-            self::TWO => self::appInfo(name: self::TWO, version: '1.2.0', requirements: ['service_consent']),
-        ];
-        $this->responses = [
-            self::SERVICES_ENDPOINT => fn (): JsonMockResponse => new JsonMockResponse([
-                'services' => $this->listed,
-                'pagination' => ['page' => 1, 'total-pages' => 1, 'pages' => 1, 'total' => \count($this->listed), 'limit' => 100],
-            ]),
-            self::SELECT_APP_ENDPOINT . self::ONE => fn (): JsonMockResponse => new JsonMockResponse($this->appInfo[self::ONE]),
-            self::SELECT_APP_ENDPOINT . self::TWO => fn (): JsonMockResponse => new JsonMockResponse($this->appInfo[self::TWO]),
-        ];
-
-        $httpClient = new MockHttpClient(function (string $method, string $url): MockResponse {
-            $endpoint = explode('?', $url)[0];
-
-            return isset($this->responses[$endpoint])
-                ? ($this->responses[$endpoint])()
-                : new MockResponse('', ['http_code' => 404]);
-        });
-        $registry = new Client(self::REGISTRY_URL, 'https://shop.example.com', $httpClient);
-
-        $container = static::getContainer();
-        $container->set(Client::class, $registry);
-        $shopwareVersion = $container->getParameter('kernel.shopware_version');
-        static::assertIsString($shopwareVersion);
-        $container->set(ServiceClientFactory::class, new ServiceClientFactory($httpClient, $registry, $shopwareVersion));
-    }
-
-    private function serveAppFilesFromFixtures(): void
-    {
-        static::getContainer()->set(ServiceSourceResolver::class, new FixtureServiceSourceResolver());
-    }
-
     private function grantConsent(): void
     {
         $this->permissions->grant('2026-09-09', Context::createDefaultContext(new AdminApiSource('test-user')));
@@ -504,69 +434,8 @@ class ServicesLifecycleTest extends TestCase
     {
         $service = $this->storage->findByName($name, $this->context);
         static::assertNotNull($service, \sprintf('Expected service "%s" to be installed', $name));
-        static::assertSame(\sprintf('%s-%s', $version, self::REVISION_HASH), $service->version);
+        static::assertSame(\sprintf('%s-%s', $version, FakeServiceRegistry::REVISION_HASH), $service->version);
 
         return $service;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function registryEntry(string $name, string $label, string $host): array
-    {
-        return [
-            'name' => $name,
-            'label' => $label,
-            'host' => $host,
-            'app-endpoint' => self::SELECT_APP_ENDPOINT . $name,
-            'license-sync-endpoint' => '/api/service/license/commercial/sync',
-            'activate-on-install' => true,
-            'status' => 'active',
-        ];
-    }
-
-    /**
-     * @param list<string> $requirements
-     *
-     * @return array<string, mixed>
-     */
-    private static function appInfo(string $name, string $version, array $requirements): array
-    {
-        return [
-            'app-version' => $version,
-            'app-revision' => \sprintf('%s-%s', $version, self::REVISION_HASH),
-            'app-hash' => self::CONTENT_HASH,
-            'app-hash-algorithm' => 'xxh128',
-            'app-min-shop-supported-version' => '6.7.0.0',
-            'app-zip-url' => \sprintf('%s%s/%s', self::APP_ZIP_ENDPOINT, $name, self::REVISION_HASH),
-            'app-requirements' => $requirements,
-        ];
-    }
-}
-
-/**
- * Uses committed app files while retaining real service source selection.
- *
- * @internal
- */
-class FixtureServiceSourceResolver extends ServiceSourceResolver
-{
-    public function __construct()
-    {
-    }
-
-    public function filesystem(Manifest|AppEntity $app): Filesystem
-    {
-        return self::fixture($app instanceof Manifest ? $app->getMetadata()->getName() : $app->getName());
-    }
-
-    public function filesystemForVersion(AppInfo $appInfo): Filesystem
-    {
-        return self::fixture($appInfo->name);
-    }
-
-    private static function fixture(string $name): Filesystem
-    {
-        return new Filesystem(\sprintf('%s/_fixtures/%s', __DIR__, $name));
     }
 }

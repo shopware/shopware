@@ -153,12 +153,7 @@ describe('src/module/sw-settings-listing/page/sw-settings-listing-option-base', 
                         'sw-language-switch': true,
                         'sw-settings-listing-option-general-info': {
                             template: '<div class="sw-settings-listing-option-general-info"></div>',
-                            props: [
-                                'sortingOption',
-                                'isDefaultSorting',
-                                'labelError',
-                                'technicalNameError',
-                            ],
+                            props: ['sortingOption', 'isDefaultSorting', 'labelError', 'technicalNameError'],
                         },
                         'sw-settings-listing-option-criteria-grid': true,
                         'sw-settings-listing-delete-modal': true,

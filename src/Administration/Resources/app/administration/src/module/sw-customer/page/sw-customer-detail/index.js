@@ -500,10 +500,7 @@ export default {
         createErrorMessageForContactPerson() {
             this.isLoading = false;
 
-            [
-                'firstName',
-                'lastName',
-            ].forEach((field) => {
+            ['firstName', 'lastName'].forEach((field) => {
                 if (this.customer[field]?.trim().length) {
                     return;
                 }

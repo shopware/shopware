@@ -69,6 +69,7 @@ describe('AjaxModalPlugin tests', () => {
     test('_openModal will fetch classes and execute _onModalOpen ', () => {
         const pseudoModalUtil = new PseudoModalUtil();
         pseudoModalUtil.open = jest.fn();
+        pseudoModalUtil.getModal = jest.fn(() => document.createElement('div'));
 
         const element = document.createElement('div');
         element.setAttribute('data-modal-class', 'foo');
@@ -80,6 +81,38 @@ describe('AjaxModalPlugin tests', () => {
 
         expect(pseudoModalUtil.open).toHaveBeenCalled();
         expect(ajaxModalPlugin._onModalOpen.bind).toHaveBeenCalledWith(ajaxModalPlugin, pseudoModalUtil, ['foo', 'bar']);
+    });
+
+    test('_openModal applies the modal classes before the modal is shown', () => {
+        const modal = document.createElement('div');
+        const pseudoModalUtil = new PseudoModalUtil();
+        pseudoModalUtil.open = jest.fn();
+        pseudoModalUtil.getModal = jest.fn(() => modal);
+
+        const element = document.createElement('div');
+        element.setAttribute('data-modal-class', 'foo');
+
+        ajaxModalPlugin.options.modalClass = 'bar';
+        ajaxModalPlugin.el = element;
+        ajaxModalPlugin._openModal(pseudoModalUtil);
+
+        expect(modal.classList).toContain('foo');
+        expect(modal.classList).toContain('bar');
+    });
+
+    test('_openModal skips empty modal classes', () => {
+        const modal = document.createElement('div');
+        const pseudoModalUtil = new PseudoModalUtil();
+        pseudoModalUtil.open = jest.fn();
+        pseudoModalUtil.getModal = jest.fn(() => modal);
+
+        const element = document.createElement('div');
+        element.setAttribute('data-modal-class', '');
+
+        ajaxModalPlugin.el = element;
+        ajaxModalPlugin._openModal(pseudoModalUtil);
+
+        expect(modal.classList).toHaveLength(0);
     });
 
     test('_onClickHandleAjaxModal will create a modal window and load its content', () => {

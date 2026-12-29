@@ -31,7 +31,9 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -357,6 +359,30 @@ class MediaUploadServiceTest extends TestCase
         $this->expectException(MediaException::class);
 
         $service->linkURL($url, $this->context, $params);
+    }
+
+    #[DataProvider('failingRemoteResponsesProvider')]
+    public function testLinkURLRejectsUrlWhenRemoteRequestFails(MockResponse $response): void
+    {
+        $url = 'https://example.com/image.jpg';
+        $params = new MediaUploadParameters(fileName: 'test.jpg', mimeType: 'image/jpeg');
+
+        try {
+            $this->buildService(httpClient: new MockHttpClient($response))->linkURL($url, $this->context, $params);
+            static::fail('Expected the URL to be rejected');
+        } catch (MediaException $e) {
+            static::assertSame(Response::HTTP_BAD_REQUEST, $e->getStatusCode());
+            static::assertSame(MediaException::MEDIA_CANNOT_OPEN_SOURCE_STREAM_TO_READ, $e->getErrorCode());
+            static::assertInstanceOf(HttpClientExceptionInterface::class, $e->getPrevious(), 'The original error must stay visible in logs and traces');
+        }
+    }
+
+    public static function failingRemoteResponsesProvider(): \Generator
+    {
+        yield 'redirects are not followed' => [new MockResponse('', ['http_code' => 301, 'response_headers' => ['location' => 'https://example.com/']])];
+        yield 'remote file does not exist' => [new MockResponse('', ['http_code' => 404])];
+        yield 'remote server fails' => [new MockResponse('', ['http_code' => 503])];
+        yield 'remote server is unreachable' => [new MockResponse('', ['error' => 'Connection timed out'])];
     }
 
     public function testLinkURLWithDeduplication(): void

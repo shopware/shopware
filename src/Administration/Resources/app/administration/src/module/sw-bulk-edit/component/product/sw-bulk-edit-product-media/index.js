@@ -11,10 +11,7 @@ const { isEmpty } = Utils.types;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'mediaDefaultFolderService',
-    ],
+    inject: ['repositoryFactory', 'mediaDefaultFolderService'],
 
     mixins: [Mixin.getByName('notification')],
 

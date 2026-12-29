@@ -77,6 +77,10 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
         $cart = $this->generateDemoCartWithTaxes([7]);
         $orderId = $this->persistCart($cart);
 
+        static::getContainer()->get('product.repository')->update([
+            ['id' => $cart->getLineItems()->first()?->getReferencedId(), 'ean' => '4012345001235'],
+        ], $this->context);
+
         $config = $this->createDocumentConfig();
 
         $invoiceConfig = new DocumentConfiguration();

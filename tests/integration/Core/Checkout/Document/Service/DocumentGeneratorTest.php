@@ -11,6 +11,7 @@ use Shopware\Core\Checkout\Document\DocumentConfiguration;
 use Shopware\Core\Checkout\Document\DocumentConfigurationFactory;
 use Shopware\Core\Checkout\Document\DocumentException;
 use Shopware\Core\Checkout\Document\DocumentIdStruct;
+use Shopware\Core\Checkout\Document\Event\InvoiceOrdersEvent;
 use Shopware\Core\Checkout\Document\Renderer\DeliveryNoteRenderer;
 use Shopware\Core\Checkout\Document\Renderer\InvoiceRenderer;
 use Shopware\Core\Checkout\Document\Renderer\StornoRenderer;
@@ -395,6 +396,27 @@ class DocumentGeneratorTest extends TestCase
             $secondOrderId => [$languageId, $parentId, Defaults::LANGUAGE_SYSTEM],
         ], $chains->getArrayCopy());
         static::assertSame([$parentId, Defaults::LANGUAGE_SYSTEM], $this->context->getLanguageIdChain());
+    }
+
+    public function testInvoiceListenerCanSuppressTheCompletionFlow(): void
+    {
+        $dispatcher = EventHookDispatcher::fromContainer(static::getContainer());
+        $dispatcher->on(InvoiceOrdersEvent::class, static function (InvoiceOrdersEvent $event): void {
+            $event->getContext()->addState(Context::SKIP_TRIGGER_FLOW);
+        });
+
+        $eventContext = null;
+        $dispatcher->on(DocumentGeneratedEvent::class, static function (DocumentGeneratedEvent $event) use (&$eventContext): void {
+            $eventContext = $event->getContext();
+        });
+
+        $this->documentGenerator->generate(InvoiceRenderer::TYPE, [
+            $this->orderId => new DocumentGenerateOperation($this->orderId, static: true),
+        ], $this->context);
+
+        static::assertNotNull($eventContext);
+        static::assertTrue($eventContext->hasState(Context::SKIP_TRIGGER_FLOW));
+        static::assertFalse($this->context->hasState(Context::SKIP_TRIGGER_FLOW));
     }
 
     public function testCancellationUsesTheLanguageOfTheInvoicedOrderVersion(): void

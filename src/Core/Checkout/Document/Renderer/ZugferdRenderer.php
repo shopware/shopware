@@ -133,17 +133,16 @@ class ZugferdRenderer extends AbstractDocumentRenderer
                 ZugferdInvoiceType::INVOICE,
             );
 
-            $renderResult->addSuccess(
-                $order->getId(),
-                new RenderedDocument(
-                    $number,
-                    $config->buildName(),
-                    self::FILE_EXTENSION,
-                    $config->jsonSerialize(),
-                    self::FILE_CONTENT_TYPE,
-                    $content
-                )
+            $document = new RenderedDocument(
+                $number,
+                $config->buildName(),
+                self::FILE_EXTENSION,
+                $config->jsonSerialize(),
+                self::FILE_CONTENT_TYPE,
+                $content
             );
+            $document->setContext($context);
+            $renderResult->addSuccess($order->getId(), $document);
         } catch (DocumentException $e) {
             $renderResult->addError($order->getId(), $e);
         }

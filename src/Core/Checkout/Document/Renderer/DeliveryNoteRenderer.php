@@ -133,6 +133,7 @@ final class DeliveryNoteRenderer extends AbstractDocumentRenderer
 
                     if ($operation->isStatic()) {
                         $doc = new RenderedDocument($number, $config->buildName(), $operation->getFileType(), $config->jsonSerialize());
+                        $doc->setContext($context);
                         $result->addSuccess($orderId, $doc);
 
                         continue;

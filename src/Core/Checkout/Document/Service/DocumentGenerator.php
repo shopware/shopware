@@ -218,6 +218,7 @@ class DocumentGenerator
                     'orderId' => $operation->getOrderId(),
                     'orderVersionId' => $orderVersionId,
                     'documentNumber' => $document->getNumber(),
+                    'context' => $document->getContext() ?? $context,
                 ];
 
                 $result->addSuccess(new DocumentIdStruct($id, $deepLinkCode, $mediaId, $mediaIdForHtmlA11y));
@@ -228,7 +229,7 @@ class DocumentGenerator
 
         $this->writeRecords($records, $context);
 
-        $eventContexts = $this->loadEventContexts(array_column($generatedDocuments, 'id'), $context);
+        $languageChains = $this->loadLanguageChains(array_column($generatedDocuments, 'id'));
         foreach ($generatedDocuments as $generatedDocument) {
             $this->eventDispatcher->dispatch(new DocumentGeneratedEvent(
                 $generatedDocument['id'],
@@ -236,7 +237,7 @@ class DocumentGenerator
                 $generatedDocument['orderVersionId'],
                 $documentType,
                 $generatedDocument['documentNumber'],
-                $eventContexts[$generatedDocument['id']] ?? $context,
+                $this->createEventContext($generatedDocument['context'], $languageChains[$generatedDocument['id']] ?? null),
             ));
         }
 
@@ -295,7 +296,7 @@ class DocumentGenerator
             $document->getOrderVersionId(),
             $document->getTypeName() ?? '',
             $document->getDocumentNumber() ?? '',
-            $this->loadEventContexts([$documentId], $context)[$documentId] ?? $context,
+            $this->createEventContext($context, $this->loadLanguageChains([$documentId])[$documentId] ?? null),
         ));
 
         return new DocumentIdStruct($documentId, $document->getDeepLinkCode(), $mediaId);
@@ -316,9 +317,9 @@ class DocumentGenerator
     /**
      * @param list<string> $documentIds
      *
-     * @return array<string, Context>
+     * @return array<string, list<string>>
      */
-    private function loadEventContexts(array $documentIds, Context $context): array
+    private function loadLanguageChains(array $documentIds): array
     {
         if ($documentIds === []) {
             return [];
@@ -335,18 +336,26 @@ class DocumentGenerator
             WHERE document.id IN (:ids)
         ', ['ids' => Uuid::fromHexToBytesList($documentIds)], ['ids' => ArrayParameterType::BINARY]);
 
-        $contexts = [];
+        $chains = [];
         foreach ($languages as $language) {
-            $contexts[$language['document_id']] = (clone $context)->assign([
-                'languageIdChain' => array_values(array_unique(array_filter([
-                    $language['language_id'],
-                    $language['parent_id'],
-                    Defaults::LANGUAGE_SYSTEM,
-                ], \is_string(...)))),
-            ]);
+            $chains[$language['document_id']] = array_values(array_unique(array_filter([
+                $language['language_id'],
+                $language['parent_id'],
+                Defaults::LANGUAGE_SYSTEM,
+            ], \is_string(...))));
         }
 
-        return $contexts;
+        return $chains;
+    }
+
+    /**
+     * @param list<string>|null $languageChain
+     */
+    private function createEventContext(Context $context, ?array $languageChain): Context
+    {
+        return (clone $context)->assign([
+            'languageIdChain' => $languageChain ?? $context->getLanguageIdChain(),
+        ]);
     }
 
     private function getDocumentTypeByName(string $documentType): ?string

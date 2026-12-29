@@ -85,10 +85,7 @@ function inheritedManyToManyCases(field, mapping, reference) {
             [change('add', ['item_parent'])],
             {},
             {
-                [mapping]: [
-                    row('parent_id', 'item_parent'),
-                    row('parent_id', 'item_parent_2'),
-                ],
+                [mapping]: [row('parent_id', 'item_parent'), row('parent_id', 'item_parent_2')],
             },
         ],
         [
@@ -883,10 +880,7 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                     },
                 },
                 {
-                    product_visibility: [
-                        parentVisibility('scn_1', 30),
-                        parentVisibility('scn_2', 30),
-                    ],
+                    product_visibility: [parentVisibility('scn_1', 30), parentVisibility('scn_2', 30)],
                 },
             ],
             [
@@ -918,10 +912,7 @@ describe('module/sw-bulk-edit/service/handler/bulk-edit-product.handler', () => 
                     },
                 },
                 {
-                    product_visibility: [
-                        parentVisibility('scn_1', 30),
-                        parentVisibility('scn_2', 30),
-                    ],
+                    product_visibility: [parentVisibility('scn_1', 30), parentVisibility('scn_2', 30)],
                 },
             ],
             [

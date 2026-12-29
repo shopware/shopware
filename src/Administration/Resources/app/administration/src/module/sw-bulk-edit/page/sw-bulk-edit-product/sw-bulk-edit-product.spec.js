@@ -1949,41 +1949,13 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
         };
     }
 
-    describe.each([
-        'properties',
-        'categories',
-        'tags',
-    ])('%s of variants', (field) => {
+    describe.each(['properties', 'categories', 'tags'])('%s of variants', (field) => {
         it.each([
             // The change type options are overwrite (0), clear (1), add (2), remove (3).
-            [
-                'a variant add',
-                'parent_id',
-                2,
-                'add',
-                'parent_id',
-            ],
-            [
-                'a variant remove',
-                'parent_id',
-                3,
-                'remove',
-                'parent_id',
-            ],
-            [
-                'a variant overwrite',
-                'parent_id',
-                0,
-                'overwrite',
-                undefined,
-            ],
-            [
-                'a parent add',
-                'null',
-                2,
-                'add',
-                undefined,
-            ],
+            ['a variant add', 'parent_id', 2, 'add', 'parent_id'],
+            ['a variant remove', 'parent_id', 3, 'remove', 'parent_id'],
+            ['a variant overwrite', 'parent_id', 0, 'overwrite', undefined],
+            ['a parent add', 'null', 2, 'add', undefined],
         ])('should send the parent id only for %s', async (_, parentId, option, type, expected) => {
             Shopware.Store.get('swBulkEdit').selectedIds = ['variant_1'];
 

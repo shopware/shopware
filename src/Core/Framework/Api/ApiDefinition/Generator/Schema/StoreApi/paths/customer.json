@@ -129,7 +129,9 @@
                         "ContextToken": []
                     }
                 ]
-            },
+            }
+        },
+        "/customer/wishlist/items": {
             "delete": {
                 "tags": [
                     "Wishlist"

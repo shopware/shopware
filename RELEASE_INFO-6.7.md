@@ -1115,7 +1115,7 @@ Send the final URL of the file, because redirects are not followed.
 
 ### Clear the whole wishlist through the Store API
 
-`DELETE /store-api/customer/wishlist` removes all products from the wishlist of the logged-in customer and returns HTTP 204.
+`DELETE /store-api/customer/wishlist/items` removes all products from the wishlist of the logged-in customer and returns HTTP 204.
 This includes products that `GET /store-api/customer/wishlist` does not return, for example hidden clearance products.
 The request also succeeds when the wishlist is empty or does not exist yet.
 

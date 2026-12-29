@@ -44,7 +44,7 @@ class ClearWishlistRoute
     }
 
     #[Route(
-        path: '/store-api/customer/wishlist',
+        path: '/store-api/customer/wishlist/items',
         name: 'store-api.customer.wishlist.clear',
         defaults: [PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED => true],
         methods: [Request::METHOD_DELETE]

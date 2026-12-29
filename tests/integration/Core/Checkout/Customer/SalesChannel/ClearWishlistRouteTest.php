@@ -61,7 +61,7 @@ class ClearWishlistRouteTest extends TestCase
             $removedProductIds[] = $event->getProductId();
         });
 
-        $this->browser->request(Request::METHOD_DELETE, '/store-api/customer/wishlist');
+        $this->browser->request(Request::METHOD_DELETE, '/store-api/customer/wishlist/items');
 
         static::assertSame(Response::HTTP_NO_CONTENT, $this->browser->getResponse()->getStatusCode());
         static::assertEqualsCanonicalizing([$this->ids->get('visible'), $this->ids->get('inactive')], $removedProductIds);
@@ -85,7 +85,7 @@ class ClearWishlistRouteTest extends TestCase
         $this->createWishlist('wishlist-other-sales-channel', $customerId, TestDefaults::SALES_CHANNEL);
         $this->createWishlist('wishlist-other-customer', $otherCustomerId, $this->ids->get('sales-channel'));
 
-        $this->browser->request(Request::METHOD_DELETE, '/store-api/customer/wishlist');
+        $this->browser->request(Request::METHOD_DELETE, '/store-api/customer/wishlist/items');
 
         static::assertSame(Response::HTTP_NO_CONTENT, $this->browser->getResponse()->getStatusCode());
         static::assertSame(2, $this->countWishlistProducts('wishlist-other-sales-channel'));
@@ -94,7 +94,7 @@ class ClearWishlistRouteTest extends TestCase
 
     public function testRequiresLogin(): void
     {
-        $this->browser->request(Request::METHOD_DELETE, '/store-api/customer/wishlist');
+        $this->browser->request(Request::METHOD_DELETE, '/store-api/customer/wishlist/items');
 
         $content = json_decode((string) $this->browser->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         static::assertSame(Response::HTTP_FORBIDDEN, $this->browser->getResponse()->getStatusCode());

@@ -30027,10 +30027,16 @@
         "sw-dashboard.news.dismissLabel": [
             "sw-dashboard"
         ],
+        "sw-dashboard.news.dismissMessage": [
+            "sw-dashboard"
+        ],
         "sw-dashboard.news.headline": [
             "sw-dashboard"
         ],
         "sw-dashboard.news.opensInNewTab": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.undo": [
             "sw-dashboard"
         ],
         "sw-dashboard.todayStats.headline": [

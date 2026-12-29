@@ -46,8 +46,10 @@ keys
   sw-dashboard.monthStats.turnover
   sw-dashboard.news.defaultCtaLabel
   sw-dashboard.news.dismissLabel  {title}
+  sw-dashboard.news.dismissMessage  {title}
   sw-dashboard.news.headline
   sw-dashboard.news.opensInNewTab
+  sw-dashboard.news.undo
   sw-dashboard.todayStats.headline
   sw-dashboard.todayStats.orderTime
   sw-dashboard.todayStats.orders

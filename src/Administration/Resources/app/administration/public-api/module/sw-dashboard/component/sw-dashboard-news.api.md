@@ -19,9 +19,11 @@ inject
 
 data
   apps: any  [private]
+  canSaveDismissedIds: any  [private]
   dismissedIds: any  [private]
   isLoading: any  [private]
   items: any  [private]
+  snackbarIds: any  [private]
 
 computed
   highlights: DashboardNewsItem[]  [private]
@@ -35,7 +37,10 @@ methods
   createdComponent(): Promise<any>  [private]
   loadApps(items: DashboardNewsItem[]): Promise<AppModuleDefinition[]>  [private]
   loadDismissedIds(): Promise<string[]>  [private]
-  onDismiss(id: string): Promise<any>  [private]
+  offerUndo(id: string): any  [private]
+  onDismiss(id: string): any  [private]
+  onUndo(id: string): any  [private]
+  saveDismissedIds(): any  [private]
 
 blocks
   sw_dashboard_news  [private]
@@ -46,4 +51,6 @@ blocks
 
 refs
   headline  -> h2  block=sw_dashboard_news_headline  [private]
+  newsItems  -> sw-dashboard-news-highlight  list  block=sw_dashboard_news_highlights  [private]
+  newsItems  -> sw-dashboard-news-row  list  block=sw_dashboard_news_rows  [private]
 ```

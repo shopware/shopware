@@ -92,6 +92,8 @@
       "headline": "News and updates",
       "defaultCtaLabel": "Learn more",
       "dismissLabel": "Dismiss {title}",
+      "dismissMessage": "\"{title}\" dismissed",
+      "undo": "Undo",
       "opensInNewTab": "(opens in a new tab)"
     }
   }

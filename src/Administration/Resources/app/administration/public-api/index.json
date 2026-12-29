@@ -15454,7 +15454,8 @@
                 "sw_settings_tag_detail_assignments_header",
                 "sw_settings_tag_detail_assignments_header_selected_filter",
                 "sw_settings_tag_detail_assignments_header_total_selected",
-                "sw_settings_tag_detail_assignments_toolbar"
+                "sw_settings_tag_detail_assignments_toolbar",
+                "sw_settings_tag_detail_assignments_unchecked_areas_hint"
             ]
         },
         "sw-settings-tag-detail-modal": {
@@ -15526,7 +15527,8 @@
                 "sw_settings_tag_list_smart_bar_header",
                 "sw_settings_tag_list_smart_bar_header_amount",
                 "sw_settings_tag_list_smart_bar_header_title",
-                "sw_settings_tag_list_smart_bar_header_title_text"
+                "sw_settings_tag_list_smart_bar_header_title_text",
+                "sw_settings_tag_list_unchecked_areas_hint"
             ]
         },
         "sw-settings-tax-detail": {
@@ -45154,6 +45156,9 @@
         "sw-settings-tag.detail.assignments.showSelected": [
             "sw-settings-tag"
         ],
+        "sw-settings-tag.detail.assignments.textUncheckedAreas": [
+            "sw-settings-tag"
+        ],
         "sw-settings-tag.detail.assignmentsTab": [
             "sw-settings-tag"
         ],
@@ -45253,6 +45258,9 @@
         "sw-settings-tag.list.bulkMerge": [
             "sw-settings-tag"
         ],
+        "sw-settings-tag.list.bulkMergeDisabledTooltip": [
+            "sw-settings-tag"
+        ],
         "sw-settings-tag.list.bulkMergeInto": [
             "sw-settings-tag"
         ],
@@ -45332,6 +45340,9 @@
             "sw-settings-tag"
         ],
         "sw-settings-tag.list.textHeadline": [
+            "sw-settings-tag"
+        ],
+        "sw-settings-tag.list.textUncheckedAreas": [
             "sw-settings-tag"
         ],
         "sw-settings-tag.list.titleEmptyStateList": [

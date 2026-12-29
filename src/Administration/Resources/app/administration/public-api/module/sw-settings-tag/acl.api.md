@@ -52,19 +52,19 @@ privileges
     privilege  shipping_method_tag:update
     privilege  tag:update
   tag.viewer  category=permissions  parent=settings
-    privilege  customer:read
-    privilege  customer_tag:read
-    privilege  landing_page:read
-    privilege  landing_page_tag:read
-    privilege  media:read
-    privilege  media_tag:read
-    privilege  newsletter_recipient:read
-    privilege  newsletter_recipient_tag:read
-    privilege  order:read
-    privilege  order_tag:read
-    privilege  product:read
-    privilege  product_tag:read
-    privilege  shipping_method:read
-    privilege  shipping_method_tag:read
+    privilege  customer:read  [deprecated tag:v6.8.0]
+    privilege  customer_tag:read  [deprecated tag:v6.8.0]
+    privilege  landing_page:read  [deprecated tag:v6.8.0]
+    privilege  landing_page_tag:read  [deprecated tag:v6.8.0]
+    privilege  media:read  [deprecated tag:v6.8.0]
+    privilege  media_tag:read  [deprecated tag:v6.8.0]
+    privilege  newsletter_recipient:read  [deprecated tag:v6.8.0]
+    privilege  newsletter_recipient_tag:read  [deprecated tag:v6.8.0]
+    privilege  order:read  [deprecated tag:v6.8.0]
+    privilege  order_tag:read  [deprecated tag:v6.8.0]
+    privilege  product:read  [deprecated tag:v6.8.0]
+    privilege  product_tag:read  [deprecated tag:v6.8.0]
+    privilege  shipping_method:read  [deprecated tag:v6.8.0]
+    privilege  shipping_method_tag:read  [deprecated tag:v6.8.0]
     privilege  tag:read
 ```

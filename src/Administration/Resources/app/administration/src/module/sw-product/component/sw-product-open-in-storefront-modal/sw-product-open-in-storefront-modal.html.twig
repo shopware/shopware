@@ -21,7 +21,7 @@
             </mt-banner>
 
             <mt-banner
-                v-if="storefronts.length === 0"
+                v-if="!storefronts.length"
                 class="sw-product-open-in-storefront-modal__no-sales-channels"
                 variant="info"
             >
@@ -31,7 +31,7 @@
 
             {% block sw_product_open_in_storefront_modal_description %}
             <p
-                v-if="storefronts.length > 0"
+                v-if="storefronts.length"
                 class="sw-product-open-in-storefront-modal__description"
             >
                 {{ $t('sw-product.openInStorefrontModal.description') }}
@@ -40,7 +40,7 @@
 
             {% block sw_product_open_in_storefront_modal_sales_channel_select %}
             <mt-select
-                v-if="storefronts.length > 0"
+                v-if="storefronts.length"
                 v-model="selectedSalesChannelId"
                 class="sw-product-open-in-storefront-modal__sales-channel-select"
                 :options="salesChannelOptions"

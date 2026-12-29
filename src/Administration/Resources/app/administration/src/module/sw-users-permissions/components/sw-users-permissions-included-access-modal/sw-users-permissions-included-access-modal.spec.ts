@@ -18,10 +18,7 @@ function permission(key: string, roles: Record<string, string[]>, extra: Partial
         parent: 'settings',
         key,
         roles: Object.fromEntries(
-            Object.entries(roles).map(([role, privileges]) => [
-                role,
-                { privileges, dependencies: [] },
-            ]),
+            Object.entries(roles).map(([role, privileges]) => [role, { privileges, dependencies: [] }]),
         ),
         ...extra,
     };
@@ -30,38 +27,22 @@ function permission(key: string, roles: Record<string, string[]>, extra: Partial
 const baseMappings: Mapping[] = [
     permission('customer', { creator: ['customer:create'] }, { containsPersonalData: true }),
     permission('rule', {
-        creator: [
-            'rule:create',
-            'rule_condition:create',
-        ],
+        creator: ['rule:create', 'rule_condition:create'],
     }),
     permission('media', { creator: ['media:create'] }),
     permission('currency', { creator: ['shared_entity:create'] }),
     permission('tax', { creator: ['shared_entity:create'] }),
     permission('product', {
-        viewer: [
-            'customer:read',
-            'media:read',
-            'shared_entity:read',
-        ],
+        viewer: ['customer:read', 'media:read', 'shared_entity:read'],
     }),
     permission('promotion', {
         viewer: ['customer:read'],
-        editor: [
-            'rule:read',
-            'rule:update',
-        ],
+        editor: ['rule:read', 'rule:update'],
     }),
     permission(
         'flow',
         {
-            viewer: [
-                'rule:read',
-                'rule:update',
-                'rule:create',
-                'rule:delete',
-                'rule_condition:read',
-            ],
+            viewer: ['rule:read', 'rule:update', 'rule:create', 'rule:delete', 'rule_condition:read'],
         },
         // Only permission rows own entities, so an additional permission can grant all operations on another area
         { category: 'additional_permissions', parent: null },
@@ -104,10 +85,7 @@ async function createWrapper(props: Record<string, unknown>, mappings: Mapping[]
                         '<div v-if="isOpen"><slot /><button class="mt-modal-root__dismiss" @click="$emit(\'change\', false)" /></div>',
                 },
                 'mt-modal': {
-                    props: [
-                        'title',
-                        'subtitle',
-                    ],
+                    props: ['title', 'subtitle'],
                     template: '<div><slot /><slot name="footer" /></div>',
                 },
                 'mt-badge': {
@@ -159,10 +137,7 @@ const readAreas = (wrapper: ReturnType<typeof mount>) => {
 describe('src/module/sw-users-permissions/components/sw-users-permissions-included-access-modal', () => {
     it('should order the areas by tier: personal data, then changes, then plain reads', async () => {
         const wrapper = await createWrapper({
-            privilegeKeys: [
-                'product.viewer',
-                'promotion.editor',
-            ],
+            privilegeKeys: ['product.viewer', 'promotion.editor'],
         });
 
         expect(sections(wrapper).map(({ title, count }) => [title, count])).toEqual([
@@ -178,18 +153,12 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-includ
                 sources: null,
             },
         ]);
-        expect(readAreas(wrapper)).toEqual([
-            'sw-privileges.permissions.media.label',
-            'Shared data',
-        ]);
+        expect(readAreas(wrapper)).toEqual(['sw-privileges.permissions.media.label', 'Shared data']);
     });
 
     it('should use the badge variant of each tier', async () => {
         const wrapper = await createWrapper({
-            privilegeKeys: [
-                'product.viewer',
-                'promotion.editor',
-            ],
+            privilegeKeys: ['product.viewer', 'promotion.editor'],
         });
 
         const variants = sections(wrapper).map(({ variant }) => variant.join(' '));
@@ -205,14 +174,8 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-includ
         expect(rows(wrapper, 'write')).toEqual([
             {
                 area: 'sw-privileges.permissions.rule.label',
-                operations: [
-                    'sw-users-permissions.roles.included-access.fullAccess',
-                    'View',
-                ],
-                entities: [
-                    'Rule',
-                    'Rule condition',
-                ],
+                operations: ['sw-users-permissions.roles.included-access.fullAccess', 'View'],
+                entities: ['Rule', 'Rule condition'],
                 sources: null,
             },
         ]);
@@ -222,12 +185,7 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-includ
         const wrapper = await createWrapper({ privilegeKeys: ['special.editor'] }, [
             ...baseMappings,
             permission('special', {
-                editor: [
-                    'shared_entity:read',
-                    'shared_entity:update',
-                    'media:read',
-                    'media:update',
-                ],
+                editor: ['shared_entity:read', 'shared_entity:update', 'media:read', 'media:update'],
             }),
         ]);
 
@@ -246,16 +204,10 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-includ
     it('should list the sources of a read area in its tooltip, one per line', async () => {
         const wrapper = await createWrapper(
             {
-                privilegeKeys: [
-                    'product.viewer',
-                    'special.viewer',
-                ],
+                privilegeKeys: ['product.viewer', 'special.viewer'],
                 withSources: true,
             },
-            [
-                ...baseMappings,
-                permission('special', { viewer: ['media:read'] }),
-            ],
+            [...baseMappings, permission('special', { viewer: ['media:read'] })],
         );
 
         expect(wrapper.find(`.${className}__read-area`).attributes('tooltip-mock-message')).toBe(
@@ -280,12 +232,7 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-includ
 
     it('should count the sources and list each with its role in the tooltip', async () => {
         const wrapper = await createWrapper({
-            privilegeKeys: [
-                'product.viewer',
-                'promotion.viewer',
-                'country.viewer',
-                'system.clear_cache',
-            ],
+            privilegeKeys: ['product.viewer', 'promotion.viewer', 'country.viewer', 'system.clear_cache'],
             withSources: true,
         });
 
@@ -296,21 +243,15 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-includ
 
         expect(rows(wrapper, 'personal')[0].sources).toBe('sw-users-permissions.roles.included-access.grantedBy count=4');
         expect(wrapper.find(`.${className}__sources`).attributes('tooltip-mock-message')).toBe(
-            [
-                clearCache,
-                source('country', 'viewer'),
-                source('product', 'viewer'),
-                source('promotion', 'viewer'),
-            ].join(',<br>'),
+            [clearCache, source('country', 'viewer'), source('product', 'viewer'), source('promotion', 'viewer')].join(
+                ',<br>',
+            ),
         );
     });
 
     it('should name the highest role of an area as its source', async () => {
         const wrapper = await createWrapper({
-            privilegeKeys: [
-                'promotion.viewer',
-                'promotion.editor',
-            ],
+            privilegeKeys: ['promotion.viewer', 'promotion.editor'],
             withSources: true,
         });
 
@@ -332,10 +273,7 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-includ
 
         const wrapper = await createWrapper(
             {
-                privilegeKeys: [
-                    'country.viewer',
-                    'customer.viewer',
-                ],
+                privilegeKeys: ['country.viewer', 'customer.viewer'],
                 withSources: true,
             },
             mappings,

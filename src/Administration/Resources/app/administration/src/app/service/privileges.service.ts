@@ -58,12 +58,7 @@ type AccessCache = {
     expandedKeys: Map<string, string[]>;
 };
 
-const OPERATION_ORDER = [
-    'read',
-    'update',
-    'create',
-    'delete',
-];
+const OPERATION_ORDER = ['read', 'update', 'create', 'delete'];
 
 function sortOperations(operations: Iterable<string>): string[] {
     return [...new Set(operations)].sort((a, b) => {

@@ -27,19 +27,9 @@ type IncludedAccessSection = {
     areas: IncludedAccessArea[];
 };
 
-const ROLE_ORDER = [
-    'viewer',
-    'editor',
-    'creator',
-    'deleter',
-];
+const ROLE_ORDER = ['viewer', 'editor', 'creator', 'deleter'];
 
-const OPERATION_ORDER = [
-    'read',
-    'update',
-    'create',
-    'delete',
-];
+const OPERATION_ORDER = ['read', 'update', 'create', 'delete'];
 
 /**
  * Shows what the given admin privilege keys grant on data of other areas, ordered by how sensitive it is:

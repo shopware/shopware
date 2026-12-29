@@ -24,10 +24,7 @@ function permission(
         parent,
         key,
         roles: Object.fromEntries(
-            Object.entries(roles).map(([role, privileges]) => [
-                role,
-                { privileges, dependencies: [] },
-            ]),
+            Object.entries(roles).map(([role, privileges]) => [role, { privileges, dependencies: [] }]),
         ),
         ...(containsPersonalData === undefined ? {} : { containsPersonalData }),
     };
@@ -47,38 +44,21 @@ const mappings: Mapping[] = [
     ),
     permission('orders', 'order', { viewer: ['order:read'], creator: ['order:create'] }, true),
     permission('settings', 'country', {
-        viewer: [
-            'country:read',
-            'customer:read',
-        ],
+        viewer: ['country:read', 'customer:read'],
         creator: ['country:create'],
     }),
     permission('settings', 'tag', {
-        viewer: [
-            'tag:read',
-            'customer:read',
-            'order:read',
-        ],
+        viewer: ['tag:read', 'customer:read', 'order:read'],
         creator: ['tag:create'],
     }),
     permission('marketing', 'promotion', {
-        viewer: [
-            'promotion:read',
-            'customer:read',
-        ],
-        editor: [
-            'promotion:update',
-            'rule:read',
-            'rule:update',
-        ],
+        viewer: ['promotion:read', 'customer:read'],
+        editor: ['promotion:update', 'rule:read', 'rule:update'],
         creator: ['promotion:create'],
     }),
     permission('settings', 'rule', { viewer: ['rule:read'], creator: ['rule:create'] }),
     permission('catalogues', 'product', {
-        viewer: [
-            'product:read',
-            'media:read',
-        ],
+        viewer: ['product:read', 'media:read'],
         creator: ['product:create'],
     }),
     permission('content', 'media', { viewer: ['media:read'], creator: ['media:create'] }),
@@ -86,13 +66,7 @@ const mappings: Mapping[] = [
 
 const IncludedAccessModalStub = {
     name: 'IncludedAccessModalStub',
-    props: [
-        'privilegeKeys',
-        'title',
-        'subtitle',
-        'description',
-        'withSources',
-    ],
+    props: ['privilegeKeys', 'title', 'subtitle', 'description', 'withSources'],
     emits: ['close'],
     template: `<div>
         <button class="included-access-modal-stub__close" @click="$emit('close')" />
@@ -147,10 +121,7 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-permis
         expect(wrapper.find(rowButton(key)).text()).toBe(label);
     });
 
-    it.each([
-        'customer',
-        'media',
-    ])('should not show a button on the %s row without included access', async (key) => {
+    it.each(['customer', 'media'])('should not show a button on the %s row without included access', async (key) => {
         const { wrapper } = await createWrapper();
 
         expect(wrapper.find(rowButton(key)).exists()).toBe(false);
@@ -193,17 +164,11 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-permis
     });
 
     it('should open the modal with the selected roles of a row', async () => {
-        const { wrapper } = await createWrapper([
-            'promotion.viewer',
-            'promotion.editor',
-        ]);
+        const { wrapper } = await createWrapper(['promotion.viewer', 'promotion.editor']);
 
         await wrapper.find(rowButton('promotion')).trigger('click');
 
-        expect(modal(wrapper).props('privilegeKeys')).toEqual([
-            'promotion.viewer',
-            'promotion.editor',
-        ]);
+        expect(modal(wrapper).props('privilegeKeys')).toEqual(['promotion.viewer', 'promotion.editor']);
         expect(modal(wrapper).props('subtitle')).toBe(
             'sw-users-permissions.roles.grid.rowModalSubtitleSelected roles=sw-privileges.roles.viewer, sw-privileges.roles.editor',
         );
@@ -231,18 +196,12 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-permis
     });
 
     it('should open the role modal with sources', async () => {
-        const { wrapper } = await createWrapper([
-            'tag.viewer',
-            'product.viewer',
-        ]);
+        const { wrapper } = await createWrapper(['tag.viewer', 'product.viewer']);
 
         await wrapper.find(roleButton).trigger('click');
 
         expect(modal(wrapper).props()).toEqual({
-            privilegeKeys: [
-                'tag.viewer',
-                'product.viewer',
-            ],
+            privilegeKeys: ['tag.viewer', 'product.viewer'],
             title: 'sw-users-permissions.roles.grid.roleModalTitle',
             subtitle: 'sw-users-permissions.roles.grid.roleModalSubtitle count=2',
             description: 'sw-users-permissions.roles.grid.roleModalDescription',
@@ -264,10 +223,7 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-permis
 
         privilegesService.addPrivilegeMappingEntry(
             permission('customers', 'swag_loyalty', {
-                viewer: [
-                    'swag_loyalty_points:read',
-                    'order:read',
-                ],
+                viewer: ['swag_loyalty_points:read', 'order:read'],
                 creator: ['swag_loyalty_points:create'],
             }),
         );

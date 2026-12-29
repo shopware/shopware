@@ -381,10 +381,7 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-detail
             parent: null,
             key,
             roles: Object.fromEntries(
-                Object.entries(roles).map(([role, privileges]) => [
-                    role,
-                    { privileges, dependencies: [] },
-                ]),
+                Object.entries(roles).map(([role, privileges]) => [role, { privileges, dependencies: [] }]),
             ),
         });
 
@@ -392,22 +389,12 @@ describe('src/module/sw-users-permissions/components/sw-users-permissions-detail
             privilegesMappings: [
                 permission('order', { viewer: ['order:read'], creator: ['order:create'] }),
                 permission('tag', {
-                    viewer: [
-                        'tag:read',
-                        'order:read',
-                    ],
-                    editor: [
-                        'tag:update',
-                        'order:read',
-                    ],
+                    viewer: ['tag:read', 'order:read'],
+                    editor: ['tag:update', 'order:read'],
                 }),
                 permission('promotion', { viewer: ['order:read'] }),
             ],
-            rolePrivileges: [
-                'tag.editor',
-                'tag.viewer',
-                'promotion.viewer',
-            ],
+            rolePrivileges: ['tag.editor', 'tag.viewer', 'promotion.viewer'],
             mocks: { $t: translate },
         });
 

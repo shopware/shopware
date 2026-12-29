@@ -6,10 +6,7 @@ Shopware.Service('privileges').addPrivilegeMappingEntry({
     parent: 'settings',
     key: 'users_and_permissions',
     // acl_role and system_config are configuration, not personal data
-    containsPersonalData: [
-        'user',
-        'user_access_key',
-    ],
+    containsPersonalData: ['user', 'user_access_key'],
     roles: {
         viewer: {
             privileges: [

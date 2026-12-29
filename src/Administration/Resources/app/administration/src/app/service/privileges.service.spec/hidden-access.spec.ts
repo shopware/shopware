@@ -19,10 +19,7 @@ function permission(key: string, roles: Roles, extra: Partial<Mapping> = {}): Ma
         parent: 'customers',
         key,
         roles: Object.fromEntries(
-            Object.entries(roles).map(([role, { privileges, dependencies = [] }]) => [
-                role,
-                { privileges, dependencies },
-            ]),
+            Object.entries(roles).map(([role, { privileges, dependencies = [] }]) => [role, { privileges, dependencies }]),
         ),
         ...extra,
     };
@@ -68,10 +65,7 @@ describe('src/app/service/privileges.service hidden access', () => {
             permission('media', {
                 viewer: { privileges: ['media:read'] },
                 creator: {
-                    privileges: [
-                        () => ['closure_entity:create'],
-                        'media:create',
-                    ],
+                    privileges: [() => ['closure_entity:create'], 'media:create'],
                     dependencies: ['customer.creator'],
                 },
             }),
@@ -130,18 +124,10 @@ describe('src/app/service/privileges.service hidden access', () => {
     });
 
     it('should include privileges of dependencies', () => {
-        const service = createService([
-            customer,
-            tag,
-        ]);
+        const service = createService([customer, tag]);
 
         expect(service.getExpandedPrivileges('tag.editor')).toEqual(
-            expect.arrayContaining([
-                'tag:read',
-                'tag:update',
-                'customer:read',
-                'customer:update',
-            ]),
+            expect.arrayContaining(['tag:read', 'tag:update', 'customer:read', 'customer:update']),
         );
         expect(service.getHiddenAccess('tag.editor')).toEqual([
             {
@@ -166,19 +152,12 @@ describe('src/app/service/privileges.service hidden access', () => {
             permission('customer', { creator: { privileges: ['both_flagged:create'] } }, { containsPersonalData: true }),
             permission('product', {
                 viewer: {
-                    privileges: [
-                        'shared_entity:read',
-                        'both_flagged:read',
-                        'review_entity:read',
-                    ],
+                    privileges: ['shared_entity:read', 'both_flagged:read', 'review_entity:read'],
                 },
             }),
         ]);
 
-        expect(service.getEntityOwners().get('shared_entity')).toEqual([
-            'order',
-            'review',
-        ]);
+        expect(service.getEntityOwners().get('shared_entity')).toEqual(['order', 'review']);
         expect(service.isPersonalDataEntity('shared_entity')).toBe(false);
         expect(service.isPersonalDataEntity('both_flagged')).toBe(true);
         expect(service.getHiddenAccess('product.viewer')).toEqual([
@@ -191,17 +170,11 @@ describe('src/app/service/privileges.service hidden access', () => {
             },
             {
                 ownerKey: null,
-                privileges: [
-                    'both_flagged:read',
-                    'shared_entity:read',
-                ],
+                privileges: ['both_flagged:read', 'shared_entity:read'],
                 entries: [
                     {
                         operations: ['read'],
-                        entities: [
-                            'both_flagged',
-                            'shared_entity',
-                        ],
+                        entities: ['both_flagged', 'shared_entity'],
                     },
                 ],
                 containsWrite: false,
@@ -248,44 +221,20 @@ describe('src/app/service/privileges.service hidden access', () => {
     });
 
     it('should leave out included access the owning module already grants', () => {
-        const service = createService([
-            customer,
-            country,
-            tag,
-        ]);
+        const service = createService([customer, country, tag]);
         const includedPrivileges = (keys: string[]) => {
             return service.getIncludedAccess(keys).map((group) => [group.ownerKey, group.privileges]);
         };
 
-        expect(
-            includedPrivileges([
-                'country.viewer',
-                'tag.editor',
-            ]),
-        ).toEqual([
-            [
-                'customer',
-                [
-                    'customer:read',
-                    'customer:update',
-                ],
-            ],
+        expect(includedPrivileges(['country.viewer', 'tag.editor'])).toEqual([
+            ['customer', ['customer:read', 'customer:update']],
         ]);
 
-        expect(
-            includedPrivileges([
-                'country.viewer',
-                'tag.editor',
-                'customer.viewer',
-            ]),
-        ).toEqual([['customer', ['customer:update']]]);
+        expect(includedPrivileges(['country.viewer', 'tag.editor', 'customer.viewer'])).toEqual([
+            ['customer', ['customer:update']],
+        ]);
 
-        expect(
-            includedPrivileges([
-                'country.viewer',
-                'customer.viewer',
-            ]),
-        ).toEqual([]);
+        expect(includedPrivileges(['country.viewer', 'customer.viewer'])).toEqual([]);
     });
 
     it('should not report link tables as hidden access', () => {
@@ -303,22 +252,11 @@ describe('src/app/service/privileges.service hidden access', () => {
     });
 
     it('should return the selected keys granting a privilege', () => {
-        const service = createService([
-            customer,
-            country,
-            tag,
-        ]);
+        const service = createService([customer, country, tag]);
 
         expect(
-            service.getSourceKeysForPrivilege('customer:read', [
-                'country.viewer',
-                'tag.viewer',
-                'customer.creator',
-            ]),
-        ).toEqual([
-            'country.viewer',
-            'tag.viewer',
-        ]);
+            service.getSourceKeysForPrivilege('customer:read', ['country.viewer', 'tag.viewer', 'customer.creator']),
+        ).toEqual(['country.viewer', 'tag.viewer']);
     });
 
     it('should not show an entity with operations only another entity of the same owner gets', () => {
@@ -330,14 +268,7 @@ describe('src/app/service/privileges.service hidden access', () => {
             permission('promotion', {
                 // Like Shopware.Service('privileges').getPrivileges('rule.creator'), which doesn't make an owner
                 editor: {
-                    privileges: [
-                        () => [
-                            'rule:read',
-                            'rule:create',
-                            'rule_condition:read',
-                            'rule_condition:delete',
-                        ],
-                    ],
+                    privileges: [() => ['rule:read', 'rule:create', 'rule_condition:read', 'rule_condition:delete']],
                 },
                 creator: { privileges: ['promotion:create'] },
             }),
@@ -346,12 +277,7 @@ describe('src/app/service/privileges.service hidden access', () => {
         expect(service.getHiddenAccess('promotion.editor')).toEqual([
             {
                 ownerKey: 'rule',
-                privileges: [
-                    'rule:create',
-                    'rule:read',
-                    'rule_condition:delete',
-                    'rule_condition:read',
-                ],
+                privileges: ['rule:create', 'rule:read', 'rule_condition:delete', 'rule_condition:read'],
                 entries: [
                     { operations: ['read', 'create'], entities: ['rule'] },
                     { operations: ['read', 'delete'], entities: ['rule_condition'] },

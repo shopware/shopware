@@ -32,5 +32,5 @@
 - Orchestration: `CmsPageMigrator`, served by `Api/CmsPageMigrationController`; sections and blocks: `CmsLayoutStructureConverter`, with their grid layouts and visibility styles in `CmsMigrationLayout`, blocks with a preset and who shipped them: `CmsBlockPresetBuilder`; elements and values: `CmsElementConverter`
 - Administration: `sw-cms/extension/sw-experience-studio-create-wizard` (the tab and the request) and `sw-cms/extension/sw-experience-studio-detail` (opening the tree)
 - Mapping discovery and precedence: `Mapping/CmsMigrationMappingRegistry` over the tagged loaders, mirroring content-system types and presets: `YamlCmsMigrationMappingLoader` (core, bundles, plugins, app files in dev) and `DatabaseCmsMigrationMappingLoader` (`app_cms_migration_mapping` outside dev, filled by `App/CmsMigrationMappingPersister`); both validate a mapping, then turn it into nodes through `CmsMigrationMappingSerializer`
-- Core mappings: [Resources/cms-migration/](Resources/cms-migration)
+- Core mappings: [Resources/cms-migration/](Resources/cms-migration), listed with what each becomes in [README.md](README.md#mapping-files); add a new one to that table
 - Tests: `tests/unit/Core/Content/Cms/Migration/`, `tests/integration/Core/Content/Cms/Migration/`

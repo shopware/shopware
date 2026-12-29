@@ -299,6 +299,22 @@ class CmsPageMigratorTest extends TestCase
             'Sw:Product:Manufacturer',
             ['newTab' => true],
         ];
+
+        yield 'a video' => [
+            'landingpage',
+            'video',
+            ['media' => ['source' => 'static', 'value' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b'], 'autoPlay' => ['source' => 'static', 'value' => true], 'loop' => ['source' => 'static', 'value' => true], 'showControls' => ['source' => 'static', 'value' => false]],
+            'Sw:Media:Video',
+            ['mediaId' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b', 'autoplay' => true, 'loop' => true, 'showControls' => false],
+        ];
+
+        yield 'a product box' => [
+            'landingpage',
+            'product-box',
+            ['product' => ['source' => 'static', 'value' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b'], 'displayMode' => ['source' => 'static', 'value' => 'cover']],
+            'Sw:Product:Card',
+            ['productId' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b', 'mediaObjectFit' => 'cover'],
+        ];
     }
 
     public function testKeepsAProductSliderWhoseStreamHasNoEquivalentForTheAuthorToComplete(): void

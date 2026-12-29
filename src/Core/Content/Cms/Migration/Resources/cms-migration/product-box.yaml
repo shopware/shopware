@@ -1,0 +1,9 @@
+# Old element "product-box": a single product card. A static product fills the `productId` storage key,
+# a mapped one (e.g. the page product) maps `product`.
+# The old box layouts "standard", "image" and "minimal" have no equivalent on Sw:Product:Card and are dropped,
+# so every card shows the default layout. The display mode "cover" crops the image, the others show it in full.
+layout:
+  - component: Sw:Product:Card
+    properties:
+      productId: { config: product, mapTo: product }
+      mediaObjectFit: { config: displayMode, map: { standard: contain, contain: contain, cover: cover } }

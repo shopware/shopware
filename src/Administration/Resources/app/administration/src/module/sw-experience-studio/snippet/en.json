@@ -653,6 +653,33 @@
           }
         }
       },
+      "media-video": {
+        "label": "Video",
+        "media": {
+          "title": "Video"
+        },
+        "ariaLabel": {
+          "title": "Accessible label"
+        },
+        "autoplay": {
+          "title": "Autoplay"
+        },
+        "loop": {
+          "title": "Loop"
+        },
+        "muted": {
+          "title": "Muted"
+        },
+        "playsInline": {
+          "title": "Play inline"
+        },
+        "showControls": {
+          "title": "Show Controls"
+        },
+        "showCover": {
+          "title": "Show cover image"
+        }
+      },
       "media-vimeo": {
         "label": "Vimeo Video",
         "videoId": {
@@ -768,6 +795,43 @@
         "label": "Product Buy Button",
         "product": {
           "title": "Product"
+        }
+      },
+      "product-card": {
+        "label": "Product Card",
+        "product": {
+          "title": "Product"
+        },
+        "layout": {
+          "title": "Layout",
+          "options": {
+            "default": {
+              "label": "Vertical"
+            },
+            "horizontal": {
+              "label": "Horizontal"
+            }
+          }
+        },
+        "mediaObjectFit": {
+          "title": "Image fit",
+          "options": {
+            "contain": {
+              "label": "Contain"
+            },
+            "cover": {
+              "label": "Cover"
+            }
+          }
+        },
+        "showTaxInfo": {
+          "title": "Show tax info"
+        },
+        "border": {
+          "title": "Border"
+        },
+        "rounded": {
+          "title": "Rounded corners"
         }
       },
       "product-cross-selling": {

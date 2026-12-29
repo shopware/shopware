@@ -1,0 +1,14 @@
+# Old element "video": a video from the media library.
+# A static media id fills the `mediaId` storage key, a mapped one maps `media`.
+# The display mode, minimum height and alignments have no equivalent on Sw:Media:Video and are dropped.
+layout:
+  - component: Sw:Media:Video
+    properties:
+      mediaId: { config: media, mapTo: media }
+      ariaLabel: { config: ariaLabel }
+      autoplay: { config: autoPlay }
+      loop: { config: loop }
+      muted: { config: muted }
+      playsInline: { config: playsInline }
+      showControls: { config: showControls }
+      showCover: { config: showCover }

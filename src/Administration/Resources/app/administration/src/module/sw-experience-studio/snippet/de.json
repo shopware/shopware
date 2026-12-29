@@ -653,6 +653,33 @@
           }
         }
       },
+      "media-video": {
+        "label": "Video",
+        "media": {
+          "title": "Video"
+        },
+        "ariaLabel": {
+          "title": "Barrierefreie Beschriftung"
+        },
+        "autoplay": {
+          "title": "Automatische Wiedergabe"
+        },
+        "loop": {
+          "title": "Wiederholen"
+        },
+        "muted": {
+          "title": "Stummgeschaltet"
+        },
+        "playsInline": {
+          "title": "Im Seiteninhalt abspielen"
+        },
+        "showControls": {
+          "title": "Steuerelemente anzeigen"
+        },
+        "showCover": {
+          "title": "Coverbild anzeigen"
+        }
+      },
       "media-vimeo": {
         "label": "Vimeo-Video",
         "videoId": {
@@ -768,6 +795,43 @@
         "label": "Kaufen-Button",
         "product": {
           "title": "Produkt"
+        }
+      },
+      "product-card": {
+        "label": "Produktkarte",
+        "product": {
+          "title": "Produkt"
+        },
+        "layout": {
+          "title": "Layout",
+          "options": {
+            "default": {
+              "label": "Vertikal"
+            },
+            "horizontal": {
+              "label": "Horizontal"
+            }
+          }
+        },
+        "mediaObjectFit": {
+          "title": "Bildanpassung",
+          "options": {
+            "contain": {
+              "label": "Einpassen"
+            },
+            "cover": {
+              "label": "Füllen"
+            }
+          }
+        },
+        "showTaxInfo": {
+          "title": "Steuerhinweis anzeigen"
+        },
+        "border": {
+          "title": "Rahmen"
+        },
+        "rounded": {
+          "title": "Abgerundete Ecken"
         }
       },
       "product-cross-selling": {

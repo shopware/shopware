@@ -160,13 +160,7 @@ describe('scripts/extensionTooling e2e', () => {
     it('connects zero-config, shim-config, multi-bundle, and vendor layouts', () => {
         const byName = Object.fromEntries(setupResult.manifest.projects.map((project) => [project.name, project]));
 
-        expect(Object.keys(byName).sort()).toEqual([
-            'JsOnly',
-            'ShimConfig',
-            'Suite',
-            'ZeroConfig',
-            'vendor-admin',
-        ]);
+        expect(Object.keys(byName).sort()).toEqual(['JsOnly', 'ShimConfig', 'Suite', 'ZeroConfig', 'vendor-admin']);
         expect(byName.ZeroConfig.vendor).toBe(false);
         // A zero-config plugin is auto-bridged: setup scaffolds a composing
         // tsconfig/eslint that compose the generated .shopware/ bridge.
@@ -379,13 +373,7 @@ describe('scripts/extensionTooling e2e', () => {
         function printConfig(filePath: string): string {
             const result = spawnSync(
                 process.execPath,
-                [
-                    eslintBin,
-                    '--flag',
-                    'v10_config_lookup_from_file',
-                    '--print-config',
-                    filePath,
-                ],
+                [eslintBin, '--flag', 'v10_config_lookup_from_file', '--print-config', filePath],
                 { cwd: projectRoot, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 },
             );
 

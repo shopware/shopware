@@ -110,10 +110,7 @@ describe('sw-integration-mcp-allowlist', () => {
         expect(wrapper.emitted('update:allowlist')).toStrictEqual([
             [
                 {
-                    tools: [
-                        'shopware-entity-search',
-                        'shopware-entity-read',
-                    ],
+                    tools: ['shopware-entity-search', 'shopware-entity-read'],
                     resources: ['shopware://entities'],
                     prompts: ['shopware-context'],
                 },
@@ -145,10 +142,7 @@ describe('sw-integration-mcp-allowlist', () => {
     it('allCapabilitiesEnabled is true when every available capability is explicitly selected', async () => {
         const wrapper = await createWrapper({
             allowlist: {
-                tools: [
-                    'shopware-entity-search',
-                    'shopware-entity-read',
-                ],
+                tools: ['shopware-entity-search', 'shopware-entity-read'],
                 resources: ['shopware://entities'],
                 prompts: ['shopware-context'],
             },
@@ -199,10 +193,7 @@ describe('sw-integration-mcp-allowlist', () => {
         expect(wrapper.emitted('update:allowlist')).toStrictEqual([
             [
                 {
-                    tools: [
-                        'shopware-entity-search',
-                        'shopware-entity-read',
-                    ],
+                    tools: ['shopware-entity-search', 'shopware-entity-read'],
                     resources: [],
                     prompts: [],
                 },
@@ -464,10 +455,7 @@ describe('sw-integration-mcp-allowlist', () => {
         // would show the per-type "All" switch as on while shopware-entity-read is still denied.
         const wrapper = await createWrapper({
             allowlist: {
-                tools: [
-                    'shopware-entity-search',
-                    'shopware-entity-search',
-                ],
+                tools: ['shopware-entity-search', 'shopware-entity-search'],
                 resources: [],
                 prompts: [],
             },

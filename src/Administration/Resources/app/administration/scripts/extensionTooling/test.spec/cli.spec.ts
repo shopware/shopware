@@ -92,18 +92,18 @@ describe('scripts/extensionTooling/test CLI', () => {
             ]);
         });
 
-        it.each([
-            [['--testResultsProcessor=./own-processor.js']],
-            [['--test-results-processor', './own-processor.js']],
-        ])('leaves the results processor to a caller who passes %j', async (jestOptions) => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
-            const stubJestRuns = writeStubJestBin(fixture.administrationRoot);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        it.each([[['--testResultsProcessor=./own-processor.js']], [['--test-results-processor', './own-processor.js']]])(
+            'leaves the results processor to a caller who passes %j',
+            async (jestOptions) => {
+                jest.spyOn(console, 'log').mockImplementation(() => {});
+                const stubJestRuns = writeStubJestBin(fixture.administrationRoot);
+                writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
 
-            await expect(runCli(['--only=ZeroConfig', '--', ...jestOptions])).resolves.toBe(0);
+                await expect(runCli(['--only=ZeroConfig', '--', ...jestOptions])).resolves.toBe(0);
 
-            expect(stubJestRuns()[0].slice(2)).toEqual(jestOptions);
-        });
+                expect(stubJestRuns()[0].slice(2)).toEqual(jestOptions);
+            },
+        );
 
         it('leaves the results processor to a Jest config that sets its own', async () => {
             jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -113,25 +113,19 @@ describe('scripts/extensionTooling/test CLI', () => {
 
             await expect(runCli(['--only=ZeroConfig', '--', '--ci'])).resolves.toBe(0);
 
-            expect(stubJestRuns()).toEqual([
-                [
-                    '--config',
-                    configPath,
-                    '--ci',
-                ],
-            ]);
+            expect(stubJestRuns()).toEqual([['--config', configPath, '--ci']]);
         });
 
-        it.each([
-            [['--json']],
-            [['--json', '--outputFile=results.json']],
-        ])('still counts the specs when the caller asks for %j', async (jestOptions) => {
-            jest.spyOn(console, 'log').mockImplementation(() => {});
-            writeStubJestBin(fixture.administrationRoot, 0);
-            writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
+        it.each([[['--json']], [['--json', '--outputFile=results.json']]])(
+            'still counts the specs when the caller asks for %j',
+            async (jestOptions) => {
+                jest.spyOn(console, 'log').mockImplementation(() => {});
+                writeStubJestBin(fixture.administrationRoot, 0);
+                writeFile(path.join(fixture.projectRoot, zeroConfigAdmin, 'jest.config.mjs'), 'export default {};');
 
-            await expect(runCli(['--only=ZeroConfig', '--', ...jestOptions])).resolves.toBe(1);
-        });
+                await expect(runCli(['--only=ZeroConfig', '--', ...jestOptions])).resolves.toBe(1);
+            },
+        );
 
         it('fails when the Jest results count no spec', async () => {
             jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -274,10 +268,7 @@ describe('scripts/extensionTooling/test CLI', () => {
 
             expect(mockedPromptSelection).toHaveBeenCalledTimes(1);
             const [listed, title, describeProject] = mockedPromptSelection.mock.calls[0];
-            expect(listed.map((project) => project.name).sort()).toEqual([
-                'ZeroConfig',
-                'custom-admin',
-            ]);
+            expect(listed.map((project) => project.name).sort()).toEqual(['ZeroConfig', 'custom-admin']);
             expect(title).toBe('Select extensions to test (Jest):');
             const zeroConfig = listed.find((project) => project.name === 'ZeroConfig');
             const customAdmin = listed.find((project) => project.name === 'custom-admin');

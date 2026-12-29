@@ -10,10 +10,7 @@ import type { FeatureConfig } from '../../feature-flags';
 import { byCodePoint } from '../helpers/code-point-order';
 
 /** @private */
-export const FLAG_STATES = [
-    'current',
-    'major',
-] as const;
+export const FLAG_STATES = ['current', 'major'] as const;
 
 /** @private */
 export type FlagState = (typeof FLAG_STATES)[number];

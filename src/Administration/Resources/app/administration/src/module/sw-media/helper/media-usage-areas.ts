@@ -27,12 +27,7 @@ export const MEDIA_USAGE_AREAS: MediaUsageArea[] = [
         key: 'products',
         label: 'sw-media.sidebar.usage.areaProducts',
         associations: ['productMedia.product'],
-        entities: [
-            'product_media',
-            'product',
-            'product_document',
-            'product_document_translation',
-        ],
+        entities: ['product_media', 'product', 'product_document', 'product_document_translation'],
     },
     {
         key: 'categories',
@@ -50,19 +45,13 @@ export const MEDIA_USAGE_AREAS: MediaUsageArea[] = [
         key: 'manufacturers',
         label: 'sw-media.sidebar.usage.areaManufacturers',
         associations: ['productManufacturers.products'],
-        entities: [
-            'product_manufacturer',
-            'product',
-        ],
+        entities: ['product_manufacturer', 'product'],
     },
     {
         key: 'mailTemplates',
         label: 'sw-media.sidebar.usage.areaMailTemplates',
         associations: ['mailTemplateMedia.mailTemplate'],
-        entities: [
-            'mail_template_media',
-            'mail_template',
-        ],
+        entities: ['mail_template_media', 'mail_template'],
     },
     {
         key: 'documents',
@@ -91,17 +80,8 @@ export const MEDIA_USAGE_AREAS: MediaUsageArea[] = [
     {
         key: 'layouts',
         label: 'sw-media.sidebar.usage.areaLayouts',
-        associations: [
-            'cmsBlocks.section.page',
-            'cmsSections.page',
-            'cmsPages',
-        ],
-        entities: [
-            'cms_page',
-            'cms_section',
-            'cms_block',
-            'cms_slot',
-        ],
+        associations: ['cmsBlocks.section.page', 'cmsSections.page', 'cmsPages'],
+        entities: ['cms_page', 'cms_section', 'cms_block', 'cms_slot'],
     },
 ];
 

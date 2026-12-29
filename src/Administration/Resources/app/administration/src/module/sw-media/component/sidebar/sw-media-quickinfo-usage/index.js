@@ -13,10 +13,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-    ],
+    inject: ['repositoryFactory', 'acl'],
 
     props: {
         item: {
@@ -224,12 +221,7 @@ export default {
             const emptyResult = Promise.resolve([]);
 
             try {
-                const [
-                    foundInProducts,
-                    foundInLandingPages,
-                    foundInCategories,
-                    foundInCmsPages,
-                ] = await Promise.all([
+                const [foundInProducts, foundInLandingPages, foundInCategories, foundInCmsPages] = await Promise.all([
                     canRead('products') ? this.productRepository.search(this.productUsageCriteria) : emptyResult,
                     canRead('landingPages') ? this.landingPageRepository.search(this.slotConfigCriteria) : emptyResult,
                     canRead('categories') ? this.categoryRepository.search(this.slotConfigCriteria) : emptyResult,

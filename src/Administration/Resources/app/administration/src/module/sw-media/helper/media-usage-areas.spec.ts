@@ -18,15 +18,7 @@ describe('module/sw-media/helper/media-usage-areas', () => {
     /** @characterization */
     it('needs a read on every entity of an area', () => {
         expect(canReadMediaUsageArea(aclWith(['product:read']), 'products')).toBe(false);
-        expect(
-            canReadMediaUsageArea(
-                aclWith([
-                    'product:read',
-                    'product_media:read',
-                ]),
-                'products',
-            ),
-        ).toBe(false);
+        expect(canReadMediaUsageArea(aclWith(['product:read', 'product_media:read']), 'products')).toBe(false);
         expect(
             canReadMediaUsageArea(
                 aclWith([
@@ -47,12 +39,7 @@ describe('module/sw-media/helper/media-usage-areas', () => {
 
     /** @characterization */
     it('lists the areas the user may not read', () => {
-        const unreadable = getUnreadableMediaUsageAreas(
-            aclWith([
-                'category:read',
-                'user:read',
-            ]),
-        ).map((area) => area.key);
+        const unreadable = getUnreadableMediaUsageAreas(aclWith(['category:read', 'user:read'])).map((area) => area.key);
 
         expect(unreadable).not.toContain('categories');
         expect(unreadable).not.toContain('users');
@@ -66,29 +53,12 @@ describe('module/sw-media/helper/media-usage-areas', () => {
 
     /** @characterization */
     it('only returns associations of readable areas', () => {
-        expect(
-            getReadableMediaUsageAssociations(
-                aclWith([
-                    'category:read',
-                    'cms_page:read',
-                ]),
-            ),
-        ).toEqual(['categories']);
+        expect(getReadableMediaUsageAssociations(aclWith(['category:read', 'cms_page:read']))).toEqual(['categories']);
     });
 
     /** @characterization */
     it('adds tags first when the user may read tags', () => {
-        expect(
-            getReadableMediaUsageAssociations(
-                aclWith([
-                    'tag:read',
-                    'user:read',
-                ]),
-            ),
-        ).toEqual([
-            'tags',
-            'avatarUsers',
-        ]);
+        expect(getReadableMediaUsageAssociations(aclWith(['tag:read', 'user:read']))).toEqual(['tags', 'avatarUsers']);
     });
 
     /** @characterization */

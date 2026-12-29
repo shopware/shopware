@@ -4,9 +4,8 @@ namespace Shopware\Core\Checkout\Promotion\Cart;
 
 use Shopware\Core\Checkout\Cart\Extension\CheckoutPlaceOrderExtension;
 use Shopware\Core\Checkout\Promotion\Cart\Extension\LockExtension;
-use Shopware\Core\Framework\Adapter\Lock\LockManager;
-use Shopware\Core\Checkout\Promotion\PromotionException;
 use Shopware\Core\Framework\Adapter\Database\ReplicaConnection;
+use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 

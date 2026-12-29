@@ -43,6 +43,9 @@ class CustomEntitySchemaUpdater
         });
     }
 
+    /**
+     * @param \Closure(): void $closure
+     */
     private function lock(\Closure $closure): void
     {
         $this->lockManager->waitAndRun('custom-entity::schema-update', $closure, ttl: 30);

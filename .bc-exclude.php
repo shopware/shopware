@@ -145,6 +145,12 @@ return [
         // deprecated for v6.8.0 (see the #[ParameterTypeNarrowing] attribute on the constructor).
         preg_quote('CHANGED: The parameter $userRecovery of Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent#__construct() changed from Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity', '/'),
 
+        // Contravariant widening: the storage now takes the LockManager and still accepts the LockFactory
+        // it used before. Every existing caller keeps working, the LockFactory arm is deprecated for v6.8.0
+        // (see the #[ParameterTypeNarrowing] and #[BecomesInternal] attributes on the constructor).
+        // Remove once a release that contains the union type is the comparison base.
+        preg_quote('CHANGED: The parameter $lockFactory of Shopware\Core\System\NumberRange\ValueGenerator\Pattern\IncrementStorage\IncrementRedisStorage#__construct() changed from Symfony\Component\Lock\LockFactory', '/'),
+
         // Experimental MCP feature (gated behind the MCP_SERVER flag, all MCP classes are
         // @experimental stableVersion:v6.8.0). The MCP rate-limit route was split per API
         // scope, replacing the single RateLimiter::MCP constant with MCP_ADMIN_API /

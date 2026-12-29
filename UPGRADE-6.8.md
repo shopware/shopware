@@ -1578,6 +1578,12 @@ The data abstraction layer reports unsupported write commands with `\Shopware\Co
 Both lockers acquire their lock blocking, so these exceptions were never thrown.
 Remove catch blocks and error code checks for them without replacement.
 
+## `IncrementRedisStorage` constructor is internal
+
+The constructor of `Shopware\Core\System\NumberRange\ValueGenerator\Pattern\IncrementStorage\IncrementRedisStorage` is `@internal` and only accepts a `Shopware\Core\Framework\Adapter\Lock\LockManager`.
+Code that constructs the storage itself must pass the `LockManager` service instead of a `LockFactory`.
+Subclasses that call the parent constructor must do the same, and should not rely on the signature, as it may change without notice.
+
 ## SystemConfigService: `$silent` parameter changed default value from `false` to `true`
 
 `SystemConfigService::set()`, `setMultiple()`, and `delete()` changed the default value for the `$silent` parameter from `false` to `true`, meaning config writes **no longer invalidate the HTTP cache** (`system.config-{salesChannelId}` tag) by default. The internal config cache (`system-config`) is always cleared regardless.

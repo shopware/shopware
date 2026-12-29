@@ -7,9 +7,13 @@ use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
+use Shopware\Core\Framework\Deprecation\BCChange\ParameterTypeNarrowing;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\System\NumberRange\NumberRangeCollection;
+use Symfony\Component\Lock\LockFactory;
 
 /**
  * @phpstan-import-type RedisTypeHint from RedisConnectionFactory
@@ -17,18 +21,37 @@ use Shopware\Core\System\NumberRange\NumberRangeCollection;
 #[Package('framework')]
 class IncrementRedisStorage extends AbstractIncrementStorage
 {
+    private readonly LockManager $lockManager;
+
     /**
      * @param RedisTypeHint $redis
      * @param EntityRepository<NumberRangeCollection> $numberRangeRepository
      */
+    #[BecomesInternal(version: 'v6.8.0', description: 'The constructor of this DI service may change without notice.')]
+    #[ParameterTypeNarrowing(
+        version: 'v6.8.0',
+        parameterName: 'lockFactory',
+        newType: LockManager::class,
+        description: 'Pass the LockManager service instead of the LockFactory.'
+    )]
     public function __construct(
         /**
          * @phpstan-ignore shopware.propertyNativeType (Cannot type natively, as Symfony might change the implementation in the future)
          */
         private $redis,
-        private readonly LockManager $lockManager,
+        LockFactory|LockManager $lockFactory,
         private readonly EntityRepository $numberRangeRepository
     ) {
+        if ($lockFactory instanceof LockFactory) {
+            Feature::triggerDeprecationOrThrow(
+                'v6.8.0.0',
+                'Constructing IncrementRedisStorage with a LockFactory is deprecated, pass the LockManager service instead.'
+            );
+
+            $lockFactory = new LockManager($lockFactory);
+        }
+
+        $this->lockManager = $lockFactory;
     }
 
     /**

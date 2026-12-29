@@ -129,7 +129,7 @@ class PromotionRedemptionLockerTest extends TestCase
         $cart->getData()->set(PromotionCollector::CACHE_KEY_AUTO, 'stale');
         $cart->getData()->set('product-id', 'kept');
 
-        (new PromotionRedemptionLocker($lockFactory))
+        (new PromotionRedemptionLocker(new LockManager($lockFactory)))
             ->acquireLocks(new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag()));
 
         static::assertFalse($cart->getData()->has(PromotionCollector::CACHE_KEY_CODE));
@@ -156,7 +156,7 @@ class PromotionRedemptionLockerTest extends TestCase
         $previousConnection = ConnectionSwappingKernel::swapConnection($connection);
 
         try {
-            (new PromotionRedemptionLocker($lockFactory))
+            (new PromotionRedemptionLocker(new LockManager($lockFactory)))
                 ->acquireLocks(new CheckoutPlaceOrderExtension($cart, Generator::generateSalesChannelContext(), new RequestDataBag()));
         } finally {
             ConnectionSwappingKernel::swapConnection($previousConnection);

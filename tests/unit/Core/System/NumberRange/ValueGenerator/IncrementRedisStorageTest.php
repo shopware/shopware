@@ -9,10 +9,12 @@ use Shopware\Core\Framework\Adapter\Lock\LockManager;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
+use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\NumberRange\NumberRangeCollection;
 use Shopware\Core\System\NumberRange\ValueGenerator\Pattern\IncrementStorage\IncrementRedisStorage;
+use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\Lock\LockFactory;
 use Symfony\Component\Lock\SharedLockInterface;
@@ -378,6 +380,67 @@ class IncrementRedisStorageTest extends TestCase
             ->method('incrBy');
 
         $this->storage->increaseToAtLeast($configurationId, 10);
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Remove with the LockFactory constructor deprecations
+     */
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testConstructingWithLockFactory(): void
+    {
+        $configurationId = Uuid::randomHex();
+        $key = $this->getKey($configurationId);
+
+        $lock = $this->createMock(SharedLockInterface::class);
+        $lock->expects($this->once())
+            ->method('acquire')
+            ->with(true)
+            ->willReturn(true);
+        $lock->expects($this->once())
+            ->method('release');
+
+        $this->lockFactoryMock->expects($this->once())
+            ->method('createLock')
+            ->with('number-range-' . $configurationId)
+            ->willReturn($lock);
+
+        $this->redisMock->expects($this->once())
+            ->method('get')
+            ->with($key)
+            ->willReturn(false);
+        $this->redisMock->expects($this->once())
+            ->method('incrBy')
+            ->with($key, 10)
+            ->willReturn(10);
+
+        $storage = new IncrementRedisStorage(
+            $this->redisMock,
+            $this->lockFactoryMock,
+            StaticEntityRepository::of(NumberRangeCollection::class, []),
+        );
+
+        $storage->increaseToAtLeast($configurationId, 10);
+    }
+
+    /**
+     * @deprecated tag:v6.8.0 - Remove with the LockFactory constructor arm, passing a LockFactory is a TypeError then
+     */
+    public function testConstructingWithLockFactoryThrowsInMajorMode(): void
+    {
+        $this->lockFactoryMock->expects($this->never())
+            ->method(static::anything());
+        $this->redisMock->expects($this->never())
+            ->method(static::anything());
+
+        $this->expectExceptionObject(FeatureException::error(
+            'Tried to access deprecated functionality: Constructing IncrementRedisStorage with a LockFactory is deprecated, pass the LockManager service instead.'
+        ));
+
+        new IncrementRedisStorage(
+            static::createStub('Redis'),
+            static::createStub(LockFactory::class),
+            StaticEntityRepository::of(NumberRangeCollection::class, []),
+        );
     }
 
     private function getKey(string $id): string

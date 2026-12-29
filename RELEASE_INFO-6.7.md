@@ -79,6 +79,7 @@ It is experimental until 6.8, so method names and signatures may still change in
 `acquireIfFree()` and `waitAndAcquire()` hand the lock to the caller, who releases it.
 The `wait*` variants block until the lock is free; the `*IfFree` variants return `null` or run a fallback when the lock is held elsewhere.
 Core services that used `LockFactory` directly now take the `LockManager`; their lock keys, TTLs and blocking behavior are unchanged.
+The constructor of `IncrementRedisStorage` still accepts a `LockFactory` with a deprecation until 6.8; pass the `LockManager` service instead.
 `PromotionException::promotionUsageLocked()` and `StateMachineException::stateMachineTransitionLocked()` were deprecated, because the blocking lock acquisition never threw them.
 
 ### `WriteTypeIntendException` names the record that does not match

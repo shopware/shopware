@@ -2413,6 +2413,13 @@ To assign tags in an area, a user needs the viewer privilege of that area, for e
 Extensions that relied on these reads through `tag.viewer` must request them in their own privilege mapping.
 Stored roles keep their privileges until an admin saves the role again.
 
+## `product.viewer` and `property.editor` no longer grant media usage reads
+
+The `product.viewer` privilege no longer grants reads on email templates, email template media, document configurations, users, payment methods and shipping methods.
+The `property.editor` privilege no longer grants reads on tags, product media, categories, manufacturers and the same six areas.
+Extensions that relied on these reads through the product or property roles must request them in their own privilege mapping.
+Stored roles keep their privileges until an admin saves the role again.
+
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 
 The `loginService` injection, the `confirmPassword` and `isConfirmingPassword` data properties, and the `sw_settings_user_list_delete_modal_input__confirm_password` Twig block in `sw-users-permissions-user-listing` are deprecated and will be removed. Extensions that customize user verification should extend `sw-verify-user-modal` instead.

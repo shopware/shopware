@@ -1715,7 +1715,8 @@ This covers a media entity passed as `source`, a file picked with `use-file-data
 For a stored media entity the format follows its MIME type, and its file extension only for a generic or unknown MIME type.
 Images keep their thumbnail preview, and a file of unknown type shows the plain page icon.
 A video in a format the browser plays is shown with its cover or first frame and without a play button.
-It falls back to the file icon when the browser cannot load it.
+It falls back to the `broken` state of the file icon, with a warning that the file was not found, when the browser cannot load it.
+Selected media without a file shows the same broken icon and warning.
 Without the flag, every selected file renders through `sw-media-preview-v2` as before.
 
 The new markup has its own blocks, `sw_media_upload_v2_regular_preview_file_icon`, `sw_media_upload_v2_regular_preview_media` and `sw_media_upload_v2_regular_preview_placeholder`.

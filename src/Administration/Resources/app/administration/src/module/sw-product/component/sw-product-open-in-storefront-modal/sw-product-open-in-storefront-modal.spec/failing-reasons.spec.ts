@@ -85,7 +85,6 @@ describe('module/sw-product/component/sw-product-open-in-storefront-modal - fail
         const { repository, systemConfigApiService } = await createWrapper({ product: { childCount: 2 } });
 
         expect(repository.searchIds).not.toHaveBeenCalled();
-        expect(repository.search).toHaveBeenCalledTimes(1);
         expect(systemConfigApiService.getValues).not.toHaveBeenCalled();
     });
 });

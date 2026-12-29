@@ -6,14 +6,18 @@ import { defineComponent } from 'vue';
 
 const openInStorefrontModalStub = defineComponent({
     name: 'sw-product-open-in-storefront-modal',
-    props: ['product', 'parentProduct', 'productName'],
+    props: ['product', 'parentProduct', 'productName', 'salesChannels'],
     emits: ['modal-close'],
     template: '<div class="sw-product-open-in-storefront-modal-stub"></div>',
 });
 
 const products = [
-    { id: 'product-a', name: 'Product A' },
-    { id: 'product-b', name: 'Product B' },
+    { id: 'product-a', name: 'Product A', visibilities: [] },
+    {
+        id: 'product-b',
+        name: 'Product B',
+        visibilities: [{ salesChannel: { id: 'storefront' } }, { salesChannel: { id: 'headless' } }],
+    },
 ];
 
 async function createWrapper() {
@@ -75,6 +79,10 @@ describe('module/sw-product/page/sw-product-list open in Storefront', () => {
         Object.assign(global, { activeAclRoles: [] });
     });
 
+    /**
+     * @behavior
+     * @see https://github.com/shopware/shopware/pull/22385#issuecomment-6653479332
+     */
     it('offers the action in the context menu of each row to product viewers', async () => {
         Object.assign(global, { activeAclRoles: ['product.viewer'] });
         ({ wrapper } = await createWrapper());
@@ -84,7 +92,8 @@ describe('module/sw-product/page/sw-product-list open in Storefront', () => {
         });
     });
 
-    it('opens the modal for the product of the row without loading anything itself', async () => {
+    /** @characterization */
+    it('opens the modal with the sales channels of the row without loading anything itself', async () => {
         let productRepository: { search: jest.Mock };
         ({ wrapper, productRepository } = await createWrapper());
 
@@ -94,10 +103,12 @@ describe('module/sw-product/page/sw-product-list open in Storefront', () => {
             product: products[1],
             parentProduct: undefined,
             productName: 'Product B',
+            salesChannels: [{ id: 'storefront' }, { id: 'headless' }],
         });
         expect(productRepository.search).not.toHaveBeenCalled();
     });
 
+    /** @characterization */
     it('closes the modal', async () => {
         ({ wrapper } = await createWrapper());
 

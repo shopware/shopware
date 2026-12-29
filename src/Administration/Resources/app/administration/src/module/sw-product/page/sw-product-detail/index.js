@@ -401,7 +401,7 @@ export default {
                 .addAssociation('cover.media')
                 .addAssociation('openGraphMedia')
                 .addAssociation('categories')
-                .addAssociation('visibilities.salesChannel')
+                .addAssociation('visibilities.salesChannel.domains.language')
                 .addAssociation('options')
                 .addAssociation('configuratorSettings.option')
                 .addAssociation('unit')

@@ -2,6 +2,8 @@
  * @sw-package inventory
  */
 import createWrapper, {
+    domain,
+    domainSkeletons,
     failingReasons,
     productStorefrontUrlApiService,
     salesChannel,
@@ -15,11 +17,9 @@ describe('module/sw-product/component/sw-product-open-in-storefront-modal - prod
 
         const link = wrapper.find('a.sw-product-open-in-storefront-modal__domain');
         expect(productStorefrontUrlApiService.fetchProductUrls).toHaveBeenCalledTimes(1);
-        expect(productStorefrontUrlApiService.fetchProductUrls).toHaveBeenCalledWith(
-            'product-id',
-            'sales-channel-id',
-            salesChannel().domains,
-        );
+        expect(productStorefrontUrlApiService.fetchProductUrls).toHaveBeenCalledWith('product-id', 'sales-channel-id', [
+            domain(),
+        ]);
         expect(wrapper.findComponent({ name: 'mt-select' }).props('modelValue')).toBe('sales-channel-id');
         expect(failingReasons(wrapper)).toEqual([]);
         expect(link.attributes('href')).toBe('https://shop.test/Shirt/SW10000');
@@ -88,11 +88,11 @@ describe('module/sw-product/component/sw-product-open-in-storefront-modal - prod
         productStorefrontUrlApiService.fetchProductUrls = jest.fn(() => new Promise(() => {}));
 
         await select(wrapper, 'active');
-        expect(wrapper.find('mt-loader-stub').exists()).toBe(true);
+        expect(domainSkeletons(wrapper)).toHaveLength(1);
 
         await select(wrapper, nextSalesChannelId);
 
-        expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
+        expect(domainSkeletons(wrapper)).toHaveLength(0);
     });
 
     it('shows an error and stops loading when the product URLs cannot be loaded', async () => {
@@ -110,7 +110,23 @@ describe('module/sw-product/component/sw-product-open-in-storefront-modal - prod
                 message: 'sw-product.openInStorefrontModal.notificationOpenInStorefrontError',
             }),
         );
-        expect(wrapper.find('mt-loader-stub').exists()).toBe(false);
+        expect(domainSkeletons(wrapper)).toHaveLength(0);
         expect(wrapper.find('.sw-product-open-in-storefront-modal__result').exists()).toBe(false);
+    });
+
+    /** @characterization */
+    it('loads the product URLs again when the sales channel changes after an error', async () => {
+        const { wrapper } = await createWrapper({
+            salesChannels: [salesChannel({ id: 'a' }), salesChannel({ id: 'b' })],
+        });
+        productStorefrontUrlApiService.fetchProductUrls = jest
+            .fn()
+            .mockRejectedValueOnce(new Error('Server error'))
+            .mockResolvedValueOnce(storefrontSalesChannel());
+
+        await select(wrapper, 'a');
+        await select(wrapper, 'b');
+
+        expect(wrapper.find('a.sw-product-open-in-storefront-modal__domain').exists()).toBe(true);
     });
 });

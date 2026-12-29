@@ -7,137 +7,143 @@
         :title="$t('sw-product.openInStorefrontModal.title')"
         :subtitle="modalSubtitle"
     >
-        <div class="sw-product-open-in-storefront-modal">
-            <mt-loader
-                v-if="isOpening"
-                :backdrop="false"
+        <div
+            class="sw-product-open-in-storefront-modal"
+            :aria-busy="isLoading"
+        >
+            {% block sw_product_open_in_storefront_modal_banners %}
+            <mt-banner
+                v-if="hasUnsavedChanges"
+                class="sw-product-open-in-storefront-modal__unsaved-changes"
+                variant="attention"
+            >
+                {{ $t('sw-product.openInStorefrontModal.infoUnsavedChanges') }}
+            </mt-banner>
+
+            <mt-banner
+                v-if="storefronts.length === 0"
+                class="sw-product-open-in-storefront-modal__no-sales-channels"
+                variant="info"
+            >
+                {{ $t('sw-product.openInStorefrontModal.infoNoSalesChannels') }}
+            </mt-banner>
+            {% endblock %}
+
+            {% block sw_product_open_in_storefront_modal_description %}
+            <p
+                v-if="storefronts.length > 0"
+                class="sw-product-open-in-storefront-modal__description"
+            >
+                {{ $t('sw-product.openInStorefrontModal.description') }}
+            </p>
+            {% endblock %}
+
+            {% block sw_product_open_in_storefront_modal_sales_channel_select %}
+            <mt-select
+                v-if="storefronts.length > 0"
+                v-model="selectedSalesChannelId"
+                class="sw-product-open-in-storefront-modal__sales-channel-select"
+                :options="salesChannelOptions"
+                hide-clearable-button
+                :label="$t('sw-product.openInStorefrontModal.labelSalesChannel')"
+                :placeholder="$t('sw-product.openInStorefrontModal.placeholderSalesChannel')"
             />
+            {% endblock %}
 
-            <template v-else>
-                {% block sw_product_open_in_storefront_modal_banners %}
-                <mt-banner
-                    v-if="hasUnsavedChanges"
-                    class="sw-product-open-in-storefront-modal__unsaved-changes"
-                    variant="attention"
+            {% block sw_product_open_in_storefront_modal_result %}
+            <div
+                v-if="isLoading"
+                class="sw-product-open-in-storefront-modal__result"
+            >
+                <h3 class="sw-product-open-in-storefront-modal__domains-headline">
+                    {{ $t('sw-product.openInStorefrontModal.labelDomains') }}
+                </h3>
+
+                <div
+                    v-for="domain in selectedDomains"
+                    :key="domain.id"
+                    class="sw-product-open-in-storefront-modal__domain-skeleton"
                 >
-                    {{ $t('sw-product.openInStorefrontModal.infoUnsavedChanges') }}
-                </mt-banner>
+                    <mt-skeleton-bar />
+                </div>
+            </div>
 
+            <div
+                v-if="result"
+                class="sw-product-open-in-storefront-modal__result"
+            >
+                {% block sw_product_open_in_storefront_modal_maintenance %}
                 <mt-banner
-                    v-if="!salesChannels.length"
-                    class="sw-product-open-in-storefront-modal__no-sales-channels"
+                    v-if="result.maintenance"
+                    class="sw-product-open-in-storefront-modal__maintenance"
                     variant="info"
                 >
-                    {{ $t('sw-product.openInStorefrontModal.infoNoSalesChannels') }}
+                    {{ $t('sw-product.openInStorefrontModal.maintenanceHint') }}
                 </mt-banner>
                 {% endblock %}
 
-                {% block sw_product_open_in_storefront_modal_description %}
-                <p
-                    v-if="salesChannels.length"
-                    class="sw-product-open-in-storefront-modal__description"
+                {% block sw_product_open_in_storefront_modal_domains %}
+                <h3
+                    v-if="result.domains.length"
+                    class="sw-product-open-in-storefront-modal__domains-headline"
                 >
-                    {{ $t('sw-product.openInStorefrontModal.description') }}
-                </p>
-                {% endblock %}
+                    {{ $t('sw-product.openInStorefrontModal.labelDomains') }}
+                </h3>
 
-                {% block sw_product_open_in_storefront_modal_sales_channel_select %}
-                <mt-select
-                    v-if="salesChannels.length"
-                    v-model="selectedSalesChannelId"
-                    class="sw-product-open-in-storefront-modal__sales-channel-select"
-                    :options="salesChannelOptions"
-                    hide-clearable-button
-                    :label="$t('sw-product.openInStorefrontModal.labelSalesChannel')"
-                    :placeholder="$t('sw-product.openInStorefrontModal.placeholderSalesChannel')"
-                />
-                {% endblock %}
-
-                {% block sw_product_open_in_storefront_modal_result %}
-                <div
-                    v-if="isLoading"
-                    class="sw-product-open-in-storefront-modal__result-loader"
+                <component
+                    :is="domain.productUrl ? 'a' : 'div'"
+                    v-for="domain in result.domains"
+                    :key="domain.id"
+                    class="sw-product-open-in-storefront-modal__domain mt-link--external"
+                    :class="{ 'is--disabled': !domain.productUrl }"
+                    :href="domain.productUrl ?? undefined"
+                    :target="domain.productUrl ? '_blank' : undefined"
+                    :rel="domain.productUrl ? 'noopener' : undefined"
+                    :aria-disabled="domain.productUrl ? undefined : 'true'"
                 >
-                    <mt-loader :backdrop="false" />
-                </div>
-
-                <div
-                    v-if="result"
-                    class="sw-product-open-in-storefront-modal__result"
-                >
-                    {% block sw_product_open_in_storefront_modal_maintenance %}
-                    <mt-banner
-                        v-if="result.maintenance"
-                        class="sw-product-open-in-storefront-modal__maintenance"
-                        variant="info"
-                    >
-                        {{ $t('sw-product.openInStorefrontModal.maintenanceHint') }}
-                    </mt-banner>
-                    {% endblock %}
-
-                    {% block sw_product_open_in_storefront_modal_domains %}
-                    <h3
-                        v-if="result.domains.length"
-                        class="sw-product-open-in-storefront-modal__domains-headline"
-                    >
-                        {{ $t('sw-product.openInStorefrontModal.labelDomains') }}
-                    </h3>
-
-                    <component
-                        :is="domain.productUrl ? 'a' : 'div'"
-                        v-for="domain in result.domains"
-                        :key="domain.id"
-                        class="sw-product-open-in-storefront-modal__domain mt-link--external"
-                        :class="{ 'is--disabled': !domain.productUrl }"
-                        :href="domain.productUrl ?? undefined"
-                        :target="domain.productUrl ? '_blank' : undefined"
-                        :rel="domain.productUrl ? 'noopener' : undefined"
-                        :aria-disabled="domain.productUrl ? undefined : 'true'"
-                    >
-                        <span class="sw-product-open-in-storefront-modal__domain-text">
-                            <span
-                                v-if="languageNames[domain.languageId]"
-                                class="sw-product-open-in-storefront-modal__domain-header"
-                            >
-                                {{ languageNames[domain.languageId] }}
-                            </span>
-                            <span class="sw-product-open-in-storefront-modal__domain-url">
-                                {{ domain.productUrl ?? domain.url }}
-                            </span>
+                    <span class="sw-product-open-in-storefront-modal__domain-text">
+                        <span
+                            v-if="languageNames[domain.languageId]"
+                            class="sw-product-open-in-storefront-modal__domain-header"
+                        >
+                            {{ languageNames[domain.languageId] }}
                         </span>
+                        <span class="sw-product-open-in-storefront-modal__domain-url">
+                            {{ domain.productUrl ?? domain.url }}
+                        </span>
+                    </span>
 
-                        <mt-icon
-                            v-if="domain.productUrl"
-                            name="regular-external-link-s"
-                            size="var(--scale-size-14)"
-                            aria-hidden="true"
-                        />
-                    </component>
-                    {% endblock %}
-
-                    {% block sw_product_open_in_storefront_modal_invalid_domains %}
-                    <mt-banner
-                        v-if="invalidDomainUrls.length"
-                        class="sw-product-open-in-storefront-modal__invalid-domains"
-                        variant="attention"
-                    >
-                        {{ $t('sw-product.openInStorefrontModal.infoDomainsWithoutValidUrl', { urls: invalidDomainUrls.join(', '), count: invalidDomainUrls.length }, invalidDomainUrls.length) }}
-                    </mt-banner>
-                    {% endblock %}
-
-                    {% block sw_product_open_in_storefront_modal_checks %}
-                    <mt-banner
-                        v-for="reason in result.failingReasons"
-                        :key="reason"
-                        class="sw-product-open-in-storefront-modal__check"
-                        variant="attention"
-                    >
-                        {{ $t(`sw-product.openInStorefrontModal.checks.${reason}`) }}
-                    </mt-banner>
-                    {% endblock %}
-                </div>
+                    <mt-icon
+                        v-if="domain.productUrl"
+                        name="regular-external-link-s"
+                        size="var(--scale-size-14)"
+                        aria-hidden="true"
+                    />
+                </component>
                 {% endblock %}
-            </template>
+
+                {% block sw_product_open_in_storefront_modal_invalid_domains %}
+                <mt-banner
+                    v-if="invalidDomainUrls.length"
+                    class="sw-product-open-in-storefront-modal__invalid-domains"
+                    variant="attention"
+                >
+                    {{ $t('sw-product.openInStorefrontModal.infoDomainsWithoutValidUrl', { urls: invalidDomainUrls.join(', '), count: invalidDomainUrls.length }, invalidDomainUrls.length) }}
+                </mt-banner>
+                {% endblock %}
+
+                {% block sw_product_open_in_storefront_modal_checks %}
+                <mt-banner
+                    v-for="reason in result.failingReasons"
+                    :key="reason"
+                    class="sw-product-open-in-storefront-modal__check"
+                    variant="attention"
+                >
+                    {{ $t(`sw-product.openInStorefrontModal.checks.${reason}`) }}
+                </mt-banner>
+                {% endblock %}
+            </div>
+            {% endblock %}
         </div>
 
         {% block sw_product_open_in_storefront_modal_footer %}

@@ -22,19 +22,19 @@ props
   parentProduct?: Entity<'product'> | null  default=null  [private]
   product: Entity<'product'>  [private]
   productName: string  [private]
+  salesChannels: Entity<'sales_channel'>[]  [private]
 
 emits
   modal-close(...args: any[])  [private]
 
 data
-  isLoading: any  [private]
+  hasLoadError: any  [private]
   loadedSalesChannel: any  [private]
-  salesChannels: any  [private]
   selectedSalesChannelId: any  [private]
 
 computed
   invalidDomainUrls: string[]  [private]
-  isOpening: boolean  [private]
+  isLoading: boolean  [private]
   isProductActive: boolean  [private]
   languageNames: Record<string, string>  [private]
   modalSubtitle: string  [private]
@@ -43,17 +43,16 @@ computed
   productRepository: RepositoryType<'product'>  [private]
   result: SalesChannelResult | null  [private]
   salesChannelOptions: { value: string; label: string }[]  [private]
-  salesChannelRepository: RepositoryType<'sales_channel'>  [private]
+  selectedDomains: Entity<'sales_channel_domain'>[]  [private]
   selectedSalesChannel: Entity<'sales_channel'> | null  [private]
-  visibilityProductId: string  [private]
+  storefronts: Entity<'sales_channel'>[]  [private]
 
 methods
-  createdComponent(): Promise<void>  [private]
+  createdComponent(): void  [private]
   getFailingReasons(productUrls: ProductStorefrontUrls | null, stockReason: StockReason | null): FailingReason[]  [private]
   isSoldOutClearanceSale(): Promise<boolean>  [private]
   loadSelectedSalesChannel(isCancelled: () => boolean): Promise<void>  [private]
   loadStockReason(salesChannelId: string): Promise<StockReason | null>  [private]
-  loadStorefronts(): Promise<Entity<'sales_channel'>[]>  [private]
   onLoadError(error: unknown, isCancelled: () => boolean): void  [private]
   onModalRootChange(isOpen: boolean): void  [private]
 

@@ -119,6 +119,7 @@ export default {
             productCriteria.addAssociation('cover.media');
             productCriteria.addAssociation('manufacturer');
             productCriteria.addAssociation('tax');
+            productCriteria.addAssociation('visibilities.salesChannel.domains.language');
 
             this.filterCriteria.forEach((filter) => {
                 productCriteria.addFilter(filter);

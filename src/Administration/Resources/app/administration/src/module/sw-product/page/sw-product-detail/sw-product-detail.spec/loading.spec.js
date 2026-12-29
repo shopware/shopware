@@ -76,6 +76,19 @@ describe('module/sw-product/page/sw-product-detail', () => {
         expect(Shopware.Store.get('swProductDetail').loading.product).toBe(false);
     });
 
+    /** @characterization */
+    it('loads the sales channels of the product with their domains and languages for Open in Storefront', async () => {
+        await wrapper.unmount();
+        const loadProduct = jest.fn(() => Promise.resolve({ variation: [] }));
+
+        wrapper = await createWrapper(undefined, loadProduct);
+        await flushPromises();
+
+        const [, , criteria] = loadProduct.mock.calls[0];
+        const salesChannelCriteria = criteria.getAssociation('visibilities').getAssociation('salesChannel');
+        expect(salesChannelCriteria.getAssociation('domains').hasAssociation('language')).toBe(true);
+    });
+
     /**
      * A removed product's detail page still opened instead of redirecting to the product list.
      * @regression

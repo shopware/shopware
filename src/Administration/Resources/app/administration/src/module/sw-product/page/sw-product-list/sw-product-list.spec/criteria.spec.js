@@ -4,7 +4,7 @@
 
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
-import swProductList from './index';
+import swProductList from '../index';
 
 function buildCriteria(overrides = {}) {
     return swProductList.computed.productCriteria.call({
@@ -26,6 +26,13 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
         expect(criteria.sortings).toEqual([
             expect.objectContaining({ field: 'autoIncrement', order: 'DESC', naturalSorting: false }),
         ]);
+    });
+
+    /** @characterization */
+    it('loads the sales channels of the products with their domains and languages for Open in Storefront', () => {
+        const salesChannelCriteria = buildCriteria().getAssociation('visibilities').getAssociation('salesChannel');
+
+        expect(salesChannelCriteria.getAssociation('domains').hasAssociation('language')).toBe(true);
     });
 
     it('keeps natural sorting for the product number column', () => {

@@ -268,8 +268,5 @@ export function attachSetupOverrideShim(componentName: string, config: Component
     // Placed first: Vue caches the bucket a key resolves to on first access, so any created() hook that
     // touches an overridden key before this one would pin it to `data` and the override would be lost.
     // A new array, because build() copies configs shallowly and the old one belongs to the registry.
-    innermostConfig.mixins = [
-        shimMixin,
-        ...existingMixins,
-    ] as ComponentConfig['mixins'];
+    innermostConfig.mixins = [shimMixin, ...existingMixins] as ComponentConfig['mixins'];
 }

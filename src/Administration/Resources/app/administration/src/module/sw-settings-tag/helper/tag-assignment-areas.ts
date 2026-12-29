@@ -29,10 +29,7 @@ export type TagAssignmentArea = ReadableArea & {
 const ADDITIONAL_ASSOCIATIONS: Record<string, { associations: string[]; entities: string[] }> = {
     products: {
         associations: ['options.group'],
-        entities: [
-            'property_group_option',
-            'property_group',
-        ],
+        entities: ['property_group_option', 'property_group'],
     },
     orders: {
         associations: ['orderCustomer'],
@@ -59,10 +56,7 @@ export function getTagAssignmentAreas(properties: TagDefinitionProperties): TagA
                 label: `sw-settings-tag.detail.assignments.${propertyName}`,
                 entity: property.entity,
                 associations: additional?.associations ?? [],
-                entities: [
-                    property.entity,
-                    ...(additional?.entities ?? []),
-                ],
+                entities: [property.entity, ...(additional?.entities ?? [])],
             },
         ];
     });

@@ -13,15 +13,7 @@ import swCoreRules from 'eslint-plugin-sw-core-rules';
 import swDeprecationRules from 'eslint-plugin-sw-deprecation-rules';
 import { defaultTwigFiles, resolveVueParser } from './legacy-twig.mjs';
 
-const scriptFiles = [
-    '**/*.js',
-    '**/*.mjs',
-    '**/*.cjs',
-    '**/*.ts',
-    '**/*.mts',
-    '**/*.cts',
-    '**/*.tsx',
-];
+const scriptFiles = ['**/*.js', '**/*.mjs', '**/*.cjs', '**/*.ts', '**/*.mts', '**/*.cts', '**/*.tsx'];
 const vueFiles = ['**/*.vue'];
 
 /**

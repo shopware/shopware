@@ -286,10 +286,7 @@ describe('module/sw-media/components/sw-media-quickinfo-usage', () => {
     /** @characterization */
     it('only searches the areas the user may read', async () => {
         await wrapper.unmount();
-        global.activeAclRoles = [
-            'category:read',
-            'cms_page:read',
-        ];
+        global.activeAclRoles = ['category:read', 'cms_page:read'];
 
         const searchedEntities = [];
         wrapper = await createWrapper({

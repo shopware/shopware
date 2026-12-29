@@ -42,19 +42,12 @@ describe('src/module/sw-settings-tag/helper/tag-assignment-areas', () => {
             {
                 key: 'products',
                 associations: ['options.group'],
-                entities: [
-                    'product',
-                    'property_group_option',
-                    'property_group',
-                ],
+                entities: ['product', 'property_group_option', 'property_group'],
             },
             {
                 key: 'orders',
                 associations: ['orderCustomer'],
-                entities: [
-                    'order',
-                    'order_customer',
-                ],
+                entities: ['order', 'order_customer'],
             },
         ]);
     });

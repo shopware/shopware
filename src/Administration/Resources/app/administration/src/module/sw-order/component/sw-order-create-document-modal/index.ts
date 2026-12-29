@@ -16,12 +16,7 @@ export default Component.wrapComponentConfig({
 
     inject: ['documentV2Service', 'numberRangeService'],
 
-    emits: [
-        'document-create',
-        'page-leave',
-        'preview-show',
-        'update:documentType',
-    ],
+    emits: ['document-create', 'page-leave', 'preview-show', 'update:documentType'],
 
     mixins: [Mixin.getByName('notification')],
 

@@ -129,7 +129,7 @@ class AtomicTransactionTest extends TestCase
                 $this->swallow(fn () => match ($nesting) {
                     'dal' => $this->failDalWrite(),
                     'atomic' => RetryableTransaction::atomic($this->connection, fn () => $this->failDalWrite()),
-                    default => RetryableTransaction::retryable($this->connection, fn () => throw new \RuntimeException('failed')),
+                    default => RetryableTransaction::retryable($this->connection, fn (): never => throw new \RuntimeException('failed')),
                 });
             });
         } catch (DataAbstractionLayerException $exception) {
@@ -299,7 +299,7 @@ class AtomicTransactionTest extends TestCase
 
     public function testScopeEndsWithTheAtomicTransaction(): void
     {
-        $this->swallow(fn () => RetryableTransaction::atomic($this->connection, fn () => throw new \RuntimeException('failed')));
+        $this->swallow(fn () => RetryableTransaction::atomic($this->connection, fn (): never => throw new \RuntimeException('failed')));
         $outer = $this->tag();
 
         $this->connection->transactional(function () use ($outer): void {

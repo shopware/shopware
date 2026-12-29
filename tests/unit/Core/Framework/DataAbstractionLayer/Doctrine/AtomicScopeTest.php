@@ -61,14 +61,14 @@ class AtomicScopeTest extends TestCase
         $this->expectExceptionObject(DataAbstractionLayerException::atomicTransactionFailed($failure));
 
         AtomicScope::open($this->connection, function () use ($failure): void {
-            $this->swallow(fn () => AtomicScope::join($this->connection, static fn () => throw $failure));
+            $this->swallow(fn () => AtomicScope::join($this->connection, static fn (): never => throw $failure));
         });
     }
 
     public function testCaughtFailureOfASuspendedPartDoesNotFailTheScope(): void
     {
         $result = AtomicScope::open($this->connection, function (): string {
-            $this->swallow(fn () => AtomicScope::suspend($this->connection, static fn () => throw new \RuntimeException('failed')));
+            $this->swallow(fn () => AtomicScope::suspend($this->connection, static fn (): never => throw new \RuntimeException('failed')));
 
             return 'result';
         });
@@ -82,9 +82,9 @@ class AtomicScopeTest extends TestCase
 
         try {
             AtomicScope::open($this->connection, function () use ($deadlock): void {
-                $this->swallow(fn () => AtomicScope::suspend($this->connection, static fn () => throw $deadlock));
+                $this->swallow(fn () => AtomicScope::suspend($this->connection, static fn (): never => throw $deadlock));
 
-                $refused = $this->swallow(fn () => AtomicScope::canJoin($this->connection));
+                $refused = $this->swallow(fn (): bool => AtomicScope::canJoin($this->connection));
                 static::assertSame($deadlock, $refused->getPrevious());
             });
             static::fail('The scope must fail');

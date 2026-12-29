@@ -187,7 +187,7 @@ class SalesChannelTrackingListener implements EventSubscriberInterface
         }, $inserts);
 
         try {
-            AtomicScope::suspend($this->connection, fn () => $this->salesChannelTrackingOrderRepository->upsert(array_values($data), $context));
+            AtomicScope::suspend($this->connection, fn (): EntityWrittenContainerEvent => $this->salesChannelTrackingOrderRepository->upsert(array_values($data), $context));
         } catch (\Throwable $e) {
             $this->logger->warning('Sales channel tracking: failed to write order tracking record', [
                 'exception' => $e->getMessage(),
@@ -215,7 +215,7 @@ class SalesChannelTrackingListener implements EventSubscriberInterface
         }, $inserts);
 
         try {
-            AtomicScope::suspend($this->connection, fn () => $this->salesChannelTrackingCustomerRepository->upsert(array_values($data), $context));
+            AtomicScope::suspend($this->connection, fn (): EntityWrittenContainerEvent => $this->salesChannelTrackingCustomerRepository->upsert(array_values($data), $context));
         } catch (\Throwable $e) {
             $this->logger->warning('Sales channel tracking: failed to write customer tracking record', [
                 'exception' => $e->getMessage(),

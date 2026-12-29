@@ -8,6 +8,14 @@
         :subtitle="modalSubtitle"
     >
         <div
+            v-if="isOpening"
+            class="sw-product-open-in-storefront-modal__loader"
+        >
+            <mt-loader :backdrop="false" />
+        </div>
+
+        <div
+            v-else
             class="sw-product-open-in-storefront-modal"
             :aria-busy="isLoading"
         >

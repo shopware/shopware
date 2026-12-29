@@ -28,13 +28,6 @@ describe('module/sw-product/page/sw-product-list criteria', () => {
         ]);
     });
 
-    /** @characterization */
-    it('loads the sales channels of the products with their domains and languages for Open in Storefront', () => {
-        const salesChannelCriteria = buildCriteria().getAssociation('visibilities').getAssociation('salesChannel');
-
-        expect(salesChannelCriteria.getAssociation('domains').hasAssociation('language')).toBe(true);
-    });
-
     it('keeps natural sorting for the product number column', () => {
         const columns = swProductList.methods.getProductColumns.call({ $t: (key) => key, currenciesColumns: [] });
 

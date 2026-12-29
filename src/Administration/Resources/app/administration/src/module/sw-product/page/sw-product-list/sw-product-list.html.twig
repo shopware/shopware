@@ -408,7 +408,6 @@
             v-if="openInStorefrontProduct"
             :product="openInStorefrontProduct"
             :product-name="placeholder(openInStorefrontProduct, 'name')"
-            :sales-channels="openInStorefrontProduct.visibilities.map(({ salesChannel }) => salesChannel)"
             @modal-close="openInStorefrontProduct = null"
         />
         {% endblock %}

@@ -12,12 +12,8 @@ const openInStorefrontModalStub = defineComponent({
 });
 
 const products = [
-    { id: 'product-a', name: 'Product A', visibilities: [] },
-    {
-        id: 'product-b',
-        name: 'Product B',
-        visibilities: [{ salesChannel: { id: 'storefront' } }, { salesChannel: { id: 'headless' } }],
-    },
+    { id: 'product-a', name: 'Product A' },
+    { id: 'product-b', name: 'Product B' },
 ];
 
 async function createWrapper() {
@@ -93,7 +89,7 @@ describe('module/sw-product/page/sw-product-list open in Storefront', () => {
     });
 
     /** @characterization */
-    it('opens the modal with the sales channels of the row without loading anything itself', async () => {
+    it('opens the modal with the product of the row and leaves loading its sales channels to the modal', async () => {
         let productRepository: { search: jest.Mock };
         ({ wrapper, productRepository } = await createWrapper());
 
@@ -103,7 +99,7 @@ describe('module/sw-product/page/sw-product-list open in Storefront', () => {
             product: products[1],
             parentProduct: undefined,
             productName: 'Product B',
-            salesChannels: [{ id: 'storefront' }, { id: 'headless' }],
+            salesChannels: undefined,
         });
         expect(productRepository.search).not.toHaveBeenCalled();
     });

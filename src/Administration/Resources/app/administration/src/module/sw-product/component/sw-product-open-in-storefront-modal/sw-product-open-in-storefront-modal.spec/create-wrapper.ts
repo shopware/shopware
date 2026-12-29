@@ -64,7 +64,8 @@ function entity(origin: Record<string, unknown>, draft: Record<string, unknown> 
  * @private
  */
 export default async function createWrapper({
-    salesChannels = [salesChannel()],
+    salesChannels = [salesChannel()] as Entity<'sales_channel'>[] | null,
+    loadStorefronts = (): Promise<unknown> => Promise.resolve([salesChannel()]),
     loadedSalesChannel = storefrontSalesChannel() as ProductStorefrontUrls | null,
     loadProductUrls = (): Promise<unknown> => Promise.resolve(loadedSalesChannel),
     product = {} as Record<string, unknown>,
@@ -78,11 +79,13 @@ export default async function createWrapper({
 } = {}) {
     productStorefrontUrlApiService.fetchProductUrls = jest.fn(loadProductUrls);
     const repository = {
+        search: jest.fn(loadStorefronts),
         searchIds: jest.fn().mockResolvedValue({
             total: availableVariants,
             data: Array.from({ length: availableVariants }, (_, index) => `variant-${index}`),
         }),
     };
+    const repositoryFactory = { create: jest.fn(() => repository) };
     const systemConfigApiService = {
         getValues: jest.fn().mockResolvedValue({ 'core.listing.hideCloseoutProductsWhenOutOfStock': hideCloseoutProducts }),
     };
@@ -118,7 +121,7 @@ export default async function createWrapper({
             },
             provide: {
                 acl: { can: (privilege: string) => privilege !== 'system_config:read' || canReadConfig },
-                repositoryFactory: { create: () => repository },
+                repositoryFactory,
                 systemConfigApiService,
                 productStorefrontUrlApiService,
             },
@@ -126,7 +129,7 @@ export default async function createWrapper({
     });
     await flushPromises();
 
-    return { wrapper, repository, systemConfigApiService };
+    return { wrapper, repository, repositoryFactory, systemConfigApiService };
 }
 
 /**
@@ -142,6 +145,13 @@ export async function select(wrapper: VueWrapper, salesChannelId: string | null)
  */
 export function failingReasons(wrapper: VueWrapper): string[] {
     return wrapper.findAll('.sw-product-open-in-storefront-modal__check').map((check) => check.text());
+}
+
+/**
+ * @private
+ */
+export function openingLoader(wrapper: VueWrapper) {
+    return wrapper.find('.sw-product-open-in-storefront-modal__loader');
 }
 
 /**

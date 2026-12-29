@@ -68,8 +68,9 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         salesChannels: {
-            type: Array as PropType<Entity<'sales_channel'>[]>,
-            required: true,
+            type: Array as PropType<Entity<'sales_channel'>[] | null>,
+            required: false,
+            default: null,
         },
 
         hasUnsavedChanges: {
@@ -80,11 +81,13 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     data(): {
+        loadedStorefronts: Entity<'sales_channel'>[] | null;
         selectedSalesChannelId: string | null;
         loadedSalesChannel: LoadedSalesChannel | null;
         hasLoadError: boolean;
     } {
         return {
+            loadedStorefronts: null,
             selectedSalesChannelId: null,
             loadedSalesChannel: null,
             hasLoadError: false,
@@ -96,6 +99,10 @@ export default Shopware.Component.wrapComponentConfig({
             return this.repositoryFactory.create('product');
         },
 
+        salesChannelRepository(): RepositoryType<'sales_channel'> {
+            return this.repositoryFactory.create('sales_channel');
+        },
+
         modalSubtitle(): string {
             const variations = (this.product.variation ?? []) as { group: string; option: string }[];
             const variation = variations.map(({ group, option }) => `${group}: ${option}`).join(' | ');
@@ -104,7 +111,16 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         storefronts(): Entity<'sales_channel'>[] {
-            return this.salesChannels.filter(({ typeId }) => typeId === Shopware.Defaults.storefrontSalesChannelTypeId);
+            return this.salesChannels ?? this.loadedStorefronts ?? [];
+        },
+
+        isOpening(): boolean {
+            if (this.salesChannels) {
+                return false;
+            }
+
+            // With one Storefront, its product URLs are loaded before anything is shown.
+            return !this.loadedStorefronts || (this.loadedStorefronts.length === 1 && this.isLoading);
         },
 
         salesChannelOptions(): { value: string; label: string }[] {
@@ -196,13 +212,35 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     created(): void {
-        this.createdComponent();
+        void this.createdComponent();
     },
 
     methods: {
-        createdComponent(): void {
+        async createdComponent(): Promise<void> {
+            if (!this.salesChannels) {
+                this.loadedStorefronts = await this.loadStorefronts();
+            }
+
             if (this.storefronts.length === 1) {
                 this.selectedSalesChannelId = this.storefronts[0].id;
+            }
+        },
+
+        async loadStorefronts(): Promise<Entity<'sales_channel'>[]> {
+            const criteria = new Criteria(1, null);
+            criteria.addFilter(Criteria.equals('typeId', Shopware.Defaults.storefrontSalesChannelTypeId));
+            criteria.addFilter(Criteria.equals('productVisibilities.productId', this.product.id));
+            criteria.addAssociation('domains.language');
+
+            try {
+                return [...(await this.salesChannelRepository.search(criteria))];
+            } catch {
+                useNotification().createNotificationError({
+                    message: this.$t('sw-product.openInStorefrontModal.notificationOpenInStorefrontError'),
+                });
+                this.$emit('modal-close');
+
+                return [];
             }
         },
 

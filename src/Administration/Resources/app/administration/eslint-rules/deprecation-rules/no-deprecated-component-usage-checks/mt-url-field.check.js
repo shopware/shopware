@@ -88,7 +88,7 @@ const handleMtUrlField = (context, node) => {
     if (updateValueEvent) {
         context.report({
             node: updateValueEvent,
-            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:mode-value" instead.`,
+            message: `[${mtComponentName}] The "update:value" event is deprecated. Use "update:model-value" instead.`,
             *fix(fixer)  {
                 if (context.options.includes('disableFix')) return;
 
@@ -323,7 +323,7 @@ const mtUrlFieldInvalidTests = [
         }]
     },
     {
-        name: '"mt-url-field" wrong "update:value" event usage should be replaced with "update:mode-value"',
+        name: '"mt-url-field" wrong "update:value" event usage should be replaced with "update:model-value"',
         filename: 'test.html.twig',
         code: `
             <template>
@@ -334,11 +334,11 @@ const mtUrlFieldInvalidTests = [
                 <mt-url-field @update:model-value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-url-field] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-url-field] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {
-        name: '"mt-url-field" wrong "update:value" event usage should be replaced with "update:mode-value" [disableFix]',
+        name: '"mt-url-field" wrong "update:value" event usage should be replaced with "update:model-value" [disableFix]',
         filename: 'test.html.twig',
         options: ['disableFix'],
         code: `
@@ -346,7 +346,7 @@ const mtUrlFieldInvalidTests = [
                 <mt-url-field @update:value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-url-field] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-url-field] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {

@@ -30,6 +30,7 @@ export const EXPECTED_PACKAGE_JSON_FILES: readonly PackageInfo[] = [
     {
         path: './.github/bin/js/package.json',
         name: 'GitHub Bin JS',
+        hasCustomAuditScript: true,
     },
     {
         path: './src/Administration/Resources/app/administration/eslint-rules/core-rules/package.json',

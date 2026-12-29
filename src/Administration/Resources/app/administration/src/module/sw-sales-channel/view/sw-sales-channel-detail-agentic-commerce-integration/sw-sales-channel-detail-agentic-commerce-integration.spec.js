@@ -20,12 +20,7 @@ async function createWrapper(props = {}) {
                     },
                     'mt-text-field': {
                         template: '<input class="mt-text-field" />',
-                        props: [
-                            'modelValue',
-                            'label',
-                            'disabled',
-                            'copyable',
-                        ],
+                        props: ['modelValue', 'label', 'disabled', 'copyable'],
                     },
                 },
             },

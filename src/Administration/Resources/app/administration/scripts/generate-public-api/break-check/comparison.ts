@@ -33,10 +33,7 @@ export interface CommitComparison {
 }
 
 /** The groups whose findings the page shows one at a time. The others keep their summary, so a report stays small. */
-const WITH_DETAIL: readonly FindingGroup[] = [
-    'Break',
-    'Allowed',
-];
+const WITH_DETAIL: readonly FindingGroup[] = ['Break', 'Allowed'];
 
 /**
  * @private
@@ -50,14 +47,13 @@ export function compareCommitTrees(
     headFeatureRegistry: string,
 ): CommitComparison {
     const options = flagOptionsOf(parseFeatureConfig(headFeatureRegistry));
-    const findings = explainSourceTrees(baseTree, headTree, options).map(
-        (finding): DetailedFinding =>
-            WITH_DETAIL.includes(finding.group)
-                ? {
-                      ...finding,
-                      code: { changed: changedCode(finding, baseTree, headTree) },
-                  }
-                : { ...finding, detail: {} },
+    const findings = explainSourceTrees(baseTree, headTree, options).map((finding): DetailedFinding =>
+        WITH_DETAIL.includes(finding.group)
+            ? {
+                  ...finding,
+                  code: { changed: changedCode(finding, baseTree, headTree) },
+              }
+            : { ...finding, detail: {} },
     );
 
     return { base, head, majorFlags: options.majorFlags, findings };

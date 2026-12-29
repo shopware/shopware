@@ -209,9 +209,7 @@ describe('module/sw-settings-tag/page/sw-settings-tag-list', () => {
     });
 
     it('should offer the create action in the empty state when no tag exists', async () => {
-        const wrapper = await createWrapper([
-            'tag.creator',
-        ]);
+        const wrapper = await createWrapper(['tag.creator']);
         await flushPromises();
         await wrapper.setData({ isLoading: false, total: 0 });
 
@@ -224,9 +222,7 @@ describe('module/sw-settings-tag/page/sw-settings-tag-list', () => {
     });
 
     it('should not offer the create action when a search has no hits', async () => {
-        const wrapper = await createWrapper([
-            'tag.creator',
-        ]);
+        const wrapper = await createWrapper(['tag.creator']);
         await flushPromises();
         await wrapper.setData({ isLoading: false, total: 0, term: 'zzzqqqnothing' });
 
@@ -236,22 +232,11 @@ describe('module/sw-settings-tag/page/sw-settings-tag-list', () => {
     });
 
     it.each([
-        [
-            'assignmentFilter',
-            { assignmentFilter: ['products'] },
-        ],
-        [
-            'emptyFilter',
-            { emptyFilter: true },
-        ],
-        [
-            'duplicateFilter',
-            { duplicateFilter: true },
-        ],
+        ['assignmentFilter', { assignmentFilter: ['products'] }],
+        ['emptyFilter', { emptyFilter: true }],
+        ['duplicateFilter', { duplicateFilter: true }],
     ])('should not offer the create action when %s leaves no hits', async (_name, filter) => {
-        const wrapper = await createWrapper([
-            'tag.creator',
-        ]);
+        const wrapper = await createWrapper(['tag.creator']);
         await flushPromises();
         await wrapper.setData({ isLoading: false, total: 0, ...filter });
 

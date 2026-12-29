@@ -59,12 +59,7 @@ export default {
             required: false,
             default: '',
             validator(value) {
-                return [
-                    '',
-                    'center',
-                    'flex-start',
-                    'flex-end',
-                ].includes(value);
+                return ['', 'center', 'flex-start', 'flex-end'].includes(value);
             },
         },
 
@@ -337,17 +332,7 @@ export default {
                 'dl',
                 'img',
             ],
-            sectionElementTags: [
-                'p',
-                'h1',
-                'h2',
-                'h3',
-                'h4',
-                'h5',
-                'h6',
-                'blockquote',
-                'table',
-            ],
+            sectionElementTags: ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'table'],
         };
     },
 

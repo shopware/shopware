@@ -5,10 +5,7 @@
 import { captureTransformError, stripIndent } from './helpers';
 
 describe('build/vue-setup-transform error locations', () => {
-    it.each([
-        '\n',
-        '\r\n',
-    ])('reports script syntax errors in original SFC coordinates with %j line endings', (newline) => {
+    it.each(['\n', '\r\n'])('reports script syntax errors in original SFC coordinates with %j line endings', (newline) => {
         const source = stripIndent`
             <template>
                 <div />
@@ -107,16 +104,8 @@ describe('build/vue-setup-transform error locations', () => {
         expect(long.frame?.split('\n')).toHaveLength(9);
     });
 
-    it.each([
-        '\n',
-        '\r\n',
-    ])('locates end-of-script syntax errors with %j line endings', (newline) => {
-        const source = [
-            '<template><div /></template>',
-            '<script setup>',
-            'const value =',
-            '</script>',
-        ].join(newline);
+    it.each(['\n', '\r\n'])('locates end-of-script syntax errors with %j line endings', (newline) => {
+        const source = ['<template><div /></template>', '<script setup>', 'const value =', '</script>'].join(newline);
         const error = captureTransformError(source, 'sw-eof.vue');
 
         expect(error.message).toContain('Unexpected token');
@@ -174,10 +163,7 @@ describe('build/vue-setup-transform error locations', () => {
         expect(error.loc).toEqual({ file: 'sw-language.vue', line: 2, column: 28 });
     });
 
-    it.each([
-        'js',
-        'tsx',
-    ])('reports parser errors with lang=%s', (lang) => {
+    it.each(['js', 'tsx'])('reports parser errors with lang=%s', (lang) => {
         const source = `<template><div /></template>\n<script setup lang="${lang}">\nconst broken = ;\n</script>`;
         const error = captureTransformError(source, 'sw-parser.vue');
 
@@ -186,11 +172,7 @@ describe('build/vue-setup-transform error locations', () => {
         expect(error.index).toBe(source.indexOf(';'));
     });
 
-    it.each([
-        '\r',
-        '\u2028',
-        '\u2029',
-    ])('resolves JavaScript line separators %j', (newline) => {
+    it.each(['\r', '\u2028', '\u2029'])('resolves JavaScript line separators %j', (newline) => {
         const source = `<template><div /></template>\n<script setup>\nconst value = 1;${newline}const broken = ;\n</script>`;
         const error = captureTransformError(source, 'sw-separators.vue');
 

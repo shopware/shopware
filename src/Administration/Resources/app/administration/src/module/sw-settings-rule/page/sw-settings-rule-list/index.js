@@ -11,13 +11,7 @@ const { Criteria } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'filterFactory',
-        'ruleConditionDataProviderService',
-        'filterService',
-    ],
+    inject: ['repositoryFactory', 'acl', 'filterFactory', 'ruleConditionDataProviderService', 'filterService'],
 
     mixins: [Mixin.getByName('listing'), Mixin.getByName('notification')],
 
@@ -28,12 +22,7 @@ export default {
             sortBy: 'name',
             storeKey: 'grid.filter.rule',
             activeFilterNumber: 0,
-            defaultFilters: [
-                'conditions',
-                'conditionGroups',
-                'assignments',
-                'tags',
-            ],
+            defaultFilters: ['conditions', 'conditionGroups', 'assignments', 'tags'],
             filterCriteria: [],
         };
     },

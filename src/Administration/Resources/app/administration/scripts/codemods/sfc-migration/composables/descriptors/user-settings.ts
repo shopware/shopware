@@ -9,12 +9,7 @@ const USER_SETTINGS_DESCRIPTOR: ComposableDescriptor = {
     id: 'user-settings',
     mixinNames: ['user-settings'],
     import: { source: 'src/app/composables/use-user-settings', name: 'useUserSettings' },
-    members: methodMembers([
-        'getUserSettingsEntity',
-        'getUserSettings',
-        'saveUserSettings',
-        'userGridSettingsCriteria',
-    ]),
+    members: methodMembers(['getUserSettingsEntity', 'getUserSettings', 'saveUserSettings', 'userGridSettingsCriteria']),
     // get/saveUserSettings read through getUserSettingsEntity, which builds its own criteria.
     internallyReferencedMembers: ['getUserSettingsEntity', 'userGridSettingsCriteria'],
     // The mixin's own computeds, plus the `acl` it injected for the component; the composable

@@ -95,16 +95,9 @@ describe('sw-media-modal-delete extension point', () => {
     });
 
     it('publishes the ids of the selected media, without media inside selected folders', async () => {
-        await createWrapper([
-            createMedia('first-model'),
-            createFolder('folder'),
-            createMedia('second-model'),
-        ]);
+        await createWrapper([createMedia('first-model'), createFolder('folder'), createMedia('second-model')]);
 
-        expect(publishedData('sw-media-modal-delete__mediaIds')).toEqual([
-            'first-model',
-            'second-model',
-        ]);
+        expect(publishedData('sw-media-modal-delete__mediaIds')).toEqual(['first-model', 'second-model']);
     });
 
     it('renders an app once when the dialog shows where the selected media is used', async () => {

@@ -26,12 +26,7 @@ async function createWrapper(overrides: Record<string, unknown> = {}): Promise<a
                 },
                 'mt-number-field': {
                     template: '<input class="mt-number-field" :value="modelValue" @input="onInput" @change="onChange" />',
-                    props: [
-                        'modelValue',
-                        'disabled',
-                        'step',
-                        'size',
-                    ],
+                    props: ['modelValue', 'disabled', 'step', 'size'],
                     emits: ['update:model-value', 'input-change'],
                     methods: {
                         onInput(e: Event) {

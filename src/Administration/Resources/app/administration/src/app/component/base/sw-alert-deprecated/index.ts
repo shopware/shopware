@@ -32,21 +32,9 @@ export default Shopware.Component.wrapComponentConfig({
             type: String as PropType<NotificationVariant>,
             required: false,
             default: 'info',
-            validValues: [
-                'info',
-                'warning',
-                'error',
-                'success',
-                'neutral',
-            ],
+            validValues: ['info', 'warning', 'error', 'success', 'neutral'],
             validator(value: string): boolean {
-                return [
-                    'info',
-                    'warning',
-                    'error',
-                    'success',
-                    'neutral',
-                ].includes(value);
+                return ['info', 'warning', 'error', 'success', 'neutral'].includes(value);
             },
         },
         appearance: {

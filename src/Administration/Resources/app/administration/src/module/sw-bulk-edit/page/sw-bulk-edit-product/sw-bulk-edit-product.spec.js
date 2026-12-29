@@ -109,23 +109,11 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-product', () => {
                         `,
                         props: {
                             modelValue: {
-                                type: [
-                                    String,
-                                    Number,
-                                    Boolean,
-                                    Object,
-                                    Array,
-                                ],
+                                type: [String, Number, Boolean, Object, Array],
                                 default: null,
                             },
                             value: {
-                                type: [
-                                    String,
-                                    Number,
-                                    Boolean,
-                                    Object,
-                                    Array,
-                                ],
+                                type: [String, Number, Boolean, Object, Array],
                                 default: null,
                             },
                             templateType: {

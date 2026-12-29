@@ -22,6 +22,7 @@ use Shopware\Core\Content\Flow\Telemetry\FlowMetricsInstrumentor;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\App\Event\AppFlowActionEvent;
 use Shopware\Core\Framework\App\Flow\Action\AppFlowActionProvider;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\AtomicScope;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableWriteTransaction;
 use Shopware\Core\Framework\Event\CustomerAware;
@@ -167,11 +168,12 @@ class FlowExecutor
         // every flow execution still will be covered, and the duration will include extension pre/post overhead.
         $this->flowMetrics->measureExecution(
             $event,
-            fn () => $this->extensions->publish(
+            // The callers log the exception of a failed flow, so it must not fail an atomic transaction which triggered it
+            fn () => AtomicScope::suspend($this->connection, fn () => $this->extensions->publish(
                 name: FlowExecutorExtension::NAME,
                 extension: new FlowExecutorExtension($flow, $event),
                 function: $this->_execute(...)
-            ),
+            )),
         );
     }
 

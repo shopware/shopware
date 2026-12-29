@@ -3,7 +3,9 @@
 namespace Shopware\Core\Framework\DataAbstractionLayer\Doctrine;
 
 use Doctrine\DBAL\Exception as DbalException;
+use Doctrine\DBAL\Exception\ConnectionLost;
 use Doctrine\DBAL\Exception\DriverException;
+use Doctrine\DBAL\Exception\LockWaitTimeoutException;
 use Doctrine\DBAL\Exception\RetryableException;
 use Doctrine\DBAL\Exception\TransactionRolledBack;
 use Shopware\Core\Framework\Log\Package;
@@ -49,6 +51,22 @@ class RetryableExceptionDetector
     {
         // Preserve application wrappers and their diagnostics. Only rollback failures mask the original error.
         return self::isMissingSavepoint($exception) ? (self::detect($exception) ?? $exception) : $exception;
+    }
+
+    /**
+     * In contrast to a lock wait timeout, which only rolls back the statement, these errors end the whole transaction.
+     */
+    public static function isTransactionLost(\Throwable $exception): bool
+    {
+        for ($previous = $exception; $previous !== null; $previous = $previous->getPrevious()) {
+            if ($previous instanceof ConnectionLost) {
+                return true;
+            }
+        }
+
+        $cause = self::detect($exception);
+
+        return $cause !== null && !$cause instanceof LockWaitTimeoutException;
     }
 
     private static function isMissingSavepoint(\Throwable $exception): bool

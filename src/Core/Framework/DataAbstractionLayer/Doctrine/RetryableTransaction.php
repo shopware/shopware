@@ -54,10 +54,16 @@ class RetryableTransaction
      */
     public static function transactional(Connection $connection, \Closure $closure)
     {
+        if (AtomicScope::canJoin($connection)) {
+            return AtomicScope::join($connection, $closure);
+        }
+
         $originalNestingLevel = $connection->getTransactionNestingLevel();
         try {
             return $connection->transactional($closure);
         } catch (\Throwable $e) {
+            AtomicScope::recordLostTransaction($connection, $e);
+
             if ($originalNestingLevel > 0) {
                 // If this RetryableTransaction was executed inside another transaction, do not retry this nested
                 // transaction. Remember that the whole (outermost) transaction was already rolled back by the database
@@ -82,6 +88,69 @@ class RetryableTransaction
     }
 
     /**
+     * Executes the given closure as one all-or-nothing unit. Nested transactions of the closure, including those of DAL
+     * writes, join it instead of creating a savepoint each. That saves two database round trips per nested transaction.
+     *
+     * The price: A nested write can not be undone on its own anymore. If one fails and its exception is caught, the whole
+     * unit is rolled back and an exception is thrown at the end. Wrap writes which are allowed to fail in `recoverable()`.
+     *
+     * After a deadlock further nested transactions are refused. Statements which are executed on the connection directly
+     * can not be guarded, so do not catch their deadlocks.
+     *
+     * There are no retries. Inside another atomic transaction it joins that one. Inside any other transaction it creates
+     * a single savepoint, so a failure does not affect the outer transaction.
+     *
+     * @template TReturn of mixed
+     *
+     * @param \Closure(Connection): TReturn $closure
+     *
+     * @return TReturn
+     */
+    public static function atomic(Connection $connection, \Closure $closure)
+    {
+        if (AtomicScope::canJoin($connection)) {
+            return AtomicScope::join($connection, $closure);
+        }
+
+        /** @var \ArrayObject<int, \Throwable> $failures */
+        $failures = new \ArrayObject();
+        try {
+            return self::transactional($connection, static function (Connection $connection) use ($closure, $failures) {
+                try {
+                    return AtomicScope::open($connection, $closure);
+                } catch (\Throwable $e) {
+                    $failures->append($e);
+
+                    throw $e;
+                }
+            });
+        } catch (\Throwable $e) {
+            // The rollback fails as well if the database has already ended the transaction, which would mask the cause
+            throw $failures->getIterator()->current() ?? $e;
+        }
+    }
+
+    /**
+     * Executes the given closure so that the caller can catch its exception and continue with an outer transaction. Only
+     * the writes of the closure are undone, even inside an `atomic()` transaction. There are no retries.
+     *
+     * Errors which made the database roll back the outer transaction, for example deadlocks, are not recoverable.
+     *
+     * @template TReturn of mixed
+     *
+     * @param \Closure(Connection): TReturn $closure
+     *
+     * @return TReturn
+     */
+    public static function recoverable(Connection $connection, \Closure $closure)
+    {
+        return AtomicScope::suspend(
+            $connection,
+            static fn (Connection $connection) => self::transactional($connection, $closure),
+        );
+    }
+
+    /**
      * @template TReturn of mixed
      *
      * @param \Closure(Connection): TReturn $closure The function to execute transactionally.
@@ -91,10 +160,16 @@ class RetryableTransaction
      */
     private static function retry(Connection $connection, \Closure $closure, int $counter, int $transactionNestingLevel, ?\Closure $shouldRetry)
     {
+        if (AtomicScope::canJoin($connection)) {
+            return AtomicScope::join($connection, $closure);
+        }
+
         ++$counter;
         try {
             return $connection->transactional($closure);
         } catch (\Throwable $e) {
+            AtomicScope::recordLostTransaction($connection, $e);
+
             if ($transactionNestingLevel > 0) {
                 // If this RetryableTransaction was executed inside another transaction, do not retry this nested
                 // transaction. Remember that the whole (outermost) transaction was already rolled back by the database

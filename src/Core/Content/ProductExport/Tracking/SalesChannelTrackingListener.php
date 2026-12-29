@@ -2,11 +2,13 @@
 
 namespace Shopware\Core\Content\ProductExport\Tracking;
 
+use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Customer\CustomerDefinition;
 use Shopware\Core\Checkout\Order\OrderDefinition;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\AtomicScope;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityWriteResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
@@ -59,6 +61,7 @@ class SalesChannelTrackingListener implements EventSubscriberInterface
         private readonly LoggerInterface $logger,
         private readonly RequestStack $requestStack,
         private readonly TagAwareCacheInterface $cache,
+        private readonly Connection $connection,
     ) {
     }
 
@@ -184,7 +187,7 @@ class SalesChannelTrackingListener implements EventSubscriberInterface
         }, $inserts);
 
         try {
-            $this->salesChannelTrackingOrderRepository->upsert(array_values($data), $context);
+            AtomicScope::suspend($this->connection, fn () => $this->salesChannelTrackingOrderRepository->upsert(array_values($data), $context));
         } catch (\Throwable $e) {
             $this->logger->warning('Sales channel tracking: failed to write order tracking record', [
                 'exception' => $e->getMessage(),
@@ -212,7 +215,7 @@ class SalesChannelTrackingListener implements EventSubscriberInterface
         }, $inserts);
 
         try {
-            $this->salesChannelTrackingCustomerRepository->upsert(array_values($data), $context);
+            AtomicScope::suspend($this->connection, fn () => $this->salesChannelTrackingCustomerRepository->upsert(array_values($data), $context));
         } catch (\Throwable $e) {
             $this->logger->warning('Sales channel tracking: failed to write customer tracking record', [
                 'exception' => $e->getMessage(),

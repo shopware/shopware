@@ -80,7 +80,7 @@ class EntityDeleteSubscriber implements EventSubscriberInterface
     private function storeDeletions(string $entityName, array $primaryKeys, \DateTimeImmutable $now): void
     {
         try {
-            RetryableTransaction::transactional($this->connection, function () use ($entityName, $primaryKeys, $now): void {
+            RetryableTransaction::recoverable($this->connection, function () use ($entityName, $primaryKeys, $now): void {
                 $statement = $this->connection->prepare($this->getInsertQuery()->getSQL());
 
                 $formattedNow = $now->format(Defaults::STORAGE_DATE_TIME_FORMAT);

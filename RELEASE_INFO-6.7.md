@@ -270,6 +270,14 @@ An extension that copies them into its own `Required` field needs the flag there
 
 The shipped customer and order mail templates, the mail recipient names, the Storefront account pages, the document buyer name and the Administration lists use the display name now. Two migrations rewrite the shipped mail templates a shop has not edited. A template of your own that greets by name needs the same change.
 
+### `RetryableTransaction::atomic()` for operations with several writes
+
+Use the new `RetryableTransaction::atomic()` for operations with several DAL writes which must succeed or fail together.
+The writes join the transaction instead of creating a savepoint each, and a deadlock is no longer hidden by the error `SAVEPOINT DOCTRINE_2 does not exist`.
+If a write inside `atomic()` fails and you catch its exception, the whole operation is rolled back.
+Wrap writes which are allowed to fail in `RetryableTransaction::recoverable()`.
+Code which does not use `atomic()` keeps its behaviour.
+
 ### Doctrine DBAL 4.6
 
 Shopware now requires Doctrine DBAL 4.6, which speeds up SQL parameter parsing.

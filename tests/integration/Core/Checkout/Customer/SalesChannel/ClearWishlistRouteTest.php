@@ -4,7 +4,6 @@ namespace Shopware\Tests\Integration\Core\Checkout\Customer\SalesChannel;
 
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use Shopware\Core\Checkout\Customer\Event\WishlistClearedEvent;
 use Shopware\Core\Checkout\Customer\Event\WishlistProductRemovedEvent;
 use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Framework\Context;
@@ -58,20 +57,14 @@ class ClearWishlistRouteTest extends TestCase
         $this->createWishlist('wishlist-other-customer', $otherCustomerId, $this->ids->get('sales-channel'));
 
         $removedProductIds = [];
-        $clearedEvents = [];
-        $eventHooks = EventHookDispatcher::fromContainer(static::getContainer());
-        $eventHooks->on(WishlistProductRemovedEvent::class, static function (WishlistProductRemovedEvent $event) use (&$removedProductIds): void {
+        EventHookDispatcher::fromContainer(static::getContainer())->on(WishlistProductRemovedEvent::class, static function (WishlistProductRemovedEvent $event) use (&$removedProductIds): void {
             $removedProductIds[] = $event->getProductId();
-        });
-        $eventHooks->on(WishlistClearedEvent::class, static function (WishlistClearedEvent $event) use (&$clearedEvents): void {
-            $clearedEvents[] = $event->getWishlistId();
         });
 
         $this->browser->request(Request::METHOD_DELETE, '/store-api/customer/wishlist');
 
         static::assertSame(Response::HTTP_NO_CONTENT, $this->browser->getResponse()->getStatusCode());
         static::assertEqualsCanonicalizing([$this->ids->get('visible'), $this->ids->get('inactive')], $removedProductIds);
-        static::assertSame([$this->ids->get('wishlist')], $clearedEvents);
         static::assertSame(0, $this->countWishlistProducts('wishlist'), 'Products that the load route hides must be removed as well');
         static::assertSame(2, $this->countWishlistProducts('wishlist-other-sales-channel'));
         static::assertSame(2, $this->countWishlistProducts('wishlist-other-customer'));

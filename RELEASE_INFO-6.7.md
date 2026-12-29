@@ -1119,7 +1119,7 @@ Send the final URL of the file, because redirects are not followed.
 This includes products that `GET /store-api/customer/wishlist` does not return, for example hidden clearance products.
 The request also succeeds when the wishlist is empty or does not exist yet.
 
-Clearing dispatches a `WishlistProductRemovedEvent` for every removed product, followed by one `WishlistClearedEvent`.
+Clearing dispatches a `WishlistProductRemovedEvent` for every removed product.
 Extensions that already listen to `WishlistProductRemovedEvent` need no change.
 
 ## App System

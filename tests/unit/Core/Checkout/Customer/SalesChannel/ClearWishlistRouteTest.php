@@ -9,7 +9,6 @@ use Shopware\Core\Checkout\Customer\Aggregate\CustomerWishlistProduct\CustomerWi
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerWishlistProduct\CustomerWishlistProductEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
-use Shopware\Core\Checkout\Customer\Event\WishlistClearedEvent;
 use Shopware\Core\Checkout\Customer\Event\WishlistProductRemovedEvent;
 use Shopware\Core\Checkout\Customer\Extension\ClearWishlistRouteExtension;
 use Shopware\Core\Checkout\Customer\SalesChannel\ClearWishlistRoute;
@@ -48,7 +47,7 @@ class ClearWishlistRouteTest extends TestCase
         $this->extensionEventDispatcher = new EventDispatcher();
     }
 
-    public function testRemovesAllProductsAndDispatchesAnEventPerProductBeforeTheClearedEvent(): void
+    public function testRemovesAllProductsAndDispatchesAnEventPerProduct(): void
     {
         $wishlistProductRepository = $this->createWishlistProductRepository([
             $this->createWishlistProduct('wishlist-product-1', 'product-1'),
@@ -63,7 +62,6 @@ class ClearWishlistRouteTest extends TestCase
         static::assertEquals([
             new WishlistProductRemovedEvent('wishlist-id', 'product-1', $this->context),
             new WishlistProductRemovedEvent('wishlist-id', 'product-2', $this->context),
-            new WishlistClearedEvent('wishlist-id', $this->context),
         ], $this->eventDispatcher->getEvents());
     }
 

@@ -7,7 +7,6 @@ use Shopware\Core\Checkout\Customer\Aggregate\CustomerWishlistProduct\CustomerWi
 use Shopware\Core\Checkout\Customer\Aggregate\CustomerWishlistProduct\CustomerWishlistProductEntity;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\CustomerException;
-use Shopware\Core\Checkout\Customer\Event\WishlistClearedEvent;
 use Shopware\Core\Checkout\Customer\Event\WishlistProductRemovedEvent;
 use Shopware\Core\Checkout\Customer\Extension\ClearWishlistRouteExtension;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -92,8 +91,6 @@ class ClearWishlistRoute
         foreach ($wishlistProducts as $wishlistProduct) {
             $this->eventDispatcher->dispatch(new WishlistProductRemovedEvent($wishlistId, $wishlistProduct->getProductId(), $context));
         }
-
-        $this->eventDispatcher->dispatch(new WishlistClearedEvent($wishlistId, $context));
 
         return new NoContentResponse();
     }

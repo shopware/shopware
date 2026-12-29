@@ -214,6 +214,7 @@ class InvoiceRendererTest extends TestCase
             [$DELanguageId, $DEParentLanguageId, Defaults::LANGUAGE_SYSTEM],
             [Defaults::LANGUAGE_SYSTEM],
         ], $languageIdChains);
+        static::assertSame([$contentLanguageId, Defaults::LANGUAGE_SYSTEM], $context->getLanguageIdChain());
     }
 
     public function testDoNotForceDocumentCreation(): void

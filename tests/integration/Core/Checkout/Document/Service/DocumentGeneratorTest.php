@@ -277,7 +277,12 @@ class DocumentGeneratorTest extends TestCase
             ]], $this->context);
         }
 
+        $this->context->assign(['languageIdChain' => [$this->getDeDeLanguageId(), Defaults::LANGUAGE_SYSTEM]]);
+        $chains = $this->collectDocumentLanguages();
+
         $this->documentGenerator->upload($documentId, $this->context, $uploadFileRequest);
+
+        static::assertSame([$this->orderId => [Defaults::LANGUAGE_SYSTEM]], $chains->getArrayCopy());
 
         $document = $this->documentRepository->search(new Criteria([$documentId]), $this->context)->getEntities()->get($documentId);
 
@@ -360,6 +365,59 @@ class DocumentGeneratorTest extends TestCase
         static::assertSame(InvoiceRenderer::TYPE, $document->getDocumentType()->getTechnicalName());
         static::assertNotNull($document->getDocumentMediaFile());
         static::assertSame(PdfRenderer::FILE_EXTENSION, $document->getDocumentMediaFile()->getFileExtension());
+    }
+
+    public function testBulkInvoicesUseTheLanguageOfEachOrderAndKeepTheCallerLanguage(): void
+    {
+        $secondOrderId = $this->persistCart($this->generateDemoCart(lineItemCount: 1));
+        $parentId = $this->getDeDeLanguageId();
+        $languageId = Uuid::randomHex();
+        static::getContainer()->get('language.repository')->create([[
+            'id' => $languageId,
+            'name' => 'Regional German',
+            'parentId' => $parentId,
+            'localeId' => $this->getLocaleIdOfSystemLanguage(),
+        ]], $this->context);
+        static::getContainer()->get('order.repository')->update([
+            ['id' => $secondOrderId, 'languageId' => $languageId],
+        ], $this->context);
+        $this->context->assign(['languageIdChain' => [$parentId, Defaults::LANGUAGE_SYSTEM]]);
+
+        $chains = $this->collectDocumentLanguages();
+
+        $this->documentGenerator->generate(InvoiceRenderer::TYPE, [
+            $this->orderId => new DocumentGenerateOperation($this->orderId, static: true),
+            $secondOrderId => new DocumentGenerateOperation($secondOrderId, static: true),
+        ], $this->context);
+
+        static::assertSame([
+            $this->orderId => [Defaults::LANGUAGE_SYSTEM],
+            $secondOrderId => [$languageId, $parentId, Defaults::LANGUAGE_SYSTEM],
+        ], $chains->getArrayCopy());
+        static::assertSame([$parentId, Defaults::LANGUAGE_SYSTEM], $this->context->getLanguageIdChain());
+    }
+
+    public function testCancellationUsesTheLanguageOfTheInvoicedOrderVersion(): void
+    {
+        $invoice = $this->documentGenerator->generate(InvoiceRenderer::TYPE, [
+            $this->orderId => new DocumentGenerateOperation($this->orderId),
+        ], $this->context)->getSuccess()->first();
+        static::assertNotNull($invoice);
+
+        $languageId = $this->getDeDeLanguageId();
+        static::getContainer()->get('order.repository')->update([
+            ['id' => $this->orderId, 'languageId' => $languageId],
+        ], $this->context);
+        $this->context->assign(['languageIdChain' => [$languageId, Defaults::LANGUAGE_SYSTEM]]);
+
+        $chains = $this->collectDocumentLanguages();
+
+        $this->documentGenerator->generate(StornoRenderer::TYPE, [
+            $this->orderId => new DocumentGenerateOperation($this->orderId, referencedDocumentId: $invoice->getId()),
+        ], $this->context);
+
+        static::assertSame([$this->orderId => [Defaults::LANGUAGE_SYSTEM]], $chains->getArrayCopy());
+        static::assertSame([$languageId, Defaults::LANGUAGE_SYSTEM], $this->context->getLanguageIdChain());
     }
 
     public function testCreateStornoBillReferencingInvoice(): void
@@ -1152,6 +1210,23 @@ class DocumentGeneratorTest extends TestCase
         );
 
         return $orderVersionIds;
+    }
+
+    /**
+     * @return \ArrayObject<string, non-empty-list<string>>
+     */
+    private function collectDocumentLanguages(): \ArrayObject
+    {
+        /** @var \ArrayObject<string, non-empty-list<string>> $chains */
+        $chains = new \ArrayObject();
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            DocumentGeneratedEvent::class,
+            static function (DocumentGeneratedEvent $event) use ($chains): void {
+                $chains->offsetSet($event->getOrderId(), $event->getContext()->getLanguageIdChain());
+            },
+        );
+
+        return $chains;
     }
 
     private function createDocumentWithFile(): DocumentEntity

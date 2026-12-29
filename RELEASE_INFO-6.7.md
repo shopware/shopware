@@ -599,6 +599,10 @@ The content language selected in the Administration is no longer part of that fa
 Status mails are no longer refused when that language has no translation of the mail template.
 A custom renderer that extends `AbstractDocumentRenderer` can build the same chain from a `getOrdersLanguageId()` row with `getOrderLanguageIdChain()`.
 
+With `DOCUMENT_GENERATION_REWORK` off, listeners of `document.generation.completed` get the language chain of the order version stored with each document.
+This also applies to bulk generation, cancellations and uploads.
+Extensions that reuse the context after rendering invoices, delivery notes or ZUGFeRD invoices keep the caller's language.
+
 ### Flows generate the delivery note of the shipment that changed
 
 When an order has more than one shipment, the Flow Builder action "Generate document" (`action.generate.document`) creates the delivery note of the shipment the flow carries as `orderDelivery`, for example on the delivery state triggers.

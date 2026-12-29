@@ -228,6 +228,7 @@ class DocumentGenerator
 
         $this->writeRecords($records, $context);
 
+        $eventContexts = $this->loadEventContexts(array_column($generatedDocuments, 'id'), $context);
         foreach ($generatedDocuments as $generatedDocument) {
             $this->eventDispatcher->dispatch(new DocumentGeneratedEvent(
                 $generatedDocument['id'],
@@ -235,7 +236,7 @@ class DocumentGenerator
                 $generatedDocument['orderVersionId'],
                 $documentType,
                 $generatedDocument['documentNumber'],
-                $context,
+                $eventContexts[$generatedDocument['id']] ?? $context,
             ));
         }
 
@@ -294,7 +295,7 @@ class DocumentGenerator
             $document->getOrderVersionId(),
             $document->getTypeName() ?? '',
             $document->getDocumentNumber() ?? '',
-            $context,
+            $this->loadEventContexts([$documentId], $context)[$documentId] ?? $context,
         ));
 
         return new DocumentIdStruct($documentId, $document->getDeepLinkCode(), $mediaId);
@@ -310,6 +311,42 @@ class DocumentGenerator
         }
 
         $this->documentRepository->upsert($records, $context);
+    }
+
+    /**
+     * @param list<string> $documentIds
+     *
+     * @return array<string, Context>
+     */
+    private function loadEventContexts(array $documentIds, Context $context): array
+    {
+        if ($documentIds === []) {
+            return [];
+        }
+
+        // A cancellation can reference an older order version with a different language.
+        $languages = $this->connection->fetchAllAssociative('
+            SELECT LOWER(HEX(document.id)) AS document_id,
+                   LOWER(HEX(o.language_id)) AS language_id,
+                   LOWER(HEX(language.parent_id)) AS parent_id
+            FROM document
+            INNER JOIN `order` o ON o.id = document.order_id AND o.version_id = document.order_version_id
+            LEFT JOIN language ON language.id = o.language_id
+            WHERE document.id IN (:ids)
+        ', ['ids' => Uuid::fromHexToBytesList($documentIds)], ['ids' => ArrayParameterType::BINARY]);
+
+        $contexts = [];
+        foreach ($languages as $language) {
+            $contexts[$language['document_id']] = (clone $context)->assign([
+                'languageIdChain' => array_values(array_unique(array_filter([
+                    $language['language_id'],
+                    $language['parent_id'],
+                    Defaults::LANGUAGE_SYSTEM,
+                ], \is_string(...)))),
+            ]);
+        }
+
+        return $contexts;
     }
 
     private function getDocumentTypeByName(string $documentType): ?string

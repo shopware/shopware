@@ -112,7 +112,8 @@ class ZugferdRendererTest extends TestCase
     public function testRenderLoadsTheOrderInItsOwnLanguage(): void
     {
         $context = Context::createDefaultContext();
-        $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+        $contentLanguageId = Uuid::randomHex();
+        $context->assign(['languageIdChain' => [$contentLanguageId, Defaults::LANGUAGE_SYSTEM]]);
 
         $order = new OrderEntity();
         $order->setId(self::ORDER_ID);
@@ -146,5 +147,6 @@ class ZugferdRendererTest extends TestCase
         $renderer->render([self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID)], $context, new DocumentRendererConfig());
 
         static::assertSame([$orderLanguageId, Defaults::LANGUAGE_SYSTEM], $languageIdChain);
+        static::assertSame([$contentLanguageId, Defaults::LANGUAGE_SYSTEM], $context->getLanguageIdChain());
     }
 }

@@ -215,12 +215,13 @@ class KeywordLoaderTest extends TestCase
         static::assertSame([['steel', '1', '0'], ['stone', '0', '1'], ['zinc steel', '1', '0']], $rows);
         static::assertSame(
             [
-                ['uniq.language_id_keyword', 'range'],
-                ['idx.product_keyword_dictionary.language_id_reversed', 'range'],
-                ['idx.product_keyword_dictionary.language_id_reversed', 'range'],
+                'uniq.language_id_keyword',
+                'idx.product_keyword_dictionary.language_id_reversed',
+                'idx.product_keyword_dictionary.language_id_reversed',
             ],
-            $plan
+            array_column($plan, 'key')
         );
+        static::assertSame(['range', 'range', 'range'], array_column($plan, 'type'));
     }
 
     public function testFetchReadsOnlyTheKeywordIndexForShortWords(): void
@@ -234,7 +235,8 @@ class KeywordLoaderTest extends TestCase
         );
 
         static::assertSame([['steel', '1'], ['stone', '1']], $rows);
-        static::assertSame([['uniq.language_id_keyword', 'range']], $plan);
+        static::assertSame(['uniq.language_id_keyword'], array_column($plan, 'possible_keys'), 'The hint leaves only the keyword index');
+        static::assertSame(['range'], array_column($plan, 'type'));
     }
 
     public function testFetchIgnoresKeywordsOfOtherLanguages(): void
@@ -250,7 +252,7 @@ class KeywordLoaderTest extends TestCase
     }
 
     /**
-     * @param list<list<string>> $plan
+     * @param list<array<string, mixed>> $plan
      */
     private function createExplainingConnection(array &$plan): Connection&MockObject
     {
@@ -259,9 +261,7 @@ class KeywordLoaderTest extends TestCase
         $connection->expects($this->once())
             ->method('iterateNumeric')
             ->willReturnCallback(function (string $sql, array $params) use (&$plan): \Traversable {
-                foreach ($this->connection->fetchAllAssociative('EXPLAIN ' . $sql, $params) as $select) {
-                    $plan[] = [$select['key'], $select['type']];
-                }
+                $plan = $this->connection->fetchAllAssociative('EXPLAIN ' . $sql, $params);
 
                 return $this->connection->iterateNumeric($sql, $params);
             });

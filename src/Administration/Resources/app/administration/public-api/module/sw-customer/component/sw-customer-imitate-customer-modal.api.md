@@ -47,7 +47,6 @@ methods
   onCancel(): any
   onModalRootChange(isOpen: any): any
   onSalesChannelDomainMenuItemClick(salesChannelId: any, salesChannelDomainUrl: any): any
-  selectSalesChannelIfOnlyOne(): any
 
 blocks
   sw_customer_imitate_customer_modal

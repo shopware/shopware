@@ -110,20 +110,14 @@ export default {
             try {
                 await this.fetchSalesChannelDomains();
 
-                this.selectSalesChannelIfOnlyOne();
+                if (this.salesChannelOptions.length === 1) {
+                    this.selectedSalesChannelId = this.salesChannelOptions[0].value;
+                }
 
                 await this.fetchImitateCustomerTokens();
             } finally {
                 this.isLoading = false;
             }
-        },
-
-        selectSalesChannelIfOnlyOne() {
-            if (this.salesChannelOptions.length !== 1) {
-                return;
-            }
-
-            this.selectedSalesChannelId = this.salesChannelOptions[0].value;
         },
 
         onSalesChannelDomainMenuItemClick(salesChannelId, salesChannelDomainUrl) {

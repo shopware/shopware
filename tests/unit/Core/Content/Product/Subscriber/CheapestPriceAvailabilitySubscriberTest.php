@@ -68,8 +68,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
-            ->method('fetchFirstColumn')
-            ->willReturn([$parentId]);
+            ->method('fetchAllKeyValue')
+            ->willReturn([$variantId => $parentId]);
 
         $dispatched = null;
         $messageBus = $this->createMock(MessageBusInterface::class);
@@ -119,7 +119,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $context = Context::createDefaultContext();
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
+        $connection->method('fetchAllKeyValue')->willReturn([$variantId => Uuid::randomHex()]);
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
@@ -143,7 +143,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $context = Context::createDefaultContext();
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
+        $connection->method('fetchAllKeyValue')->willReturn([$variantId => Uuid::randomHex()]);
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
@@ -164,7 +164,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
     public function testIgnoresIndexerDrivenAvailabilityFlips(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('fetchFirstColumn');
+        $connection->expects($this->never())->method('fetchAllKeyValue');
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->never())->method('dispatch');
@@ -184,7 +184,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
     public function testIgnoresStockAlterationsWithoutAvailabilityFlip(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('fetchFirstColumn');
+        $connection->expects($this->never())->method('fetchAllKeyValue');
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->never())->method('dispatch');
@@ -204,7 +204,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
     public function testOnlySchedulesForProductsContainedInTheStockAlteration(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('fetchFirstColumn');
+        $connection->expects($this->never())->method('fetchAllKeyValue');
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->never())->method('dispatch');
@@ -231,8 +231,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
-            ->method('fetchFirstColumn')
-            ->willReturn([Uuid::randomHex()]);
+            ->method('fetchAllKeyValue')
+            ->willReturn([$variantId => Uuid::randomHex()]);
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
@@ -259,8 +259,8 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
-            ->method('fetchFirstColumn')
-            ->willReturn([Uuid::randomHex()]);
+            ->method('fetchAllKeyValue')
+            ->willReturn([$variantId => Uuid::randomHex()]);
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
@@ -285,7 +285,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $context = Context::createDefaultContext();
 
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('fetchFirstColumn');
+        $connection->expects($this->never())->method('fetchAllKeyValue');
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->never())->method('dispatch');
@@ -308,7 +308,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $context = Context::createDefaultContext();
 
         $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('fetchFirstColumn');
+        $connection->expects($this->never())->method('fetchAllKeyValue');
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->never())->method('dispatch');
@@ -325,14 +325,14 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $subscriber->scheduleCheapestPriceUpdate(new ProductStockAlteredEvent([$variantId], $context));
     }
 
-    public function testDoesNotDispatchWhenNoLiveProductMatches(): void
+    public function testDoesNotDispatchWhenNoVariantWithAnIndexedPriceMatches(): void
     {
         $variantId = Uuid::randomHex();
         $context = Context::createDefaultContext();
 
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
-            ->method('fetchFirstColumn')
+            ->method('fetchAllKeyValue')
             ->willReturn([]);
 
         $messageBus = $this->createMock(MessageBusInterface::class);
@@ -356,7 +356,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $parentId = Uuid::randomHex();
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn([$parentId]);
+        $connection->method('fetchAllKeyValue')->willReturn([$variantId => $parentId]);
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
@@ -380,8 +380,10 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
     #[DataProvider('contextsSkippingTheCheapestPriceUpdater')]
     public function testSchedulesForIndexerDrivenFlipsWhenTheRequestSkipsTheCheapestPriceUpdater(Context $context): void
     {
+        $variantId = Uuid::randomHex();
+
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
+        $connection->method('fetchAllKeyValue')->willReturn([$variantId => Uuid::randomHex()]);
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
@@ -395,7 +397,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
             static::createStub(LoggerInterface::class)
         );
 
-        $subscriber->onAvailabilityFlipped(new ProductBackInStockEvent([Uuid::randomHex()], $context));
+        $subscriber->onAvailabilityFlipped(new ProductBackInStockEvent([$variantId], $context));
     }
 
     public function testSchedulesOnceWhenAnIndexerRunSkippedTheCheapestPriceUpdater(): void
@@ -404,7 +406,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $context = Context::createDefaultContext();
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
+        $connection->method('fetchAllKeyValue')->willReturn([$variantId => Uuid::randomHex()]);
 
         $messageBus = $this->createMock(MessageBusInterface::class);
         $messageBus->expects($this->once())
@@ -429,7 +431,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $context = Context::createDefaultContext();
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
+        $connection->method('fetchAllKeyValue')->willReturn([$variantId => Uuid::randomHex()]);
 
         $dispatched = null;
         $messageBus = $this->createMock(MessageBusInterface::class);
@@ -465,7 +467,7 @@ class CheapestPriceAvailabilitySubscriberTest extends TestCase
         $exception = new TransportException('Queue is unreachable');
 
         $connection = static::createStub(Connection::class);
-        $connection->method('fetchFirstColumn')->willReturn([Uuid::randomHex()]);
+        $connection->method('fetchAllKeyValue')->willReturn([$variantId => Uuid::randomHex()]);
 
         $messageBus = static::createStub(MessageBusInterface::class);
         $messageBus->method('dispatch')->willThrowException($exception);

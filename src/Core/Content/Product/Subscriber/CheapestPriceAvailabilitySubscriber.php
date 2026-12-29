@@ -140,13 +140,13 @@ class CheapestPriceAvailabilitySubscriber implements EventSubscriberInterface, R
         }
 
         try {
-            $parentIds = $this->mapToParentIds($productIds);
+            $parentIds = $this->fetchParentIdsOfPricedVariants($productIds);
 
             if ($parentIds === []) {
                 return;
             }
 
-            $message = new ProductIndexingMessage(\array_values(\array_unique([...$parentIds, ...$productIds])));
+            $message = new ProductIndexingMessage(\array_values(\array_unique([...\array_values($parentIds), ...\array_keys($parentIds)])));
             $message->setIndexer($indexer->getName());
             $message->addSkip(
                 ...self::SKIPPED_UPDATERS,
@@ -165,16 +165,18 @@ class CheapestPriceAvailabilitySubscriber implements EventSubscriberInterface, R
     /**
      * @param list<string> $ids
      *
-     * @return list<string>
+     * @return array<string, string> Map of variant_id => parent_id
      */
-    private function mapToParentIds(array $ids): array
+    private function fetchParentIdsOfPricedVariants(array $ids): array
     {
-        /** @var list<string> $parentIds */
-        $parentIds = $this->connection->fetchFirstColumn(
-            'SELECT DISTINCT LOWER(HEX(COALESCE(`parent_id`, `id`)))
+        /** @var array<string, string> $parentIds */
+        $parentIds = $this->connection->fetchAllKeyValue(
+            'SELECT LOWER(HEX(`id`)), LOWER(HEX(`parent_id`))
              FROM product
              WHERE `id` IN (:ids)
-             AND `version_id` = :version',
+             AND `version_id` = :version
+             AND `parent_id` IS NOT NULL
+             AND `cheapest_price_accessor` IS NOT NULL',
             [
                 'ids' => Uuid::fromHexToBytesList($ids),
                 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),

@@ -10,12 +10,7 @@ export default {
 
     inject: ['feature'],
 
-    emits: [
-        'change-value',
-        'update:default-unit',
-        'inheritance-restore',
-        'inheritance-remove',
-    ],
+    emits: ['change-value', 'update:default-unit', 'inheritance-restore', 'inheritance-remove'],
 
     props: {
         bulkEditData: {

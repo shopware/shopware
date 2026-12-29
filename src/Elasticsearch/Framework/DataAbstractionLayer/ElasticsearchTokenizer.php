@@ -40,7 +40,7 @@ final class ElasticsearchTokenizer implements TokenizerInterface
     /**
      * Punctuation after a lone digit stays, e.g. `2.` in `2. Generation`.
      */
-    private const TRAILING_PUNCTUATION = '(?<!(?<!\S)\d)[.,' . self::PUNCTUATION . ']+(?!\S)';
+    private const TRAILING_PUNCTUATION = '(?<!(?<!\S)\d)[.,' . self::PUNCTUATION . ']++(?:(?!\S)|(*SKIP)(*FAIL))';
 
     /**
      * Sentence punctuation, quotes, `*`, brackets and backslashes at the start or end of a word, e.g. `g6,`, `„g6“` or `(oled)`.

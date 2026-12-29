@@ -32,6 +32,18 @@ class ElasticsearchTokenizerTest extends TestCase
         static::assertSame($expected, ElasticsearchTokenizer::stripPunctuationAroundWords($term));
     }
 
+    public function testStripPunctuationAroundWordsScansLongPunctuationOnce(): void
+    {
+        $word = 'ab' . str_repeat('!', 1000) . 'cd';
+        $backtrackLimit = (string) ini_set('pcre.backtrack_limit', '500');
+
+        try {
+            static::assertSame($word . ' ef', ElasticsearchTokenizer::stripPunctuationAroundWords($word . ' (ef)'));
+        } finally {
+            ini_set('pcre.backtrack_limit', $backtrackLimit);
+        }
+    }
+
     /**
      * @return iterable<string, array{string, string}>
      */

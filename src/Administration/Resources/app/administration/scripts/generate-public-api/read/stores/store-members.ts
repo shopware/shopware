@@ -211,9 +211,11 @@ function spreadState(spread: ts.SpreadAssignment, declarations: Declarations, re
     }
 
     const spreadReading = new Reading(literal.source);
-    const members = entriesOf(literal.node, 'members', spreadReading).map(
-        ({ name, member }): StoreMember => ({ kind: 'state', ...spreadReading.common(name, member), type: null }),
-    );
+    const members = entriesOf(literal.node, 'members', spreadReading).map(({ name, member }): StoreMember => ({
+        kind: 'state',
+        ...spreadReading.common(name, member),
+        type: null,
+    }));
 
     reading.notes.push(...spreadReading.notes);
 

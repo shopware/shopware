@@ -24,10 +24,7 @@ const userWebhook: Webhook = {
     id: 'user-webhook',
     name: 'User webhook',
     active: true,
-    aclRoleIds: [
-        'role-1',
-        'role-2',
-    ],
+    aclRoleIds: ['role-1', 'role-2'],
     ownerUserId: 'user-id',
     ownerUser: { id: 'user-id', username: 'admin' },
 };
@@ -101,12 +98,7 @@ async function selectOwners(wrapper: VueWrapper, owners: string[]): Promise<void
 async function createWrapper({
     privileges = [] as string[],
     isAdmin = false,
-    webhooks = [
-        userWebhook,
-        integrationWebhook,
-        appIntegrationWebhook,
-        appWebhook,
-    ] as Webhook[],
+    webhooks = [userWebhook, integrationWebhook, appIntegrationWebhook, appWebhook] as Webhook[],
     term = undefined as string | undefined,
     page = 1,
     failingSearch = undefined as jest.Mock | undefined,
@@ -250,12 +242,7 @@ describe('src/module/sw-settings-webhook/page/sw-settings-webhook-list', () => {
 
         expect(wrapper.findComponent({ name: 'mt-select' }).props('modelValue')).toEqual(['user']);
         expect(criteriaOf(webhookSearch).filters).toEqual([
-            Criteria.multi('OR', [
-                Criteria.equalsAny('ownerType', [
-                    'user',
-                    'integration',
-                ]),
-            ]),
+            Criteria.multi('OR', [Criteria.equalsAny('ownerType', ['user', 'integration'])]),
         ]);
     });
 
@@ -295,11 +282,7 @@ describe('src/module/sw-settings-webhook/page/sw-settings-webhook-list', () => {
 
     it('shows the owner type and links to the owner', async () => {
         const { wrapper } = await createWrapper({
-            privileges: [
-                'users_and_permissions.viewer',
-                'integration.viewer',
-                'system.plugin_maintain',
-            ],
+            privileges: ['users_and_permissions.viewer', 'integration.viewer', 'system.plugin_maintain'],
         });
 
         const owner = (id: string) => ({

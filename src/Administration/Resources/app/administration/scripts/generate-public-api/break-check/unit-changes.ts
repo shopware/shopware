@@ -139,11 +139,7 @@ function unitBecamePrivate({ base, head, flags }: Comparison): WholeChange[] {
 }
 
 /** What can happen to a unit as a whole. A new kind of change is one more function here. */
-const WHOLE_CHANGES: readonly ((comparison: Comparison) => WholeChange[])[] = [
-    goneUnit,
-    newUnit,
-    unitBecamePrivate,
-];
+const WHOLE_CHANGES: readonly ((comparison: Comparison) => WholeChange[])[] = [goneUnit, newUnit, unitBecamePrivate];
 
 /** The member that holds the unit in a commit, in every flag state that has it, with the unit that has the member. */
 function holderOf({ heldBy }: CheckedUnit, units: Units): { unit: CheckedUnit | undefined; members: Member[] } {

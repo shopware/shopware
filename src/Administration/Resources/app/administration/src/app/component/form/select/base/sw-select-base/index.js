@@ -40,12 +40,7 @@ export default {
 
     inheritAttrs: false,
 
-    emits: [
-        'select-expanded',
-        'select-collapsed',
-        'clear',
-        'delete-key',
-    ],
+    emits: ['select-expanded', 'select-collapsed', 'clear', 'delete-key'],
 
     props: {
         isLoading: {

@@ -546,14 +546,7 @@ class ApplicationBootstrapper {
      * to boot successfully.
      */
     private async initializeLoginInitializer(): Promise<unknown[]> {
-        const loginInitializer = [
-            'login',
-            'baseComponents',
-            'coreDirectives',
-            'locale',
-            'store',
-            'theme',
-        ];
+        const loginInitializer = ['login', 'baseComponents', 'coreDirectives', 'locale', 'store', 'theme'];
 
         const initContainer = this.getContainer('init');
         const initPreContainer = this.getContainer('init-pre');

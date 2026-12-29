@@ -6,6 +6,11 @@ Tells a visitor in a test session that their orders become test orders.
 @sw-package checkout
 */
 
+// keeps focused elements and anchor targets below the sticky bar, the variable is only set in a test session
+html {
+    scroll-padding-top: var(--test-session-bar-height);
+}
+
 // fixed colours for text and button, theme colours could lose contrast on this background
 .test-session-bar {
     background-color: $test-session-bar-bg;

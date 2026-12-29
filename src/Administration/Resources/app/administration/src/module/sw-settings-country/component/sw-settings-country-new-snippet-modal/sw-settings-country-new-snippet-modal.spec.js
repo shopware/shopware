@@ -137,12 +137,7 @@ describe('src/module/sw-settings-country/component/sw-settings-country-new-snipp
         expect(wrapper.emitted('change')).toBeTruthy();
         expect(wrapper.emitted('change')[0]).toEqual([
             0,
-            [
-                'address/company',
-                'symbol/dash',
-                'address/department',
-                'symbol/dash',
-            ],
+            ['address/company', 'symbol/dash', 'address/department', 'symbol/dash'],
         ]);
     });
 

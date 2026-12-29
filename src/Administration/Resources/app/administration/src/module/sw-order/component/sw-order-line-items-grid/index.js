@@ -16,12 +16,7 @@ export default {
 
     inject: ['repositoryFactory', 'orderService', 'acl'],
 
-    emits: [
-        'item-edit',
-        'existing-item-edit',
-        'item-cancel',
-        'item-delete',
-    ],
+    emits: ['item-edit', 'existing-item-edit', 'item-cancel', 'item-delete'],
     props: {
         order: {
             type: Object,

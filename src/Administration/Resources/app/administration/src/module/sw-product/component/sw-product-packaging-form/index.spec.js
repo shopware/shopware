@@ -58,12 +58,7 @@ async function createWrapper({ allowEdit = true, showSettingPackaging = true, pr
     };
 
     const fieldStub = {
-        props: [
-            'isInheritanceField',
-            'isInherited',
-            'modelValue',
-            'disabled',
-        ],
+        props: ['isInheritanceField', 'isInherited', 'modelValue', 'disabled'],
         emits: ['update:model-value', 'inheritance-restore', 'inheritance-remove'],
         template: '<input :value="modelValue" :disabled="disabled" />',
     };

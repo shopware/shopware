@@ -22,12 +22,7 @@ const ASSIGNMENT_LIMITS = {
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'feature',
-        'acl',
-        'salesChannelProductAssignmentApiService',
-    ],
+    inject: ['repositoryFactory', 'feature', 'acl', 'salesChannelProductAssignmentApiService'],
 
     mixins: [Mixin.getByName('notification')],
 

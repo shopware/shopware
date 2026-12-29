@@ -137,7 +137,7 @@
                     "Wishlist"
                 ],
                 "summary": "Clear a wishlist",
-                "description": "Removes all products from a customer's wishlist, including products that are currently not available in the sales channel. The request also succeeds if the wishlist is already empty or does not exist yet.\n\n    **Important constraints**\n\n    * Anonymous (not logged-in) customers can not have wishlists.\n    * The wishlist feature has to be activated.",
+                "description": "Removes all products from the customer's wishlist in the current sales channel, including products that are currently not available there. The request also succeeds if the wishlist is already empty or does not exist yet.\n\n    **Important constraints**\n\n    * Anonymous (not logged-in) customers can not have wishlists.\n    * The wishlist feature has to be activated.",
                 "operationId": "clearCustomerWishlist",
                 "responses": {
                     "204": {

@@ -26,11 +26,7 @@ type DocumentUploadResult = { targetId: EntityKey<'media'>; successAmount?: numb
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'repositoryFactory',
-        'productDocumentApiService',
-        'mediaDefaultFolderService',
-    ],
+    inject: ['repositoryFactory', 'productDocumentApiService', 'mediaDefaultFolderService'],
 
     emits: ['update:applyToVariantCopies'],
 

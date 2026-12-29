@@ -31,11 +31,7 @@ describe('src/core/service/utils/string.utils.js', () => {
             { firstName: '', lastName: '', displayName: 'Dickson  Moody Associates' },
             { firstName: 'Dickson', lastName: 'Associates' },
         ],
-        [
-            'nothing at all',
-            {},
-            { firstName: '', lastName: '' },
-        ],
+        ['nothing at all', {}, { firstName: '', lastName: '' }],
     ])('should derive the avatar name from %s', (_name, entity, expected) => {
         expect(string.avatarName(entity)).toEqual(expected);
     });

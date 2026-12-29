@@ -64,8 +64,8 @@ function entity(origin: Record<string, unknown>, draft: Record<string, unknown> 
  * @private
  */
 export default async function createWrapper({
-    salesChannels = [salesChannel()] as Entity<'sales_channel'>[] | null,
-    loadStorefronts = (): Promise<unknown> => Promise.resolve([salesChannel()]),
+    salesChannels = [salesChannel()],
+    loadStorefronts = (): Promise<unknown> => Promise.resolve(salesChannels),
     loadedSalesChannel = storefrontSalesChannel() as ProductStorefrontUrls | null,
     loadProductUrls = (): Promise<unknown> => Promise.resolve(loadedSalesChannel),
     product = {} as Record<string, unknown>,
@@ -95,7 +95,6 @@ export default async function createWrapper({
             product: entity({ id: 'product-id', active: true, childCount: 0, ...product }, productDraft),
             parentProduct: parentProduct && entity({ id: 'parent-id', ...parentProduct }, parentProductDraft),
             productName: 'Shirt',
-            salesChannels,
             hasUnsavedChanges,
         },
         global: {

@@ -2335,6 +2335,11 @@ These parts were removed:
 
 Remove conditions on these members from your overrides, for example `v-if="showModeSetting"`, because the content they guarded always shows.
 
+## `visibleStorefrontSalesChannels` computed property removed from `sw-product-detail`
+
+The deprecated computed property `visibleStorefrontSalesChannels` was removed from `sw-product-detail` without replacement, because `sw-product-open-in-storefront-modal` loads the Storefront sales channels of the product itself.
+Read the sales channels from `product.visibilities` instead, or from `parentProduct.visibilities` for a variant without its own visibilities.
+
 ## Legacy rule condition components are removed
 
 The rule builder condition components `sw-condition-line-item-in-category`, `sw-condition-line-item-purchase-price`, `sw-condition-time-range` and `sw-condition-is-net-select` were removed.

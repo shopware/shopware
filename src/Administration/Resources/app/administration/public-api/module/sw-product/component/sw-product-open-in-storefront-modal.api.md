@@ -22,16 +22,16 @@ props
   parentProduct?: Entity<'product'> | null  default=null  [private]
   product: Entity<'product'>  [private]
   productName: string  [private]
-  salesChannels?: Entity<'sales_channel'>[] | null  default=null  [private]
 
 emits
   modal-close(...args: any[])  [private]
 
 data
   hasLoadError: any  [private]
+  isLoadingStorefronts: any  [private]
   loadedSalesChannel: any  [private]
-  loadedStorefronts: any  [private]
   selectedSalesChannelId: any  [private]
+  storefronts: any  [private]
 
 computed
   invalidDomainUrls: string[]  [private]
@@ -44,11 +44,11 @@ computed
   persistedProduct: EntitySchema.Entities['product']  [private]
   productRepository: RepositoryType<'product'>  [private]
   result: SalesChannelResult | null  [private]
+  salesChannelCriteria: CriteriaType  [private]
   salesChannelOptions: { value: string; label: string }[]  [private]
   salesChannelRepository: RepositoryType<'sales_channel'>  [private]
   selectedDomains: Entity<'sales_channel_domain'>[]  [private]
   selectedSalesChannel: Entity<'sales_channel'> | null  [private]
-  storefronts: Entity<'sales_channel'>[]  [private]
 
 methods
   createdComponent(): Promise<void>  [private]

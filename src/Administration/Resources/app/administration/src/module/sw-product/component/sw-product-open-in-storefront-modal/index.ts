@@ -1,4 +1,5 @@
 import type { PropType } from 'vue';
+import type CriteriaType from 'src/core/data/criteria.data';
 import type RepositoryType from 'src/core/data/repository.data';
 import useNotification from 'src/app/composables/use-notification';
 import type { ProductStorefrontUrls } from '../../service/product-storefront-url.api.service';
@@ -67,12 +68,6 @@ export default Shopware.Component.wrapComponentConfig({
             required: true,
         },
 
-        salesChannels: {
-            type: Array as PropType<Entity<'sales_channel'>[] | null>,
-            required: false,
-            default: null,
-        },
-
         hasUnsavedChanges: {
             type: Boolean,
             required: false,
@@ -81,13 +76,15 @@ export default Shopware.Component.wrapComponentConfig({
     },
 
     data(): {
-        loadedStorefronts: Entity<'sales_channel'>[] | null;
+        storefronts: Entity<'sales_channel'>[];
+        isLoadingStorefronts: boolean;
         selectedSalesChannelId: string | null;
         loadedSalesChannel: LoadedSalesChannel | null;
         hasLoadError: boolean;
     } {
         return {
-            loadedStorefronts: null,
+            storefronts: [],
+            isLoadingStorefronts: true,
             selectedSalesChannelId: null,
             loadedSalesChannel: null,
             hasLoadError: false,
@@ -103,6 +100,19 @@ export default Shopware.Component.wrapComponentConfig({
             return this.repositoryFactory.create('sales_channel');
         },
 
+        salesChannelCriteria(): CriteriaType {
+            const { parentId, visibilities } = this.persistedProduct;
+            // A variant without its own visibilities inherits the ones of its parent.
+            const visibilityProductId = visibilities?.length ? this.product.id : (parentId ?? this.product.id);
+
+            const criteria = new Criteria(1, null);
+            criteria.addFilter(Criteria.equals('typeId', Shopware.Defaults.storefrontSalesChannelTypeId));
+            criteria.addFilter(Criteria.equals('productVisibilities.productId', visibilityProductId));
+            criteria.addAssociation('domains.language');
+
+            return criteria;
+        },
+
         modalSubtitle(): string {
             const variations = (this.product.variation ?? []) as { group: string; option: string }[];
             const variation = variations.map(({ group, option }) => `${group}: ${option}`).join(' | ');
@@ -110,17 +120,9 @@ export default Shopware.Component.wrapComponentConfig({
             return variation ? `${this.productName} (${variation})` : this.productName;
         },
 
-        storefronts(): Entity<'sales_channel'>[] {
-            return this.salesChannels ?? this.loadedStorefronts ?? [];
-        },
-
         isOpening(): boolean {
-            if (this.salesChannels) {
-                return false;
-            }
-
             // With one Storefront, its product URLs are loaded before anything is shown.
-            return !this.loadedStorefronts || (this.loadedStorefronts.length === 1 && this.isLoading);
+            return this.isLoadingStorefronts || (this.storefronts.length === 1 && this.isLoading);
         },
 
         salesChannelOptions(): { value: string; label: string }[] {
@@ -217,9 +219,8 @@ export default Shopware.Component.wrapComponentConfig({
 
     methods: {
         async createdComponent(): Promise<void> {
-            if (!this.salesChannels) {
-                this.loadedStorefronts = await this.loadStorefronts();
-            }
+            this.storefronts = await this.loadStorefronts();
+            this.isLoadingStorefronts = false;
 
             if (this.storefronts.length === 1) {
                 this.selectedSalesChannelId = this.storefronts[0].id;
@@ -227,13 +228,8 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         async loadStorefronts(): Promise<Entity<'sales_channel'>[]> {
-            const criteria = new Criteria(1, null);
-            criteria.addFilter(Criteria.equals('typeId', Shopware.Defaults.storefrontSalesChannelTypeId));
-            criteria.addFilter(Criteria.equals('productVisibilities.productId', this.product.id));
-            criteria.addAssociation('domains.language');
-
             try {
-                return [...(await this.salesChannelRepository.search(criteria))];
+                return await this.salesChannelRepository.search(this.salesChannelCriteria);
             } catch {
                 useNotification().createNotificationError({
                     message: this.$t('sw-product.openInStorefrontModal.notificationOpenInStorefrontError'),

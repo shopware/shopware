@@ -98,7 +98,7 @@ computed
   tooltipCancel: any
   tooltipSave: any
   translateFields: any
-  visibleStorefrontSalesChannels: any
+  visibleStorefrontSalesChannels: any  [deprecated tag:v6.8.0]
   weightUnit: any
 
 methods

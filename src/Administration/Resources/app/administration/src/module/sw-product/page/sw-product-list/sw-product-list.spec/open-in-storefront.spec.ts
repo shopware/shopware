@@ -6,7 +6,7 @@ import { defineComponent } from 'vue';
 
 const openInStorefrontModalStub = defineComponent({
     name: 'sw-product-open-in-storefront-modal',
-    props: ['product', 'parentProduct', 'productName', 'salesChannels'],
+    props: ['product', 'parentProduct', 'productName'],
     emits: ['modal-close'],
     template: '<div class="sw-product-open-in-storefront-modal-stub"></div>',
 });
@@ -99,7 +99,6 @@ describe('module/sw-product/page/sw-product-list open in Storefront', () => {
             product: products[1],
             parentProduct: undefined,
             productName: 'Product B',
-            salesChannels: undefined,
         });
         expect(productRepository.search).not.toHaveBeenCalled();
     });

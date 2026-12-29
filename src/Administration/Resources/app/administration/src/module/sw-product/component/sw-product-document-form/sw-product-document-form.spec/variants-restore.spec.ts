@@ -109,17 +109,8 @@ describe('sw-product-document-form variant restore', () => {
         await removeDocument(wrapper, 'guide');
 
         expect(wrapper.find('.upload-modal').exists()).toBe(false);
-        expect(getDocumentTitles()).toEqual([
-            '0 variant-sheet',
-            '1 manual',
-            '2 warranty',
-        ]);
-        expect(getRowNames(wrapper)).toEqual([
-            '1 variant-sheet',
-            '2 manual',
-            '– guide',
-            '3 warranty',
-        ]);
+        expect(getDocumentTitles()).toEqual(['0 variant-sheet', '1 manual', '2 warranty']);
+        expect(getRowNames(wrapper)).toEqual(['1 variant-sheet', '2 manual', '– guide', '3 warranty']);
         const removedRow = getRow(wrapper, 'guide');
         expect(removedRow.get('.sw-product-document-form__removed-badge').text()).toBe(
             'sw-product.documentForm.removedForVariant',
@@ -144,12 +135,7 @@ describe('sw-product-document-form variant restore', () => {
 
         const wrapper = await createWrapper();
 
-        expect(getRowNames(wrapper)).toEqual([
-            '1 variant-sheet',
-            '– manual',
-            '2 guide',
-            '3 warranty',
-        ]);
+        expect(getRowNames(wrapper)).toEqual(['1 variant-sheet', '– manual', '2 guide', '3 warranty']);
     });
 
     /** @behavior */
@@ -175,12 +161,7 @@ describe('sw-product-document-form variant restore', () => {
 
         const wrapper = await createWrapper();
 
-        expect(getRowNames(wrapper)).toEqual([
-            '1 variant-sheet',
-            '2 manual',
-            '3 guide',
-            '4 warranty',
-        ]);
+        expect(getRowNames(wrapper)).toEqual(['1 variant-sheet', '2 manual', '3 guide', '4 warranty']);
         expect(wrapper.findAll('.sw-product-document-form__variant-badge')).toHaveLength(1);
         expect(getRow(wrapper, 'variant-sheet').find('.sw-product-document-form__variant-badge').exists()).toBe(true);
     });
@@ -201,13 +182,7 @@ describe('sw-product-document-form variant restore', () => {
         await clickButton(wrapper, 'global.default.apply');
         await flushPromises();
 
-        expect(getRowNames(wrapper)).toEqual([
-            '1 variant-sheet',
-            '2 manual',
-            '– manual',
-            '3 guide',
-            '4 warranty',
-        ]);
+        expect(getRowNames(wrapper)).toEqual(['1 variant-sheet', '2 manual', '– manual', '3 guide', '4 warranty']);
         expect(wrapper.findAll('.document-row')[1].find('.sw-product-document-form__variant-badge').exists()).toBe(true);
     });
 
@@ -217,11 +192,7 @@ describe('sw-product-document-form variant restore', () => {
 
         await removeDocument(wrapper, 'variant-sheet');
 
-        expect(getRowNames(wrapper)).toEqual([
-            '1 manual',
-            '2 guide',
-            '3 warranty',
-        ]);
+        expect(getRowNames(wrapper)).toEqual(['1 manual', '2 guide', '3 warranty']);
         expect(wrapper.find('.sw-product-document-form__removed-badge').exists()).toBe(false);
     });
 
@@ -234,12 +205,7 @@ describe('sw-product-document-form variant restore', () => {
         await getRow(wrapper, 'guide').get('.sw-product-document-form__restore-action').trigger('click');
         await flushPromises();
 
-        expect(getDocumentTitles()).toEqual([
-            '0 variant-sheet',
-            '1 manual',
-            '2 guide',
-            '3 warranty',
-        ]);
+        expect(getDocumentTitles()).toEqual(['0 variant-sheet', '1 manual', '2 guide', '3 warranty']);
         const restored = getDocuments()![2];
         expect(restored.id).not.toBe(parentDocuments[1].id);
         expect(restored).toMatchObject({
@@ -261,12 +227,7 @@ describe('sw-product-document-form variant restore', () => {
         await getRow(wrapper, 'manual').get('[aria-label="sw-product.documentForm.contextMoveDown"]').trigger('click');
         await flushPromises();
 
-        expect(getRowNames(wrapper)).toEqual([
-            '1 variant-sheet',
-            '2 warranty',
-            '– guide',
-            '3 manual',
-        ]);
+        expect(getRowNames(wrapper)).toEqual(['1 variant-sheet', '2 warranty', '– guide', '3 manual']);
     });
 
     /** @behavior */
@@ -280,12 +241,7 @@ describe('sw-product-document-form variant restore', () => {
         await wrapper.get('.sw-product-document-form__bulk-restore').trigger('click');
         await flushPromises();
 
-        expect(getDocumentTitles()).toEqual([
-            '0 variant-sheet',
-            '1 manual',
-            '2 guide',
-            '3 warranty',
-        ]);
+        expect(getDocumentTitles()).toEqual(['0 variant-sheet', '1 manual', '2 guide', '3 warranty']);
         expect(mockSnackbar).toHaveBeenCalledTimes(1);
         expect(mockSnackbar).toHaveBeenCalledWith(
             expect.objectContaining({

@@ -49,14 +49,7 @@ type DropObject = {
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'acl',
-        'cmsService',
-        'repositoryFactory',
-        'feature',
-        'cmsBlockFavorites',
-        'cmsPageTypeService',
-    ],
+    inject: ['acl', 'cmsService', 'repositoryFactory', 'feature', 'cmsBlockFavorites', 'cmsPageTypeService'],
 
     emits: [
         'page-type-change',

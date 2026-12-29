@@ -7,20 +7,9 @@ import type Repository from 'src/core/data/repository.data';
 
 const { cloneDeep, pick } = Shopware.Utils.object;
 
-const documentCopyFields = [
-    'position',
-    'title',
-    'mediaId',
-    'customFields',
-    'translated',
-] as const;
+const documentCopyFields = ['position', 'title', 'mediaId', 'customFields', 'translated'] as const;
 
-const translationCopyFields = [
-    'languageId',
-    'mediaId',
-    'title',
-    'customFields',
-] as const;
+const translationCopyFields = ['languageId', 'mediaId', 'title', 'customFields'] as const;
 
 const selectedMedia = reactive(new WeakMap<Entity<'product_document'>, Entity<'media'>>());
 

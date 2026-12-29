@@ -10,12 +10,7 @@ const { Context, Filter } = Shopware;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'mediaService',
-        'acl',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'mediaService', 'acl', 'feature'],
 
     props: {
         routeFolderId: {

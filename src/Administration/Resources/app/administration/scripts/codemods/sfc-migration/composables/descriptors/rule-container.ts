@@ -10,12 +10,7 @@ const RULE_CONTAINER_DESCRIPTOR: ComposableDescriptor = {
     mixinNames: ['ruleContainer'],
     import: { source: 'src/app/composables/use-rule-container', name: 'useRuleContainer' },
     members: {
-        ...refMembers([
-            'conditionDataProviderService',
-            'childAssociationField',
-            'containerRowClass',
-            'nextPosition',
-        ]),
+        ...refMembers(['conditionDataProviderService', 'childAssociationField', 'containerRowClass', 'nextPosition']),
         ...methodMembers(['createCondition', 'insertNodeIntoTree', 'removeNodeFromTree']),
     },
     // nextPosition counts the children under the provided association field, and the watcher reads

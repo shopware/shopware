@@ -47,13 +47,7 @@ const { Context, Store, Utils } = Shopware;
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'repositoryFactory',
-        'entityFactory',
-        'acl',
-        'productDocumentApiService',
-        'mediaDefaultFolderService',
-    ],
+    inject: ['repositoryFactory', 'entityFactory', 'acl', 'productDocumentApiService', 'mediaDefaultFolderService'],
 
     data() {
         return {

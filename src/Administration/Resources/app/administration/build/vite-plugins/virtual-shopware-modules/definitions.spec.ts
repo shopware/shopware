@@ -35,22 +35,12 @@ const registry = readRegistry(administrationRoot);
 function createProbeGlobal(): VirtualModuleGlobal {
     const branchOf = (family: string, property: string): Record<string, unknown> =>
         Object.fromEntries(
-            Object.entries(registry[family].subpaths).map(
-                ([
-                    key,
-                    members,
-                ]) => [
-                    key,
-                    members.length > 0
-                        ? Object.fromEntries(
-                              members.map((member) => [
-                                  member,
-                                  `${property}:${key}:${member}`,
-                              ]),
-                          )
-                        : `${property}:${key}`,
-                ],
-            ),
+            Object.entries(registry[family].subpaths).map(([key, members]) => [
+                key,
+                members.length > 0
+                    ? Object.fromEntries(members.map((member) => [member, `${property}:${key}:${member}`]))
+                    : `${property}:${key}`,
+            ]),
         );
 
     return {
@@ -108,19 +98,15 @@ describe('build/vite-plugins/virtual-shopware-modules/definitions', () => {
     });
 
     describe('the registry decides which root imports resolve', () => {
-        it.each([
-            'shopware:utils',
-            'shopware:data',
-            'shopware:composables',
-        ])('serves %s, because it publishes root exports', (family) => {
-            expect(registry[family].exports.length).toBeGreaterThan(0);
-            expect(exportNames(registry, parseSpecifier(family)!)).toEqual(registry[family].exports);
-        });
+        it.each(['shopware:utils', 'shopware:data', 'shopware:composables'])(
+            'serves %s, because it publishes root exports',
+            (family) => {
+                expect(registry[family].exports.length).toBeGreaterThan(0);
+                expect(exportNames(registry, parseSpecifier(family)!)).toEqual(registry[family].exports);
+            },
+        );
 
-        it.each([
-            'shopware:mixins',
-            'shopware:stores',
-        ])('refuses %s, because it publishes none', (family) => {
+        it.each(['shopware:mixins', 'shopware:stores'])('refuses %s, because it publishes none', (family) => {
             expect(registry[family].exports).toEqual([]);
             expect(exportNames(registry, parseSpecifier(family)!)).toBeUndefined();
         });
@@ -130,11 +116,7 @@ describe('build/vite-plugins/virtual-shopware-modules/definitions', () => {
             expect(exportNames(registry, parseSpecifier('shopware:mixins/sw-form-field')!)).toEqual([]);
         });
 
-        it.each([
-            'constructor',
-            'toString',
-            '__proto__',
-        ])('refuses the inherited subpath %s', (subpath) => {
+        it.each(['constructor', 'toString', '__proto__'])('refuses the inherited subpath %s', (subpath) => {
             expect(exportNames(registry, parseSpecifier(`shopware:utils/${subpath}`)!)).toBeUndefined();
         });
     });
@@ -162,18 +144,9 @@ describe('build/vite-plugins/virtual-shopware-modules/definitions', () => {
 
     describe('the registry matches the global object', () => {
         it.each([
-            [
-                'shopware:utils',
-                () => Shopware.Utils,
-            ],
-            [
-                'shopware:data',
-                () => Shopware.Data,
-            ],
-            [
-                'shopware:composables',
-                () => Shopware.Composables,
-            ],
+            ['shopware:utils', () => Shopware.Utils],
+            ['shopware:data', () => Shopware.Data],
+            ['shopware:composables', () => Shopware.Composables],
         ])('%s publishes exactly the keys of its branch', (family, branch) => {
             expect(registry[family].exports.sort()).toEqual(Object.keys(branch()).sort());
             expect(Object.keys(registry[family].subpaths).sort()).toEqual(Object.keys(branch()).sort());
@@ -182,17 +155,12 @@ describe('build/vite-plugins/virtual-shopware-modules/definitions', () => {
         it('promises no named export a utility namespace does not have', () => {
             const utils = Shopware.Utils as unknown as Record<string, unknown>;
 
-            Object.entries(registry['shopware:utils'].subpaths).forEach(
-                ([
-                    key,
-                    members,
-                ]) => {
-                    const value = utils[key] as Record<string, unknown>;
-                    const missing = members.filter((member) => !(member in value));
+            Object.entries(registry['shopware:utils'].subpaths).forEach(([key, members]) => {
+                const value = utils[key] as Record<string, unknown>;
+                const missing = members.filter((member) => !(member in value));
 
-                    expect(missing, `shopware:utils/${key} promises members it does not have`).toEqual([]);
-                },
-            );
+                expect(missing, `shopware:utils/${key} promises members it does not have`).toEqual([]);
+            });
         });
 
         it('publishes no named exports for a mixin or a store, which must not be destructured', () => {
@@ -223,14 +191,12 @@ describe('build/vite-plugins/virtual-shopware-modules/definitions', () => {
             expect(() => runGuard('shopware:composables', { Composables: {} })).not.toThrow();
         });
 
-        it.each([
-            'shopware:utils',
-            'shopware:data',
-            'shopware:mixins',
-            'shopware:stores',
-        ])('adds nothing for %s, which every Administration with shopware:* modules has', (family) => {
-            expect(branchGuard({ family })).toEqual([]);
-        });
+        it.each(['shopware:utils', 'shopware:data', 'shopware:mixins', 'shopware:stores'])(
+            'adds nothing for %s, which every Administration with shopware:* modules has',
+            (family) => {
+                expect(branchGuard({ family })).toEqual([]);
+            },
+        );
     });
 
     describe('resolveVirtualExport', () => {

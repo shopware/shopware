@@ -13,7 +13,7 @@ use Shopware\Core\Framework\Validation\Constraint\ArrayOfTypeValidator;
 use Shopware\Core\Framework\Validation\Constraint\Uuid;
 use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
-use Symfony\Component\Validator\Violation\ConstraintViolationBuilderInterface;
+use Symfony\Component\Validator\Violation\ConstraintViolationBuilder;
 
 /**
  * @internal
@@ -42,7 +42,7 @@ class ArrayOfTypeValidatorTest extends TestCase
 
     public function testValidateWithNonArrayValue(): void
     {
-        $violationBuilder = $this->createMock(ConstraintViolationBuilderInterface::class);
+        $violationBuilder = $this->createMock(ConstraintViolationBuilder::class);
         $violationBuilder->expects($this->once())->method('addViolation');
 
         $context = $this->createMock(ExecutionContextInterface::class);
@@ -84,7 +84,7 @@ class ArrayOfTypeValidatorTest extends TestCase
 
     public function testValidateWithInvalidTypeAddsViolation(): void
     {
-        $violationBuilder = $this->createMock(ConstraintViolationBuilderInterface::class);
+        $violationBuilder = $this->createMock(ConstraintViolationBuilder::class);
         $violationBuilder->expects($this->once())->method('setCode')->with(Type::INVALID_TYPE_ERROR)->willReturn($violationBuilder);
         $violationBuilder->expects($this->exactly(2))->method('setParameter')->willReturn($violationBuilder);
         $violationBuilder->expects($this->once())->method('addViolation');

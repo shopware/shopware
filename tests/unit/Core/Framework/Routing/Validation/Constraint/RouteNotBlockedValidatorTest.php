@@ -11,7 +11,7 @@ use Shopware\Core\Framework\Routing\Validation\Constraint\RouteNotBlockedValidat
 use Shopware\Core\Framework\Routing\Validation\RouteBlocklistService;
 use Shopware\Core\Framework\Validation\Constraint\Uuid;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
-use Symfony\Component\Validator\Violation\ConstraintViolationBuilderInterface;
+use Symfony\Component\Validator\Violation\ConstraintViolationBuilder;
 
 /**
  * @internal
@@ -69,7 +69,7 @@ class RouteNotBlockedValidatorTest extends TestCase
         $blocklistService = static::createStub(RouteBlocklistService::class);
         $constraint = new RouteNotBlocked();
 
-        $violationBuilder = $this->createMock(ConstraintViolationBuilderInterface::class);
+        $violationBuilder = $this->createMock(ConstraintViolationBuilder::class);
         $violationBuilder->expects($this->once())->method('addViolation');
 
         $context = $this->createMock(ExecutionContextInterface::class);
@@ -112,7 +112,7 @@ class RouteNotBlockedValidatorTest extends TestCase
 
         $constraint = new RouteNotBlocked();
 
-        $violationBuilder = $this->createMock(ConstraintViolationBuilderInterface::class);
+        $violationBuilder = $this->createMock(ConstraintViolationBuilder::class);
         $violationBuilder->expects($this->exactly(2))
             ->method('setParameter')
             ->willReturnSelf();

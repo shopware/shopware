@@ -4,6 +4,7 @@ namespace Shopware\Tests\Unit\Core\Checkout\Customer\Validation\Constraint;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
+use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Customer\Validation\Constraint\CustomerEmailUnique;
 use Shopware\Core\Framework\Context;
@@ -12,6 +13,7 @@ use Shopware\Core\Framework\Feature\FeatureException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
+use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Exception\MissingOptionsException;
 
 /**
@@ -84,6 +86,8 @@ class CustomerEmailUniqueTest extends TestCase
 
     #[DisabledFeatures(['v6.8.0.0'])]
     #[IgnoreDeprecations]
+    // Symfony 8 removed the options array of constraints together with this method
+    #[RequiresMethod(Constraint::class, 'getRequiredOptions')]
     public function testConstructWithOptionsArray(): void
     {
         $salesChannelContext = $this->createSalesChannelContext();

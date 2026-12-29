@@ -18,7 +18,7 @@ use Shopware\Core\System\Country\CountryCollection;
 use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\System\Country\CountryEntity;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
-use Symfony\Component\Validator\Violation\ConstraintViolationBuilderInterface;
+use Symfony\Component\Validator\Violation\ConstraintViolationBuilder;
 
 /**
  * @internal
@@ -218,11 +218,11 @@ class CustomerVatIdentificationValidatorTest extends TestCase
 
     private function expectSingleViolationFor(string $vatId): void
     {
-        $builder = $this->createMock(ConstraintViolationBuilderInterface::class);
+        $builder = $this->createMock(ConstraintViolationBuilder::class);
         $builder
             ->expects($this->once())
             ->method('setParameter')
-            ->willReturnCallback(function (string $key, string $value) use ($builder, $vatId): ConstraintViolationBuilderInterface {
+            ->willReturnCallback(function (string $key, string $value) use ($builder, $vatId): ConstraintViolationBuilder {
                 static::assertSame('{{ vatId }}', $key);
                 static::assertSame('"' . $vatId . '"', $value);
 

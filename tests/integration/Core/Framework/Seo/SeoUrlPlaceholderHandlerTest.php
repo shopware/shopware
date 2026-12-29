@@ -17,7 +17,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Storefront\Framework\Seo\SeoUrlRoute\ProductPageSeoUrlRoute;
-use Symfony\Bundle\FrameworkBundle\Routing\Router;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -35,7 +35,7 @@ class SeoUrlPlaceholderHandlerTest extends TestCase
 
     protected function setUp(): void
     {
-        $router = static::createStub(Router::class);
+        $router = static::createStub(RouterInterface::class);
         $router->method('generate')
             ->willReturnCallback(static fn ($name, $params): string => match ($name) {
                 ProductPageSeoUrlRoute::ROUTE_NAME => '/detail/' . ($params['productId'] ?? ''),

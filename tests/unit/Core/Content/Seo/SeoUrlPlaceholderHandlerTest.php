@@ -19,9 +19,9 @@ use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelDomain\SalesChannelD
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\TestDefaults;
-use Symfony\Bundle\FrameworkBundle\Routing\Router;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * @internal
@@ -250,7 +250,7 @@ class SeoUrlPlaceholderHandlerTest extends TestCase
     #[DataProvider('generateDataProvider')]
     public function testGenerateRemovesBaseUrlOfRequest(string $generatedPath, array $server, string $expected): void
     {
-        $router = static::createStub(Router::class);
+        $router = static::createStub(RouterInterface::class);
         $router->method('generate')->willReturn($generatedPath);
 
         $requestStack = new RequestStack();
@@ -266,7 +266,7 @@ class SeoUrlPlaceholderHandlerTest extends TestCase
 
     public function testGenerateWithoutRequest(): void
     {
-        $router = static::createStub(Router::class);
+        $router = static::createStub(RouterInterface::class);
         $router->method('generate')->willReturn('/navigation/abc');
 
         $handler = new SeoUrlPlaceholderHandler(new RequestStack(), $router, $this->connection);
@@ -297,7 +297,7 @@ class SeoUrlPlaceholderHandlerTest extends TestCase
     {
         return new SeoUrlPlaceholderHandler(
             static::createStub(RequestStack::class),
-            static::createStub(Router::class),
+            static::createStub(RouterInterface::class),
             $connection ?? $this->connection
         );
     }

@@ -118,12 +118,7 @@ class StoreApiResponseListenerTest extends TestCase
 
         $responseObject = new class extends Struct {};
 
-        $response = static::createStub(StoreApiResponse::class);
-        $response->method('getObject')
-            ->willReturn($responseObject);
-        $response->method('getStatusCode')
-            ->willReturn(200);
-        $response->headers = new ResponseHeaderBag();
+        $response = new StoreApiResponse($responseObject);
         $response->headers->set('X-Custom-Header', 'value');
 
         $kernel = static::createStub(HttpKernelInterface::class);

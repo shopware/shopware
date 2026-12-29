@@ -4,7 +4,7 @@ namespace Shopware\Tests\Integration\Core\Content\Product\SearchKeyword;
 
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\SearchKeyword\KeywordLoader;
 use Shopware\Core\Defaults;
@@ -199,7 +199,7 @@ class KeywordLoaderTest extends TestCase
         static::assertSame([["lamp\t\tred", '1'], ["lamp\tred", '1'], ['lamp', '1'], ['lamp red', '1']], $rows);
     }
 
-    public function testFetchReadsOneIndexRangeForWordsWithTheSameStart(): void
+    public function testFetchReadsEachIndexOnceForAllWords(): void
     {
         $this->insertKeywords(['steel', 'zinc steel', 'stone', ...self::OTHER_KEYWORDS]);
 
@@ -217,11 +217,10 @@ class KeywordLoaderTest extends TestCase
             [
                 'uniq.language_id_keyword',
                 'idx.product_keyword_dictionary.language_id_reversed',
-                'idx.product_keyword_dictionary.language_id_reversed',
             ],
             array_column($plan, 'key')
         );
-        static::assertSame(['range', 'range', 'range'], array_column($plan, 'type'));
+        static::assertSame(['range', 'range'], array_column($plan, 'type'));
     }
 
     public function testFetchReadsOnlyTheKeywordIndexForShortWords(): void
@@ -254,17 +253,19 @@ class KeywordLoaderTest extends TestCase
     /**
      * @param list<array<string, mixed>> $plan
      */
-    private function createExplainingConnection(array &$plan): Connection&MockObject
+    private function createExplainingConnection(array &$plan): Connection&Stub
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects($this->never())->method('executeQuery');
-        $connection->expects($this->once())
-            ->method('iterateNumeric')
-            ->willReturnCallback(function (string $sql, array $params) use (&$plan): \Traversable {
-                $plan = $this->connection->fetchAllAssociative('EXPLAIN ' . $sql, $params);
+        $connection = static::createStub(Connection::class);
+        $connection->method('iterateNumeric')->willReturnCallback(function (string $sql, array $params) use (&$plan): \Traversable {
+            $plan = $this->connection->fetchAllAssociative('EXPLAIN ' . $sql, $params);
 
-                return $this->connection->iterateNumeric($sql, $params);
-            });
+            return $this->connection->iterateNumeric($sql, $params);
+        });
+        $connection->method('fetchAllNumeric')->willReturnCallback(function (string $sql, array $params) use (&$plan): array {
+            $plan = $this->connection->fetchAllAssociative('EXPLAIN ' . $sql, $params);
+
+            return $this->connection->fetchAllNumeric($sql, $params);
+        });
 
         return $connection;
     }

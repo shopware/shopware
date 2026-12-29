@@ -821,7 +821,8 @@ class ZugferdDocumentTest extends TestCase
         ];
     }
 
-    public function testLineUsesTheProductNumberFromThePayload(): void
+    #[DataProvider('productNumberProvider')]
+    public function testLineUsesTheProductNumberFromThePayload(mixed $productNumber, string $expectedProductNumber): void
     {
         $order = new OrderEntity();
         $order->setTaxStatus(CartPrice::TAX_STATE_GROSS);
@@ -839,7 +840,7 @@ class ZugferdDocumentTest extends TestCase
         $lineItem->setLabel('Product ' . $lineItem->getId());
         $lineItem->setQuantity(1);
         $lineItem->setPosition(1);
-        $lineItem->setPayload(['productNumber' => 'ZUG-1000']);
+        $lineItem->setPayload(['productNumber' => $productNumber]);
         $lineItem->setProduct($product);
         $lineItem->setPrice(new CalculatedPrice(
             100.0,
@@ -862,7 +863,18 @@ class ZugferdDocumentTest extends TestCase
             ->getElementsByTagName('SellerAssignedID')->item(0);
 
         static::assertInstanceOf(\DOMElement::class, $sellerAssignedId);
-        static::assertSame('ZUG-1000', $sellerAssignedId->textContent);
+        static::assertSame($expectedProductNumber, $sellerAssignedId->textContent);
+    }
+
+    /**
+     * @return iterable<string, array{productNumber: mixed, expectedProductNumber: string}>
+     */
+    public static function productNumberProvider(): iterable
+    {
+        yield 'text' => ['productNumber' => 'ZUG-1000', 'expectedProductNumber' => 'ZUG-1000'];
+        yield 'number' => ['productNumber' => 1000, 'expectedProductNumber' => '1000'];
+        yield 'missing number falls back to the product' => ['productNumber' => null, 'expectedProductNumber' => 'ZUG-1000-NEW'];
+        yield 'unusable value falls back to the product' => ['productNumber' => ['ZUG-1000'], 'expectedProductNumber' => 'ZUG-1000-NEW'];
     }
 
     /**

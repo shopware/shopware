@@ -276,7 +276,7 @@ class ZugferdDocument
             ->setDocumentPositionProductDetails(
                 $lineItem->getLabel(),
                 '',
-                $lineItem->getPayload()['productNumber'] ?? $product?->getProductNumber(),
+                $this->getProductNumber($lineItem),
                 globalIDType: ZugferdSchemeIdentifiers::ISO_6523_0160,
                 globalID: $product?->getEan(),
                 brandName: $product?->getManufacturer()?->getName()
@@ -596,6 +596,13 @@ class ZugferdDocument
         }
 
         return 'Delivery refund';
+    }
+
+    private function getProductNumber(OrderLineItemEntity $lineItem): ?string
+    {
+        $productNumber = $lineItem->getPayloadValue('productNumber');
+
+        return \is_scalar($productNumber) ? (string) $productNumber : $lineItem->getProduct()?->getProductNumber();
     }
 
     private function getUnitCode(OrderLineItemEntity $lineItem): string

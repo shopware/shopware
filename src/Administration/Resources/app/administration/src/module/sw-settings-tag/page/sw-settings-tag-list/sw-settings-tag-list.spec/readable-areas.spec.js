@@ -9,12 +9,7 @@ describe('module/sw-settings-tag/page/sw-settings-tag-list', () => {
     it('should only count, sort and filter the areas the user can read', async () => {
         const wrapper = await createWrapper(
             [],
-            [
-                'product:read',
-                'property_group_option:read',
-                'property_group:read',
-                'media:read',
-            ],
+            ['product:read', 'property_group_option:read', 'property_group:read', 'media:read'],
         );
         await flushPromises();
 

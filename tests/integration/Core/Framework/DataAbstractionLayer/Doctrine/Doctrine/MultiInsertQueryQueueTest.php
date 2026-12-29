@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryDefinition;
 use Shopware\Core\Defaults;
+use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -137,5 +138,17 @@ class MultiInsertQueryQueueTest extends TestCase
         );
 
         static::assertSame([$catA, $catB], $rows);
+    }
+
+    public function testDalWriteCreatesNoSavepointForItsInserts(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+        $countSavepoints = static fn (): int => (int) $connection->fetchAllKeyValue('SHOW SESSION STATUS LIKE \'Com_savepoint\'')['Com_savepoint'];
+
+        $before = $countSavepoints();
+        static::getContainer()->get('tag.repository')->create([['name' => 'test']], Context::createDefaultContext());
+
+        // The write itself is nested in the transaction of the test
+        static::assertSame(1, $countSavepoints() - $before);
     }
 }

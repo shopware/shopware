@@ -316,8 +316,8 @@ function addDirectiveReferences(collector: ReferenceCollector, directive: Direct
 function isDefaultSlotDirective(directive: DirectiveNode): boolean {
     return Boolean(
         directive.type === NodeTypes.DIRECTIVE &&
-            directive.name === 'slot' &&
-            (!directive.arg || (directive.arg.isStatic && directive.arg.content === 'default')),
+        directive.name === 'slot' &&
+        (!directive.arg || (directive.arg.isStatic && directive.arg.content === 'default')),
     );
 }
 

@@ -224,10 +224,9 @@ export default Component.wrapComponentConfig({
             });
 
             const followsShipmentsOnly = Shopware.Feature.isActive('v6.8.0.0');
-            const timeline = [
-                ...this.getShipmentCreations(allEntries),
-                ...allEntries,
-            ].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+            const timeline = [...this.getShipmentCreations(allEntries), ...allEntries].sort(
+                (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+            );
             const shipmentStates = followsShipmentsOnly ? this.getStartShipmentStates(timeline) : [];
 
             const states = {

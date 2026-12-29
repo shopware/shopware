@@ -21,12 +21,7 @@ describe('src/app/component/utils/sw-notifications', () => {
                 stubs: {
                     'mt-banner': {
                         template: '<div class="mt-banner"><slot /></div>',
-                        props: [
-                            'title',
-                            'variant',
-                            'closable',
-                            'notificationIndex',
-                        ],
+                        props: ['title', 'variant', 'closable', 'notificationIndex'],
                     },
                     'mt-button': true,
                 },
@@ -65,12 +60,7 @@ describe('src/app/component/utils/sw-notifications', () => {
                 stubs: {
                     'mt-banner': {
                         template: '<div class="mt-banner"><slot /></div>',
-                        props: [
-                            'title',
-                            'variant',
-                            'closable',
-                            'notificationIndex',
-                        ],
+                        props: ['title', 'variant', 'closable', 'notificationIndex'],
                     },
                     'mt-button': true,
                 },

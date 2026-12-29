@@ -61,6 +61,17 @@ export default {
         isLoading(value) {
             this.$emit('loading-changed', value);
         },
+
+        'set.id'() {
+            // the selection, search, paging and open modals belong to the fields of the previous set
+            this.$refs.grid?.selectAll(false);
+            this.deleteButtonDisabled = true;
+            this.currentCustomField = null;
+            this.deleteCustomField = null;
+            this.term = '';
+            this.page = 1;
+            this.loadCustomFields();
+        },
     },
 
     created() {
@@ -88,10 +99,7 @@ export default {
             const term = this.term.trim();
 
             if (term) {
-                const locales = new Set([
-                    this.swInlineSnippetLocale,
-                    this.swInlineSnippetFallbackLocale,
-                ]);
+                const locales = new Set([this.swInlineSnippetLocale, this.swInlineSnippetFallbackLocale]);
 
                 criteria.addFilter(
                     Criteria.multi('OR', [

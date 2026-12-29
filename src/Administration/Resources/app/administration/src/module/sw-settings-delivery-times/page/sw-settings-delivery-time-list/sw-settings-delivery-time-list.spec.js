@@ -67,13 +67,7 @@ async function createWrapper(privileges = []) {
                     'sw-ignore-class': true,
                     'sw-extension-component-section': true,
                     'sw-entity-listing': {
-                        props: [
-                            'items',
-                            'dataSource',
-                            'allowEdit',
-                            'allowDelete',
-                            'detailRoute',
-                        ],
+                        props: ['items', 'dataSource', 'allowEdit', 'allowDelete', 'detailRoute'],
                         template: `
                     <div>
                         <template v-for="item in (dataSource || items)">

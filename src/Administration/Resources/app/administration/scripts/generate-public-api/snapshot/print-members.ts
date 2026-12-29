@@ -204,10 +204,7 @@ const MEMBER_DETAILS: { [Kind in MemberKind]?: (member: Member<Kind>) => Line[] 
 function memberLines<Kind extends MemberKind>(member: Member<Kind>, flags: FlagContext): Line[] {
     const details = MEMBER_DETAILS[member.kind] as ((member: Member<Kind>) => Line[]) | undefined;
 
-    return [
-        memberLine(member, flags),
-        ...(details?.(member) ?? []),
-    ];
+    return [memberLine(member, flags), ...(details?.(member) ?? [])];
 }
 
 /** The mixins of a component are one line, in the order the component applies them. */

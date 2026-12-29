@@ -940,9 +940,6 @@
   "src/app/component/form/sw-custom-field-set-renderer/index.js": {
     "filename-rules/not-match": {
       "count": 1
-    },
-    "max-lines": {
-      "count": 1
     }
   },
   "src/app/component/form/sw-custom-field-set-renderer/sw-custom-field-set-renderer.html.twig": {
@@ -7855,7 +7852,7 @@
   },
   "src/module/sw-integration/component/sw-integration-mcp-allowlist/sw-integration-mcp-allowlist.html.twig": {
     "vue/max-template-depth": {
-      "count": 21
+      "count": 20
     }
   },
   "src/module/sw-integration/index.js": {
@@ -10675,9 +10672,6 @@
     }
   },
   "src/module/sw-settings-country/component/sw-multi-snippet-drag-and-drop/sw-multi-snippet-drag-and-drop.spec.js": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    },
     "sw-test-rules/no-vm-access": {
       "count": 34
     }

@@ -59,6 +59,9 @@ use Shopware\Core\Framework\Log\Package;
  * fails, as a misspelled argument would never be set. Only with `operationsArgument`, `entityParam` names a key inside
  * each operation and is not checked.
  *
+ * A subclass of a tool class that declares neither this attribute nor #[McpToolRequiresNoPrivilege] gets the
+ * attributes of its nearest ancestor that declares one of the two. Its own #[McpToolRequires] replace the inherited ones.
+ *
  * Always pass the arguments by name, as in the examples. The position of a parameter is not stable, as further
  * conditions may be added, so a positional call can break.
  *

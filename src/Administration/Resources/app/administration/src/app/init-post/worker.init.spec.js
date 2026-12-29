@@ -65,22 +65,24 @@ describe('src/app/init-post/worker.init.ts', () => {
     });
 
     // @deprecated tag:v6.8.0 - The tests will be removed with registerThumbnailMiddleware.
-    it.deprecated('v6.8.0.0').each([
-        'Shopware\\Core\\Framework\\DataAbstractionLayer\\Indexing\\MessageQueue\\IndexerMessage',
-        'Shopware\\Elasticsearch\\Framework\\Indexing\\IndexingMessage',
-        'Shopware\\Core\\Content\\Media\\Message\\GenerateThumbnailsMessage',
-        'Shopware\\Core\\Checkout\\Promotion\\DataAbstractionLayer\\PromotionIndexingMessage',
-        'Shopware\\Core\\Content\\ProductStream\\DataAbstractionLayer\\ProductStreamIndexingMessage',
-        'Shopware\\Core\\Content\\Category\\DataAbstractionLayer\\CategoryIndexingMessage',
-        'Shopware\\Core\\Content\\Media\\DataAbstractionLayer\\MediaIndexingMessage',
-        'Shopware\\Core\\System\\SalesChannel\\DataAbstractionLayer\\SalesChannelIndexingMessage',
-        'Shopware\\Core\\Content\\Rule\\DataAbstractionLayer\\RuleIndexingMessage',
-        'Shopware\\Core\\Content\\Product\\DataAbstractionLayer\\ProductIndexingMessage',
-        'Shopware\\Elasticsearch\\Framework\\Indexing\\ElasticsearchIndexingMessage',
-        'Shopware\\Core\\Content\\ImportExport\\Message\\ImportExportMessage',
-        'Shopware\\Core\\Content\\Flow\\Indexing\\FlowIndexingMessage',
-        'Shopware\\Core\\Content\\Newsletter\\DataAbstractionLayer\\NewsletterRecipientIndexingMessage',
-    ])('should register thumbnail middleware "%s"', async (name) => {
+    it
+        .deprecated('v6.8.0.0')
+        .each([
+            'Shopware\\Core\\Framework\\DataAbstractionLayer\\Indexing\\MessageQueue\\IndexerMessage',
+            'Shopware\\Elasticsearch\\Framework\\Indexing\\IndexingMessage',
+            'Shopware\\Core\\Content\\Media\\Message\\GenerateThumbnailsMessage',
+            'Shopware\\Core\\Checkout\\Promotion\\DataAbstractionLayer\\PromotionIndexingMessage',
+            'Shopware\\Core\\Content\\ProductStream\\DataAbstractionLayer\\ProductStreamIndexingMessage',
+            'Shopware\\Core\\Content\\Category\\DataAbstractionLayer\\CategoryIndexingMessage',
+            'Shopware\\Core\\Content\\Media\\DataAbstractionLayer\\MediaIndexingMessage',
+            'Shopware\\Core\\System\\SalesChannel\\DataAbstractionLayer\\SalesChannelIndexingMessage',
+            'Shopware\\Core\\Content\\Rule\\DataAbstractionLayer\\RuleIndexingMessage',
+            'Shopware\\Core\\Content\\Product\\DataAbstractionLayer\\ProductIndexingMessage',
+            'Shopware\\Elasticsearch\\Framework\\Indexing\\ElasticsearchIndexingMessage',
+            'Shopware\\Core\\Content\\ImportExport\\Message\\ImportExportMessage',
+            'Shopware\\Core\\Content\\Flow\\Indexing\\FlowIndexingMessage',
+            'Shopware\\Core\\Content\\Newsletter\\DataAbstractionLayer\\NewsletterRecipientIndexingMessage',
+        ])('should register thumbnail middleware "%s"', async (name) => {
         loggedIn = true;
 
         config = {

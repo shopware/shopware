@@ -27,12 +27,7 @@ type GenericCustomEntityDetailData = {
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'customEntityDefinitionService',
-        'repositoryFactory',
-        'acl',
-        'feature',
-    ],
+    inject: ['customEntityDefinitionService', 'repositoryFactory', 'acl', 'feature'],
 
     mixins: [Mixin.getByName('placeholder'), Mixin.getByName('notification')],
 
@@ -128,6 +123,16 @@ export default Shopware.Component.wrapComponentConfig({
         },
     },
 
+    watch: {
+        '$route.params.id'(): void {
+            this.createdComponent();
+        },
+
+        '$route.params.entityName'(): void {
+            this.createdComponent();
+        },
+    },
+
     created(): void {
         this.createdComponent();
     },
@@ -196,6 +201,8 @@ export default Shopware.Component.wrapComponentConfig({
                                 id: this.customEntityData.id,
                             },
                         });
+
+                        return;
                     }
 
                     void this.loadData();

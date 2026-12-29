@@ -24,7 +24,7 @@ export default class ChangeCartQuantityEvent extends EventAwareAnalyticsEvent
         super.execute();
         this._reportPendingChanges(document);
 
-        document.addEventListener('submit', event => this._rememberQuantity(event.target));
+        document.addEventListener('submit', event => this._onSubmit(event.target));
     }
 
     /**
@@ -42,6 +42,19 @@ export default class ChangeCartQuantityEvent extends EventAwareAnalyticsEvent
                 this._reportPendingChanges(new DOMParser().parseFromString(event.detail.response, 'text/html'));
             },
         };
+    }
+
+    /**
+     * @param {HTMLFormElement} form
+     * @private
+     */
+    _onSubmit(form) {
+        // A change that is still pending has failed. The added product reports its own `add_to_cart`.
+        if (form.matches('[data-add-to-cart]')) {
+            SessionStorage.removeItem(PENDING_CHANGES_KEY);
+        }
+
+        this._rememberQuantity(form);
     }
 
     /**

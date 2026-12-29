@@ -225,6 +225,17 @@ describe('plugin/google-analytics/events/change-cart-quantity.event', () => {
             expect(window.gtag).not.toHaveBeenCalled();
         });
 
+        test('leaves a product added after a failed change to its own add_to_cart', () => {
+            loadPage('<form data-add-to-cart="true"></form>');
+            respond({ quantity: 1 });
+            request();
+
+            submit('[data-add-to-cart]');
+            respond({ quantity: 2 });
+
+            expect(window.gtag).not.toHaveBeenCalled();
+        });
+
         test('ignores requests that change no quantity', () => {
             loadPage('');
             respond({ quantity: 1 });

@@ -16,12 +16,7 @@ function domEvent(modifier?: 'shift' | 'ctrl' | 'meta'): MediaGridItemEvent['ori
 }
 
 describe('src/app/composables/use-media-grid-listener', () => {
-    const items = [
-        item('a'),
-        item('b'),
-        item('c'),
-        item('d'),
-    ];
+    const items = [item('a'), item('b'), item('c'), item('d')];
     const onFolderChange = jest.fn();
 
     function listener(): ReturnType<typeof useMediaGridListener> {

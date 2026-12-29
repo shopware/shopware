@@ -33,10 +33,7 @@ export type DocumentEdit = {
 export default Shopware.Component.wrapComponentConfig({
     template,
 
-    inject: [
-        'repositoryFactory',
-        'productDocumentVariantService',
-    ],
+    inject: ['repositoryFactory', 'productDocumentVariantService'],
 
     props: {
         document: {
@@ -78,10 +75,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
     },
 
-    emits: [
-        'close',
-        'apply',
-    ],
+    emits: ['close', 'apply'],
 
     setup() {
         return { listenerId: useId() };

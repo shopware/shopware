@@ -284,11 +284,7 @@ describe('fixtureTests views', () => {
             withFile('index.json', '"module/sw-example/snippet"', '"module/sw-other/snippet"'),
             ['snippet-units', 'complete'],
         ],
-        [
-            'a finding on a snippet key',
-            withFinding(SNIPPET_FINDING, { group: 'Allowed' }),
-            ['snippet-members', 'complete'],
-        ],
+        ['a finding on a snippet key', withFinding(SNIPPET_FINDING, { group: 'Allowed' }), ['snippet-members', 'complete']],
         [
             'the source of a filter folder in the report',
             withFile('app/filter.api.md', 'price.filter.ts', 'currency.filter.ts'),

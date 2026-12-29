@@ -6,7 +6,6 @@ use OpenSearchDSL\Aggregation\AbstractAggregation;
 use OpenSearchDSL\Aggregation\Bucketing;
 use OpenSearchDSL\Aggregation\Bucketing\CompositeAggregation;
 use OpenSearchDSL\Aggregation\Bucketing\NestedAggregation;
-use OpenSearchDSL\Aggregation\Bucketing\ReverseNestedAggregation;
 use OpenSearchDSL\Aggregation\Metric;
 use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\BuilderInterface;
@@ -213,33 +212,14 @@ class CriteriaParser
         foreach ($aggregation->getFilter() as $filter) {
             $query = $this->parseFilter($filter, $definition, $definition->getEntityName(), $context);
 
-            if (!$query instanceof NestedQuery) {
-                $filters[] = new Bucketing\FilterAggregation($aggregation->getName(), $query);
-
-                continue;
-            }
-
             // same property path as the "real" aggregation
-            if ($query->getPath() === $path) {
+            if ($query instanceof NestedQuery && $query->getPath() === $path) {
                 $bool->add($query->getQuery());
 
                 continue;
             }
 
-            // query points to a nested document property - we have to define that the filter points to this field
-            $parsed = new NestedAggregation($aggregation->getName(), $query->getPath());
-
-            // now we can defined a filter which points to the nested field (remove NestedQuery layer)
-            $filter = new Bucketing\FilterAggregation($aggregation->getName(), $query->getQuery());
-
-            // afterwards we reset the nesting to allow following filters to point to another nested property
-            $reverse = new ReverseNestedAggregation($aggregation->getName());
-
-            $filter->addAggregation($reverse);
-
-            $parsed->addAggregation($filter);
-
-            $filters[] = $parsed;
+            $filters[] = $filter;
         }
 
         // nested aggregation should have filters - we have to remap the nesting
@@ -257,46 +237,15 @@ class CriteriaParser
             $mapped->addAggregation($filter);
         }
 
-        // at this point we have to walk over all filters and create one nested filter for it
-        $parent = null;
-        $root = $mapped;
-        foreach ($filters as $filter) {
-            if ($parent === null) {
-                $parent = $filter;
-                $root = $filter;
-
-                continue;
-            }
-
-            $parent->addAggregation($filter);
-
-            if (!$filter instanceof NestedAggregation) {
-                $parent = $filter;
-
-                continue;
-            }
-
-            $filterName = $filter->getName();
-            $filter = $filter->getAggregation($filterName);
-            if (!$filter instanceof AbstractAggregation) {
-                throw ElasticsearchException::parentFilterError($filterName);
-            }
-
-            $parent = $filter->getAggregation($filter->getName());
-            if (!$parent instanceof AbstractAggregation) {
-                throw ElasticsearchException::parentFilterError($filter->getName());
-            }
+        if ($filters === []) {
+            return $mapped;
         }
 
-        // it can happen, that $parent is not defined if the "real" aggregation is a nested and all filters points to the same property
-        // than we return the following structure:  [nested-agg] + filter-agg + real-agg    ( [] = optional )
-        if ($parent === null) {
-            return $root;
-        }
-
-        // at this point we have some other filters which point to another nested object as the "real" aggregation
-        // than we return the following structure:  [nested-agg] + filter-agg + [reverse-nested-agg] + [nested-agg] + real-agg   ( [] = optional )
-        $parent->addAggregation($mapped);
+        $root = new Bucketing\FilterAggregation(
+            $aggregation->getName(),
+            $this->parseFilter(new AndFilter($filters), $definition, $definition->getEntityName(), $context)
+        );
+        $root->addAggregation($mapped);
 
         return $root;
     }
@@ -352,15 +301,11 @@ class CriteriaParser
     protected function parseStatsAggregation(StatsAggregation $aggregation, string $fieldName, Context $context): Metric\StatsAggregation
     {
         if ($this->isCheapestPriceField($aggregation->getField())) {
-            $scriptContent = $this->getScript('cheapest_price');
-
             return new Metric\StatsAggregation(
                 $aggregation->getName(),
                 null,
                 /** @phpstan-ignore-next-line because of the script parameter is not shaped correctly in the opensearch php sdk */
-                array_merge($scriptContent, [
-                    'params' => $this->getCheapestPriceParameters($context),
-                ]),
+                $this->getCheapestPriceScript($context),
             );
         }
 
@@ -434,15 +379,37 @@ class CriteriaParser
     }
 
     /**
-     * @return array<string, mixed>
+     * @param array<string, float|null>|null $filter
+     *
+     * @return array{source: string, lang: string, params: array<string, mixed>}
      */
-    private function getCheapestPriceParameters(Context $context): array
+    private function getCheapestPriceScript(Context $context, ?array $filter = null): array
     {
+        $accessors = $this->getCheapestPriceAccessors($context);
+        $rounding = $context->getRounding();
+        $round = $this->useCashRounding($context);
+
+        // With unit conversion factors and cent precision, cash rounding adds no further adjustment.
+        if ($rounding->getDecimals() === 2
+            && (!$round || $rounding->getInterval() === 0.01)
+            && ($context->getCurrencyId() === Defaults::CURRENCY || $context->getCurrencyFactor() === 1.0)
+        ) {
+            $script = $filter === null ? 'cheapest_price_simple.groovy' : 'cheapest_price_simple_filter.groovy';
+            $params = ['fields' => array_column($accessors, 'key')];
+        } else {
+            $script = $filter === null ? 'cheapest_price.groovy' : 'cheapest_price_filter.groovy';
+            $params = [
+                'accessors' => $accessors,
+                'decimals' => 10 ** $rounding->getDecimals(),
+                'round' => $round,
+                'multiplier' => 100 / ($rounding->getInterval() * 100),
+            ];
+        }
+
         return [
-            'accessors' => $this->getCheapestPriceAccessors($context),
-            'decimals' => 10 ** $context->getRounding()->getDecimals(),
-            'round' => $this->useCashRounding($context),
-            'multiplier' => 100 / ($context->getRounding()->getInterval() * 100),
+            'source' => $this->loadScriptContent($script),
+            'lang' => 'painless',
+            'params' => array_merge($filter ?? [], $params),
         ];
     }
 
@@ -548,15 +515,11 @@ class CriteriaParser
     private function parseEqualsFilter(EqualsFilter $filter, EntityDefinition $definition, Context $context): BuilderInterface
     {
         if ($this->isCheapestPriceField($filter->getField())) {
-            $scriptContent = $this->getScript('cheapest_price_filter');
-            $parameters = [
-                'params' => array_merge(
-                    ['eq' => $filter->getValue() === null ? null : (float) $filter->getValue()],
-                    $this->getCheapestPriceParameters($context)
-                ),
-            ];
+            $script = $this->getCheapestPriceScript($context, [
+                'eq' => $filter->getValue() === null ? null : (float) $filter->getValue(),
+            ]);
 
-            return $this->constructScriptQuery($scriptContent, $parameters);
+            return new ScriptQuery($script['source'], ['params' => $script['params']]);
         }
 
         if ($this->isCheapestPriceField($filter->getField(), true)) {
@@ -771,15 +734,9 @@ class CriteriaParser
     private function parseRangeFilter(RangeFilter $filter, EntityDefinition $definition, Context $context): BuilderInterface
     {
         if ($this->isCheapestPriceField($filter->getField())) {
-            $scriptContent = $this->getScript('cheapest_price_filter');
-            $parameters = [
-                'params' => array_merge(
-                    $this->getRangeParameters($filter),
-                    $this->getCheapestPriceParameters($context)
-                ),
-            ];
+            $script = $this->getCheapestPriceScript($context, $this->getRangeParameters($filter));
 
-            return $this->constructScriptQuery($scriptContent, $parameters);
+            return new ScriptQuery($script['source'], ['params' => $script['params']]);
         }
 
         if ($this->isCheapestPriceField($filter->getField(), true)) {
@@ -1034,8 +991,8 @@ class CriteriaParser
         if ($field instanceof DateTimeField) {
             return match (true) {
                 $value === null => null,
-                \is_array($value) => \array_map(static fn ($value): string => (new \DateTime($value))->format('Y-m-d H:i:s.000'), $value),
-                default => (new \DateTime($value))->format('Y-m-d H:i:s.000'),
+                \is_array($value) => \array_map(static fn ($value): string => (new \DateTime($value))->format(\DateTimeInterface::RFC3339_EXTENDED), $value),
+                default => (new \DateTime($value))->format(\DateTimeInterface::RFC3339_EXTENDED),
             };
         }
 
@@ -1165,13 +1122,9 @@ class CriteriaParser
     private function buildFieldSort(FieldSorting $sorting, EntityDefinition $definition, Context $context): FieldSort
     {
         if ($this->isCheapestPriceField($sorting->getField())) {
-            $scriptContent = $this->getScript('cheapest_price');
-
             return new FieldSort('_script', $sorting->getDirection(), null, [
                 'type' => 'number',
-                'script' => array_merge($scriptContent, [
-                    'params' => $this->getCheapestPriceParameters($context),
-                ]),
+                'script' => $this->getCheapestPriceScript($context),
             ]);
         }
 

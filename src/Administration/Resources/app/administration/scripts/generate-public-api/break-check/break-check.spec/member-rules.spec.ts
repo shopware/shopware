@@ -442,14 +442,10 @@ describe('scripts/generate-public-api/break-check/break-check member rules', () 
         it('reports a ref that points to another tag or became a list', () => {
             expect(
                 memberSummary(check(template('<sw-data-grid ref="grid" />'), template('<sw-entity-listing ref="grid" />'))),
-            ).toEqual([
-                'Break  ref_target_changed  ref:grid',
-            ]);
+            ).toEqual(['Break  ref_target_changed  ref:grid']);
             expect(
                 memberSummary(check(template('<input ref="field">'), template('<p v-for="i in 2"><input ref="field"></p>'))),
-            ).toEqual([
-                'Break  ref_target_changed  ref:field',
-            ]);
+            ).toEqual(['Break  ref_target_changed  ref:field']);
         });
 
         it('reports nothing for a ref that keeps its tags in another order', () => {

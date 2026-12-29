@@ -32,13 +32,7 @@ async function createWrapper(props = {}) {
     );
 }
 
-const ACTION_ORDER = [
-    'install',
-    'activate',
-    'deactivate',
-    'update',
-    'uninstall',
-];
+const ACTION_ORDER = ['install', 'activate', 'deactivate', 'update', 'uninstall'];
 
 function findActionAnchors(wrapper) {
     return wrapper.findAll('.sw-extension-bulk-actions-bar__actions .sw-extension-bulk-actions-bar__action');

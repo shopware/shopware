@@ -115,79 +115,84 @@ class ImportExport
 
         $context->addState(Context::SKIP_TRIGGER_FLOW);
 
-        if ($this->logEntity->getActivity() === ImportExportLogEntity::ACTIVITY_DRYRUN) {
-            $this->connection->beginTransaction();
-        }
+        $transactionStarted = false;
 
-        foreach ($this->reader->read($config, $resource, $offset) as $row) {
-            $event = new ImportExportBeforeImportRowEvent($row, $config, $context);
-            $this->eventDispatcher->dispatch($event);
-            $row = $event->getRow();
-
-            // empty csv lines were already skipped by the reader.
-            // defaults are added to the raw csv row
-            $this->addUserDefaults($row, $config);
-
-            $record = [];
-            foreach ($this->pipe->out($config, $row) as $key => $value) {
-                $record[$key] = $value;
+        try {
+            if ($this->logEntity->getActivity() === ImportExportLogEntity::ACTIVITY_DRYRUN) {
+                $this->connection->beginTransaction();
+                $transactionStarted = true;
             }
 
-            if ($record === []) {
-                continue;
-            }
+            foreach ($this->reader->read($config, $resource, $offset) as $row) {
+                $event = new ImportExportBeforeImportRowEvent($row, $config, $context);
+                $this->eventDispatcher->dispatch($event);
+                $row = $event->getRow();
 
-            try {
-                if (isset($record['_error']) && $record['_error'] instanceof \Throwable) {
-                    throw $record['_error'];
+                // empty csv lines were already skipped by the reader.
+                // defaults are added to the raw csv row
+                $this->addUserDefaults($row, $config);
+
+                $record = [];
+                foreach ($this->pipe->out($config, $row) as $key => $value) {
+                    $record[$key] = $value;
                 }
 
-                // ensure that the raw csv row has all the fields, which are marked as required by the user.
-                $this->ensureUserRequiredFields($row, $config);
+                if ($record === []) {
+                    continue;
+                }
 
-                $record = $this->ensurePrimaryKeys($record);
+                try {
+                    if (isset($record['_error']) && $record['_error'] instanceof \Throwable) {
+                        throw $record['_error'];
+                    }
 
-                $event = new ImportExportBeforeImportRecordEvent($record, $row, $config, $context);
-                $this->eventDispatcher->dispatch($event);
+                    // ensure that the raw csv row has all the fields, which are marked as required by the user.
+                    $this->ensureUserRequiredFields($row, $config);
 
-                $record = $event->getRecord();
+                    $record = $this->ensurePrimaryKeys($record);
 
-                $importResult = $this->importStrategyService->import($record, $row, $config, $progress, $context);
+                    $event = new ImportExportBeforeImportRecordEvent($record, $row, $config, $context);
+                    $this->eventDispatcher->dispatch($event);
 
-                $results = array_merge($results, $importResult->results);
-                $failedRecords = array_merge($failedRecords, $importResult->failedRecords);
-            } catch (\Throwable $exception) {
-                $event = new ImportExportExceptionImportRecordEvent($exception, $record, $row, $config, $context);
-                $this->eventDispatcher->dispatch($event);
+                    $record = $event->getRecord();
 
-                $importException = $event->getException();
+                    $importResult = $this->importStrategyService->import($record, $row, $config, $progress, $context);
 
-                if ($importException) {
-                    $record['_error'] = mb_convert_encoding($importException->getMessage(), 'UTF-8', 'UTF-8');
-                    $failedRecords[] = $record;
+                    $results = array_merge($results, $importResult->results);
+                    $failedRecords = array_merge($failedRecords, $importResult->failedRecords);
+                } catch (\Throwable $exception) {
+                    $event = new ImportExportExceptionImportRecordEvent($exception, $record, $row, $config, $context);
+                    $this->eventDispatcher->dispatch($event);
+
+                    $importException = $event->getException();
+
+                    if ($importException) {
+                        $record['_error'] = mb_convert_encoding($importException->getMessage(), 'UTF-8', 'UTF-8');
+                        $failedRecords[] = $record;
+                    }
+                }
+
+                ++$processed;
+                if ($this->importLimit > 0 && $processed >= $this->importLimit) {
+                    break;
                 }
             }
 
-            ++$processed;
-            if ($this->importLimit > 0 && $processed >= $this->importLimit) {
-                break;
+            $importResult = $this->importStrategyService->commit($config, $progress, $context);
+
+            $results = array_merge($results, $importResult->results);
+            $failedRecords = array_merge($failedRecords, $importResult->failedRecords);
+        } finally {
+            $this->eventDispatcher->removeListener(WriteCommandExceptionEvent::class, $this->onWriteException(...));
+
+            if ($transactionStarted) {
+                $this->connection->rollBack();
             }
-        }
-
-        $importResult = $this->importStrategyService->commit($config, $progress, $context);
-
-        $results = array_merge($results, $importResult->results);
-        $failedRecords = array_merge($failedRecords, $importResult->failedRecords);
-
-        if ($this->logEntity->getActivity() === ImportExportLogEntity::ACTIVITY_DRYRUN) {
-            $this->connection->rollBack();
         }
 
         $overallResults = $this->logResults($overallResults, $results, $failedRecords, $this->repository->getDefinition()->getEntityName());
 
         $progress->setOffset($this->reader->getOffset());
-
-        $this->eventDispatcher->removeListener(WriteCommandExceptionEvent::class, $this->onWriteException(...));
 
         if ($failedRecords !== []) {
             $invalidRecordsProgress = $this->exportInvalid($context, $failedRecords);

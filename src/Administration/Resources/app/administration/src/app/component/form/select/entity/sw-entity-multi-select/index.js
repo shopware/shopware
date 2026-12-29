@@ -19,14 +19,7 @@ export default {
 
     inject: ['repositoryFactory', 'feature'],
 
-    emits: [
-        'search',
-        'update:entityCollection',
-        'item-add',
-        'item-remove',
-        'display-values-expand',
-        'search-term-change',
-    ],
+    emits: ['search', 'update:entityCollection', 'item-add', 'item-remove', 'display-values-expand', 'search-term-change'],
 
     mixins: [Mixin.getByName('remove-api-error')],
 

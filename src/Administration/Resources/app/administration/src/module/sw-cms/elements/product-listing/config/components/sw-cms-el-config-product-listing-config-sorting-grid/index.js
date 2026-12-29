@@ -12,12 +12,7 @@ export default {
 
     inject: ['repositoryFactory'],
 
-    emits: [
-        'sorting-delete',
-        'update:modelValue',
-        'inline-edit-save',
-        'inline-edit-cancel',
-    ],
+    emits: ['sorting-delete', 'update:modelValue', 'inline-edit-save', 'inline-edit-cancel'],
 
     mixins: ['sw-inline-snippet'],
 

@@ -63,12 +63,7 @@ export default {
             })(this.entityMappingService, this.mailTemplateType);
         },
 
-        ...mapPropertyErrors('mailTemplate', [
-            'contentHtml',
-            'contentPlain',
-            'mailTemplateTypeId',
-            'subject',
-        ]),
+        ...mapPropertyErrors('mailTemplate', ['contentHtml', 'contentPlain', 'mailTemplateTypeId', 'subject']),
     },
 
     created() {

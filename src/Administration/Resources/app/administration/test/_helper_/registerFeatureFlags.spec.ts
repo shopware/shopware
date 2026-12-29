@@ -9,10 +9,7 @@ import registerFeatureFlags from './registerFeatureFlags';
 const featureConfig = {
     shopware: {
         feature: {
-            flags: [
-                { name: 'v6.8.0.0' },
-                { name: 'ACCESSIBILITY_TWEAKS', default: true },
-            ],
+            flags: [{ name: 'v6.8.0.0' }, { name: 'ACCESSIBILITY_TWEAKS', default: true }],
         },
     },
 };

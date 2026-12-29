@@ -58,14 +58,7 @@ const createWrapper = async (privileges = [], term = '') => {
                     template: '<div><slot></slot><slot name="grid"></slot></div>',
                 },
                 'sw-entity-listing': {
-                    props: [
-                        'items',
-                        'dataSource',
-                        'allowEdit',
-                        'allowView',
-                        'allowDelete',
-                        'detailRoute',
-                    ],
+                    props: ['items', 'dataSource', 'allowEdit', 'allowView', 'allowDelete', 'detailRoute'],
                     template: `
                     <div id="mailTemplateGrid">
                         <template v-for="item in (dataSource || items)">

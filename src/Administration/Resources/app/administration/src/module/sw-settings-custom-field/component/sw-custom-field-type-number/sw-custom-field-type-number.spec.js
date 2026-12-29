@@ -57,13 +57,7 @@ async function createWrapper(customFieldOverrides = {}, isNew = true) {
                 },
                 'mt-number-field': {
                     template: '<div class="mt-number-field" />',
-                    props: [
-                        'modelValue',
-                        'numberType',
-                        'step',
-                        'digits',
-                        'label',
-                    ],
+                    props: ['modelValue', 'numberType', 'step', 'digits', 'label'],
                 },
             },
         },

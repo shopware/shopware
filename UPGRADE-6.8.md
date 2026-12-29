@@ -2403,7 +2403,7 @@ The `country.viewer` privilege no longer grants `customer:read`, `salutation:rea
 Without them, the *Address handling* tab of the country detail page shows a hint instead of the customer select of the address format preview.
 Roles that need customer data get it from `customer.viewer`.
 Extensions that relied on these reads through `country.viewer` must request them in their own privilege mapping.
-Stored roles keep their privileges until an admin saves the role again.
+Stored roles keep their privileges until they are removed in the *Detailed privileges* tab of the role.
 
 ## Deprecated password verification members in `sw-users-permissions-user-listing`
 

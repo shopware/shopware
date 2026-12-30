@@ -51,6 +51,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\CustomEntity\Exception\CustomEntityXmlParsingException;
 use Shopware\Core\System\CustomEntity\Schema\CustomEntityPersister;
 use Shopware\Core\System\CustomEntity\Schema\CustomEntitySchemaUpdater;
+use Shopware\Core\System\CustomEntity\Schema\SchemaUpdater;
 use Shopware\Core\System\CustomEntity\Xml\CustomEntityXmlSchema;
 use Shopware\Core\System\CustomEntity\Xml\Entities;
 use Shopware\Core\System\CustomEntity\Xml\Entity;
@@ -71,6 +72,7 @@ use Shopware\Core\Test\AppSystemTestBehaviour;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Lock\LockFactory;
 
 /**
  * @internal
@@ -258,6 +260,60 @@ class CustomEntityTest extends TestCase
         static::assertFalse($schema->hasTable('custom_entity_to_remove'));
 
         self::cleanUp(static::getContainer());
+    }
+
+    public function testUpdateSkipsSchemaComparisonWhenEmpty(): void
+    {
+        self::cleanUp(static::getContainer());
+
+        $schemaUpdater = $this->createMock(SchemaUpdater::class);
+        $schemaUpdater->expects($this->never())->method('applyCustomEntities');
+
+        $updater = new CustomEntitySchemaUpdater(
+            static::getContainer()->get(Connection::class),
+            static::getContainer()->get(LockFactory::class),
+            $schemaUpdater,
+        );
+
+        $updater->update();
+    }
+
+    public function testUpdateIntrospectsOnlyRelevantTables(): void
+    {
+        self::cleanUp(static::getContainer());
+
+        $entities = CustomEntityXmlSchema::createFromXmlFile(__DIR__ . '/_fixtures/custom-entity-test/Resources/install.xml');
+        static::getContainer()->get(CustomEntityPersister::class)->update($entities->toStorage());
+
+        $capturedTableNames = null;
+        $realSchemaUpdater = static::getContainer()->get(SchemaUpdater::class);
+        $schemaUpdater = $this->createMock(SchemaUpdater::class);
+        $schemaUpdater->expects($this->once())
+            ->method('applyCustomEntities')
+            ->willReturnCallback(static function (Schema $schema, array $tables) use ($realSchemaUpdater, &$capturedTableNames): Schema {
+                $capturedTableNames = array_map(
+                    static fn ($table): string => $table->getObjectName()->getUnqualifiedName()->getValue(),
+                    $schema->getTables()
+                );
+
+                /** @var list<array{name: string, fields: string}> $tables */
+                return $realSchemaUpdater->applyCustomEntities($schema, $tables);
+            });
+
+        $updater = new CustomEntitySchemaUpdater(
+            static::getContainer()->get(Connection::class),
+            static::getContainer()->get(LockFactory::class),
+            $schemaUpdater,
+        );
+
+        $updater->update();
+        self::cleanUp(static::getContainer());
+
+        static::assertIsArray($capturedTableNames);
+        static::assertContains('product', $capturedTableNames);
+        static::assertNotContains('order', $capturedTableNames);
+        static::assertNotContains('customer', $capturedTableNames);
+        static::assertNotContains('sales_channel', $capturedTableNames);
     }
 
     public function testAllowDisableIsTrueIfNoRestrictDeleteIsUsed(): void

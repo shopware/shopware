@@ -21,29 +21,31 @@ class TemplateIteratorCompilerPass implements CompilerPassInterface
 {
     public function process(ContainerBuilder $container): void
     {
-        if (!$container->hasDefinition(TemplateIterator::class)) {
-            return;
-        }
+        foreach ($container->getDefinitions() as $definition) {
+            if ($definition->getClass() !== TemplateIterator::class) {
+                continue;
+            }
 
-        $templateIterator = $container->getDefinition(TemplateIterator::class);
-        $innerReference = $templateIterator->getArgument(0);
-        if (!$innerReference instanceof Reference) {
-            return;
-        }
+            $innerReference = $definition->getArguments()[0] ?? null;
+            if (!$innerReference instanceof Reference) {
+                continue;
+            }
 
-        $innerId = (string) $innerReference;
-        if (!$container->hasDefinition($innerId)) {
-            return;
-        }
+            $innerId = (string) $innerReference;
+            if (!$container->hasDefinition($innerId)) {
+                continue;
+            }
 
-        $innerDefinition = $container->getDefinition($innerId);
-        if ($innerDefinition->getClass() !== SymfonyTemplateIterator::class) {
-            return;
-        }
+            $innerDefinition = $container->getDefinition($innerId);
+            if ($innerDefinition->getClass() !== SymfonyTemplateIterator::class) {
+                continue;
+            }
 
-        $templateIterator->setArgument(0, null);
-        $templateIterator->setArgument(3, $innerDefinition->getArgument(1));
-        $templateIterator->setArgument(4, $innerDefinition->getArgument(2));
-        $templateIterator->setArgument(5, $innerDefinition->getArgument(3));
+            $innerArgs = $innerDefinition->getArguments();
+            $definition->setArgument(0, null);
+            $definition->setArgument(3, $innerArgs[1] ?? []);
+            $definition->setArgument(4, $innerArgs[2] ?? null);
+            $definition->setArgument(5, $innerArgs[3] ?? []);
+        }
     }
 }

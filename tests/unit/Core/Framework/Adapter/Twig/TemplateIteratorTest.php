@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Adapter\Twig\TemplateIterator;
 use Shopware\Core\Framework\Bundle;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Bundle\TwigBundle\TemplateIterator as SymfonyTemplateIterator;
+use Symfony\Component\HttpKernel\Bundle\Bundle as SymfonyBundle;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
@@ -87,20 +88,38 @@ class TemplateIteratorTest extends TestCase
 
     public function testDirectFilesystemScanExcludesNodeModulesAndStripsBundlePrefix(): void
     {
-        $fixtureBundlePath = __DIR__ . '/_fixtures/template-iterator/TemplateIteratorShopwareFixtureBundle';
-        $viewsPath = $fixtureBundlePath . '/Resources/views';
+        $fixturesRoot = __DIR__ . '/_fixtures/template-iterator';
+        $fixtureBundlePath = $fixturesRoot . '/TemplateIteratorShopwareFixtureBundle';
+        $externalBundlePath = $fixturesRoot . '/ExternalFixtureBundle';
+        $defaultViewsPath = $fixturesRoot . '/default-views';
+        $extraViewsPath = $fixturesRoot . '/extra-views';
 
         $iterator = new TemplateIterator(
             null,
-            [self::FIXTURE_BUNDLE_NAME => TemplateIteratorShopwareFixtureBundle::class],
-            [self::FIXTURE_BUNDLE_NAME => ['path' => $fixtureBundlePath]],
-            twigPaths: [$viewsPath => 'custom'],
-            defaultPath: $viewsPath,
+            [
+                self::FIXTURE_BUNDLE_NAME => TemplateIteratorShopwareFixtureBundle::class,
+                'ExternalFixtureBundle' => TemplateIteratorExternalFixtureBundle::class,
+            ],
+            [
+                self::FIXTURE_BUNDLE_NAME => ['path' => $fixtureBundlePath],
+                'ExternalFixtureBundle' => ['path' => $externalBundlePath],
+            ],
+            twigPaths: [
+                $extraViewsPath => null,
+                $fixtureBundlePath . '/Resources/views' => 'custom',
+            ],
+            defaultPath: $defaultViewsPath,
             namePatterns: ['*.twig'],
         );
 
         $templateList = iterator_to_array($iterator, false);
 
+        static::assertContains('app-root.html.twig', $templateList);
+        static::assertNotContains('bundles/ExternalFixtureBundle/override.html.twig', $templateList);
+        static::assertContains('@ExternalFixture/override.html.twig', $templateList);
+        static::assertContains('@ExternalFixture/external.html.twig', $templateList);
+        static::assertContains('@!ExternalFixture/external.html.twig', $templateList);
+        static::assertContains('form.html.twig', $templateList);
         static::assertContains('components/button.html.twig', $templateList);
         static::assertContains('files/agentic/llms.txt.twig', $templateList);
         static::assertContains('@!' . self::FIXTURE_BUNDLE_NAME . '/components/button.html.twig', $templateList);
@@ -130,4 +149,11 @@ final class TemplateIteratorShopwareFixtureBundle extends Bundle
     {
         return $this->fixturePath;
     }
+}
+
+/**
+ * @internal
+ */
+final class TemplateIteratorExternalFixtureBundle extends SymfonyBundle
+{
 }

@@ -21,12 +21,16 @@ framework:
             # cache.adapter.array (which clears on ResetInterface::reset()).
             cache.object:
                 adapter: shopware.test.cache.adapter.reset_safe_array
+                provider: ~
             cache.http:
                 adapter: shopware.test.cache.adapter.reset_safe_array
+                provider: ~
             cache.tags:
                 adapter: shopware.test.cache.adapter.reset_safe_array
+                provider: ~
             cache.rate_limiter:
                 adapter: shopware.test.cache.adapter.reset_safe_array
+                provider: ~
             cache.serializer:
                 adapter: cache.adapter.array
             cache.annotations:

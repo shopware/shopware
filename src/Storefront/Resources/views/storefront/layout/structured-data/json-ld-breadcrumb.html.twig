@@ -1,5 +1,10 @@
 {% block layout_structured_data_breadcrumb %}
-    {% if not feature('BREADCRUMB_REWORK') %}
+    {% set isBreadcrumbRework = false %}
+    {% if feature('BREADCRUMB_REWORK') %}
+        {% set isBreadcrumbRework = true %}
+    {% endif %}
+
+    {% if not isBreadcrumbRework %}
         {% if category is defined and category %}
             {% set breadcrumbItems = sw_breadcrumb_full(category, context) %}
         {% elseif categoryId is defined and categoryId %}
@@ -10,23 +15,35 @@
     {% if breadcrumbItems is defined and breadcrumbItems|length > 0 %}
         {% set itemListElement = [] %}
         {% for breadcrumbCategory in breadcrumbItems %}
-            {% if feature('BREADCRUMB_REWORK') %}
-                {% set listItem = {
-                    '@type': 'ListItem',
-                    position: loop.index,
-                    name: breadcrumbCategory.name
-                } %}
+            {% if isBreadcrumbRework %}
                 {% if breadcrumbCategory.type !== 'folder' %}
-                    {% set listItem = listItem|merge({item: seoUrl('frontend.navigation.page', { navigationId: breadcrumbCategory.categoryId })}) %}
+                    {% set listItem = {
+                        '@type': 'ListItem',
+                        position: loop['index'],
+                        name: breadcrumbCategory.name,
+                        item: seoUrl('frontend.navigation.page', { navigationId: breadcrumbCategory.categoryId })
+                    } %}
+                {% else %}
+                    {% set listItem = {
+                        '@type': 'ListItem',
+                        position: loop['index'],
+                        name: breadcrumbCategory.name
+                    } %}
                 {% endif %}
             {% else %}
-                {% set listItem = {
-                    '@type': 'ListItem',
-                    position: loop.index,
-                    name: breadcrumbCategory.translated.name
-                } %}
                 {% if breadcrumbCategory.seoUrl %}
-                    {% set listItem = listItem|merge({item: breadcrumbCategory.seoUrl}) %}
+                    {% set listItem = {
+                        '@type': 'ListItem',
+                        position: loop['index'],
+                        name: breadcrumbCategory.translated['name'],
+                        item: breadcrumbCategory.seoUrl
+                    } %}
+                {% else %}
+                    {% set listItem = {
+                        '@type': 'ListItem',
+                        position: loop['index'],
+                        name: breadcrumbCategory.translated['name']
+                    } %}
                 {% endif %}
             {% endif %}
             {% set itemListElement = itemListElement|merge([listItem]) %}

@@ -1,16 +1,27 @@
 {# @sw-package framework #}
 
 {% block layout_breadcrumb_inner %}
+    {% set isBreadcrumbRework = false %}
     {% if feature('BREADCRUMB_REWORK') %}
+        {% set isBreadcrumbRework = true %}
+    {% endif %}
+
+    {% set isV68 = false %}
+    {% if feature('v6.8.0.0') %}
+        {% set isV68 = true %}
+    {% endif %}
+
+    {% if isBreadcrumbRework %}
         {% if breadcrumb and breadcrumb|length > 0 %}
             {% set breadcrumbCollection = breadcrumb %}
-        {% elseif not feature('v6.8.0.0') and breadcrumbCollection and breadcrumbCollection|length > 0 %}
+        {% elseif not isV68 and breadcrumbCollection and breadcrumbCollection|length > 0 %}
             {# @deprecated tag:v6.8.0 - Passing the breadcrumb entries as `breadcrumbCollection` will be removed, pass them as `breadcrumb` instead #}
         {% else %}
             {% return %}
         {% endif %}
 
         {% set activeId = breadcrumbCollection|last.categoryId %}
+        {% set breadcrumbDivider = 'url(data:image/svg+xml,' ~ source('@Storefront/assets/icon/solid/arrow-medium-right.svg')|url_encode ~ ')' %}
     {% else %}
         {% if category %}
             {% set breadcrumbCategories = sw_breadcrumb_full(category, context) %}
@@ -30,22 +41,26 @@
 
         {# @deprecated tag:v6.8.0 - Variable `breadcrumbKeys` will be removed, use `loop.last` instead #}
         {% set breadcrumbKeys = breadcrumbCategories|keys %}
+        {% set lastBreadcrumbKey = breadcrumbKeys|last %}
     {% endif %}
 
-    {% set breadcrumbDivider = 'url(data:image/svg+xml,' ~ source('@Storefront/assets/icon/solid/arrow-medium-right.svg')|url_encode ~ ')' %}
+    {% set isJsonLdActive = false %}
+    {% if feature('JSON_LD_DATA') %}
+        {% set isJsonLdActive = true %}
+    {% endif %}
 
     {% block layout_breadcrumb_container %}
-        <nav aria-label="breadcrumb"{% if feature('BREADCRUMB_REWORK') %} style="--bs-breadcrumb-divider: {{ breadcrumbDivider }};"{% endif %}>
+        <nav aria-label="breadcrumb"{% if isBreadcrumbRework %} style="--bs-breadcrumb-divider: {{ breadcrumbDivider }};"{% endif %}>
             {% block layout_breadcrumb_list %}
                 {# @deprecated tag:v6.8.0 - BreadcrumbList microdata replaced by JSON-LD in json-ld-breadcrumb.html.twig. Will be removed. #}
                 <ol class="breadcrumb"
-                    {% if not feature('JSON_LD_DATA') %}
+                    {% if not isJsonLdActive %}
                     itemscope
                     itemtype="https://schema.org/BreadcrumbList"
                     {% endif %}>
-                    {% for breadcrumb in (feature('BREADCRUMB_REWORK') ? breadcrumbCollection : breadcrumbCategories) %}
-                        {% if feature('BREADCRUMB_REWORK') %}
-                            {% if not feature('v6.8.0.0') %}
+                    {% for breadcrumb in (isBreadcrumbRework ? breadcrumbCollection : breadcrumbCategories) %}
+                        {% if isBreadcrumbRework %}
+                            {% if not isV68 %}
                                 {# @deprecated tag:v6.8.0 - Variable `breadcrumbCategory` will be removed, use `breadcrumb` instead #}
                                 {% set breadcrumbCategory = breadcrumb %}
                             {% endif %}
@@ -62,7 +77,7 @@
                             {# @deprecated tag:v6.8.0 - Variable `key` will be replaced by `categoryId` #}
                             {% set key = breadcrumbCategory.id %}
                             {% set type = breadcrumbCategory.type %}
-                            {% set name = breadcrumbCategory.translated.name %}
+                            {% set name = breadcrumbCategory.translated['name'] %}
                             {% set categoryUrl = breadcrumbCategory.seoUrl %}
                             {% set shouldOpenInNewTab = breadcrumbCategory.shouldOpenInNewTab %}
                             {% set isActive = key is same as(activeId) %}
@@ -72,14 +87,14 @@
                             {# @deprecated tag:v6.8.0 - BreadcrumbList ListItem microdata replaced by JSON-LD in json-ld-breadcrumb.html.twig. Will be removed. #}
                             <li class="breadcrumb-item"
                                 {% if isActive %}aria-current="page"{% endif %}
-                                {% if not feature('JSON_LD_DATA') %}
+                                {% if not isJsonLdActive %}
                                 itemprop="itemListElement"
                                 itemscope
                                 itemtype="https://schema.org/ListItem"
                                 {% endif %}>
                                 {% if type == 'folder' %}
                                     {# @deprecated tag:v6.8.0 - BreadcrumbList item microdata replaced by JSON-LD in json-ld-breadcrumb.html.twig. Will be removed. #}
-                                    {% if not feature('JSON_LD_DATA') %}
+                                    {% if not isJsonLdActive %}
                                         <div itemprop="item">
                                             <div itemprop="name">{{ name }}</div>
                                         </div>
@@ -92,25 +107,25 @@
                                        class="breadcrumb-link{% if isActive %} is-active{% endif %}"
                                        title="{{ name }}"
                                        {% if shouldOpenInNewTab %}target="_blank"{% endif %}
-                                       {% if not feature('JSON_LD_DATA') %}itemprop="item"{% endif %}>
-                                        {% if not feature('JSON_LD_DATA') %}
+                                       {% if not isJsonLdActive %}itemprop="item"{% endif %}>
+                                        {% if not isJsonLdActive %}
                                             <link itemprop="url"
                                                   href="{{ categoryUrl }}">
                                         {% endif %}
-                                        <span class="breadcrumb-title" {% if not feature('JSON_LD_DATA') %}itemprop="name"{% endif %}>{{ name }}</span>
+                                        <span class="breadcrumb-title" {% if not isJsonLdActive %}itemprop="name"{% endif %}>{{ name }}</span>
                                     </a>
                                 {% endif %}
                                 {# @deprecated tag:v6.8.0 - BreadcrumbList position microdata replaced by JSON-LD in json-ld-breadcrumb.html.twig. Will be removed. #}
-                                {% if not feature('JSON_LD_DATA') %}
-                                    <meta itemprop="position" content="{{ loop.index }}">
+                                {% if not isJsonLdActive %}
+                                    <meta itemprop="position" content="{{ loop['index'] }}">
                                 {% endif %}
                             </li>
                         {% endblock %}
 
-                        {% if not feature('BREADCRUMB_REWORK') %}
+                        {% if not isBreadcrumbRework %}
                             {# @deprecated tag:v6.8.0 - Block will be removed, the separator has been moved to a CSS only solution - Extend the `layout_breadcrumb_list_item` block if needed #}
                             {% block layout_breadcrumb_placeholder %}
-                                {% if key != breadcrumbKeys|last %}
+                                {% if key != lastBreadcrumbKey %}
                                     <div class="breadcrumb-placeholder" aria-hidden="true">
                                         {% sw_icon 'arrow-medium-right' style { size: 'fluid', pack: 'solid' } %}
                                     </div>

@@ -227,6 +227,48 @@ class AdminSearchRegistryTest extends TestCase
         }
     }
 
+    public function testIterateKeepsTheLiveIndexFromBeforeTheUpdateAsWriteTarget(): void
+    {
+        $live = 'sw-admin-promotion-listing_1000';
+        $interrupted = 'sw-admin-promotion-listing_2000';
+
+        $this->client->indices()->create(['index' => $live]);
+        $this->client->indices()->putAlias(['index' => $live, 'name' => 'sw-admin-promotion-listing']);
+
+        $this->connection->insert('admin_elasticsearch_index_task', [
+            'id' => Uuid::randomBytes(),
+            '`entity`' => 'promotion',
+            '`index`' => $live,
+            '`alias`' => 'sw-admin-promotion-listing',
+            'doc_count' => 250,
+        ]);
+        $this->connection->insert('admin_elasticsearch_index_task', [
+            'id' => Uuid::randomBytes(),
+            '`entity`' => 'promotion',
+            '`index`' => $interrupted,
+            '`alias`' => 'sw-admin-promotion-listing',
+            'doc_count' => 100,
+            'total_count' => 250,
+        ]);
+
+        $this->connection->beginTransaction();
+
+        try {
+            static::getContainer()->get('promotion.repository')->create([['name' => 'promotion', 'active' => true]], Context::createDefaultContext());
+
+            $this->registry->iterate(new AdminIndexingBehavior(false, [], ['promotion']));
+
+            $targets = $this->connection->fetchFirstColumn('SELECT `index` FROM `admin_elasticsearch_index_task` WHERE `entity` = \'promotion\' ORDER BY `index`');
+        } finally {
+            $this->connection->rollBack();
+        }
+
+        static::assertCount(2, $targets);
+        static::assertContains($live, $targets);
+        static::assertNotContains($interrupted, $targets);
+        static::assertSame([$live], array_keys($this->client->indices()->getAlias(['name' => 'sw-admin-promotion-listing'])));
+    }
+
     public function testRefresh(): void
     {
         $c = static::getContainer()->get(Connection::class);

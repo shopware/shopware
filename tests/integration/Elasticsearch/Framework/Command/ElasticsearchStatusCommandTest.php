@@ -81,10 +81,10 @@ class ElasticsearchStatusCommandTest extends TestCase
      */
     public static function taskProvider(): iterable
     {
-        yield 'completed task' => [0, 100, 'completed'];
+        yield 'finished task waiting for the alias swap' => [0, 100, 'waiting for alias swap'];
         yield 'stored total determines progress' => [25, 100, '75/100'];
-        yield 'existing task without initial total' => [25, null, 'Remaining items: 25'];
-        yield 'empty initial total with new work' => [25, 0, 'Remaining items: 25'];
+        yield 'existing task without initial total' => [25, null, '| - '];
+        yield 'empty initial total with new work' => [25, 0, '| - '];
         yield 'remaining exceeds initial total' => [125, 100, '0/100'];
     }
 }

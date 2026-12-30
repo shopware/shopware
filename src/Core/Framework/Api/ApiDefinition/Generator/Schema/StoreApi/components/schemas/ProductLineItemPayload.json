@@ -18,6 +18,7 @@
                     "markAsTopseller",
                     "optionIds",
                     "options",
+                    "packUnit",
                     "parentId",
                     "productNumber",
                     "propertyIds",

@@ -47,8 +47,23 @@ keys
   sw-dashboard.news.defaultCtaLabel
   sw-dashboard.news.dismissLabel  {title}
   sw-dashboard.news.dismissMessage  {title}
+  sw-dashboard.news.emptyState.allDismissed.description
+  sw-dashboard.news.emptyState.allDismissed.headline
+  sw-dashboard.news.emptyState.error.description
+  sw-dashboard.news.emptyState.error.headline
+  sw-dashboard.news.emptyState.noNews.description
+  sw-dashboard.news.emptyState.noNews.headline
+  sw-dashboard.news.emptyState.nothingDismissed.description
+  sw-dashboard.news.emptyState.nothingDismissed.headline
   sw-dashboard.news.headline
+  sw-dashboard.news.intro
   sw-dashboard.news.opensInNewTab
+  sw-dashboard.news.restoreLabel  {title}
+  sw-dashboard.news.retry
+  sw-dashboard.news.saveError
+  sw-dashboard.news.showAll
+  sw-dashboard.news.tabAll
+  sw-dashboard.news.tabDismissed
   sw-dashboard.news.undo
   sw-dashboard.todayStats.headline
   sw-dashboard.todayStats.orderTime

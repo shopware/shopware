@@ -24,6 +24,7 @@ async function createWrapper(item: DashboardNewsItem, link = routeLink) {
         global: {
             stubs: {
                 'router-link': RouterLinkStub,
+                'sw-dashboard-news-category': true,
                 'mt-button': {
                     template: '<button class="mt-button"><slot /></button>',
                 },
@@ -73,18 +74,10 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news-row', () => {
     });
 
     /** @characterization */
-    it.each<[DashboardNewsItem['category'], string]>([
-        ['release', 'regular-megaphone'],
-        ['product', 'regular-tag'],
-        ['ai', 'regular-sparkles'],
-        ['event', 'solid-clock'],
-        [undefined, 'regular-megaphone'],
-    ])('shows the category %s in its colours and icon', async (category, icon) => {
-        const wrapper = await createWrapper({ ...routeItem, category });
-        const tile = wrapper.find('.sw-dashboard-news-row__category');
+    it('shows the category of the item', async () => {
+        const wrapper = await createWrapper(routeItem);
 
-        expect(tile.classes()).toContain(`sw-dashboard-news-row__category--${category ?? 'none'}`);
-        expect(tile.find('.mt-icon').attributes('data-name')).toBe(icon);
+        expect(wrapper.find('sw-dashboard-news-category-stub').attributes('category')).toBe('product');
     });
 
     /** @characterization */

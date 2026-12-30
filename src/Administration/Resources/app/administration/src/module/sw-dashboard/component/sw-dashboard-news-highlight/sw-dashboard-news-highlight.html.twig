@@ -1,7 +1,7 @@
 {% block sw_dashboard_news_highlight %}
 <article
     class="sw-dashboard-news-highlight"
-    :class="{ 'sw-dashboard-news-highlight--wide': wide }"
+    :class="`sw-dashboard-news-highlight--${layout}`"
 >
     {% block sw_dashboard_news_highlight_image %}
     <img
@@ -12,6 +12,15 @@
         loading="lazy"
         referrerpolicy="no-referrer"
     >
+    <div
+        v-else
+        class="sw-dashboard-news-highlight__image"
+    >
+        <sw-dashboard-news-category
+            :category="item.category"
+            banner
+        />
+    </div>
     {% endblock %}
 
     {% block sw_dashboard_news_highlight_body %}
@@ -25,7 +34,7 @@
         </h3>
 
         <p
-            v-if="wide"
+            v-if="layout !== 'card'"
             class="sw-dashboard-news-highlight__text"
         >
             {{ item.text }}
@@ -42,7 +51,7 @@
 
             <template v-if="link.isExternal">
                 <mt-icon
-                    class="sw-dashboard-news-highlight__action-icon"
+                    class="sw-dashboard-news-highlight__action-icon sw-dashboard-news-highlight__action-icon--external"
                     name="regular-external-link-s"
                     size="var(--scale-size-8)"
                     decorative
@@ -66,12 +75,12 @@
         <mt-button
             variant="tertiary"
             size="x-small"
-            :aria-label="$t('sw-dashboard.news.dismissLabel', { title: item.title })"
-            @click="$emit('dismiss', item.id)"
+            :aria-label="dismissLabel"
+            @click="onDismissOrRestore"
         >
             <mt-icon
                 name="regular-times-s"
-                size="var(--scale-size-6)"
+                :size="layout === 'list' ? 'var(--scale-size-10)' : 'var(--scale-size-6)'"
                 decorative
             />
         </mt-button>

@@ -2,10 +2,6 @@
     display: flex;
     align-items: center;
 
-    & + & {
-        border-top: 1px solid var(--color-border-secondary-default);
-    }
-
     &:hover {
         background: var(--color-interaction-secondary-hover);
     }
@@ -53,38 +49,6 @@
             &:not(:hover, :focus-within) &__dismiss {
                 display: none;
             }
-        }
-    }
-
-    &__category {
-        display: flex;
-        flex-shrink: 0;
-        align-items: center;
-        justify-content: center;
-        width: var(--scale-size-36);
-        height: var(--scale-size-36);
-        border-radius: var(--border-radius-m);
-        background: var(--color-background-tertiary-default);
-        color: var(--color-icon-secondary-default);
-
-        &--release {
-            background: var(--color-background-brand-default);
-            color: var(--color-icon-brand-default);
-        }
-
-        &--product {
-            background: var(--color-background-positive-default);
-            color: var(--color-icon-positive-default);
-        }
-
-        &--ai {
-            background: var(--color-background-accent-default);
-            color: var(--color-icon-accent-default);
-        }
-
-        &--event {
-            background: var(--color-pumpkin-50);
-            color: var(--color-pink-300);
         }
     }
 

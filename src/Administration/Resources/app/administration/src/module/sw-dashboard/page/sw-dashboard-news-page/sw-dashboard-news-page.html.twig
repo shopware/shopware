@@ -1,0 +1,100 @@
+{% block sw_dashboard_news_page %}
+<sw-page class="sw-dashboard-news-page">
+    <template #smart-bar-header>
+        {% block sw_dashboard_news_page_smart_bar_header %}
+        <h2>{{ $t('sw-dashboard.news.headline') }}</h2>
+        {% endblock %}
+    </template>
+
+    <template #content>
+        {% block sw_dashboard_news_page_content %}
+        <sw-card-view>
+            <div class="sw-dashboard-news-page__content">
+                {% block sw_dashboard_news_page_intro %}
+                <p class="sw-dashboard-news-page__intro">
+                    {{ $t('sw-dashboard.news.intro') }}
+                </p>
+                {% endblock %}
+
+                {% block sw_dashboard_news_page_tabs %}
+                <mt-tabs
+                    position-identifier="sw-dashboard-news-page"
+                    :default-item="activeTab"
+                    :items="tabs"
+                    :use-routes-for-extensions="false"
+                    @new-item-active="activeTab = $event"
+                />
+                {% endblock %}
+
+                {% block sw_dashboard_news_page_panel %}
+                <div
+                    v-if="activeNewsTab"
+                    ref="panel"
+                    class="sw-dashboard-news-page__panel"
+                    role="tabpanel"
+                    tabindex="-1"
+                    :aria-label="activeNewsTab.label"
+                    :aria-busy="isLoading"
+                >
+                    {% block sw_dashboard_news_page_loading %}
+                    <div v-if="isLoading">
+                        <mt-skeleton-bar
+                            v-for="index in 3"
+                            :key="index"
+                            class="sw-dashboard-news-page__skeleton"
+                        />
+                    </div>
+                    {% endblock %}
+
+                    {% block sw_dashboard_news_page_empty_state %}
+                    <mt-empty-state
+                        v-else-if="emptyState"
+                        class="sw-dashboard-news-page__empty-state"
+                        centered
+                        :icon="emptyStateIcon"
+                        :headline="$t(`sw-dashboard.news.emptyState.${emptyState}.headline`)"
+                        :description="$t(`sw-dashboard.news.emptyState.${emptyState}.description`)"
+                    >
+                        <template
+                            v-if="hasError"
+                            #button
+                        >
+                            <mt-button
+                                variant="secondary"
+                                @click="onRetry"
+                            >
+                                {{ $t('sw-dashboard.news.retry') }}
+                            </mt-button>
+                        </template>
+                    </mt-empty-state>
+                    {% endblock %}
+
+                    {% block sw_dashboard_news_page_months %}
+                    <template v-else>
+                        <section
+                            v-for="(items, month) in itemsByMonth"
+                            :key="month"
+                            class="sw-dashboard-news-page__month"
+                        >
+                            <h2 class="sw-dashboard-news-page__month-headline">
+                                {{ month }}
+                            </h2>
+
+                            <sw-dashboard-news-list
+                                :items="items"
+                                :links="links"
+                                :is-dismissed="isDismissedTab"
+                                @dismiss="onDismiss"
+                                @restore="onRestore"
+                            />
+                        </section>
+                    </template>
+                    {% endblock %}
+                </div>
+                {% endblock %}
+            </div>
+        </sw-card-view>
+        {% endblock %}
+    </template>
+</sw-page>
+{% endblock %}

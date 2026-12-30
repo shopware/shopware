@@ -5,6 +5,22 @@
     max-width: 60rem;
     margin: 0 auto var(--scale-size-48);
 
+    &__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--scale-size-12);
+    }
+
+    // More specific than the scoped styles of Meteor
+    &__header &__show-all.mt-link {
+        flex-shrink: 0;
+        column-gap: var(--scale-size-4);
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+        font-weight: var(--font-weight-medium);
+    }
+
     &__headline {
         margin: 0;
         color: var(--color-text-primary-default);
@@ -23,15 +39,5 @@
         @media (min-width: 64rem) {
             flex-direction: row;
         }
-    }
-
-    &__rows {
-        margin: 0;
-        padding: 0;
-        overflow: hidden;
-        list-style: none;
-        border: 1px solid var(--color-border-secondary-default);
-        border-radius: var(--border-radius-card);
-        background: var(--color-elevation-surface-default);
     }
 }

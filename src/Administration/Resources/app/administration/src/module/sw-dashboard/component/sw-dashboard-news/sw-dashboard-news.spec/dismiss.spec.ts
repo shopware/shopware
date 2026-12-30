@@ -144,7 +144,7 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news - dismiss', () => 
     });
 
     /** @characterization */
-    it.activeFeatureFlags(['DASHBOARD_NEWS'])('keeps an item hidden when saving fails', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('keeps an item hidden and shows an error when saving fails', async () => {
         const upsert = jest.fn().mockRejectedValue(new Error('fail'));
         const { wrapper } = await createWrapper({ items: [row('r1'), row('r2')], upsert });
         await flushPromises();
@@ -153,6 +153,9 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news - dismiss', () => 
         await flushPromises();
 
         expect(wrapper.findAll('.row').map((node) => node.text())).toEqual(['r2']);
+        expect(snackbars.value).toContainEqual(
+            expect.objectContaining({ variant: 'error', message: 'sw-dashboard.news.saveError' }),
+        );
     });
 
     /** @characterization */
@@ -206,12 +209,13 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news - dismiss', () => 
     });
 
     /** @characterization */
-    it.activeFeatureFlags(['DASHBOARD_NEWS'])('brings the section back when its only item is restored', async () => {
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('keeps the way to the news page when all items are dismissed', async () => {
         const { wrapper } = await createWrapper({ items: [row('r1')] });
         await flushPromises();
 
         await wrapper.find('.row').trigger('click');
-        expect(wrapper.find('.sw-dashboard-news').exists()).toBe(false);
+        expect(wrapper.find('.row').exists()).toBe(false);
+        expect(wrapper.find('.sw-dashboard-news__show-all').exists()).toBe(true);
 
         snackbars.value[0].link?.onClick?.();
         await flushPromises();

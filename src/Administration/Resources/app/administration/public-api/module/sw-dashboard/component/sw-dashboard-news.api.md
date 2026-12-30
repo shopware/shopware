@@ -11,36 +11,16 @@ component sw-dashboard-news  private  ts  [private]
   template src/module/sw-dashboard/component/sw-dashboard-news/sw-dashboard-news.html.twig  [private]
   visibility-source export  [private]
 
-inject
-  acl  [private]
-  appModulesService  [private]
-  dashboardNewsService  [private]
-  userConfigService  [private]
-
-data
-  apps: any  [private]
-  canSaveDismissedIds: any  [private]
-  dismissedIds: any  [private]
-  isLoading: any  [private]
-  items: any  [private]
-  snackbarIds: any  [private]
-
 computed
   highlights: DashboardNewsItem[]  [private]
   isEnabled: boolean  [private]
   isVisible: boolean  [private]
-  links: Map<string, DashboardNewsLink>  [private]
   rows: DashboardNewsItem[]  [private]
-  visibleItems: DashboardNewsItem[]  [private]
 
 methods
-  createdComponent(): Promise<any>  [private]
-  loadApps(items: DashboardNewsItem[]): Promise<AppModuleDefinition[]>  [private]
-  loadDismissedIds(): Promise<string[]>  [private]
-  offerUndo(id: string): any  [private]
+  createdComponent(): any  [private]
+  focusItem(id: string): any  [private]
   onDismiss(id: string): any  [private]
-  onUndo(id: string): any  [private]
-  saveDismissedIds(): any  [private]
 
 blocks
   sw_dashboard_news  [private]
@@ -48,9 +28,11 @@ blocks
       sw_dashboard_news_highlights  [private]
       sw_dashboard_news_rows  [after v-if] [private]
     sw_dashboard_news_headline  [private]
+    sw_dashboard_news_show_all  [private]
 
 refs
   headline  -> h2  block=sw_dashboard_news_headline  [private]
-  newsItems  -> sw-dashboard-news-highlight  list  block=sw_dashboard_news_highlights  [private]
-  newsItems  -> sw-dashboard-news-row  list  block=sw_dashboard_news_rows  [private]
+
+notes
+  unresolved options setup  [private]
 ```

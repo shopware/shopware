@@ -1,5 +1,5 @@
 {% block sw_dashboard_news_row %}
-<li class="sw-dashboard-news-row">
+<div class="sw-dashboard-news-row">
     {% block sw_dashboard_news_row_link %}
     <component
         :is="link.component"
@@ -7,16 +7,7 @@
         class="sw-dashboard-news-row__link"
     >
         {% block sw_dashboard_news_row_category %}
-        <span
-            class="sw-dashboard-news-row__category"
-            :class="categoryClass"
-        >
-            <mt-icon
-                :name="categoryIcon"
-                size="var(--scale-size-18)"
-                decorative
-            />
-        </span>
+        <sw-dashboard-news-category :category="item.category" />
         {% endblock %}
 
         {% block sw_dashboard_news_row_heading %}
@@ -61,5 +52,5 @@
         </mt-button>
     </div>
     {% endblock %}
-</li>
+</div>
 {% endblock %}

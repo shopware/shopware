@@ -1,0 +1,13 @@
+.sw-dashboard-news-list {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    list-style: none;
+    border: 1px solid var(--color-border-secondary-default);
+    border-radius: var(--border-radius-card);
+    background: var(--color-elevation-surface-default);
+
+    &__item + &__item {
+        border-top: 1px solid var(--color-border-secondary-default);
+    }
+}

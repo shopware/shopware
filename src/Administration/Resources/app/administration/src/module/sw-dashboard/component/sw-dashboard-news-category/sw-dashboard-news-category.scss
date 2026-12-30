@@ -1,0 +1,52 @@
+.sw-dashboard-news-category {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-background-tertiary-default);
+    color: var(--color-icon-secondary-default);
+
+    &:not(&--banner) {
+        width: var(--scale-size-36);
+        height: var(--scale-size-36);
+        border-radius: var(--border-radius-m);
+    }
+
+    // Fills the box of the image
+    &--banner {
+        height: 100%;
+    }
+
+    &--release {
+        background: var(--color-background-brand-default);
+        color: var(--color-icon-brand-default);
+    }
+
+    &--product {
+        background: var(--color-background-positive-default);
+        color: var(--color-icon-positive-default);
+    }
+
+    &--ai {
+        background: var(--color-background-accent-default);
+        color: var(--color-icon-accent-default);
+    }
+
+    &--event {
+        background: var(--color-pumpkin-50);
+        color: var(--color-pink-300);
+    }
+
+    &__icon {
+        display: flex;
+    }
+
+    &--banner &__icon {
+        align-items: center;
+        justify-content: center;
+        width: 3.25rem;
+        height: 3.25rem;
+        border-radius: var(--border-radius-l);
+        background: var(--color-elevation-surface-default);
+    }
+}

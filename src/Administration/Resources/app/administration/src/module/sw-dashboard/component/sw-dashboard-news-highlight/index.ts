@@ -24,15 +24,21 @@ export default Shopware.Component.wrapComponentConfig({
             required: true,
         },
 
-        // The only highlight is one wide card with its text
-        wide: {
+        // The only highlight is one wide card with its text, on the news page every item is part of a list
+        layout: {
+            type: String as PropType<'card' | 'wide' | 'list'>,
+            required: false,
+            default: 'card',
+        },
+
+        isDismissed: {
             type: Boolean,
             required: false,
             default: false,
         },
     },
 
-    emits: ['dismiss'],
+    emits: ['dismiss', 'restore'],
 
     computed: {
         sourceLine(): string {
@@ -48,6 +54,18 @@ export default Shopware.Component.wrapComponentConfig({
             ]
                 .filter(Boolean)
                 .join(' · ');
+        },
+
+        dismissLabel(): string {
+            return this.$t(this.isDismissed ? 'sw-dashboard.news.restoreLabel' : 'sw-dashboard.news.dismissLabel', {
+                title: this.item.title,
+            });
+        },
+    },
+
+    methods: {
+        onDismissOrRestore() {
+            this.$emit(this.isDismissed ? 'restore' : 'dismiss', this.item.id);
         },
     },
 });

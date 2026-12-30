@@ -932,6 +932,7 @@ It uses the same elements as `<cookies>` in the app manifest, plus three attribu
 `when-config` and `when-not-empty` also work on `<group>` and on the cookies inside its `<entries>`.
 If both are set, both have to match.
 An invalid file fails the container build with an error that names the file.
+If your plugin already has an unrelated file at this path, rename it.
 Clear the cache after changing the file in production.
 
 The file can replace a `CookieProviderInterface` decorator, which is deprecated for 6.9, or a `CookieGroupCollectEvent` subscriber that only adds cookies.

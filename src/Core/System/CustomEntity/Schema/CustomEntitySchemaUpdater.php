@@ -2,8 +2,10 @@
 
 namespace Shopware\Core\System\CustomEntity\Schema;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Shopware\Core\Framework\Log\Package;
@@ -23,6 +25,8 @@ class CustomEntitySchemaUpdater
 {
     private const COMMENT = 'custom-entity-element';
 
+    private const ASSOCIATION_TYPES = ['many-to-one', 'one-to-many', 'many-to-many', 'one-to-one'];
+
     public function __construct(
         private readonly Connection $connection,
         private readonly LockFactory $lockFactory,
@@ -36,7 +40,10 @@ class CustomEntitySchemaUpdater
             /** @var list<array{name: string, fields: string}> $tables */
             $tables = $this->connection->fetchAllAssociative('SELECT name, fields FROM custom_entity');
 
-            $schema = new Schema($this->connection->createSchemaManager()->introspectTables());
+            $schema = $this->introspectRelevantSchema($tables);
+            if ($tables === [] && $schema->getTables() === []) {
+                return;
+            }
 
             $updated = $this->schemaUpdater->applyCustomEntities($this->cleanup($schema), $tables);
             $this->applyNewSchema($schema, $updated);
@@ -58,6 +65,9 @@ class CustomEntitySchemaUpdater
     {
         $schemaManager = $this->connection->createSchemaManager();
         $queries = $this->getPlatform()->getAlterSchemaSQL($schemaManager->createComparator()->compareSchemas($baseSchema, $update));
+        if ($queries === []) {
+            return;
+        }
 
         // Store the current value of foreign key checks and disable them
         // This is a temporary fix until there is answer for https://github.com/doctrine/dbal/issues/6706
@@ -85,6 +95,113 @@ class CustomEntitySchemaUpdater
     private function getPlatform(): AbstractPlatform
     {
         return $this->connection->getDatabasePlatform();
+    }
+
+    /**
+     * @param list<array{name: string, fields: string}> $customEntities
+     */
+    private function introspectRelevantSchema(array $customEntities): Schema
+    {
+        $schemaManager = $this->connection->createSchemaManager();
+        if (!$this->getPlatform() instanceof AbstractMySQLPlatform) {
+            return new Schema($schemaManager->introspectTables());
+        }
+
+        $desiredTables = $this->collectDesiredTableNames($customEntities);
+        $params = ['comment' => self::COMMENT];
+        $types = [];
+
+        $tableFilter = 'TABLE_COMMENT = :comment';
+        if ($desiredTables !== []) {
+            $tableFilter = '(TABLE_COMMENT = :comment OR LOWER(TABLE_NAME) IN (:tables))';
+            $params['tables'] = $desiredTables;
+            $types['tables'] = ArrayParameterType::STRING;
+        }
+
+        /** @var list<string> $tableNames */
+        $tableNames = $this->connection->fetchFirstColumn(
+            \sprintf(
+                'SELECT TABLE_NAME FROM information_schema.TABLES
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = \'BASE TABLE\' AND %s
+                UNION
+                SELECT TABLE_NAME FROM information_schema.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_COMMENT = :comment
+                UNION
+                SELECT TABLE_NAME FROM information_schema.TABLE_CONSTRAINTS
+                    WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = \'FOREIGN KEY\' AND LEFT(CONSTRAINT_NAME, 6) = \'fk_ce_\'',
+                $tableFilter,
+            ),
+            $params,
+            $types,
+        );
+
+        $tables = [];
+        foreach ($tableNames as $tableName) {
+            if ($tableName === '') {
+                continue;
+            }
+
+            $tables[] = $schemaManager->introspectTableByQuotedName($tableName);
+        }
+
+        return new Schema($tables);
+    }
+
+    /**
+     * @param list<array{name: string, fields: string}> $customEntities
+     *
+     * @return list<string>
+     */
+    private function collectDesiredTableNames(array $customEntities): array
+    {
+        $tableNames = [];
+        $hasTranslatable = false;
+
+        foreach ($customEntities as $customEntity) {
+            $entityName = strtolower($customEntity['name']);
+            if ($entityName !== '') {
+                $tableNames[$entityName] = true;
+            }
+
+            $fields = \json_decode($customEntity['fields'], true);
+            if (!\is_array($fields)) {
+                continue;
+            }
+
+            foreach ($fields as $field) {
+                if (!\is_array($field)) {
+                    continue;
+                }
+
+                if (($field['translatable'] ?? false) === true) {
+                    $hasTranslatable = true;
+                    if ($entityName !== '') {
+                        $tableNames[$entityName . '_translation'] = true;
+                    }
+                }
+
+                $type = $field['type'] ?? null;
+                if (!\is_string($type) || !\in_array($type, self::ASSOCIATION_TYPES, true)) {
+                    continue;
+                }
+
+                $reference = $field['reference'] ?? null;
+                if (\is_string($reference) && $reference !== '') {
+                    $tableNames[strtolower($reference)] = true;
+                }
+
+                $fieldName = $field['name'] ?? null;
+                if ($type === 'many-to-many' && $entityName !== '' && \is_string($fieldName) && $fieldName !== '') {
+                    $tableNames[$entityName . '_' . strtolower($fieldName)] = true;
+                }
+            }
+        }
+
+        if ($hasTranslatable) {
+            $tableNames['language'] = true;
+        }
+
+        return array_keys($tableNames);
     }
 
     private function cleanup(Schema $schema): Schema

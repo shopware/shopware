@@ -6,6 +6,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\Table;
 use PHPUnit\Framework\Attributes\AfterClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductEntity;
@@ -51,6 +52,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\CustomEntity\Exception\CustomEntityXmlParsingException;
 use Shopware\Core\System\CustomEntity\Schema\CustomEntityPersister;
 use Shopware\Core\System\CustomEntity\Schema\CustomEntitySchemaUpdater;
+use Shopware\Core\System\CustomEntity\Schema\SchemaUpdater;
 use Shopware\Core\System\CustomEntity\Xml\CustomEntityXmlSchema;
 use Shopware\Core\System\CustomEntity\Xml\Entities;
 use Shopware\Core\System\CustomEntity\Xml\Entity;
@@ -71,6 +73,7 @@ use Shopware\Core\Test\AppSystemTestBehaviour;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Lock\LockFactory;
 
 /**
  * @internal
@@ -258,6 +261,87 @@ class CustomEntityTest extends TestCase
         static::assertFalse($schema->hasTable('custom_entity_to_remove'));
 
         self::cleanUp(static::getContainer());
+    }
+
+    public function testUpdateSkipsSchemaComparisonWhenEmpty(): void
+    {
+        self::cleanUp(static::getContainer());
+
+        $schemaUpdater = $this->createMock(SchemaUpdater::class);
+        $schemaUpdater->expects($this->never())->method('applyCustomEntities');
+
+        $updater = new CustomEntitySchemaUpdater(
+            static::getContainer()->get(Connection::class),
+            static::getContainer()->get(LockFactory::class),
+            $schemaUpdater,
+        );
+
+        $updater->update();
+    }
+
+    public function testUpdateIntrospectsOnlyRelevantTables(): void
+    {
+        self::cleanUp(static::getContainer());
+
+        $entities = CustomEntityXmlSchema::createFromXmlFile(__DIR__ . '/_fixtures/custom-entity-test/Resources/install.xml');
+        static::getContainer()->get(CustomEntityPersister::class)->update($entities->toStorage());
+
+        $capturedCalls = [];
+        $realSchemaUpdater = static::getContainer()->get(SchemaUpdater::class);
+        $schemaUpdater = $this->createMock(SchemaUpdater::class);
+        $schemaUpdater->expects($this->exactly(3))
+            ->method('applyCustomEntities')
+            ->willReturnCallback(static function (Schema $schema, array $tables) use ($realSchemaUpdater, &$capturedCalls): Schema {
+                $capturedCalls[] = array_map(
+                    static fn (Table $table): string => $table->getObjectName()->getUnqualifiedName()->getValue(),
+                    $schema->getTables()
+                );
+
+                /** @var list<array{name: string, fields: string}> $tables */
+                return $realSchemaUpdater->applyCustomEntities($schema, $tables);
+            });
+
+        $updater = new CustomEntitySchemaUpdater(
+            static::getContainer()->get(Connection::class),
+            static::getContainer()->get(LockFactory::class),
+            $schemaUpdater,
+        );
+
+        // 1. Initial install: only referenced tables are introspected
+        $updater->update();
+
+        static::assertContains('product', $capturedCalls[0]);
+        static::assertNotContains('order', $capturedCalls[0]);
+        static::assertNotContains('customer', $capturedCalls[0]);
+        static::assertNotContains('sales_channel', $capturedCalls[0]);
+
+        $schemaManager = static::getContainer()->get(Connection::class)->createSchemaManager();
+        $productAfterInstall = $schemaManager->introspectTableByQuotedName('product');
+        static::assertTrue($productAfterInstall->hasColumn('ce_blog_comment_products_id'));
+        static::assertTrue($productAfterInstall->hasColumn('custom_entity_to_remove_products_id'));
+        static::assertTrue(TableHelper::tableExists(static::getContainer()->get(Connection::class), 'custom_entity_blog_products'));
+
+        // 2. Idempotent re-run exercises the no-DDL path in applyNewSchema()
+        $updater->update();
+
+        // 3. Cleanup after emptying custom_entity: product is still discovered via COLUMNS/TABLE_CONSTRAINTS
+        static::getContainer()->get(CustomEntityPersister::class)->update([]);
+        $updater->update();
+
+        static::assertContains('product', $capturedCalls[2]);
+        static::assertNotContains('order', $capturedCalls[2]);
+        static::assertNotContains('customer', $capturedCalls[2]);
+        static::assertNotContains('sales_channel', $capturedCalls[2]);
+
+        $productAfterCleanup = $schemaManager->introspectTableByQuotedName('product');
+        static::assertFalse($productAfterCleanup->hasColumn('ce_blog_comment_products_id'));
+        static::assertFalse($productAfterCleanup->hasColumn('custom_entity_to_remove_products_id'));
+        foreach ($productAfterCleanup->getForeignKeys() as $foreignKey) {
+            $fkName = $foreignKey->getObjectName()?->getIdentifier()->getValue() ?? '';
+            static::assertStringStartsNotWith('fk_ce_', $fkName);
+        }
+        static::assertFalse(TableHelper::tableExists(static::getContainer()->get(Connection::class), 'custom_entity_blog_products'));
+        static::assertFalse(TableHelper::tableExists(static::getContainer()->get(Connection::class), 'custom_entity_blog'));
     }
 
     public function testAllowDisableIsTrueIfNoRestrictDeleteIsUsed(): void

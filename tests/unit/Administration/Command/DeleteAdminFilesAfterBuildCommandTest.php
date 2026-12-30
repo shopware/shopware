@@ -6,7 +6,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Shopware\Administration\Administration;
 use Shopware\Administration\Command\DeleteAdminFilesAfterBuildCommand;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -27,7 +26,7 @@ class DeleteAdminFilesAfterBuildCommandTest extends TestCase
     protected function setUp(): void
     {
         $this->filesystem = $this->createMock(Filesystem::class);
-        $this->command = new DeleteAdminFilesAfterBuildCommand($this->filesystem);
+        $this->command = new DeleteAdminFilesAfterBuildCommand($this->filesystem, $this->administrationDirectory());
     }
 
     public function testCommandAbortsOnNegativeConfirmation(): void
@@ -61,7 +60,7 @@ class DeleteAdminFilesAfterBuildCommandTest extends TestCase
         static::assertNotCount(
             0,
             $snippetDirectories,
-            'The administration components must ship at least one snippet directory, otherwise this test proves nothing.'
+            'The fixture tree must contain at least one snippet directory, otherwise this test proves nothing.'
         );
 
         $deleted = $this->runCommandRecordingDeletions();
@@ -127,7 +126,7 @@ class DeleteAdminFilesAfterBuildCommandTest extends TestCase
 
     /**
      * Runs the command through its public interface. The filesystem double records the requested
-     * deletions instead of performing them, so the real administration sources stay untouched.
+     * deletions instead of performing them, so the fixture tree stays untouched.
      *
      * @return list<string>
      */
@@ -172,6 +171,6 @@ class DeleteAdminFilesAfterBuildCommandTest extends TestCase
 
     private function administrationDirectory(): string
     {
-        return (new Administration())->getPath();
+        return __DIR__ . '/_fixtures/delete-admin-files';
     }
 }

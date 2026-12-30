@@ -3,7 +3,7 @@ import type { LoginService } from '../login.service';
 import ApiService from '../api.service';
 
 type CacheServiceContract = {
-    query: <T>(options: { key: unknown[]; fn: () => Promise<T>; ttl?: number; forceReload?: boolean }) => Promise<T>;
+    query: <T>(options: { key: unknown[]; fn: () => Promise<T>; ttl?: number }) => Promise<T>;
     invalidateCaches: (options: { cacheKey: unknown[] }) => void;
 };
 
@@ -31,21 +31,23 @@ export default class UserConfigService extends ApiService {
         const currentUserId = currentUser?.id ?? 'anonymous';
         const cacheService = Shopware.Service('cacheService') as CacheServiceContract;
         const headers = this.getBasicHeaders();
+        const loadConfig = () =>
+            this.httpClient
+                .get<{ data: Record<string, unknown> }>(this.getApiBasePath(), {
+                    params: { keys: null },
+                    headers,
+                    forceReload,
+                })
+                .then((response) => {
+                    return ApiService.handleResponse(response).data ?? {};
+                });
 
-        return cacheService
-            .query<Record<string, unknown>>({
-                key: ['user-config', currentUserId],
-                forceReload,
-                fn: () =>
-                    this.httpClient
-                        .get<{ data: Record<string, unknown> }>(this.getApiBasePath(), {
-                            params: { keys: null },
-                            headers,
-                        })
-                        .then((response) => {
-                            return ApiService.handleResponse(response).data ?? {};
-                        }),
-            })
+        // a forced reload stays out of the cache, so a failed one cannot take away the config of other readers
+        const request = forceReload
+            ? loadConfig()
+            : cacheService.query<Record<string, unknown>>({ key: ['user-config', currentUserId], fn: loadConfig });
+
+        return request
             .then((response) => {
                 if (keys === null) {
                     return {

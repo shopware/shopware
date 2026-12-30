@@ -2,6 +2,10 @@
  * @sw-package discovery
  */
 
+import MockAdapter from 'axios-mock-adapter';
+import createHttpClient from 'src/core/factory/http.factory';
+import UserConfigService from 'src/core/service/api/user-config.api.service';
+import createLoginService from 'src/core/service/login.service';
 import SalesChannelFavoritesService from 'src/module/sw-sales-channel/service/sales-channel-favorites.service';
 
 const responses = global.repositoryFactoryMock.responses;
@@ -117,5 +121,38 @@ describe('module/sw-sales-channel/service/sales-channel-favorites.service.spec.j
 
     it('getCurrentUserId > returns the userId of the current session user', async () => {
         expect(service.getCurrentUserId()).toBe('8fe88c269c214ea68badf7ebe678ab96');
+    });
+
+    /** @characterization */
+    it('update > keeps the stored favorites when a forced reload of the user config fails', async () => {
+        global.activeAclRoles = ['user_config:read', 'user_config:create', 'user_config:update'];
+        const client = createHttpClient();
+        const mockAdapter = new MockAdapter(client);
+        const userConfigService = new UserConfigService(client, createLoginService(client, Shopware.Context.api));
+        const { search, upsert } = Shopware.Service('userConfigService');
+        search.mockImplementation((keys, forceReload) => userConfigService.search(keys, forceReload));
+        upsert.mockImplementation((data) => userConfigService.upsert(data));
+        jest.spyOn(Shopware.Utils.debug, 'error').mockImplementation();
+
+        const answers = [];
+        mockAdapter.onGet('/api/_info/config-me').reply(() => new Promise((resolve) => answers.push(resolve)));
+        mockAdapter.onPatch('/api/_info/config-me').reply(204);
+
+        service.refresh();
+        await flushPromises();
+        void userConfigService.search(['core.otherConfig'], true);
+        await flushPromises();
+
+        const [answerRefresh, answerReload] = answers;
+        answerRefresh([200, { data: { [SalesChannelFavoritesService.USER_CONFIG_KEY]: ['foo'] } }]);
+        await flushPromises();
+        answerReload([500]);
+        await flushPromises();
+        void service.update(true, 'bar');
+        await flushPromises();
+
+        expect(JSON.parse(mockAdapter.history.patch[0].data)).toEqual({
+            [SalesChannelFavoritesService.USER_CONFIG_KEY]: ['foo', 'bar'],
+        });
     });
 });

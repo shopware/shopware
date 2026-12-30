@@ -790,6 +790,19 @@ describe('core/factory/cache-adapter.factory.js', () => {
         expect(console.warn).not.toHaveBeenCalled();
     });
 
+    /** @characterization */
+    it('should always send a request with a forced reload', async () => {
+        const cacheAdapter = cacheAdapterFactory(mockAdapter, requestCaches);
+        const configMeRequest = { url: '_info/config-me', method: 'get', baseURL: '/api', forceReload: true };
+        mockAdapter.mockRejectedValueOnce(new Error('500'));
+
+        await expect(cacheAdapter(configMeRequest)).rejects.toThrow('500');
+        await cacheAdapter(configMeRequest);
+        await cacheAdapter(configMeRequest);
+
+        expect(mockAdapter).toHaveBeenCalledTimes(3);
+    });
+
     it('should refetch an indefinitely cached config endpoint after a write', async () => {
         const cacheAdapter = cacheAdapterFactory(mockAdapter, requestCaches);
         const configMeRequest = { url: '_info/config-me', method: 'get', baseURL: '/api' };

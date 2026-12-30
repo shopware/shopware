@@ -92,7 +92,8 @@ export default function cacheAdapterFactory(originalAdapter, requestCaches = {})
         // ignore requests which are not in the allowedUrlList
         const isNotInAllowList = !allowUrlList.some((url) => url.replace(/^\//, '') === requestPath);
 
-        if (isNotInAllowList) {
+        // a forced reload needs the current data, for example a config that another tab has changed
+        if (isNotInAllowList || config?.forceReload) {
             return originalAdapter(config);
         }
 

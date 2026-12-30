@@ -6,8 +6,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\TransactionIsolationLevel;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\MultiInsertQueryQueue;
-use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
 use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableTransaction;
+use Shopware\Core\Framework\DataAbstractionLayer\Util\StatementHelper;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 
@@ -83,14 +83,10 @@ class MySQLInvalidatorStorage extends AbstractInvalidatorStorage
             return [];
         }
 
+        // a primary key lookup per id, so the delete never waits for rows locked by other transactions
+        $query = $this->connection->prepare(\sprintf('DELETE FROM %s WHERE id = :id', self::TABLE_NAME));
         foreach (array_column($rows, 'id') as $id) {
-            RetryableQuery::retryable($this->connection, function () use ($id): void {
-                // a primary key lookup per id, so the delete never waits for rows locked by other transactions
-                $this->connection->executeStatement(
-                    \sprintf('DELETE FROM %s WHERE id = :id', self::TABLE_NAME),
-                    ['id' => $id]
-                );
-            });
+            StatementHelper::executeStatement($query, ['id' => $id]);
         }
 
         return array_column($rows, 'tag');

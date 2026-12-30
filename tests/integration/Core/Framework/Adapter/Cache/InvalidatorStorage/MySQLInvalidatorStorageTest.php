@@ -4,6 +4,7 @@ namespace Shopware\Tests\Integration\Core\Framework\Adapter\Cache\InvalidatorSto
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\RetryableException;
+use Doctrine\DBAL\Statement;
 use Doctrine\DBAL\TransactionIsolationLevel;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -231,14 +232,15 @@ class MySQLInvalidatorStorageTest extends TestCase
 
         $e = new class('Deadlock') extends \Exception implements RetryableException {};
 
-        $connection
-            ->method('getTransactionNestingLevel')
-            ->willReturn(1);
+        $statement = $this->createMock(Statement::class);
+        $statement->expects($this->once())
+            ->method('executeStatement')
+            ->willThrowException($e);
 
         $connection->expects($this->once())
-            ->method('executeStatement')
-            ->with('DELETE FROM invalidation_tags WHERE id = :id', ['id' => 'id1'])
-            ->willThrowException($e);
+            ->method('prepare')
+            ->with('DELETE FROM invalidation_tags WHERE id = :id')
+            ->willReturn($statement);
 
         $connection->expects($this->once())
             ->method('transactional')

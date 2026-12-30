@@ -16,8 +16,23 @@ import { defaultTwigFiles, resolveVueParser } from './legacy-twig.mjs';
 const scriptFiles = ['**/*.js', '**/*.mjs', '**/*.cjs', '**/*.ts', '**/*.mts', '**/*.cts', '**/*.tsx'];
 const vueFiles = ['**/*.vue'];
 
+/** The plugin with the rules of the entries that have a `name` registered under it as well. */
+function withRenamedRules(prefix, plugin, entries) {
+    const local = (id) => id.slice(prefix.length + 1);
+    const renamed = entries.filter(({ rule, name }) => name && rule.startsWith(`${prefix}/`));
+
+    return {
+        ...plugin,
+        rules: {
+            ...plugin.rules,
+            ...Object.fromEntries(renamed.map(({ rule, name }) => [local(name), plugin.rules[local(rule)]])),
+        },
+    };
+}
+
 /**
- * Both lists hold `{ rule, options? }` entries.
+ * Both lists hold `{ rule, options?, name? }` entries. `name` runs the rule under another name, which a rule needs that
+ * runs more than once with different options: ESLint knows one set of options per name.
  *
  * - `scriptRules`: run on JavaScript, TypeScript and the script part of `.vue` files.
  * - `templateRules`: run on `.vue` templates and legacy `.html.twig` templates. Template rules need
@@ -25,12 +40,13 @@ const vueFiles = ['**/*.vue'];
  */
 export function shopwareAdminCodemods({ scriptRules = [], templateRules = [] } = {}) {
     const vueParser = resolveVueParser();
+    const allRules = [...scriptRules, ...templateRules];
     const plugins = {
-        'sw-core-rules': swCoreRules,
-        'sw-deprecation-rules': swDeprecationRules,
+        'sw-core-rules': withRenamedRules('sw-core-rules', swCoreRules, allRules),
+        'sw-deprecation-rules': withRenamedRules('sw-deprecation-rules', swDeprecationRules, allRules),
     };
     const enable = (entries) =>
-        Object.fromEntries(entries.map(({ rule, options }) => [rule, options ? ['error', options] : 'error']));
+        Object.fromEntries(entries.map(({ rule, name = rule, options }) => [name, options ? ['error', options] : 'error']));
 
     return [
         {

@@ -156,7 +156,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
     });
 
     /** @characterization */
-    it('names the codemods whose changes need a newer Shopware than --min-version', async () => {
+    it('names the codemods left out because they need a newer Shopware than --min-version', async () => {
         const exitCode = await runUpgradeCli([
             `--project-root=${projectRoot}`,
             `--administration-root=${administrationRoot}`,
@@ -167,7 +167,9 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
 
         expect(exitCode).toBe(0);
         expect(report).toContain('· lowest version 6.5.0.0 ·');
-        expect(report).toMatch(/Needs a newer Shopware than 6\.5\.0\.0:\n(.*\n)*\s+sw-\* components → mt-\*\s+needs \d/);
+        expect(report).toMatch(
+            /Left out, needs a newer Shopware than 6\.5\.0\.0:\n(.*\n)*\s+sw-\* components → mt-\*\s+needs 6\.6\.2\.0, 1 spot\n/,
+        );
     });
 
     /** @characterization */
@@ -402,7 +404,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
         });
 
         /** @characterization */
-        it('gives the lowest version and marks the codemods whose changes need a newer one', async () => {
+        it('gives the lowest version and marks the codemods left out because they need a newer one', async () => {
             const exitCode = await runUpgradeCli([
                 `--project-root=${projectRoot}`,
                 `--administration-root=${administrationRoot}`,
@@ -415,6 +417,7 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
             expect(exitCode).toBe(0);
             expect(document.minVersion).toBe('6.5.0.0');
             expect(document.extensions[0].codemods.find((codemod) => codemod.id === 'mt-components')).toMatchObject({
+                enabled: false,
                 changes: 1,
                 tooNew: true,
             });

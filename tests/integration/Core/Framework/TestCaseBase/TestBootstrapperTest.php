@@ -12,6 +12,7 @@ use Shopware\Core\Kernel;
 use Shopware\Core\TestBootstrapper;
 use Shopware\Tests\Integration\Core\Framework\TestCaseBase\_fixtures\BootstrapperIndexerPlugin\BootstrapperIndexerPlugin;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * @internal
@@ -21,7 +22,7 @@ class TestBootstrapperTest extends TestCase
 {
     private const PLUGIN_PATH = 'tests/integration/Core/Framework/TestCaseBase/_fixtures/BootstrapperIndexerPlugin';
 
-    private const ENVIRONMENT_KEYS = ['DATABASE_URL', 'PROJECT_ROOT'];
+    private const ENVIRONMENT_KEYS = ['DATABASE_URL', 'PROJECT_ROOT', 'APP_CACHE_DIR'];
 
     public function testForcedInstallDoesNotRunThePluginsOfTheOldDatabase(): void
     {
@@ -36,8 +37,11 @@ class TestBootstrapperTest extends TestCase
         $ownDatabaseUrl = $this->createOwnDatabaseUrl((string) $_SERVER['DATABASE_URL'], $suiteDatabase);
         $projectDir = (string) $_SERVER['PROJECT_ROOT'];
 
+        $ownCacheDir = sys_get_temp_dir() . '/' . uniqid('shopware-test-bootstrapper-', true);
+
         $this->detachSuiteKernelAndConnections();
         $_SERVER['DATABASE_URL'] = $_ENV['DATABASE_URL'] = $ownDatabaseUrl;
+        $_SERVER['APP_CACHE_DIR'] = $_ENV['APP_CACHE_DIR'] = $ownCacheDir;
 
         $ownDatabase = null;
 
@@ -66,6 +70,7 @@ class TestBootstrapperTest extends TestCase
             $this->restoreEnvironment($suiteServer, $suiteEnv);
 
             $suiteConnection->executeStatement(\sprintf('DROP DATABASE IF EXISTS `%s`', $ownDatabase ?? $suiteDatabase . '_bootstrapper_test'));
+            (new Filesystem())->remove($ownCacheDir);
         }
 
         static::assertSame($suiteKernel, $this->getStaticProperty(KernelLifecycleManager::class, 'kernel'));

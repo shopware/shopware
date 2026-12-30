@@ -3,8 +3,11 @@
 namespace Shopware\Tests\Integration\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity;
 
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity\AbstractEntitySerializer;
+use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity\AbstractMediaSerializer;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity\MediaSerializer;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Entity\ProductSerializer;
+use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Field\AbstractFieldSerializer;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\Field\FieldSerializer;
 use Shopware\Core\Content\ImportExport\DataAbstractionLayer\Serializer\SerializerRegistry;
 use Shopware\Core\Content\ImportExport\Exception\InvalidMediaUrlException;
@@ -99,13 +102,37 @@ class ProductSerializerTest extends TestCase
 
         $productDefinition = static::getContainer()->get(ProductDefinition::class);
 
+        $mediaService = static::createStub(MediaService::class);
+        $mediaService->method('fetchFile')->willReturnCallback(
+            static fn (): MediaFile => new MediaFile('/tmp/foo/bar/baz', 'image/png', 'png', 1000, Uuid::randomHex())
+        );
+
+        $mediaSerializer = new MediaSerializer(
+            $mediaService,
+            static::createStub(FileSaver::class),
+            static::getContainer()->get('media_folder.repository'),
+            static::getContainer()->get('media.repository')
+        );
+
+        $containerRegistry = static::getContainer()->get(SerializerRegistry::class);
+        $serializerRegistry = new SerializerRegistry(
+            array_map(
+                static fn (AbstractEntitySerializer $entitySerializer): AbstractEntitySerializer => $entitySerializer instanceof AbstractMediaSerializer ? $mediaSerializer : clone $entitySerializer,
+                $containerRegistry->getAllEntitySerializers()
+            ),
+            array_map(
+                static fn (AbstractFieldSerializer $fieldSerializer): AbstractFieldSerializer => clone $fieldSerializer,
+                $containerRegistry->getAllFieldSerializers()
+            ),
+        );
+
         $serializer = new ProductSerializer(
             $this->visibilityRepository,
             $this->salesChannelRepository,
             $this->productMediaRepository,
             $this->productConfiguratorSettingRepository
         );
-        $serializer->setRegistry(static::getContainer()->get(SerializerRegistry::class));
+        $serializer->setRegistry($serializerRegistry);
 
         $serialized = iterator_to_array($serializer->serialize(new Config([], [], []), $productDefinition, $product));
 

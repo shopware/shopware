@@ -17,6 +17,7 @@ inject
   systemConfigApiService
 
 provide
+  swSystemConfig: any
   swSystemConfigCurrentSalesChannelId: any
 
 props
@@ -48,6 +49,8 @@ data
   isSyncingFromSchema: any  [deprecated tag:v6.8.0]
   salesChannelModel: any
   schema: any
+  validationErrors: any
+  validators: any
 
 computed
   defaultTabItem: any
@@ -61,6 +64,7 @@ methods
   assignConfigIds(schema: any): any  [deprecated tag:v6.8.0]
   configToSchema(config: any, previousSchema: any): any  [deprecated tag:v6.8.0]
   createErrorNotification(errors: any): any
+  createValidationError(detail: any, code: any, status: any): any
   createdComponent(): Promise<any>
   emitConfig(): any
   getCacheRelevantFieldNames(): any
@@ -74,17 +78,21 @@ methods
   getSchemaForDomain(): Promise<any>  [deprecated tag:v6.8.0]
   getTabIndexByElementOverlap(card: any, elementNameToTabIndex: any): any  [deprecated tag:v6.8.0]
   getTabName(tab: any): any
+  getValidationValue(fieldName: any, scopeConfig: any): any
   hasCacheRelevantChanges(changedConfigData: any): any
   hasConfigChanges(configData: any): any
   hasMapInheritanceSupport(element: any): any
   isMeteorComponent(element: any): any
   kebabCase(value: any): any
   loadCurrentSalesChannelConfig(): Promise<any>
+  normalizeValidationError(result: any): any
   onSalesChannelChanged(salesChannelId: any): any
   readAll(): any
   readConfig(): Promise<any>
+  registerValidator(fieldNameOrValidator: any, maybeValidator: any): any
   saveAll(): Promise<any>
   schemaToConfig(schema: any): any  [deprecated tag:v6.8.0]
+  validateConfig(): Promise<any>
 
 blocks
   sw_system_config

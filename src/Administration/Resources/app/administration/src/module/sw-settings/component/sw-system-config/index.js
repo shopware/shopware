@@ -1,8 +1,9 @@
 /**
  * @sw-package framework
  */
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 import ErrorResolverSystemConfig from 'src/core/data/error-resolver.system-config.data';
+import ShopwareError from 'src/core/data/ShopwareError';
 import { deepCloneWithEntity } from 'src/core/service/extension-api-data.service';
 import utils from 'src/core/service/util.service';
 import template from './sw-system-config.html.twig';
@@ -35,7 +36,14 @@ export default {
 
     /** @public */
     provide() {
+        const systemConfig = reactive({
+            actualConfigData: computed(() => this.actualConfigData),
+            currentSalesChannelId: computed(() => this.currentSalesChannelId),
+            registerValidator: this.registerValidator,
+        });
+
         return {
+            swSystemConfig: systemConfig,
             swSystemConfigCurrentSalesChannelId: computed(() => this.currentSalesChannelId),
         };
     },
@@ -78,6 +86,8 @@ export default {
             config: [],
             actualConfigData: {},
             initialConfigData: {},
+            validationErrors: {},
+            validators: [],
             salesChannelModel: null,
             hasCssFields: false,
             activeTab: null,
@@ -129,6 +139,7 @@ export default {
     watch: {
         actualConfigData: {
             handler() {
+                this.validationErrors = {};
                 this.emitConfig();
             },
             deep: true,
@@ -193,7 +204,146 @@ export default {
 
     methods: {
         getFieldError(fieldName) {
+            if (this.validationErrors[fieldName]) {
+                return this.validationErrors[fieldName];
+            }
+
             return mapSystemConfigErrors(ErrorResolverSystemConfig.ENTITY_NAME, this.currentSalesChannelId, fieldName);
+        },
+
+        /**
+         * Registers a custom validator that runs before the configuration is saved. Returns a function that
+         * removes the validator again.
+         *
+         * A validator can be registered for a config field with `registerValidator(fieldName, validator)`, in
+         * which case it receives the current field value and the validation context, or globally with
+         * `registerValidator(validator)`, in which case it receives the validation context and receives the
+         * current scope config as `value`. It may return a boolean, a message, an error or a promise of those.
+         * `true`, `null`, `undefined` and an empty string mark the value as valid.
+         *
+         * @public
+         */
+        registerValidator(fieldNameOrValidator, maybeValidator) {
+            const hasFieldName = typeof fieldNameOrValidator === 'string';
+            const fieldName = hasFieldName ? fieldNameOrValidator : null;
+            const validator = hasFieldName ? maybeValidator : fieldNameOrValidator;
+
+            if (typeof validator !== 'function') {
+                throw new TypeError('sw-system-config.registerValidator() expects a validator function');
+            }
+
+            const entry = { fieldName, validator };
+            this.validators.push(entry);
+
+            return () => {
+                const index = this.validators.indexOf(entry);
+                if (index !== -1) {
+                    this.validators.splice(index, 1);
+                }
+            };
+        },
+
+        createValidationError(detail, code, status) {
+            return {
+                error: new ShopwareError({
+                    code: code ?? 'SYSTEM_CONFIG_CUSTOM_VALIDATION',
+                    status: status ?? '400',
+                    detail,
+                }),
+                message: detail,
+            };
+        },
+
+        normalizeValidationError(result) {
+            if (result === true || result === null || result === undefined || result === '') {
+                return null;
+            }
+
+            if (result === false) {
+                return this.createValidationError('Invalid value');
+            }
+
+            if (result instanceof ShopwareError) {
+                return { error: result, message: result.detail || 'Invalid value' };
+            }
+
+            if (result instanceof Error) {
+                return this.createValidationError(result.message);
+            }
+
+            if (typeof result === 'string') {
+                return this.createValidationError(result);
+            }
+
+            if (typeof result === 'object' && result !== null && typeof result.detail === 'string') {
+                return this.createValidationError(result.detail, result.code, result.status);
+            }
+
+            return null;
+        },
+
+        getValidationValue(fieldName, scopeConfig) {
+            const value = scopeConfig[fieldName];
+
+            if (value !== null && value !== undefined) {
+                return value;
+            }
+
+            if (this.currentSalesChannelId !== null) {
+                return this.actualConfigData.null?.[fieldName];
+            }
+
+            return value;
+        },
+
+        async validateConfig() {
+            const fieldErrors = {};
+            const messages = [];
+            const scopeConfig = this.actualConfigData[this.currentSalesChannelId] ?? {};
+            const context = {
+                actualConfigData: this.actualConfigData,
+                config: scopeConfig,
+                currentSalesChannelId: this.currentSalesChannelId,
+                salesChannelId: this.currentSalesChannelId,
+            };
+
+            // Copy, so a validator unregistering itself during validation does not mutate the iteration.
+            const validators = [...this.validators];
+
+            for (const { fieldName, validator } of validators) {
+                let result;
+
+                try {
+                    if (fieldName !== null) {
+                        result = await validator(this.getValidationValue(fieldName, scopeConfig), {
+                            ...context,
+                            fieldName,
+                        });
+                    } else {
+                        result = await validator(scopeConfig, context);
+                    }
+                } catch (error) {
+                    result = error instanceof Error ? error.message : String(error ?? 'Invalid value');
+                }
+
+                const validationError = this.normalizeValidationError(result);
+
+                if (validationError === null) {
+                    continue;
+                }
+
+                if (fieldName !== null) {
+                    fieldErrors[fieldName] = validationError.error;
+                }
+
+                messages.push(validationError.message);
+            }
+
+            this.validationErrors = fieldErrors;
+
+            if (messages.length > 0) {
+                throw new Error([...new Set(messages)].join('\n'));
+            }
         },
 
         async createdComponent() {
@@ -202,6 +352,7 @@ export default {
                 this.actualConfigData = {};
                 this.initialConfigData = {};
                 this.hasCssFields = false;
+                this.validationErrors = {};
 
                 await this.readConfig();
                 await this.readAll();
@@ -334,7 +485,9 @@ export default {
             }
         },
 
-        saveAll() {
+        async saveAll() {
+            await this.validateConfig();
+
             this.isLoading = true;
 
             const changedConfigData = this.getChangedConfigData();
@@ -429,6 +582,7 @@ export default {
 
         onSalesChannelChanged(salesChannelId) {
             this.currentSalesChannelId = salesChannelId;
+            this.validationErrors = {};
             this.readAll();
         },
 

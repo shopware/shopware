@@ -1822,6 +1822,394 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
         expect(wrapper.find('.test-scope-setup').text()).toBe('global');
     });
 
+    /**
+     * @characterization
+     */
+    it('should provide the system config contract with reactive scope data to embedded components', async () => {
+        const fieldName = 'ConfigRenderer.config.textField';
+        const contractProbe = {
+            template: '<div class="test-contract-probe">{{ scope }}|{{ value }}|{{ validatorType }}</div>',
+            inject: {
+                swSystemConfig: { default: null },
+            },
+            computed: {
+                scope() {
+                    const salesChannelId = this.swSystemConfig?.currentSalesChannelId ?? null;
+
+                    return salesChannelId === null ? 'global' : salesChannelId;
+                },
+                value() {
+                    const actualConfigData = this.swSystemConfig?.actualConfigData ?? {};
+                    const salesChannelId = this.swSystemConfig?.currentSalesChannelId ?? null;
+
+                    return actualConfigData[salesChannelId]?.[fieldName] ?? '';
+                },
+                validatorType() {
+                    return typeof this.swSystemConfig?.registerValidator;
+                },
+            },
+        };
+
+        wrapper = await createWrapper(
+            {
+                'ConfigRenderer.config': {
+                    null: {
+                        [fieldName]: 'Initial value',
+                    },
+                },
+            },
+            [
+                {
+                    title: null,
+                    name: null,
+                    cards: [
+                        {
+                            name: 'probeCard',
+                            title: { 'en-GB': 'Probe card' },
+                            elements: [
+                                {
+                                    name: fieldName,
+                                    type: 'text',
+                                    config: {
+                                        label: { 'en-GB': 'Probe field' },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            { 'card-element': contractProbe },
+        );
+        await flushPromises();
+
+        expect(wrapper.find('.test-contract-probe').text()).toBe('global|Initial value|function');
+
+        await wrapper.findComponent('.sw-sales-channel-switch').vm.$emit('change-sales-channel-id', uuid.get('headless'));
+        await flushPromises();
+
+        expect(wrapper.find('.test-contract-probe').text()).toBe(`${uuid.get('headless')}||function`);
+
+        await wrapper.findComponent('.sw-sales-channel-switch').vm.$emit('change-sales-channel-id', null);
+        await flushPromises();
+
+        expect(wrapper.find('.test-contract-probe').text()).toBe('global|Initial value|function');
+    });
+
+    /**
+     * @characterization
+     */
+    it('should run a validator registered by an embedded component and show its error on save', async () => {
+        const fieldName = 'ConfigRenderer.config.probeField';
+        const validationWidget = {
+            template: '<div class="test-validation-widget">{{ value }}|{{ error?.detail ?? "" }}</div>',
+            props: {
+                error: {
+                    type: Object,
+                    required: false,
+                    default: null,
+                },
+            },
+            inject: {
+                swSystemConfig: { default: null },
+            },
+            computed: {
+                value() {
+                    return this.swSystemConfig?.actualConfigData?.null?.[fieldName] ?? '';
+                },
+            },
+            created() {
+                this.unregisterValidator = this.swSystemConfig?.registerValidator(fieldName, (value) => {
+                    return value === 'valid' ? true : 'Probe value is invalid';
+                });
+            },
+            unmounted() {
+                this.unregisterValidator?.();
+            },
+        };
+
+        wrapper = await createWrapper(
+            {
+                'ConfigRenderer.config': {
+                    null: {
+                        [fieldName]: 'invalid',
+                    },
+                },
+            },
+            [
+                {
+                    title: null,
+                    name: null,
+                    cards: [
+                        {
+                            name: 'probeCard',
+                            title: { 'en-GB': 'Probe card' },
+                            elements: [
+                                {
+                                    name: fieldName,
+                                    config: {
+                                        componentName: 'test-validation-widget',
+                                        label: { 'en-GB': 'Probe field' },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            {},
+            { 'test-validation-widget': validationWidget },
+        );
+        await flushPromises();
+
+        expect(wrapper.find('.test-validation-widget').text()).toBe('invalid|');
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- settings pages save sw-system-config through its component ref
+        await expect(wrapper.vm.saveAll()).rejects.toThrow('Probe value is invalid');
+        await flushPromises();
+
+        expect(wrapper.systemConfigApiService.batchSave).not.toHaveBeenCalled();
+        expect(wrapper.find('.test-validation-widget').text()).toBe('invalid|Probe value is invalid');
+
+        await wrapper.findComponent(validationWidget).vm.$emit('update:value', 'valid');
+        await flushPromises();
+
+        expect(wrapper.find('.test-validation-widget').text()).toBe('valid|');
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- settings pages save sw-system-config through its component ref
+        await wrapper.vm.saveAll();
+
+        expect(wrapper.systemConfigApiService.batchSave).toHaveBeenCalledWith(
+            {
+                null: {
+                    [fieldName]: 'valid',
+                },
+            },
+            {},
+        );
+    });
+
+    /**
+     * @characterization
+     */
+    it('should pass the value and config context to a field validator and remove it on unregister', async () => {
+        const fieldName = 'ConfigRenderer.config.textField';
+        let unregister;
+        let validated;
+        const validator = jest.fn((value, context) => {
+            validated = { value, context };
+
+            return Promise.resolve(true);
+        });
+        const validatorProbe = {
+            template: '<div class="test-validator-probe"></div>',
+            inject: {
+                swSystemConfig: { default: null },
+            },
+            created() {
+                unregister = this.swSystemConfig?.registerValidator(fieldName, validator);
+            },
+            unmounted() {
+                unregister?.();
+            },
+        };
+
+        wrapper = await createWrapper(
+            {
+                'ConfigRenderer.config': {
+                    null: {
+                        [fieldName]: 'initial',
+                    },
+                },
+            },
+            [
+                {
+                    title: null,
+                    name: null,
+                    cards: [
+                        {
+                            name: 'probeCard',
+                            title: { 'en-GB': 'Probe card' },
+                            elements: [
+                                {
+                                    name: fieldName,
+                                    type: 'text',
+                                    config: {
+                                        label: { 'en-GB': 'Probe field' },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            { 'card-element-last': validatorProbe },
+        );
+        await flushPromises();
+
+        await wrapper.find(`.sw-system-config--field-${kebabCase(fieldName)} input`).setValue('changed');
+        await flushPromises();
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- settings pages save sw-system-config through its component ref
+        await wrapper.vm.saveAll();
+
+        expect(validator).toHaveBeenCalledTimes(1);
+        expect(validated.value).toBe('changed');
+        expect(validated.context).toEqual(
+            expect.objectContaining({
+                fieldName,
+                currentSalesChannelId: null,
+                salesChannelId: null,
+            }),
+        );
+        expect(validated.context.config[fieldName]).toBe('changed');
+        expect(validated.context.actualConfigData.null).toBe(validated.context.config);
+        expect(wrapper.systemConfigApiService.batchSave).toHaveBeenCalledTimes(1);
+
+        wrapper.systemConfigApiService.batchSave.mockClear();
+        unregister();
+        await wrapper.find(`.sw-system-config--field-${kebabCase(fieldName)} input`).setValue('changed again');
+        await flushPromises();
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- settings pages save sw-system-config through its component ref
+        await wrapper.vm.saveAll();
+
+        expect(validator).toHaveBeenCalledTimes(1);
+        expect(wrapper.systemConfigApiService.batchSave).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * @characterization
+     */
+    it('should pass inherited values to field validators in a sales channel scope', async () => {
+        const fieldName = 'ConfigRenderer.config.textField';
+        const validator = jest.fn(() => Promise.resolve(true));
+        const validatorProbe = {
+            template: '<div class="test-inherited-validator-probe"></div>',
+            inject: {
+                swSystemConfig: { default: null },
+            },
+            created() {
+                this.unregisterValidator = this.swSystemConfig?.registerValidator(fieldName, validator);
+            },
+            unmounted() {
+                this.unregisterValidator?.();
+            },
+        };
+
+        wrapper = await createWrapper(
+            {
+                'ConfigRenderer.config': {
+                    null: {
+                        [fieldName]: 'inherited value',
+                    },
+                },
+            },
+            [
+                {
+                    title: null,
+                    name: null,
+                    cards: [
+                        {
+                            name: 'probeCard',
+                            title: { 'en-GB': 'Probe card' },
+                            elements: [
+                                {
+                                    name: fieldName,
+                                    type: 'text',
+                                    config: {
+                                        label: { 'en-GB': 'Probe field' },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            { 'card-element-last': validatorProbe },
+        );
+        await flushPromises();
+
+        await wrapper.findComponent('.sw-sales-channel-switch').vm.$emit('change-sales-channel-id', uuid.get('headless'));
+        await flushPromises();
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- settings pages save sw-system-config through its component ref
+        await wrapper.vm.saveAll();
+
+        expect(validator).toHaveBeenCalledWith(
+            'inherited value',
+            expect.objectContaining({
+                fieldName,
+                currentSalesChannelId: uuid.get('headless'),
+                salesChannelId: uuid.get('headless'),
+            }),
+        );
+        expect(wrapper.systemConfigApiService.batchSave).not.toHaveBeenCalled();
+    });
+
+    /**
+     * @characterization
+     */
+    it('should support global and asynchronous validators', async () => {
+        const fieldName = 'ConfigRenderer.config.textField';
+        const globalValidatorProbe = {
+            template: '<div class="test-global-validator-probe"></div>',
+            inject: {
+                swSystemConfig: { default: null },
+            },
+            created() {
+                this.unregisterValidator = this.swSystemConfig?.registerValidator(async () => {
+                    await Promise.resolve();
+
+                    return 'Global validation failed';
+                });
+            },
+            unmounted() {
+                this.unregisterValidator?.();
+            },
+        };
+
+        wrapper = await createWrapper(
+            {
+                'ConfigRenderer.config': {
+                    null: {
+                        [fieldName]: 'initial',
+                    },
+                },
+            },
+            [
+                {
+                    title: null,
+                    name: null,
+                    cards: [
+                        {
+                            name: 'probeCard',
+                            title: { 'en-GB': 'Probe card' },
+                            elements: [
+                                {
+                                    name: fieldName,
+                                    type: 'text',
+                                    config: {
+                                        label: { 'en-GB': 'Probe field' },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            { 'card-element-last': globalValidatorProbe },
+        );
+        await flushPromises();
+
+        await wrapper.find(`.sw-system-config--field-${kebabCase(fieldName)} input`).setValue('changed');
+        await flushPromises();
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- settings pages save sw-system-config through its component ref
+        await expect(wrapper.vm.saveAll()).rejects.toThrow('Global validation failed');
+        expect(wrapper.systemConfigApiService.batchSave).not.toHaveBeenCalled();
+    });
+
     it('should display one single card with implemented compile notice when css field exists', async () => {
         numberOfCards = 1;
         firstCardHasCssField = true;

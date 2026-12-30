@@ -2150,6 +2150,85 @@ describe('src/module/sw-settings/component/sw-system-config/sw-system-config', (
     /**
      * @characterization
      */
+    it('should validate changed scopes when saving from another scope', async () => {
+        const fieldName = 'ConfigRenderer.config.textField';
+        const validator = jest.fn((value) => {
+            return value === 'valid' ? true : 'Headless value is invalid';
+        });
+        const validatorProbe = {
+            template: '<div class="test-changed-scope-validator-probe"></div>',
+            inject: {
+                swSystemConfig: { default: null },
+            },
+            created() {
+                this.unregisterValidator = this.swSystemConfig?.registerValidator(fieldName, validator);
+            },
+            unmounted() {
+                this.unregisterValidator?.();
+            },
+        };
+
+        wrapper = await createWrapper(
+            {
+                'ConfigRenderer.config': {
+                    null: {
+                        [fieldName]: 'valid',
+                    },
+                    [uuid.get('headless')]: {
+                        [fieldName]: 'valid',
+                    },
+                },
+            },
+            [
+                {
+                    title: null,
+                    name: null,
+                    cards: [
+                        {
+                            name: 'probeCard',
+                            title: { 'en-GB': 'Probe card' },
+                            elements: [
+                                {
+                                    name: fieldName,
+                                    type: 'text',
+                                    config: {
+                                        label: { 'en-GB': 'Probe field' },
+                                    },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            { 'card-element-last': validatorProbe },
+        );
+        await flushPromises();
+
+        await wrapper.findComponent('.sw-sales-channel-switch').vm.$emit('change-sales-channel-id', uuid.get('headless'));
+        await flushPromises();
+
+        await wrapper.find(`.sw-system-config--field-${kebabCase(fieldName)} input`).setValue('invalid');
+        await flushPromises();
+
+        await wrapper.findComponent('.sw-sales-channel-switch').vm.$emit('change-sales-channel-id', null);
+        await flushPromises();
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- settings pages save sw-system-config through its component ref
+        await expect(wrapper.vm.saveAll()).rejects.toThrow('Headless value is invalid');
+
+        expect(wrapper.systemConfigApiService.batchSave).not.toHaveBeenCalled();
+
+        await wrapper.findComponent('.sw-sales-channel-switch').vm.$emit('change-sales-channel-id', uuid.get('headless'));
+        await flushPromises();
+
+        expect(wrapper.find(`.sw-system-config--field-${kebabCase(fieldName)}`).html()).toContain(
+            'Headless value is invalid',
+        );
+    });
+
+    /**
+     * @characterization
+     */
     it('should support global and asynchronous validators', async () => {
         const fieldName = 'ConfigRenderer.config.textField';
         const globalValidatorProbe = {

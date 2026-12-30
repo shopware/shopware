@@ -204,8 +204,10 @@ export default {
 
     methods: {
         getFieldError(fieldName) {
-            if (this.validationErrors[fieldName]) {
-                return this.validationErrors[fieldName];
+            const scopeValidationErrors = this.validationErrors[this.currentSalesChannelId];
+
+            if (scopeValidationErrors?.[fieldName]) {
+                return scopeValidationErrors[fieldName];
             }
 
             return mapSystemConfigErrors(ErrorResolverSystemConfig.ENTITY_NAME, this.currentSalesChannelId, fieldName);
@@ -282,61 +284,78 @@ export default {
             return null;
         },
 
-        getValidationValue(fieldName, scopeConfig) {
+        getValidationValue(fieldName, scopeConfig, salesChannelId = this.currentSalesChannelId) {
             const value = scopeConfig[fieldName];
 
             if (value !== null && value !== undefined) {
                 return value;
             }
 
-            if (this.currentSalesChannelId !== null) {
+            if (salesChannelId !== null) {
                 return this.actualConfigData.null?.[fieldName];
             }
 
             return value;
         },
 
+        getValidationScopeIds() {
+            const scopeIds = new Set([this.currentSalesChannelId]);
+
+            Object.keys(this.getChangedConfigData()).forEach((scopeKey) => {
+                scopeIds.add(scopeKey === 'null' ? null : scopeKey);
+            });
+
+            return [...scopeIds];
+        },
+
         async validateConfig() {
             const fieldErrors = {};
             const messages = [];
-            const scopeConfig = this.actualConfigData[this.currentSalesChannelId] ?? {};
-            const context = {
-                actualConfigData: this.actualConfigData,
-                config: scopeConfig,
-                currentSalesChannelId: this.currentSalesChannelId,
-                salesChannelId: this.currentSalesChannelId,
-            };
-
             // Copy, so a validator unregistering itself during validation does not mutate the iteration.
             const validators = [...this.validators];
 
-            for (const { fieldName, validator } of validators) {
-                let result;
+            for (const salesChannelId of this.getValidationScopeIds()) {
+                const scopeConfig = this.actualConfigData[salesChannelId] ?? {};
+                const scopeFieldErrors = {};
+                const context = {
+                    actualConfigData: this.actualConfigData,
+                    config: scopeConfig,
+                    currentSalesChannelId: salesChannelId,
+                    salesChannelId,
+                };
 
-                try {
-                    if (fieldName !== null) {
-                        result = await validator(this.getValidationValue(fieldName, scopeConfig), {
-                            ...context,
-                            fieldName,
-                        });
-                    } else {
-                        result = await validator(scopeConfig, context);
+                for (const { fieldName, validator } of validators) {
+                    let result;
+
+                    try {
+                        if (fieldName !== null) {
+                            result = await validator(this.getValidationValue(fieldName, scopeConfig, salesChannelId), {
+                                ...context,
+                                fieldName,
+                            });
+                        } else {
+                            result = await validator(scopeConfig, context);
+                        }
+                    } catch (error) {
+                        result = error instanceof Error ? error.message : String(error ?? 'Invalid value');
                     }
-                } catch (error) {
-                    result = error instanceof Error ? error.message : String(error ?? 'Invalid value');
+
+                    const validationError = this.normalizeValidationError(result);
+
+                    if (validationError === null) {
+                        continue;
+                    }
+
+                    if (fieldName !== null) {
+                        scopeFieldErrors[fieldName] = validationError.error;
+                    }
+
+                    messages.push(validationError.message);
                 }
 
-                const validationError = this.normalizeValidationError(result);
-
-                if (validationError === null) {
-                    continue;
+                if (Object.keys(scopeFieldErrors).length > 0) {
+                    fieldErrors[salesChannelId] = scopeFieldErrors;
                 }
-
-                if (fieldName !== null) {
-                    fieldErrors[fieldName] = validationError.error;
-                }
-
-                messages.push(validationError.message);
             }
 
             this.validationErrors = fieldErrors;
@@ -582,7 +601,6 @@ export default {
 
         onSalesChannelChanged(salesChannelId) {
             this.currentSalesChannelId = salesChannelId;
-            this.validationErrors = {};
             this.readAll();
         },
 

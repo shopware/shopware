@@ -78,7 +78,8 @@ methods
   getSchemaForDomain(): Promise<any>  [deprecated tag:v6.8.0]
   getTabIndexByElementOverlap(card: any, elementNameToTabIndex: any): any  [deprecated tag:v6.8.0]
   getTabName(tab: any): any
-  getValidationValue(fieldName: any, scopeConfig: any): any
+  getValidationScopeIds(): any
+  getValidationValue(fieldName: any, scopeConfig: any, salesChannelId?: any = this.currentSalesChannelId): any
   hasCacheRelevantChanges(changedConfigData: any): any
   hasConfigChanges(configData: any): any
   hasMapInheritanceSupport(element: any): any

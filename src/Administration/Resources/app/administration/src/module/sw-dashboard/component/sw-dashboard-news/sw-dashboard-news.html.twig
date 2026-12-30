@@ -27,6 +27,7 @@
             <sw-dashboard-news-highlight
                 v-for="item in highlights"
                 :key="item.id"
+                ref="newsItems"
                 :item="item"
                 :link="links.get(item.id)"
                 :wide="highlights.length === 1"
@@ -43,6 +44,7 @@
             <sw-dashboard-news-row
                 v-for="item in rows"
                 :key="item.id"
+                ref="newsItems"
                 :item="item"
                 :link="links.get(item.id)"
                 @dismiss="onDismiss"

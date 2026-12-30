@@ -92,6 +92,8 @@
       "headline": "Neuigkeiten und Updates",
       "defaultCtaLabel": "Mehr erfahren",
       "dismissLabel": "{title} ausblenden",
+      "dismissMessage": "„{title}“ ausgeblendet",
+      "undo": "Rückgängig",
       "opensInNewTab": "(öffnet in neuem Tab)"
     }
   }

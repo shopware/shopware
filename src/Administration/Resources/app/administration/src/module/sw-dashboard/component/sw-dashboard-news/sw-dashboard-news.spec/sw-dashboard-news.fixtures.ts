@@ -62,16 +62,19 @@ export async function createWrapper({
                 'sw-dashboard-news-highlight': {
                     props: ['item', 'link', 'wide'],
                     template:
-                        '<div class="highlight" :class="{ \'is--wide\': wide }" :data-link="link.component" @click="$emit(\'dismiss\', item.id)">{{ item.id }}</div>',
+                        '<div class="highlight" :class="{ \'is--wide\': wide }" :data-link="link.component" @click="$emit(\'dismiss\', item.id)"><a href="#">{{ item.id }}</a></div>',
                 },
                 'sw-dashboard-news-row': {
                     props: ['item', 'link'],
                     template:
-                        '<li class="row" :data-link="link.component" @click="$emit(\'dismiss\', item.id)">{{ item.id }}</li>',
+                        '<li class="row" :data-link="link.component" @click="$emit(\'dismiss\', item.id)"><a href="#">{{ item.id }}</a></li>',
                 },
                 'mt-skeleton-bar': true,
             },
-            mocks: { $t: (path: string) => path, $router: router },
+            mocks: {
+                $t: (path: string, params?: { title: string }) => (params ? `${path}:${params.title}` : path),
+                $router: router,
+            },
             provide: {
                 dashboardNewsService: { getNews },
                 userConfigService: { search, upsert },

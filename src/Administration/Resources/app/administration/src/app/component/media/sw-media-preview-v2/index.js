@@ -107,6 +107,7 @@ export default {
 
         /**
          * Hides the play button of a video or audio preview, for places that show the preview but cannot play it.
+         * @private
          */
         hidePlayButton: {
             type: Boolean,
@@ -447,6 +448,7 @@ export default {
         /**
          * A video file is too large to read as a data URL, the browser plays it from an object URL instead.
          * The URL is kept for the file it was created for, as each call would create a new one.
+         * @private
          */
         getObjectUrlFromFile() {
             if (this.objectUrlFile !== this.trueSource) {
@@ -458,6 +460,7 @@ export default {
             return this.objectUrl;
         },
 
+        /** @private */
         releaseObjectUrl() {
             if (this.objectUrl) {
                 URL.revokeObjectURL(this.objectUrl);
@@ -469,6 +472,7 @@ export default {
 
         /**
          * The browser could not load the video, e.g. as the file is broken or its codec is not supported.
+         * @private
          */
         onMediaLoadError() {
             this.$emit('media-preview-load-error', { item: this.trueSource });

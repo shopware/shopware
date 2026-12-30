@@ -30,30 +30,10 @@ describe('src/app/component/media/sw-media-upload-v2 file icon format of a store
 
     /** @characterization */
     it.activeFeatureFlags(['v6.8.0.0']).each([
-        [
-            'a generic text mime type',
-            'text/plain',
-            'csv',
-            'CSV',
-        ],
-        [
-            'a generic binary mime type',
-            'application/octet-stream',
-            'glb',
-            'GLB',
-        ],
-        [
-            'a generic archive mime type',
-            'application/zip',
-            'docx',
-            'DOCX',
-        ],
-        [
-            'an unknown mime type',
-            'application/x-unknown',
-            'pdf',
-            'PDF',
-        ],
+        ['a generic text mime type', 'text/plain', 'csv', 'CSV'],
+        ['a generic binary mime type', 'application/octet-stream', 'glb', 'GLB'],
+        ['a generic archive mime type', 'application/zip', 'docx', 'DOCX'],
+        ['an unknown mime type', 'application/x-unknown', 'pdf', 'PDF'],
     ])(
         'should take the format of a stored media entity with %s from its file extension',
         async (_description, mimeType, fileExtension, format) => {

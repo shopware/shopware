@@ -77,10 +77,10 @@ class SqlQueryParserTest extends TestCase
     }
 
     #[DataProvider('nullableFilterProvider')]
-    public function testParseChecksForEmptyFieldsOnlyWhenNegated(Filter $filter, string $condition): void
+    public function testParseChecksForEmptyFieldsOnlyWhenNegated(string $entityName, Filter $filter, string $condition): void
     {
         $parser = new SqlQueryParser(new EntityDefinitionQueryHelper(), static::createStub(Connection::class));
-        $definition = $this->getRegistry()->getByEntityName(UnitDefinition::ENTITY_NAME);
+        $definition = $this->getRegistry([UnitDefinition::class, UnitTranslationDefinition::class, ListDefinition::class])->getByEntityName($entityName);
 
         $plain = $parser->parse($filter, $definition, Context::createDefaultContext());
         $negated = $parser->parse(new NotFilter(NotFilter::CONNECTION_AND, [$filter]), $definition, Context::createDefaultContext());
@@ -98,10 +98,12 @@ class SqlQueryParserTest extends TestCase
 
     public static function nullableFilterProvider(): \Generator
     {
-        yield 'contains' => [new ContainsFilter('shortCode', 'foo'), ' LIKE :param_'];
-        yield 'prefix' => [new PrefixFilter('shortCode', 'foo'), ' LIKE :param_'];
-        yield 'suffix' => [new SuffixFilter('shortCode', 'foo'), ' LIKE :param_'];
-        yield 'range' => [new RangeFilter('createdAt', [RangeFilter::LT => '1990-01-01']), ' < :param_'];
+        yield 'contains' => [UnitDefinition::ENTITY_NAME, new ContainsFilter('shortCode', 'foo'), ' LIKE :param_'];
+        yield 'prefix' => [UnitDefinition::ENTITY_NAME, new PrefixFilter('shortCode', 'foo'), ' LIKE :param_'];
+        yield 'suffix' => [UnitDefinition::ENTITY_NAME, new SuffixFilter('shortCode', 'foo'), ' LIKE :param_'];
+        yield 'range' => [UnitDefinition::ENTITY_NAME, new RangeFilter('createdAt', [RangeFilter::LT => '1990-01-01']), ' < :param_'];
+        yield 'equals on a list field' => [ListDefinition::ENTITY_NAME, new EqualsFilter('data', 'foo'), 'JSON_CONTAINS('];
+        yield 'equals any on a list field' => [ListDefinition::ENTITY_NAME, new EqualsAnyFilter('data', ['foo', 'bar']), ' OR JSON_CONTAINS('];
     }
 
     public function testParseEmptyEqualsAnyFilterOnListFieldMatchesNothing(): void

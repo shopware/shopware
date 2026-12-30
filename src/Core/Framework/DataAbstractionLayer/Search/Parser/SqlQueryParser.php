@@ -227,7 +227,7 @@ class SqlQueryParser
                 return $result;
             }
 
-            $result->addWhere('(' . implode(' OR ', $where) . ')');
+            $result->addWhere($this->buildNullSafeCondition($select, '(' . implode(' OR ', $where) . ')', $negated));
 
             return $result;
         }
@@ -281,7 +281,7 @@ class SqlQueryParser
 
                 return $result;
             }
-            $result->addWhere('JSON_CONTAINS(' . $select . ', JSON_ARRAY(:' . $key . '))');
+            $result->addWhere($this->buildNullSafeCondition($select, 'JSON_CONTAINS(' . $select . ', JSON_ARRAY(:' . $key . '))', $negated));
             $result->addParameter($key, $query->getValue());
 
             return $result;

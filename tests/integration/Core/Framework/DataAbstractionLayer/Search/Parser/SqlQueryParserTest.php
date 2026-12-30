@@ -370,6 +370,47 @@ class SqlQueryParserTest extends TestCase
         ];
     }
 
+    public function testNegatedEqualsFilterOnListFieldKeepsProductsWithAnEmptyList(): void
+    {
+        $criteria = new Criteria(array_values($this->ids->getList([
+            'product1-with-category',
+            'product2-with-category',
+            'product1-without-category',
+            'product2-without-category',
+        ])));
+        $criteria->addFilter(new NandFilter([
+            new EqualsFilter('categoryIds', $this->ids->get('category1')),
+        ]));
+
+        $foundIds = $this->repository->searchIds($criteria, $this->context)->getIds();
+
+        static::assertEqualsCanonicalizing(array_values($this->ids->getList([
+            'product2-with-category',
+            'product1-without-category',
+            'product2-without-category',
+        ])), $foundIds);
+    }
+
+    public function testNegatedEqualsAnyFilterOnListFieldKeepsProductsWithAnEmptyList(): void
+    {
+        $criteria = new Criteria(array_values($this->ids->getList([
+            'product1-with-category',
+            'product2-with-category',
+            'product1-without-category',
+            'product2-without-category',
+        ])));
+        $criteria->addFilter(new NandFilter([
+            new EqualsAnyFilter('categoryIds', [$this->ids->get('category1'), $this->ids->get('category2')]),
+        ]));
+
+        $foundIds = $this->repository->searchIds($criteria, $this->context)->getIds();
+
+        static::assertEqualsCanonicalizing(array_values($this->ids->getList([
+            'product1-without-category',
+            'product2-without-category',
+        ])), $foundIds);
+    }
+
     /**
      * @param array<string, mixed> $parameters
      */

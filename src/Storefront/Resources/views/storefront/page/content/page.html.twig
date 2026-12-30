@@ -1,6 +1,15 @@
 {% sw_extends '@Storefront/storefront/base.html.twig' %}
 
 {% block base_main_inner %}
+    {% block page_content_displayed_variant_url %}
+        {% if displayedVariantUrl ?? null %}
+            {# unescaped slashes keep the SEO URL placeholder replaceable #}
+            <div data-displayed-variant-url
+                 data-displayed-variant-url-options="{{ { url: displayedVariantUrl }|json_encode(constant('JSON_UNESCAPED_SLASHES')) }}"
+                 hidden></div>
+        {% endif %}
+    {% endblock %}
+
     <div class="container-main content-page">
         <twig:Sw:Content:Page :page="contentPage"/>
     </div>

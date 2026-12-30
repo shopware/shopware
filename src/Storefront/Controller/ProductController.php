@@ -72,6 +72,8 @@ class ProductController extends StorefrontController
 
         $this->hook(new ProductPageLoadedHook($page, $context));
 
+        $displayedVariantUrl = $this->getDisplayedVariantUrl($page->getProduct(), $request, $context);
+
         $contentPage = $this->loadProductContentPage($page, $request, $context);
 
         if ($contentPage !== null) {
@@ -81,6 +83,7 @@ class ProductController extends StorefrontController
                     'page' => $page,
                     'contentPage' => $contentPage,
                     'redirectTo' => ProductPageSeoUrlRoute::ROUTE_NAME,
+                    'displayedVariantUrl' => $displayedVariantUrl,
                 ]
             );
         }
@@ -90,7 +93,7 @@ class ProductController extends StorefrontController
             [
                 'page' => $page,
                 'redirectTo' => ProductPageSeoUrlRoute::ROUTE_NAME,
-                'displayedVariantUrl' => $this->getDisplayedVariantUrl($page->getProduct(), $request, $context),
+                'displayedVariantUrl' => $displayedVariantUrl,
             ]
         );
     }

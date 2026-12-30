@@ -167,6 +167,22 @@ class ProductControllerTest extends TestCase
         yield 'variant URL passes no variant URL' => [true, 'variant', null];
     }
 
+    public function testIndexPassesUrlOfVariantDisplayedByMainProductToContentPage(): void
+    {
+        $context = Generator::generateSalesChannelContext();
+        $this->systemConfigService->set('core.listing.showDisplayedVariantUrl', true, $context->getSalesChannelId());
+        $this->productPageLoaderMock->method('load')->willReturn($this->createProductPage(id: 'variant', parentId: 'parent'));
+        $this->seoUrlPlaceholderHandlerMock->method('generate')->willReturn('variant-placeholder');
+        $this->controller->recorder()->contentPage = ContentPage::fromRenderResult(
+            new RenderResult([], LayoutReference::create('layout-id', 'PDP layout', null), null)
+        );
+
+        $this->controller->index($context, new Request(attributes: ['productId' => 'parent']));
+
+        static::assertSame('@Storefront/storefront/page/content/page.html.twig', $this->controller->recorder()->renderStorefrontView);
+        static::assertSame('variant-placeholder', $this->controller->recorder()->renderStorefrontParameters['displayedVariantUrl']);
+    }
+
     public function testSwitchNoVariantReturn(): void
     {
         $response = $this->controller->switch(Uuid::randomHex(), new Request(), static::createStub(SalesChannelContext::class));

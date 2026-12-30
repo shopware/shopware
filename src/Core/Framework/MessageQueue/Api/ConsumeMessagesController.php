@@ -80,7 +80,7 @@ class ConsumeMessagesController extends AbstractController
 
         $worker = new Worker([$this->defaultTransportName => $receiver], $this->bus, $workerDispatcher);
 
-        $worker->run();
+        $worker->run(['time_limit' => $this->pollInterval]);
 
         $consumerLock->release();
 

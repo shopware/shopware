@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Content;
 
+use Shopware\Core\Content\Cookie\DependencyInjection\CookieXmlCompilerPass;
 use Shopware\Core\Content\Mail\MailerConfigurationCompilerPass;
 use Shopware\Core\Content\Media\DependencyInjection\ThumbnailProcessorCompilerPass;
 use Shopware\Core\Framework\Bundle;
@@ -56,6 +57,7 @@ class Content extends Bundle
             $phpLoader->load('media_test.php');
         }
 
+        $container->addCompilerPass(new CookieXmlCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 0);
         $container->addCompilerPass(new MailerConfigurationCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 0);
         $container->addCompilerPass(new ThumbnailProcessorCompilerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 0);
     }

@@ -8,6 +8,7 @@ use GuzzleHttp\HandlerStack;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Gateway\Command\Executor\CheckoutGatewayCommandExecutor;
 use Shopware\Core\Checkout\Gateway\Command\Registry\CheckoutGatewayCommandRegistry;
+use Shopware\Core\Content\Cookie\Service\CookieDefinitionMerger;
 use Shopware\Core\Content\Media\File\TrustedUrlResolver;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Framework\Adapter\Asset\AssetService;
@@ -503,6 +504,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(AppCookieCollectListener::class)
         ->args([
             service('app.repository'),
+            service(CookieDefinitionMerger::class),
         ])
         ->tag('kernel.event_listener');
 

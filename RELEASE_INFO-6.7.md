@@ -907,6 +907,37 @@ Update the entities instead, or turn the task off with `bin/console scheduled-ta
 If your extension registers a SEO URL route, the `foreign_key` of its SEO URLs must be the ID of the entity in the route config.
 Otherwise, the task treats these SEO URLs as orphaned.
 
+### Plugins declare cookies in `Resources/config/cookies.xml`
+
+Plugins and bundles can now add cookies to the cookie consent without PHP, in a `Resources/config/cookies.xml` file.
+It uses the same elements as `<cookies>` in the app manifest, plus three attributes:
+
+- `group` on a top-level `<cookie>` adds it to a group of Shopware: `required`, `statistical`, `comfort` or `marketing`.
+- `when-config` adds the cookie only if the config value is enabled in the current sales channel.
+- `when-not-empty` adds the cookie only if the config value is filled in the current sales channel.
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<cookies xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/Content/Cookie/Schema/cookies-1.0.xsd">
+    <cookie group="statistical" when-config="MyPlugin.config.ga4Enabled">
+        <snippet-name>myPlugin.cookie.analytics</snippet-name>
+        <cookie>my-plugin-analytics</cookie>
+        <value>1</value>
+        <expiration>30</expiration>
+    </cookie>
+</cookies>
+```
+
+`when-config` and `when-not-empty` also work on `<group>` and on the cookies inside its `<entries>`.
+If both are set, both have to match.
+An invalid file fails the container build with an error that names the file.
+Clear the cache after changing the file in production.
+
+The file can replace a `CookieProviderInterface` decorator, which is deprecated for 6.9, or a `CookieGroupCollectEvent` subscriber that only adds cookies.
+Keep the subscriber for conditions that depend on anything other than the system config.
+If your plugin also supports older Shopware versions, keep the PHP code, because they ignore the file.
+
 ## API
 
 ### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8
@@ -1198,6 +1229,26 @@ Successful responses are unchanged.
 When a shop copy takes over production's app registrations, for example after "Move shop permanently", production can now take them back with `app:secret:recover`.
 Before a shop gets a new ShopId or removes its apps, it keeps its app secrets for 72 hours, so the copy can hand them to production.
 See [Recovering production after a shop copy took over](https://developer.shopware.com/docs/guides/plugins/apps/lifecycle/app-secret-recovery.html#recovering-production-after-a-shop-copy-took-over).
+
+### App cookies can use core groups and config conditions
+
+Cookies in the `<cookies>` section of the app manifest accept the same attributes as `Resources/config/cookies.xml` of plugins:
+
+- `group` on a top-level `<cookie>` adds it to a group of Shopware: `required`, `statistical`, `comfort` or `marketing`.
+- `when-config` adds the cookie only if the config value is enabled in the current sales channel.
+- `when-not-empty` adds the cookie only if the config value is filled in the current sales channel.
+
+```xml
+<cookies>
+    <cookie group="marketing" when-config="MyApp.config.adsEnabled">
+        <snippet-name>myApp.cookie.ads</snippet-name>
+        <cookie>my-app-ads</cookie>
+    </cookie>
+</cookies>
+```
+
+An app no longer needs a `cookie-group-collect` script only to hide a cookie based on its config.
+Older Shopware versions reject a manifest with these attributes, so require this version in `<compatibility>` when you use them.
 
 ## Administration
 

@@ -64,6 +64,7 @@ class ContentTest extends TestCase
             'product_export_tracking.php',
             'media_test.php',
             'installed.json',
+            'CookieXmlCompilerPass.php',
             'MailerConfigurationCompilerPass.php',
             'ThumbnailProcessorCompilerPass.php',
         ];

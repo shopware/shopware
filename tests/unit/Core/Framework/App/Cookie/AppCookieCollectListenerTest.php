@@ -7,6 +7,7 @@ namespace Shopware\Tests\Unit\Core\Framework\App\Cookie;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Cookie\Event\CookieGroupCollectEvent;
+use Shopware\Core\Content\Cookie\Service\CookieDefinitionMerger;
 use Shopware\Core\Content\Cookie\Service\CookieProvider;
 use Shopware\Core\Content\Cookie\Struct\CookieEntry;
 use Shopware\Core\Content\Cookie\Struct\CookieEntryCollection;
@@ -20,6 +21,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -247,6 +249,23 @@ class AppCookieCollectListenerTest extends TestCase
         static::assertCount(0, $groups);
     }
 
+    public function testSkipsCookiesWhoseConditionFails(): void
+    {
+        $event = new CookieGroupCollectEvent(
+            new CookieGroupCollection(),
+            new Request(),
+            Generator::generateSalesChannelContext()
+        );
+
+        $appEntity = $this->createAppEntity(Uuid::randomHex(), [
+            ['snippet_name' => 'my.conditional', 'cookie' => 'my-conditional', 'when_config' => 'MyApp.config.enabled'],
+            ['snippet_name' => 'my.always', 'cookie' => 'my-always'],
+        ]);
+        $this->createListener($appEntity)->__invoke($event);
+
+        static::assertSame(['my.always'], $event->cookieGroupCollection->getKeys());
+    }
+
     /**
      * @param list<Cookie> $cookies
      */
@@ -265,6 +284,6 @@ class AppCookieCollectListenerTest extends TestCase
             new AppCollection([...$appEntity]),
         ], new AppDefinition());
 
-        return new AppCookieCollectListener($appRepo);
+        return new AppCookieCollectListener($appRepo, new CookieDefinitionMerger(new StaticSystemConfigService()));
     }
 }

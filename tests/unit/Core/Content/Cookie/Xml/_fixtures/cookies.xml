@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<cookies xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/Content/Cookie/Schema/cookies-1.0.xsd">
+    <cookie group="statistical" when-config="MyPlugin.config.ga4Enabled" when-not-empty="MyPlugin.config.ga4Id">
+        <cookie>_ga</cookie>
+        <snippet-name> myPlugin.cookie.ga </snippet-name>
+        <snippet-description>myPlugin.cookie.gaDescription</snippet-description>
+        <value>1</value>
+        <expiration>30</expiration>
+    </cookie>
+    <cookie>
+        <snippet-name>myPlugin.cookie.standalone</snippet-name>
+        <cookie>my-standalone</cookie>
+    </cookie>
+    <group when-config="MyPlugin.config.chatEnabled">
+        <snippet-name>myPlugin.cookie.chatGroup</snippet-name>
+        <entries>
+            <cookie when-not-empty="MyPlugin.config.chatId">
+                <snippet-name>myPlugin.cookie.chat</snippet-name>
+                <cookie>my-chat</cookie>
+            </cookie>
+        </entries>
+    </group>
+</cookies>

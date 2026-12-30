@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Plugin\Composer;
 
 use Composer\IO\IOInterface;
 use Composer\Package\CompletePackageInterface;
+use Composer\Package\Loader\ArrayLoader;
 use Composer\Package\Loader\ValidatingArrayLoader;
 use Composer\Util\ConfigValidator;
 use Shopware\Core\Framework\Log\Package;
@@ -33,9 +34,17 @@ class PackageProvider
         }
 
         try {
+            $json = json_decode((string) file_get_contents($composerJsonPath), true, flags: \JSON_THROW_ON_ERROR);
+            if (\is_array($json) && isset($json['name'], $json['version']) && !isset($json['repositories']) && \is_string($json['name']) && \is_string($json['version'])) {
+                $package = (new ArrayLoader())->load($json);
+                if ($package instanceof CompletePackageInterface) {
+                    return $package;
+                }
+            }
+
             return Factory::createComposer($pluginPath, $composerIO)->getPackage();
-        } catch (\InvalidArgumentException $e) {
-            throw PluginException::composerJsonInvalid($pluginPath . '/composer.json', [$e->getMessage()]);
+        } catch (\InvalidArgumentException|\UnexpectedValueException $e) {
+            throw PluginException::composerJsonInvalid($composerJsonPath, [$e->getMessage()]);
         }
     }
 }

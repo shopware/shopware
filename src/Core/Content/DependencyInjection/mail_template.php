@@ -23,7 +23,6 @@ use Shopware\Core\Content\MailTemplate\Service\MailTemplateSendService;
 use Shopware\Core\Content\MailTemplate\Service\MailTemplateService;
 use Shopware\Core\Content\Shared\MailFlow\DataProvider\SalesChannelProvider;
 use Shopware\Core\Framework\Adapter\Translation\Translator;
-use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\Event\BusinessEventCollector;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
@@ -62,7 +61,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(MailActionController::class)
         ->public()
         ->args([
-            service(StringTemplateRenderer::class),
+            service('shopware.mail.string_template_renderer'),
             service(MailTemplateService::class),
             service(MailTemplateSendService::class),
             service(MailPayloadFactory::class),
@@ -79,7 +78,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(MailTemplateService::class)
         ->args([
             service('mail_template.repository'),
-            service(StringTemplateRenderer::class),
+            service('shopware.mail.string_template_renderer'),
             service(MailDataProvider::class),
             service(MailDataSimulator::class),
             service(MailTemplateContentBuilder::class),

@@ -24,7 +24,6 @@ use Shopware\Core\Content\MailTemplate\Service\MailTemplateContentBuilder;
 use Shopware\Core\Content\Media\MediaService;
 use Shopware\Core\Content\Shared\MailFlow\DocumentResolver;
 use Shopware\Core\Framework\Adapter\Translation\Translator;
-use Shopware\Core\Framework\Adapter\Twig\StringTemplateRenderer;
 use Shopware\Core\Framework\Telemetry\Metrics\Config\LabelMappingRegistry;
 use Shopware\Core\Framework\Telemetry\Metrics\Meter;
 use Shopware\Core\Framework\Validation\DataValidator;
@@ -70,7 +69,7 @@ return static function (ContainerConfigurator $containerConfigurator): void {
     $services->set(MailService::class)
         ->args([
             service(DataValidator::class),
-            service(StringTemplateRenderer::class),
+            service('shopware.mail.string_template_renderer'),
             service(MailFactory::class),
             service(MailSender::class),
             service('media.repository'),

@@ -841,11 +841,13 @@ Use it for indexers that depend on a license or a setting that can change withou
 
 ### `dump()` in mail templates in debug mode
 
-Templates rendered by `StringTemplateRenderer`, such as mail templates, now use the debug mode of the platform Twig environment.
+Mail templates now use the debug mode of the platform Twig environment.
+Other templates rendered by `StringTemplateRenderer`, such as product exports, stay without debug mode.
 In debug mode (`APP_ENV=dev`), `{{ dump() }}` and `{{ dump(order) }}` in a mail template print the available data.
 In production, `dump()` prints nothing, so a `dump()` left in a template does not break the mail.
 `dump()` prints every property of an object, including values a template cannot read directly, such as the password hash of a customer.
 Do not enable debug mode in a shop with real customer data.
+
 ### MCP tools can be marked as deprecated
 
 Mark a deprecated MCP tool with `meta` keys on its `#[McpTool]` attribute, optionally naming its replacement:

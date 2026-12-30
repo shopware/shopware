@@ -155,14 +155,14 @@ TWIG;
     }
 
     #[DataProvider('debugProvider')]
-    public function testDumpFollowsTheDebugModeOfThePlatformTwig(bool $debug, bool $expectDump): void
+    public function testDumpFollowsTheDebugModeOfThePlatformTwigWhenAllowed(bool $debug, bool $allowDump, bool $expectDump): void
     {
         $environment = new Environment(new ArrayLoader(), ['debug' => $debug]);
         if ($debug) {
             $environment->addExtension(new DebugExtension());
         }
 
-        $renderer = new StringTemplateRenderer($environment, $this->cacheDir);
+        $renderer = new StringTemplateRenderer($environment, $this->cacheDir, $allowDump);
         $result = $renderer->render('{{ dump(value) }}', ['value' => 'dumped-mail-value'], Context::createDefaultContext());
 
         static::assertSame($expectDump, str_contains($result, 'dumped-mail-value'));
@@ -170,7 +170,8 @@ TWIG;
 
     public static function debugProvider(): \Generator
     {
-        yield 'debug mode' => [true, true];
-        yield 'production mode' => [false, false];
+        yield 'debug mode, dump allowed' => [true, true, true];
+        yield 'debug mode, dump not allowed' => [true, false, false];
+        yield 'production mode, dump allowed' => [false, true, false];
     }
 }

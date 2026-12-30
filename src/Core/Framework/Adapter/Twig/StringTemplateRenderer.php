@@ -31,7 +31,8 @@ class StringTemplateRenderer
      */
     public function __construct(
         private readonly Environment $platformTwig,
-        private readonly string $cacheDir
+        private readonly string $cacheDir,
+        private readonly bool $allowDump = false,
     ) {
         $this->initialize();
     }
@@ -41,7 +42,7 @@ class StringTemplateRenderer
         // use private twig instance here, because we use custom template loader
         $this->twig = new TwigEnvironment(new ArrayLoader(), [
             'cache' => new FilesystemCache(Path::join($this->cacheDir)),
-            'debug' => $this->platformTwig->isDebug(),
+            'debug' => $this->allowDump && $this->platformTwig->isDebug(),
         ]);
 
         $this->disableTestMode();

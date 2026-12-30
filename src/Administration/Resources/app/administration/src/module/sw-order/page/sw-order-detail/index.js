@@ -435,15 +435,38 @@ export default {
                     this.promotionsToDelete = [];
                     this.deliveryDiscountsToDelete = [];
 
+                    const editedContext = this.versionContext;
+                    const requestId = this.versionRequestId;
+
                     // Release the version before merging, so unloading the page cannot discard a version being merged.
                     Store.get('swOrderDetail').versionContext = Shopware.Context.api;
                     this.hasNewVersionId = false;
 
-                    return this.orderRepository.mergeVersion(this.order.versionId);
-                })
-                .then(() => this.createNewVersionId())
-                .then(() => {
-                    this.isSaveSuccessful = true;
+                    return this.orderRepository.mergeVersion(this.order.versionId).then(
+                        () =>
+                            this.createNewVersionId().then(() => {
+                                this.isSaveSuccessful = true;
+                            }),
+                        async (error) => {
+                            this.onError(error);
+
+                            // Take the version back unless `onError` did, or the next edit would change the live order.
+                            if (requestId === this.versionRequestId && !this.hasNewVersionId) {
+                                Store.get('swOrderDetail').versionContext = editedContext;
+                                this.hasNewVersionId = true;
+                                this.hasOrderDeepEdit = true;
+
+                                await this.reloadEntityData(false);
+
+                                // An error after the merge leaves no version, so this loaded the live order.
+                                if (this.order.versionId !== editedContext.versionId) {
+                                    this.hasOrderDeepEdit = false;
+
+                                    await this.createNewVersionId();
+                                }
+                            }
+                        },
+                    );
                 })
                 .catch((error) => {
                     this.onError(error);

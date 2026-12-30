@@ -10,7 +10,6 @@ use horstoeko\zugferd\codelists\ZugferdReferenceCodeQualifiers;
 use horstoeko\zugferd\codelists\ZugferdSchemeIdentifiers;
 use horstoeko\zugferd\codelists\ZugferdUnitCodes;
 use horstoeko\zugferd\ZugferdDocumentBuilder;
-use horstoeko\zugferd\ZugferdDocumentValidator;
 use horstoeko\zugferd\ZugferdSettings;
 use Shopware\Core\Checkout\Cart\Price\AmountCalculator;
 use Shopware\Core\Checkout\Cart\Price\CashRounding;
@@ -38,6 +37,13 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\FloatComparator;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Symfony\Component\Clock\Clock;
+use Symfony\Component\Finder\Finder;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
+use Symfony\Component\Validator\Mapping\Factory\LazyLoadingMetadataFactory;
+use Symfony\Component\Validator\Mapping\Factory\MetadataFactoryInterface;
+use Symfony\Component\Validator\Mapping\Loader\LoaderChain;
+use Symfony\Component\Validator\Mapping\Loader\YamlFileLoader;
+use Symfony\Component\Validator\Validation;
 
 #[Package('after-sales')]
 #[ExperimentalReplacement(
@@ -98,6 +104,11 @@ class ZugferdDocument
         self::ALLOWANCE_AMOUNT => [],
     ];
 
+    /**
+     * @var array<string, MetadataFactoryInterface>
+     */
+    private static array $metadataFactories = [];
+
     private ?CartPrice $taxPrice = null;
 
     /**
@@ -129,7 +140,7 @@ class ZugferdDocument
         }
 
         $this->summary($order, $calculator);
-        $validation = (new ZugferdDocumentValidator($this->zugferdBuilder))->validateDocument();
+        $validation = $this->validateDocument();
         if ($validation->count()) {
             $errors = [];
             foreach ($validation as $error) {
@@ -601,6 +612,34 @@ class ZugferdDocument
         }
 
         return 'Delivery refund';
+    }
+
+    private function validateDocument(): ConstraintViolationListInterface
+    {
+        $profileName = (string) $this->zugferdBuilder->getProfileDefinitionParameter('name');
+        $metadataFactory = self::$metadataFactories[$profileName] ??= self::createMetadataFactory($profileName);
+
+        $validator = Validation::createValidatorBuilder()
+            ->setMetadataFactory($metadataFactory)
+            ->getValidator();
+
+        $invoiceObject = (new \ReflectionMethod($this->zugferdBuilder, 'getInvoiceObject'))
+            ->getClosure($this->zugferdBuilder)();
+
+        return $validator->validate($invoiceObject, null, ['xsd_rules']);
+    }
+
+    private static function createMetadataFactory(string $profileName): MetadataFactoryInterface
+    {
+        $validationDir = ZugferdSettings::getValidationDirectory() . '/' . $profileName;
+        $loaders = [];
+
+        $finder = (new Finder())->files()->name('*.yml')->in($validationDir);
+        foreach ($finder as $file) {
+            $loaders[] = new YamlFileLoader($file->getPathname());
+        }
+
+        return new LazyLoadingMetadataFactory(new LoaderChain($loaders));
     }
 
     private function getUnitCode(OrderLineItemEntity $lineItem): string

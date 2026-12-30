@@ -83,6 +83,11 @@
 
     &__action-icon {
         flex-shrink: 0;
+
+        // As wide as the arrow, without a larger drawing
+        &--external {
+            margin: 0 var(--scale-size-2);
+        }
     }
 
     // The global style turns a link that opens a new tab into an underlined link with its own icon
@@ -121,6 +126,44 @@
                 opacity: 0;
             }
         }
+    }
+
+    // The news page shows the whole title and text, and the list around the items has the border
+    &--list {
+        border: 0;
+        border-radius: 0;
+
+        &:hover {
+            background: var(--color-elevation-surface-sunken);
+        }
+    }
+
+    &--list &__image {
+        width: auto;
+        margin: var(--scale-size-16) var(--scale-size-16) 0;
+        overflow: hidden;
+        border-radius: var(--border-radius-m);
+        background: var(--color-background-secondary-default);
+    }
+
+    &--list &__title,
+    &--list &__text {
+        display: block;
+    }
+
+    &--list &__title {
+        font-size: var(--font-size-s);
+        line-height: var(--font-line-height-s);
+        font-weight: var(--font-weight-medium);
+    }
+
+    &--list &__action {
+        margin-top: var(--scale-size-4);
+    }
+
+    &--list &__dismiss {
+        top: var(--scale-size-24);
+        right: var(--scale-size-24);
     }
 
     @media (min-width: 64rem) {
@@ -162,6 +205,33 @@
             position: static;
             align-self: flex-start;
             margin: var(--scale-size-12) var(--scale-size-12) 0 0;
+        }
+
+        &--list {
+            flex-direction: row;
+            align-items: center;
+            gap: var(--scale-size-24);
+            padding: var(--scale-size-20) var(--scale-size-16) var(--scale-size-20) var(--scale-size-24);
+        }
+
+        &--list &__image {
+            flex-shrink: 0;
+            width: 20rem;
+            height: 6.25rem;
+            margin: 0;
+        }
+
+        &--list &__body {
+            flex: 1;
+            min-width: 0;
+            padding: 0;
+        }
+
+        &--list &__dismiss {
+            position: static;
+            align-self: flex-start;
+            margin-top: var(--scale-size-2);
+            background: none;
         }
     }
 }

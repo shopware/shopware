@@ -4,15 +4,6 @@ import type { DashboardNewsLink } from '../../helper/news-route.helper';
 import template from './sw-dashboard-news-row.html.twig';
 import './sw-dashboard-news-row.scss';
 
-type Category = NonNullable<DashboardNewsItem['category']>;
-
-const CATEGORY_ICONS: Record<Category, string> = {
-    release: 'regular-megaphone',
-    product: 'regular-tag',
-    ai: 'regular-sparkles',
-    event: 'solid-clock',
-};
-
 /**
  * @sw-package after-sales
  */
@@ -37,15 +28,6 @@ export default Shopware.Component.wrapComponentConfig({
     emits: ['dismiss'],
 
     computed: {
-        categoryIcon(): string {
-            // An item without a category keeps the news icon in neutral colours
-            return this.item.category ? CATEGORY_ICONS[this.item.category] : 'regular-megaphone';
-        },
-
-        categoryClass(): string {
-            return `sw-dashboard-news-row__category--${this.item.category ?? 'none'}`;
-        },
-
         date(): string {
             return Shopware.Utils.format.date(this.item.startDate, {
                 year: undefined,

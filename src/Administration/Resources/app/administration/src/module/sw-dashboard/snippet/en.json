@@ -94,7 +94,32 @@
       "dismissLabel": "Dismiss {title}",
       "dismissMessage": "\"{title}\" dismissed",
       "undo": "Undo",
-      "opensInNewTab": "(opens in a new tab)"
+      "opensInNewTab": "(opens in a new tab)",
+      "showAll": "Show all",
+      "intro": "Product news, offers and events from Shopware and its partners.",
+      "tabAll": "All",
+      "tabDismissed": "Dismissed",
+      "restoreLabel": "Restore {title}",
+      "saveError": "Your change to the dashboard news could not be saved.",
+      "retry": "Try again",
+      "emptyState": {
+        "error": {
+          "headline": "News could not be loaded",
+          "description": "Check your connection and try again. Your shop is not affected."
+        },
+        "noNews": {
+          "headline": "No news right now",
+          "description": "New features, offers and events from Shopware will show up here."
+        },
+        "allDismissed": {
+          "headline": "You're all caught up",
+          "description": "You dismissed all current news. You find it under \"Dismissed\"."
+        },
+        "nothingDismissed": {
+          "headline": "Nothing dismissed",
+          "description": "News you dismiss will show up here."
+        }
+      }
     }
   }
 }

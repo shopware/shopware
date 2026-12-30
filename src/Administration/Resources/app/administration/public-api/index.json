@@ -4731,7 +4731,16 @@
                 "sw_dashboard_news_content",
                 "sw_dashboard_news_headline",
                 "sw_dashboard_news_highlights",
-                "sw_dashboard_news_rows"
+                "sw_dashboard_news_rows",
+                "sw_dashboard_news_show_all"
+            ]
+        },
+        "sw-dashboard-news-category": {
+            "file": "module/sw-dashboard/component/sw-dashboard-news-category",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_dashboard_news_category"
             ]
         },
         "sw-dashboard-news-highlight": {
@@ -4744,6 +4753,31 @@
                 "sw_dashboard_news_highlight_body",
                 "sw_dashboard_news_highlight_dismiss",
                 "sw_dashboard_news_highlight_image"
+            ]
+        },
+        "sw-dashboard-news-list": {
+            "file": "module/sw-dashboard/component/sw-dashboard-news-list",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_dashboard_news_list",
+                "sw_dashboard_news_list_item"
+            ]
+        },
+        "sw-dashboard-news-page": {
+            "file": "module/sw-dashboard/page/sw-dashboard-news-page",
+            "visibility": "private",
+            "extends": null,
+            "blocks": [
+                "sw_dashboard_news_page",
+                "sw_dashboard_news_page_content",
+                "sw_dashboard_news_page_empty_state",
+                "sw_dashboard_news_page_intro",
+                "sw_dashboard_news_page_loading",
+                "sw_dashboard_news_page_months",
+                "sw_dashboard_news_page_panel",
+                "sw_dashboard_news_page_smart_bar_header",
+                "sw_dashboard_news_page_tabs"
             ]
         },
         "sw-dashboard-news-row": {
@@ -19393,6 +19427,9 @@
         "sw-customer__before": [
             "sw-customer-card"
         ],
+        "sw-dashboard-news-page": [
+            "sw-dashboard-news-page"
+        ],
         "sw-dashboard__after-content": [
             "sw-dashboard-index"
         ],
@@ -22112,6 +22149,9 @@
             "sw-customer"
         ],
         "sw.dashboard.index": [
+            "sw-dashboard"
+        ],
+        "sw.dashboard.news": [
             "sw-dashboard"
         ],
         "sw.extension.config": [
@@ -30030,10 +30070,55 @@
         "sw-dashboard.news.dismissMessage": [
             "sw-dashboard"
         ],
+        "sw-dashboard.news.emptyState.allDismissed.description": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.emptyState.allDismissed.headline": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.emptyState.error.description": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.emptyState.error.headline": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.emptyState.noNews.description": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.emptyState.noNews.headline": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.emptyState.nothingDismissed.description": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.emptyState.nothingDismissed.headline": [
+            "sw-dashboard"
+        ],
         "sw-dashboard.news.headline": [
             "sw-dashboard"
         ],
+        "sw-dashboard.news.intro": [
+            "sw-dashboard"
+        ],
         "sw-dashboard.news.opensInNewTab": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.restoreLabel": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.retry": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.saveError": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.showAll": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.tabAll": [
+            "sw-dashboard"
+        ],
+        "sw-dashboard.news.tabDismissed": [
             "sw-dashboard"
         ],
         "sw-dashboard.news.undo": [

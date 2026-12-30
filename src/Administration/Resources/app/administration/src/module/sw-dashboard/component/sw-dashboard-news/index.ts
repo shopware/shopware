@@ -1,5 +1,6 @@
 import type { DashboardNewsItem } from 'src/core/service/api/dashboard-news.api.service';
 import useDashboardNews from '../../composables/use-dashboard-news';
+import focusNewsItem from '../../helper/focus-news-item.helper';
 import template from './sw-dashboard-news.html.twig';
 import './sw-dashboard-news.scss';
 
@@ -33,7 +34,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
 
         isVisible(): boolean {
-            return this.isEnabled && (this.isLoading || this.visibleItems.length > 0);
+            return this.isEnabled && (this.isLoading || this.hasNews);
         },
     },
 
@@ -53,17 +54,14 @@ export default Shopware.Component.wrapComponentConfig({
 
             // The dismissed button is gone, so keyboard focus would fall back to the page
             void this.$nextTick(() => {
-                (this.$refs.headline as HTMLElement | undefined)?.focus();
+                (this.$refs.headline as HTMLElement).focus();
             });
         },
 
         focusItem(id: string) {
             void this.$nextTick(() => {
-                const newsItems = (this.$refs.newsItems ?? []) as { item: DashboardNewsItem; $el: HTMLElement }[];
-                const link = newsItems.find(({ item }) => item.id === id)?.$el.querySelector('a');
-
                 // The restored item is not shown when the items before it fill all places
-                (link ?? (this.$refs.headline as HTMLElement | undefined))?.focus();
+                focusNewsItem(this.$el as HTMLElement, id, this.$refs.headline as HTMLElement);
             });
         },
     },

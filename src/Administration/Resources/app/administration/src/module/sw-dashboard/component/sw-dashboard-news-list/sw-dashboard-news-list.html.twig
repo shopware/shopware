@@ -1,0 +1,28 @@
+{% block sw_dashboard_news_list %}
+<ul class="sw-dashboard-news-list">
+    <li
+        v-for="item in items"
+        :key="item.id"
+        class="sw-dashboard-news-list__item"
+        :data-news-id="item.id"
+    >
+        {% block sw_dashboard_news_list_item %}
+        <sw-dashboard-news-row
+            v-if="compact"
+            :item="item"
+            :link="links.get(item.id)"
+            @dismiss="$emit('dismiss', $event)"
+        />
+        <sw-dashboard-news-highlight
+            v-else
+            :item="item"
+            :link="links.get(item.id)"
+            :is-dismissed="isDismissed"
+            layout="list"
+            @dismiss="$emit('dismiss', $event)"
+            @restore="$emit('restore', $event)"
+        />
+        {% endblock %}
+    </li>
+</ul>
+{% endblock %}

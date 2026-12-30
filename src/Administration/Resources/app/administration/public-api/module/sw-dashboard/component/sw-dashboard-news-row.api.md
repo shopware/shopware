@@ -19,8 +19,6 @@ emits
   dismiss(...args: any[])  [private]
 
 computed
-  categoryClass: string  [private]
-  categoryIcon: string  [private]
   date: string  [private]
 
 blocks

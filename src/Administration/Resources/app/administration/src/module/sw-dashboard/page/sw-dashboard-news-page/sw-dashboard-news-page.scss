@@ -1,0 +1,49 @@
+.sw-dashboard-news-page {
+    &__content,
+    &__panel {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-24);
+    }
+
+    &__content {
+        max-width: 60rem;
+        margin: 0 auto;
+    }
+
+    // The same ring as on the links in it, with some space around the list
+    &__panel:focus-visible {
+        outline: var(--scale-size-2) solid var(--color-border-brand-default);
+        outline-offset: var(--scale-size-8);
+        border-radius: var(--border-radius-xs);
+    }
+
+    &__intro,
+    &__month-headline {
+        margin: 0;
+        color: var(--color-text-secondary-default);
+        font-family: var(--font-family-body);
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+    }
+
+    &__month-headline {
+        font-weight: var(--font-weight-semibold);
+    }
+
+    &__month {
+        display: flex;
+        flex-direction: column;
+        gap: var(--scale-size-12);
+    }
+
+    // As high as an item
+    &__skeleton {
+        min-height: 9.375rem;
+    }
+
+    &__empty-state {
+        align-self: center;
+        margin-top: var(--scale-size-24);
+    }
+}

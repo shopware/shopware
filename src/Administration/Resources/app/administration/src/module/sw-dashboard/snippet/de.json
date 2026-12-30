@@ -94,7 +94,32 @@
       "dismissLabel": "{title} ausblenden",
       "dismissMessage": "„{title}“ ausgeblendet",
       "undo": "Rückgängig",
-      "opensInNewTab": "(öffnet in neuem Tab)"
+      "opensInNewTab": "(öffnet in neuem Tab)",
+      "showAll": "Alle anzeigen",
+      "intro": "Produktneuigkeiten, Angebote und Veranstaltungen von Shopware und seinen Partnern.",
+      "tabAll": "Alle",
+      "tabDismissed": "Ausgeblendet",
+      "restoreLabel": "{title} wiederherstellen",
+      "saveError": "Deine Änderung an den Dashboard-Neuigkeiten konnte nicht gespeichert werden.",
+      "retry": "Erneut versuchen",
+      "emptyState": {
+        "error": {
+          "headline": "Neuigkeiten konnten nicht geladen werden",
+          "description": "Prüfe Deine Verbindung und versuche es erneut. Dein Shop ist nicht betroffen."
+        },
+        "noNews": {
+          "headline": "Zurzeit keine Neuigkeiten",
+          "description": "Neue Funktionen, Angebote und Veranstaltungen von Shopware erscheinen hier."
+        },
+        "allDismissed": {
+          "headline": "Du bist auf dem neuesten Stand",
+          "description": "Du hast alle aktuellen Neuigkeiten ausgeblendet. Du findest sie unter „Ausgeblendet“."
+        },
+        "nothingDismissed": {
+          "headline": "Nichts ausgeblendet",
+          "description": "Neuigkeiten, die Du ausblendest, erscheinen hier."
+        }
+      }
     }
   }
 }

@@ -28,11 +28,10 @@ blocks
       sw_dashboard_news_highlights  [private]
       sw_dashboard_news_rows  [after v-if] [private]
     sw_dashboard_news_headline  [private]
+    sw_dashboard_news_show_all  [private]
 
 refs
   headline  -> h2  block=sw_dashboard_news_headline  [private]
-  newsItems  -> sw-dashboard-news-highlight  list  block=sw_dashboard_news_highlights  [private]
-  newsItems  -> sw-dashboard-news-row  list  block=sw_dashboard_news_rows  [private]
 
 notes
   unresolved options setup  [private]

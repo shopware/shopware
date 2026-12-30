@@ -23,12 +23,16 @@ const routeLink: DashboardNewsLink = {
     isExternal: false,
 };
 
-async function createWrapper(item: DashboardNewsItem, { link = urlLink, wide = false } = {}) {
+async function createWrapper(
+    item: DashboardNewsItem,
+    props: { link?: DashboardNewsLink; layout?: string; isDismissed?: boolean } = {},
+) {
     return mount(await wrapTestComponent('sw-dashboard-news-highlight', { sync: true }), {
-        props: { item, link, wide },
+        props: { item, link: urlLink, ...props },
         global: {
             stubs: {
                 'router-link': RouterLinkStub,
+                'sw-dashboard-news-category': true,
                 'mt-button': {
                     template: '<button class="mt-button"><slot /></button>',
                 },
@@ -73,25 +77,28 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news-highlight', () => 
     });
 
     /** @characterization */
-    it('renders no image without an image url', async () => {
+    it('shows the category in place of a missing image', async () => {
         const wrapper = await createWrapper({ ...urlItem, imageUrl: undefined });
+        const category = wrapper.find('sw-dashboard-news-category-stub');
 
         expect(wrapper.find('img').exists()).toBe(false);
+        expect(category.attributes('category')).toBe('release');
+        expect(category.attributes()).toHaveProperty('banner');
     });
 
     /** @characterization */
     it('shows no text in the grid', async () => {
         const wrapper = await createWrapper(urlItem);
 
-        expect(wrapper.classes()).not.toContain('sw-dashboard-news-highlight--wide');
+        expect(wrapper.classes()).toContain('sw-dashboard-news-highlight--card');
         expect(wrapper.find('.sw-dashboard-news-highlight__text').exists()).toBe(false);
     });
 
     /** @characterization */
-    it('shows the text on a wide card', async () => {
-        const wrapper = await createWrapper(urlItem, { wide: true });
+    it.each(['wide', 'list'])('shows the text in the layout "%s"', async (layout) => {
+        const wrapper = await createWrapper(urlItem, { layout });
 
-        expect(wrapper.classes()).toContain('sw-dashboard-news-highlight--wide');
+        expect(wrapper.classes()).toContain(`sw-dashboard-news-highlight--${layout}`);
         expect(wrapper.find('.sw-dashboard-news-highlight__text').text()).toBe('See what is new in this release.');
     });
 
@@ -136,6 +143,19 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news-highlight', () => 
         await button.trigger('click');
 
         expect(wrapper.emitted('dismiss')).toEqual([['release-6-7-18']]);
+    });
+
+    /** @characterization */
+    it('restores a dismissed item with the same button', async () => {
+        const wrapper = await createWrapper(urlItem, { isDismissed: true });
+        const button = wrapper.find('.sw-dashboard-news-highlight__dismiss .mt-button');
+
+        expect(button.attributes('aria-label')).toBe('sw-dashboard.news.restoreLabel:Shopware 6.7.18 is out');
+
+        await button.trigger('click');
+
+        expect(wrapper.emitted('restore')).toEqual([['release-6-7-18']]);
+        expect(wrapper.emitted('dismiss')).toBeUndefined();
     });
 
     /** @characterization */

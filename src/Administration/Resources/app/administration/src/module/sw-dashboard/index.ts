@@ -4,7 +4,10 @@ Shopware.Component.register('sw-dashboard-statistics', () => import('./component
 Shopware.Component.register('sw-dashboard-news', () => import('./component/sw-dashboard-news'));
 Shopware.Component.register('sw-dashboard-news-highlight', () => import('./component/sw-dashboard-news-highlight'));
 Shopware.Component.register('sw-dashboard-news-row', () => import('./component/sw-dashboard-news-row'));
+Shopware.Component.register('sw-dashboard-news-category', () => import('./component/sw-dashboard-news-category'));
+Shopware.Component.register('sw-dashboard-news-list', () => import('./component/sw-dashboard-news-list'));
 Shopware.Component.register('sw-dashboard-index', () => import('./page/sw-dashboard-index'));
+Shopware.Component.register('sw-dashboard-news-page', () => import('./page/sw-dashboard-news-page'));
 /* eslint-enable sw-deprecation-rules/private-feature-declarations */
 
 /**
@@ -29,6 +32,14 @@ Shopware.Module.register('sw-dashboard', {
                 default: 'sw-dashboard-index',
             },
             path: 'index',
+        },
+        news: {
+            component: 'sw-dashboard-news-page',
+            path: 'news',
+            meta: {
+                parentPath: 'sw.dashboard.index',
+            },
+            beforeEnter: () => Shopware.Feature.isActive('DASHBOARD_NEWS') || { name: 'sw.dashboard.index' },
         },
     },
 

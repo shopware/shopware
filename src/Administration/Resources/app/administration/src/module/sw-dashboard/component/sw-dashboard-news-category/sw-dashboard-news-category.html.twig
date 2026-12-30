@@ -1,0 +1,14 @@
+{% block sw_dashboard_news_category %}
+<span
+    class="sw-dashboard-news-category"
+    :class="classes"
+>
+    <span class="sw-dashboard-news-category__icon">
+        <mt-icon
+            :name="icon"
+            :size="banner ? 'var(--scale-size-24)' : 'var(--scale-size-18)'"
+            decorative
+        />
+    </span>
+</span>
+{% endblock %}

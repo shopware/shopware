@@ -4,16 +4,32 @@
     class="sw-dashboard-news"
     aria-labelledby="sw-dashboard-news-title"
 >
-    {% block sw_dashboard_news_headline %}
-    <h2
-        id="sw-dashboard-news-title"
-        ref="headline"
-        class="sw-dashboard-news__headline"
-        tabindex="-1"
-    >
-        {{ $t('sw-dashboard.news.headline') }}
-    </h2>
-    {% endblock %}
+    <div class="sw-dashboard-news__header">
+        {% block sw_dashboard_news_headline %}
+        <h2
+            id="sw-dashboard-news-title"
+            ref="headline"
+            class="sw-dashboard-news__headline"
+            tabindex="-1"
+        >
+            {{ $t('sw-dashboard.news.headline') }}
+        </h2>
+        {% endblock %}
+
+        {% block sw_dashboard_news_show_all %}
+        <mt-link
+            class="sw-dashboard-news__show-all"
+            :to="{ name: 'sw.dashboard.news' }"
+        >
+            {{ $t('sw-dashboard.news.showAll') }}
+            <mt-icon
+                name="regular-long-arrow-right"
+                size="var(--scale-size-12)"
+                decorative
+            />
+        </mt-link>
+        {% endblock %}
+    </div>
 
     {% block sw_dashboard_news_content %}
     <mt-skeleton-bar v-if="isLoading" />
@@ -27,29 +43,23 @@
             <sw-dashboard-news-highlight
                 v-for="item in highlights"
                 :key="item.id"
-                ref="newsItems"
+                :data-news-id="item.id"
                 :item="item"
                 :link="links.get(item.id)"
-                :wide="highlights.length === 1"
+                :layout="highlights.length === 1 ? 'wide' : 'card'"
                 @dismiss="onDismiss"
             />
         </div>
         {% endblock %}
 
         {% block sw_dashboard_news_rows %}
-        <ul
+        <sw-dashboard-news-list
             v-if="rows.length > 0"
-            class="sw-dashboard-news__rows"
-        >
-            <sw-dashboard-news-row
-                v-for="item in rows"
-                :key="item.id"
-                ref="newsItems"
-                :item="item"
-                :link="links.get(item.id)"
-                @dismiss="onDismiss"
-            />
-        </ul>
+            :items="rows"
+            :links="links"
+            compact
+            @dismiss="onDismiss"
+        />
         {% endblock %}
     </template>
     {% endblock %}

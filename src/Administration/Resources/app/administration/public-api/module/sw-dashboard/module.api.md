@@ -14,6 +14,7 @@ module sw-dashboard  private  ts  core  [private]
 
 routes
   sw.dashboard.index  /sw/dashboard/index  -> sw-dashboard-index  [public]
+  sw.dashboard.news  /sw/dashboard/news  -> sw-dashboard-news-page  parentPath=sw.dashboard.index  [public]
 
 navigation
   sw-dashboard  path=sw.dashboard.index  [public]

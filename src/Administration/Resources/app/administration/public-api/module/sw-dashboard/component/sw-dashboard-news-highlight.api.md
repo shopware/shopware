@@ -12,19 +12,25 @@ component sw-dashboard-news-highlight  private  ts  [private]
   visibility-source export  [private]
 
 props
+  isDismissed?: boolean  default=false  [private]
   item: DashboardNewsItem  [private]
+  layout?: 'card' | 'wide' | 'list'  default='card'  [private]
   link: DashboardNewsLink  [private]
-  wide?: boolean  default=false  [private]
 
 emits
   dismiss(...args: any[])  [private]
+  restore(...args: any[])  [private]
 
 computed
+  dismissLabel: string  [private]
   sourceLine: string  [private]
+
+methods
+  onDismissOrRestore(): any  [private]
 
 blocks
   sw_dashboard_news_highlight  [private]
-    sw_dashboard_news_highlight_body  [after v-if] [private]
+    sw_dashboard_news_highlight_body  [private]
       sw_dashboard_news_highlight_action  [after v-if] [private]
     sw_dashboard_news_highlight_dismiss  [private]
     sw_dashboard_news_highlight_image  [private]

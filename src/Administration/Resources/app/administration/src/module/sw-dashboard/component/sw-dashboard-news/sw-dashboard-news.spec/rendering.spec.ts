@@ -1,6 +1,7 @@
 /**
  * @sw-package after-sales
  */
+import { RouterLinkStub } from '@vue/test-utils';
 import { createWrapper, highlight, row } from './sw-dashboard-news.fixtures';
 
 describe('src/module/sw-dashboard/component/sw-dashboard-news - rendering', () => {
@@ -74,6 +75,16 @@ describe('src/module/sw-dashboard/component/sw-dashboard-news - rendering', () =
         await flushPromises();
 
         expect(wrapper.findAll('.highlight').map((node) => node.classes('is--wide'))).toEqual([false, false]);
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['DASHBOARD_NEWS'])('links to the news page', async () => {
+        const { wrapper } = await createWrapper();
+        await flushPromises();
+        const link = wrapper.findComponent(RouterLinkStub);
+
+        expect(link.text()).toBe('sw-dashboard.news.showAll');
+        expect(link.props('to')).toEqual({ name: 'sw.dashboard.news' });
     });
 
     /** @characterization */

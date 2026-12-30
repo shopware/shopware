@@ -16,6 +16,7 @@ use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Test\AppSystemTestBehaviour;
+use Shopware\Core\Test\Assert\WriteViolations;
 
 /**
  * @internal
@@ -462,6 +463,20 @@ class CmsPageMigratorTest extends TestCase
         $this->expectExceptionObject(CmsException::migrationElementNotMapped('acme-unknown'));
 
         $this->migrateElement('landingpage', 'acme-unknown', ['title' => ['source' => 'static', 'value' => 'Teaser']]);
+    }
+
+    public function testAPageWithoutSectionsMigratesToALayoutThatCanBeSaved(): void
+    {
+        $result = $this->migrator->migrate($this->createPage('landingpage', []), $this->context);
+        static::assertSame([], $result->layout);
+
+        WriteViolations::assertAccepted(fn () => static::getContainer()->get('content_layout.repository')->create([[
+            'id' => Uuid::randomHex(),
+            'name' => $result->name,
+            'version' => '1.0.0',
+            'rootSource' => $result->rootSource,
+            'layout' => $result->layout,
+        ]], $this->context));
     }
 
     public function testSuggestsTheNameOfThePageAndSavesNothing(): void

@@ -9,8 +9,10 @@ The module holds a layout write to resolvability. `ContentLayoutWriteValidator` 
 | Gate | Input | What it rejects | Where it runs |
 |---|---|---|---|
 | Gate on a draft | an unsaved draft | only a tree that is not well-formed | a draft route, which at most reports resolvability |
-| Gate on a [layout draft](README.md#terms-that-are-easy-to-confuse) | the tree a draft mutation appends as a revision | only a tree that is not well-formed, judged after the write boundary's passes: a constraint violation, an empty tree, or an intrinsic gate error. A draft mutation rejects a layout whose root source is not registered before admission runs. | `LayoutAdmission::admit()`. Publishing the draft runs the write gate, including the root-source check. |
+| Gate on a [layout draft](README.md#terms-that-are-easy-to-confuse) | the tree a draft mutation appends as a revision | only a tree that is not well-formed, judged after the write boundary's passes: a constraint violation or an intrinsic gate error. A draft mutation rejects a layout whose root source is not registered before admission runs. | `LayoutAdmission::admit()`. Publishing the draft runs the write gate, including the root-source check. |
 | [Write gate](README.md#terms-that-are-easy-to-confuse) | the tree a `content_layout` write stores | a tree that does not fully resolve against the layout's [root context](README.md#glossary), including a tree with an unfilled required property | `ContentLayoutWriteValidator`, on the write |
+
+An empty tree is well-formed and resolves, so both gates admit a layout without elements.
 
 Why: A draft under construction is legitimately unresolved, whether it is unsaved or stored. A served layout with an unfilled required property always renders empty.
 

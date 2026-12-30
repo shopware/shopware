@@ -39,7 +39,7 @@ See the [wire schema](../../../Api/ApiDefinition/Generator/Schema/AdminApi/paths
 ## What is created
 
 The layout is created through `LayoutRevisionService::write()` with the version `1.0.0`, so it has a live revision.
-The write gate admits no empty tree: the layout starts with one empty `Sw:Grid:Container` root.
+The layout starts with one empty `Sw:Grid:Container` root.
 
 A page also gets a `landing_page` that is inactive and has the `name` and the `url` in the system language, which every other language inherits, and the sales channels of the request.
 One `landing_page_content_layout` row assigns the layout to this landing page for all sales channels.

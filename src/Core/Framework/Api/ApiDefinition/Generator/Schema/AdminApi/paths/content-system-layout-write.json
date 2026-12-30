@@ -94,7 +94,7 @@
                                                 },
                                                 "layout": {
                                                     "type": "array",
-                                                    "description": "The new element tree. An empty tree is rejected with `400`.",
+                                                    "description": "The new element tree. An empty array stores a layout without elements.",
                                                     "items": { "$ref": "#/components/schemas/StoredContentElement" }
                                                 },
                                                 "fields": {

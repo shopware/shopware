@@ -275,6 +275,17 @@ class ContentLayoutMutationControllerTest extends TestCase
         $this->assertErrorCode(Response::HTTP_NOT_FOUND, ContentSystemException::CONTENT_LAYOUT_NOT_FOUND);
     }
 
+    #[TestDox('removes the last root element and commits a layout without elements')]
+    public function testRemovingTheLastElementPersistsToStorage(): void
+    {
+        $layoutId = $this->createLayout([$this->element('block-a', TestElementTypeLoader::RESOLVABLE)]);
+
+        $body = $this->mutate('remove-element', $layoutId, ['elementId' => 'block-a', 'expectedHeadRevisionId' => $this->live($layoutId)]);
+
+        static::assertSame([], $body['layout']);
+        static::assertSame([], $this->layoutIds($layoutId));
+    }
+
     #[TestDox('reorders two stored root elements via a persisted move and commits the new order')]
     public function testMoveElementPersistsToStorage(): void
     {

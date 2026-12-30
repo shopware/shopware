@@ -10,7 +10,6 @@ use Shopware\Core\Framework\ContentSystem\Layout\LayoutWriteContext;
 use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\AbstractFieldSerializer;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\DataStack\KeyValuePair;
@@ -164,8 +163,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
 
     /**
      * The write's constraint pass, {@see LayoutAdmission::constraints()}, which admits a draft revision too. The
-     * descriptor covers the whole forest including its own `All()`, so nothing wraps it here; the field's own
-     * `Required` flag decides whether it adds `NotBlank`.
+     * descriptor covers the whole forest including its own `All()`, so nothing wraps it here.
      *
      * @return list<Constraint>
      */
@@ -175,7 +173,7 @@ class StoredElementListFieldSerializer extends AbstractFieldSerializer
             throw ContentSystemException::invalidFieldType(StoredElementListField::class, $field::class);
         }
 
-        return $this->admission->constraints($field->is(Required::class));
+        return $this->admission->constraints();
     }
 
     protected function getConstraints(Field $field): array

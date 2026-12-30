@@ -6,6 +6,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\Table;
 use PHPUnit\Framework\Attributes\AfterClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\ProductEntity;
@@ -292,7 +293,7 @@ class CustomEntityTest extends TestCase
             ->method('applyCustomEntities')
             ->willReturnCallback(static function (Schema $schema, array $tables) use ($realSchemaUpdater, &$capturedCalls): Schema {
                 $capturedCalls[] = array_map(
-                    static fn ($table): string => $table->getObjectName()->getUnqualifiedName()->getValue(),
+                    static fn (Table $table): string => $table->getObjectName()->getUnqualifiedName()->getValue(),
                     $schema->getTables()
                 );
 

@@ -824,14 +824,11 @@
             }
           }
         },
-        "showTaxInfo": {
-          "title": "Show tax info"
+        "showDescription": {
+          "title": "Show description"
         },
-        "border": {
-          "title": "Border"
-        },
-        "rounded": {
-          "title": "Rounded corners"
+        "showVariantCharacteristics": {
+          "title": "Show variant characteristics"
         }
       },
       "product-cross-selling": {

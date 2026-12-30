@@ -31894,9 +31894,6 @@
         "sw-experience-studio.elements.product-buy-button.product.title": [
             "sw-experience-studio"
         ],
-        "sw-experience-studio.elements.product-card.border.title": [
-            "sw-experience-studio"
-        ],
         "sw-experience-studio.elements.product-card.label": [
             "sw-experience-studio"
         ],
@@ -31921,10 +31918,10 @@
         "sw-experience-studio.elements.product-card.product.title": [
             "sw-experience-studio"
         ],
-        "sw-experience-studio.elements.product-card.rounded.title": [
+        "sw-experience-studio.elements.product-card.showDescription.title": [
             "sw-experience-studio"
         ],
-        "sw-experience-studio.elements.product-card.showTaxInfo.title": [
+        "sw-experience-studio.elements.product-card.showVariantCharacteristics.title": [
             "sw-experience-studio"
         ],
         "sw-experience-studio.elements.product-cross-selling.crossSellings.title": [

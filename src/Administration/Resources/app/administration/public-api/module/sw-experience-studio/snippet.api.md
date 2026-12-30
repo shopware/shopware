@@ -382,7 +382,6 @@ keys
   sw-experience-studio.elements.navigation-tree.navigationTree.title
   sw-experience-studio.elements.product-buy-button.label
   sw-experience-studio.elements.product-buy-button.product.title
-  sw-experience-studio.elements.product-card.border.title
   sw-experience-studio.elements.product-card.label
   sw-experience-studio.elements.product-card.layout.options.default.label
   sw-experience-studio.elements.product-card.layout.options.horizontal.label
@@ -391,8 +390,8 @@ keys
   sw-experience-studio.elements.product-card.mediaObjectFit.options.cover.label
   sw-experience-studio.elements.product-card.mediaObjectFit.title
   sw-experience-studio.elements.product-card.product.title
-  sw-experience-studio.elements.product-card.rounded.title
-  sw-experience-studio.elements.product-card.showTaxInfo.title
+  sw-experience-studio.elements.product-card.showDescription.title
+  sw-experience-studio.elements.product-card.showVariantCharacteristics.title
   sw-experience-studio.elements.product-cross-selling.crossSellings.title
   sw-experience-studio.elements.product-cross-selling.itemSizing.helpText
   sw-experience-studio.elements.product-cross-selling.itemSizing.options.fit.label

@@ -824,14 +824,11 @@
             }
           }
         },
-        "showTaxInfo": {
-          "title": "Steuerhinweis anzeigen"
+        "showDescription": {
+          "title": "Beschreibung anzeigen"
         },
-        "border": {
-          "title": "Rahmen"
-        },
-        "rounded": {
-          "title": "Abgerundete Ecken"
+        "showVariantCharacteristics": {
+          "title": "Variantenmerkmale anzeigen"
         }
       },
       "product-cross-selling": {

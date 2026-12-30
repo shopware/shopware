@@ -65,23 +65,16 @@ properties:
             label: "Cover"
             labelSnippet: "sw-experience-studio.elements.product-card.mediaObjectFit.options.cover.label"
 
-  showTaxInfo:
+  showDescription:
     type: boolean
-    title: "Show tax info"
-    titleSnippet: "sw-experience-studio.elements.product-card.showTaxInfo.title"
-    description: "Show the tax and shipping note below the price."
-    default: false
+    title: "Show description"
+    titleSnippet: "sw-experience-studio.elements.product-card.showDescription.title"
+    description: "Show the beginning of the product description below the name."
+    default: true
 
-  border:
+  showVariantCharacteristics:
     type: boolean
-    title: "Border"
-    titleSnippet: "sw-experience-studio.elements.product-card.border.title"
-    description: "Draw a border around the card."
-    default: false
-
-  rounded:
-    type: boolean
-    title: "Rounded corners"
-    titleSnippet: "sw-experience-studio.elements.product-card.rounded.title"
-    description: "Round the corners of the card."
-    default: false
+    title: "Show variant characteristics"
+    titleSnippet: "sw-experience-studio.elements.product-card.showVariantCharacteristics.title"
+    description: "Show the options of a variant, such as its color and size, below the name."
+    default: true

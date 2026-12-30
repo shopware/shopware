@@ -311,9 +311,9 @@ class CmsPageMigratorTest extends TestCase
         yield 'a product box' => [
             'landingpage',
             'product-box',
-            ['product' => ['source' => 'static', 'value' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b'], 'displayMode' => ['source' => 'static', 'value' => 'cover']],
+            ['product' => ['source' => 'static', 'value' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b'], 'displayMode' => ['source' => 'static', 'value' => 'cover'], 'boxLayout' => ['source' => 'static', 'value' => 'minimal']],
             'Sw:Product:Card',
-            ['productId' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b', 'mediaObjectFit' => 'cover'],
+            ['productId' => '0188fa1b2c3d4e5f6a7b8c9d0e1f2a3b', 'showDescription' => false, 'showVariantCharacteristics' => false, 'mediaObjectFit' => 'cover'],
         ];
     }
 

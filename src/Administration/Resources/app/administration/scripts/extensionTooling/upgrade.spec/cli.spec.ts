@@ -330,6 +330,14 @@ describe('scripts/extensionTooling/upgrade runUpgradeCli', () => {
                 enabled: true,
                 changes: 1,
                 files: 1,
+                changedSpots: [
+                    {
+                        file: 'src/Resources/app/administration/src/page/acme-list/acme-list.html.twig',
+                        line: 2,
+                        column: 1,
+                        message: expect.stringContaining('sw-button') as string,
+                    },
+                ],
                 manual: [],
             });
             expect(readSource(projectRoot, 'page/acme-list/acme-list.html.twig')).toContain('<sw-button');

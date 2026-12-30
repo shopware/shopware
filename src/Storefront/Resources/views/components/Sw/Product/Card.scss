@@ -84,10 +84,6 @@
         flex-direction: column;
     }
 
-    .sw-product-card__description {
-        display: none;
-    }
-
     .sw-product-card__footer {
         position: relative;
         z-index: 1;
@@ -129,10 +125,6 @@
 
     .stretched-link::after {
         width: var(--sw-product-card-horizontal-img-width);
-    }
-
-    .sw-product-card__description {
-        display: block;
     }
 
     .sw-product-card-actions .btn {

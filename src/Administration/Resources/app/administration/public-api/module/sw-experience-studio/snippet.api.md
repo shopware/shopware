@@ -332,6 +332,15 @@ keys
   sw-experience-studio.elements.media-image.loading.title
   sw-experience-studio.elements.media-image.maxImageWidth.title
   sw-experience-studio.elements.media-image.media.title
+  sw-experience-studio.elements.media-video.ariaLabel.title
+  sw-experience-studio.elements.media-video.autoplay.title
+  sw-experience-studio.elements.media-video.label
+  sw-experience-studio.elements.media-video.loop.title
+  sw-experience-studio.elements.media-video.media.title
+  sw-experience-studio.elements.media-video.muted.title
+  sw-experience-studio.elements.media-video.playsInline.title
+  sw-experience-studio.elements.media-video.showControls.title
+  sw-experience-studio.elements.media-video.showCover.title
   sw-experience-studio.elements.media-vimeo.autoplay.title
   sw-experience-studio.elements.media-vimeo.color.title
   sw-experience-studio.elements.media-vimeo.doNotTrack.title
@@ -373,6 +382,16 @@ keys
   sw-experience-studio.elements.navigation-tree.navigationTree.title
   sw-experience-studio.elements.product-buy-button.label
   sw-experience-studio.elements.product-buy-button.product.title
+  sw-experience-studio.elements.product-card.label
+  sw-experience-studio.elements.product-card.layout.options.default.label
+  sw-experience-studio.elements.product-card.layout.options.horizontal.label
+  sw-experience-studio.elements.product-card.layout.title
+  sw-experience-studio.elements.product-card.mediaObjectFit.options.contain.label
+  sw-experience-studio.elements.product-card.mediaObjectFit.options.cover.label
+  sw-experience-studio.elements.product-card.mediaObjectFit.title
+  sw-experience-studio.elements.product-card.product.title
+  sw-experience-studio.elements.product-card.showDescription.title
+  sw-experience-studio.elements.product-card.showVariantCharacteristics.title
   sw-experience-studio.elements.product-cross-selling.crossSellings.title
   sw-experience-studio.elements.product-cross-selling.itemSizing.helpText
   sw-experience-studio.elements.product-cross-selling.itemSizing.options.fit.label

@@ -1,0 +1,80 @@
+meta:
+  label: "Product Card"
+  labelSnippet: "sw-experience-studio.elements.product-card.label"
+  description: "Shows a single product as a card with its image, name, price and buy button."
+  icon: "regular-products"
+  illustration: "product-card"
+  category: "commerce"
+  priority: 99
+  copilot:
+    summary: "Card of a single product."
+    hints:
+      - "Select the product to be shown, or map it, for example to the page product."
+      - "Use the horizontal layout to show the image beside the product details."
+
+properties:
+  product:
+    type: Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity
+    required: true
+    mappable: true
+    title: "Product"
+    titleSnippet: "sw-experience-studio.elements.product-card.product.title"
+    description: "The product shown in the card."
+    resolvedBy: productId
+    adminUI:
+      component: "entity-single-select"
+      entity: "product"
+
+  layout:
+    type: string
+    title: "Layout"
+    titleSnippet: "sw-experience-studio.elements.product-card.layout.title"
+    description: "Whether the image is shown above or beside the product details."
+    default: "default"
+    enum:
+      - "default"
+      - "horizontal"
+    adminUI:
+      component: "select"
+      props:
+        options:
+          - value: "default"
+            label: "Vertical"
+            labelSnippet: "sw-experience-studio.elements.product-card.layout.options.default.label"
+          - value: "horizontal"
+            label: "Horizontal"
+            labelSnippet: "sw-experience-studio.elements.product-card.layout.options.horizontal.label"
+
+  mediaObjectFit:
+    type: string
+    title: "Image fit"
+    titleSnippet: "sw-experience-studio.elements.product-card.mediaObjectFit.title"
+    description: "Whether the product image is shown in full or fills its area, cropped if needed."
+    default: "contain"
+    enum:
+      - "contain"
+      - "cover"
+    adminUI:
+      component: "select"
+      props:
+        options:
+          - value: "contain"
+            label: "Contain"
+            labelSnippet: "sw-experience-studio.elements.product-card.mediaObjectFit.options.contain.label"
+          - value: "cover"
+            label: "Cover"
+            labelSnippet: "sw-experience-studio.elements.product-card.mediaObjectFit.options.cover.label"
+
+  showDescription:
+    type: boolean
+    title: "Show description"
+    titleSnippet: "sw-experience-studio.elements.product-card.showDescription.title"
+    description: "Show the beginning of the product description below the name."
+    default: true
+
+  showVariantCharacteristics:
+    type: boolean
+    title: "Show variant characteristics"
+    titleSnippet: "sw-experience-studio.elements.product-card.showVariantCharacteristics.title"
+    description: "Show the options of a variant, such as its color and size, below the name."
+    default: true

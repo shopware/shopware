@@ -1,0 +1,75 @@
+meta:
+  label: "Video"
+  labelSnippet: "sw-experience-studio.elements.media-video.label"
+  description: "Plays a video from the media library with the native player of the browser."
+  icon: "regular-video"
+  illustration: "media-video"
+  category: "content"
+  priority: 87
+  copilot:
+    summary: "Self-hosted video element."
+    hints:
+      - "Requires a video from the media library; for YouTube or Vimeo use their own elements."
+      - "Autoplay starts the video muted, as browsers require."
+      - "The cover image of the video is shown as poster until it plays."
+
+properties:
+  media:
+    type: Shopware\Core\Content\Media\MediaEntity
+    required: true
+    mappable: true
+    title: "Video"
+    titleSnippet: "sw-experience-studio.elements.media-video.media.title"
+    description: "The video to be played."
+    resolvedBy: mediaId
+    adminUI:
+      component: "media-field"
+
+  ariaLabel:
+    type: string
+    translatable: true
+    title: "Accessible label"
+    titleSnippet: "sw-experience-studio.elements.media-video.ariaLabel.title"
+    description: "Label of the video for assistive technology. Without one, the alternative text of the video is used."
+
+  autoplay:
+    type: boolean
+    title: "Autoplay"
+    titleSnippet: "sw-experience-studio.elements.media-video.autoplay.title"
+    description: "Start playback automatically, muted and inline, as browsers require."
+    default: false
+
+  loop:
+    type: boolean
+    title: "Loop"
+    titleSnippet: "sw-experience-studio.elements.media-video.loop.title"
+    description: "Restart the video when it ends."
+    default: false
+
+  muted:
+    type: boolean
+    title: "Muted"
+    titleSnippet: "sw-experience-studio.elements.media-video.muted.title"
+    description: "Play the video without sound."
+    default: false
+
+  playsInline:
+    type: boolean
+    title: "Play inline"
+    titleSnippet: "sw-experience-studio.elements.media-video.playsInline.title"
+    description: "Play the video in the page instead of full screen on mobile devices."
+    default: false
+
+  showControls:
+    type: boolean
+    title: "Show Controls"
+    titleSnippet: "sw-experience-studio.elements.media-video.showControls.title"
+    description: "Display the player controls."
+    default: true
+
+  showCover:
+    type: boolean
+    title: "Show cover image"
+    titleSnippet: "sw-experience-studio.elements.media-video.showCover.title"
+    description: "Show the cover image of the video, set in the media library, until the video plays."
+    default: true

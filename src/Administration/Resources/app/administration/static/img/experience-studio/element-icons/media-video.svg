@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="128" viewBox="0 0 200 128" fill="none">
+  <defs>
+    <linearGradient id="paper" x1="30" y1="18" x2="160" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff" />
+      <stop offset="1" stop-color="#f3f8ff" />
+    </linearGradient>
+    <linearGradient id="wash" x1="40" y1="30" x2="160" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#eaf5ff" />
+      <stop offset="1" stop-color="#d3eaff" />
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#62b8ff" />
+      <stop offset="1" stop-color="#1895ff" />
+    </linearGradient>
+    <filter id="frame-shadow" x="0" y="0" width="200" height="128" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#24436b" flood-opacity="0.14" />
+    </filter>
+  </defs>
+  <g stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="16" y="14" width="168" height="100" rx="8" fill="url(#paper)" stroke="#9eb3ce" filter="url(#frame-shadow)" />
+    <g>
+      <rect x="30" y="27" width="140" height="74" rx="5" fill="url(#wash)" stroke="#1895ff" />
+      <circle cx="100" cy="55" r="13" fill="url(#blue)" stroke="#1895ff" />
+      <path d="m96 48.5 11 6.5-11 6.5Z" fill="white" stroke="none" />
+      <rect x="37" y="81" width="126" height="14" rx="4" fill="white" stroke="#b8cde5" />
+      <path d="M43 84.5v7l6-3.5Z" fill="#17265c" stroke="none" />
+      <path d="M56 88h64" stroke="#c2d2e7" stroke-width="3" />
+      <path d="M56 88h26" stroke="#1895ff" stroke-width="3" />
+      <circle cx="82" cy="88" r="3" fill="#1895ff" stroke="none" />
+      <path d="M127 88h7m3 0h7" stroke="#17265c" stroke-width="2.5" />
+      <path d="M150 86.5h2l3-2.5v8l-3-2.5h-2Z" fill="#17265c" stroke="#17265c" stroke-width="1" />
+    </g>
+  </g>
+</svg>

@@ -3,8 +3,14 @@
 {# @internal #}
 
 {% props
-    media,
+    media = null,
     autoplay = false,
+    loop = false,
+    muted = false,
+    playsInline = false,
+    showControls = true,
+    showCover = true,
+    ariaLabel = null,
     previewMode = false,
 %}
 
@@ -17,7 +23,8 @@
     },
 }) %}
 
-{% set videoCoverMedia = media.extensions.videoCoverMedia ?? null %}
+{% set videoCoverMedia = showCover ? (media.extensions.videoCoverMedia ?? null) : null %}
+{% set controls = showControls and not previewMode %}
 
 {% set attributeDefaults = {
     class: mediaVideoCVA.apply({ previewMode }),
@@ -30,6 +37,11 @@
 
 {% if media.translated.title is not null %}
     {% set videoAttributeDefaults = videoAttributeDefaults|merge({ title: media.translated.title }) %}
+{% endif %}
+
+{% set label = (ariaLabel ?: media.translated.alt)|trim %}
+{% if label is not empty %}
+    {% set videoAttributeDefaults = videoAttributeDefaults|merge({ 'aria-label': label }) %}
 {% endif %}
 
 {% if videoCoverMedia %}
@@ -47,7 +59,19 @@
     }) %}
 {% endif %}
 
-{% if not previewMode %}
+{% if muted %}
+    {% set videoAttributeDefaults = videoAttributeDefaults|merge({ muted: true }) %}
+{% endif %}
+
+{% if playsInline %}
+    {% set videoAttributeDefaults = videoAttributeDefaults|merge({ playsinline: true }) %}
+{% endif %}
+
+{% if loop %}
+    {% set videoAttributeDefaults = videoAttributeDefaults|merge({ loop: true }) %}
+{% endif %}
+
+{% if controls %}
     {% set videoAttributeDefaults = videoAttributeDefaults|merge({
         controls: true,
     }) %}
@@ -59,17 +83,37 @@
 #}
 {% set mediaAttributeNames = ['title', 'height', 'width'] %}
 
-<div {{ attributes.without(...mediaAttributeNames).defaults(attributeDefaults) }}>
-    <video {{ attributes.nested('video').defaults(attributes.only(...mediaAttributeNames).defaults(videoAttributeDefaults)) }}>
-        <source src="{{ media|sw_encode_media_url }}#t=0.001" type="{{ media.mimeType }}">
-    </video>
-    {% if previewMode %}
-        <div class="sw-media-video__preview-overlay">
-            <twig:Sw:Icon 
-                :name="playIcon"
-                class="sw-media-video__preview-overlay-icon"
-            >
-            </twig:Sw:Icon>
+{% if media %}
+    <div {{ attributes.without(...mediaAttributeNames).defaults(attributeDefaults) }}>
+        <video {{ attributes.nested('video').defaults(attributes.only(...mediaAttributeNames).defaults(videoAttributeDefaults)) }}>
+            <source src="{{ media|sw_encode_media_url }}#t=0.001" type="{{ media.mimeType }}">
+            {# Caption tracks are loaded through the shop, because browsers skip them from another origin like a CDN. #}
+            {% if controls %}
+                {% for caption in media.extensions.videoCaptions ?? [] %}
+                    <track
+                        kind="captions"
+                        src="{{ path('frontend.video.caption', { videoId: media.id, mediaId: caption.mediaId }) }}"
+                        srclang="{{ caption.language }}"
+                        label="{{ caption.displayLabel(app.request.locale) }}"
+                        {% if caption.default %}default{% endif %}
+                    >
+                {% endfor %}
+            {% endif %}
+        </video>
+        {% if previewMode %}
+            <div class="sw-media-video__preview-overlay">
+                <twig:Sw:Icon 
+                    :name="playIcon"
+                    class="sw-media-video__preview-overlay-icon"
+                >
+                </twig:Sw:Icon>
+            </div>
+        {% endif %}
+    </div>
+{% else %}
+    <div class="sw-media-video__placeholder">
+        <div class="sw-media-video__placeholder-icon">
+            <twig:Sw:Icon name="video-camera" />
         </div>
-    {% endif %}
-</div>
+    </div>
+{% endif %}

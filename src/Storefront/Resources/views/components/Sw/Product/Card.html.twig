@@ -13,6 +13,8 @@
     mediaSizes = '(max-width: 400px) 96vw, 400px',
     border = false,
     rounded = false,
+    showDescription = layout == 'horizontal',
+    showVariantCharacteristics = true,
 %}
 
 {% set horizontal = (layout == 'horizontal') %}
@@ -108,7 +110,7 @@
                         </twig:Slot>
                     {% endif %}
 
-                    {% if not displayParent %}
+                    {% if showVariantCharacteristics and not displayParent %}
                         <twig:Slot name="variants">
                             {% if product.variation is not null %}
                                 <twig:Sw:Product:Variants :productVariants="product.variation" />
@@ -116,9 +118,11 @@
                         </twig:Slot>
                     {% endif %}
 
-                    <p class="sw-product-card__description fs-6 mb-0">
-                        {{ product.translated.description|striptags|raw|u.truncate(255, '...') }}
-                    </p>
+                    {% if showDescription %}
+                        <p class="sw-product-card__description fs-6 mb-0">
+                            {{ product.translated.description|striptags|raw|u.truncate(255, '...') }}
+                        </p>
+                    {% endif %}
 
                     <twig:Slot name="body-bottom"></twig:Slot>
                 </div>

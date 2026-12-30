@@ -44,3 +44,17 @@
         border-left: 9px solid var(--bs-white);
     }
 }
+
+.sw-media-video__placeholder {
+    width: 100%;
+    min-height: 300px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #f0f0f0;
+    border-radius: 4px;
+}
+
+.sw-media-video__placeholder-icon {
+    color: #b4b4b4;
+}

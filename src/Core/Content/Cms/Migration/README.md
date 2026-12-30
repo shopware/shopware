@@ -65,7 +65,26 @@ Saving the layout in the editor validates it, so an element that still needs a v
 
 One YAML file per old element type, named after the type: `Resources/cms-migration/<element-type>.yaml`.
 
-Core ships its mappings in [`Resources/cms-migration/`](Resources/cms-migration).
+Core ships its mappings in [`Resources/cms-migration/`](Resources/cms-migration):
+
+| Old element | Content system |
+|---|---|
+| `text`, `html`, `product-name`, `category-name` | `Sw:Content:Text` |
+| `image` | `Sw:Media:Image` |
+| `image-gallery`, `image-slider` | `Sw:Media:Gallery` |
+| `video` | `Sw:Media:Video` |
+| `youtube-video` | `Sw:Media:Youtube` |
+| `vimeo-video` | `Sw:Media:Vimeo` |
+| `product-box` | `Sw:Product:Card` |
+| `product-slider` | `Sw:Product:Slider` |
+| `product-listing` | `Sw:Product:Listing` |
+| `sidebar-filter` | `Sw:Filter:Panel` |
+| `category-navigation` | `Sw:Navigation:Tree` |
+| `cross-selling` | `Sw:Product:CrossSelling` |
+| `manufacturer-logo` | `Sw:Product:Manufacturer` |
+| `buy-box` | The preset `Sw:BuyBox` |
+| `product-description-reviews` | `Sw:Tabs:Panel` with a description and a reviews tab |
+
 A bundle or plugin ships its own in the same directory relative to its root, and so does an app.
 A plugin or app mapping replaces a core mapping of the same element type.
 Like content-system presets and types, app mappings are stored in `app_cms_migration_mapping` on app install and update, and read from there outside the dev environment.

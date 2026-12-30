@@ -51,7 +51,7 @@ use Shopware\Core\Test\Stub\ContentSystem\ContentSystemElementTypeSpecificationB
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
 use Shopware\Core\Test\Stub\ContentSystem\StubLoaderConfig;
 use Symfony\Component\Validator\Constraints\Collection;
-use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -603,7 +603,7 @@ class StoredElementListFieldSerializerTest extends TestCase
      * pass while the two drifted. What the descriptor itself admits and refuses is StoredTreeConstraintsTest's,
      * and its agreement with decode is StoredTreeShapeConformanceTest's.
      */
-    #[TestDox('hands through the top-level classes of the codec constraint descriptor unwrapped when the field is not required, leaving nested constraints to the descriptor tests')]
+    #[TestDox('hands through the top-level classes of the codec constraint descriptor unwrapped, leaving nested constraints to the descriptor tests')]
     public function testBuildConstraintsReturnsTheCodecDescriptor(): void
     {
         $constraints = $this->serializer()->buildConstraints($this->createField());
@@ -611,13 +611,21 @@ class StoredElementListFieldSerializerTest extends TestCase
         static::assertSame(array_map(get_class(...), $this->treeConstraints()->build()), array_map(get_class(...), $constraints));
     }
 
-    #[TestDox('rejects an empty element list as blank when the field has the Required flag')]
-    public function testBuildConstraintsWithRequiredFlagAddsNotBlank(): void
+    #[TestDox('admits an empty element list for a required field')]
+    public function testBuildConstraintsAdmitAnEmptyListForARequiredField(): void
     {
         $violations = $this->validator()->validate([], $this->serializer()->buildConstraints($this->createRequiredField()));
 
+        static::assertCount(0, $violations);
+    }
+
+    #[TestDox('rejects null for a required field')]
+    public function testBuildConstraintsRejectNullForARequiredField(): void
+    {
+        $violations = $this->validator()->validate(null, $this->serializer()->buildConstraints($this->createRequiredField()));
+
         static::assertCount(1, $violations);
-        static::assertSame(NotBlank::IS_BLANK_ERROR, $violations->get(0)->getCode());
+        static::assertSame(NotNull::IS_NULL_ERROR, $violations->get(0)->getCode());
     }
 
     #[TestDox('rejects a null root element, which the retired per-field graph admitted')]

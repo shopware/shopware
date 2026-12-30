@@ -28,9 +28,9 @@ use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\Test\Stub\ContentSystem\StoredElementBuilder;
-use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
@@ -45,7 +45,15 @@ class LayoutAdmissionTest extends TestCase
     {
         $tree = new StoredTree([StoredElementBuilder::create('Sw:Block', 'a')->build()]);
 
-        static::assertEquals($tree->roots, $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout', true));
+        static::assertEquals($tree->roots, $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout'));
+    }
+
+    #[TestDox('admits an empty tree, a layout without elements')]
+    public function testAdmitsAnEmptyTree(): void
+    {
+        $admission = $this->admission(Validation::createValidator(), $this->passingGate(), $this->passingReconciler());
+
+        static::assertSame([], $admission->admit(new StoredTree([]), 'layout'));
     }
 
     #[TestDox('rejects a repeated element id with the field-level violation a layout write gives it')]
@@ -56,7 +64,7 @@ class LayoutAdmissionTest extends TestCase
             StoredElementBuilder::create('Sw:Block', 'twin')->build(),
         ]);
 
-        $rejection = $this->rejection(fn (): array => $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout', true));
+        $rejection = $this->rejection(fn (): array => $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->admit($tree, 'layout'));
         $violation = $rejection->getViolations()->get(0);
 
         static::assertSame(ContentSystemException::INVALID_LAYOUT_STRUCTURE, $violation->getCode());
@@ -72,7 +80,7 @@ class LayoutAdmissionTest extends TestCase
             new ConstraintViolation('bad option', null, [], null, '[0][style][gap]', 'x', null, 'STYLE_CODE'),
         ]));
 
-        $rejection = $this->rejection(fn (): array => $this->admission($validator, $this->passingGate(), $this->passingReconciler())->admit($this->singleElement(), 'layout', false));
+        $rejection = $this->rejection(fn (): array => $this->admission($validator, $this->passingGate(), $this->passingReconciler())->admit($this->singleElement(), 'layout'));
         $violation = $rejection->getViolations()->get(0);
 
         static::assertSame('/0', $rejection->getPath());
@@ -83,7 +91,7 @@ class LayoutAdmissionTest extends TestCase
     #[TestDox('skips the gate on a tree that already violates a constraint, as a layout write does')]
     public function testTheGateDoesNotRunPastAConstraintViolation(): void
     {
-        $constraintCount = \count($this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->constraints(false));
+        $constraintCount = \count($this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler())->constraints());
         $validator = static::createStub(ValidatorInterface::class);
         $validator->method('validate')->willReturnOnConsecutiveCalls(
             new ConstraintViolationList([new ConstraintViolation('bad', null, [], null, '', null, null, 'CONSTRAINT_CODE')]),
@@ -92,7 +100,7 @@ class LayoutAdmissionTest extends TestCase
         $gate = $this->createMock(LayoutGate::class);
         $gate->expects($this->never())->method('wellFormedness');
 
-        $violations = $this->rejection(fn (): array => $this->admission($validator, $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout', false))->getViolations();
+        $violations = $this->rejection(fn (): array => $this->admission($validator, $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout'))->getViolations();
 
         static::assertCount(1, $violations);
         static::assertSame('/layout', $violations->get(0)->getPropertyPath());
@@ -106,7 +114,7 @@ class LayoutAdmissionTest extends TestCase
             new Violation(ViolationCode::UnregisteredComponent, 'a', null, 'unregistered'),
         ]));
 
-        $violations = $this->rejection(fn (): array => $this->admission($this->passingValidator(), $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout', false))->getViolations();
+        $violations = $this->rejection(fn (): array => $this->admission($this->passingValidator(), $gate, $this->passingReconciler())->admit($this->singleElement(), 'layout'))->getViolations();
 
         static::assertSame(ViolationCode::UnregisteredComponent->value, $violations->get(0)->getCode());
     }
@@ -120,20 +128,7 @@ class LayoutAdmissionTest extends TestCase
 
         $this->expectExceptionObject($fault);
 
-        $this->admission($this->passingValidator(), $this->passingGate(), $reconciler)->admit($this->singleElement(), 'layout', false);
-    }
-
-    #[TestDox('adds NotBlank to the constraint descriptor of a required layout field')]
-    public function testARequiredFieldAddsNotBlank(): void
-    {
-        $admission = $this->admission($this->passingValidator(), $this->passingGate(), $this->passingReconciler());
-        $optional = $admission->constraints(false);
-
-        $required = $admission->constraints(true);
-
-        static::assertSame(array_map(get_class(...), $optional), array_map(get_class(...), \array_slice($required, 0, -1)));
-        static::assertInstanceOf(NotBlank::class, end($required));
-        static::assertSame([], array_filter($optional, static fn (object $constraint): bool => $constraint instanceof NotBlank));
+        $this->admission($this->passingValidator(), $this->passingGate(), $reconciler)->admit($this->singleElement(), 'layout');
     }
 
     private function singleElement(): StoredTree

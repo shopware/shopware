@@ -165,6 +165,19 @@ class LayoutRevisionServiceTest extends TestCase
         static::assertSame([], $this->service->listDrafts($layoutId));
     }
 
+    #[TestDox('publishes a draft whose elements were all removed')]
+    public function testPublishingADraftWithoutElements(): void
+    {
+        $layoutId = $this->createLayout(['live-a']);
+        $draft = $this->service->createDraft($layoutId, $this->context);
+        $saved = $this->save($layoutId, $draft->id, [], $draft->head);
+
+        $this->service->publish($layoutId, $draft->id, $saved['draft']->head, $this->context);
+
+        static::assertSame([], $this->liveIds($layoutId));
+        static::assertSame($saved['revision']->id, $this->graph($layoutId)->live);
+    }
+
     #[TestDox('rejects publishing a head the caller has not seen without writing and keeps the draft')]
     public function testPublishingAStaleHeadConflicts(): void
     {

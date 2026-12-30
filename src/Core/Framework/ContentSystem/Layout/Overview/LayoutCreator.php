@@ -27,7 +27,7 @@ use Shopware\Core\Framework\Uuid\Uuid;
  * transaction, together with the row of `content_layout_landing_page` that records the landing page as created with
  * the page, see {@see LayoutDeleter}.
  *
- * The write gate admits no empty tree, so a new layout starts with one empty root {@see ROOT_COMPONENT}.
+ * A new layout starts with one empty root {@see ROOT_COMPONENT}.
  *
  * The name, and the URL of the landing page of a page, are stored without the spaces around them, as the merchant
  * reads them, so " Summer sale " is the name "Summer sale".

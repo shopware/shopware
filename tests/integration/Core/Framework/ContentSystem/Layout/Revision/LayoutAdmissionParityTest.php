@@ -46,6 +46,8 @@ class LayoutAdmissionParityTest extends TestCase
     {
         yield 'a well-formed tree, admitted by both' => [[self::element('a')], 0];
 
+        yield 'an empty tree, admitted by both' => [[], 0];
+
         yield 'a repeated element id, rejected by the write boundary' => [[self::element('twin'), self::element('twin')], 1];
 
         yield 'an unregistered component, rejected by the gate' => [[

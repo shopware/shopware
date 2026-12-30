@@ -11,7 +11,6 @@ use Shopware\Core\Framework\ContentSystem\Validation\ViolationConstraintMapper;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Symfony\Component\Validator\Constraint;
-use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -61,19 +60,13 @@ final readonly class LayoutAdmission
     }
 
     /**
-     * The constraint descriptor of the encoded tree, and the `NotBlank` a `Required` layout field adds.
+     * The constraint descriptor of the encoded tree. It admits an empty tree, a layout without elements.
      *
      * @return list<Constraint>
      */
-    public function constraints(bool $required): array
+    public function constraints(): array
     {
-        $constraints = $this->treeConstraints->build();
-
-        if ($required) {
-            $constraints[] = new NotBlank();
-        }
-
-        return $constraints;
+        return $this->treeConstraints->build();
     }
 
     /**
@@ -90,11 +83,11 @@ final readonly class LayoutAdmission
      *
      * @return list<StoredElement>
      */
-    public function admit(StoredTree $tree, string $fieldKey, bool $required): array
+    public function admit(StoredTree $tree, string $fieldKey): array
     {
         $tree = $this->normalize($tree, $fieldKey, $this->treeCodec->encode($tree), self::WRITE_PATH);
 
-        $violations = $this->constraintViolations($this->treeCodec->encode($tree), $fieldKey, $required);
+        $violations = $this->constraintViolations($this->treeCodec->encode($tree), $fieldKey);
 
         if ($violations->count() === 0) {
             $violations = $this->wellFormednessViolations($tree->roots);
@@ -113,11 +106,11 @@ final readonly class LayoutAdmission
      *
      * @param list<array<string, mixed>> $encoded
      */
-    private function constraintViolations(array $encoded, string $fieldKey, bool $required): ConstraintViolationList
+    private function constraintViolations(array $encoded, string $fieldKey): ConstraintViolationList
     {
         $pointed = new ConstraintViolationList();
 
-        foreach ($this->constraints($required) as $constraint) {
+        foreach ($this->constraints() as $constraint) {
             foreach ($this->validator->validate($encoded, $constraint) as $violation) {
                 $property = trim(str_replace('][', '/', $violation->getPropertyPath()), '][');
 

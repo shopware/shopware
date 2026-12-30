@@ -17,7 +17,6 @@ use Shopware\Core\Framework\ContentSystem\Layout\StoredTree;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
@@ -487,10 +486,7 @@ readonly class LayoutRevisionService
      */
     private function admit(StoredTree $tree): array
     {
-        $field = $this->contentLayoutRepository->getDefinition()->getField(ContentLayoutDefinition::LAYOUT_FIELD);
-        \assert($field !== null);
-
-        return $this->admission->admit($tree, ContentLayoutDefinition::LAYOUT_FIELD, $field->is(Required::class));
+        return $this->admission->admit($tree, ContentLayoutDefinition::LAYOUT_FIELD);
     }
 
     /**

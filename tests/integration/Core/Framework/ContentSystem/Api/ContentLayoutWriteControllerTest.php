@@ -114,6 +114,41 @@ class ContentLayoutWriteControllerTest extends TestCase
         static::assertSame($written[$layoutId], $this->liveRevision($layoutId));
     }
 
+    #[DataProvider('rootSourceProvider')]
+    #[TestDox('creates a layout without elements for $_dataName')]
+    public function testWriteCreatesALayoutWithoutElements(string $rootSource): void
+    {
+        $layoutId = Uuid::randomHex();
+
+        $written = $this->json('POST', 'write', ['rows' => [[
+            ...$this->row($layoutId, null, []),
+            'fields' => ['name' => 'empty', 'version' => '1.0.0', 'rootSource' => $rootSource],
+        ]]])['liveRevisionIds'];
+
+        static::assertSame([], $this->liveIds($layoutId));
+        static::assertSame($written[$layoutId], $this->liveRevision($layoutId));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function rootSourceProvider(): iterable
+    {
+        yield 'a product root source' => ['product'];
+        yield 'a category root source' => ['category'];
+        yield 'a landing page root source' => ['landing_page'];
+    }
+
+    #[TestDox('removes the last elements of a layout')]
+    public function testWriteEmptiesALayout(): void
+    {
+        $layoutId = $this->createLayout();
+
+        $this->json('POST', 'write', ['rows' => [$this->row($layoutId, $this->liveRevision($layoutId), [])]]);
+
+        static::assertSame([], $this->liveIds($layoutId));
+    }
+
     #[Group('spec:ES-MANAGE-047')]
     #[TestDox('renames a layout without the spaces around its new name')]
     public function testRenameRemovesTheSpacesAroundTheName(): void
@@ -276,18 +311,16 @@ class ContentLayoutWriteControllerTest extends TestCase
     public static function createRowMissingARequiredFieldProvider(): iterable
     {
         $fields = ['name' => 'created', 'version' => '1.0.0', 'rootSource' => 'category'];
-        $layout = [['id' => 'created', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]];
-        $row = static fn (array $fields, array $layout): array => [
+        $row = static fn (array $fields): array => [
             'id' => Uuid::randomHex(),
             'expectedHeadRevisionId' => null,
-            'layout' => $layout,
+            'layout' => [['id' => 'created', 'component' => TestElementTypeLoader::RESOLVABLE, 'properties' => []]],
             'fields' => $fields,
         ];
 
-        yield 'a created layout without its name' => [static fn (): array => $row(array_diff_key($fields, ['name' => true]), $layout), '/0/name'];
-        yield 'a created layout without its version' => [static fn (): array => $row(array_diff_key($fields, ['version' => true]), $layout), '/0/version'];
-        yield 'a created layout without its root source' => [static fn (): array => $row(array_diff_key($fields, ['rootSource' => true]), $layout), '/0/rootSource'];
-        yield 'a created layout whose tree is empty' => [static fn (): array => $row($fields, []), '/0/layout'];
+        yield 'a created layout without its name' => [static fn (): array => $row(array_diff_key($fields, ['name' => true])), '/0/name'];
+        yield 'a created layout without its version' => [static fn (): array => $row(array_diff_key($fields, ['version' => true])), '/0/version'];
+        yield 'a created layout without its root source' => [static fn (): array => $row(array_diff_key($fields, ['rootSource' => true])), '/0/rootSource'];
     }
 
     #[TestDox('answers a layout not found for a row naming a live revision of a layout that does not exist, and creates nothing')]
@@ -325,6 +358,8 @@ class ContentLayoutWriteControllerTest extends TestCase
 
         yield 'an upper-case layout id' => [[...$valid, 'id' => str_repeat('A', 32)]];
         yield 'an upper-case live revision id' => [[...$valid, 'expectedHeadRevisionId' => str_repeat('B', 32)]];
+        yield 'no element tree' => [array_diff_key($valid, ['layout' => true])];
+        yield 'a null element tree' => [[...$valid, 'layout' => null]];
         yield 'fields with a non-string name' => [[...$valid, 'fields' => ['name' => ['x']]]];
     }
 

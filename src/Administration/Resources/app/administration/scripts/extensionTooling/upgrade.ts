@@ -41,6 +41,7 @@ import {
     CodemodSelectionError,
     assertMinVersion,
     availableTargets,
+    codemodRules,
     needsNewerVersion,
     selectCodemods,
 } from './upgrade-codemods';
@@ -57,16 +58,12 @@ export interface ManualSpot {
 
 export interface CodemodReport {
     codemod: Codemod;
-    /** False for an opt-in codemod that was not requested: it is only counted, never applied. */
+    /** False for a codemod that is only counted, never applied: an opt-in nobody requested, or one that is too new. */
     enabled: boolean;
     changes: number;
     files: number;
     manual: ManualSpot[];
-    /**
-     * The changes of this enabled codemod, written or previewed, need a newer Shopware than the run's `minVersion`.
-     * A `fix` codemod counts only changes to code, a codemod that only writes comments counts its comments.
-     * Always false for an opt-in that was not requested.
-     */
+    /** The codemod found something, but was left out because it needs a newer Shopware than the run's `minVersion`. */
     tooNew: boolean;
 }
 
@@ -94,8 +91,8 @@ export interface UpgradeExtensionsOptions {
     /** Opt-in codemod ids requested via --with. */
     optIns?: string[];
     /**
-     * The lowest Shopware version the extensions support (`--min-version`), e.g. "6.6.10.0". The report then names
-     * the codemods whose changes need a newer one.
+     * The lowest Shopware version the extensions support (`--min-version`), e.g. "6.6.10.0". The run leaves out the
+     * codemods that need a newer one, and the report names them.
      */
     minVersion?: string;
     write?: boolean;
@@ -110,7 +107,7 @@ export interface UpgradeExtensionsOptions {
 
 export interface UpgradeExtensionsResult {
     target: string;
-    /** As given via `--min-version`; absent when the run compares nothing. */
+    /** As given via `--min-version`; absent when the run leaves no codemod out. */
     minVersion?: string;
     write: boolean;
     skipGitCheck: boolean;
@@ -131,7 +128,7 @@ interface EslintMessage {
     line?: number;
     column?: number;
     message: string;
-    fix?: { range: [number, number]; text: string };
+    fix?: unknown;
 }
 
 interface EslintFileResult {
@@ -166,10 +163,9 @@ function writeCodemodConfig(administrationRoot: string, codemods: EslintCodemod[
     const configDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-admin-codemods-'));
     const configPath = path.join(configDirectory, 'eslint.config.mjs');
     const factoryUrl = pathToFileURL(path.join(administrationRoot, 'extension-tooling', 'codemods.mjs')).href;
-    const entry = ({ rule, options }: EslintCodemod) => ({ rule, options });
     const rules = {
-        scriptRules: codemods.filter((codemod) => codemod.scope !== 'template').map(entry),
-        templateRules: codemods.filter((codemod) => codemod.scope !== 'script').map(entry),
+        scriptRules: codemods.filter((codemod) => codemod.scope !== 'template').flatMap(codemodRules),
+        templateRules: codemods.filter((codemod) => codemod.scope !== 'script').flatMap(codemodRules),
     };
 
     fs.writeFileSync(
@@ -242,8 +238,6 @@ function runEslint(options: {
 
 interface CodemodTally {
     changes: number;
-    /** The changes that rewrite code, without the ones that only insert a codemod comment. */
-    codeChanges: number;
     /** Relative to the extension root (posix). */
     files: Set<string>;
     manual: ManualSpot[];
@@ -264,51 +258,17 @@ interface CodemodRunResult {
 
 function emptyRunResult(codemods: Codemod[]): CodemodRunResult {
     return {
-        tallies: new Map(
-            codemods.map((codemod) => [codemod.id, { changes: 0, codeChanges: 0, files: new Set(), manual: [] }]),
-        ),
+        tallies: new Map(codemods.map((codemod) => [codemod.id, { changes: 0, files: new Set(), manual: [] }])),
         warnings: [],
         errors: [],
     };
 }
 
-/** How a comment opens and closes in HTML, Twig and script syntax. */
-const COMMENT_SYNTAXES = [
-    { open: '<!--', close: '-->' },
-    { open: '{#', close: '#}' },
-    { open: '//', close: '\n' },
-];
-
-/** Whether a text holds nothing but whitespace and comments. */
-function isOnlyComments(text: string): boolean {
-    const rest = text.trimStart();
-
-    if (rest === '') {
-        return true;
-    }
-
-    const syntax = COMMENT_SYNTAXES.find(({ open }) => rest.startsWith(open));
-
-    if (!syntax) {
-        return false;
-    }
-
-    // A line comment ends with its line, which may be the last one.
-    const end = `${rest}\n`.indexOf(syntax.close, syntax.open.length);
-
-    return end !== -1 && isOnlyComments(rest.slice(end + syntax.close.length));
-}
-
-/** A fix that only inserts codemod comments, in script, HTML or Twig syntax, changes nothing at runtime. */
-function insertsOnlyTodoComments(fix: { range: [number, number]; text: string }): boolean {
-    const [start, end] = fix.range;
-
-    return start === end && fix.text.includes('TODO Codemod') && isOnlyComments(fix.text);
-}
-
 function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]): CodemodRunResult {
     const result = emptyRunResult(codemods);
-    const codemodByRule = new Map(codemods.map((codemod) => [codemod.rule, codemod]));
+    const codemodByRule = new Map(
+        codemods.flatMap((codemod) => codemodRules(codemod).map(({ name }) => [name, codemod] as const)),
+    );
     const configPath = writeCodemodConfig(context.administrationRoot, codemods);
     const relativeFile = (filePath: string) => toPosix(path.relative(context.extensionRoot, filePath));
     const tallyOf = (message: EslintMessage) => {
@@ -347,7 +307,6 @@ function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]
 
                 if (tally && message.fix) {
                     tally.changes += 1;
-                    tally.codeChanges += insertsOnlyTodoComments(message.fix) ? 0 : 1;
                     tally.files.add(relativeFile(file.filePath));
                 }
             }
@@ -383,7 +342,7 @@ function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]
 }
 
 async function runSfcMigration(context: CodemodRunContext, codemod: SfcMigrationCodemod): Promise<CodemodRunResult> {
-    const tally: CodemodTally = { changes: 0, codeChanges: 0, files: new Set(), manual: [] };
+    const tally: CodemodTally = { changes: 0, files: new Set(), manual: [] };
     const result: CodemodRunResult = { tallies: new Map([[codemod.id, tally]]), warnings: [], errors: [] };
 
     for (const sourceDirectory of context.sourceDirectories) {
@@ -400,7 +359,6 @@ async function runSfcMigration(context: CodemodRunContext, codemod: SfcMigration
 
             if (component.outcome === 'full' || component.outcome === 'partial') {
                 tally.changes += 1;
-                tally.codeChanges += 1;
                 tally.files.add(componentFile);
             }
 
@@ -483,10 +441,14 @@ async function upgradeExtension(
     const codemods = options.codemods.filter(
         (codemod) => !codemod.skipExtensions?.some((name) => matchesProjectName(project, name)),
     );
-    const isEnabled = (codemod: Codemod) => !codemod.optIn || options.optIns.includes(codemod.id);
+    const isRequested = (codemod: Codemod) => !codemod.optIn || options.optIns.includes(codemod.id);
+    const needsNewer = (codemod: Codemod) =>
+        options.minVersion !== undefined && needsNewerVersion(codemod, options.minVersion);
+    const isEnabled = (codemod: Codemod) => isRequested(codemod) && !needsNewer(codemod);
     const enabled = codemods.filter(isEnabled);
-    // Opt-ins nobody requested only run as a dry probe that the report points out; it must never fail the run.
-    const probed = codemods.filter((codemod) => !isEnabled(codemod));
+    // The rest only runs as a dry probe that the report points out; it must never fail the run.
+    const leftOut = codemods.filter((codemod) => isRequested(codemod) && needsNewer(codemod));
+    const notRequested = codemods.filter((codemod) => !isRequested(codemod));
     const context = {
         administrationRoot: options.administrationRoot,
         extensionRoot: path.join(options.projectRoot, project.basePath),
@@ -500,28 +462,28 @@ async function upgradeExtension(
         upgrade.errors.push(...applied.errors);
     }
 
-    for (const probe of await runCodemods({ ...context, write: false }, probed)) {
+    for (const probe of await runCodemods({ ...context, write: false }, leftOut)) {
+        probe.tallies.forEach((tally, id) => tallies.set(id, tally));
+        // Without them, the report would say that a codemod which crashed found nothing.
+        upgrade.warnings.push(...probe.errors);
+    }
+
+    for (const probe of await runCodemods({ ...context, write: false }, notRequested)) {
         probe.tallies.forEach((tally, id) => tallies.set(id, { ...tally, manual: [] }));
     }
 
     upgrade.codemods = codemods.map((codemod) => {
         const tally = tallies.get(codemod.id);
-        const active = isEnabled(codemod);
-        // A codemod that only writes comments takes `since` from the replacement they name.
-        const relevantChanges = codemod.action === 'todo' ? tally?.changes : tally?.codeChanges;
+        const changes = tally?.changes ?? 0;
+        const manual = tally?.manual ?? [];
 
         return {
             codemod,
-            enabled: active,
-            changes: tally?.changes ?? 0,
+            enabled: isEnabled(codemod),
+            changes,
             files: tally?.files.size ?? 0,
-            manual: tally?.manual ?? [],
-            // An opt-in nobody requested writes nothing, so its code cannot break an older version.
-            tooNew:
-                active &&
-                (relevantChanges ?? 0) > 0 &&
-                options.minVersion !== undefined &&
-                needsNewerVersion(codemod, options.minVersion),
+            manual,
+            tooNew: needsNewer(codemod) && changes + manual.length > 0,
         };
     });
     upgrade.changedFiles = [...new Set(enabled.flatMap((codemod) => [...(tallies.get(codemod.id)?.files ?? [])]))].sort();
@@ -763,7 +725,7 @@ const UPGRADE_COMMAND: CommandSpec = {
             valueName: '<version>',
             description:
                 'Lowest Shopware version the extension supports, e.g. 6.6.10.0. ' +
-                'The report names the codemods whose changes need a newer one.',
+                'The run leaves out the codemods that need a newer one, and the report names them.',
         },
         {
             name: '--with',

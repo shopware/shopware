@@ -19,10 +19,9 @@ interface BaseCodemod {
     target: string;
     /**
      * The first Shopware version that runs the code this codemod writes, e.g. "6.7.3.0", and "6.0.0.0" when every
-     * Shopware 6 version runs it. When a codemod can write several replacements, the newest of them decides; the
-     * comments a `fix` codemod leaves where it cannot rewrite change nothing at runtime and do not count. For a codemod
-     * that only writes comments, it is the first version that has the replacement they name. `--min-version` compares
-     * against it.
+     * Shopware 6 version runs it. When a codemod can write several replacements, the newest of them decides. For a
+     * codemod that only writes comments, it is the first version that has the replacement they name. A run with an older
+     * `--min-version` leaves the codemod out.
      */
     since: string;
     /** Opt-in codemods only run when named via `--with`. */
@@ -35,10 +34,15 @@ interface BaseCodemod {
     skipExtensions?: string[];
 }
 
-export interface EslintCodemod extends BaseCodemod {
-    kind: 'eslint';
+interface CodemodRule {
     rule: string;
     options?: Record<string, unknown>;
+}
+
+export interface EslintCodemod extends BaseCodemod, CodemodRule {
+    kind: 'eslint';
+    /** A second rule that finishes what `rule` starts. Only both together give code that runs, so they share one `since`. */
+    followUp?: CodemodRule;
     scope: CodemodScope;
 }
 
@@ -48,7 +52,15 @@ export interface SfcMigrationCodemod extends BaseCodemod {
 
 export type Codemod = EslintCodemod | SfcMigrationCodemod;
 
-/** The components `code-mods.js` migrated: the ones whose `mt-*` replacement is a drop-in for extensions. */
+/** Renames the tag of a component, e.g. `sw-switch-field` to `mt-switch`. */
+const COMPONENT_NAME_RULE = 'sw-deprecation-rules/no-deprecated-components';
+/** Rewrites the props, events and slots that changed with the tag. */
+const COMPONENT_USAGE_RULE = 'sw-deprecation-rules/no-deprecated-component-usage';
+
+/**
+ * The components `code-mods.js` migrated: the ones whose `mt-*` replacement is a drop-in for extensions. A component
+ * whose replacement took `v-model` later than the others has its own codemod, so `--min-version` can leave it out alone.
+ */
 const MT_COMPONENTS = [
     'sw-button',
     'sw-alert',
@@ -56,15 +68,31 @@ const MT_COMPONENTS = [
     'sw-text-field',
     'sw-card',
     'sw-email-field',
-    'sw-switch-field',
     'sw-textarea-field',
     'sw-datepicker',
     'sw-icon',
     'sw-url-field',
     'sw-select-field',
-    'sw-checkbox-field',
-    'sw-number-field',
     'sw-password-field',
+];
+
+/** What `MT_COMPONENTS` become, and the `mt-*` components an extension may use already. */
+const MT_COMPONENT_USAGES = [
+    'mt-button',
+    'mt-banner',
+    'mt-colorpicker',
+    'mt-text-field',
+    'mt-card',
+    'mt-email-field',
+    'mt-textarea',
+    'mt-datepicker',
+    'mt-icon',
+    'mt-url-field',
+    'mt-select',
+    'mt-password-field',
+    'mt-tabs',
+    'mt-progress-bar',
+    'mt-floating-ui',
 ];
 
 export const CODEMODS: Codemod[] = [
@@ -105,18 +133,56 @@ export const CODEMODS: Codemod[] = [
         since: '6.6.2.0',
         optIn: false,
         kind: 'eslint',
-        rule: 'sw-deprecation-rules/no-deprecated-components',
+        rule: COMPONENT_NAME_RULE,
         options: { fix: true, activatedComponents: MT_COMPONENTS },
+        followUp: { rule: COMPONENT_USAGE_RULE, options: { activatedComponents: MT_COMPONENT_USAGES } },
         scope: 'template',
     },
     {
-        id: 'mt-component-usage',
-        title: 'Deprecated mt-* props and events',
+        id: 'mt-number-field',
+        title: 'sw-number-field → mt-number-field',
+        target: '6.7',
+        since: '6.6.5.0',
+        optIn: false,
+        kind: 'eslint',
+        rule: COMPONENT_NAME_RULE,
+        options: { fix: true, activatedComponents: ['sw-number-field'] },
+        followUp: { rule: COMPONENT_USAGE_RULE, options: { activatedComponents: ['mt-number-field'] } },
+        scope: 'template',
+    },
+    {
+        id: 'mt-switch',
+        title: 'sw-switch-field → mt-switch',
+        target: '6.7',
+        since: '6.7.0.0',
+        optIn: false,
+        kind: 'eslint',
+        rule: COMPONENT_NAME_RULE,
+        options: { fix: true, activatedComponents: ['sw-switch-field'] },
+        followUp: { rule: COMPONENT_USAGE_RULE, options: { activatedComponents: ['mt-switch'] } },
+        scope: 'template',
+    },
+    {
+        id: 'mt-checkbox',
+        title: 'sw-checkbox-field → mt-checkbox',
+        target: '6.7',
+        since: '6.7.5.0',
+        optIn: false,
+        kind: 'eslint',
+        rule: COMPONENT_NAME_RULE,
+        options: { fix: true, activatedComponents: ['sw-checkbox-field'] },
+        followUp: { rule: COMPONENT_USAGE_RULE, options: { activatedComponents: ['mt-checkbox'] } },
+        scope: 'template',
+    },
+    {
+        id: 'entity-listing-data-source',
+        title: 'sw-entity-listing data-source',
         target: '6.7',
         since: '6.7.8.0',
         optIn: false,
         kind: 'eslint',
-        rule: 'sw-deprecation-rules/no-deprecated-component-usage',
+        rule: COMPONENT_USAGE_RULE,
+        options: { activatedComponents: ['sw-entity-listing'] },
         scope: 'template',
     },
     {
@@ -608,6 +674,21 @@ export function assertMinVersion(minVersion: string): void {
     if (!/^\d+(\.\d+){1,3}$/.test(minVersion)) {
         throw new CodemodSelectionError(`--min-version must be a Shopware version like "6.6.10.0", got "${minVersion}".`);
     }
+}
+
+/**
+ * The rules of a codemod under the names the runner configures and finds them by. Several codemods run the component
+ * rules, each for its own components, so those get a name per codemod. Every other rule keeps its own name, and with it
+ * the `eslint-disable` comments an extension has for it.
+ */
+export function codemodRules(codemod: EslintCodemod): Array<CodemodRule & { name: string }> {
+    return [{ rule: codemod.rule, options: codemod.options }, ...(codemod.followUp ? [codemod.followUp] : [])].map(
+        ({ rule, options }) => ({
+            rule,
+            options,
+            name: [COMPONENT_NAME_RULE, COMPONENT_USAGE_RULE].includes(rule) ? `${rule}/${codemod.id}` : rule,
+        }),
+    );
 }
 
 /** Whether the code of the codemod needs a newer Shopware than the given one. Missing version parts count as 0. */

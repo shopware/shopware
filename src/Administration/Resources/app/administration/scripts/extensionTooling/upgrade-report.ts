@@ -21,7 +21,7 @@ function plural(count: number, singular: string, pluralForm = `${singular}s`): s
 }
 
 function isEmptyRow(report: CodemodReport): boolean {
-    return report.enabled && report.changes === 0 && report.manual.length === 0;
+    return (report.enabled || !report.codemod.optIn) && report.changes === 0 && report.manual.length === 0;
 }
 
 function renderCodemodRow(report: CodemodReport, write: boolean): string {
@@ -76,7 +76,7 @@ function renderExtension(extension: ExtensionUpgrade, result: UpgradeExtensionsR
 
     lines.push(
         ...extension.codemods
-            .filter((report) => !isEmptyRow(report))
+            .filter((report) => !isEmptyRow(report) && !report.tooNew)
             .map((report) => renderCodemodRow(report, result.write)),
     );
 
@@ -89,10 +89,12 @@ function renderExtension(extension: ExtensionUpgrade, result: UpgradeExtensionsR
     const tooNew = extension.codemods.filter((report) => report.tooNew);
 
     if (tooNew.length > 0) {
-        lines.push('', colors.yellow(`  Needs a newer Shopware than ${result.minVersion}:`));
+        lines.push('', colors.yellow(`  Left out, needs a newer Shopware than ${result.minVersion}:`));
 
-        for (const report of tooNew) {
-            lines.push(`    ${report.codemod.title.padEnd(TITLE_WIDTH, ' ')}needs ${report.codemod.since}`);
+        for (const { codemod, changes, manual } of tooNew) {
+            const spots = plural(changes + manual.length, 'spot');
+
+            lines.push(`    ${codemod.title.padEnd(TITLE_WIDTH - 1, ' ')} needs ${codemod.since}, ${spots}`);
         }
     }
 
@@ -173,11 +175,13 @@ export function renderUpgradeReport(result: UpgradeExtensionsResult, commands?: 
     const names = upgraded.map((extension) => extension.name);
 
     if (changes === 0) {
+        const leftOut = upgraded.some((extension) => extension.codemods.some((report) => report.tooNew));
+
         lines.push(
             colors.cyan(
                 manual > 0
                     ? `Nothing to rewrite automatically for ${result.target}. Fix the spots above by hand.`
-                    : `Nothing to change for ${result.target}.`,
+                    : `Nothing to change for ${result.target}${leftOut ? ` that runs on ${result.minVersion}` : ''}.`,
             ),
         );
 
@@ -273,10 +277,8 @@ export interface CodemodListJson {
 
 /**
  * The document of `--json`. An extension carries its absolute `path`; the files inside it are relative to that path.
- * The counts of an opt-in codemod that was not requested (`enabled: false`) say what it would change.
- * `tooNew` marks an enabled codemod whose changes, written or previewed, need a newer Shopware than `minVersion`.
- * It ignores the comments a `fix` codemod leaves where it cannot rewrite, and it stays false for an opt-in that was
- * not requested.
+ * The run did not apply a codemod with `enabled: false`: an opt-in nobody requested, or one that needs a newer
+ * Shopware than `minVersion`. Its counts say what it would change. `tooNew` marks the second kind when it found anything.
  */
 export interface UpgradeReportJson {
     schemaVersion: typeof JSON_SCHEMA_VERSION;

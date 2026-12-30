@@ -49,9 +49,7 @@ abstract class AbstractPriceSorter implements FilterSorterInterface
 
         foreach ($metaItems as $item) {
             $itemId = $item->getLineItemId();
-            if (!isset($cartItemPrice[$itemId])) {
-                $cartItemPrice[$itemId] = (string) ($package->getCartItem($item->getLineItemId())->getPrice()?->getUnitPrice() ?? 0.0);
-            }
+            $cartItemPrice[$itemId] ??= (string) ($package->getCartItem($item->getLineItemId())->getPrice()?->getUnitPrice() ?? 0.0);
 
             // create grouped price map for small+faster sorting
             // floats are not allowed as array keys, so we need to cast them to string

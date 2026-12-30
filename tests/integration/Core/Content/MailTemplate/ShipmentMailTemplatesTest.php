@@ -2,7 +2,6 @@
 
 namespace Shopware\Tests\Integration\Core\Content\MailTemplate;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
@@ -42,65 +41,95 @@ class ShipmentMailTemplatesTest extends TestCase
 
     private const SECOND_STREET = 'Second Street 2';
 
-    /**
-     * @return iterable<string, array{string, string}>
-     */
-    public static function templateProvider(): iterable
-    {
-        $types = [
-            'order_confirmation_mail',
-            'order_transaction.state.paid',
-            'order_transaction.state.reminded',
-            'order_delivery.state.cancelled',
-            'order_delivery.state.returned',
-            'order_delivery.state.returned_partially',
-            'order_delivery.state.shipped',
-            'order_delivery.state.shipped_partially',
-        ];
+    private const ORDER_TEMPLATE_TYPES = [
+        'order_confirmation_mail',
+        'order_transaction.state.paid',
+        'order_transaction.state.reminded',
+    ];
 
-        foreach ($types as $type) {
-            foreach (['en-html', 'en-plain', 'de-html', 'de-plain'] as $variant) {
-                yield $type . ' ' . $variant => [$type, $variant];
+    private const DELIVERY_TEMPLATE_TYPES = [
+        'order_delivery.state.cancelled',
+        'order_delivery.state.returned',
+        'order_delivery.state.returned_partially',
+        'order_delivery.state.shipped',
+        'order_delivery.state.shipped_partially',
+    ];
+
+    private const VARIANTS = ['en-html', 'en-plain', 'de-html', 'de-plain'];
+
+    public function testRendersAnOrderWithOneShipmentTheSameOnThePreviousVersion(): void
+    {
+        $salesChannel = $this->loadSalesChannel();
+        $order = $this->loadOrder($this->createOrder(false, $salesChannel));
+        $previousVersionOrder = $this->asOnThePreviousVersion($order);
+
+        foreach (self::allTemplateVariants() as [$type, $variant]) {
+            static::assertSame(
+                $this->render($type, $variant, ['order' => $order], $salesChannel),
+                $this->render($type, $variant, ['order' => $previousVersionOrder], $salesChannel),
+                \sprintf('Template %s/%s should render identically on the previous version', $type, $variant),
+            );
+        }
+    }
+
+    public function testRendersAnOrderWithSeveralShipmentsOnThePreviousVersion(): void
+    {
+        $salesChannel = $this->loadSalesChannel();
+        $order = $this->loadOrder($this->createOrder(true, $salesChannel));
+        $previousVersionOrder = $this->asOnThePreviousVersion($order);
+        $secondDelivery = $order->getDeliveries()?->firstWhere(
+            static fn ($delivery): bool => $delivery->getShippingOrderAddress()?->getStreet() === self::SECOND_STREET
+        );
+
+        foreach (self::ORDER_TEMPLATE_TYPES as $type) {
+            foreach (self::VARIANTS as $variant) {
+                static::assertStringContainsString(
+                    self::SECOND_STREET,
+                    $this->render($type, $variant, ['order' => $previousVersionOrder], $salesChannel),
+                    \sprintf('Template %s/%s should include the second shipment street', $type, $variant),
+                );
+            }
+        }
+
+        foreach (self::DELIVERY_TEMPLATE_TYPES as $type) {
+            foreach (self::VARIANTS as $variant) {
+                static::assertStringContainsString(
+                    self::SECOND_STREET,
+                    $this->render($type, $variant, ['order' => $previousVersionOrder, 'orderDelivery' => $secondDelivery], $salesChannel),
+                    \sprintf('Template %s/%s should include the second shipment street', $type, $variant),
+                );
             }
         }
     }
 
-    #[DataProvider('templateProvider')]
-    public function testRendersAnOrderWithOneShipmentTheSameOnThePreviousVersion(string $type, string $variant): void
+    public function testListsShipmentsByPosition(): void
     {
-        $order = $this->loadOrder($this->createOrder(false));
+        $salesChannel = $this->loadSalesChannel();
+        $order = $this->loadOrder($this->createOrder(true, $salesChannel, firstShipmentPosition: 2, secondShipmentPosition: 1));
 
-        static::assertSame(
-            $this->render($type, $variant, ['order' => $order]),
-            $this->render($type, $variant, ['order' => $this->asOnThePreviousVersion($order)])
-        );
-    }
+        foreach (self::allTemplateVariants() as [$type, $variant]) {
+            $mail = $this->render($type, $variant, ['order' => $order], $salesChannel);
 
-    #[DataProvider('templateProvider')]
-    public function testRendersAnOrderWithSeveralShipmentsOnThePreviousVersion(string $type, string $variant): void
-    {
-        $order = $this->loadOrder($this->createOrder(true));
-        $data = ['order' => $this->asOnThePreviousVersion($order)];
-
-        if (str_starts_with($type, 'order_delivery.')) {
-            $data['orderDelivery'] = $order->getDeliveries()?->firstWhere(
-                static fn ($delivery): bool => $delivery->getShippingOrderAddress()?->getStreet() === self::SECOND_STREET
+            $secondStreetOffset = strpos($mail, self::SECOND_STREET);
+            static::assertIsInt($secondStreetOffset, \sprintf('Template %s/%s should include the second shipment street', $type, $variant));
+            static::assertGreaterThan(
+                $secondStreetOffset,
+                strpos($mail, self::FIRST_STREET),
+                \sprintf('Template %s/%s should list shipments ordered by position', $type, $variant),
             );
         }
-
-        static::assertStringContainsString(self::SECOND_STREET, $this->render($type, $variant, $data));
     }
 
-    #[DataProvider('templateProvider')]
-    public function testListsShipmentsByPosition(string $type, string $variant): void
+    /**
+     * @return iterable<array{string, string}>
+     */
+    private static function allTemplateVariants(): iterable
     {
-        $order = $this->loadOrder($this->createOrder(true, firstShipmentPosition: 2, secondShipmentPosition: 1));
-
-        $mail = $this->render($type, $variant, ['order' => $order]);
-
-        $secondStreetOffset = strpos($mail, self::SECOND_STREET);
-        static::assertIsInt($secondStreetOffset);
-        static::assertGreaterThan($secondStreetOffset, strpos($mail, self::FIRST_STREET));
+        foreach ([...self::ORDER_TEMPLATE_TYPES, ...self::DELIVERY_TEMPLATE_TYPES] as $type) {
+            foreach (self::VARIANTS as $variant) {
+                yield [$type, $variant];
+            }
+        }
     }
 
     /**
@@ -118,17 +147,25 @@ class ShipmentMailTemplatesTest extends TestCase
         return new PreviousVersionEntity($order, replaced: ['deliveries' => $withoutShipments]);
     }
 
+    private function loadSalesChannel(): SalesChannelEntity
+    {
+        $criteria = new Criteria([TestDefaults::SALES_CHANNEL]);
+        $criteria->addAssociation('domains');
+        $salesChannel = static::getContainer()->get('sales_channel.repository')
+            ->search($criteria, Context::createDefaultContext())
+            ->getEntities()
+            ->first();
+        static::assertInstanceOf(SalesChannelEntity::class, $salesChannel);
+
+        return $salesChannel;
+    }
+
     /**
      * @param array<string, mixed> $data
      */
-    private function render(string $type, string $variant, array $data): string
+    private function render(string $type, string $variant, array $data, SalesChannelEntity $salesChannel): string
     {
         $context = Context::createDefaultContext();
-
-        $criteria = new Criteria([TestDefaults::SALES_CHANNEL]);
-        $criteria->addAssociation('domains');
-        $salesChannel = static::getContainer()->get('sales_channel.repository')->search($criteria, $context)->getEntities()->first();
-        static::assertInstanceOf(SalesChannelEntity::class, $salesChannel);
 
         $template = (string) file_get_contents(self::FIXTURE_FOLDER . $type . '/' . $variant . '.html.twig');
         $renderer = static::getContainer()->get(StringTemplateRenderer::class);
@@ -142,14 +179,12 @@ class ShipmentMailTemplatesTest extends TestCase
         );
     }
 
-    private function createOrder(bool $withSecondShipment, int $firstShipmentPosition = 0, int $secondShipmentPosition = 0): string
+    private function createOrder(bool $withSecondShipment, SalesChannelEntity $salesChannel, int $firstShipmentPosition = 0, int $secondShipmentPosition = 0): string
     {
         $context = Context::createDefaultContext();
         $orderId = Uuid::randomHex();
         $orderData = $this->getOrderData($orderId, $context);
 
-        $salesChannel = static::getContainer()->get('sales_channel.repository')->search(new Criteria([TestDefaults::SALES_CHANNEL]), $context)->getEntities()->first();
-        static::assertInstanceOf(SalesChannelEntity::class, $salesChannel);
         $orderData[0]['transactions'] = [[
             'paymentMethodId' => $salesChannel->getPaymentMethodId(),
             'stateId' => static::getContainer()->get(InitialStateIdLoader::class)->get(OrderTransactionStates::STATE_MACHINE),

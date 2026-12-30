@@ -909,6 +909,13 @@ Otherwise, the task treats these SEO URLs as orphaned.
 
 ## API
 
+### Assigning variants to a sales channel keeps their existing visibility
+
+`POST /api/_action/sales-channel/{salesChannelId}/product-assignment` now skips variants that already inherit visibility in the target channel.
+When assigning an inheriting variant to a new channel, the variant keeps its previous channels and visibility levels as explicit assignments.
+Later changes to the parent's channels no longer apply to that variant.
+The `assigned` count only includes products newly assigned to the target channel.
+
 ### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8
 
 Since 6.7.2.0, a throttled request to `/api/oauth/token` returns the error code `FRAMEWORK__NOTIFICATION_THROTTLED` with the message "Notification throttled for N seconds.", and so does `/api/oauth/authorize`.

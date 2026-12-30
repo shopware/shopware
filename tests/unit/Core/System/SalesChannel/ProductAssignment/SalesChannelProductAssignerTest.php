@@ -6,8 +6,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityCollection;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityEntity;
 use Shopware\Core\Content\Product\ProductCollection;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Content\ProductStream\Service\AbstractProductStreamBuilder;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexerRegistry;
@@ -124,6 +126,38 @@ class SalesChannelProductAssignerTest extends TestCase
         }
     }
 
+    public function testCopiesTheParentVisibilityForEachInheritingSiblingButCountsOnlyAssignments(): void
+    {
+        [$parentId, $originalChannel, $first, $second] = $this->ids(4);
+        $variants = self::page([$first, $second]);
+        foreach ($variants as $variant) {
+            $variant->setParentId($parentId);
+        }
+
+        $original = new ProductVisibilityEntity();
+        $original->setId(Uuid::randomHex());
+        $original->setProductId($parentId);
+        $original->setSalesChannelId($originalChannel);
+        $original->setVisibility(ProductVisibilityDefinition::VISIBILITY_SEARCH);
+
+        $this->salesChannelRepository->addSearch([self::SALES_CHANNEL_ID]);
+        $this->productRepository->addSearch($variants);
+        $this->visibilityRepository->addSearch(new ProductVisibilityCollection([$original]));
+
+        $result = $this->assigner->assign(
+            self::SALES_CHANNEL_ID,
+            new SalesChannelProductAssignmentRequest(productIds: [$first, $second]),
+            $this->context,
+        );
+
+        static::assertEquals(new SalesChannelProductAssignmentResult(2, complete: true), $result);
+        $rows = $this->visibilityRepository->getPayloads(StaticEntityRepository::UPSERT);
+        static::assertCount(4, $rows);
+        $levels = array_column($rows, 'visibility', 'id');
+        static::assertSame(ProductVisibilityDefinition::VISIBILITY_SEARCH, $levels[Uuid::fromStringToHex($first . $originalChannel)]);
+        static::assertSame(ProductVisibilityDefinition::VISIBILITY_SEARCH, $levels[Uuid::fromStringToHex($second . $originalChannel)]);
+    }
+
     public function testWritesEachPageBeforeFetchingTheNext(): void
     {
         $ids = $this->ids(501);
@@ -132,7 +166,7 @@ class SalesChannelProductAssignerTest extends TestCase
         $this->salesChannelRepository->addSearch([self::SALES_CHANNEL_ID]);
         $this->productRepository->addSearch(
             self::page(\array_slice($ids, 0, 500)),
-            function () use (&$writesBeforeSecondPage, $ids): array {
+            function () use (&$writesBeforeSecondPage, $ids): ProductCollection {
                 $writesBeforeSecondPage = \count($this->visibilityRepository->upserts);
 
                 return self::page(\array_slice($ids, 500));
@@ -166,7 +200,7 @@ class SalesChannelProductAssignerTest extends TestCase
         // Exactly ten full pages are queued, an eleventh search would hit the empty queue and throw
         $this->salesChannelRepository->addSearch([self::SALES_CHANNEL_ID]);
         $this->productRepository->addSearch(
-            ...array_map(static fn (array $page): array => self::page($page), array_chunk($ids, 500)),
+            ...array_map(static fn (array $page): ProductCollection => self::page($page), array_chunk($ids, 500)),
         );
 
         $result = $this->assigner->assign(
@@ -254,17 +288,16 @@ class SalesChannelProductAssignerTest extends TestCase
     }
 
     /**
-     * Id search result page carrying the autoIncrement cursor the iterator pages by
-     *
      * @param list<string> $ids
-     *
-     * @return array<string, array{primaryKey: string, data: array{autoIncrement: int}}>
      */
-    private static function page(array $ids): array
+    private static function page(array $ids): ProductCollection
     {
-        $page = [];
+        $page = new ProductCollection();
         foreach ($ids as $position => $id) {
-            $page[$id] = ['primaryKey' => $id, 'data' => ['autoIncrement' => $position + 1]];
+            $product = new ProductEntity();
+            $product->setId($id);
+            $product->setAutoIncrement($position + 1);
+            $page->add($product);
         }
 
         return $page;

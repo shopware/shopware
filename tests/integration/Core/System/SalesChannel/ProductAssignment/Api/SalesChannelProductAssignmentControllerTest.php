@@ -17,6 +17,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\AdminApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\SalesChannelApiTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\ProductAssignment\Api\SalesChannelProductAssignmentRequest;
@@ -33,6 +34,7 @@ class SalesChannelProductAssignmentControllerTest extends TestCase
     use AdminApiTestBehaviour;
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
+    use SalesChannelApiTestBehaviour;
 
     private const URL = '/api/_action/sales-channel/' . TestDefaults::SALES_CHANNEL . '/product-assignment';
 
@@ -79,6 +81,92 @@ class SalesChannelProductAssignmentControllerTest extends TestCase
             'explicit' => ProductVisibilityDefinition::VISIBILITY_ALL,
             'in-category' => ProductVisibilityDefinition::VISIBILITY_ALL,
         ], $this->visibilitiesOfSalesChannel());
+    }
+
+    public function testAssigningAVariantKeepsItsInheritedVisibilityInOtherChannels(): void
+    {
+        $original = $this->ids->create('original');
+        $this->createSalesChannel(['id' => $original, 'domains' => [['url' => 'https://original.test']]]);
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'parent'))
+                ->price(10)
+                ->visibility($original, ProductVisibilityDefinition::VISIBILITY_LINK)
+                ->build(),
+            (new ProductBuilder($this->ids, 'STREAM-variant'))->parent('parent')->build(),
+        ], $this->context);
+
+        $this->getBrowser()->jsonRequest('POST', self::URL, [
+            'productStreamIds' => [$this->ids->get('stream')],
+        ]);
+
+        static::assertSame(['assigned' => 2, 'complete' => true], $this->decodeResponse($this->getBrowser()));
+        static::assertSame(ProductVisibilityDefinition::VISIBILITY_ALL, $this->visibilitiesOfSalesChannel()['STREAM-variant']);
+        static::assertSame([
+            'STREAM-variant' => ProductVisibilityDefinition::VISIBILITY_LINK,
+            'parent' => ProductVisibilityDefinition::VISIBILITY_LINK,
+        ], $this->visibilitiesOfSalesChannel($original));
+
+        $this->getBrowser()->jsonRequest('POST', self::URL, ['productIds' => [$this->ids->get('STREAM-variant')]]);
+        static::assertSame(['assigned' => 0, 'complete' => true], $this->decodeResponse($this->getBrowser()));
+    }
+
+    public function testSkipsAVariantAlreadyVisibleThroughItsParent(): void
+    {
+        $other = $this->ids->create('other');
+        $this->createSalesChannel(['id' => $other, 'domains' => [['url' => 'https://other.test']]]);
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'parent'))->price(10)->visibility()->visibility($other)->build(),
+            (new ProductBuilder($this->ids, 'variant'))->parent('parent')->build(),
+        ], $this->context);
+
+        $this->getBrowser()->jsonRequest('POST', self::URL, ['productIds' => [$this->ids->get('variant')]]);
+
+        static::assertSame(['assigned' => 0, 'complete' => true], $this->decodeResponse($this->getBrowser()));
+        static::assertArrayNotHasKey('variant', $this->visibilitiesOfSalesChannel());
+        static::assertArrayNotHasKey('variant', $this->visibilitiesOfSalesChannel($other));
+    }
+
+    public function testAssigningAVariantWithItsOwnChannelsIgnoresParentVisibilities(): void
+    {
+        $original = $this->ids->create('original');
+        $this->createSalesChannel(['id' => $original, 'domains' => [['url' => 'https://original.test']]]);
+        $parentOnly = $this->ids->create('parent-only');
+        $this->createSalesChannel(['id' => $parentOnly, 'domains' => [['url' => 'https://parent.test']]]);
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'parent'))->price(10)->visibility()->visibility($parentOnly)->build(),
+            (new ProductBuilder($this->ids, 'variant'))->parent('parent')->visibility($original)->build(),
+        ], $this->context);
+
+        $this->getBrowser()->jsonRequest('POST', self::URL, [
+            'productIds' => [$this->ids->get('variant')],
+            'visibility' => ProductVisibilityDefinition::VISIBILITY_SEARCH,
+        ]);
+
+        static::assertSame(['assigned' => 1, 'complete' => true], $this->decodeResponse($this->getBrowser()));
+        static::assertSame(ProductVisibilityDefinition::VISIBILITY_SEARCH, $this->visibilitiesOfSalesChannel()['variant']);
+        static::assertSame(['variant' => ProductVisibilityDefinition::VISIBILITY_ALL], $this->visibilitiesOfSalesChannel($original));
+        static::assertArrayNotHasKey('variant', $this->visibilitiesOfSalesChannel($parentOnly));
+    }
+
+    public function testAssigningAVariantDoesNotCopyDraftVisibilities(): void
+    {
+        $draftChannel = $this->ids->create('draft-channel');
+        $this->createSalesChannel(['id' => $draftChannel, 'domains' => [['url' => 'https://draft.test']]]);
+        $products = static::getContainer()->get('product.repository');
+        $products->create([
+            (new ProductBuilder($this->ids, 'variant'))->parent('explicit')->build(),
+        ], $this->context);
+        $parentId = $this->ids->get('explicit');
+        $version = $products->createVersion($parentId, $this->context);
+        $products->update([[
+            'id' => $parentId,
+            'visibilities' => [['salesChannelId' => $draftChannel, 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL]],
+        ]], $this->context->createWithVersionId($version));
+
+        $this->getBrowser()->jsonRequest('POST', self::URL, ['productIds' => [$this->ids->get('variant')]]);
+
+        static::assertSame(['assigned' => 1, 'complete' => true], $this->decodeResponse($this->getBrowser()));
+        static::assertArrayNotHasKey('variant', $this->visibilitiesOfSalesChannel($draftChannel));
     }
 
     public function testItRejectsInvalidIdsAndVisibility(): void
@@ -146,10 +234,10 @@ class SalesChannelProductAssignmentControllerTest extends TestCase
     /**
      * @return array<string, int> visibility per product number, sorted by product number
      */
-    private function visibilitiesOfSalesChannel(): array
+    private function visibilitiesOfSalesChannel(string $salesChannelId = TestDefaults::SALES_CHANNEL): array
     {
         $criteria = new Criteria();
-        $criteria->addFilter(new EqualsFilter('salesChannelId', TestDefaults::SALES_CHANNEL));
+        $criteria->addFilter(new EqualsFilter('salesChannelId', $salesChannelId));
         $criteria->addFilter(new EqualsAnyFilter('productId', array_values($this->ids->all())));
 
         /** @var EntityRepository<ProductVisibilityCollection> $visibilityRepository */

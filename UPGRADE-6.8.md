@@ -480,6 +480,14 @@ Successful validation returns HTTP 204.
 `POST /store-api/account/register` was changed to reject a business account without a company in its billing address with `400`, also while the `core.loginRegistration.showAccountTypeSelection` setting is off.
 Send `billingAddress.company` when you register a business account, or `shippingAddress.company` when the registration has no billing address.
 
+## Throttled Admin API logins return `FRAMEWORK__AUTH_THROTTLED`
+
+Throttled requests to `/api/oauth/token` and `/api/oauth/authorize` changed from the error code `FRAMEWORK__NOTIFICATION_THROTTLED` to `FRAMEWORK__AUTH_THROTTLED`.
+The message changed from "Notification throttled for N seconds." to "Auth throttled for N seconds.".
+The status code `429` and the wait time in `meta.parameters.seconds` stayed the same.
+If your API client checks the error code of these endpoints, check for `FRAMEWORK__AUTH_THROTTLED` instead.
+`ApiException::notificationThrottled()` and `ApiException::API_NOTIFICATION_THROTTLED` were removed, use `ApiException::authThrottled()` and `ApiException::API_AUTH_THROTTLED` instead.
+
 <details>
 
 ## Administration password recovery

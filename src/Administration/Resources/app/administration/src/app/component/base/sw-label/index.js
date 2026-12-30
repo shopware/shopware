@@ -22,28 +22,12 @@ export default {
             type: String,
             required: false,
             default: '',
-            validValues: [
-                'info',
-                'danger',
-                'success',
-                'warning',
-                'neutral',
-                'neutral-reversed',
-                'primary',
-            ],
+            validValues: ['info', 'danger', 'success', 'warning', 'neutral', 'neutral-reversed', 'primary'],
             validator(value) {
                 if (!value.length) {
                     return true;
                 }
-                return [
-                    'info',
-                    'danger',
-                    'success',
-                    'warning',
-                    'neutral',
-                    'neutral-reversed',
-                    'primary',
-                ].includes(value);
+                return ['info', 'danger', 'success', 'warning', 'neutral', 'neutral-reversed', 'primary'].includes(value);
             },
         },
         size: {
@@ -59,19 +43,9 @@ export default {
             type: String,
             required: false,
             default: 'default',
-            validValues: [
-                'default',
-                'pill',
-                'circle',
-                'badged',
-            ],
+            validValues: ['default', 'pill', 'circle', 'badged'],
             validator(value) {
-                return [
-                    'default',
-                    'pill',
-                    'circle',
-                    'badged',
-                ].includes(value);
+                return ['default', 'pill', 'circle', 'badged'].includes(value);
             },
         },
         ghost: {

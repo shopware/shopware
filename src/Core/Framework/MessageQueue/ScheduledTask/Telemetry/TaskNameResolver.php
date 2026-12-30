@@ -49,6 +49,7 @@ class TaskNameResolver
         'product_keyword_dictionary.cleanup' => true,
         'product_stream.mapping.update' => true,
         'sales_channel_context.cleanup' => true,
+        'seo_url.cleanup' => true,
         'services.install' => true,
         'shopware.elasticsearch.create.alias' => true,
         'shopware.invalidate_cache' => true,

@@ -93,9 +93,7 @@ class PropertyListingFilterHandler extends AbstractListingFilterHandler
             $options = array_merge($options, $entities->getElements());
 
             foreach ($entities as $option) {
-                if (!isset($groupIds[$option->getGroupId()])) {
-                    $groupIds[$option->getGroupId()] = true;
-                }
+                $groupIds[$option->getGroupId()] ??= true;
             }
         }
 

@@ -45,6 +45,8 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
      */
     private ?array $orderSearchLanguageIdChain = null;
 
+    private ?bool $orderSearchConsiderInheritance = null;
+
     public function testSupports(): void
     {
         static::assertSame(
@@ -102,6 +104,23 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
         );
 
         static::assertSame([Defaults::LANGUAGE_SYSTEM], $this->orderSearchLanguageIdChain);
+    }
+
+    public function testRenderEnablesInheritanceWithoutMutatingCallerContext(): void
+    {
+        $context = Context::createDefaultContext();
+        static::assertFalse($context->considerInheritance());
+
+        $renderer = $this->createRenderer($this->createOrderSearchResult($this->createOrder(), $context));
+
+        $renderer->render(
+            [self::ORDER_ID => new DocumentGenerateOperation(self::ORDER_ID, FileTypes::XML)],
+            $context,
+            new DocumentRendererConfig()
+        );
+
+        static::assertTrue($this->orderSearchConsiderInheritance);
+        static::assertFalse($context->considerInheritance());
     }
 
     public function testRenderReportsTheOrderAsNotFoundWhenTheInvoicedOrderVersionHasNoLanguage(): void
@@ -206,6 +225,7 @@ class ZugferdCancellationInvoiceRendererTest extends TestCase
             $orderRepository = static::createStub(EntityRepository::class);
             $orderRepository->method('search')->willReturnCallback(function (Criteria $criteria, Context $context) use ($orderSearchResult): EntitySearchResult {
                 $this->orderSearchLanguageIdChain = $context->getLanguageIdChain();
+                $this->orderSearchConsiderInheritance = $context->considerInheritance();
 
                 return $orderSearchResult;
             });

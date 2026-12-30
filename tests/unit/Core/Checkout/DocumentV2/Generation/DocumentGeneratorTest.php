@@ -450,6 +450,7 @@ class DocumentGeneratorTest extends TestCase
 
         $context = Context::createDefaultContext();
         $context->assign(['languageIdChain' => [Uuid::randomHex(), Defaults::LANGUAGE_SYSTEM]]);
+        static::assertFalse($context->considerInheritance());
 
         $generator->preview(
             new DocumentGenerationRequest(
@@ -460,6 +461,8 @@ class DocumentGeneratorTest extends TestCase
             ),
             $context,
         );
+
+        static::assertFalse($context->considerInheritance());
     }
 
     public function testPreviewForAReferencingTypeRendersTheReferencedSnapshot(): void
@@ -772,6 +775,7 @@ class DocumentGeneratorTest extends TestCase
                 } else {
                     static::assertSame('document-v2-generator::load-order', $criteria->getTitle());
                     static::assertSame($expectedLanguageIdChain, $searchContext->getLanguageIdChain());
+                    static::assertTrue($searchContext->considerInheritance());
                 }
 
                 return new EntitySearchResult(

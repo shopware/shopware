@@ -83,7 +83,10 @@ class ZugferdRenderer extends AbstractDocumentRenderer
                 'languageIdChain' => $this->getOrderLanguageIdChain($orderLanguage),
             ]);
 
-            $orders = $this->orderRepository->search($criteria, $context)->getEntities();
+            $inheritanceContext = clone $context;
+            $inheritanceContext->setConsiderInheritance(true);
+
+            $orders = $this->orderRepository->search($criteria, $inheritanceContext)->getEntities();
 
             $this->eventDispatcher->dispatch(new ZugferdInvoiceOrdersEvent($orders, $context, $operations));
 

@@ -35,6 +35,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\FieldSerializer
 use Shopware\Core\Framework\DataAbstractionLayer\Indexing\EntityIndexer;
 use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AsScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\Routing\AbstractRouteScope;
 use Shopware\Core\Framework\Rule\Rule;
@@ -56,6 +57,11 @@ class AutoconfigureCompilerPass implements CompilerPassInterface
         $container
             ->registerAttributeForAutoconfiguration(Entity::class, static function (ChildDefinition $definition): void {
                 $definition->addTag('shopware.entity');
+            });
+
+        $container
+            ->registerAttributeForAutoconfiguration(AsScheduledTask::class, static function (ChildDefinition $definition): void {
+                $definition->addTag(AsScheduledTaskCompilerPass::TAG);
             });
 
         $container

@@ -28,11 +28,43 @@ final class ScheduledTaskExecutor
 
     public function execute(ScheduledTaskHandler $handler, ScheduledTask $task): void
     {
-        $taskId = $task->getTaskId();
+        $this->doExecute(
+            $task->getTaskId(),
+            $task->getTaskName(),
+            $task->shouldRescheduleOnFailure(),
+            $handler->run(...),
+            fn (string $taskId, ScheduledTaskEntity $taskEntity) => $this->reschedule($handler, $task, $taskId, $taskEntity),
+        );
+    }
 
+    /**
+     * @internal runs a task that has no {@see ScheduledTask} and {@see ScheduledTaskHandler} class,
+     * see {@see Attribute\AsScheduledTask}
+     *
+     * @param \Closure(): void $run
+     * @param (\Closure(ScheduledTaskEntity): ?\DateTimeInterface)|null $nextExecutionTime returns the time the task
+     *                                                                                     should next run at, or null to fall back to the default `now + runInterval` schedule
+     */
+    public function executeCallable(?string $taskId, string $taskName, bool $rescheduleOnFailure, \Closure $run, ?\Closure $nextExecutionTime = null): void
+    {
+        $this->doExecute(
+            $taskId,
+            $taskName,
+            $rescheduleOnFailure,
+            $run,
+            fn (string $taskId, ScheduledTaskEntity $taskEntity) => $this->persistNextExecutionTime($taskId, $taskEntity, $nextExecutionTime?->__invoke($taskEntity)),
+        );
+    }
+
+    /**
+     * @param \Closure(): void $run
+     * @param \Closure(string, ScheduledTaskEntity): void $reschedule
+     */
+    private function doExecute(?string $taskId, string $taskName, bool $rescheduleOnFailure, \Closure $run, \Closure $reschedule): void
+    {
         if ($taskId === null) {
             // run task independent of the schedule
-            $handler->run();
+            $run();
 
             return;
         }
@@ -46,57 +78,57 @@ final class ScheduledTaskExecutor
             return;
         }
 
-        $this->markTaskRunning($task);
+        $this->markTaskRunning($taskId);
 
         try {
-            $handler->run();
+            $run();
         } catch (\Throwable $e) {
-            if ($task->shouldRescheduleOnFailure()) {
+            if ($rescheduleOnFailure) {
                 $this->exceptionLogger->error(
                     'Scheduled task failed with: ' . $e->getMessage(),
                     [
                         'error' => $e,
-                        'scheduledTask' => $task->getTaskName(),
+                        'scheduledTask' => $taskName,
                     ]
                 );
 
-                $this->reschedule($handler, $task, $taskEntity);
+                $reschedule($taskId, $taskEntity);
 
                 return;
             }
 
-            $this->markTaskFailed($task);
+            $this->markTaskFailed($taskId);
 
             throw $e;
         }
 
-        $this->reschedule($handler, $task, $taskEntity);
+        $reschedule($taskId, $taskEntity);
     }
 
-    private function markTaskRunning(ScheduledTask $task): void
+    private function markTaskRunning(string $taskId): void
     {
         $this->scheduledTaskRepository->update([
             [
-                'id' => $task->getTaskId(),
+                'id' => $taskId,
                 'status' => ScheduledTaskDefinition::STATUS_RUNNING,
             ],
         ], Context::createCLIContext());
     }
 
-    private function markTaskFailed(ScheduledTask $task): void
+    private function markTaskFailed(string $taskId): void
     {
         $this->scheduledTaskRepository->update([
             [
-                'id' => $task->getTaskId(),
+                'id' => $taskId,
                 'status' => ScheduledTaskDefinition::STATUS_FAILED,
             ],
         ], Context::createCLIContext());
     }
 
-    private function reschedule(ScheduledTaskHandler $handler, ScheduledTask $task, ScheduledTaskEntity $taskEntity): void
+    private function reschedule(ScheduledTaskHandler $handler, ScheduledTask $task, string $taskId, ScheduledTaskEntity $taskEntity): void
     {
         if ($handler instanceof DynamicallyScheduledTaskHandler) {
-            $this->persistNextExecutionTime($task, $taskEntity, $handler->getNextExecutionTime($task, $taskEntity));
+            $this->persistNextExecutionTime($taskId, $taskEntity, $handler->getNextExecutionTime($task, $taskEntity));
 
             return;
         }
@@ -108,10 +140,10 @@ final class ScheduledTaskExecutor
             return;
         }
 
-        $this->persistNextExecutionTime($task, $taskEntity, null);
+        $this->persistNextExecutionTime($taskId, $taskEntity, null);
     }
 
-    private function persistNextExecutionTime(ScheduledTask $task, ScheduledTaskEntity $taskEntity, ?\DateTimeInterface $nextExecutionTime): void
+    private function persistNextExecutionTime(string $taskId, ScheduledTaskEntity $taskEntity, ?\DateTimeInterface $nextExecutionTime): void
     {
         $now = $this->clock->now();
 
@@ -126,7 +158,7 @@ final class ScheduledTaskExecutor
 
         $this->scheduledTaskRepository->update([
             [
-                'id' => $task->getTaskId(),
+                'id' => $taskId,
                 'status' => ScheduledTaskDefinition::STATUS_SCHEDULED,
                 'lastExecutionTime' => $now,
                 'nextExecutionTime' => $nextExecutionTime,

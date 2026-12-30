@@ -12,6 +12,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\MessageQueueException;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
@@ -31,7 +32,8 @@ class TaskRegistry
         private readonly iterable $tasks,
         private readonly EntityRepository $scheduledTaskRepository,
         private readonly ParameterBagInterface $parameterBag,
-        private readonly ClockInterface $clock
+        private readonly ClockInterface $clock,
+        private readonly AttributeScheduledTaskRegistry $attributeTasks,
     ) {
     }
 
@@ -103,19 +105,15 @@ class TaskRegistry
     private function upsertTasks(ScheduledTaskCollection $alreadyRegisteredTasks, Context $context): void
     {
         $updates = [];
-        foreach ($this->tasks as $task) {
-            if (!$task instanceof ScheduledTask) {
-                throw MessageQueueException::missingExtends($task::class);
-            }
-
-            $registeredTask = $this->getAlreadyRegisteredTask($alreadyRegisteredTasks, $task);
+        foreach ($this->getAvailableTasks() as $taskClass => $task) {
+            $registeredTask = $this->getAlreadyRegisteredTask($alreadyRegisteredTasks, $taskClass);
             if ($registeredTask !== null) {
                 $updates[] = $this->getUpdatePayload($registeredTask, $task);
 
                 continue;
             }
 
-            $this->insertTask($task, $context);
+            $this->insertTask($taskClass, $task, $context);
         }
 
         $updates = array_values(array_filter($updates));
@@ -125,14 +123,47 @@ class TaskRegistry
     }
 
     /**
+     * The tasks of both registration styles: {@see ScheduledTask} classes and `#[AsScheduledTask]` services.
+     *
+     * @return array<string, array{name: string, interval: int, shouldRun: bool}> indexed by the task class
+     */
+    private function getAvailableTasks(): array
+    {
+        $tasks = [];
+
+        foreach ($this->tasks as $task) {
+            if (!$task instanceof ScheduledTask) {
+                throw MessageQueueException::missingExtends($task::class);
+            }
+
+            $tasks[$task::class] = [
+                'name' => $task->getTaskName(),
+                'interval' => $task->getDefaultInterval(),
+                'shouldRun' => $task->shouldRun($this->parameterBag),
+            ];
+        }
+
+        foreach ($this->attributeTasks->getTaskClasses() as $taskClass) {
+            $tasks[$taskClass] = [
+                'name' => $this->attributeTasks->getTaskName($taskClass),
+                'interval' => $this->attributeTasks->getDefaultInterval($taskClass),
+                'shouldRun' => $this->attributeTasks->shouldRun($taskClass),
+            ];
+        }
+
+        return $tasks;
+    }
+
+    /**
      * @return list<array{id: string}>
      */
     private function getDeletionPayload(ScheduledTaskCollection $alreadyRegisteredTasks): array
     {
         $deletionPayload = [];
+        $availableTasks = $this->getAvailableTasks();
 
         foreach ($alreadyRegisteredTasks as $registeredTask) {
-            if ($this->taskClassStillAvailable($registeredTask)) {
+            if (isset($availableTasks[$registeredTask->getScheduledTaskClass()])) {
                 continue;
             }
 
@@ -146,22 +177,11 @@ class TaskRegistry
 
     private function getAlreadyRegisteredTask(
         ScheduledTaskCollection $alreadyScheduledTasks,
-        ScheduledTask $task
+        string $taskClass
     ): ?ScheduledTaskEntity {
         return $alreadyScheduledTasks
-                ->filter(static fn (ScheduledTaskEntity $registeredTask): bool => $registeredTask->getScheduledTaskClass() === $task::class)
+                ->filter(static fn (ScheduledTaskEntity $registeredTask): bool => $registeredTask->getScheduledTaskClass() === $taskClass)
                 ->first();
-    }
-
-    private function taskClassStillAvailable(ScheduledTaskEntity $registeredTask): bool
-    {
-        foreach ($this->tasks as $task) {
-            if ($registeredTask->getScheduledTaskClass() === $task::class) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function calculateNextExecutionTime(ScheduledTaskEntity $taskEntity): \DateTimeImmutable
@@ -179,18 +199,19 @@ class TaskRegistry
         return $newNextExecutionTime;
     }
 
-    private function insertTask(ScheduledTask $task, Context $context): void
+    /**
+     * @param array{name: string, interval: int, shouldRun: bool} $task
+     */
+    private function insertTask(string $taskClass, array $task, Context $context): void
     {
-        $validTask = $task->shouldRun($this->parameterBag);
-
         try {
             $this->scheduledTaskRepository->create([
                 [
-                    'name' => $task->getTaskName(),
-                    'scheduledTaskClass' => $task::class,
-                    'runInterval' => $task->getDefaultInterval(),
-                    'defaultRunInterval' => $task->getDefaultInterval(),
-                    'status' => $validTask ? ScheduledTaskDefinition::STATUS_SCHEDULED : ScheduledTaskDefinition::STATUS_SKIPPED,
+                    'name' => $task['name'],
+                    'scheduledTaskClass' => $taskClass,
+                    'runInterval' => $task['interval'],
+                    'defaultRunInterval' => $task['interval'],
+                    'status' => $task['shouldRun'] ? ScheduledTaskDefinition::STATUS_SCHEDULED : ScheduledTaskDefinition::STATUS_SKIPPED,
                 ],
             ], $context);
         } catch (UniqueConstraintViolationException) {
@@ -200,27 +221,29 @@ class TaskRegistry
     }
 
     /**
+     * @param array{name: string, interval: int, shouldRun: bool} $task
+     *
      * @return array<string, mixed>
      */
-    private function getUpdatePayload(ScheduledTaskEntity $registeredTask, ScheduledTask $task): array
+    private function getUpdatePayload(ScheduledTaskEntity $registeredTask, array $task): array
     {
         $payload = [];
-        if (!$task->shouldRun($this->parameterBag) && \in_array($registeredTask->getStatus(), [ScheduledTaskDefinition::STATUS_QUEUED, ScheduledTaskDefinition::STATUS_SCHEDULED], true)) {
+        if (!$task['shouldRun'] && \in_array($registeredTask->getStatus(), [ScheduledTaskDefinition::STATUS_QUEUED, ScheduledTaskDefinition::STATUS_SCHEDULED], true)) {
             $payload['status'] = ScheduledTaskDefinition::STATUS_SKIPPED;
         }
 
-        if ($task->shouldRun($this->parameterBag) && \in_array($registeredTask->getStatus(), [ScheduledTaskDefinition::STATUS_QUEUED, ScheduledTaskDefinition::STATUS_SKIPPED], true)) {
+        if ($task['shouldRun'] && \in_array($registeredTask->getStatus(), [ScheduledTaskDefinition::STATUS_QUEUED, ScheduledTaskDefinition::STATUS_SKIPPED], true)) {
             $payload['status'] = ScheduledTaskDefinition::STATUS_SCHEDULED;
             $payload['nextExecutionTime'] = $this->calculateNextExecutionTime($registeredTask);
         }
 
-        if ($task->getDefaultInterval() !== $registeredTask->getDefaultRunInterval()) {
+        if ($task['interval'] !== $registeredTask->getDefaultRunInterval()) {
             // default run interval changed
-            $payload['defaultRunInterval'] = $task->getDefaultInterval();
+            $payload['defaultRunInterval'] = $task['interval'];
 
             // if the run interval is still the default, update it to the new default
             if ($registeredTask->getRunInterval() === $registeredTask->getDefaultRunInterval()) {
-                $payload['runInterval'] = $task->getDefaultInterval();
+                $payload['runInterval'] = $task['interval'];
             }
         }
 

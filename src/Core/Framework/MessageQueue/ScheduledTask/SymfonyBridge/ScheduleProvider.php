@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\MessageQueue\ScheduledTask\SymfonyBridge;
 
 use Doctrine\DBAL\Connection;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Symfony\Component\Lock\LockFactory;
@@ -28,6 +29,7 @@ class ScheduleProvider implements ScheduleProviderInterface
         private readonly Connection $connection,
         private readonly CacheInterface $cache,
         private readonly LockFactory $lockFactory,
+        private readonly AttributeScheduledTaskRegistry $attributeTasks,
     ) {
     }
 
@@ -38,16 +40,28 @@ class ScheduleProvider implements ScheduleProviderInterface
             'SELECT name, run_interval, status FROM scheduled_task'
         );
 
-        $schedules = [];
+        $tasks = [];
 
         foreach ($this->tasks as $task) {
-            $name = $task::getTaskName();
+            $tasks[] = [$task::getTaskName(), $task::getDefaultInterval(), $task];
+        }
 
+        foreach ($this->attributeTasks->getTaskClasses() as $taskClass) {
+            $tasks[] = [
+                $this->attributeTasks->getTaskName($taskClass),
+                $this->attributeTasks->getDefaultInterval($taskClass),
+                $this->attributeTasks->createMessage($taskClass),
+            ];
+        }
+
+        $schedules = [];
+
+        foreach ($tasks as [$name, $defaultInterval, $task]) {
             if (\array_key_exists($name, $dbConfigs) && $dbConfigs[$name]['status'] === ScheduledTaskDefinition::STATUS_INACTIVE) {
                 continue;
             }
 
-            $interval = $dbConfigs[$name]['run_interval'] ?? $task::getDefaultInterval();
+            $interval = $dbConfigs[$name]['run_interval'] ?? $defaultInterval;
             $schedules[] = RecurringMessage::every($interval, $task);
         }
 

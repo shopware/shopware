@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\MessageQueue\ScheduledTask\Telemetry;
 
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\Telemetry\WorkerMessageTimingHelper;
 use Shopware\Core\Framework\Telemetry\Metrics\Meter;
@@ -53,7 +54,7 @@ class ScheduledTaskMetricsSubscriber implements EventSubscriberInterface
     public function onMessageReceived(WorkerMessageReceivedEvent $event): void
     {
         $message = $event->getEnvelope()->getMessage();
-        if (!$message instanceof ScheduledTask) {
+        if (!$message instanceof ScheduledTask && !$message instanceof AttributeScheduledTask) {
             return;
         }
 
@@ -78,7 +79,11 @@ class ScheduledTaskMetricsSubscriber implements EventSubscriberInterface
 
     private function emit(object $message, string $result): void
     {
-        if (!$message instanceof ScheduledTask) {
+        if ($message instanceof ScheduledTask) {
+            $taskName = $message::getTaskName();
+        } elseif ($message instanceof AttributeScheduledTask) {
+            $taskName = $message->taskName;
+        } else {
             return;
         }
 
@@ -91,7 +96,7 @@ class ScheduledTaskMetricsSubscriber implements EventSubscriberInterface
             name: 'scheduled_task.run.duration',
             value: $durationMs,
             labels: [
-                'task_name' => $this->taskNameResolver->resolve($message::getTaskName()),
+                'task_name' => $this->taskNameResolver->resolve($taskName),
                 'result' => $result,
             ],
         ));

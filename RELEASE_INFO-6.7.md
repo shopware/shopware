@@ -48,6 +48,35 @@ Sanitized HTML may contain escaped `&lt;` and `&gt;` again, so don't decode it b
 
 ## Core
 
+### Scheduled tasks with a single class via `#[AsScheduledTask]`
+
+A scheduled task can now be a single service with the `#[AsScheduledTask]` attribute.
+The separate `ScheduledTask` and `ScheduledTaskHandler` classes are no longer needed.
+The existing two-class tasks keep working and can be mixed with the new ones.
+
+```php
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AsScheduledTask;
+
+#[AsScheduledTask(name: 'swag.example_cleanup', interval: AsScheduledTask::DAILY)]
+final class ExampleCleanupTask
+{
+    public function __construct(private readonly Connection $connection)
+    {
+    }
+
+    public function __invoke(): void
+    {
+        $this->connection->executeStatement('DELETE FROM `swag_example` WHERE `expires_at` < NOW()');
+    }
+}
+```
+
+Autoconfigured services are picked up automatically, other services need the `shopware.as_scheduled_task` tag.
+Use `rescheduleOnFailure: true` to log and reschedule a failed run, and `method` to call a method other than `__invoke()`.
+Implement `ConditionalScheduledTask::shouldRun()` to skip the task depending on container parameters.
+The task is stored in `scheduled_task` under the class of the service, so converting an existing task to the attribute registers it as a new task with the default interval.
+Implement `DynamicallyScheduledTask::getNextExecutionTime()` to compute the next execution time yourself, the counterpart of `DynamicallyScheduledTaskHandler`.
+
 ### MCP write results report the operation of every record
 
 The `shopware-entity-upsert` and `shopware-entity-delete` tools now list each written record with the operation the DAL reports for it: `insert`, `update` or `delete`.

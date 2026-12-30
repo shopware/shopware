@@ -18,6 +18,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\MessageQueue\MessageQueueException;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTask;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTask;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
@@ -25,7 +27,11 @@ use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskEntity;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TaskScheduler;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\AttributeTasks;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\ConditionalTask;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\InvokableTask;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Messenger\Envelope;
@@ -53,7 +59,8 @@ class TaskSchedulerTest extends TestCase
             new ParameterBag(),
             new Logger('test'),
             12,
-            new NativeClock()
+            new NativeClock(),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         static::assertEquals(
@@ -102,7 +109,8 @@ class TaskSchedulerTest extends TestCase
             new ParameterBag(),
             new Logger('test'),
             12,
-            new NativeClock()
+            new NativeClock(),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         static::assertSame(
@@ -150,7 +158,8 @@ class TaskSchedulerTest extends TestCase
             new ParameterBag(),
             new Logger('test'),
             12,
-            new NativeClock()
+            new NativeClock(),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         $scheduler->queueScheduledTasks();
@@ -194,7 +203,8 @@ class TaskSchedulerTest extends TestCase
             ]),
             new Logger('test'),
             12,
-            new NativeClock()
+            new NativeClock(),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         $scheduler->queueScheduledTasks();
@@ -245,7 +255,8 @@ class TaskSchedulerTest extends TestCase
             new ParameterBag(['shopware.test.active' => $shouldSchedule]),
             new Logger('test'),
             12,
-            new NativeClock()
+            new NativeClock(),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         $scheduler->queueScheduledTasks();
@@ -260,11 +271,52 @@ class TaskSchedulerTest extends TestCase
         yield [false];
     }
 
+    public function testAttributeTaskIsQueuedAsAttributeScheduledTaskMessage(): void
+    {
+        $scheduledTask = new ScheduledTaskEntity();
+        $scheduledTask->setId('1');
+        $scheduledTask->setRunInterval(86400);
+        $scheduledTask->setNextExecutionTime(new \DateTimeImmutable());
+        $scheduledTask->setScheduledTaskClass(InvokableTask::class);
+
+        $repository = new StaticEntityRepository([new ScheduledTaskCollection([$scheduledTask])]);
+
+        $bus = $this->createMock(MessageBusInterface::class);
+        $bus->expects($this->once())->method('dispatch')->willReturnCallback(static function (object $message): Envelope {
+            static::assertEquals(new AttributeScheduledTask(InvokableTask::class, 'test.invokable', '1'), $message);
+
+            return new Envelope($message);
+        });
+
+        $scheduler = new TaskScheduler($repository, $bus, new ParameterBag(), new Logger('test'), 12, new NativeClock(), AttributeTasks::createRegistry());
+        $scheduler->queueScheduledTasks();
+
+        static::assertSame([[['id' => '1', 'status' => ScheduledTaskDefinition::STATUS_QUEUED]]], $repository->updates);
+    }
+
+    public function testAttributeTaskThatShouldNotRunIsSkipped(): void
+    {
+        $scheduledTask = new ScheduledTaskEntity();
+        $scheduledTask->setId('1');
+        $scheduledTask->setRunInterval(3600);
+        $scheduledTask->setNextExecutionTime(new \DateTimeImmutable());
+        $scheduledTask->setScheduledTaskClass(ConditionalTask::class);
+
+        $repository = new StaticEntityRepository([new ScheduledTaskCollection([$scheduledTask])]);
+
+        $bus = $this->createMock(MessageBusInterface::class);
+        $bus->expects($this->never())->method('dispatch');
+
+        $scheduler = new TaskScheduler($repository, $bus, new ParameterBag(), new Logger('test'), 12, new NativeClock(), AttributeTasks::createRegistry(conditionalEnabled: false));
+        $scheduler->queueScheduledTasks();
+
+        static::assertSame([ScheduledTaskDefinition::STATUS_SKIPPED], array_column($repository->getPayloads(StaticEntityRepository::UPDATE), 'status'));
+    }
+
     public function testScheduleWithInvalidClass(): void
     {
         $scheduledTask = new ScheduledTaskEntity();
         $scheduledTask->setId('1');
-        /** @phpstan-ignore argument.type (wrong class string is needed for test case) */
         $scheduledTask->setScheduledTaskClass(ScheduledTaskEntity::class);
 
         $result = static::createStub(EntitySearchResult::class);
@@ -281,7 +333,8 @@ class TaskSchedulerTest extends TestCase
             new ParameterBag(),
             new Logger('test'),
             12,
-            new NativeClock()
+            new NativeClock(),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         static::expectExceptionObject(MessageQueueException::scheduledTaskDoesNotImplementInterface(ScheduledTaskEntity::class));
@@ -313,7 +366,8 @@ class TaskSchedulerTest extends TestCase
             new ParameterBag(),
             $logger,
             12,
-            new NativeClock()
+            new NativeClock(),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         $scheduler->queueScheduledTasks();

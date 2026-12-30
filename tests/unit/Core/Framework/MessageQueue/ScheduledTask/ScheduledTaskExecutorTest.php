@@ -252,6 +252,111 @@ class ScheduledTaskExecutorTest extends TestCase
         });
     }
 
+    public function testExecuteCallableRunsWithoutScheduleWhenThereIsNoTaskId(): void
+    {
+        $repository = new StaticEntityRepository([]);
+        $executor = new ScheduledTaskExecutor($repository, static::createStub(LoggerInterface::class), new MockClock());
+        $runs = 0;
+
+        $executor->executeCallable(null, 'test.callable', false, static function () use (&$runs): void {
+            ++$runs;
+        });
+
+        static::assertSame(1, $runs);
+        static::assertSame([], $repository->updates);
+    }
+
+    public function testExecuteCallableMarksRunningAndReschedulesByRunInterval(): void
+    {
+        $now = new \DateTimeImmutable('2026-06-08 12:00:00');
+        $entity = $this->createEntity('task-id', ScheduledTaskDefinition::STATUS_QUEUED, new \DateTimeImmutable('2026-06-08 11:59:00'), 300);
+
+        $repository = new StaticEntityRepository([new ScheduledTaskCollection([$entity])]);
+        $executor = new ScheduledTaskExecutor($repository, static::createStub(LoggerInterface::class), new MockClock($now));
+        $runs = 0;
+
+        $executor->executeCallable('task-id', 'test.callable', false, static function () use (&$runs): void {
+            ++$runs;
+        });
+
+        static::assertSame(1, $runs);
+
+        $payloads = $repository->getPayloads(StaticEntityRepository::UPDATE);
+        static::assertSame(['id' => 'task-id', 'status' => ScheduledTaskDefinition::STATUS_RUNNING], $payloads[0]);
+        static::assertSame(ScheduledTaskDefinition::STATUS_SCHEDULED, $payloads[1]['status']);
+        static::assertEquals($now, $payloads[1]['lastExecutionTime']);
+        static::assertEquals(new \DateTimeImmutable('2026-06-08 12:04:00'), $payloads[1]['nextExecutionTime']);
+    }
+
+    public function testExecuteCallableReschedulesAtTheGivenNextExecutionTimeAndNeverInThePast(): void
+    {
+        $now = new \DateTimeImmutable('2026-06-08 12:00:00');
+        $entity = $this->createEntity('task-id', ScheduledTaskDefinition::STATUS_QUEUED, new \DateTimeImmutable('2026-06-08 11:59:00'), 300);
+
+        $repository = new StaticEntityRepository([
+            new ScheduledTaskCollection([$entity]),
+            new ScheduledTaskCollection([$entity]),
+        ]);
+        $executor = new ScheduledTaskExecutor($repository, static::createStub(LoggerInterface::class), new MockClock($now));
+        $future = new \DateTimeImmutable('2026-06-08 18:30:00');
+
+        $executor->executeCallable('task-id', 'test.callable', false, static function (): void {
+        }, static fn (ScheduledTaskEntity $taskEntity): \DateTimeInterface => $future);
+
+        $entity->setStatus(ScheduledTaskDefinition::STATUS_QUEUED);
+        $executor->executeCallable('task-id', 'test.callable', false, static function (): void {
+        }, static fn (ScheduledTaskEntity $taskEntity): \DateTimeInterface => new \DateTimeImmutable('2026-06-01 00:00:00'));
+
+        $payloads = $repository->getPayloads(StaticEntityRepository::UPDATE);
+        static::assertSame($future, $payloads[1]['nextExecutionTime']);
+        static::assertEquals($now, $payloads[3]['nextExecutionTime'], 'A next execution time in the past is moved to now');
+    }
+
+    public function testExecuteCallableLogsAndReschedulesAFailureWhenRescheduleOnFailureIsSet(): void
+    {
+        $entity = $this->createEntity('task-id', ScheduledTaskDefinition::STATUS_QUEUED);
+        $repository = new StaticEntityRepository([new ScheduledTaskCollection([$entity])]);
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects($this->once())->method('error')->with(
+            'Scheduled task failed with: boom',
+            static::callback(static fn (array $context): bool => $context['scheduledTask'] === 'test.callable'),
+        );
+
+        $executor = new ScheduledTaskExecutor($repository, $logger, new MockClock());
+
+        $executor->executeCallable('task-id', 'test.callable', true, static function (): void {
+            throw new \RuntimeException('boom');
+        });
+
+        static::assertSame(
+            [ScheduledTaskDefinition::STATUS_RUNNING, ScheduledTaskDefinition::STATUS_SCHEDULED],
+            array_column($repository->getPayloads(StaticEntityRepository::UPDATE), 'status'),
+        );
+    }
+
+    public function testExecuteCallableMarksTheTaskFailedAndRethrowsWithoutRescheduleOnFailure(): void
+    {
+        $entity = $this->createEntity('task-id', ScheduledTaskDefinition::STATUS_QUEUED);
+        $repository = new StaticEntityRepository([new ScheduledTaskCollection([$entity])]);
+        $executor = new ScheduledTaskExecutor($repository, static::createStub(LoggerInterface::class), new MockClock());
+        $failure = new \RuntimeException('boom');
+
+        try {
+            $executor->executeCallable('task-id', 'test.callable', false, static function () use ($failure): void {
+                throw $failure;
+            });
+            static::fail('The failure of the task has to be rethrown');
+        } catch (\RuntimeException $e) {
+            static::assertSame($failure, $e);
+        }
+
+        static::assertSame(
+            [ScheduledTaskDefinition::STATUS_RUNNING, ScheduledTaskDefinition::STATUS_FAILED],
+            array_column($repository->getPayloads(StaticEntityRepository::UPDATE), 'status'),
+        );
+    }
+
     /**
      * @param StaticEntityRepository<ScheduledTaskCollection> $repository
      */

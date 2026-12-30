@@ -8,6 +8,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Registry\TaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
@@ -16,6 +17,7 @@ use Shopware\Core\Framework\Test\MessageQueue\fixtures\FooMessage;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Tests\Integration\Core\Framework\MessageQueue\fixtures\TestTask;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 
 /**
@@ -43,7 +45,8 @@ class TaskRegistryTest extends TestCase
             ],
             $this->scheduledTaskRepo,
             new ParameterBag(),
-            new NativeClock()
+            new NativeClock(),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
     }
 
@@ -136,7 +139,8 @@ class TaskRegistryTest extends TestCase
             ],
             $this->scheduledTaskRepo,
             new ParameterBag(),
-            new NativeClock()
+            new NativeClock(),
+            new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()),
         );
 
         $registry->registerTasks();
@@ -157,7 +161,7 @@ class TaskRegistryTest extends TestCase
             ],
         ], Context::createDefaultContext());
 
-        $registry = new TaskRegistry([], $this->scheduledTaskRepo, new ParameterBag(), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduledTaskRepo, new ParameterBag(), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $registry->registerTasks();
 
         $tasks = $this->scheduledTaskRepo->search(new Criteria(), Context::createDefaultContext())->getEntities();

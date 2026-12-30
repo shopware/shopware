@@ -13,13 +13,18 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEve
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
 use Shopware\Core\Framework\Event\NestedEventCollection;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\MessageQueue\ScheduledTask\Attribute\AttributeScheduledTaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\Registry\TaskRegistry;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskCollection;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskDefinition;
 use Shopware\Core\Framework\MessageQueue\ScheduledTask\ScheduledTaskEntity;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\AttributeTasks;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\ConditionalTask;
+use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Attribute\_fixtures\InvokableTask;
 use Shopware\Tests\Unit\Core\Framework\MessageQueue\ScheduledTask\Scheduler\TestScheduledTask;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 
 /**
@@ -63,7 +68,7 @@ class TaskRegistryTest extends TestCase
             new ScheduledTaskCollection([$registeredTask]),
         ]);
 
-        (new TaskRegistry($tasks, $staticRepository, $parameterBag, new NativeClock()))->registerTasks();
+        (new TaskRegistry($tasks, $staticRepository, $parameterBag, new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag())))->registerTasks();
 
         static::assertSame(
             [
@@ -94,7 +99,7 @@ class TaskRegistryTest extends TestCase
     {
         $parameterBag = new ParameterBag([]);
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, $parameterBag, new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, $parameterBag, new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
 
         $registeredTask = new ScheduledTaskEntity();
 
@@ -130,7 +135,7 @@ class TaskRegistryTest extends TestCase
             'shopware.sitemap.scheduled_task.enabled' => false,
         ]);
 
-        $registry = new TaskRegistry($tasks, $this->scheduleTaskRepository, $parameterBag, new NativeClock());
+        $registry = new TaskRegistry($tasks, $this->scheduleTaskRepository, $parameterBag, new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
 
         $queuedTask = new ScheduledTaskEntity();
         $scheduledTask = new ScheduledTaskEntity();
@@ -192,7 +197,7 @@ class TaskRegistryTest extends TestCase
             'shopware.sitemap.scheduled_task.enabled' => true,
         ]);
 
-        $registry = new TaskRegistry($tasks, $this->scheduleTaskRepository, $parameterBag, new NativeClock());
+        $registry = new TaskRegistry($tasks, $this->scheduleTaskRepository, $parameterBag, new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
 
         $queuedTask = new ScheduledTaskEntity();
         $skippedTask = new ScheduledTaskEntity();
@@ -248,7 +253,7 @@ class TaskRegistryTest extends TestCase
     {
         $tasks = [new CleanupCartTask()];
 
-        $registry = new TaskRegistry($tasks, $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry($tasks, $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
 
         $taskEntity = new ScheduledTaskEntity();
         $taskEntity->setId('cleanupTask');
@@ -286,7 +291,7 @@ class TaskRegistryTest extends TestCase
     {
         $tasks = [new CleanupCartTask()];
 
-        $registry = new TaskRegistry($tasks, $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry($tasks, $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
 
         $taskEntity = new ScheduledTaskEntity();
         $taskEntity->setId('cleanupTask');
@@ -330,7 +335,7 @@ class TaskRegistryTest extends TestCase
 
         $repository = new StaticEntityRepository([new ScheduledTaskCollection([$taskEntity])]);
 
-        $tasks = (new TaskRegistry([], $repository, new ParameterBag([]), new NativeClock()))->getAllTasks(Context::createDefaultContext());
+        $tasks = (new TaskRegistry([], $repository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag())))->getAllTasks(Context::createDefaultContext());
 
         static::assertCount(1, $tasks);
         static::assertSame($taskEntity, $tasks->first());
@@ -364,7 +369,7 @@ class TaskRegistryTest extends TestCase
                 static::isInstanceOf(Context::class)
             );
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $status = $registry->scheduleTask('test.task', false, false, Context::createDefaultContext());
 
         static::assertSame(ScheduledTaskDefinition::STATUS_SCHEDULED, $status);
@@ -402,7 +407,7 @@ class TaskRegistryTest extends TestCase
                 static::isInstanceOf(Context::class)
             );
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $status = $registry->scheduleTask('test.task', true, false, Context::createDefaultContext());
 
         static::assertSame(ScheduledTaskDefinition::STATUS_SCHEDULED, $status);
@@ -426,7 +431,7 @@ class TaskRegistryTest extends TestCase
         $this->scheduleTaskRepository->expects($this->never())
             ->method('update');
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $status = $registry->scheduleTask('test.task', false, false, Context::createDefaultContext());
 
         static::assertSame(ScheduledTaskDefinition::STATUS_RUNNING, $status);
@@ -450,7 +455,7 @@ class TaskRegistryTest extends TestCase
         $this->scheduleTaskRepository->expects($this->never())
             ->method('update');
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $status = $registry->scheduleTask('test.task', false, false, Context::createDefaultContext());
 
         static::assertSame(ScheduledTaskDefinition::STATUS_QUEUED, $status);
@@ -484,7 +489,7 @@ class TaskRegistryTest extends TestCase
                 static::isInstanceOf(Context::class)
             );
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $status = $registry->scheduleTask('test.task', false, true, Context::createDefaultContext());
 
         static::assertSame(ScheduledTaskDefinition::STATUS_RUNNING, $status);
@@ -500,7 +505,7 @@ class TaskRegistryTest extends TestCase
             ->method('search')
             ->willReturn($result);
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
 
         $this->expectExceptionObject(new \RuntimeException('Tried to fetch "non.existing.task" scheduled task, but scheduled task does not exist'));
 
@@ -535,7 +540,7 @@ class TaskRegistryTest extends TestCase
                 static::isInstanceOf(Context::class)
             );
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $status = $registry->deactivateTask('test.task', false, Context::createDefaultContext());
 
         static::assertSame(ScheduledTaskDefinition::STATUS_INACTIVE, $status);
@@ -559,7 +564,7 @@ class TaskRegistryTest extends TestCase
         $this->scheduleTaskRepository->expects($this->never())
             ->method('update');
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $status = $registry->deactivateTask('test.task', false, Context::createDefaultContext());
 
         static::assertSame(ScheduledTaskDefinition::STATUS_RUNNING, $status);
@@ -583,7 +588,7 @@ class TaskRegistryTest extends TestCase
         $this->scheduleTaskRepository->expects($this->never())
             ->method('update');
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $status = $registry->deactivateTask('test.task', false, Context::createDefaultContext());
 
         static::assertSame(ScheduledTaskDefinition::STATUS_QUEUED, $status);
@@ -617,7 +622,7 @@ class TaskRegistryTest extends TestCase
                 static::isInstanceOf(Context::class)
             );
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
         $status = $registry->deactivateTask('test.task', true, Context::createDefaultContext());
 
         static::assertSame(ScheduledTaskDefinition::STATUS_RUNNING, $status);
@@ -633,10 +638,74 @@ class TaskRegistryTest extends TestCase
             ->method('search')
             ->willReturn($result);
 
-        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock());
+        $registry = new TaskRegistry([], $this->scheduleTaskRepository, new ParameterBag([]), new NativeClock(), new AttributeScheduledTaskRegistry([], new Container(), new ParameterBag()));
 
         $this->expectExceptionObject(new \RuntimeException('Tried to fetch "non.existing.task" scheduled task, but scheduled task does not exist'));
 
         $registry->deactivateTask('non.existing.task', false, Context::createDefaultContext());
+    }
+
+    public function testAttributeTasksAreCreated(): void
+    {
+        $this->scheduleTaskRepository->expects($this->never())->method('search');
+
+        $repository = new StaticEntityRepository([new ScheduledTaskCollection()]);
+
+        $registry = new TaskRegistry([], $repository, new ParameterBag(), new NativeClock(), AttributeTasks::createRegistry(conditionalEnabled: false));
+        $registry->registerTasks();
+
+        static::assertSame(
+            [
+                [[
+                    'name' => 'test.invokable',
+                    'scheduledTaskClass' => InvokableTask::class,
+                    'runInterval' => 86400,
+                    'defaultRunInterval' => 86400,
+                    'status' => ScheduledTaskDefinition::STATUS_SCHEDULED,
+                ]],
+                [[
+                    'name' => 'test.conditional',
+                    'scheduledTaskClass' => ConditionalTask::class,
+                    'runInterval' => 3600,
+                    'defaultRunInterval' => 3600,
+                    'status' => ScheduledTaskDefinition::STATUS_SKIPPED,
+                ]],
+            ],
+            $repository->creates
+        );
+    }
+
+    public function testRegisteredAttributeTasksAreKeptAndFollowAChangedDefaultInterval(): void
+    {
+        $this->scheduleTaskRepository->expects($this->never())->method('search');
+
+        $invokable = new ScheduledTaskEntity();
+        $invokable->setId('invokable');
+        $invokable->setName('test.invokable');
+        $invokable->setRunInterval(60);
+        $invokable->setDefaultRunInterval(60);
+        $invokable->setStatus(ScheduledTaskDefinition::STATUS_SCHEDULED);
+        $invokable->setNextExecutionTime(new \DateTimeImmutable());
+        $invokable->setScheduledTaskClass(InvokableTask::class);
+
+        $conditional = new ScheduledTaskEntity();
+        $conditional->setId('conditional');
+        $conditional->setName('test.conditional');
+        $conditional->setRunInterval(3600);
+        $conditional->setDefaultRunInterval(3600);
+        $conditional->setStatus(ScheduledTaskDefinition::STATUS_SCHEDULED);
+        $conditional->setNextExecutionTime(new \DateTimeImmutable());
+        $conditional->setScheduledTaskClass(ConditionalTask::class);
+
+        $repository = new StaticEntityRepository([new ScheduledTaskCollection([$invokable, $conditional])]);
+
+        $registry = new TaskRegistry([], $repository, new ParameterBag(), new NativeClock(), AttributeTasks::createRegistry());
+        $registry->registerTasks();
+
+        static::assertSame([], $repository->deletes, 'Attribute tasks are still available and must not be removed');
+        static::assertSame(
+            [[['defaultRunInterval' => 86400, 'runInterval' => 86400, 'id' => 'invokable']]],
+            $repository->updates
+        );
     }
 }

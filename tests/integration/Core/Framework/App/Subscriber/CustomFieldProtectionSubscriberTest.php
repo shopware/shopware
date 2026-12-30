@@ -163,7 +163,7 @@ class CustomFieldProtectionSubscriberTest extends TestCase
 
         $connection->update('integration', [
             'access_key' => $accessKey,
-            'secret_access_key' => password_hash($secretAccessKey, \PASSWORD_BCRYPT),
+            'secret_access_key' => password_hash($secretAccessKey, \PASSWORD_BCRYPT, ['cost' => 4]),
         ], ['id' => $id]);
 
         $this->apiIntegrations[] = $id;

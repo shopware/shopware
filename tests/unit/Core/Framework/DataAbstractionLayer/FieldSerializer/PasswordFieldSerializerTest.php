@@ -24,6 +24,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Assert\WriteViolations;
+use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -129,7 +130,8 @@ class PasswordFieldSerializerTest extends TestCase
         }
 
         $existence = new EntityExistence('product', [], false, false, false, []);
-        $field = new PasswordField('password', 'password', \PASSWORD_DEFAULT, [], $for);
+        // @phpstan-ignore argument.type (the declared type does not fit the named options of password_hash())
+        $field = new PasswordField('password', 'password', \PASSWORD_BCRYPT, ['cost' => 4], $for);
         $field->addFlags(new Required());
 
         $kv = new KeyValuePair($field->getPropertyName(), $inputPassword, true);
@@ -222,7 +224,7 @@ class PasswordFieldSerializerTest extends TestCase
             $minPasswordLength,
             $minLengthConstraints,
             false,
-            password_hash('over8characters', \PASSWORD_DEFAULT),
+            TestDefaults::HASHED_PASSWORD,
         ];
     }
 

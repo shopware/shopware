@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Sso\Config\LoginConfigService;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\User\UserEntity;
+use Shopware\Core\Test\TestDefaults;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -24,12 +25,12 @@ class UserRepositoryTest extends TestCase
     public function testLoginWithDefaultLoginEnabledAndCorrectCredentials(): void
     {
         $username = 'my_username';
-        $password = 'secure-test';
+        $password = 'shopware';
 
         $user = new UserEntity();
         $user->setId(Uuid::randomBytes());
         $user->setUsername($username);
-        $user->setPassword(password_hash($password, \PASSWORD_BCRYPT));
+        $user->setPassword(TestDefaults::HASHED_PASSWORD);
         $user->setActive(true);
 
         $userRepository = $this->createUserRepository($user);
@@ -48,12 +49,11 @@ class UserRepositoryTest extends TestCase
     public function testLoginWithDefaultLoginEnabledAndWrongPassword(): void
     {
         $username = 'my_username';
-        $password = 'secure-test';
 
         $user = new UserEntity();
         $user->setId(Uuid::randomBytes());
         $user->setUsername($username);
-        $user->setPassword(password_hash($password, \PASSWORD_BCRYPT));
+        $user->setPassword(TestDefaults::HASHED_PASSWORD);
         $user->setActive(true);
 
         $userRepository = $this->createUserRepository($user);
@@ -90,12 +90,12 @@ class UserRepositoryTest extends TestCase
     public function testLoginWithDefaultLoginDisabled(): void
     {
         $username = 'my_username';
-        $password = 'secure-test';
+        $password = 'shopware';
 
         $user = new UserEntity();
         $user->setId(Uuid::randomBytes());
         $user->setUsername($username);
-        $user->setPassword(password_hash($password, \PASSWORD_BCRYPT));
+        $user->setPassword(TestDefaults::HASHED_PASSWORD);
         $user->setActive(true);
 
         $userRepository = $this->createUserRepository($user, false);
@@ -114,12 +114,12 @@ class UserRepositoryTest extends TestCase
     public function testLoginWithDefaultLoginEnabledAndInactiveUser(): void
     {
         $username = 'my_username';
-        $password = 'secure-test';
+        $password = 'shopware';
 
         $user = new UserEntity();
         $user->setId(Uuid::randomBytes());
         $user->setUsername($username);
-        $user->setPassword(password_hash($password, \PASSWORD_BCRYPT));
+        $user->setPassword(TestDefaults::HASHED_PASSWORD);
         $user->setActive(false);
 
         $userRepository = $this->createUserRepository($user);

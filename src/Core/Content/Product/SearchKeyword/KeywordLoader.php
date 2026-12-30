@@ -30,25 +30,33 @@ class KeywordLoader
     public function fetch(array $tokenSlops, Context $context): array
     {
         $params = ['language' => Uuid::fromHexToBytes($context->getLanguageId())];
-        $keywordSlops = array_column($tokenSlops, 'normal');
-        $reversedSlops = array_column($tokenSlops, 'reversed');
 
-        if (array_filter($reversedSlops) === []) {
-            $select = $this->buildSelect('keyword', 'keyword', $keywordSlops, $params);
+        if (array_filter(array_column($tokenSlops, 'reversed')) === []) {
+            $select = $this->buildSelect('keyword', 'keyword', 'uniq.language_id_keyword', ['' => array_column($tokenSlops, 'normal')], $params);
 
             return $this->connection->fetchAllNumeric(self::TITLE . $select . ' ORDER BY keyword', $params);
         }
 
-        $matches = $this->connection->iterateNumeric(
-            self::TITLE
-            . $this->buildSelect('keyword', 'WEIGHT_STRING(CONCAT(keyword, \' \')), keyword', $keywordSlops, $params)
-            . ' UNION ALL '
-            . $this->buildSelect('reversed', 'WEIGHT_STRING(CONCAT(REVERSE(reversed), \' \')), REVERSE(reversed)', $reversedSlops, $params),
-            $params
-        );
+        $technicalSlops = $this->getTechnicalSlops($tokenSlops);
+        $selects = [
+            $this->buildSelect(
+                'keyword',
+                'WEIGHT_STRING(CONCAT(keyword, \' \')), keyword',
+                'idx.product_keyword_dictionary.technical_keyword',
+                ['is_technical = 0' => array_column($tokenSlops, 'normal'), 'is_technical = 1' => array_column($technicalSlops, 'normal')],
+                $params
+            ),
+            $this->buildSelect(
+                'reversed',
+                'WEIGHT_STRING(CONCAT(REVERSE(reversed), \' \')), REVERSE(reversed)',
+                'idx.product_keyword_dictionary.technical_reversed',
+                ['is_technical = 0' => array_column($tokenSlops, 'reversed'), 'is_technical = 1' => array_column($technicalSlops, 'reversed')],
+                $params
+            ),
+        ];
 
         $rows = [];
-        foreach ($matches as $row) {
+        foreach ($this->connection->iterateNumeric(self::TITLE . implode(' UNION ALL ', $selects), $params) as $row) {
             $sortKey = array_shift($row);
             $rows[$sortKey] = isset($rows[$sortKey]) ? array_map(max(...), $rows[$sortKey], $row) : $row;
         }
@@ -58,44 +66,55 @@ class KeywordLoader
     }
 
     /**
-     * @param list<list<string>> $tokenSlops
+     * @param array<array{normal: list<string>, reversed: list<string>}> $tokenSlops
+     *
+     * @return list<array{normal: list<string>, reversed: list<string>}>
+     */
+    private function getTechnicalSlops(array $tokenSlops): array
+    {
+        $technicalSlops = [];
+        foreach ($tokenSlops as $token => $slops) {
+            $technicalSlops[] = $slops['reversed'] === [] ? $slops : [
+                'normal' => [$token . '%'],
+                'reversed' => [implode('', array_reverse(mb_str_split((string) $token))) . '%'],
+            ];
+        }
+
+        return $technicalSlops;
+    }
+
+    /**
+     * @param array<string, list<list<string>>> $slopsByScope
      * @param array<string, string> $params
      */
-    private function buildSelect(string $column, string $fields, array $tokenSlops, array &$params): string
+    private function buildSelect(string $column, string $fields, string $index, array $slopsByScope, array &$params): string
     {
         $ranges = [];
         $conditions = [];
-        foreach ($tokenSlops as $token => $slops) {
-            if ($slops === []) {
-                $conditions[] = 'FALSE';
-                continue;
-            }
+        foreach ($slopsByScope as $scope => $tokenSlops) {
+            foreach ($tokenSlops as $token => $slops) {
+                $conditions[$token] ??= [];
+                if ($slops === []) {
+                    continue;
+                }
 
-            $likes = [];
-            foreach ($slops as $i => $slop) {
-                $likes[] = \sprintf('%s LIKE :%1$s_%d_%d', $column, $token, $i);
-                $params[$column . '_' . $token . '_' . $i] = $slop;
-            }
-            $condition = '(' . implode(' OR ', $likes) . ')';
+                $range = array_filter([$scope, $this->buildRange($column, $slops, $params)]);
+                $likes = [];
+                foreach ($slops as $slop) {
+                    $likes[] = $column . ' LIKE ' . $this->addParameter($slop, $params);
+                }
 
-            $range = 'TRUE';
-            $prefix = $this->getLiteralPrefix($slops);
-            if ($prefix !== '') {
-                $range = \sprintf('%s BETWEEN :%1$s_%d_from AND :%1$s_%2$d_to', $column, $token);
-                $params[$column . '_' . $token . '_from'] = $prefix . str_repeat("\t", self::KEYWORD_LENGTH);
-                $params[$column . '_' . $token . '_to'] = $prefix . str_repeat("\u{10FFFF}", self::KEYWORD_LENGTH);
-                $condition = '(' . $range . ' AND ' . $condition . ')';
+                $ranges[] = implode(' AND ', $range) ?: 'TRUE';
+                $conditions[$token][] = implode(' AND ', [...$range, '(' . implode(' OR ', $likes) . ')']);
             }
-
-            $ranges[] = $range;
-            $conditions[] = $condition;
         }
+        $conditions = array_map(static fn (array $scopes): string => '(' . (implode(' OR ', $scopes) ?: 'FALSE') . ')', $conditions);
 
         return \sprintf(
-            'SELECT %s, %s FROM product_keyword_dictionary %s WHERE language_id = :language AND (%s) AND IF (%s, 1, 0)',
+            'SELECT %s, %s FROM product_keyword_dictionary FORCE INDEX (`%s`) WHERE language_id = :language AND (%s) AND IF (%s, 1, 0)',
             $fields,
             implode(', ', $conditions),
-            $column === 'keyword' ? 'FORCE INDEX (`uniq.language_id_keyword`)' : '',
+            $index,
             implode(' OR ', $ranges),
             implode(' OR ', $conditions)
         );
@@ -103,8 +122,9 @@ class KeywordLoader
 
     /**
      * @param non-empty-list<string> $slops
+     * @param array<string, string> $params
      */
-    private function getLiteralPrefix(array $slops): string
+    private function buildRange(string $column, array $slops, array &$params): string
     {
         $prefix = substr($slops[0], 0, strcspn($slops[0], '%_\\'));
         foreach ($slops as $slop) {
@@ -113,6 +133,26 @@ class KeywordLoader
             }
         }
 
-        return $prefix;
+        if ($prefix === '') {
+            return '';
+        }
+
+        return \sprintf(
+            '%s BETWEEN %s AND %s',
+            $column,
+            $this->addParameter($prefix . str_repeat("\t", self::KEYWORD_LENGTH), $params),
+            $this->addParameter($prefix . str_repeat("\u{10FFFF}", self::KEYWORD_LENGTH), $params)
+        );
+    }
+
+    /**
+     * @param array<string, string> $params
+     */
+    private function addParameter(string $value, array &$params): string
+    {
+        $name = 'param' . \count($params);
+        $params[$name] = $value;
+
+        return ':' . $name;
     }
 }

@@ -151,6 +151,51 @@ class KeywordLoaderTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<array{normal: list<string>, reversed: list<string>}> $tokenSlops
+     * @param list<list<string>> $expected
+     */
+    #[DataProvider('technicalKeywordProvider')]
+    public function testFetchAppliesTypoToleranceOnlyToWords(array $tokenSlops, array $expected): void
+    {
+        $this->insertKeywords(['steel', 'steel 66 guide', 'steel10', 'usb3-steel', 'stel10', 'usb3-stel']);
+
+        $rows = static::getContainer()->get(KeywordLoader::class)->fetch($tokenSlops, Context::createDefaultContext());
+
+        static::assertSame($expected, $rows);
+    }
+
+    public static function technicalKeywordProvider(): \Generator
+    {
+        $stel = ['normal' => ['stel%', 'st_el%'], 'reversed' => ['lets%', 'le_ts%']];
+
+        yield 'a typo matches words and names, but technical keywords only by their exact start or end' => [
+            ['stel' => $stel],
+            [['steel', '1'], ['steel 66 guide', '1'], ['stel10', '1'], ['usb3-stel', '1']],
+        ];
+
+        yield 'a correct word matches the start and the end of technical keywords' => [
+            ['steel' => ['normal' => ['steel%', 'st_el%'], 'reversed' => ['leets%', 'le_ts%']]],
+            [['steel', '1'], ['steel 66 guide', '1'], ['steel10', '1'], ['usb3-steel', '1']],
+        ];
+
+        yield 'a short word and a word with a digit match technical keywords next to a word with a typo' => [
+            [
+                'stel' => $stel,
+                'us' => ['normal' => ['us%'], 'reversed' => []],
+                'el10' => ['normal' => ['%el10%'], 'reversed' => []],
+            ],
+            [
+                ['steel', '1', '0', '0'],
+                ['steel 66 guide', '1', '0', '0'],
+                ['steel10', '0', '0', '1'],
+                ['stel10', '1', '0', '1'],
+                ['usb3-steel', '0', '1', '0'],
+                ['usb3-stel', '1', '1', '0'],
+            ],
+        ];
+    }
+
     public function testFetchFindsCharactersOutsideTheBasicMultilingualPlane(): void
     {
         $this->insertKeywords(['土𠮷屋', '𠮷野', '野𠮷', 'st😀', '😀st', 'steel']);
@@ -215,8 +260,8 @@ class KeywordLoaderTest extends TestCase
         static::assertSame([['steel', '1', '0'], ['stone', '0', '1'], ['zinc steel', '1', '0']], $rows);
         static::assertSame(
             [
-                'uniq.language_id_keyword',
-                'idx.product_keyword_dictionary.language_id_reversed',
+                'idx.product_keyword_dictionary.technical_keyword',
+                'idx.product_keyword_dictionary.technical_reversed',
             ],
             array_column($plan, 'key')
         );

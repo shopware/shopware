@@ -1,6 +1,8 @@
 {% block buy_widget_configurator %}
+    {% set hasElementId = elementId is defined and elementId is not null %}
+
     <div class="product-detail-configurator">
-        {% if elementId is defined and elementId is not null and pageType != 'product_detail' %}
+        {% if hasElementId and pageType != 'product_detail' %}
             {% set config = {
                 url: url('frontend.cms.buybox.switch', { productId: product.parentId }),
                 elementId: elementId,
@@ -17,6 +19,8 @@
             <form data-variant-switch="true" data-variant-switch-options="{{ config|json_encode }}">
                 {% block buy_widget_configurator_groups %}
                     {% for group in configuratorSettings %}
+                        {% set groupId = group.id %}
+
                         {% block buy_widget_configurator_group %}
                             {% if group.displayType == 'select' %}
                                 <div class="product-detail-configurator-group mb-3">
@@ -27,46 +31,39 @@
                                     {% block buy_widget_configurator_group_title %}
                                         <legend class="product-detail-configurator-group-title fs-5 fw-bold">
                                             {% block buy_widget_configurator_group_title_text %}
-                                                {{ 'component.product.configurator.legend'|trans({ '%group_name%': group.translated.name, '%hidden_cls%': 'visually-hidden' })|sw_sanitize }}
+                                                {{ 'component.product.configurator.legend'|trans({ '%group_name%': group.translated['name'], '%hidden_cls%': 'visually-hidden' })|sw_sanitize }}
                                             {% endblock %}
                                         </legend>
                                     {% endblock %}
 
                                     {% block buy_widget_configurator_options %}
+                                        {% set unavailableTooltip = null %}
+
                                         <div class="product-detail-configurator-options d-flex flex-wrap gap-2">
-                                            {% for option in group.options %}
-                                                {% if elementId is defined and elementId is not null %}
-                                                    {% set optionIdentifier = [group.id, option.id, elementId]|join('-') %}
-                                                {% else %}
-                                                    {% set optionIdentifier = [group.id, option.id]|join('-') %}
-                                                {% endif %}
-
-                                                {% set isActive = false %}
-
-                                                {% set isCombinableCls = option.combinable ? 'is-combinable' : 'not-combinable disabled' %}
-
-                                                {% if option.id in product.optionIds %}
-                                                    {% set isActive = true %}
-                                                {% endif %}
-
-                                                {% if option.configuratorSetting.media %}
-                                                    {% set displayType = 'media' %}
-                                                    {% set media = option.configuratorSetting.media %}
-                                                {% else %}
-                                                    {% set displayType = group.displayType %}
-                                                    {% if option.media %}
-                                                        {% set media = option.media %}
-                                                    {% else %}
-                                                        {% set media = false %}
-                                                    {% endif %}
-                                                {% endif %}
+                                            {%- for option in group.options -%}
+                                                {%- set optionId = option.id -%}
+                                                {%- set optionName = option.translated['name'] -%}
+                                                {%- set optionIdentifier = hasElementId ? (groupId ~ '-' ~ optionId ~ '-' ~ elementId) : (groupId ~ '-' ~ optionId) -%}
+                                                {%- set isActive = optionId in product.optionIds -%}
+                                                {%- set isCombinableCls = option.combinable ? 'is-combinable' : 'not-combinable disabled' -%}
+                                                {%- if not option.combinable and unavailableTooltip is null -%}
+                                                    {%- set unavailableTooltip -%}{{ 'detail.unavailableTooltip'|trans|sw_sanitize }}{%- endset -%}
+                                                {%- endif -%}
+                                                {%- set configuratorSettingMedia = option.configuratorSetting.media -%}
+                                                {%- if configuratorSettingMedia -%}
+                                                    {%- set displayType = 'media' -%}
+                                                    {%- set media = configuratorSettingMedia -%}
+                                                {%- else -%}
+                                                    {%- set displayType = group.displayType -%}
+                                                    {%- set media = option.media ?: false -%}
+                                                {%- endif -%}
 
                                                 {% block buy_widget_configurator_option %}
                                                     <div class="product-detail-configurator-option d-inline-flex">
                                                         {% block buy_widget_configurator_option_radio %}
                                                             <input type="radio"
-                                                                   name="{{ group.id }}"
-                                                                   value="{{ option.id }}"
+                                                                   name="{{ groupId }}"
+                                                                   value="{{ optionId }}"
                                                                    class="product-detail-configurator-option-input {{ isCombinableCls }} btn-check"
                                                                    id="{{ optionIdentifier }}"
                                                                    aria-labelledby="{{ optionIdentifier }}-label"
@@ -77,7 +74,7 @@
                                                                     {% if displayType == 'color' and option.colorHexCode %}
                                                                         style="background-color: {{ option.colorHexCode }}"
                                                                     {% endif %}
-                                                                       title="{{ option.translated.name }}"
+                                                                       title="{{ optionName }}"
                                                                        id="{{ optionIdentifier }}-label"
                                                                        for="{{ optionIdentifier }}">
 
@@ -107,21 +104,24 @@
                                                                         * Display type text: Text is shown.
                                                                     #}
                                                                     {% if displayType == 'media' and media or displayType == 'color' and option.colorHexCode %}
-                                                                        <span class="visually-hidden">{{ option.translated.name }}</span>
+                                                                        <span class="visually-hidden">{{ optionName }}</span>
                                                                     {% else %}
                                                                         {% block buy_widget_configurator_option_radio_label_text %}
-                                                                            {{ option.translated.name }}
+                                                                            {{ optionName }}
                                                                         {% endblock %}
                                                                     {% endif %}
                                                                     {% if not option.combinable %}
-                                                                        <small class="visually-hidden">({{ 'detail.unavailableTooltip'|trans|sw_sanitize }})</small>
+                                                                        {%- if unavailableTooltip is not defined or unavailableTooltip is null -%}
+                                                                            {%- set unavailableTooltip -%}{{ 'detail.unavailableTooltip'|trans|sw_sanitize }}{%- endset -%}
+                                                                        {%- endif -%}
+                                                                        <small class="visually-hidden">({{ unavailableTooltip }})</small>
                                                                     {% endif %}
                                                                 </label>
                                                             {% endblock %}
                                                         {% endblock %}
                                                     </div>
                                                 {% endblock %}
-                                            {% endfor %}
+                                            {%- endfor -%}
                                         </div>
                                     {% endblock %}
                                 </fieldset>

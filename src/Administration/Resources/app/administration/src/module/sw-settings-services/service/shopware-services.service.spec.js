@@ -38,24 +38,9 @@ describe('src/module/sw-settings-services/service/shopware-services-service.ts',
     );
 
     it.each([
-        [
-            undefined,
-            undefined,
-            undefined,
-            undefined,
-        ],
-        [
-            true,
-            undefined,
-            true,
-            undefined,
-        ],
-        [
-            false,
-            undefined,
-            false,
-            undefined,
-        ],
+        [undefined, undefined, undefined, undefined],
+        [true, undefined, true, undefined],
+        [false, undefined, false, undefined],
         [
             true,
             JSON.stringify({

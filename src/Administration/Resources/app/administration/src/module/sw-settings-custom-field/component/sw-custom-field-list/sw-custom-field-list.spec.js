@@ -266,12 +266,7 @@ describe('src/module/sw-settings-custom-field/component/sw-custom-field-list/sw-
         await flushPromises();
 
         const customFieldPositionCells = wrapper.findAll('.sw-grid-column[data-index="position"]');
-        const [
-            first,
-            second,
-            third,
-            fourth,
-        ] = customFieldPositionCells;
+        const [first, second, third, fourth] = customFieldPositionCells;
 
         expect(first.text()).toBe('1');
         expect(second.text()).toBe('2');

@@ -233,7 +233,7 @@ const mtEmailFieldInvalidTests = [
         }]
     },
     {
-        name: '"mt-email-field" wrong "update:value" event usage should be replaced with "update:mode-value"',
+        name: '"mt-email-field" wrong "update:value" event usage should be replaced with "update:model-value"',
         filename: 'test.html.twig',
         code: `
             <template>
@@ -244,11 +244,11 @@ const mtEmailFieldInvalidTests = [
                 <mt-email-field @update:model-value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-email-field] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-email-field] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {
-        name: '"mt-email-field" wrong "update:value" event usage should be replaced with "update:mode-value" [disableFix]',
+        name: '"mt-email-field" wrong "update:value" event usage should be replaced with "update:model-value" [disableFix]',
         filename: 'test.html.twig',
         options: ['disableFix'],
         code: `
@@ -256,7 +256,7 @@ const mtEmailFieldInvalidTests = [
                 <mt-email-field @update:value="updateValue" />
             </template>`,
         errors: [{
-            message: '[mt-email-field] The "update:value" event is deprecated. Use "update:mode-value" instead.',
+            message: '[mt-email-field] The "update:value" event is deprecated. Use "update:model-value" instead.',
         }],
     },
     {

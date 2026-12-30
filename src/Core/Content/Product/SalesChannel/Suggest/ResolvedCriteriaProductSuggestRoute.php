@@ -14,6 +14,7 @@ use Shopware\Core\Content\Product\SearchKeyword\ProductSearchBuilderInterface;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
+use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Symfony\Component\HttpFoundation\Request;
@@ -63,7 +64,16 @@ class ResolvedCriteriaProductSuggestRoute extends AbstractProductSuggestRoute
 
         $this->searchBuilder->build($request, $criteria, $context);
 
+        $requestedAggregations = $criteria->getAggregations();
+
         $this->processor->prepare($request, $criteria, $context);
+
+        if (Feature::isActive('v6.8.0.0')
+            && (RequestParamHelper::get($request, 'no-aggregations') ?? '') === ''
+            && !RequestParamHelper::get($request, 'only-aggregations')) {
+            $criteria->resetAggregations();
+            $criteria->addAggregation(...array_values($requestedAggregations));
+        }
 
         $this->eventDispatcher->dispatch(
             new ProductSuggestCriteriaEvent($request, $criteria, $context),

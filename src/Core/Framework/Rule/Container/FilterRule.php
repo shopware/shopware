@@ -12,9 +12,7 @@ abstract class FilterRule extends Rule implements ContainerInterface
 
     public function addRule(Rule $rule): void
     {
-        if ($this->filter === null) {
-            $this->filter = new AndRule();
-        }
+        $this->filter ??= new AndRule();
 
         $this->filter->addRule($rule);
     }

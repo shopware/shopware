@@ -49,10 +49,7 @@ function snapshotFile(name: string, source: string): string {
         folders.pop();
     }
 
-    return [
-        ...folders,
-        name,
-    ].join('/');
+    return [...folders, name].join('/');
 }
 
 function flagBranch(flags: FlagContext): string {

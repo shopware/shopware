@@ -9,15 +9,7 @@ const { debug } = Shopware.Utils;
  * @sw-package discovery
  */
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
-export const BLOCKS_CATEGORIES = [
-    'text',
-    'image',
-    'video',
-    'text-image',
-    'sidebar',
-    'commerce',
-    'form',
-];
+export const BLOCKS_CATEGORIES = ['text', 'image', 'video', 'text-image', 'sidebar', 'commerce', 'form'];
 
 /**
  * @sw-package discovery

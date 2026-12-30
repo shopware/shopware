@@ -67,12 +67,7 @@ describe('src/app/component/structure/sw-media-modal-renderer', () => {
         store.openModal({
             allowMultiSelect: false,
             fileAccepted: 'image/*',
-            selectors: [
-                'fileName',
-                'fileSize',
-                'metaData.width',
-                'metaData.height',
-            ],
+            selectors: ['fileName', 'fileSize', 'metaData.width', 'metaData.height'],
             callback,
         });
 

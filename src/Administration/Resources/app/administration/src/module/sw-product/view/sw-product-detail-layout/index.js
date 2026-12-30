@@ -13,12 +13,7 @@ const { get } = Utils.object;
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'cmsService',
-        'feature',
-        'acl',
-    ],
+    inject: ['repositoryFactory', 'cmsService', 'feature', 'acl'],
 
     data() {
         return {

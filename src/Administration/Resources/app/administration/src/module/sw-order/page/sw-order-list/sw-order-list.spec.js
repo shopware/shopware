@@ -180,26 +180,10 @@ describe('src/module/sw-order/page/sw-order-list', () => {
     });
 
     it.each([
-        [
-            'a contact person',
-            { firstName: 'Ada', lastName: 'Lovelace', displayName: 'Ada Lovelace' },
-            'Lovelace, Ada',
-        ],
-        [
-            'a company without a contact person',
-            { firstName: '', lastName: '', displayName: 'Acme GmbH' },
-            'Acme GmbH',
-        ],
-        [
-            'a company with whitespace names',
-            { firstName: ' ', lastName: '  ', displayName: 'Acme GmbH' },
-            'Acme GmbH',
-        ],
-        [
-            'a surname alone',
-            { firstName: null, lastName: 'Lovelace', displayName: 'Lovelace' },
-            'Lovelace',
-        ],
+        ['a contact person', { firstName: 'Ada', lastName: 'Lovelace', displayName: 'Ada Lovelace' }, 'Lovelace, Ada'],
+        ['a company without a contact person', { firstName: '', lastName: '', displayName: 'Acme GmbH' }, 'Acme GmbH'],
+        ['a company with whitespace names', { firstName: ' ', lastName: '  ', displayName: 'Acme GmbH' }, 'Acme GmbH'],
+        ['a surname alone', { firstName: null, lastName: 'Lovelace', displayName: 'Lovelace' }, 'Lovelace'],
     ])('should name %s in the list', async (_name, customer, expected) => {
         global.activeAclRoles = [];
         const wrapper = await createWrapper();
@@ -549,9 +533,7 @@ describe('src/module/sw-order/page/sw-order-list', () => {
                     placeholder: 'sw-order.filters.promotionCodeFilter.placeholder',
                     valueProperty: 'key',
                     labelProperty: 'key',
-                    additionalFilters: [
-                        Criteria.equals('lineItems.type', 'promotion'),
-                    ],
+                    additionalFilters: [Criteria.equals('lineItems.type', 'promotion')],
                 }),
             }),
         );

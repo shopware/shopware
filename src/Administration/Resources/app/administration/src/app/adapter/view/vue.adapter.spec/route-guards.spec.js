@@ -121,12 +121,7 @@ describe('ASYNC app/adapter/view/vue.adapter.js - route guards', () => {
             enterGuardCallback = callback;
         });
 
-        expect(guardOrder.enter).toEqual([
-            'base-component',
-            'first-mixin',
-            'second-mixin',
-            'component',
-        ]);
+        expect(guardOrder.enter).toEqual(['base-component', 'first-mixin', 'second-mixin', 'component']);
         expect(typeof enterGuardCallback).toBe('function');
 
         enterGuardCallback({ id: 'vm-instance' });
@@ -142,33 +137,13 @@ describe('ASYNC app/adapter/view/vue.adapter.js - route guards', () => {
 
         await routeComponent.beforeRouteUpdate.call(routeGuardVm, {}, {}, jest.fn());
 
-        expect(guardOrder.update).toEqual([
-            'base-component',
-            'first-mixin',
-            'second-mixin',
-            'component',
-        ]);
-        expect(guardContext.update).toEqual([
-            'route-vm',
-            'route-vm',
-            'route-vm',
-            'route-vm',
-        ]);
+        expect(guardOrder.update).toEqual(['base-component', 'first-mixin', 'second-mixin', 'component']);
+        expect(guardContext.update).toEqual(['route-vm', 'route-vm', 'route-vm', 'route-vm']);
 
         await routeComponent.beforeRouteLeave.call(routeGuardVm, {}, {}, jest.fn());
 
-        expect(guardOrder.leave).toEqual([
-            'base-component',
-            'first-mixin',
-            'second-mixin',
-            'component',
-        ]);
-        expect(guardContext.leave).toEqual([
-            'route-vm',
-            'route-vm',
-            'route-vm',
-            'route-vm',
-        ]);
+        expect(guardOrder.leave).toEqual(['base-component', 'first-mixin', 'second-mixin', 'component']);
+        expect(guardContext.leave).toEqual(['route-vm', 'route-vm', 'route-vm', 'route-vm']);
     });
 
     it('should ignore synchronous errors thrown after next() in callback-style route guards', async () => {

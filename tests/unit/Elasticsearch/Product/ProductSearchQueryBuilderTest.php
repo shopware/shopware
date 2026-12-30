@@ -502,6 +502,31 @@ class ProductSearchQueryBuilderTest extends TestCase
         }
     }
 
+    #[DataProvider('phraseTermProvider')]
+    public function testPhraseBoostIgnoresPunctuationAroundWords(string $term, string $expectedPhrase): void
+    {
+        $builder = $this->getBuilder([
+            self::config(field: 'name', ranking: 1000, tokenize: true, and: true),
+        ]);
+
+        $criteria = new Criteria();
+        $criteria->setTerm($term);
+
+        $queryArray = $builder->build($criteria, Context::createDefaultContext())->toArray();
+
+        static::assertStringContainsString(
+            '"query":' . json_encode($expectedPhrase, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
+            json_encode($queryArray['bool']['should'][0], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
+        );
+    }
+
+    public static function phraseTermProvider(): \Generator
+    {
+        yield 'punctuation and brackets are removed' => ['LG G6, (OLED) 83-inch!', 'lg g6 oled 83-inch'];
+        yield 'currency symbol stays' => ['5€ Gutschein', '5€ gutschein'];
+        yield 'hash stays' => ['C# Buch', 'c# buch'];
+    }
+
     public function testOrMultiWordSearchDisablesNgram(): void
     {
         // n-gram (substring) matching is noise for OR multi-word: "line" must not match inside

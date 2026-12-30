@@ -139,10 +139,7 @@ export function open(
             },
         },
         global: {
-            plugins: [
-                createI18n({ legacy: false, locale: 'en', fallbackLocale: 'en' }),
-                DeviceHelperPlugin,
-            ],
+            plugins: [createI18n({ legacy: false, locale: 'en', fallbackLocale: 'en' }), DeviceHelperPlugin],
         },
     });
 

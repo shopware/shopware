@@ -4,10 +4,7 @@
 import { config, mount } from '@vue/test-utils';
 import { createRouter, createWebHashHistory } from 'vue-router';
 
-const selectedIds = [
-    'order-1',
-    'order-2',
-];
+const selectedIds = ['order-1', 'order-2'];
 
 function createEntityCollection(entities = []) {
     return new Shopware.Data.EntityCollection('collection', 'collection', {}, null, entities);
@@ -188,9 +185,7 @@ describe('src/module/sw-bulk-edit/page/sw-bulk-edit-order status processing', ()
         status.resolve([]);
         await flushPromises();
 
-        expect(handler.bulkEdit).toHaveBeenCalledWith(selectedIds, [
-            expect.objectContaining({ field: 'customFields' }),
-        ]);
+        expect(handler.bulkEdit).toHaveBeenCalledWith(selectedIds, [expect.objectContaining({ field: 'customFields' })]);
         expect(wrapper.find('.sw-bulk-edit-save-modal-success').exists()).toBe(true);
     });
 });

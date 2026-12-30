@@ -86,11 +86,7 @@ function branchRoot(specifier: string, branchModule: string, exports: string[], 
 }
 
 function defaultOnlyModule(specifier: string, value: string, type: string): string {
-    return block(specifier, [
-        `const ${value}: ${type};`,
-        '',
-        `export default ${value};`,
-    ]);
+    return block(specifier, [`const ${value}: ${type};`, '', `export default ${value};`]);
 }
 
 /** @private Renders all specifiers in registry order for deterministic diffs. */
@@ -98,19 +94,13 @@ export function renderDeclarations(registry: ModuleRegistry): string {
     const blocks: string[] = [];
 
     blocks.push(branchRoot('shopware:utils', UTILS_MODULE, registry['shopware:utils'].exports));
-    Object.entries(registry['shopware:utils'].subpaths).forEach(
-        ([
-            key,
-            exports,
-        ]) => blocks.push(branchSubpath(`shopware:utils/${key}`, UTILS_MODULE, key, exports)),
+    Object.entries(registry['shopware:utils'].subpaths).forEach(([key, exports]) =>
+        blocks.push(branchSubpath(`shopware:utils/${key}`, UTILS_MODULE, key, exports)),
     );
 
     blocks.push(branchRoot('shopware:data', DATA_MODULE, registry['shopware:data'].exports));
-    Object.entries(registry['shopware:data'].subpaths).forEach(
-        ([
-            key,
-            exports,
-        ]) => blocks.push(branchSubpath(`shopware:data/${key}`, DATA_MODULE, key, exports)),
+    Object.entries(registry['shopware:data'].subpaths).forEach(([key, exports]) =>
+        blocks.push(branchSubpath(`shopware:data/${key}`, DATA_MODULE, key, exports)),
     );
 
     blocks.push(
@@ -121,14 +111,10 @@ export function renderDeclarations(registry: ModuleRegistry): string {
             COMPOSABLES_EXPERIMENTAL,
         ),
     );
-    Object.entries(registry['shopware:composables'].subpaths).forEach(
-        ([
-            key,
-            exports,
-        ]) =>
-            blocks.push(
-                branchSubpath(`shopware:composables/${key}`, COMPOSABLES_MODULE, key, exports, COMPOSABLES_EXPERIMENTAL),
-            ),
+    Object.entries(registry['shopware:composables'].subpaths).forEach(([key, exports]) =>
+        blocks.push(
+            branchSubpath(`shopware:composables/${key}`, COMPOSABLES_MODULE, key, exports, COMPOSABLES_EXPERIMENTAL),
+        ),
     );
 
     Object.keys(registry['shopware:mixins'].subpaths).forEach((key) =>

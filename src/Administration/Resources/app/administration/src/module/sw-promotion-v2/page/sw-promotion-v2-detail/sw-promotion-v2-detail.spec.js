@@ -78,12 +78,7 @@ async function createWrapper({
                 'sw-tabs-item': {
                     name: 'sw-tabs-item',
                     template: '<div class="sw-tabs-item"></div>',
-                    props: [
-                        'disabled',
-                        'hasError',
-                        'route',
-                        'title',
-                    ],
+                    props: ['disabled', 'hasError', 'route', 'title'],
                 },
                 'mt-tabs': {
                     name: 'mt-tabs',

@@ -12,7 +12,7 @@ import { toPosix } from './shared';
 import type { ToolingCommands } from './shared';
 import { availableTargets } from './upgrade-codemods';
 import type { Codemod } from './upgrade-codemods';
-import type { CodemodReport, ExtensionUpgrade, UpgradeExtensionsResult } from './upgrade';
+import type { CodemodReport, CodemodSpot, ExtensionUpgrade, UpgradeExtensionsResult } from './upgrade';
 
 const TITLE_WIDTH = 36;
 
@@ -255,6 +255,13 @@ export interface CodemodListJson {
     codemods: Array<CodemodJson & { group: string | null }>;
 }
 
+interface SpotJson {
+    file: string;
+    line: number | null;
+    column: number | null;
+    message: string;
+}
+
 /**
  * The document of `--json`. An extension carries its absolute `path`; the files inside it are relative to that path.
  * The counts of an opt-in codemod that was not requested (`enabled: false`) say what it would change.
@@ -276,7 +283,8 @@ export interface UpgradeReportJson {
                 enabled: boolean;
                 changes: number;
                 files: number;
-                manual: Array<{ file: string; line: number | null; column: number | null; message: string }>;
+                changedSpots: SpotJson[];
+                manual: SpotJson[];
             }
         >;
         changedFiles: string[];
@@ -303,6 +311,10 @@ export function codemodListJson(codemods: Codemod[]): CodemodListJson {
     };
 }
 
+function spotJson({ file, line, column, message }: CodemodSpot): SpotJson {
+    return { file, line: line ?? null, column: column ?? null, message };
+}
+
 /** Every codemod of an extension is in the document, also the ones that found nothing. */
 export function upgradeReportJson(result: UpgradeExtensionsResult, projectRoot: string): UpgradeReportJson {
     return {
@@ -322,12 +334,8 @@ export function upgradeReportJson(result: UpgradeExtensionsResult, projectRoot: 
                 enabled: report.enabled,
                 changes: report.changes,
                 files: report.files,
-                manual: report.manual.map((spot) => ({
-                    file: spot.file,
-                    line: spot.line ?? null,
-                    column: spot.column ?? null,
-                    message: spot.message,
-                })),
+                changedSpots: report.changedSpots.map(spotJson),
+                manual: report.manual.map(spotJson),
             })),
             changedFiles: extension.changedFiles,
             warnings: extension.warnings,

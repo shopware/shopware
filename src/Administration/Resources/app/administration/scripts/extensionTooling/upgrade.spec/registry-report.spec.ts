@@ -98,6 +98,12 @@ describe('scripts/extensionTooling/upgrade report', () => {
         enabled: true,
         changes,
         files: changes > 0 ? 1 : 0,
+        changedSpots: Array.from({ length: changes }, (_, index) => ({
+            file: 'src/main.js',
+            line: index + 1,
+            column: 5,
+            message: 'Changes this.',
+        })),
         manual: Array.from({ length: manual }, (_, index) => ({
             file: 'src/main.js',
             line: index + 1,
@@ -153,6 +159,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
             enabled: true,
             changes: 1,
             files: 1,
+            changedSpots: [{ file: 'src/acme-card.vue', message: 'Draft.' }],
             manual: [{ file: 'src/acme-card.vue', message: 'Review the TODOs.' }],
         };
         const document = upgradeReportJson(
@@ -166,16 +173,25 @@ describe('scripts/extensionTooling/upgrade report', () => {
                 path: '/shop/custom/plugins/AcmeUpgrade',
                 skipped: null,
                 codemods: [
-                    expect.objectContaining({ id: 'quiet', action: 'fix', enabled: true, changes: 0, manual: [] }),
+                    expect.objectContaining({
+                        id: 'quiet',
+                        action: 'fix',
+                        enabled: true,
+                        changes: 0,
+                        changedSpots: [],
+                        manual: [],
+                    }),
                     expect.objectContaining({
                         id: 'todo-sample',
                         action: 'todo',
+                        changedSpots: [{ file: 'src/main.js', line: 1, column: 5, message: 'Changes this.' }],
                         manual: [{ file: 'src/main.js', line: 1, column: null, message: 'Check this.' }],
                     }),
                     expect.objectContaining({
                         id: 'sfc',
                         kind: 'sfc-migration',
                         optIn: true,
+                        changedSpots: [{ file: 'src/acme-card.vue', line: null, column: null, message: 'Draft.' }],
                         manual: [{ file: 'src/acme-card.vue', line: null, column: null, message: 'Review the TODOs.' }],
                     }),
                 ],

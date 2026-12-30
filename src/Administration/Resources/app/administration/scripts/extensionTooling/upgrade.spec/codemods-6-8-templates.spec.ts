@@ -195,6 +195,25 @@ describe('scripts/extensionTooling/upgrade 6.8 template codemods', () => {
         );
     });
 
+    /** @characterization */
+    it('lists the same manual work in a dry run, at the lines of the unchanged files', () => {
+        const textAt = (source: string, line?: number) => source.split('\n')[Number(line) - 1]?.trim();
+        const spotsOf = (extension: ExtensionUpgrade, sources: Record<string, string>) =>
+            Object.fromEntries(
+                CODEMOD_IDS.map((id) => [
+                    id,
+                    report(extension, id).manual.map(({ file, line, message }) => {
+                        const relative = file.replace('src/Resources/app/administration/src/', '');
+
+                        return { file: relative, message, text: textAt(sources[relative], line) };
+                    }),
+                ]),
+            );
+
+        expect(spotsOf(dryRun, sourcesAfterDryRun)).toEqual(spotsOf(written, readFixture()));
+        expect(report(dryRun, 'twig-block-removals').manual).toHaveLength(1);
+    });
+
     it.each(CASES)('$id: $behaviour', ({ id, writes, manual }) => {
         Object.entries(writes).forEach(([file, snippets]) => {
             const source = readSource(projectRoot, file);

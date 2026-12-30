@@ -213,7 +213,12 @@ With shopware-cli use `shopware-cli project console administration:upgrade-exten
   A relative path then starts at the folder the command runs in.
 - `--json` prints the result as one JSON document instead of the report, for programs such as shopware-cli.
   Each entry of `extensions` has the `name`, the absolute `path`, the reason it was `skipped` or `null`, the `codemods`, the `changedFiles`, `warnings` and `errors`.
-  Each codemod has its `id`, whether it was `enabled`, its number of `changes` and `files`, and the `manual` spots with `file`, `line`, `column` and `message`.
+  Each codemod has its `id`, whether it was `enabled`, its number of `changes` and `files`, and two lists of spots with `file`, `line`, `column` and `message`.
+  `changedSpots` has one entry per change, at its line before the run.
+  `manual` lists what is left for you after the changes, also in a dry run.
+  A spot that gets a TODO comment is in both lists.
+  After `--write`, the lines of `manual` are those of the written files.
+  In a dry run they are those of your files as they are, and `line` and `column` are `null` when the message only comes up in the changed code.
   File paths are relative to the extension path.
   `schemaVersion` goes up when a field changes its meaning or goes away.
   `--list --json` does the same for the codemod list.

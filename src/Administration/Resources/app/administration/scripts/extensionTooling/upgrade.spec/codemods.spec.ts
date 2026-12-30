@@ -50,6 +50,53 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
         expect(readSource(projectRoot, 'page/acme-list/acme-list.html.twig')).toBe(before);
     });
 
+    /** @characterization */
+    it('names the place of every change, in a dry run and after writing', async () => {
+        const changedSpots = async (write: boolean) => {
+            const result = await upgradeExtensions({ projectRoot, administrationRoot, write });
+
+            return result.extensions[0].codemods.find(({ codemod }) => codemod.id === 'tc-translation')?.changedSpots;
+        };
+        const spots = await changedSpots(false);
+
+        expect(spots).toEqual([
+            {
+                file: 'src/Resources/app/administration/src/page/acme-list/index.js',
+                line: 4,
+                column: 25,
+                message: expect.stringContaining('$tc') as string,
+            },
+        ]);
+        await expect(changedSpots(true)).resolves.toEqual(spots);
+    });
+
+    /** @characterization */
+    it('lists a spot that only appears in the rewritten code without a line in a dry run', async () => {
+        writeFile(path.join(projectRoot, SOURCE, 'page/acme-list/acme-list.html.twig'), [
+            '{% block acme_list %}',
+            '<sw-checkbox-field value="active" />',
+            '{% endblock %}',
+        ]);
+        commitAll(path.join(projectRoot, PLUGIN));
+
+        const spots = async (write: boolean) => {
+            const result = await upgradeExtensions({ projectRoot, administrationRoot, write });
+
+            return result.extensions[0].codemods
+                .flatMap(({ manual }) => manual)
+                .filter(({ message }) => message.startsWith('[mt-checkbox]'));
+        };
+        const spot = {
+            file: 'src/Resources/app/administration/src/page/acme-list/acme-list.html.twig',
+            message: '[mt-checkbox] The "value" prop is deprecated. Use "v-model" instead.',
+        };
+
+        await expect(spots(false)).resolves.toEqual([{ ...spot, line: undefined, column: undefined }]);
+        await expect(spots(true)).resolves.toEqual([
+            { ...spot, line: expect.any(Number) as number, column: expect.any(Number) as number },
+        ]);
+    });
+
     it('counts a file once when several codemods change it', async () => {
         writeFile(path.join(projectRoot, SOURCE, 'page/acme-list/acme-list.html.twig'), [
             '{% block acme_list %}',

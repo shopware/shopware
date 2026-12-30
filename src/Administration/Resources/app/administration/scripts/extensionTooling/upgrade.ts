@@ -40,7 +40,7 @@ import { CODEMODS, CodemodSelectionError, availableTargets, selectCodemods } fro
 import type { Codemod, EslintCodemod, SfcMigrationCodemod } from './upgrade-codemods';
 import { codemodListJson, renderCodemodList, renderUpgradeReport, upgradeReportJson } from './upgrade-report';
 
-export interface ManualSpot {
+export interface CodemodSpot {
     /** Relative to the extension root (posix). */
     file: string;
     line?: number;
@@ -54,7 +54,14 @@ export interface CodemodReport {
     enabled: boolean;
     changes: number;
     files: number;
-    manual: ManualSpot[];
+    /** Where the changes are, one entry per change. The lines are those of the files before the run. */
+    changedSpots: CodemodSpot[];
+    /**
+     * What is left for a human once the changes are written. The lines are those of the files on disk after the run:
+     * the written ones, or the unchanged ones of a dry run. There, a message that only comes up in the changed code
+     * has no line.
+     */
+    manual: CodemodSpot[];
 }
 
 export interface ExtensionUpgrade {
@@ -111,7 +118,7 @@ interface EslintMessage {
     line?: number;
     column?: number;
     message: string;
-    fix?: unknown;
+    fix?: { range: [number, number]; text: string };
 }
 
 interface EslintFileResult {
@@ -181,7 +188,8 @@ function runEslint(options: {
     configPath: string;
     extensionRoot: string;
     sourceDirectories: string[];
-    fix: boolean;
+    /** `--fix-dry-run` returns what `--fix` leaves over, without writing it. */
+    fix?: '--fix' | '--fix-dry-run';
 }): EslintFileResult[] | { error: string } {
     const eslintPath = path.join(options.administrationRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
 
@@ -200,7 +208,7 @@ function runEslint(options: {
             '--no-warn-ignored',
             // A source folder with only snippets or styles must not abort the run for the other folders.
             '--no-error-on-unmatched-pattern',
-            ...(options.fix ? ['--fix'] : []),
+            ...(options.fix ? [options.fix] : []),
             ...[...options.sourceDirectories, ...viteConfigFiles(options.sourceDirectories)].map(
                 (entry) => path.relative(options.extensionRoot, entry) || '.',
             ),
@@ -220,12 +228,7 @@ function runEslint(options: {
     }
 }
 
-interface CodemodTally {
-    changes: number;
-    /** Relative to the extension root (posix). */
-    files: Set<string>;
-    manual: ManualSpot[];
-}
+type CodemodTally = Pick<CodemodReport, 'changedSpots' | 'manual'>;
 
 interface CodemodRunContext {
     administrationRoot: string;
@@ -242,9 +245,37 @@ interface CodemodRunResult {
 
 function emptyRunResult(codemods: Codemod[]): CodemodRunResult {
     return {
-        tallies: new Map(codemods.map((codemod) => [codemod.id, { changes: 0, files: new Set(), manual: [] }])),
+        tallies: new Map(codemods.map((codemod) => [codemod.id, { changedSpots: [], manual: [] }])),
         warnings: [],
         errors: [],
+    };
+}
+
+/** Whether a fix only writes a codemod comment above the spot. The rule reports such a spot again afterwards. */
+function onlyAddsTodo({ range: [start, end], text }: NonNullable<EslintMessage['fix']>): boolean {
+    return start === end && text.includes('TODO Codemod');
+}
+
+/**
+ * Finds what a dry run leaves over in the files as they are, because `--fix-dry-run` returns positions in the fixed
+ * code. Fixing keeps the order of the messages, so the first one with a rule and text belongs to the first match.
+ */
+function positionsBeforeFix(preview: EslintFileResult[]): (filePath: string, message: EslintMessage) => EslintMessage {
+    const open = new Map<string, EslintMessage[]>();
+    const keyOf = (filePath: string, { ruleId, message }: EslintMessage) => JSON.stringify([filePath, ruleId, message]);
+
+    for (const { filePath, messages } of preview) {
+        for (const message of messages.filter(({ fix }) => !fix || onlyAddsTodo(fix))) {
+            const key = keyOf(filePath, message);
+
+            open.set(key, [...(open.get(key) ?? []), message]);
+        }
+    }
+
+    return (filePath, message) => {
+        const before = open.get(keyOf(filePath, message))?.shift();
+
+        return { ...message, line: before?.line, column: before?.column };
     };
 }
 
@@ -258,7 +289,13 @@ function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]
 
         return codemod ? result.tallies.get(codemod.id) : undefined;
     };
-    const lint = (fix: boolean) =>
+    const spotOf = (filePath: string, { line, column, message }: EslintMessage): CodemodSpot => ({
+        file: relativeFile(filePath),
+        line,
+        column,
+        message,
+    });
+    const lint = (fix?: '--fix' | '--fix-dry-run') =>
         runEslint({
             administrationRoot: context.administrationRoot,
             configPath,
@@ -273,7 +310,7 @@ function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]
     });
 
     try {
-        const preview = lint(false);
+        const preview = lint();
 
         if ('error' in preview) {
             return failed(preview.error);
@@ -288,31 +325,27 @@ function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]
                 const tally = tallyOf(message);
 
                 if (tally && message.fix) {
-                    tally.changes += 1;
-                    tally.files.add(relativeFile(file.filePath));
+                    tally.changedSpots.push(spotOf(file.filePath, message));
                 }
             }
         }
 
-        const hasChanges = [...result.tallies.values()].some((tally) => tally.changes > 0);
+        const hasChanges = [...result.tallies.values()].some((tally) => tally.changedSpots.length > 0);
         // What is left after fixing is exactly what needs a human.
-        const remaining = context.write && hasChanges ? lint(true) : preview;
+        const remaining = hasChanges ? lint(context.write ? '--fix' : '--fix-dry-run') : preview;
 
         if ('error' in remaining) {
             return failed(remaining.error);
         }
+
+        const onDisk = context.write ? (_filePath: string, message: EslintMessage) => message : positionsBeforeFix(preview);
 
         for (const file of remaining) {
             for (const message of file.messages) {
                 const tally = tallyOf(message);
 
                 if (tally && !message.fix) {
-                    tally.manual.push({
-                        file: relativeFile(file.filePath),
-                        line: message.line,
-                        column: message.column,
-                        message: message.message,
-                    });
+                    tally.manual.push(spotOf(file.filePath, onDisk(file.filePath, message)));
                 }
             }
         }
@@ -324,7 +357,7 @@ function runEslintCodemods(context: CodemodRunContext, codemods: EslintCodemod[]
 }
 
 async function runSfcMigration(context: CodemodRunContext, codemod: SfcMigrationCodemod): Promise<CodemodRunResult> {
-    const tally: CodemodTally = { changes: 0, files: new Set(), manual: [] };
+    const tally: CodemodTally = { changedSpots: [], manual: [] };
     const result: CodemodRunResult = { tallies: new Map([[codemod.id, tally]]), warnings: [], errors: [] };
 
     for (const sourceDirectory of context.sourceDirectories) {
@@ -340,8 +373,7 @@ async function runSfcMigration(context: CodemodRunContext, codemod: SfcMigration
             }
 
             if (component.outcome === 'full' || component.outcome === 'partial') {
-                tally.changes += 1;
-                tally.files.add(componentFile);
+                tally.changedSpots.push({ file: componentFile, message: `Native setup SFC draft of ${component.name}.` });
             }
 
             if (component.outcome === 'partial') {
@@ -408,6 +440,10 @@ function emptyUpgrade(project: Pick<ExtensionToolingProject, 'name' | 'basePath'
     };
 }
 
+function filesOf(spots: CodemodSpot[]): string[] {
+    return [...new Set(spots.map((spot) => spot.file))];
+}
+
 async function upgradeExtension(
     project: ExtensionToolingProject,
     options: { projectRoot: string; administrationRoot: string; codemods: Codemod[]; optIns: string[]; write: boolean },
@@ -438,17 +474,20 @@ async function upgradeExtension(
     }
 
     upgrade.codemods = codemods.map((codemod) => {
-        const tally = tallies.get(codemod.id);
+        const { changedSpots, manual } = tallies.get(codemod.id) ?? { changedSpots: [], manual: [] };
 
         return {
             codemod,
             enabled: isEnabled(codemod),
-            changes: tally?.changes ?? 0,
-            files: tally?.files.size ?? 0,
-            manual: tally?.manual ?? [],
+            changes: changedSpots.length,
+            files: filesOf(changedSpots).length,
+            changedSpots,
+            manual,
         };
     });
-    upgrade.changedFiles = [...new Set(enabled.flatMap((codemod) => [...(tallies.get(codemod.id)?.files ?? [])]))].sort();
+    upgrade.changedFiles = filesOf(
+        upgrade.codemods.filter((report) => report.enabled).flatMap((report) => report.changedSpots),
+    ).sort();
 
     return upgrade;
 }

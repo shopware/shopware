@@ -12,7 +12,7 @@ import { toPosix } from './shared';
 import type { ToolingCommands } from './shared';
 import { availableTargets } from './upgrade-codemods';
 import type { Codemod } from './upgrade-codemods';
-import type { CodemodReport, ExtensionUpgrade, UpgradeExtensionsResult } from './upgrade';
+import type { CodemodReport, CodemodSpot, ExtensionUpgrade, UpgradeExtensionsResult } from './upgrade';
 
 const TITLE_WIDTH = 36;
 
@@ -91,10 +91,13 @@ function renderExtension(extension: ExtensionUpgrade, result: UpgradeExtensionsR
     if (tooNew.length > 0) {
         lines.push('', colors.yellow(`  Left out, needs a newer Shopware than ${result.minVersion}:`));
 
-        for (const { codemod, changes, manual } of tooNew) {
-            const spots = plural(changes + manual.length, 'spot');
+        for (const { codemod, changedSpots, manual } of tooNew) {
+            // A spot that would only get a codemod comment is in both lists and counts once.
+            const spots = new Set([...changedSpots, ...manual].map((spot) => JSON.stringify(spotJson(spot))));
 
-            lines.push(`    ${codemod.title.padEnd(TITLE_WIDTH - 1, ' ')} needs ${codemod.since}, ${spots}`);
+            lines.push(
+                `    ${codemod.title.padEnd(TITLE_WIDTH - 1, ' ')} needs ${codemod.since}, ${plural(spots.size, 'spot')}`,
+            );
         }
     }
 
@@ -275,6 +278,13 @@ export interface CodemodListJson {
     codemods: Array<CodemodJson & { group: string | null }>;
 }
 
+interface SpotJson {
+    file: string;
+    line: number | null;
+    column: number | null;
+    message: string;
+}
+
 /**
  * The document of `--json`. An extension carries its absolute `path`; the files inside it are relative to that path.
  * The run did not apply a codemod with `enabled: false`: an opt-in nobody requested, or one that needs a newer
@@ -298,7 +308,8 @@ export interface UpgradeReportJson {
                 enabled: boolean;
                 changes: number;
                 files: number;
-                manual: Array<{ file: string; line: number | null; column: number | null; message: string }>;
+                changedSpots: SpotJson[];
+                manual: SpotJson[];
                 tooNew: boolean;
             }
         >;
@@ -327,6 +338,10 @@ export function codemodListJson(codemods: Codemod[]): CodemodListJson {
     };
 }
 
+function spotJson({ file, line, column, message }: CodemodSpot): SpotJson {
+    return { file, line: line ?? null, column: column ?? null, message };
+}
+
 /** Every codemod of an extension is in the document, also the ones that found nothing. */
 export function upgradeReportJson(result: UpgradeExtensionsResult, projectRoot: string): UpgradeReportJson {
     return {
@@ -347,12 +362,8 @@ export function upgradeReportJson(result: UpgradeExtensionsResult, projectRoot: 
                 enabled: report.enabled,
                 changes: report.changes,
                 files: report.files,
-                manual: report.manual.map((spot) => ({
-                    file: spot.file,
-                    line: spot.line ?? null,
-                    column: spot.column ?? null,
-                    message: spot.message,
-                })),
+                changedSpots: report.changedSpots.map(spotJson),
+                manual: report.manual.map(spotJson),
                 tooNew: report.tooNew,
             })),
             changedFiles: extension.changedFiles,

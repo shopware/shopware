@@ -1598,7 +1598,8 @@ npm run extension-tooling:upgrade -- --extension=/path/to/MyPlugin --write
 ### Read the result of `administration:upgrade-extensions` as JSON
 
 `administration:upgrade-extensions -- --json` prints the result as one JSON document instead of the report, so a program such as shopware-cli can read it.
-Per extension it holds the absolute path, every codemod with its number of changes, the spots that need manual work with file, line and column, and the changed files.
+Per extension it holds the absolute path, the changed files and every codemod with the spots it changes and the spots that need manual work, each with file, line, column and message.
+A dry run, with or without `--json`, now lists the same manual work as a run with `--write`.
 `--list --json` prints the codemods per major.
 
 ```bash

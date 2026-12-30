@@ -40,7 +40,7 @@ class AnalyticsControllerTest extends TestCase
         $route->expects($this->once())
             ->method('load')
             ->with(
-                static::callback(static fn (Request $request) => $request->attributes->get('id') === $productId
+                static::callback(static fn (Request $request): bool => $request->attributes->get('id') === $productId
                     && $request->query->get('type') === 'product'),
                 $context
             )

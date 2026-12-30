@@ -16,6 +16,16 @@ based on "base-slider" component and "tiny-slider" (https://github.com/ganlanyua
 
 .product-slider-container {
     padding-bottom: 1px; // prevents border cut-off from tiny-slider
+
+    &:not(.tns-slider) {
+        display: flex;
+        gap: 30px;
+        overflow: hidden;
+
+        > .product-slider-item {
+            flex: 0 0 min(100%, var(--product-slider-item-min-width, 300px));
+        }
+    }
 }
 
 .product-slider-controls-prev,

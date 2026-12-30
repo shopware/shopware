@@ -200,7 +200,7 @@ class ThemeDumpCommand extends Command
                     \sprintf(
                         '%s || Assigned to: %s',
                         $themeName,
-                        $salesChannels ? implode(', ', $salesChannels->map(static fn (SalesChannelEntity $channel) => $channel->getName())) : ''
+                        $salesChannels ? implode(', ', $salesChannels->map(static fn (SalesChannelEntity $channel): ?string => $channel->getName())) : ''
                     );
                 $choices .= \PHP_EOL;
                 continue;

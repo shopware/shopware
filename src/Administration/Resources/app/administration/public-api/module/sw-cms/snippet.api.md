@@ -189,6 +189,8 @@ keys
   sw-cms.detail.label.sizingOptionFull
   sw-cms.detail.label.visibilityParagraph
   sw-cms.detail.notification.errorCollectionText
+  sw-cms.detail.notification.messageLayoutNotFound
+  sw-cms.detail.notification.messageLayoutNotLoaded
   sw-cms.detail.notification.messageMissingBlockFields
   sw-cms.detail.notification.messageMissingBlocks
   sw-cms.detail.notification.messageMissingElements

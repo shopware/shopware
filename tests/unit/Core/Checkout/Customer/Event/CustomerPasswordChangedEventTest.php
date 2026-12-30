@@ -19,7 +19,7 @@ class CustomerPasswordChangedEventTest extends TestCase
     public function testTheMailRecipientCarriesTheResolvedName(): void
     {
         MailRecipientNameFixture::assertRecipientNames(
-            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerPasswordChangedEvent($context, $customer)
+            fn (CustomerEntity $customer, SalesChannelContext $context): CustomerPasswordChangedEvent => new CustomerPasswordChangedEvent($context, $customer)
         );
     }
 }

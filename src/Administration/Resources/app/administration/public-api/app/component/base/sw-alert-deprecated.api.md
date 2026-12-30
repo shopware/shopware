@@ -5,7 +5,7 @@
 API report of component `sw-alert-deprecated` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-alert-deprecated  private  ts  [private]
+component sw-alert-deprecated  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/base/sw-alert-deprecated/index.ts  [private]
   template src/app/component/base/sw-alert-deprecated/sw-alert-deprecated.html.twig  [private]

@@ -172,27 +172,13 @@ export default function conditionService() {
         until: {
             identifier: 'until',
             label: 'sw-product-stream.filter.type.until',
-            operators: [
-                'equals',
-                'notEquals',
-                'lessThan',
-                'greaterThan',
-                'lessThanEquals',
-                'greaterThanEquals',
-            ],
+            operators: ['equals', 'notEquals', 'lessThan', 'greaterThan', 'lessThanEquals', 'greaterThanEquals'],
         },
 
         since: {
             identifier: 'since',
             label: 'sw-product-stream.filter.type.since',
-            operators: [
-                'equals',
-                'notEquals',
-                'lessThan',
-                'greaterThan',
-                'lessThanEquals',
-                'greaterThanEquals',
-            ],
+            operators: ['equals', 'notEquals', 'lessThan', 'greaterThan', 'lessThanEquals', 'greaterThanEquals'],
         },
 
         not: {

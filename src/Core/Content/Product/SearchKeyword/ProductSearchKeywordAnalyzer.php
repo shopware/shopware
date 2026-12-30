@@ -11,6 +11,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\SearchConfigLoader;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\Filter\AbstractTokenFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Term\TokenizerInterface;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Struct\Struct;
 
 #[Package('inventory')]
 class ProductSearchKeywordAnalyzer implements ProductSearchKeywordAnalyzerInterface
@@ -40,7 +41,7 @@ class ProductSearchKeywordAnalyzer implements ProductSearchKeywordAnalyzerInterf
             ksort($values);
 
             if ($isTokenize) {
-                $nonScalarValues = array_filter($values, static fn ($value) => !\is_scalar($value));
+                $nonScalarValues = array_filter($values, static fn (string|array|Struct $value): bool => !\is_scalar($value));
 
                 if ($nonScalarValues !== []) {
                     continue;
@@ -52,7 +53,7 @@ class ProductSearchKeywordAnalyzer implements ProductSearchKeywordAnalyzerInterf
                 $values[] = implode(' ', $values);
             }
 
-            $values = array_filter($values, static fn ($value) => \is_scalar($value)); // Keep only scalar values
+            $values = array_filter($values, static fn (string|array|Struct $value): bool => \is_scalar($value)); // Keep only scalar values
             $values = array_unique($values);
 
             foreach ($values as $value) {

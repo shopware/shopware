@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Translation\Formatter\MessageFormatter;
 use Symfony\Component\Translation\Formatter\MessageFormatterInterface;
+use Symfony\Component\Translation\Loader\ArrayLoader;
 use Symfony\Component\Translation\MessageCatalogue;
 use Symfony\Component\Translation\Translator as SymfonyTranslator;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -276,9 +277,12 @@ class TranslatorTest extends TestCase
         $decorated->method('getLocale')->willReturn('en_GB');
         $decorated->method('getFallbackLocales')->willReturn(['de-DE', 'en-GB', 'en']);
 
-        $decorated->expects($this->once())
+        $fallbackLocales = [];
+        $decorated->expects($this->exactly(2))
             ->method('setFallbackLocales')
-            ->with(['de_DE', 'en_GB', 'en']);
+            ->willReturnCallback(static function (array $locales) use (&$fallbackLocales): void {
+                $fallbackLocales[] = $locales;
+            });
 
         $decorated->expects($this->once())
             ->method('setLocale')
@@ -297,6 +301,8 @@ class TranslatorTest extends TestCase
         );
 
         $translator->reset();
+
+        static::assertSame([[], ['de_DE', 'en_GB', 'en']], $fallbackLocales);
     }
 
     public function testInjectedSalesChannelsWithTheSameSnippetSetGetTheirOwnThemeSnippets(): void
@@ -436,6 +442,55 @@ class TranslatorTest extends TestCase
     }
 
     /**
+     * @param class-string<SymfonyTranslator> $symfonyTranslatorClass
+     */
+    #[DataProvider('symfonyTranslatorProvider')]
+    public function testResetDropsTheSnippetsMergedForASalesChannel(string $symfonyTranslatorClass): void
+    {
+        $decorated = new $symfonyTranslatorClass('en-GB');
+        $decorated->addLoader('array', new ArrayLoader());
+        $decorated->addResource('array', ['theme.label' => 'core'], 'en_GB');
+        $decorated->setFallbackLocales(['en_GB', 'en']);
+
+        $salesChannelId = Uuid::randomHex();
+        $snippetService = static::createStub(SnippetService::class);
+        $snippetService->method('findSnippetSetId')->willReturn(Uuid::randomHex());
+        $snippetService->method('getStorefrontSnippets')->willReturnCallback(
+            static fn (MessageCatalogue $catalogue, string $snippetSetId, ?string $locale, ?string $requestedSalesChannelId): array => $requestedSalesChannelId === $salesChannelId
+                ? ['theme.only' => 'Only in the theme']
+                : []
+        );
+
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchFirstColumn')->willReturn([]);
+
+        $translator = new Translator(
+            $decorated,
+            new RequestStack(),
+            new TagAwareAdapter(new ArrayAdapter()),
+            new MessageFormatter(),
+            'prod',
+            $connection,
+            static::createStub(LanguageLocaleCodeProvider::class),
+            $snippetService,
+            static::createStub(CacheTagCollector::class),
+        );
+
+        $translator->injectSettings($salesChannelId, Defaults::LANGUAGE_SYSTEM, 'en-GB', Context::createDefaultContext());
+        static::assertSame('Only in the theme', $translator->trans('theme.only'));
+
+        $translator->reset();
+
+        static::assertSame('theme.only', $translator->trans('theme.only'));
+    }
+
+    public static function symfonyTranslatorProvider(): \Generator
+    {
+        yield 'Symfony translator' => [SymfonyTranslator::class];
+        yield 'Symfony translator that keeps its catalogues for unchanged fallback locales' => [CatalogueKeepingSymfonyTranslator::class];
+    }
+
+    /**
      * @param array<string, string> $labelBySalesChannel
      * @param list<string> $snippetLoads
      */
@@ -512,5 +567,20 @@ class ArrayCache implements CacheInterface
     {
         // Not needed in this test
         return true;
+    }
+}
+
+/**
+ * @internal
+ */
+class CatalogueKeepingSymfonyTranslator extends SymfonyTranslator
+{
+    public function setFallbackLocales(array $locales): void
+    {
+        if ($this->getFallbackLocales() === $locales) {
+            return;
+        }
+
+        parent::setFallbackLocales($locales);
     }
 }

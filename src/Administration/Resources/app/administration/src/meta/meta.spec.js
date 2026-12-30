@@ -28,14 +28,7 @@ const isTestAbleFile = (file) => {
         return false;
     }
 
-    if (
-        [
-            '.spec',
-            'vue2',
-            '.d',
-            '/acl/index',
-        ].some((ending) => filePathWithoutExtension.endsWith(ending))
-    ) {
+    if (['.spec', 'vue2', '.d', '/acl/index'].some((ending) => filePathWithoutExtension.endsWith(ending))) {
         return false;
     }
 
@@ -65,13 +58,7 @@ describe('Administration meta tests', () => {
             // Match 4 holds the file extension e.g. "ts"
             const regex = /^.*\/(.*)\/((.*)\.(js|ts))$/;
 
-            const [
-                whole,
-                lastFolder,
-                fileName,
-                fileNameWithoutExtension,
-                extension,
-            ] = file.match(regex);
+            const [whole, lastFolder, fileName, fileNameWithoutExtension, extension] = file.match(regex);
 
             const isInBaseLine =
                 missingTests.includes(fileName) ||
@@ -147,7 +134,7 @@ describe('Administration meta tests', () => {
             expect(typeof packageJson).toBe('object');
             expect(packageJson.hasOwnProperty('engines')).toBe(true);
             expect(packageJson.engines.hasOwnProperty('node')).toBe(true);
-            expect(packageJson.engines.node).toBe('^20.0.0 || ^21.0.0 || ^22.0.0 || ^23.0.0 || ^24.0.0 || ^25.0.0');
+            expect(packageJson.engines.node).toBe('^20.19.0 || ^22.12.0 || ^23.0.0 || ^24.0.0 || ^25.0.0');
             expect(packageJson.engines.hasOwnProperty('npm')).toBe(true);
             expect(packageJson.engines.npm).toBe('>=10.0.0');
         });

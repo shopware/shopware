@@ -3,12 +3,15 @@
 namespace Shopware\Tests\Migration\Core\V6_7;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DbalException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\MailTemplate\MailTemplateTypes;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Util\Database\TableHelper;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Migration\Traits\MailUpdate;
 use Shopware\Core\Migration\V6_7\Migration1790906511AddGaranGuaranteeTerms;
 
@@ -35,13 +38,7 @@ class Migration1790906511AddGaranGuaranteeTermsTest extends TestCase
 
     public function testAddsTheTermsColumnsTheirForeignKeyAndTheInheritanceColumn(): void
     {
-        if (TableHelper::foreignKeyExists($this->connection, 'product', 'fk.product.guarantee_terms_media_id')) {
-            $this->connection->executeStatement('ALTER TABLE `product` DROP FOREIGN KEY `fk.product.guarantee_terms_media_id`');
-        }
-
-        if (TableHelper::indexExists($this->connection, 'product', 'fk.product.guarantee_terms_media_id')) {
-            $this->connection->executeStatement('ALTER TABLE `product` DROP INDEX `fk.product.guarantee_terms_media_id`');
-        }
+        $this->dropForeignKey();
 
         foreach (['guarantee_terms_media_id', 'guarantee_terms_url', 'guaranteeTermsMedia'] as $column) {
             if (TableHelper::columnExists($this->connection, 'product', $column)) {
@@ -49,13 +46,46 @@ class Migration1790906511AddGaranGuaranteeTermsTest extends TestCase
             }
         }
 
+        $foreignKeyChecks = $this->connection->fetchOne('SELECT @@FOREIGN_KEY_CHECKS');
+
         $migration = new Migration1790906511AddGaranGuaranteeTerms();
         $migration->update($this->connection);
         $migration->update($this->connection);
 
+        static::assertSame($foreignKeyChecks, $this->connection->fetchOne('SELECT @@FOREIGN_KEY_CHECKS'));
         static::assertSame('binary', TableHelper::getColumnOfTable($this->connection, 'product', 'guarantee_terms_media_id')->type);
         static::assertSame('string', TableHelper::getColumnOfTable($this->connection, 'product', 'guarantee_terms_url')->type);
         static::assertSame('binary', TableHelper::getColumnOfTable($this->connection, 'product', 'guaranteeTermsMedia')->type);
+        static::assertTrue(TableHelper::foreignKeyExists($this->connection, 'product', 'fk.product.guarantee_terms_media_id'));
+    }
+
+    public function testChecksExistingValuesWhenTheColumnWasAddedInAnEarlierRun(): void
+    {
+        $migration = new Migration1790906511AddGaranGuaranteeTerms();
+        $migration->update($this->connection);
+        $this->dropForeignKey();
+
+        $productId = Uuid::randomBytes();
+        $this->connection->insert('product', [
+            'id' => $productId,
+            'version_id' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION),
+            'stock' => 10,
+            'guarantee_terms_media_id' => Uuid::randomBytes(),
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        $rejected = false;
+
+        try {
+            $migration->update($this->connection);
+        } catch (DbalException) {
+            $rejected = true;
+        } finally {
+            $this->connection->delete('product', ['id' => $productId]);
+            $migration->update($this->connection);
+        }
+
+        static::assertTrue($rejected);
         static::assertTrue(TableHelper::foreignKeyExists($this->connection, 'product', 'fk.product.guarantee_terms_media_id'));
     }
 
@@ -99,6 +129,17 @@ class Migration1790906511AddGaranGuaranteeTermsTest extends TestCase
             static::assertContains($content['content_plain'], [$expected->getEnPlain(), $expected->getDePlain()]);
             static::assertStringContainsString('garanLabel.termsUrl', $content['content_html']);
             static::assertStringContainsString('garanLabel.termsUrl', $content['content_plain']);
+        }
+    }
+
+    private function dropForeignKey(): void
+    {
+        if (TableHelper::foreignKeyExists($this->connection, 'product', 'fk.product.guarantee_terms_media_id')) {
+            $this->connection->executeStatement('ALTER TABLE `product` DROP FOREIGN KEY `fk.product.guarantee_terms_media_id`');
+        }
+
+        if (TableHelper::indexExists($this->connection, 'product', 'fk.product.guarantee_terms_media_id')) {
+            $this->connection->executeStatement('ALTER TABLE `product` DROP INDEX `fk.product.guarantee_terms_media_id`');
         }
     }
 }

@@ -59,6 +59,8 @@ class WebhookCleanup
         do {
             $deleted = $this->streamLockService->deleteOrphanedStreams(self::BATCH_SIZE);
         } while ($deleted === self::BATCH_SIZE);
+
+        $this->streamLockService->restoreMissingStreams();
     }
 
     private function deleteLogsOlderThanWithStatus(int $entryLifetimeSeconds, string ...$status): void

@@ -72,39 +72,9 @@ class StoreApiGenerator implements ApiDefinitionGeneratorInterface
 
         ksort($definitions);
 
-        $schemaPaths = [$this->schemaPath];
+        $jsonSpec = $this->loadJsonSpecification($api, $bundleName);
 
-        if ($bundleName !== null && $bundleName !== '') {
-            $schemaPaths = array_merge([$this->schemaPath . '/components', $this->schemaPath . '/tags'], $this->bundleSchemaPathCollection->getSchemaPaths($api, $bundleName));
-        } else {
-            $schemaPaths = array_merge($schemaPaths, $this->bundleSchemaPathCollection->getSchemaPaths($api, $bundleName));
-        }
-
-        $loader = new OpenApiFileLoader($schemaPaths);
-        $jsonSpec = $loader->loadOpenapiSpecification();
-        $jsonSchemaNames = [];
-        if (isset($jsonSpec['components']['schemas']) && \is_array($jsonSpec['components']['schemas'])) {
-            foreach (array_keys($jsonSpec['components']['schemas']) as $schemaName) {
-                if (\is_string($schemaName)) {
-                    $jsonSchemaNames[] = $schemaName;
-                }
-            }
-        }
-        $generatedSchemas = $this->getGeneratedSchemas($definitions, $jsonSchemaNames, $forSalesChannel);
-        $referencedJsonSchemaNames = $this->getReferencedJsonSchemaNames($jsonSpec, $generatedSchemas['componentSchemas']);
-
-        foreach ($generatedSchemas['definitionSchemas'] as $schemaName => $schema) {
-            if (\in_array($schemaName, $jsonSchemaNames, true)) {
-                // A matching JSON component owns the base schema; PHP contributes only dynamic extensions.
-                $openApi->components->merge(array_values($schema));
-
-                continue;
-            }
-
-            if (!array_intersect(array_keys($schema), $referencedJsonSchemaNames)) {
-                continue;
-            }
-
+        foreach ($this->getDocumentedDefinitionSchemas($definitions, $jsonSpec, $forSalesChannel) as $schema) {
             $openApi->components->merge(array_values($schema));
         }
 
@@ -138,6 +108,71 @@ class StoreApiGenerator implements ApiDefinitionGeneratorInterface
     public function getSchema(array $definitions): array
     {
         throw ApiException::unsupportedStoreApiSchemaEndpoint();
+    }
+
+    /**
+     * The names of the entity schemas the full Store API document holds, without generating it: a schema is
+     * documented when a hand-written component owns it, or when the paths of the document reference it.
+     *
+     * @param array<string, EntityDefinition>|array<string, EntityDefinition&SalesChannelDefinitionInterface> $definitions
+     *
+     * @return list<string>
+     */
+    public function getDocumentedEntitySchemaNames(array $definitions): array
+    {
+        $schemas = $this->getDocumentedDefinitionSchemas(
+            $definitions,
+            $this->loadJsonSpecification(DefinitionService::STORE_API, null),
+            true,
+        );
+
+        return array_map(strval(...), array_keys($schemas));
+    }
+
+    /**
+     * @param Api $api
+     *
+     * @return array<string, mixed>
+     */
+    private function loadJsonSpecification(string $api, ?string $bundleName): array
+    {
+        if ($bundleName !== null && $bundleName !== '') {
+            $schemaPaths = array_merge([$this->schemaPath . '/components', $this->schemaPath . '/tags'], $this->bundleSchemaPathCollection->getSchemaPaths($api, $bundleName));
+        } else {
+            $schemaPaths = array_merge([$this->schemaPath], $this->bundleSchemaPathCollection->getSchemaPaths($api, $bundleName));
+        }
+
+        return (new OpenApiFileLoader($schemaPaths))->loadOpenapiSpecification();
+    }
+
+    /**
+     * The generated schemas of the definitions the document holds: a matching JSON component owns the base
+     * schema and PHP contributes only dynamic extensions; any other schema is kept only when the paths reference it.
+     *
+     * @param array<string, EntityDefinition> $definitions
+     * @param array<string, mixed> $jsonSpec
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function getDocumentedDefinitionSchemas(array $definitions, array $jsonSpec, bool $forSalesChannel): array
+    {
+        $jsonSchemaNames = [];
+        if (isset($jsonSpec['components']['schemas']) && \is_array($jsonSpec['components']['schemas'])) {
+            foreach (array_keys($jsonSpec['components']['schemas']) as $schemaName) {
+                if (\is_string($schemaName)) {
+                    $jsonSchemaNames[] = $schemaName;
+                }
+            }
+        }
+        $generatedSchemas = $this->getGeneratedSchemas($definitions, $jsonSchemaNames, $forSalesChannel);
+        $referencedJsonSchemaNames = $this->getReferencedJsonSchemaNames($jsonSpec, $generatedSchemas['componentSchemas']);
+
+        return array_filter(
+            $generatedSchemas['definitionSchemas'],
+            static fn (array $schema, string $schemaName): bool => \in_array($schemaName, $jsonSchemaNames, true)
+                || array_intersect(array_keys($schema), $referencedJsonSchemaNames) !== [],
+            \ARRAY_FILTER_USE_BOTH,
+        );
     }
 
     private function shouldDefinitionBeIncluded(EntityDefinition $definition): bool

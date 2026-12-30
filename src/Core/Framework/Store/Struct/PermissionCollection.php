@@ -10,7 +10,10 @@ use Shopware\Core\Framework\Store\Helper\PermissionCategorization;
 /**
  * @template-extends StoreCollection<PermissionStruct>
  *
- * @phpstan-type PermissionArray array{entity: string, operation: AclRoleDefinition::PRIVILEGE_READ|AclRoleDefinition::PRIVILEGE_CREATE|AclRoleDefinition::PRIVILEGE_UPDATE|AclRoleDefinition::PRIVILEGE_DELETE}
+ * @phpstan-type PermissionArray array{
+ *     entity: string,
+ *     operation: AclRoleDefinition::PRIVILEGE_READ|AclRoleDefinition::PRIVILEGE_CREATE|AclRoleDefinition::PRIVILEGE_UPDATE|AclRoleDefinition::PRIVILEGE_DELETE
+ * }
  */
 #[Package('checkout')]
 class PermissionCollection extends StoreCollection
@@ -22,7 +25,7 @@ class PermissionCollection extends StoreCollection
     {
         $elements = (array) $elements;
         if ($elements !== [] && $this->hasNoPermissionStructElements($elements)) {
-            /** @phpstan-ignore-next-line PHPStan does not recognize, that $elements does not contain "PermissionStruct" instances at this point, which is checked by "hasNoPermissionStructElements" method */
+            /** @phpstan-ignore argument.type (PHPStan does not recognize, that $elements does not contain "PermissionStruct" instances at this point, which is checked by "hasNoPermissionStructElements" method) */
             $elements = $this->generatePrivileges($elements);
         }
 
@@ -67,7 +70,7 @@ class PermissionCollection extends StoreCollection
 
     private function getPermissionsForCategory(string $category): PermissionCollection
     {
-        return $this->filter(static fn (PermissionStruct $element) => PermissionCategorization::isInCategory($element->getEntity(), $category));
+        return $this->filter(static fn (PermissionStruct $element): bool => PermissionCategorization::isInCategory($element->getEntity(), $category));
     }
 
     /**
@@ -104,6 +107,6 @@ class PermissionCollection extends StoreCollection
      */
     private function hasNoPermissionStructElements(array $elements): bool
     {
-        return array_filter($elements, static fn ($element) => $element instanceof PermissionStruct) === [];
+        return array_filter($elements, static fn (PermissionStruct|array $element): bool => $element instanceof PermissionStruct) === [];
     }
 }

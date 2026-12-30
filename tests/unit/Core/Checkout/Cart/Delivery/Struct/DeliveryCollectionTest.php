@@ -35,7 +35,7 @@ class DeliveryCollectionTest extends TestCase
 
         static::assertSame(
             ['standard', 'express', 'free', 'second-standard'],
-            array_values($deliveries->getShipments()->map(static fn (Delivery $delivery) => $delivery->getShippingMethod()->getId()))
+            array_values($deliveries->getShipments()->map(static fn (Delivery $delivery): string => $delivery->getShippingMethod()->getId()))
         );
     }
 

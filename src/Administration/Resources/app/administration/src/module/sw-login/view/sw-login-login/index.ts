@@ -27,13 +27,7 @@ export default Component.wrapComponentConfig({
 
     inject: ['loginService', 'userService', 'licenseViolationService'],
 
-    emits: [
-        'is-loading',
-        'is-not-loading',
-        'login-success',
-        'login-error',
-        'config-loaded',
-    ],
+    emits: ['is-loading', 'is-not-loading', 'login-success', 'login-error', 'config-loaded'],
 
     data(): LoginData {
         return {
@@ -132,7 +126,18 @@ export default Component.wrapComponentConfig({
 
                     this.handleLoginError(response);
                     this.$emit('is-not-loading');
+                    void this.$nextTick(() => this.focusPasswordField());
                 });
+        },
+
+        focusPasswordField() {
+            if (this.showLoginAlert) {
+                return;
+            }
+
+            const passwordField = this.$refs.swLoginLoginPasswordField as { $el?: HTMLElement } | undefined;
+
+            passwordField?.$el?.querySelector('input')?.focus();
         },
 
         handleLoginSuccess() {

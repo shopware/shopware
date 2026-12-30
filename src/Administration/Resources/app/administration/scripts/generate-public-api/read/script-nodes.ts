@@ -28,15 +28,7 @@ function isTypeSyntax(node: ts.Node): node is TypeSyntax {
 }
 
 // What these calls return has the members of what they get.
-const PASS_THROUGH_CALLS = [
-    'Object.freeze',
-    'markRaw',
-    'Vue.markRaw',
-    'reactive',
-    'shallowReactive',
-    'readonly',
-    'toRefs',
-];
+const PASS_THROUGH_CALLS = ['Object.freeze', 'markRaw', 'Vue.markRaw', 'reactive', 'shallowReactive', 'readonly', 'toRefs'];
 
 /**
  * @private
@@ -275,11 +267,6 @@ export function isPrivateDoc(doc: string): boolean {
     return PRIVATE_TAG.test(doc);
 }
 
-/** @private */
-export function hasPrivateTag(statement: ts.Node, source: ts.SourceFile): boolean {
-    return isPrivateDoc(declarationDoc(statement, source));
-}
-
 /** The name a statement declares: that of a function or a class, or of the one variable of a `const`. */
 function declaredName(statement: ts.Node): string | undefined {
     const [variable] = ts.isVariableStatement(statement) ? statement.declarationList.declarations : [];
@@ -365,10 +352,7 @@ export function statementOf(node: ts.Node): ts.Node {
     return ts.isStatement(node) || node.parent === undefined ? node : statementOf(node.parent);
 }
 
-const HIDDEN_MODIFIERS = [
-    ts.SyntaxKind.PrivateKeyword,
-    ts.SyntaxKind.ProtectedKeyword,
-];
+const HIDDEN_MODIFIERS = [ts.SyntaxKind.PrivateKeyword, ts.SyntaxKind.ProtectedKeyword];
 
 /**
  * @private

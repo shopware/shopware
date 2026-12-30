@@ -64,7 +64,7 @@
     "tiny-slider": "2.9.4",
     "tinyglobby": "0.2.16",
     "typescript": "5.7.3",
-    "vite": "8.1.6",
+    "vite": "8.1.7",
     "webpack": "5.104.1",
     "webpack-cli": "6.0.1",
     "webpack-merge": "6.0.1",
@@ -116,12 +116,13 @@
     "npm": ">=11.8.0"
   },
   "overrides": {
+    "parse5": "8.1.1",
     "@babel/plugin-transform-modules-systemjs": "7.29.4",
     "browserslist": "4.28.8",
     "body-parser@1": "1.20.9",
     "fast-uri": "3.1.9",
     "postcss": "8.5.23",
-    "postcss-selector-parser": "7.1.6",
+    "postcss-selector-parser": "7.1.8",
     "tmp": "0.2.7",
     "http-proxy-middleware@2": "2.0.12",
     "websocket-driver": "0.8.3",
@@ -148,6 +149,13 @@
     "js-yaml@4": "4.3.2",
     "sockjs": {
       "uuid": "11.1.1"
-    }
+    },
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2",
+    "glob@7": "14.0.7",
+    "semver@5": "5.7.3",
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6"
   }
 }

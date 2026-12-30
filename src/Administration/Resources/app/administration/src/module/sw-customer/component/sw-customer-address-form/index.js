@@ -139,6 +139,9 @@ export default {
             handler(newId, oldId) {
                 if (typeof oldId !== 'undefined') {
                     this.address.countryStateId = null;
+
+                    const zipcodeErrorPath = `${this.address.getEntityName()}.${this.address.id}.zipcode`;
+                    Shopware.Store.get('error').removeApiError(zipcodeErrorPath);
                 }
 
                 if (!this.countryId) {

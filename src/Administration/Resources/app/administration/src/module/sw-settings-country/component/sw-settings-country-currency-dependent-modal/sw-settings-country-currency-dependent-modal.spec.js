@@ -3,7 +3,7 @@
  */
 import { mount } from '@vue/test-utils';
 
-async function createWrapper(privileges = [], isBasedItem = true) {
+async function createWrapper(privileges = [], isBasedItem = true, menuOptions = [{}]) {
     // const localVue = createLocalVue();
     // localVue.directive('tooltip', {});
 
@@ -24,7 +24,7 @@ async function createWrapper(privileges = [], isBasedItem = true) {
                 countryId: '',
                 userConfig: {},
                 userConfigValues: {},
-                menuOptions: [{}],
+                menuOptions,
                 taxFreeType: '',
                 isLoading: '',
             },
@@ -62,6 +62,7 @@ async function createWrapper(privileges = [], isBasedItem = true) {
                         template: `
                     <div class="sw-data-grid-stub">
                     <template v-for="item in dataSource">
+                        <slot name="column-currencyId" v-bind="{ item }"></slot>
                         <slot name="column-amount" v-bind="{ item }"></slot>
                         <slot name="column-enabled" v-bind="{ item }"></slot>
                         <slot name="actions" v-bind="{ item }"></slot>
@@ -70,7 +71,6 @@ async function createWrapper(privileges = [], isBasedItem = true) {
                 `,
                     },
                     'sw-context-menu-item': true,
-                    'sw-radio-field': true,
                     'mt-number-field': true,
                     'sw-settings-country-currency-hamburger-menu': true,
                 },
@@ -137,25 +137,30 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-depe
         expect(contextMenuDelete.attributes().disabled).toBeFalsy();
     });
 
-    it('should be enabled the base currency radio button', async () => {
-        const wrapper = await createWrapper(['country.editor'], false);
-        await flushPromises();
-        const radioButton = wrapper.find('sw-radio-field-stub');
-        expect(radioButton.attributes().value).toBeTruthy();
-    });
-
-    it('should be change amount for based currency', async () => {
+    it('should check the base currency radio button', async () => {
         const wrapper = await createWrapper(['country.editor']);
         await flushPromises();
-        const radioButton = wrapper.find('sw-radio-field-stub');
-        expect(radioButton.attributes().disabled).toBeFalsy();
+        const radioButton = wrapper.get('.sw-settings-country-currency-dependent-modal__base-currency input');
+        expect(radioButton.element.checked).toBe(true);
+        expect(radioButton.element.disabled).toBe(false);
     });
 
-    it('should not be change amount for dependent currency', async () => {
-        const wrapper = await createWrapper(['country.editor'].false);
+    it('should make a dependent currency the base currency', async () => {
+        const wrapper = await createWrapper(['country.editor'], false);
         await flushPromises();
-        const radioButton = wrapper.find('sw-radio-field-stub');
-        expect(radioButton.attributes().disabled).toBeTruthy();
+        const radioButton = wrapper.get('.sw-settings-country-currency-dependent-modal__base-currency input');
+        expect(radioButton.element.checked).toBe(false);
+
+        await radioButton.setChecked();
+
+        expect(wrapper.props('currencyDependsValue')[0].enabled).toBe(true);
+    });
+
+    it('should not change the base currency without edit permission', async () => {
+        const wrapper = await createWrapper();
+        await flushPromises();
+        const radioButton = wrapper.get('.sw-settings-country-currency-dependent-modal__base-currency input');
+        expect(radioButton.element.disabled).toBe(true);
     });
 
     it('should be show buttons at the modal footer', async () => {
@@ -165,5 +170,19 @@ describe('module/sw-settings-country/component/sw-settings-country-currency-depe
         const saveButton = wrapper.find('.sw-settings-country-currency-dependent-modal__save-button');
         expect(cancelButton.isVisible()).toBeTruthy();
         expect(saveButton.isVisible()).toBeTruthy();
+    });
+
+    /**
+     * The currency column was empty when a currency had no name in the Admin language.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/1519
+     */
+    it('should name a currency with its translated name', async () => {
+        const wrapper = await createWrapper(['country.editor'], true, [
+            { id: '49a246dca3f245e6b83b8b3255c90038', name: null, translated: { name: 'Euro' } },
+        ]);
+        await flushPromises();
+
+        expect(wrapper.find('.sw-settings-country-currency-dependent-modal__inheritance-wrapper label').text()).toBe('Euro');
     });
 });

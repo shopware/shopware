@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<config>
+
+    <card>
+        <title>Card outside a tab</title>
+        <input-field>
+            <name>email</name>
+        </input-field>
+    </card>
+
+    <tab>
+        <title>Tab</title>
+        <card>
+            <title>Card inside a tab</title>
+            <input-field>
+                <name>email</name>
+            </input-field>
+        </card>
+    </tab>
+
+</config>

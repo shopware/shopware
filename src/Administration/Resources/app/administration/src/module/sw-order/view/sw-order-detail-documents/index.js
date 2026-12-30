@@ -55,11 +55,20 @@ export default {
         },
 
         onUpdateLoading(loading) {
-            if (this.swOrderDetailOnLoadingChange) {
-                this.swOrderDetailOnLoadingChange(loading);
-            } else {
-                this.$emit('update-loading', loading);
+            // @deprecated tag:v6.8.0 - Will be removed, the order views keep their loading state in the `swOrderDetail` store
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (this.swOrderDetailOnLoadingChange) {
+                    Shopware.Feature.silence('V6_8_0_0', () => {
+                        this.swOrderDetailOnLoadingChange(loading);
+                    });
+                } else {
+                    this.$emit('update-loading', loading);
+                }
+
+                return;
             }
+
+            Store.get('swOrderDetail').setLoading(['order', loading]);
         },
     },
 };

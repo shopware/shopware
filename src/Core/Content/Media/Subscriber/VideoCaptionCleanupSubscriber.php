@@ -11,6 +11,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityDeleteEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\PrefixFilter;
 use Shopware\Core\Framework\Log\Package;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -46,7 +47,7 @@ class VideoCaptionCleanupSubscriber implements EventSubscriberInterface
 
         $criteria = new Criteria();
         $criteria->addFilter(
-            new ContainsFilter('mimeType', 'video/'),
+            new PrefixFilter('mimeType', 'video/'),
             new MultiFilter(MultiFilter::CONNECTION_OR, array_map(
                 static fn (string $deletedId): ContainsFilter => new ContainsFilter('metaData', $deletedId),
                 $deletedIds,

@@ -133,7 +133,7 @@ class JsonFieldSerializer extends AbstractFieldSerializer
         $existence = EntityExistence::createEmpty();
         $fieldPath = $parameters->getPath() . '/' . $field->getPropertyName();
 
-        $propertyKeys = array_map(static fn (Field $field) => $field->getPropertyName(), $field->getPropertyMapping());
+        $propertyKeys = array_map(static fn (Field $field): string => $field->getPropertyName(), $field->getPropertyMapping());
 
         // If a mapping is defined, undefined properties are rejected unless the field explicitly allows extensions.
         $keyDiff = $field->allowsAdditionalProperties() ? [] : array_diff(array_keys($data), $propertyKeys);

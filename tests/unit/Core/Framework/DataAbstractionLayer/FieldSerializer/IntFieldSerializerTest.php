@@ -18,10 +18,11 @@ use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityExistence;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteContext;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteParameterBag;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
+use Symfony\Component\Validator\Constraints\Choice as ChoiceConstraint;
+use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 use Symfony\Component\Validator\ConstraintValidatorFactory;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Context\ExecutionContextFactory;
 use Symfony\Component\Validator\Mapping\Factory\BlackHoleMetadataFactory;
 use Symfony\Component\Validator\Validator\RecursiveValidator;
@@ -89,37 +90,21 @@ class IntFieldSerializerTest extends TestCase
         $existence = EntityExistence::createEmpty();
         $kv = new KeyValuePair('test', 3, true);
 
-        static::expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('Invalid choice.', 'Invalid choice.', [], null, '/test', 3),
-            ])
-        ));
-
-        iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag()));
+        WriteViolations::assertRejectedAt(['/test' => ChoiceConstraint::NO_SUCH_CHOICE_ERROR], fn (): array => iterator_to_array($this->serializer->encode($field, $existence, $kv, $this->createWriteParameterBag())));
     }
 
     public function testRequiredNullValueThrowsConstraintViolation(): void
     {
         $field = $this->createField();
 
-        try {
-            $this->encodeValue($field, null);
-            static::fail('Required int fields must reject null values.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/count', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/count' => NotBlank::IS_BLANK_ERROR], fn (): array => $this->encodeValue($field, null));
     }
 
     public function testWrongValueTypeThrowsConstraintViolation(): void
     {
         $field = $this->createField();
 
-        try {
-            $this->encodeValue($field, 'foo');
-            static::fail('Int fields must reject non-integer values.');
-        } catch (WriteConstraintViolationException $exception) {
-            static::assertSame('/count', $exception->getViolations()->get(0)->getPropertyPath());
-        }
+        WriteViolations::assertRejectedAt(['/count' => Type::INVALID_TYPE_ERROR], fn (): array => $this->encodeValue($field, 'foo'));
     }
 
     public function testZeroValueIsEncoded(): void

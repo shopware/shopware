@@ -227,7 +227,7 @@ class LanguageSubscriberTest extends TestCase
         $esHelper = static::createStub(ElasticsearchHelper::class);
         $esHelper->method('allowIndexing')->willReturn(true);
         $esHelper->method('getIndexName')->willReturn('sw_product');
-        $esHelper->method('logAndThrowException')->willReturnCallback(static fn (\Throwable $exception) => throw $exception);
+        $esHelper->method('logAndThrowException')->willReturnCallback(static fn (\Throwable $exception): never => throw $exception);
 
         $esProductDefinition = static::createStub(ElasticsearchProductDefinition::class);
         $esProductDefinition->method('getEntityDefinition')->willReturn(new ProductDefinition());

@@ -5,6 +5,7 @@ namespace Shopware\Tests\Unit\Core\Content\Product;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Content\Product\Aggregate\ProductPrice\ProductPriceCollection;
 use Shopware\Core\Content\Product\ProductEntity;
 use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Feature\FeatureException;
@@ -19,6 +20,18 @@ use Twig\Loader\ArrayLoader;
 #[CoversClass(ProductEntity::class)]
 class ProductEntityTest extends TestCase
 {
+    public function testPricesAcceptNullAndDefaultToAnEmptyCollection(): void
+    {
+        $product = new ProductEntity();
+        $prices = $product->getPrices();
+        static::assertInstanceOf(ProductPriceCollection::class, $prices);
+        static::assertCount(0, $prices);
+
+        $product->assign(['prices' => null]);
+
+        static::assertNull($product->getPrices());
+    }
+
     public function testStringify(): void
     {
         $entity = new ProductEntity();
@@ -71,6 +84,29 @@ class ProductEntityTest extends TestCase
         $restockDate = $product->getRestockDeliveryDate();
 
         static::assertEquals($deliveryDate->getEarliest()->modify('+3 day'), $restockDate->getEarliest());
+    }
+
+    #[DataProvider('nonPositiveRestockTimeProvider')]
+    public function testRestockDeliveryDateWithoutPositiveRestockTime(?int $restockTime): void
+    {
+        $product = new ProductEntity();
+        $product->setRestockTime($restockTime);
+
+        $deliveryDate = $product->getDeliveryDate();
+        $restockDate = $product->getRestockDeliveryDate();
+
+        static::assertSame($deliveryDate->getEarliest()->format('Y-m-d'), $restockDate->getEarliest()->format('Y-m-d'));
+        static::assertSame($deliveryDate->getLatest()->format('Y-m-d'), $restockDate->getLatest()->format('Y-m-d'));
+    }
+
+    /**
+     * @return iterable<string, array{0: ?int}>
+     */
+    public static function nonPositiveRestockTimeProvider(): iterable
+    {
+        yield 'null restock time' => [null];
+        yield 'zero restock time' => [0];
+        yield 'negative restock time' => [-3];
     }
 
     public function testIsReleasedWithoutAReleaseDate(): void

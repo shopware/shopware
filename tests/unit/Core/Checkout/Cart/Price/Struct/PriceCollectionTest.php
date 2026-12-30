@@ -193,7 +193,7 @@ class PriceCollectionTest extends TestCase
             new CalculatedPrice(20, 20, new CalculatedTaxCollection(), new TaxRuleCollection([new TaxRule(7)])),
         ]);
 
-        $rates = array_map(static fn (TaxRule $rule) => $rule->getTaxRate(), array_values($collection->getTaxRules()->getElements()));
+        $rates = array_map(static fn (TaxRule $rule): float => $rule->getTaxRate(), array_values($collection->getTaxRules()->getElements()));
 
         static::assertSame([19.0, 7.0], $rates);
     }

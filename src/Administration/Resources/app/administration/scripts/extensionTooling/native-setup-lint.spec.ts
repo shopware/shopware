@@ -9,6 +9,7 @@
  * copied workspaces silently), and the two native-setup rules fire on a missing
  * marker and a non-kebab component filename. Both rule findings disappear if the
  * native-setup block is dropped, so this is a real regression guard for the wiring.
+ * A data grid column slot checks the Vue rule options of the preset.
  *
  * The macro globals are not asserted here: ESLint's `no-undef` is inactive on
  * `.vue` in this AST-only subset, so the macros type-resolve on the `vue-tsc`
@@ -27,6 +28,11 @@ const factoryUrl = pathToFileURL(path.resolve(__dirname, '../../extension-toolin
 
 const withMarker =
     '<script setup>\nconst count = 1;\nswDefinePublic({ count });\n</script>\n<template><div>{{ count }}</div></template>\n';
+const withSlotModifier =
+    '<script setup>\nconst files = [];\nswDefinePublic({ files });\n</script>\n' +
+    '<template>\n    <sw-data-grid :data-source="files">\n' +
+    '        <template #column-file.size="{ item }">{{ item.size }}</template>\n' +
+    '    </sw-data-grid>\n</template>\n';
 const withoutMarker = '<script setup>\nconst count = 1;\n</script>\n<template><div>{{ count }}</div></template>\n';
 
 const probeScript = `
@@ -46,6 +52,7 @@ const cases = [
     ['good', ${JSON.stringify(withMarker)}, 'sw-my-widget.vue'],
     ['noMarker', ${JSON.stringify(withoutMarker)}, 'sw-widget.vue'],
     ['badName', ${JSON.stringify(withMarker)}, 'Bad_Name.vue'],
+    ['slotModifier', ${JSON.stringify(withSlotModifier)}, 'sw-file-list.vue'],
 ];
 const result = {};
 for (const [key, code, file] of cases) {
@@ -78,5 +85,14 @@ describe('extension-tooling native-setup lint behaviour', () => {
 
     it('reports a non-kebab component filename through sw-core-rules/native-setup-filename', () => {
         expect(result.badName).toContain('sw-core-rules/native-setup-filename');
+    });
+
+    /**
+     * A data grid column slot such as `#column-file.size` was reported as a `v-slot` with a modifier.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24100
+     */
+    it('accepts a slot name with a dot, such as a data grid column slot', () => {
+        expect(result.slotModifier).not.toContain('vue/valid-v-slot');
     });
 });

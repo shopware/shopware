@@ -59,13 +59,7 @@ responses.addResponse({
     url: '/search-ids/category',
     status: 200,
     response: {
-        data: [
-            'categoryId-0',
-            'categoryId-1',
-            'categoryId-2',
-            'categoryId-3',
-            'categoryId-4',
-        ],
+        data: ['categoryId-0', 'categoryId-1', 'categoryId-2', 'categoryId-3', 'categoryId-4'],
     },
 });
 
@@ -94,7 +88,7 @@ async function createWrapper(props = {}) {
                 'sw-help-text': true,
                 'sw-tree': await wrapTestComponent('sw-tree'),
                 'sw-tree-item': await wrapTestComponent('sw-tree-item'),
-                'sw-loader': true,
+                'mt-loader': true,
                 'sw-color-badge': true,
                 'sw-skeleton': true,
                 'sw-vnode-renderer': true,

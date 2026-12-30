@@ -213,7 +213,7 @@ class ProductListingPartialLoadingTest extends TestCase
             'navigationCategoryId' => $this->ids->get('category'),
         ]);
 
-        $visibilities = array_map(fn (array $product) => [
+        $visibilities = array_map(fn (array $product): array => [
             'id' => $product['id'],
             'visibilities' => [
                 ['salesChannelId' => $this->ids->get('sales-channel'), 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL],

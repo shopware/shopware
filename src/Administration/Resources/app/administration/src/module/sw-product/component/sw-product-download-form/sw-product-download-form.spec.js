@@ -38,12 +38,7 @@ async function createWrapper(hasError = false, mediaService = {}, configSettings
                     getConfig() {
                         return Promise.resolve({
                             settings: {
-                                private_allowed_extensions: [
-                                    'png',
-                                    'svg',
-                                    'jpg',
-                                    'pdf',
-                                ],
+                                private_allowed_extensions: ['png', 'svg', 'jpg', 'pdf'],
                                 private_allowed_mime_types_by_extension: {
                                     pdf: ['application/pdf'],
                                     epub: ['application/epub+zip'],
@@ -74,7 +69,7 @@ async function createWrapper(hasError = false, mediaService = {}, configSettings
                 'sw-context-menu-item': await wrapTestComponent('sw-context-menu-item'),
                 'sw-context-button': await wrapTestComponent('sw-context-button'),
                 'sw-field-error': true,
-                'sw-loader': true,
+                'mt-loader': true,
             },
             directives: {
                 draggable: {},

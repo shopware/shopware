@@ -85,7 +85,7 @@ class AuthMiddleware
                 return $handler($request, $options);
             }
 
-            $successCallback = static function (ResponseInterface $response) use ($secret, $signature, $request) {
+            $successCallback = static function (ResponseInterface $response) use ($secret, $signature, $request): ResponseInterface {
                 if ($response->getStatusCode() !== 401) {
                     if (!$signature->isResponseAuthentic($response, $secret)) {
                         /** @phpstan-ignore shopware.domainException (guzzle maintained exception) */

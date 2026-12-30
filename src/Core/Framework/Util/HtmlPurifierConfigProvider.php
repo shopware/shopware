@@ -16,4 +16,10 @@ class HtmlPurifierConfigProvider
     {
         return \HTMLPurifier_Config::createDefault();
     }
+
+    public function allowsPlainTextBypass(): bool
+    {
+        // Custom providers may configure filters that transform plain text.
+        return static::class === self::class;
+    }
 }

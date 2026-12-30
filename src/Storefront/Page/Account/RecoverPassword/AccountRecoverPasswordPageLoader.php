@@ -9,6 +9,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Exception\InconsistentCriteriaI
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\Routing\RoutingException;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
@@ -39,6 +40,7 @@ class AccountRecoverPasswordPageLoader
      * @throws RoutingException
      * @throws ConstraintViolationException
      * @throws CustomerNotFoundByHashException
+     * @throws RateLimitExceededException
      */
     public function load(Request $request, SalesChannelContext $context, string $hash): AccountRecoverPasswordPage
     {

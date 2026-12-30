@@ -642,6 +642,13 @@ A service whose provider builds `new RepositoryFactory()` for `const RepositoryF
 The snapshot covers two flag states: `current`, with the next major flag off, and `major`, with that flag and every flag that names it as its `major` in `feature.yaml` on.
 A break behind the major flag would be invisible in a single state.
 
+- The next major flag is the lowest version flag that is still off.
+  Once every version flag is on, as between switching `v6.8.0.0` on and adding `v6.9.0.0`, it is the flag after the newest one, `v6.9.0.0`.
+  No source checks that flag yet, so both states are the same.
+- A version flag that is on by default, such as `v6.7.0.0`, is released, and so is every flag that names it as its `major`, because the PHP side switches that flag on with it.
+  A check of a released flag is true in both states.
+  The snapshot follows the default here: a merchant can still switch a toggleable flag off, and the snapshot does not cover the branch that then runs.
+  The branch of `!feature.isActive('v6.7.0.0')` exists in no state, so deleting it is no change, and a component, service or store that is registered only there is not in the snapshot.
 - A block inside a `v-if`, `v-else-if` or `v-else` branch that only one state renders exists in that state only.
   The report marks it `[until v6.8.0]` or `[from v6.8.0]`.
   The marker names the release, so it stays readable in old commits.
@@ -654,7 +661,10 @@ A break behind the major flag would be invisible in a single state.
 ### Visibility
 
 Everything without `@private` is public.
-A component is private when the comment directly above its `export default`, or directly above its registration, has an `@private` tag.
+A component is private when the comment directly above its `export default`, above the `export { default } from './….vue'` that re-exports its `.vue` file, or directly above its registration, has an `@private` tag.
+A `@deprecated` or `@bc-change` marker in one of these comments is the marker of the component, and its report shows it on the `component` line.
+When the component goes away, a `@deprecated` marker announces the removal of the position identifiers and data sets it offered too.
+A file header comment is no marker of the component.
 A private component stays in the snapshot, and its report marks every line `[private]`.
 A position identifier and a data set are the exception.
 An extension that uses one cannot see whether the component behind it is `@private`, so both are public API in every component.
@@ -807,6 +817,7 @@ onDeleteItem(item, itemIndex) {
 The first five kinds have the names of the PHP attributes in `src/Core/Framework/Deprecation/BCChange/`.
 Their keys are shorter than the PHP arguments, for example `parameter` for `parameterName` and `type` for `newType`.
 `BecomesPrivate` is what PHP calls `BecomesInternal`.
+`@deprecated tag:vX.Y.Z - Will be private` counts as `@bc-change BecomesPrivate version:vX.Y.Z`, because the Administration used that spelling before the marker existed.
 The other kinds exist only in the Administration.
 The break check does not use `EmitPayloadChange` and `RouteParentChange` yet, and uses `RegistryGroupChange` for the category of a privilege only.
 They can still change until it uses them.
@@ -818,15 +829,19 @@ The ESLint rule `sw-deprecation-rules/valid-api-markers` uses it and reports, in
 - a missing or malformed version
 - an unknown kind
 - a missing key, or a key the kind does not take
+- a version that is released already, compared with `SHOPWARE_FALLBACK_VERSION` in `src/Core/Kernel.php`
+- an `@experimental` that is not `@experimental stableVersion:vX.Y.Z` with an optional `feature:<NAME>` in ALL_CAPS
 
 Without the rule such a comment would stay a plain comment, and the change would surface as an unannounced break in the major.
+`@experimental` is no marker of the public API, the rule only checks it because the PHP test no longer does.
 
-The PHP test `AnnotationTagTester` checks the version of `@deprecated` in every file of the repository as well, with its own grammar.
+The PHP test `AnnotationTagTest` skips the `.js`, `.ts` and `.html.twig` files below `src/` and `test/`, so each of them has one validator.
+It still checks the other files of the Administration, such as `.scss` files and scripts outside the lint run, with its own grammar.
 A change to the `@deprecated` grammar has to be made in both places.
 
-The rule checks the format only.
+The rule checks the format and the version only.
 The break check reads the markers of a block and decides with them whether a change is announced, see "Break check".
-Nothing reports a marker on an element its kind does not fit, or a marker whose version is released already.
+Nothing reports a marker on an element its kind does not fit.
 
 ## Break check
 
@@ -834,17 +849,20 @@ The break check compares the snapshot of a base commit with that of a head commi
 It generates both snapshots with the generator of the checkout and the major flags of the head commit, and it ignores the committed files.
 
 ```bash
-composer admin:check-public-api -- [--github] [--report-only] [--json <file>] <base> <head>
+composer admin:check-public-api -- [--github] [--report-only] [--json <file>] [--details <url>] <base> <head>
 ```
 
 The command prints the summary and fails when the change has unannounced breaks.
+The `Fix:` line of a break names its change pattern, which [the coding guidelines](../../../../../../../coding-guidelines/administration/feature-flags-and-deprecations.md#change-patterns) explain.
 `--github` adds a GitHub annotation per break on its line in the head commit and writes the summary to the job summary in `GITHUB_STEP_SUMMARY`.
 `--report-only` keeps the exit code at 0 when the change has breaks and turns the annotations into warnings.
 `--json` also writes the report that the compare page reads.
+`--details` prints a link to the page that shows the findings, below the summary and in the job summary, when the change has findings.
 A commit the check cannot read still fails the command.
 
-The job `public-api-break-check` in `.github/workflows/admin.yml` runs the check with both options on every pull request, between the merge commit and its first parent.
-This is the shadow mode of the check: it shows its findings on live pull requests, but it fails no pull request, and `admin-check` does not wait for it.
+The job `public-api-break-check` in `.github/workflows/admin.yml` runs the check with `--github` on every pull request, between the merge commit and its first parent.
+It fails the pull request on an unannounced break, and `admin-check` waits for it.
+Its output links the compare page: the stored report of the pull request when it targets trunk, and a comparison of the two commits in the browser otherwise.
 On pull requests into trunk, the pipeline also stores the report and links it from the commit status "Public API", see `scripts/generate-public-api/README.md`.
 
 A commit can hold templates that no component uses.
@@ -1115,7 +1133,23 @@ A public child of a private parent keeps its own finding, because the change is 
 For the same reason a private service keeps its own finding apart from the one of its public class.
 A component that becomes `@private` with the change was public API until then, so its findings keep their group.
 
-An accepted break, which a file in the repository would allow, does not exist yet.
+A break made on purpose needs an entry in `public-api-accepted-breaks.json` beside `public-api/`, which has a code owner:
+
+```json
+[
+    {
+        "rule": "block_missing",
+        "element": "component:sw-example-card/block:sw_example_card_title",
+        "reason": "The card is rebuilt for the new navigation, agreed in https://github.com/shopware/shopware/discussions/1"
+    }
+]
+```
+
+Only the entries a change adds accept its breaks, so an old entry never accepts a later break.
+To break the same element on purpose again, add an entry with a new reason, or replace the old one.
+The check lists an accepted break under `Allowed`, with its reason after `Accepted:`.
+An added entry that names no break of the change fails the check, as does an entry without one of the three keys.
+The compare page only applies the entries when it shows a stored report, not when it compares in the browser.
 
 ### Summary
 

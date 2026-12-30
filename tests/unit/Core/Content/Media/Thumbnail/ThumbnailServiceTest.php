@@ -106,7 +106,7 @@ class ThumbnailServiceTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
             ->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
+            ->willReturnCallback(static function ($sql, $params): array {
                 return [
                     Uuid::fromBytesToHex($params['ids'][0]) => '/shopware-logo.png',
                 ];
@@ -151,7 +151,7 @@ class ThumbnailServiceTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->expects($this->once())
             ->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
+            ->willReturnCallback(static function ($sql, $params): array {
                 return [
                     Uuid::fromBytesToHex($params['ids'][0]) => '/shopware-logo.png',
                 ];
@@ -516,7 +516,7 @@ class ThumbnailServiceTest extends TestCase
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
         $dispatcher->expects($this->atLeastOnce())
             ->method('dispatch')
-            ->willReturnCallback(function (object $event) use (&$dispatchedEvents) {
+            ->willReturnCallback(function (object $event) use (&$dispatchedEvents): object {
                 $dispatchedEvents[] = $event::class;
 
                 return $event;
@@ -524,7 +524,7 @@ class ThumbnailServiceTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
+            ->willReturnCallback(static function ($sql, $params): array {
                 return [
                     Uuid::fromBytesToHex($params['ids'][0]) => '/shopware-logo.png',
                 ];
@@ -572,7 +572,7 @@ class ThumbnailServiceTest extends TestCase
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
         $dispatcher->method('dispatch')
-            ->willReturnCallback(static function (object $event) {
+            ->willReturnCallback(static function (object $event): object {
                 if ($event instanceof ThumbnailGeneratedEvent) {
                     throw new \RuntimeException('Simulated post-processing failure');
                 }
@@ -582,7 +582,7 @@ class ThumbnailServiceTest extends TestCase
 
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) {
+            ->willReturnCallback(static function ($sql, $params): array {
                 return [
                     Uuid::fromBytesToHex($params['ids'][0]) => '/thumbnail/test.png',
                 ];
@@ -638,7 +638,7 @@ class ThumbnailServiceTest extends TestCase
 
         $dispatcher = static::createStub(EventDispatcherInterface::class);
         $dispatcher->method('dispatch')
-            ->willReturnCallback(static function (object $event) {
+            ->willReturnCallback(static function (object $event): object {
                 if ($event instanceof ThumbnailGeneratedEvent && $event->getMediaId() === 'media-bad') {
                     throw new \RuntimeException('Simulated post-processing failure');
                 }
@@ -651,7 +651,7 @@ class ThumbnailServiceTest extends TestCase
         $call = 0;
         $connection = static::createStub(Connection::class);
         $connection->method('fetchAllKeyValue')
-            ->willReturnCallback(static function ($sql, $params) use (&$call, $paths) {
+            ->willReturnCallback(static function ($sql, $params) use (&$call, $paths): array {
                 $path = $paths[$call] ?? '/thumbnail/extra.png';
                 ++$call;
 

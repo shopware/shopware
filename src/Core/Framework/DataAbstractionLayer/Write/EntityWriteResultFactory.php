@@ -90,10 +90,13 @@ class EntityWriteResultFactory
                 continue;
             }
 
-            $ids = array_map(static fn (EntityWriteResult $result) => $result->getPrimaryKey(), $result);
-
-            if ($ids === []) {
+            if ($result === []) {
                 continue;
+            }
+
+            $ids = [];
+            foreach ($result as $writeResult) {
+                $ids[] = $writeResult->getPrimaryKey();
             }
 
             $fkFields = $definition->getFields()->filterInstance(FkField::class);
@@ -124,9 +127,7 @@ class EntityWriteResultFactory
     {
         foreach ($parents as $entity => $primaryKeys) {
             $primaryKeys = array_unique($primaryKeys);
-            if (!isset($writeResults[$entity])) {
-                $writeResults[$entity] = [];
-            }
+            $writeResults[$entity] ??= [];
 
             foreach ($primaryKeys as $primaryKey) {
                 if ($this->hasResult($entity, $primaryKey, $writeResults)) {
@@ -194,7 +195,7 @@ class EntityWriteResultFactory
             return $parentIds;
         }
 
-        $fkField = $definition->getFields()->filter(static function (Field $field) use ($parent) {
+        $fkField = $definition->getFields()->filter(static function (Field $field) use ($parent): bool {
             if (!$field instanceof FkField || $field instanceof ReferenceVersionField) {
                 return false;
             }
@@ -210,7 +211,7 @@ class EntityWriteResultFactory
 
         $primaryKeys = $this->getPrimaryKeysOfFkField($definition, $ids, $fkField);
 
-        $mapped = array_map(static fn ($id) => ['id' => $id], $primaryKeys);
+        $mapped = array_map(static fn (string $id): array => ['id' => $id], $primaryKeys);
 
         // recursion call for nested sub entities (order_delivery_position > order_delivery > order)
         $nested = $this->resolveParents($parent, $mapped);
@@ -260,7 +261,7 @@ class EntityWriteResultFactory
      */
     private function resolveMappingParents(EntityDefinition $definition, array $rawData): array
     {
-        $fkFields = $definition->getFields()->filter(static fn (Field $field) => $field instanceof FkField && !$field instanceof ReferenceVersionField);
+        $fkFields = $definition->getFields()->filter(static fn (Field $field): bool => $field instanceof FkField && !$field instanceof ReferenceVersionField);
 
         $mapping = [];
 
@@ -273,7 +274,7 @@ class EntityWriteResultFactory
             $entity = $fkField->getReferenceDefinition()->getEntityName();
             $mapping[$entity] = array_merge($mapping[$entity] ?? [], $primaryKeys);
 
-            $mapped = array_map(static fn ($id) => ['id' => $id], $primaryKeys);
+            $mapped = array_map(static fn (string $id): array => ['id' => $id], $primaryKeys);
 
             // after resolving the mapping entities - we resolve the parent for related entity (maybe inherited for products, or sub domain entities)
             $nested = $this->resolveParents($fkField->getReferenceDefinition(), $mapped);
@@ -358,7 +359,7 @@ class EntityWriteResultFactory
             }
 
             $primaryKeys = $definition->getPrimaryKeys()
-                ->filter(static fn (Field $field) => !$field instanceof VersionField && !$field instanceof ReferenceVersionField);
+                ->filter(static fn (Field $field): bool => !$field instanceof VersionField && !$field instanceof ReferenceVersionField);
 
             $identifiers[$definition->getEntityName()] = [];
 

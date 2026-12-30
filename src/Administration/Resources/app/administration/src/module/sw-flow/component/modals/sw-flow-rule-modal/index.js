@@ -12,12 +12,7 @@ const { mapPropertyErrors, mapState } = Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'ruleConditionDataProviderService',
-        'ruleConditionsConfigApiService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'ruleConditionDataProviderService', 'ruleConditionsConfigApiService', 'feature'],
 
     emits: ['process-finish', 'modal-close'],
 
@@ -301,6 +296,7 @@ export default {
 
         createConditionCriteria(page) {
             const criteria = new Criteria(page);
+            criteria.addAssociation('appScriptCondition');
 
             criteria.addSorting(Criteria.sort('parentId'));
             criteria.addSorting(Criteria.sort('position'));

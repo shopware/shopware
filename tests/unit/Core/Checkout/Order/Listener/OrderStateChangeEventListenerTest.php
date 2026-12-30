@@ -19,6 +19,7 @@ use Shopware\Core\Checkout\Order\OrderException;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\Content\Flow\Dispatching\Aware\OrderDeliveryAware;
 use Shopware\Core\Content\Flow\Dispatching\Aware\OrderTransactionAware;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
@@ -29,6 +30,7 @@ use Shopware\Core\Framework\Event\BusinessEventCollectorEvent;
 use Shopware\Core\Framework\Event\BusinessEventCollectorResponse;
 use Shopware\Core\Framework\Event\BusinessEventDefinition;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateCollection;
 use Shopware\Core\System\StateMachine\Aggregation\StateMachineState\StateMachineStateEntity;
 use Shopware\Core\System\StateMachine\Event\StateMachineStateChangeEvent;
@@ -637,6 +639,55 @@ class OrderStateChangeEventListenerTest extends TestCase
         );
 
         $listener->onOrderStateChange($event);
+    }
+
+    public function testOnOrderStateChangeDispatchesInTheOrderLanguageWhateverTheContentLanguage(): void
+    {
+        $language = new LanguageEntity();
+        $language->setId('order_language_id');
+        $language->setParentId('parent_language_id');
+        $order = $this->createOrder();
+        $order->setLanguageId('order_language_id');
+        $orderWithLanguage = clone $order;
+        $orderWithLanguage->setLanguage($language);
+        $dispatcher = new CollectingEventDispatcher();
+
+        $listener = new OrderStateChangeEventListener(
+            new StaticEntityRepository([
+                static fn (Criteria $criteria): OrderCollection => new OrderCollection([$criteria->hasAssociation('language') ? $orderWithLanguage : $order]),
+                new OrderCollection([$order]),
+            ]),
+            static::createStub(EntityRepository::class),
+            static::createStub(EntityRepository::class),
+            $dispatcher,
+            static::createStub(BusinessEventCollector::class),
+            static::createStub(EntityRepository::class)
+        );
+
+        $contentLanguageContext = Context::createDefaultContext();
+        $contentLanguageContext->assign(['languageIdChain' => ['content_language_id', Defaults::LANGUAGE_SYSTEM]]);
+        $machine = new StateMachineEntity();
+        $machine->setTechnicalName('order.state');
+        $previousState = new StateMachineStateEntity();
+        $previousState->setTechnicalName('open');
+        $nextState = new StateMachineStateEntity();
+        $nextState->setTechnicalName('in_progress');
+
+        $listener->onOrderStateChange(new StateMachineStateChangeEvent(
+            $contentLanguageContext,
+            StateMachineStateChangeEvent::STATE_MACHINE_TRANSITION_SIDE_ENTER,
+            new Transition('order', 'order_id', 'process', 'stateId'),
+            $machine,
+            $previousState,
+            $nextState
+        ));
+
+        $stateEvent = $dispatcher->getEvents()['state_enter.order.state.in_progress'] ?? null;
+        static::assertInstanceOf(OrderStateMachineStateChangeEvent::class, $stateEvent);
+        static::assertSame(
+            ['order_language_id', 'parent_language_id', Defaults::LANGUAGE_SYSTEM],
+            $stateEvent->getContext()->getLanguageIdChain()
+        );
     }
 
     public function testOnOrderTransactionCaptureStateChange(): void

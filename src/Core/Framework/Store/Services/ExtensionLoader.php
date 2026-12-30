@@ -4,6 +4,7 @@ namespace Shopware\Core\Framework\Store\Services;
 
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\App\Aggregate\AppTranslation\AppTranslationCollection;
+use Shopware\Core\Framework\App\Aggregate\AppTranslation\AppTranslationEntity;
 use Shopware\Core\Framework\App\AppCollection;
 use Shopware\Core\Framework\App\AppEntity;
 use Shopware\Core\Framework\App\Lifecycle\AppLoader;
@@ -50,9 +51,7 @@ class ExtensionLoader
      */
     public function loadFromArray(Context $context, array $data, ?string $locale = null): ExtensionStruct
     {
-        if ($locale === null) {
-            $locale = $this->localeProvider->getLocaleFromContext($context);
-        }
+        $locale ??= $this->localeProvider->getLocaleFromContext($context);
 
         $localeWithUnderscore = str_replace('-', '_', $locale);
         $data = $this->prepareArrayData($data, $localeWithUnderscore);
@@ -138,9 +137,7 @@ class ExtensionLoader
 
     public function getLocaleCodeFromLanguageId(Context $context, ?string $languageId = null): ?string
     {
-        if ($languageId === null) {
-            $languageId = $context->getLanguageId();
-        }
+        $languageId ??= $context->getLanguageId();
 
         $id = $this->getLocalesCodesFromLanguageIds([$languageId]);
 
@@ -316,14 +313,14 @@ class ExtensionLoader
     private function makeLanguagesArray(AppTranslationCollection $translations): array
     {
         $languageIds = array_map(
-            static fn ($translation) => $translation->getLanguageId(),
+            static fn (AppTranslationEntity $translation): string => $translation->getLanguageId(),
             $translations->getElements()
         );
 
         $translationLocales = $this->getLocalesCodesFromLanguageIds($languageIds);
 
         return array_map(
-            static fn ($translationLocale) => ['name' => $translationLocale],
+            static fn (string $translationLocale): array => ['name' => $translationLocale],
             $translationLocales
         );
     }

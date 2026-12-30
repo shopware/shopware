@@ -19,7 +19,7 @@ const createMultiSelect = async (customOptions) => {
                 'sw-select-result': await wrapTestComponent('sw-select-result'),
                 'sw-highlight-text': await wrapTestComponent('sw-highlight-text'),
                 'sw-label': await wrapTestComponent('sw-label'),
-                'sw-loader': true,
+                'mt-loader': true,
                 'sw-inheritance-switch': true,
                 'sw-ai-copilot-badge': true,
                 'sw-help-text': true,
@@ -217,10 +217,7 @@ describe('components/sw-multi-select', () => {
         const swMultiSelect = await createMultiSelect({
             attachTo: container,
             props: {
-                value: [
-                    'entryOneValue',
-                    'entryTwoValue',
-                ],
+                value: ['entryOneValue', 'entryTwoValue'],
                 options: [
                     { label: 'Entry 1', value: 'entryOneValue' },
                     { label: 'Entry 2', value: 'entryTwoValue' },

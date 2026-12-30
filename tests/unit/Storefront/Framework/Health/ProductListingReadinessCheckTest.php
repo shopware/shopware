@@ -225,7 +225,7 @@ class ProductListingReadinessCheckTest extends TestCase
 
         $criteria = null;
         $this->createCheck([
-            function (Criteria $actual) use (&$criteria) {
+            function (Criteria $actual) use (&$criteria): array {
                 $criteria = $actual;
 
                 return [];
@@ -255,7 +255,7 @@ class ProductListingReadinessCheckTest extends TestCase
         static::assertSame([
             $this->ids->get('domain-sales-channel-1'),
             $this->ids->get('domain-sales-channel-2'),
-        ], array_map(static fn (SalesChannelDomain $domain) => $domain->id, $this->contextDomains));
+        ], array_map(static fn (SalesChannelDomain $domain): string => $domain->id, $this->contextDomains));
     }
 
     /**
@@ -306,14 +306,10 @@ class ProductListingReadinessCheckTest extends TestCase
     {
         $this->util = static::createStub(SalesChannelDomainUtil::class);
         $this->util->method('runAsSalesChannelRequest')
-            ->willReturnCallback(static function (callable $callback): mixed {
-                return $callback();
-            });
+            ->willReturnCallback(static fn (callable $callback): mixed => $callback());
 
         $this->util->method('runWhileTrustingAllHosts')
-            ->willReturnCallback(static function (callable $callback): mixed {
-                return $callback();
-            });
+            ->willReturnCallback(static fn (callable $callback): mixed => $callback());
 
         $this->util->method('createExceptionResult')->willReturnCallback(
             static fn (string $url, \Throwable $e): StorefrontHealthCheckResult => StorefrontHealthCheckResult::create($url, Response::HTTP_BAD_REQUEST, 0.0, $e->getMessage())

@@ -227,6 +227,23 @@ describe('src/app/service/video-caption.service', () => {
     });
 
     /**
+     * Only a prefix match can use the mime type index, a contains match reads the whole media table.
+     * @characterization
+     */
+    it.each([
+        ['findLinkedVideo', () => findLinkedVideo('en-file')],
+        ['findLinkedCaptionIds', () => findLinkedCaptionIds(['en-file'])],
+        ['searchVideos', () => searchVideos('', 1)],
+        ['findVideosNamedLike', () => findVideosNamedLike('tent')],
+    ])('should match videos by the start of their mime type in %s', async (_name, searchForVideos) => {
+        search.mockResolvedValue([]);
+
+        await searchForVideos();
+
+        expect(search.mock.calls[0][0].filters).toContainEqual({ type: 'prefix', field: 'mimeType', value: 'video/' });
+    });
+
+    /**
      * Videos, caption files and folders are searched and paged on the server instead of loading a fixed number.
      * @behavior
      * @see https://github.com/shopware/shopware/pull/23622#discussion_r4785250008

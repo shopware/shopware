@@ -269,7 +269,7 @@ class NavigationLoaderTest extends TestCase
         $tree = $this->navigationLoader->load($this->ids->get('rootId'), $context, $this->ids->get('rootId'));
 
         static::assertInstanceOf(Tree::class, $tree->getChildren($this->ids->get('category3')));
-        $elements = \array_values(\array_map(static fn (TreeItem $item) => $item->getCategory()->getName(), $tree->getChildren($this->ids->get('category3'))->getTree()));
+        $elements = \array_values(\array_map(static fn (TreeItem $item): ?string => $item->getCategory()->getName(), $tree->getChildren($this->ids->get('category3'))->getTree()));
 
         static::assertSame('Category 3.1', $elements[0]);
         static::assertSame('Category 3.3', $elements[1]);

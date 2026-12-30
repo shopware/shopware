@@ -6,25 +6,21 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: "Pull request number to review (manual dispatch only)"
+        # filled by a manual workflow_dispatch and by sw-command-dispatch.yml for a `/sw-review` comment
+        description: "Pull request number to review"
         required: false
         type: number
-  slash_command:
-    name: sw-review
-    # Only PR conversation comments. `pull_request` (a /sw-review in the PR body) and
-    # `pull_request_review_comment` (inline diff comments) are intentionally not
-    # listened to: the first fired a skipped run for every PR open/edit, the second
-    # started a run that failed before its first job for every inline review comment
-    # in the repo (80 of the last 100 failed runs in Aug/Sep 2026).
-    events: [pull_request_comment]
   label_command:
     name: qi/sw-review
     # Same-repository PRs only (see the `if:` below). A `pull_request` event of a
     # fork PR carries no secrets, so the label used to fail every fork run at
     # "Validate ANTHROPIC_API_KEY secret". For fork PRs a member comments
-    # `/sw-review` on the PR instead; that event runs in the base repository.
+    # `/sw-review` on the PR instead; sw-command-dispatch.yml then starts this workflow
+    # in the base repository with the pull request number.
     events: [pull_request]
     remove_label: false
+  # sw-command-dispatch.yml starts the run for a comment command with the Actions token, after checking the author
+  bots: ["github-actions[bot]"]
   reaction: none
   status-comment:
     issues: false
@@ -37,23 +33,19 @@ if: >-
     github.event.action == 'labeled' &&
     github.event.label.name == 'qi/sw-review' &&
     github.event.pull_request.head.repo.id == github.repository_id
-  ) ||
-  (
-    github.event_name == 'issue_comment' &&
-    github.event.issue.pull_request != null &&
-    startsWith(github.event.comment.body, '/sw-review')
   )
 
-run-name: "Shopware PR Review #${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr_number }}"
+run-name: "Shopware PR Review #${{ github.event.pull_request.number || github.event.inputs.pr_number }}"
 
 concurrency:                 # serialize per PR
-  group: sw-review-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr_number }}
-  cancel-in-progress: false   # keep false: shared with issue_comment triggers, else the status comment self-cancels the review
+  group: sw-review-${{ github.event.pull_request.number || github.event.inputs.pr_number }}
+  cancel-in-progress: false   # keep false: a second trigger for the same PR must wait, not cancel the running review
 
 checkout:
   # Review the PR head. fetch-depth: 0 gives the base ref for `git diff base...HEAD`;
   # revisit if the monorepo checkout proves too slow on first dispatch.
-  ref: ${{ github.event.pull_request.head.sha || format('refs/pull/{0}/head', github.event.issue.number || github.event.inputs.pr_number) }}
+  # a dispatch without a pull request number stays on the dispatched branch
+  ref: ${{ github.event.pull_request.head.sha || (github.event.inputs.pr_number && format('refs/pull/{0}/head', github.event.inputs.pr_number)) || github.sha }}
   fetch-depth: 0
 
 # Deterministic classification runs here, outside the agent sandbox: the sandbox cannot
@@ -64,6 +56,17 @@ checkout:
 # These steps also run before gh aw's own Node setup, so the Node version is pinned here;
 # the scripts are TypeScript that Node runs directly (type stripping, Node 22.18+).
 steps:
+  # gh aw replaces the agent config of the pull request head (.claude, .agents, .github, AGENTS.md) with the one of the
+  # base branch only when `aw_context` names the pull request. Without it the agent would start with the config of the head.
+  - name: Require the pull request context for a dispatched review
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.event.inputs.pr_number && (
+        fromJSON(github.event.inputs.aw_context || '{}').item_type != 'pull_request' ||
+        fromJSON(github.event.inputs.aw_context || '{}').item_number != github.event.inputs.pr_number
+      )
+    run: |
+      echo "::error::A dispatched review of a pull request needs aw_context {\"item_type\":\"pull_request\",\"item_number\":<pr_number>}. Comment /sw-review on the pull request instead."
+      exit 1
   - name: Pin Node for the change profile
     uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
     with:
@@ -71,9 +74,9 @@ steps:
       package-manager-cache: false
   - name: Compute the sw-review change profile
     env:
-      PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr_number }}
+      PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
       GH_TOKEN: ${{ github.token }}
-      # base branch head for label runs; the default branch for /sw-review comments; the dispatched branch for manual runs
+      # base branch head for label runs; the dispatched branch otherwise, which is the default branch for /sw-review comments
       TRUSTED_REF: ${{ github.event.pull_request.base.sha || github.sha }}
     run: |
       set -euo pipefail
@@ -130,10 +133,13 @@ safe-outputs:
   messages:
     footer: "> Generated by [Shopware PR Review]({run_url})."
   allowed-domains: [default-safe-outputs]
+  # Explicit target: a dispatched run has no triggering pull request to publish to.
   create-pull-request-review-comment:
+    target: "${{ github.event.pull_request.number || github.event.inputs.pr_number }}"
     max: 10
     side: RIGHT
   submit-pull-request-review:
+    target: "${{ github.event.pull_request.number || github.event.inputs.pr_number }}"
     allowed-events: [COMMENT, REQUEST_CHANGES]
     max: 1
   threat-detection:
@@ -159,7 +165,7 @@ safe-outputs:
 Runtime context:
 
 - Event: `${{ github.event_name }}`
-- Pull request number: `#${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.pr_number }}`
+- Pull request number: `#${{ github.event.pull_request.number || github.event.inputs.pr_number }}`
 - Label trigger: `qi/sw-review` when this run was started by `label_command`
 
 You are the orchestrator. Follow the policy above:

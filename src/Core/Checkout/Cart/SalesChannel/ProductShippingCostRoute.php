@@ -77,7 +77,7 @@ class ProductShippingCostRoute extends AbstractProductShippingCostRoute
 
     private function _shippingCostsByProduct(string $productId, Criteria $criteria, SalesChannelContext $salesChannelContext): ShippingCostRouteResponse
     {
-        return Profiler::trace('shipping-cost-calculator::product', function () use ($productId, $criteria, $salesChannelContext) {
+        return Profiler::trace('shipping-cost-calculator::product', function () use ($productId, $criteria, $salesChannelContext): ShippingCostRouteResponse {
             $clonedContext = clone $salesChannelContext;
             $product = $this->loadProduct($productId, $clonedContext);
 

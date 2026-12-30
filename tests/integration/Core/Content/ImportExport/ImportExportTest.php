@@ -30,6 +30,7 @@ use Shopware\Core\Content\ImportExport\Event\EnrichExportCriteriaEvent;
 use Shopware\Core\Content\ImportExport\Event\ImportExportAfterImportRecordEvent;
 use Shopware\Core\Content\ImportExport\Event\ImportExportBeforeExportRecordEvent;
 use Shopware\Core\Content\ImportExport\Event\ImportExportBeforeImportRecordEvent;
+use Shopware\Core\Content\ImportExport\Event\ImportExportBeforeImportRowEvent;
 use Shopware\Core\Content\ImportExport\Event\ImportExportExceptionExportRecordEvent;
 use Shopware\Core\Content\ImportExport\Event\ImportExportExceptionImportRecordEvent;
 use Shopware\Core\Content\ImportExport\Exception\UpdatedByValueNotFoundException;
@@ -349,7 +350,7 @@ class ImportExportTest extends AbstractImportExportTestCase
         $csvColumns = explode(';', $firstLine);
 
         $sortedMappings = $profile['mapping'];
-        usort($sortedMappings, static fn ($firstMapping, $secondMapping) => $firstMapping['position'] - $secondMapping['position']);
+        usort($sortedMappings, static fn (array $firstMapping, array $secondMapping): int|float => $firstMapping['position'] - $secondMapping['position']);
 
         foreach ($sortedMappings as $index => $mapping) {
             static::assertSame(
@@ -1058,7 +1059,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
 
         $importExportService->method('getProgress')
             ->willReturnCallback(
-                static fn () => new Progress($logEntity->getId(), $logEntity->getState())
+                static fn (): Progress => new Progress($logEntity->getId(), $logEntity->getState())
             );
 
         $logEntity->setState(Progress::STATE_SUCCEEDED);
@@ -1119,6 +1120,47 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
             ['id' => Uuid::fromHexToBytes($clonedProductProfile->getId())]
         );
         $connection->beginTransaction();
+    }
+
+    public function testDryRunImportRollsBackTransactionOnException(): void
+    {
+        $connection = static::getContainer()->get(Connection::class);
+
+        EventHookDispatcher::fromContainer(static::getContainer())->on(
+            ImportExportBeforeImportRowEvent::class,
+            static function (): void {
+                throw new \RuntimeException('import listener failed');
+            }
+        );
+
+        $clonedProductProfile = $this->cloneDefaultProfile(ProductDefinition::ENTITY_NAME);
+        $nestingLevelBeforeImport = $connection->getTransactionNestingLevel();
+
+        $this->expectExceptionObject(new \RuntimeException('import listener failed'));
+
+        try {
+            $this->import(
+                Context::createDefaultContext(),
+                ProductDefinition::ENTITY_NAME,
+                '/fixtures/products.csv',
+                'products.csv',
+                $clonedProductProfile->getId(),
+                true
+            );
+        } finally {
+            $nestingLevelAfterImport = $connection->getTransactionNestingLevel();
+
+            // Close a leaked transaction so that a regression fails only this test and not the following ones
+            while ($connection->getTransactionNestingLevel() > $nestingLevelBeforeImport) {
+                $connection->rollBack();
+            }
+
+            static::assertSame(
+                $nestingLevelBeforeImport,
+                $nestingLevelAfterImport,
+                'The dry run transaction must be rolled back when the import throws'
+            );
+        }
     }
 
     public function testProductWithListPrice(): void
@@ -1461,7 +1503,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         static::assertTrue($result->has('0a1dea4bd2de43929ac210fd17339dde'));
         $customerWithMultipleAddresses = $result->get('0a1dea4bd2de43929ac210fd17339dde');
 
-        $passwords = \array_values(array_map(static fn (CustomerEntity $customer) => $customer->getPassword(), $result->getElements()));
+        $passwords = \array_values(array_map(static fn (CustomerEntity $customer): ?string => $customer->getPassword(), $result->getElements()));
         static::assertCount(3, $passwords);
         static::assertNull($passwords[0]);
         static::assertNull($passwords[1]);
@@ -1762,12 +1804,12 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         // the first row has an id the field serializer rejects, it must fail on its own without aborting the import
         $rows = [['id', 'customer_id', 'customer_email'], ['SW1|SW2', '', 'broken@example.com'], [$orderId, '', 'updated@example.com']];
         if (!$withOrderCustomerIdColumn) {
-            $rows = array_map(static fn (array $row) => [$row[0], $row[2]], $rows);
+            $rows = array_map(static fn (array $row): array => [$row[0], $row[2]], $rows);
         }
 
         $filesystem = new Filesystem();
         $csvPath = $filesystem->tempnam(sys_get_temp_dir(), 'order_import_', '.csv');
-        $filesystem->dumpFile($csvPath, implode("\n", array_map(static fn (array $row) => implode(';', $row), $rows)) . "\n");
+        $filesystem->dumpFile($csvPath, implode("\n", array_map(static fn (array $row): string => implode(';', $row), $rows)) . "\n");
 
         try {
             $progress = $this->import($context, OrderDefinition::ENTITY_NAME, $csvPath, 'orders.csv', $profile->getId(), absolutePath: true);
@@ -1848,7 +1890,7 @@ SWTEST;1;' . $productName . ';9.35;10;0c17372fe6aa46059a97fc28b40f46c4;7;7%%;%s'
         static::assertImportExportSucceeded($progress);
 
         $csv = $this->getCsvContent($progress->getLogId());
-        $rows = array_map(static fn (string $line) => str_getcsv($line, ';', '"', '\\'), array_filter(explode("\n", trim($csv))));
+        $rows = array_map(static fn (string $line): array => str_getcsv($line, ';', '"', '\\'), array_filter(explode("\n", trim($csv))));
 
         static::assertCount(2, $rows);
         static::assertSame('delivery_time', $rows[0][0]);

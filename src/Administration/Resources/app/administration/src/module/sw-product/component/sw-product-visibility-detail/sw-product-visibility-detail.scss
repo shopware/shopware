@@ -15,6 +15,14 @@
     }
 }
 
+.sw-product-visibility-detail__visibility {
+    cursor: pointer;
+
+    &:has(:disabled) {
+        cursor: not-allowed;
+    }
+}
+
 .sw-product-category-form .sw-card__quick-link.advanced-visibility {
     cursor: pointer;
 }

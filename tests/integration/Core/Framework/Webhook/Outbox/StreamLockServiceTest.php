@@ -176,20 +176,38 @@ class StreamLockServiceTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{locked: bool, ageSeconds: int, hasDeliveries: bool, expectedDeleted: int}>
+     * @return iterable<string, array{locked: bool, ageSeconds: int, claimedSecondsAgo: ?int, hasDeliveries: bool, expectedDeleted: int}>
      */
     public static function deleteOrphanedStreamsProvider(): iterable
     {
-        yield 'old orphan with no deliveries is deleted' => [
+        yield 'old orphan that was never claimed is deleted' => [
             'locked' => false,
             'ageSeconds' => StreamLockService::ORPHAN_GRACE_SECONDS * 2,
+            'claimedSecondsAgo' => null,
             'hasDeliveries' => false,
             'expectedDeleted' => 1,
+        ];
+
+        yield 'orphan last claimed before the grace period is deleted' => [
+            'locked' => false,
+            'ageSeconds' => StreamLockService::ORPHAN_GRACE_SECONDS * 3,
+            'claimedSecondsAgo' => StreamLockService::ORPHAN_GRACE_SECONDS * 2,
+            'hasDeliveries' => false,
+            'expectedDeleted' => 1,
+        ];
+
+        yield 'old stream claimed within the grace period is kept' => [
+            'locked' => false,
+            'ageSeconds' => StreamLockService::ORPHAN_GRACE_SECONDS * 2,
+            'claimedSecondsAgo' => \intdiv(StreamLockService::ORPHAN_GRACE_SECONDS, 2),
+            'hasDeliveries' => false,
+            'expectedDeleted' => 0,
         ];
 
         yield 'orphan with deliveries is kept' => [
             'locked' => false,
             'ageSeconds' => StreamLockService::ORPHAN_GRACE_SECONDS * 2,
+            'claimedSecondsAgo' => null,
             'hasDeliveries' => true,
             'expectedDeleted' => 0,
         ];
@@ -197,41 +215,34 @@ class StreamLockServiceTest extends TestCase
         yield 'actively locked stream is kept' => [
             'locked' => true,
             'ageSeconds' => StreamLockService::ORPHAN_GRACE_SECONDS * 2,
+            'claimedSecondsAgo' => null,
             'hasDeliveries' => false,
             'expectedDeleted' => 0,
         ];
 
-        yield 'stream younger than grace period is kept' => [
+        yield 'never claimed stream younger than grace period is kept' => [
             'locked' => false,
             'ageSeconds' => \intdiv(StreamLockService::ORPHAN_GRACE_SECONDS, 2),
+            'claimedSecondsAgo' => null,
             'hasDeliveries' => false,
             'expectedDeleted' => 0,
         ];
     }
 
     #[DataProvider('deleteOrphanedStreamsProvider')]
-    public function testDeleteOrphanedStreams(bool $locked, int $ageSeconds, bool $hasDeliveries, int $expectedDeleted): void
+    public function testDeleteOrphanedStreams(bool $locked, int $ageSeconds, ?int $claimedSecondsAgo, bool $hasDeliveries, int $expectedDeleted): void
     {
         $partitionKey = $this->makePartitionKey('orphan-' . Uuid::randomHex());
-        $createdAt = $this->clock->now()->modify(\sprintf('-%d seconds', $ageSeconds))->format(Defaults::STORAGE_DATE_TIME_FORMAT);
+        $secondsAgo = fn (int $seconds): string => $this->clock->now()->modify(\sprintf('-%d seconds', $seconds))->format(Defaults::STORAGE_DATE_TIME_FORMAT);
 
-        if ($locked) {
-            $this->connection->executeStatement(
-                'INSERT IGNORE INTO webhook_stream (id, partition_key, locked_by, lock_expires_at, created_at) VALUES (:id, :pk, :worker, :exp, :now)',
-                [
-                    'id' => Uuid::randomBytes(),
-                    'pk' => $partitionKey,
-                    'worker' => 'worker-lock',
-                    'exp' => $this->clock->now()->modify('+120 seconds')->format(Defaults::STORAGE_DATE_TIME_FORMAT),
-                    'now' => $createdAt,
-                ]
-            );
-        } else {
-            $this->connection->executeStatement(
-                'INSERT IGNORE INTO webhook_stream (id, partition_key, created_at) VALUES (:id, :pk, :now)',
-                ['id' => Uuid::randomBytes(), 'pk' => $partitionKey, 'now' => $createdAt]
-            );
-        }
+        $this->connection->insert('webhook_stream', [
+            'id' => Uuid::randomBytes(),
+            'partition_key' => $partitionKey,
+            'locked_by' => $locked ? 'worker-lock' : null,
+            'lock_expires_at' => $locked ? $this->clock->now()->modify('+120 seconds')->format(Defaults::STORAGE_DATE_TIME_FORMAT) : null,
+            'last_claimed_at' => $claimedSecondsAgo === null ? null : $secondsAgo($claimedSecondsAgo),
+            'created_at' => $secondsAgo($ageSeconds),
+        ]);
 
         if ($hasDeliveries) {
             $this->insertDeliveryRow($partitionKey, WebhookEventLogDefinition::STATUS_QUEUED);
@@ -242,6 +253,31 @@ class StreamLockServiceTest extends TestCase
         static::assertSame($expectedDeleted, $deleted);
         $stillExists = (bool) $this->connection->fetchOne('SELECT 1 FROM webhook_stream WHERE partition_key = :pk', ['pk' => $partitionKey]);
         static::assertSame($expectedDeleted === 0, $stillExists);
+    }
+
+    public function testRestoreMissingStreamsMakesAStrandedDeliveryClaimableAgain(): void
+    {
+        $stranded = $this->makePartitionKey('stranded');
+        $this->insertDeliveryRow($stranded, WebhookEventLogDefinition::STATUS_QUEUED);
+        static::assertNull($this->service->claimNext('worker-1', 60, [WebhookEventLogDefinition::STATUS_QUEUED]));
+
+        $this->service->restoreMissingStreams();
+
+        $lease = $this->service->claimNext('worker-1', 60, [WebhookEventLogDefinition::STATUS_QUEUED]);
+        static::assertNotNull($lease);
+        static::assertSame($stranded, $lease->partitionKey);
+    }
+
+    public function testRestoreMissingStreamsLeavesExistingStreamsUntouched(): void
+    {
+        $partitionKey = $this->makePartitionKey('intact');
+        $this->insertStream($partitionKey);
+        $this->insertDeliveryRow($partitionKey, WebhookEventLogDefinition::STATUS_QUEUED);
+        $streams = $this->connection->fetchAllAssociative('SELECT * FROM webhook_stream');
+
+        $this->service->restoreMissingStreams();
+
+        static::assertSame($streams, $this->connection->fetchAllAssociative('SELECT * FROM webhook_stream'));
     }
 
     public function testClaimNextReturnsNullWhenPartitionHasOnlyRunningDeliveries(): void

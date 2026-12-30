@@ -88,7 +88,7 @@ class FilesystemTest extends TestCase
         $fs = new Filesystem($this->root);
 
         $actual = array_map(
-            static fn (\SplFileInfo $file) => $file->getPathname(),
+            static fn (\SplFileInfo $file): string => $file->getPathname(),
             $fs->findFiles('*.txt', 'folder')
         );
 

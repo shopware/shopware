@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\App\Lifecycle\Handler;
 use Shopware\Core\Framework\App\AppHandlerIdentifier;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppPersistContext;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -95,7 +96,7 @@ class TaxProviderLifecycleHandler extends AbstractLifecycleHandler
             new EqualsFilter('appId', $appId),
         ]));
 
-        return $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($criteria) {
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($criteria): EntityCollection {
             return $this->taxProviderRepository->search($criteria, $context)->getEntities();
         });
     }

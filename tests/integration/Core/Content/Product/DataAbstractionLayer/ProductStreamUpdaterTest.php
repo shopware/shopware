@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexingLanguageLoader;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamMappingIndexingMessage;
 use Shopware\Core\Content\Product\DataAbstractionLayer\ProductStreamUpdater;
 use Shopware\Core\Content\Product\ProductCollection;
@@ -447,7 +448,7 @@ class ProductStreamUpdaterTest extends TestCase
         static::assertCount(3, $activeProducts);
         static::assertCount(
             3,
-            $activeProducts->filter(static function (ProductEntity $product) use ($activeStreamId) {
+            $activeProducts->filter(static function (ProductEntity $product) use ($activeStreamId): bool {
                 $streams = $product->getStreams();
                 if ($streams) {
                     return $streams->filterByProperty('id', $activeStreamId)
@@ -460,7 +461,7 @@ class ProductStreamUpdaterTest extends TestCase
         // Check and ensure the opposite product_stream (inactive) weren't added
         static::assertCount(
             0,
-            $activeProducts->filter(static function (ProductEntity $product) use ($inActiveStreamId) {
+            $activeProducts->filter(static function (ProductEntity $product) use ($inActiveStreamId): bool {
                 $streams = $product->getStreams();
                 if ($streams) {
                     return $streams->filterByProperty('id', $inActiveStreamId)
@@ -482,7 +483,7 @@ class ProductStreamUpdaterTest extends TestCase
         static::assertCount(1, $inActiveProducts);
         static::assertCount(
             1,
-            $inActiveProducts->filter(static function (ProductEntity $product) use ($inActiveStreamId) {
+            $inActiveProducts->filter(static function (ProductEntity $product) use ($inActiveStreamId): bool {
                 $streams = $product->getStreams();
                 if ($streams) {
                     return $streams->filterByProperty('id', $inActiveStreamId)
@@ -495,7 +496,7 @@ class ProductStreamUpdaterTest extends TestCase
         // Check and ensure the opposite product_stream (active) weren't added
         static::assertCount(
             0,
-            $inActiveProducts->filter(static function (ProductEntity $product) use ($activeStreamId) {
+            $inActiveProducts->filter(static function (ProductEntity $product) use ($activeStreamId): bool {
                 $streams = $product->getStreams();
                 if ($streams) {
                     return $streams->filterByProperty('id', $activeStreamId)
@@ -660,7 +661,7 @@ class ProductStreamUpdaterTest extends TestCase
             $productRepository,
             static::getContainer()->get('messenger.default_bus'),
             static::getContainer()->get(ManyToManyIdFieldUpdater::class),
-            $languageRepository,
+            new ProductIndexingLanguageLoader($languageRepository),
             true,
         );
     }

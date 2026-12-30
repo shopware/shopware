@@ -280,7 +280,7 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
     }
 
     /**
-     * @param list<array<string, string>> $pks
+     * @param array<string, array<string, string>> $pks
      */
     private function prefetch(EntityDefinition $definition, array $pks, WriteParameterBag $parameters): void
     {
@@ -662,9 +662,7 @@ class EntityWriteGateway implements EntityWriteGatewayInterface
         }
 
         $currentState = $this->primaryKeyBag?->getExistenceState($definition, $decodedPrimaryKey);
-        if ($currentState === null) {
-            $currentState = $this->fetchFromDatabase($definition, $primaryKey);
-        }
+        $currentState ??= $this->fetchFromDatabase($definition, $primaryKey);
 
         $parent = $this->getParentField($definition);
 

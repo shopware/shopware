@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import ShopwareError from 'src/core/data/ShopwareError';
+import CustomerVatIdService from 'src/app/service/customer-vat-id.service';
 
 /**
  * @sw-package checkout
@@ -29,6 +30,24 @@ async function createWrapper(
         contactPersonRequired = true,
     } = {},
 ) {
+    const repositoryFactory = {
+        create: () => {
+            return {
+                get: () => Promise.resolve(customerResponse),
+
+                save: customerRepositorySave,
+
+                search: () => Promise.resolve([]),
+
+                searchIds: () =>
+                    Promise.resolve({
+                        total: 1,
+                        data: ['1'],
+                    }),
+            };
+        },
+    };
+
     return mount(
         await wrapTestComponent('sw-customer-detail', {
             sync: true,
@@ -111,21 +130,8 @@ async function createWrapper(
                     companyAccountNameFieldsService: {
                         isContactPersonRequired: () => Promise.resolve(contactPersonRequired),
                     },
-                    repositoryFactory: {
-                        create: () => {
-                            return {
-                                get: () => Promise.resolve(customerResponse),
-
-                                save: customerRepositorySave,
-
-                                searchIds: () =>
-                                    Promise.resolve({
-                                        total: 1,
-                                        data: ['1'],
-                                    }),
-                            };
-                        },
-                    },
+                    repositoryFactory,
+                    customerVatIdService: new CustomerVatIdService(repositoryFactory),
                     acl: {
                         can: (identifier) => {
                             if (!identifier) {
@@ -173,24 +179,9 @@ describe('module/sw-customer/page/sw-customer-detail', () => {
     });
 
     it.each([
-        [
-            'a company customer saves without a contact person once the settings release the names',
-            'business',
-            false,
-            true,
-        ],
-        [
-            'a company customer keeps the contact person while the settings require it',
-            'business',
-            true,
-            false,
-        ],
-        [
-            'a private customer always needs a contact person',
-            'private',
-            false,
-            false,
-        ],
+        ['a company customer saves without a contact person once the settings release the names', 'business', false, true],
+        ['a company customer keeps the contact person while the settings require it', 'business', true, false],
+        ['a private customer always needs a contact person', 'private', false, false],
     ])('%s', async (_name, accountType, companyNamesRequired, saved) => {
         const customer = {
             id: 'test',
@@ -297,6 +288,7 @@ describe('module/sw-customer/page/sw-customer-detail', () => {
 
         const saveButton = wrapperWithPrivileges.findComponent('.sw-customer-detail__save-action');
         await saveButton.trigger('click');
+        await flushPromises();
 
         expect(notificationMock).toHaveBeenCalledTimes(1);
         expect(notificationMock).toHaveBeenCalledWith({

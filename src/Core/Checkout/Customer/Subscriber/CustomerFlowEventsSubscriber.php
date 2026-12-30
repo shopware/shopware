@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Shopware\Core\Checkout\Customer\CustomerEvents;
 use Shopware\Core\Checkout\Customer\DataAbstractionLayer\CustomerIndexingMessage;
 use Shopware\Core\Checkout\Customer\Event\CustomerRegisterEvent;
+use Shopware\Core\Checkout\Customer\Event\GuestCustomerRegisterEvent;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenEvent;
@@ -84,10 +85,9 @@ class CustomerFlowEventsSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $customerCreated = new CustomerRegisterEvent(
-            $salesChannelContext,
-            $customer
-        );
+        $customerCreated = $customer->getGuest()
+            ? new GuestCustomerRegisterEvent($salesChannelContext, $customer)
+            : new CustomerRegisterEvent($salesChannelContext, $customer);
 
         $this->dispatcher->dispatch($customerCreated);
     }

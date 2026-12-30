@@ -44,7 +44,7 @@ async function createWrapper(props = {}, stubs = {}) {
                     `,
                     },
                     'sw-sidebar-collapse': true,
-                    'sw-skeleton-bar': true,
+                    'mt-skeleton-bar': true,
                     ...stubs,
                 },
                 provide: {
@@ -296,11 +296,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         await wrapper.find('.sw-cms-slot__element-action').trigger('click');
 
         const labels = wrapper.findAll('.element-selection__label').map((label) => label.text());
-        expect(labels).toEqual([
-            'Apple',
-            'Mango',
-            'Zebra',
-        ]);
+        expect(labels).toEqual(['Apple', 'Mango', 'Zebra']);
     });
 
     it('should list selectable elements with the same label sorted by their technical name', async () => {
@@ -336,10 +332,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
 
         await wrapper.find('.sw-cms-slot__element-action').trigger('click');
 
-        expect(wrapper.findAll('.preview-same').map((preview) => preview.text())).toEqual([
-            'a',
-            'b',
-        ]);
+        expect(wrapper.findAll('.preview-same').map((preview) => preview.text())).toEqual(['a', 'b']);
     });
 
     it('should have modalVariant "large" if the element type is not "html"', async () => {
@@ -465,23 +458,16 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
     });
 
     it('should show an error state after 10s when element is not existing', async () => {
-        const wrapper = await createWrapper(
-            {
-                element: {
-                    type: 'not-existing',
-                },
+        const wrapper = await createWrapper({
+            element: {
+                type: 'not-existing',
             },
-            {
-                'sw-skeleton-bar': await wrapTestComponent('sw-skeleton-bar', { sync: true }),
-                'sw-skeleton-bar-deprecated': true,
-                'mt-skeleton-bar': true,
-            },
-        );
+        });
 
         // Element not found should not be visible
         expect(wrapper.find('.sw-cms-slot__element-not-found').exists()).toBe(false);
         // Loading skeleton should be visible
-        expect(wrapper.find('sw-skeleton-bar-deprecated-stub').exists()).toBe(true);
+        expect(wrapper.find('mt-skeleton-bar-stub').exists()).toBe(true);
 
         // Advance time by 10s
         jest.advanceTimersByTime(10000);
@@ -490,7 +476,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
         // Element not found should be visible after 10 seconds
         expect(wrapper.find('.sw-cms-slot__element-not-found').exists()).toBe(true);
         // Loading skeleton should not be visible after 10 seconds
-        expect(wrapper.find('sw-skeleton-bar-deprecated-stub').exists()).toBe(false);
+        expect(wrapper.find('mt-skeleton-bar-stub').exists()).toBe(false);
     });
 
     const toggleElementSelectionModalDataProvider = [
@@ -574,30 +560,10 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
      * @see https://github.com/shopware/shopware/pull/20858
      */
     it.each([
-        [
-            'settings',
-            'keydown.enter',
-            '.sw-cms-slot__settings-action',
-            'showElementSettings',
-        ],
-        [
-            'settings',
-            'keydown.space',
-            '.sw-cms-slot__settings-action',
-            'showElementSettings',
-        ],
-        [
-            'swap',
-            'keydown.enter',
-            '.sw-cms-slot__element-action',
-            'showElementSelection',
-        ],
-        [
-            'swap',
-            'keydown.space',
-            '.sw-cms-slot__element-action',
-            'showElementSelection',
-        ],
+        ['settings', 'keydown.enter', '.sw-cms-slot__settings-action', 'showElementSettings'],
+        ['settings', 'keydown.space', '.sw-cms-slot__settings-action', 'showElementSettings'],
+        ['swap', 'keydown.enter', '.sw-cms-slot__element-action', 'showElementSelection'],
+        ['swap', 'keydown.space', '.sw-cms-slot__element-action', 'showElementSelection'],
     ])('should open the %s modal when pressing the corresponding key on the action', async (_, key, selector, modal) => {
         const wrapper = await createWrapper({
             element: {
@@ -673,7 +639,7 @@ describe('module/sw-cms/component/sw-cms-slot', () => {
                         template: '<div class="sw-modal"><slot></slot></div>',
                     },
                     'sw-sidebar-collapse': true,
-                    'sw-skeleton-bar': true,
+                    'mt-skeleton-bar': true,
                 },
                 provide: {
                     cmsService: Shopware.Service('cmsService'),

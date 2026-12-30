@@ -145,6 +145,14 @@ export default {
                 bind.enableMultiSelection = true;
             }
 
+            if (
+                this.config?.customFieldType === 'number' &&
+                this.config.validation !== 'required' &&
+                bind.allowEmpty === undefined
+            ) {
+                bind.allowEmpty = true;
+            }
+
             return bind;
         },
 
@@ -324,6 +332,7 @@ export default {
                 'multi-select': 'mt-select',
                 password: 'mt-password-field',
                 price: 'sw-price-field',
+                // @deprecated tag:v6.9.0 - The "radio" type will be removed together with "sw-radio-field".
                 radio: 'sw-radio-field',
                 'single-entity-id-select': 'sw-entity-single-select',
                 'single-select': 'mt-select',

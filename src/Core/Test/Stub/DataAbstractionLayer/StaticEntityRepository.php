@@ -328,7 +328,7 @@ class StaticEntityRepository extends EntityRepository
     }
 
     /**
-     * @param mixed[] $payload
+     * @param array<string, mixed> $payload
      *
      * @return mixed[]
      */

@@ -65,9 +65,6 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
                             </div>
                         `,
                         },
-                        'sw-radio-field': await wrapTestComponent('sw-radio-field', {
-                            sync: true,
-                        }),
                         'sw-base-field': await wrapTestComponent('sw-base-field'),
                         'sw-simple-search-field': await wrapTestComponent('sw-simple-search-field'),
                         'sw-data-grid': await wrapTestComponent('sw-data-grid'),
@@ -149,19 +146,24 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
         await wrapper.setData(returnPageConfigDataObject({ showPageOne: true }));
         await flushPromises();
 
-        const optionsContainer = wrapper.findComponent('.sw-settings-product-feature-sets-modal__options');
+        const options = wrapper.findAll('.sw-settings-product-feature-sets-modal__options input[type="radio"]');
 
-        expect(optionsContainer.props().options).toHaveLength(4);
-
-        // Check wether all possible feature types are shown
-        [
+        expect(options.map((option) => option.element.value)).toEqual([
             'property',
             'customField',
             'product',
             'referencePrice',
-        ].forEach((type) => {
-            expect(optionsContainer.props().options.filter((option) => option.value === type)).toHaveLength(1);
-        });
+        ]);
+    });
+
+    it('disables the reference price once the feature set contains it', async () => {
+        const wrapper = await createWrapper({}, { features: [{ type: 'referencePrice' }] });
+        await wrapper.setData(returnPageConfigDataObject({ showPageOne: true }));
+        await flushPromises();
+
+        const referencePrice = wrapper.get('.sw-settings-product-feature-sets-modal__options input[value="referencePrice"]');
+
+        expect(referencePrice.element.disabled).toBe(true);
     });
 
     it('contains the custom field list', async () => {
@@ -392,12 +394,7 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
             return customFieldSearch[0];
         }
 
-        const fields = [
-            'name',
-            'type',
-            'config.label.de-DE',
-            'config.label.en-GB',
-        ];
+        const fields = ['name', 'type', 'config.label.de-DE', 'config.label.en-GB'];
 
         it('should rank exact matches above partial matches and sort by score first', async () => {
             const criteria = await searchCustomFields('Material');
@@ -439,11 +436,7 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
             const criteria = await searchCustomFields('Material');
 
             expect(criteria.queries).toEqual(
-                [
-                    'name',
-                    'type',
-                    'config.label.en-GB',
-                ].flatMap((field) => [
+                ['name', 'type', 'config.label.en-GB'].flatMap((field) => [
                     { score: 500, query: { type: 'equals', field, value: 'Material' } },
                     { score: 250, query: { type: 'contains', field, value: 'Material' } },
                 ]),
@@ -456,11 +449,7 @@ describe('src/module/sw-settings-product-feature-sets/component/sw-settings-prod
             const criteria = await searchCustomFields('Material');
 
             expect(criteria.queries).toEqual(
-                [
-                    'name',
-                    'type',
-                    'config.label.de-DE',
-                ].flatMap((field) => [
+                ['name', 'type', 'config.label.de-DE'].flatMap((field) => [
                     { score: 500, query: { type: 'equals', field, value: 'Material' } },
                     { score: 250, query: { type: 'contains', field, value: 'Material' } },
                 ]),

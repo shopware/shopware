@@ -91,7 +91,7 @@ class StorableFlowTest extends TestCase
         static::assertSame(['id' => '123345'], $this->storableFlow->data());
         static::assertSame('123345', $this->storableFlow->getData('id'));
 
-        $callback = static fn () => 'Data';
+        $callback = static fn (): string => 'Data';
 
         $this->storableFlow->setData('data', $callback);
         static::assertSame('Data', $this->storableFlow->getData('data'));
@@ -99,7 +99,7 @@ class StorableFlowTest extends TestCase
 
     public function testLazy(): void
     {
-        $callback = static fn () => 'Order Data';
+        $callback = static fn (): string => 'Order Data';
 
         $this->storableFlow->lazy('order', $callback);
 

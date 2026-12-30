@@ -17,12 +17,12 @@ class CategoryCollection extends EntityCollection
      */
     public function getParentIds(): array
     {
-        return $this->fmap(static fn (CategoryEntity $category) => $category->getParentId());
+        return $this->fmap(static fn (CategoryEntity $category): ?string => $category->getParentId());
     }
 
     public function filterByParentId(string $id): self
     {
-        return $this->filter(static fn (CategoryEntity $category) => $category->getParentId() === $id);
+        return $this->filter(static fn (CategoryEntity $category): bool => $category->getParentId() === $id);
     }
 
     /**
@@ -30,12 +30,12 @@ class CategoryCollection extends EntityCollection
      */
     public function getMediaIds(): array
     {
-        return $this->fmap(static fn (CategoryEntity $category) => $category->getMediaId());
+        return $this->fmap(static fn (CategoryEntity $category): ?string => $category->getMediaId());
     }
 
     public function filterByMediaId(string $id): self
     {
-        return $this->filter(static fn (CategoryEntity $category) => $category->getMediaId() === $id);
+        return $this->filter(static fn (CategoryEntity $category): bool => $category->getMediaId() === $id);
     }
 
     public function sortByPosition(): self

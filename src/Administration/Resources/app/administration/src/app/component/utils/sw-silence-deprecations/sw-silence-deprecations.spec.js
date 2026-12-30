@@ -2,6 +2,7 @@
  * @sw-package framework
  */
 import { flushPromises, mount } from '@vue/test-utils';
+import { defineAsyncComponent } from 'vue';
 import { deprecations, useProductionDeprecationGuard } from 'test/_helper_/deprecations';
 
 let scope;
@@ -364,6 +365,49 @@ describe('src/app/component/utils/sw-silence-deprecations', () => {
 
             expect(deprecations).toHaveTriggered('sw-silence-deprecations-test-child is deprecated.');
         });
+    });
+
+    /**
+     * The running Administration registers components lazily, so Vue renders the scope and the components
+     * inside of it through async wrappers.
+     * @regression
+     * @see https://github.com/shopware/shopware/issues/22158
+     */
+    it('silences a lazily loaded component inside of a lazily loaded scope', async () => {
+        const wrapper = mountTemplate(
+            `
+            <async-silence-deprecations flag="V6_9_0_0">
+                <div><async-test-child /></div>
+            </async-silence-deprecations>
+        `,
+            {
+                'async-silence-deprecations': defineAsyncComponent(() => Promise.resolve(scope)),
+                'async-test-child': defineAsyncComponent(() => Promise.resolve(deprecatedChild)),
+            },
+        );
+        await flushPromises();
+
+        expect(wrapper.find('.child').exists()).toBe(true);
+        expect(deprecations).not.toHaveTriggered('sw-silence-deprecations-test-child is deprecated.');
+    });
+
+    /**
+     * @characterization
+     */
+    it('keeps the deprecations of a lazily loaded component in the slot of a component inside of it', async () => {
+        mountTemplate(
+            `
+            <sw-silence-deprecations flag="V6_9_0_0">
+                <sw-silence-deprecations-test-child>
+                    <async-test-other />
+                </sw-silence-deprecations-test-child>
+            </sw-silence-deprecations>
+        `,
+            { 'async-test-other': defineAsyncComponent(() => Promise.resolve(otherDeprecatedChild)) },
+        );
+        await flushPromises();
+
+        expect(deprecations).toHaveTriggered('sw-silence-deprecations-test-other is deprecated.');
     });
 
     it('keeps the deprecations of components outside of it', () => {

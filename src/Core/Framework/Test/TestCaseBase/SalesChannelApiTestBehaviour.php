@@ -227,9 +227,7 @@ trait SalesChannelApiTestBehaviour
         $customerId = Uuid::randomHex();
         $addressId = Uuid::randomHex();
 
-        if ($email === null) {
-            $email = Uuid::randomHex() . '@example.com';
-        }
+        $email ??= Uuid::randomHex() . '@example.com';
 
         $customer = array_replace_recursive([
             'id' => $customerId,
@@ -257,7 +255,9 @@ trait SalesChannelApiTestBehaviour
 
         $customerId = $customer['id'];
 
-        static::getContainer()->get('customer.repository')->create([$customer], Context::createDefaultContext());
+        $context = Context::createDefaultContext();
+        $context->addState(Context::SKIP_TRIGGER_FLOW);
+        static::getContainer()->get('customer.repository')->create([$customer], $context);
 
         return $customerId;
     }

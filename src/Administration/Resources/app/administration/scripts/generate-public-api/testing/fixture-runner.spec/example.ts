@@ -163,18 +163,7 @@ const SNIPPET_REPORT = [
 
 /** The report of a folder that registers one member. */
 function folderReport(title: string, header: string, source: string, section: string, member: string): string {
-    return [
-        `# ${title}`,
-        '',
-        '```text',
-        header,
-        `  source ${source}`,
-        '',
-        section,
-        `  ${member}`,
-        '```',
-        '',
-    ].join('\n');
+    return [`# ${title}`, '', '```text', header, `  source ${source}`, '', section, `  ${member}`, '```', ''].join('\n');
 }
 
 const FILTER_REPORT = folderReport(
@@ -293,16 +282,15 @@ const SERVICE_FINDINGS = [
 ];
 
 /** One finding per kind of member of an object of the Shopware object. */
-const GLOBAL_FINDINGS: Finding[] = [
-    'global:Shopware.Example/method:register',
-    'global:Shopware.Example/property:limit',
-].map((element) => ({
-    group: 'Break',
-    rule: 'visibility_became_private',
-    element,
-    states: ['current', 'major'],
-    explanation: 'It became private.',
-}));
+const GLOBAL_FINDINGS: Finding[] = ['global:Shopware.Example/method:register', 'global:Shopware.Example/property:limit'].map(
+    (element) => ({
+        group: 'Break',
+        rule: 'visibility_became_private',
+        element,
+        states: ['current', 'major'],
+        explanation: 'It became private.',
+    }),
+);
 
 /** @private */
 export const [GLOBAL_METHOD_FINDING] = GLOBAL_FINDINGS;
@@ -405,7 +393,7 @@ export const FIXTURE: FixtureCase = {
     name: 'example',
     beforeRoot: '/fixtures/example/before',
     afterRoot: '/fixtures/example/after',
-    majorFlags: ['v6.8.0.0'],
+    options: { majorFlags: ['v6.8.0.0'] },
     expected: EXPECTED,
 };
 

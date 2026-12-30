@@ -105,7 +105,7 @@ class RequestTransformerTest extends TestCase
         $decorated->method('transform')->willReturnCallback(static fn ($request) => $request);
 
         $resolver = static::createStub(AbstractSeoResolver::class);
-        $resolver->method('resolveUrl')->willReturnCallback(static fn (SeoUrlRequestContext $context) => new ResolvedSeoUrl(
+        $resolver->method('resolveUrl')->willReturnCallback(static fn (SeoUrlRequestContext $context): ResolvedSeoUrl => new ResolvedSeoUrl(
             pathInfo: '/' . ltrim($context->pathInfo, '/'),
             isCanonical: false,
         ));
@@ -167,7 +167,7 @@ class RequestTransformerTest extends TestCase
 
         $categoryId = Uuid::randomHex();
         $resolver = static::createStub(AbstractSeoResolver::class);
-        $resolver->method('resolveUrl')->willReturnCallback(static fn (SeoUrlRequestContext $context) => ltrim($context->pathInfo, '/') === 'admin'
+        $resolver->method('resolveUrl')->willReturnCallback(static fn (SeoUrlRequestContext $context): ResolvedSeoUrl => ltrim($context->pathInfo, '/') === 'admin'
             ? new ResolvedSeoUrl(pathInfo: '/navigation/' . $categoryId, isCanonical: true, id: Uuid::randomHex())
             : new ResolvedSeoUrl(pathInfo: '/' . ltrim($context->pathInfo, '/'), isCanonical: false));
 
@@ -191,7 +191,7 @@ class RequestTransformerTest extends TestCase
         $decorated->method('transform')->willReturnCallback(static fn ($request) => $request);
 
         $resolver = static::createStub(AbstractSeoResolver::class);
-        $resolver->method('resolveUrl')->willReturnCallback(static fn (SeoUrlRequestContext $context) => new ResolvedSeoUrl(
+        $resolver->method('resolveUrl')->willReturnCallback(static fn (SeoUrlRequestContext $context): ResolvedSeoUrl => new ResolvedSeoUrl(
             pathInfo: '/' . ltrim($context->pathInfo, '/'),
             isCanonical: false,
         ));
@@ -395,7 +395,7 @@ class RequestTransformerTest extends TestCase
         $decorated->method('transform')->willReturnCallback(static fn ($request) => $request);
 
         $resolver = static::createStub(AbstractSeoResolver::class);
-        $resolver->method('resolveUrl')->willReturnCallback(static fn (SeoUrlRequestContext $context) => new ResolvedSeoUrl(
+        $resolver->method('resolveUrl')->willReturnCallback(static fn (SeoUrlRequestContext $context): ResolvedSeoUrl => new ResolvedSeoUrl(
             pathInfo: '/' . ltrim($context->pathInfo, '/'),
             isCanonical: false,
         ));

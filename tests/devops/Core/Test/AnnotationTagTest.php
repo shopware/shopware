@@ -43,6 +43,8 @@ class AnnotationTagTest extends TestCase
         'storefront/eslint-rules',
         // the public API break check parses and generates @deprecated markers
         'administration/scripts/generate-public-api',
+        // the ESLint rule sw-deprecation-rules/valid-api-markers validates these, see adr/2026-11-10-administration-public-api-snapshot.md
+        '#Administration/Resources/app/administration/(src|test)/.+\.(js|ts|html\.twig)$#',
         // checks for deprecations too and annotation fails
         'DataAbstractionLayer/DefinitionValidator.php',
         // Test/AnnotationTagTest.php
@@ -215,12 +217,10 @@ class AnnotationTagTest extends TestCase
 
     private function getDeprecationTagTester(): AnnotationTagTester
     {
-        if ($this->deprecationTagTester === null) {
-            $this->deprecationTagTester = new AnnotationTagTester(
-                $this->getShopwareVersion(),
-                $this->getManifestVersion()
-            );
-        }
+        $this->deprecationTagTester ??= new AnnotationTagTester(
+            $this->getShopwareVersion(),
+            $this->getManifestVersion()
+        );
 
         return $this->deprecationTagTester;
     }

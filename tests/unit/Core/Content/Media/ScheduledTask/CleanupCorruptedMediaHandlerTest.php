@@ -11,6 +11,7 @@ use Shopware\Core\Content\Media\ScheduledTask\CleanupCorruptedMediaHandler;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\IdSearchResult;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
@@ -115,7 +116,7 @@ class CleanupCorruptedMediaHandlerTest extends TestCase
 
         $equalsFilters = array_values(array_filter(
             $criteria->getFilters(),
-            static fn ($filter): bool => $filter instanceof EqualsFilter && $filter->getValue() === null
+            static fn (Filter $filter): bool => $filter instanceof EqualsFilter && $filter->getValue() === null
         ));
 
         $fields = array_map(static fn (EqualsFilter $filter): string => $filter->getField(), $equalsFilters);
@@ -128,7 +129,7 @@ class CleanupCorruptedMediaHandlerTest extends TestCase
 
         $rangeFilters = array_values(array_filter(
             $criteria->getFilters(),
-            static fn ($filter): bool => $filter instanceof RangeFilter
+            static fn (Filter $filter): bool => $filter instanceof RangeFilter
         ));
 
         if ($lastId === null) {

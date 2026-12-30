@@ -786,7 +786,7 @@ class ThemeServiceTest extends TestCase
 
         static::assertSame(
             [[$themeId, false], [$dependentThemeId, true]],
-            array_map(static fn (CompileThemeMessage $message) => [$message->getThemeId(), $message->isNotifyOnCompletion()], $messages)
+            array_map(static fn (CompileThemeMessage $message): array => [$message->getThemeId(), $message->isNotifyOnCompletion()], $messages)
         );
 
         $messages = [];

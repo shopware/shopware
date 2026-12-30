@@ -50,7 +50,7 @@ class FilterCollection extends Collection
 
     public function filtered(): FilterCollection
     {
-        return $this->filter(static fn (Filter $filter) => $filter->isFiltered());
+        return $this->filter(static fn (Filter $filter): bool => $filter->isFiltered());
     }
 
     /**
@@ -58,7 +58,7 @@ class FilterCollection extends Collection
      */
     public function getFilters(): array
     {
-        return $this->fmap(static fn (Filter $filter) => $filter->getFilter());
+        return $this->fmap(static fn (Filter $filter): DALFilter => $filter->getFilter());
     }
 
     protected function getExpectedClass(): ?string

@@ -58,7 +58,7 @@ TXT;
         static::assertSame('Googlebot', $block->userAgent);
         static::assertCount(2, $block->directives);
 
-        $types = array_map(static fn (RobotsDirective $d) => $d->type, $block->directives);
+        $types = array_map(static fn (RobotsDirective $d): RobotsDirectiveType => $d->type, $block->directives);
         static::assertContains(RobotsDirectiveType::CRAWL_DELAY, $types);
         static::assertContains(RobotsDirectiveType::DISALLOW, $types);
     }
@@ -126,7 +126,7 @@ TXT;
         static::assertFalse($result->hasUserAgentBlocks());
         static::assertCount(2, $result->orphanedPathDirectives);
 
-        $types = array_map(static fn (RobotsDirective $d) => $d->type, $result->orphanedPathDirectives);
+        $types = array_map(static fn (RobotsDirective $d): RobotsDirectiveType => $d->type, $result->orphanedPathDirectives);
         static::assertContains(RobotsDirectiveType::DISALLOW, $types);
         static::assertContains(RobotsDirectiveType::ALLOW, $types);
     }
@@ -214,7 +214,7 @@ TXT;
         $block = $result->userAgentBlocks[0];
         static::assertCount(7, $block->directives);
 
-        $types = array_map(static fn (RobotsDirective $d) => $d->type, $block->directives);
+        $types = array_map(static fn (RobotsDirective $d): RobotsDirectiveType => $d->type, $block->directives);
         static::assertContains(RobotsDirectiveType::DISALLOW, $types);
         static::assertContains(RobotsDirectiveType::ALLOW, $types);
         static::assertContains(RobotsDirectiveType::CRAWL_DELAY, $types);
@@ -240,7 +240,7 @@ TXT;
         static::assertCount(2, $block->directives);
 
         // Verify directive types are normalized to enum constants
-        $types = array_map(static fn (RobotsDirective $d) => $d->type, $block->directives);
+        $types = array_map(static fn (RobotsDirective $d): RobotsDirectiveType => $d->type, $block->directives);
         static::assertContains(RobotsDirectiveType::DISALLOW, $types);
         static::assertContains(RobotsDirectiveType::CRAWL_DELAY, $types);
     }

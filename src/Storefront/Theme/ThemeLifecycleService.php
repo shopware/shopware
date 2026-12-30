@@ -69,9 +69,7 @@ class ThemeLifecycleService
     ): void {
         $pluginConfigurationCollection = $this->pluginRegistry->getConfigurations();
 
-        if ($configurationCollection === null) {
-            $configurationCollection = $pluginConfigurationCollection->getThemes();
-        }
+        $configurationCollection ??= $pluginConfigurationCollection->getThemes();
 
         // iterate over all theme configs in the filesystem (plugins/bundles)
         foreach ($configurationCollection as $config) {
@@ -141,9 +139,7 @@ class ThemeLifecycleService
         /** @deprecated tag:v6.8.0 - Remove whole next line as $configurationCollection will become a part of method signature */
         $configurationCollection = \func_num_args() === 3 ? \func_get_arg(2) : null;
 
-        if ($configurationCollection === null) {
-            $configurationCollection = $this->pluginRegistry->getConfigurations();
-        }
+        $configurationCollection ??= $this->pluginRegistry->getConfigurations();
 
         // we don't resolve files as theme can be refreshed before it's built
         $this->runtimeConfigService->refreshRuntimeConfig($themeData['id'], $configuration, $context, configCollection: $configurationCollection);
@@ -167,7 +163,7 @@ class ThemeLifecycleService
         $this->removeOldMedia($technicalName, $context);
         $this->runtimeConfigService->deleteByTechnicalName($technicalName);
         $this->snippetFileWriter->remove($technicalName);
-        $this->themeRepository->delete(array_map(static fn (string $id) => ['id' => $id], $ids), $context);
+        $this->themeRepository->delete(array_map(static fn (string $id): array => ['id' => $id], $ids), $context);
     }
 
     private function getThemeByTechnicalName(string $technicalName, Context $context): ?ThemeEntity
@@ -614,16 +610,16 @@ class ThemeLifecycleService
         $allThemes = $this->getAllThemesPlain();
 
         $parentThemeConfigs = $allThemeConfigs->filter(
-            fn (StorefrontPluginConfiguration $parentConfig) => $this->isDependentTheme($parentConfig, $config)
+            fn (StorefrontPluginConfiguration $parentConfig): bool => $this->isDependentTheme($parentConfig, $config)
         );
 
         $technicalNames = $parentThemeConfigs->map(
-            static fn (StorefrontPluginConfiguration $theme) => $theme->getTechnicalName()
+            static fn (StorefrontPluginConfiguration $theme): string => $theme->getTechnicalName()
         );
 
         $parentThemes = array_filter(
             $allThemes,
-            static fn (array $theme) => \in_array($theme['technicalName'], $technicalNames, true)
+            static fn (array $theme): bool => \in_array($theme['technicalName'], $technicalNames, true)
         );
 
         $updateParents = [];

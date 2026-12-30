@@ -1,3 +1,12 @@
 .sw-first-run-wizard-defaults {
     width: 100%;
+
+    // Nested to outrank the `.sw-container h3` rule of the wizard modal.
+    .sw-first-run-wizard-defaults__title {
+        margin: 0 0 var(--scale-size-8);
+        font-size: var(--font-size-xs);
+        line-height: var(--font-line-height-xs);
+        font-weight: var(--font-weight-medium);
+        color: var(--color-text-primary-default);
+    }
 }

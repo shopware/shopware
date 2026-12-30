@@ -7,6 +7,15 @@
 {% block base_main_inner %}
     <div class="container-main">
         {% block page_content %}
+            {% block page_product_detail_displayed_variant_url %}
+                {% if displayedVariantUrl ?? null %}
+                    {# unescaped slashes keep the SEO URL placeholder replaceable #}
+                    <div data-displayed-variant-url
+                         data-displayed-variant-url-options="{{ { url: displayedVariantUrl }|json_encode(constant('JSON_UNESCAPED_SLASHES')) }}"
+                         hidden></div>
+                {% endif %}
+            {% endblock %}
+
             {% block cms_breadcrumb %}
                 <div class="cms-breadcrumb container">
                     {% if feature('BREADCRUMB_REWORK') %}

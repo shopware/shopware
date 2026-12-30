@@ -62,7 +62,7 @@ class ServiceDefinitionTest extends TestCase
         $container = $this->kernel->getContainer();
         static::assertInstanceOf(Container::class, $container);
 
-        $services = array_filter($container->getServiceIds(), static fn (string $serviceId) => !\in_array($serviceId, $excludes, true));
+        $services = array_filter($container->getServiceIds(), static fn (string $serviceId): bool => !\in_array($serviceId, $excludes, true));
         $errors = [];
         foreach ($services as $serviceId) {
             try {

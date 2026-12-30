@@ -11,6 +11,7 @@ use Shopware\Core\Content\Product\SalesChannel\PurchaseLimit\AbstractProductPurc
 use Shopware\Core\Content\Product\SalesChannel\Review\AbstractProductReviewLoader;
 use Shopware\Core\Content\Product\SalesChannel\Review\AbstractProductReviewSaveRoute;
 use Shopware\Core\Content\Product\SalesChannel\Review\ProductReviewsWidgetLoadedHook;
+use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
 use Shopware\Core\Content\Seo\SeoUrlPlaceholderHandlerInterface;
 use Shopware\Core\Framework\Adapter\Request\RequestParamHelper;
 use Shopware\Core\Framework\Feature;
@@ -19,6 +20,7 @@ use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Controller\Exception\StorefrontException;
 use Shopware\Storefront\Framework\Routing\RequestTransformer;
 use Shopware\Storefront\Framework\Routing\StorefrontRouteScope;
@@ -52,6 +54,7 @@ class ProductController extends StorefrontController
         private readonly AbstractProductReviewLoader $productReviewLoader,
         private readonly AbstractProductPurchaseLimitRoute $productPurchaseLimitRoute,
         private readonly AbstractGaranLabelRoute $garanLabelRoute,
+        private readonly SystemConfigService $systemConfigService,
     ) {
     }
 
@@ -72,6 +75,7 @@ class ProductController extends StorefrontController
             [
                 'page' => $page,
                 'redirectTo' => ProductPageSeoUrlRoute::ROUTE_NAME,
+                'displayedVariantUrl' => $this->getDisplayedVariantUrl($page->getProduct(), $request, $context),
             ]
         );
     }
@@ -272,5 +276,19 @@ class ProductController extends StorefrontController
         }
 
         return $this->renderStorefront('@Storefront/storefront/component/product/garan-label-modal.html.twig', ['garanLabel' => $garanLabel]);
+    }
+
+    private function getDisplayedVariantUrl(SalesChannelProductEntity $product, Request $request, SalesChannelContext $context): ?string
+    {
+        $parentId = $product->getParentId();
+        if ($parentId === null || $parentId !== $request->attributes->getString('productId')) {
+            return null;
+        }
+
+        if (!$this->systemConfigService->getBool('core.listing.showDisplayedVariantUrl', $context->getSalesChannelId())) {
+            return null;
+        }
+
+        return $this->seoUrlPlaceholderHandler->generate(ProductPageSeoUrlRoute::ROUTE_NAME, ['productId' => $product->getId()]);
     }
 }

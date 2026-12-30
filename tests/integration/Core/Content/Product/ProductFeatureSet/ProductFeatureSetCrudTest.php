@@ -6,14 +6,12 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -91,21 +89,10 @@ class ProductFeatureSetCrudTest extends TestCase
             'id' => $ids->create('feature-set'),
         ];
 
-        $this->expectExceptionObject(new WriteConstraintViolationException(
-            new ConstraintViolationList([
-                new ConstraintViolation('This value should not be blank.', null, [], '', null, null),
-            ]),
-        ));
-
-        try {
-            static::getContainer()->get('product_feature_set.repository')
-                ->create([$data], Context::createDefaultContext());
-        } catch (WriteException $e) {
-            foreach ($e->getExceptions() as $inner) {
-                throw $inner;
-            }
-
-            throw $e;
-        }
+        WriteViolations::assertRejectedAt(
+            ['/0/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR],
+            static fn () => static::getContainer()->get('product_feature_set.repository')
+                ->create([$data], Context::createDefaultContext())
+        );
     }
 }

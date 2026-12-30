@@ -208,7 +208,7 @@ class RequestCriteriaBuilderTest extends TestCase
      * @param array<string>|array<int, array<string>> $expectedIds
      */
     #[DataProvider('validCriteriaIdsProvider')]
-    public function testValidCriteriaIds($idPayload, array $expectedIds): void
+    public function testValidCriteriaIds(array|string $idPayload, array $expectedIds): void
     {
         $body = ['ids' => $idPayload];
 
@@ -560,6 +560,20 @@ class RequestCriteriaBuilderTest extends TestCase
         yield 'empty string sorting' => [
             [
                 'sort' => '',
+            ],
+            DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort'),
+        ];
+
+        yield 'boolean sorting' => [
+            [
+                'sort' => true,
+            ],
+            DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort'),
+        ];
+
+        yield 'numeric sorting' => [
+            [
+                'sort' => 5,
             ],
             DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort'),
         ];
@@ -988,6 +1002,55 @@ class RequestCriteriaBuilderTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('maxLimitTotalCountModeProvider')]
+    public function testMaxLimitTotalCountMode(array $payload, int $expectedMode): void
+    {
+        $criteria = $this->createMaxLimitBuilder()->fromArray($payload, new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+
+        static::assertSame($expectedMode, $criteria->getTotalCountMode());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, int}>
+     */
+    public static function maxLimitTotalCountModeProvider(): iterable
+    {
+        yield 'max limit applied without a requested mode' => [[], Criteria::TOTAL_COUNT_MODE_EXACT];
+        yield 'max limit applied with the requested mode none' => [['total-count-mode' => 'none'], Criteria::TOTAL_COUNT_MODE_NONE];
+        yield 'max limit applied with the requested mode next-pages' => [['total-count-mode' => 'next-pages'], Criteria::TOTAL_COUNT_MODE_NEXT_PAGES];
+        yield 'requested limit without a requested mode' => [['limit' => 10], Criteria::TOTAL_COUNT_MODE_NONE];
+        yield 'requested limit and page without a requested mode' => [['limit' => 10, 'page' => 2], Criteria::TOTAL_COUNT_MODE_NONE];
+    }
+
+    public function testMaxLimitKeepsTheTotalCountModeOfTheGivenCriteria(): void
+    {
+        $criteria = (new Criteria())->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_NEXT_PAGES);
+
+        $criteria = $this->createMaxLimitBuilder()->fromArray([], $criteria, $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+
+        static::assertSame(Criteria::TOTAL_COUNT_MODE_NEXT_PAGES, $criteria->getTotalCountMode());
+    }
+
+    public function testWithoutMaxLimitTheTotalCountModeStaysNone(): void
+    {
+        $criteria = $this->requestCriteriaBuilder->fromArray([], new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+
+        static::assertNull($criteria->getLimit());
+        static::assertSame(Criteria::TOTAL_COUNT_MODE_NONE, $criteria->getTotalCountMode());
+    }
+
+    #[DisabledFeatures(['v6.8.0.0'])]
+    public function testMaxLimitKeepsTheTotalCountModeNoneBeforeTheMajor(): void
+    {
+        $criteria = $this->createMaxLimitBuilder()->fromArray([], new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+
+        static::assertSame(100, $criteria->getLimit());
+        static::assertSame(Criteria::TOTAL_COUNT_MODE_NONE, $criteria->getTotalCountMode());
+    }
+
+    /**
      * @param array<string, mixed> $pagingPayload
      */
     #[DataProvider('providerPaging')]
@@ -1079,6 +1142,18 @@ class RequestCriteriaBuilderTest extends TestCase
         yield 'negative page' => [
             ['page' => '-3', 'limit' => 10],
             new InvalidPageQueryException(-3),
+            '/page',
+        ];
+
+        yield 'page overflows the offset' => [
+            ['page' => \PHP_INT_MAX, 'limit' => 10],
+            new InvalidPageQueryException(\PHP_INT_MAX),
+            '/page',
+        ];
+
+        yield 'numeric string page overflows the offset' => [
+            ['page' => '1e30', 'limit' => 10],
+            new InvalidPageQueryException(\PHP_INT_MAX),
             '/page',
         ];
 
@@ -1239,6 +1314,32 @@ class RequestCriteriaBuilderTest extends TestCase
 
             throw $e;
         }
+    }
+
+    public function testGroupingIsNotArray(): void
+    {
+        $this->expectExceptionObject(DataAbstractionLayerException::expectedArrayWithType('grouping', 'string'));
+
+        $this->requestCriteriaBuilder->fromArray(['grouping' => 'name'], new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidGroupingFieldProvider(): iterable
+    {
+        yield 'null' => [null];
+        yield 'integer' => [1];
+        yield 'array' => [['name']];
+        yield 'empty string' => [''];
+    }
+
+    #[DataProvider('invalidGroupingFieldProvider')]
+    public function testGroupingFieldIsNotAFieldName(mixed $field): void
+    {
+        $this->expectExceptionObject(DataAbstractionLayerException::invalidGroupingQuery('The "grouping" parameter needs to be a list of field names', '/grouping/1'));
+
+        $this->requestCriteriaBuilder->fromArray(['grouping' => ['name', $field]], new Criteria(), $this->staticDefinitionRegistry->get(ProductDefinition::class), Context::createDefaultContext());
     }
 
     public function testFilterElementIsNotArray(): void
@@ -1682,6 +1783,19 @@ class RequestCriteriaBuilderTest extends TestCase
     private function createStoreApiContext(): Context
     {
         return new Context(new SalesChannelApiSource(Uuid::randomHex()));
+    }
+
+    private function createMaxLimitBuilder(): RequestCriteriaBuilder
+    {
+        $aggregationParser = new AggregationParser();
+
+        return new RequestCriteriaBuilder(
+            $aggregationParser,
+            new ApiCriteriaValidator($this->staticDefinitionRegistry),
+            new CriteriaArrayConverter($aggregationParser),
+            new CompressedCriteriaDecoder(),
+            maxLimit: 100,
+        );
     }
 }
 

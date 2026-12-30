@@ -9,6 +9,7 @@ use Shopware\Core\Checkout\Cart\Cart;
 use Shopware\Core\Checkout\Cart\CartPersister;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\LineItem\LineItemCollection;
+use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -414,6 +415,60 @@ class SalesChannelContextPersisterTest extends TestCase
         static::assertFalse($this->contextExists($token));
     }
 
+    /**
+     * The old token's row can already be gone while the customer still has a context row for this sales
+     * channel. The surviving row has to take over the new token: inserting a second one violates the
+     * unique key on (sales_channel_id, customer_id) and the login fails.
+     */
+    public function testReplaceWithoutTheOldTokenReusesTheCustomerContextOfTheSalesChannel(): void
+    {
+        $customerId = $this->createCustomer();
+        $existingToken = Random::getAlphanumericString(32);
+
+        $this->contextPersister->save($existingToken, ['customer' => 'value'], TestDefaults::SALES_CHANNEL, $customerId);
+
+        $customer = new CustomerEntity();
+        $customer->setId($customerId);
+
+        $newToken = $this->contextPersister->replace(
+            Random::getAlphanumericString(32),
+            Generator::generateSalesChannelContext(customer: $customer),
+        );
+
+        static::assertTrue($this->contextExists($newToken));
+        static::assertFalse($this->contextExists($existingToken));
+        static::assertSame(1, $this->countContextsOfCustomer($customerId));
+    }
+
+    /**
+     * Two overlapping requests can replace the same old token: the second one reuses the customer context row
+     * the first one already renamed. The cart of that row has to move to the new token as well.
+     */
+    public function testReplaceWithoutTheOldTokenMovesTheCartOfTheReusedCustomerContext(): void
+    {
+        $customerId = $this->createCustomer();
+        $existingToken = Random::getAlphanumericString(32);
+
+        $this->contextPersister->save($existingToken, [], TestDefaults::SALES_CHANNEL, $customerId);
+
+        $cartContext = static::getContainer()->get(SalesChannelContextFactory::class)
+            ->create($existingToken, TestDefaults::SALES_CHANNEL);
+        $cart = new Cart($existingToken);
+        $cart->addLineItems(new LineItemCollection([new LineItem('test', 'test', Uuid::randomHex(), 10)]));
+        static::getContainer()->get(CartPersister::class)->save($cart, $cartContext);
+
+        $customer = new CustomerEntity();
+        $customer->setId($customerId);
+
+        $newToken = $this->contextPersister->replace(
+            Random::getAlphanumericString(32),
+            Generator::generateSalesChannelContext(customer: $customer),
+        );
+
+        static::assertTrue($this->cartExists($newToken));
+        static::assertFalse($this->cartExists($existingToken));
+    }
+
     public function testReplaceUpdatesCartTokenToo(): void
     {
         $token = Random::getAlphanumericString(32);
@@ -521,6 +576,16 @@ class SalesChannelContextPersisterTest extends TestCase
         )->fetchOne();
 
         return $result > 0;
+    }
+
+    private function countContextsOfCustomer(string $customerId): int
+    {
+        return (int) $this->connection->executeQuery(
+            'SELECT COUNT(*) FROM sales_channel_api_context WHERE `customer_id` = :customerId',
+            [
+                'customerId' => Uuid::fromHexToBytes($customerId),
+            ]
+        )->fetchOne();
     }
 
     private function contextExists(string $token): bool

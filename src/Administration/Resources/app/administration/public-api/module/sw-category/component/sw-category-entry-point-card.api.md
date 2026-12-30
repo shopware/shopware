@@ -27,6 +27,7 @@ computed
   associatedCollection: any
   entryPoints: any
   hasExistingNavigation: any
+  hasHomePageSalesChannels: any
   helpText: any
   salesChannelCriteria: any
   salesChannelSelectionLabel: any

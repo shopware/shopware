@@ -6,13 +6,15 @@ use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\FieldSerializer\HydrationCache\HydrationCopyStruct;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\Price;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\PriceCollection;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesFinal;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Struct\Struct;
 
 #[Package('framework')]
-class CheapestPriceContainer extends Struct
+#[BecomesFinal(version: 'v6.8.0', description: 'Database-serialized price data must remain independent of plugin-defined classes.')]
+class CheapestPriceContainer extends HydrationCopyStruct
 {
     /**
      * @var array<mixed>
@@ -97,7 +99,6 @@ class CheapestPriceContainer extends Struct
 
         $hasRange = (bool) $cheapest['is_ranged'];
 
-        // @codeCoverageIgnoreStart - This is covered randomly
         foreach ($prices as $price) {
             $current = $this->getPriceValue($price, $context);
 
@@ -114,7 +115,6 @@ class CheapestPriceContainer extends Struct
                 $cheapest = $price;
             }
         }
-        // @codeCoverageIgnoreEnd
 
         $object = new CheapestPrice();
         $object->setRuleId($cheapest['rule_id']);

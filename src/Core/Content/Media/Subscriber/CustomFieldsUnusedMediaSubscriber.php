@@ -175,7 +175,7 @@ class CustomFieldsUnusedMediaSubscriber implements EventSubscriberInterface
 
                 $event->markAsUsed(
                     array_merge(
-                        ...array_map(static fn (string $ids) => json_decode($ids, true, flags: \JSON_THROW_ON_ERROR), $usedMediaIds)
+                        ...array_map(static fn (string $ids): mixed => json_decode($ids, true, flags: \JSON_THROW_ON_ERROR), $usedMediaIds)
                     )
                 );
             }
@@ -206,9 +206,7 @@ class CustomFieldsUnusedMediaSubscriber implements EventSubscriberInterface
     {
         $fieldsPerEntity = [];
         foreach ($customMediaFields as $field) {
-            if (!isset($fieldsPerEntity[$field['entity_name']])) {
-                $fieldsPerEntity[$field['entity_name']] = [];
-            }
+            $fieldsPerEntity[$field['entity_name']] ??= [];
             $fieldsPerEntity[$field['entity_name']][] = $field['name'];
         }
 

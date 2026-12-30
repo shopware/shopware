@@ -352,7 +352,7 @@ abstract class EntityDefinition
             return $field->is(PrimaryKey::class);
         });
 
-        $fields->sort(static function (Field $a, Field $b) {
+        $fields->sort(static function (Field $a, Field $b): int {
             return $b->getExtractPriority() <=> $a->getExtractPriority();
         });
 

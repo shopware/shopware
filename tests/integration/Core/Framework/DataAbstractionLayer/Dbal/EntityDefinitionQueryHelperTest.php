@@ -6,9 +6,11 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryDefinition;
+use Shopware\Core\Content\Media\MediaDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
 use Shopware\Core\Content\ProductStream\ProductStreamDefinition;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\DataAbstractionLayerException;
 use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityDefinitionQueryHelper;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityExtension;
@@ -34,6 +36,18 @@ class EntityDefinitionQueryHelperTest extends TestCase
     use DataAbstractionLayerFieldTestBehaviour;
     use DatabaseTransactionBehaviour;
     use KernelTestBehaviour;
+
+    public function testProjectedFieldWithoutCriteriaAccessIsRejected(): void
+    {
+        $this->expectExceptionObject(DataAbstractionLayerException::cannotBuildAccessor('thumbnailsRo', 'media'));
+
+        static::getContainer()->get(EntityDefinitionQueryHelper::class)->getFieldAccessor(
+            'thumbnailsRo',
+            static::getContainer()->get(MediaDefinition::class),
+            'media',
+            Context::createDefaultContext(),
+        );
+    }
 
     #[DataProvider('jsonAccessorProvider')]
     public function testJsonAccessorPreservesExtensions(string $accessor): void

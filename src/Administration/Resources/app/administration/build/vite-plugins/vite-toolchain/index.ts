@@ -57,12 +57,7 @@ export async function loadViteToolchain(): Promise<ViteToolchain> {
 
     // Dynamic imports keep Vite 6 out of the Vite 8 processes: the config bundlers of Vite keep them as runtime imports
     // and ts-node compiles them to lazy requires.
-    const [
-        vite,
-        vuePlugin,
-        symfony,
-        polyfills,
-    ] = await Promise.all([
+    const [vite, vuePlugin, symfony, polyfills] = await Promise.all([
         import('vite'),
         import('@vitejs/plugin-vue'),
         import('vite-plugin-symfony'),

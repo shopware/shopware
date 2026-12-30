@@ -9,19 +9,20 @@ use Shopware\Core\Content\Test\Product\ProductBuilder;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Sync\SyncBehavior;
 use Shopware\Core\Framework\Api\Sync\SyncOperation;
+use Shopware\Core\Framework\Api\Sync\SyncResult;
 use Shopware\Core\Framework\Api\Sync\SyncService;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Exception\InvalidForeignKeyReferenceException;
 use Shopware\Core\Framework\DataAbstractionLayer\Pricing\CashRoundingConfig;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
 use Shopware\Core\Framework\Test\TestCaseHelper\CallableClass;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Framework\Validation\WriteConstraintViolationException;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
+use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * @internal
@@ -318,21 +319,15 @@ class SyncServiceTest extends TestCase
             ]
         );
 
-        $e = null;
-
-        try {
-            $this->service->sync([$operation], Context::createDefaultContext(), new SyncBehavior());
-        } catch (WriteException $e) {
-        }
-
-        static::assertInstanceOf(WriteException::class, $e);
-
-        static::assertCount(4, $e->getExceptions());
-        $first = $e->getExceptions()[0];
-
-        /** @var WriteConstraintViolationException $first */
-        static::assertInstanceOf(WriteConstraintViolationException::class, $first);
-        static::assertStringStartsWith('/manufacturers/1/translations', $first->getPath());
+        WriteViolations::assertRejectedAt(
+            [
+                '/manufacturers/1/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
+                '/manufacturers/2/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
+                '/manufacturers/3/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
+                '/manufacturers/4/translations/' . Defaults::LANGUAGE_SYSTEM . '/name' => NotBlank::IS_BLANK_ERROR,
+            ],
+            fn (): SyncResult => $this->service->sync([$operation], Context::createDefaultContext(), new SyncBehavior())
+        );
     }
 
     public function testInvalidProductCategoryReferenceIsReportedWithAFieldSpecificWriteError(): void

@@ -24,6 +24,7 @@ use Shopware\Elasticsearch\Framework\ElasticsearchHelper;
 use Shopware\Elasticsearch\Framework\ElasticsearchRegistry;
 use Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexer;
 use Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexingMessage;
+use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexingFinishedEvent;
 use Shopware\Elasticsearch\Framework\Indexing\Event\ElasticsearchIndexIteratorEvent;
 use Shopware\Elasticsearch\Framework\Indexing\IndexCreator;
 use Shopware\Elasticsearch\Framework\Indexing\IndexerOffset;
@@ -150,7 +151,10 @@ class ElasticsearchIndexerTest extends TestCase
         $indexCreator = $this->createMock(IndexCreator::class);
         $indexCreator->expects($this->once())->method('createIndex');
 
-        $indexer = $this->getIndexer(indexCreator: $indexCreator);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('insert');
+
+        $indexer = $this->getIndexer(connection: $connection, indexCreator: $indexCreator);
         $indexer->createIndices();
     }
 
@@ -186,10 +190,6 @@ class ElasticsearchIndexerTest extends TestCase
             });
 
         $indexCreator = $this->createMock(IndexCreator::class);
-        $indexCreator
-            ->method('aliasExists')
-            ->willReturn(true);
-
         $indexCreator
             ->expects($this->once())
             ->method('createIndex');
@@ -283,7 +283,10 @@ class ElasticsearchIndexerTest extends TestCase
             ->expects($this->once())
             ->method('createIndex');
 
-        $indexer = $this->getIndexer(indexCreator: $indexCreator);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('insert');
+
+        $indexer = $this->getIndexer(connection: $connection, indexCreator: $indexCreator);
 
         $indexer->updateIds(static::createStub(EntityDefinition::class), ['1', '2']);
     }
@@ -365,15 +368,48 @@ class ElasticsearchIndexerTest extends TestCase
         $this->indices
             ->method('exists')->willReturn(true);
 
+        $calls = [];
+
         $client = $this->createMock(Client::class);
         $client->method('indices')->willReturn($this->indices);
         $client->expects($this->once())
             ->method('bulk')
-            ->willReturn(['errors' => false, 'items' => []]);
+            ->willReturnCallback(static function () use (&$calls): array {
+                $calls[] = 'bulk';
 
-        $indexer = $this->getIndexer(client: $client);
+                return ['errors' => false, 'items' => []];
+            });
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->once())
+            ->method('executeStatement')
+            ->with(
+                'UPDATE elasticsearch_index_task SET `doc_count` = `doc_count` - :idCount WHERE `index` = :index',
+                ['idCount' => 1, 'index' => 'foo']
+            )
+            ->willReturnCallback(static function () use (&$calls): int {
+                $calls[] = 'decrement';
+
+                return 1;
+            });
+
+        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher->expects($this->once())
+            ->method('dispatch')
+            ->with(static::isInstanceOf(ElasticsearchIndexingFinishedEvent::class))
+            ->willReturnCallback(static function (object $event) use (&$calls): object {
+                $calls[] = 'finished';
+
+                return $event;
+            });
+
+        $message->markAsLastMessage();
+
+        $indexer = $this->getIndexer(eventDispatcher: $eventDispatcher, connection: $connection, client: $client);
 
         $indexer($message);
+
+        static::assertSame(['bulk', 'decrement', 'finished'], $calls);
     }
 
     public function testHandleIndexingFails(): void
@@ -429,7 +465,15 @@ class ElasticsearchIndexerTest extends TestCase
             ],
         ]));
 
-        $indexer = $this->getIndexer($logger, helper: $helper);
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method('executeStatement');
+
+        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
+        $eventDispatcher->expects($this->never())->method('dispatch');
+
+        $message->markAsLastMessage();
+
+        $indexer = $this->getIndexer($logger, $eventDispatcher, $connection, $helper);
 
         $indexer($message);
     }
@@ -447,10 +491,6 @@ class ElasticsearchIndexerTest extends TestCase
             ->expects($this->once())
             ->method('insert')
             ->with('elasticsearch_index_task');
-
-        $this->indexCreator
-            ->method('aliasExists')
-            ->willReturn(true);
 
         $indexer = $this->getIndexer(eventDispatcher: $eventDispatcher, connection: $connection);
 
@@ -473,10 +513,6 @@ class ElasticsearchIndexerTest extends TestCase
             ->method('insert')
             ->with('elasticsearch_index_task');
 
-        $this->indexCreator
-            ->method('aliasExists')
-            ->willReturn(true);
-
         $indexer = $this->getIndexer(connection: $connection);
 
         $entities = ['product', 'category'];
@@ -492,11 +528,10 @@ class ElasticsearchIndexerTest extends TestCase
         ]);
 
         $indexCreator = $this->createMock(IndexCreator::class);
-        $indexCreator->method('aliasExists')->willReturn(true);
         $indexCreator
             ->expects($this->once())
             ->method('createIndex')
-            ->with(static::callback(static fn (AbstractElasticsearchDefinition $definition) => $definition->getEntityDefinition()->getEntityName() === 'product'));
+            ->with(static::callback(static fn (AbstractElasticsearchDefinition $definition): bool => $definition->getEntityDefinition()->getEntityName() === 'product'));
 
         $indexer = $this->getIndexer(indexCreator: $indexCreator);
 
@@ -529,10 +564,6 @@ class ElasticsearchIndexerTest extends TestCase
             ->expects($this->once())
             ->method('insert')
             ->with('elasticsearch_index_task');
-
-        $this->indexCreator
-            ->method('aliasExists')
-            ->willReturn(true);
 
         $helper = $this->createMock(ElasticsearchHelper::class);
         $helper->method('allowIndexing')->willReturn(true);

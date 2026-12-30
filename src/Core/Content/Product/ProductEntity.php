@@ -187,7 +187,7 @@ class ProductEntity extends Entity implements \Stringable
 
     protected ?UnitEntity $unit = null;
 
-    protected ProductPriceCollection $prices;
+    protected ?ProductPriceCollection $prices = null;
 
     protected ?ProductMediaEntity $cover = null;
 
@@ -795,7 +795,13 @@ class ProductEntity extends Entity implements \Stringable
     {
         $deliveryDate = $this->getDeliveryDate();
 
-        return $deliveryDate->add(new \DateInterval('P' . $this->getRestockTime() . 'D'));
+        $restockTime = $this->getRestockTime();
+
+        if ($restockTime === null || $restockTime <= 0) {
+            return $deliveryDate;
+        }
+
+        return $deliveryDate->add(new \DateInterval('P' . $restockTime . 'D'));
     }
 
     public function isReleased(): bool

@@ -158,12 +158,7 @@ export default {
         },
 
         entityAware() {
-            return [
-                'CustomerAware',
-                'UserAware',
-                'OrderAware',
-                'CustomerGroupAware',
-            ];
+            return ['CustomerAware', 'UserAware', 'OrderAware', 'CustomerGroupAware'];
         },
 
         recipientOptions() {
@@ -207,6 +202,12 @@ export default {
 
             if (hasEntityAware) {
                 return [...this.recipientCustomer, ...this.recipientAdmin, ...this.recipientCustom];
+            }
+
+            const isAppEvent = this.triggerEvent.class === 'Shopware\\Core\\Framework\\App\\Event\\CustomAppEvent';
+
+            if (isAppEvent && allowAwareConverted.includes('MailAware')) {
+                return [...this.recipientDefault, ...this.recipientAdmin, ...this.recipientCustom];
             }
 
             return [...this.recipientAdmin, ...this.recipientCustom];

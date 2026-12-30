@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Elasticsearch\Framework\DataAbstractionLayer;
 
 use OpenSearchDSL\Aggregation\Bucketing\CompositeAggregation;
+use OpenSearchDSL\Aggregation\Metric\CardinalityAggregation;
 use OpenSearchDSL\Sort\FieldSort;
 use OpenSearchDSL\Sort\NestedSort;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -23,7 +24,12 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FloatField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\IntField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Aggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\DateHistogramAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\FilterAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Bucket\TermsAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\CountAggregation;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\MaxAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Aggregation\Metric\StatsAggregation;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\ContainsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
@@ -125,6 +131,196 @@ class CriteriaParserTest extends TestCase
         ], $esAgg->toArray());
     }
 
+    public function testParseCountAggregationCountsDistinctValues(): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        );
+
+        $esAgg = $parser->parseAggregation(new CountAggregation('manufacturers', 'manufacturerId'), $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertInstanceOf(CardinalityAggregation::class, $esAgg);
+        static::assertSame(['cardinality' => ['field' => 'manufacturerId']], $esAgg->toArray());
+    }
+
+    public function testParseCountAggregationUsesTheConfiguredPrecisionThreshold(): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+            40000,
+        );
+
+        $esAgg = $parser->parseAggregation(new CountAggregation('manufacturers', 'manufacturerId'), $this->getDefinition(), Context::createDefaultContext());
+
+        static::assertInstanceOf(CardinalityAggregation::class, $esAgg);
+        static::assertSame(['cardinality' => ['field' => 'manufacturerId', 'precision_threshold' => 40000]], $esAgg->toArray());
+    }
+
+    /**
+     * @param list<Filter> $filters
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('filterAggregationProvider')]
+    public function testParseFilterAggregation(Aggregation $aggregation, array $filters, array $expected): void
+    {
+        $parser = new CriteriaParser(
+            new EntityDefinitionQueryHelper(),
+            static::createStub(CustomFieldService::class),
+            new ArrayKeyValueStorage([]),
+        );
+
+        $esAgg = $parser->parseAggregation(
+            new FilterAggregation('filter', $aggregation, $filters),
+            $this->getDefinition(),
+            Context::createDefaultContext()
+        );
+
+        static::assertNotNull($esAgg);
+        static::assertEquals($expected, $esAgg->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{Aggregation, list<Filter>, array<string, mixed>}>
+     */
+    public static function filterAggregationProvider(): iterable
+    {
+        yield 'nested filter first: inner aggregation runs on the root documents that match it' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1')],
+            [
+                'filter' => ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'plain filter before a nested filter' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('productNumber', 'SW-1'), new EqualsFilter('manufacturer.id', 'm1')],
+            [
+                'filter' => [
+                    'bool' => [
+                        'must' => [
+                            ['term' => ['productNumber' => 'SW-1']],
+                            ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                        ],
+                    ],
+                ],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'two nested filters on different associations' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('unit.id', 'u1')],
+            [
+                'filter' => [
+                    'bool' => [
+                        'must' => [
+                            ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                            ['nested' => ['path' => 'unit', 'query' => ['term' => ['unit.id' => 'u1']]]],
+                        ],
+                    ],
+                ],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'two filters on one association select the same nested document' => [
+            new MaxAggregation('max-stock', 'stock'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('manufacturer.mediaId', 'media-1')],
+            [
+                'filter' => [
+                    'nested' => [
+                        'path' => 'manufacturer',
+                        'query' => [
+                            'bool' => [
+                                'must' => [
+                                    ['term' => ['manufacturer.id' => 'm1']],
+                                    ['term' => ['manufacturer.mediaId' => 'media-1']],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'aggregations' => [
+                    'max-stock' => ['max' => ['field' => 'stock']],
+                ],
+            ],
+        ];
+
+        yield 'nested filter first with a date histogram' => [
+            new DateHistogramAggregation('release', 'releaseDate', DateHistogramAggregation::PER_MONTH),
+            [new EqualsFilter('manufacturer.id', 'm1')],
+            [
+                'filter' => ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                'aggregations' => [
+                    'release' => [
+                        'composite' => [
+                            'sources' => [
+                                [
+                                    'release.key' => [
+                                        'date_histogram' => [
+                                            'field' => 'releaseDate',
+                                            'calendar_interval' => 'month',
+                                            'format' => 'yyyy-MM-dd HH:mm:ss',
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'filter on the association of the inner aggregation shares its nesting' => [
+            new TermsAggregation('units', 'unit.id'),
+            [new EqualsFilter('unit.id', 'u1')],
+            [
+                'nested' => ['path' => 'unit'],
+                'aggregations' => [
+                    'filter' => [
+                        'filter' => ['term' => ['unit.id' => 'u1']],
+                        'aggregations' => [
+                            'units' => ['terms' => ['field' => 'unit.id', 'size' => 10000]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        yield 'nested filter first and a filter on the association of the inner aggregation' => [
+            new TermsAggregation('units', 'unit.id'),
+            [new EqualsFilter('manufacturer.id', 'm1'), new EqualsFilter('unit.id', 'u1')],
+            [
+                'filter' => ['nested' => ['path' => 'manufacturer', 'query' => ['term' => ['manufacturer.id' => 'm1']]]],
+                'aggregations' => [
+                    'filter' => [
+                        'nested' => ['path' => 'unit'],
+                        'aggregations' => [
+                            'filter' => [
+                                'filter' => ['term' => ['unit.id' => 'u1']],
+                                'aggregations' => [
+                                    'units' => ['terms' => ['field' => 'unit.id', 'size' => 10000]],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+    }
+
     /**
      * @param array<mixed> $expectedEsStats
      */
@@ -194,55 +390,31 @@ class CriteriaParserTest extends TestCase
         static::assertSame($expectedAccessor, $accessor);
     }
 
+    public function testCheapestPriceStatsUseTheSameRulePriorityAsSorting(): void
+    {
+        $context = Context::createDefaultContext();
+        $context->setRuleIds(['vip', 'sale']);
+        $definition = $this->getDefinition();
+        $parser = new CriteriaParser(new EntityDefinitionQueryHelper(), static::createStub(CustomFieldService::class), new ArrayKeyValueStorage([]));
+        $stats = $parser->parseAggregation(new StatsAggregation('stats', 'cheapestPrice'), $definition, $context);
+        $sort = $parser->parseSorting(new FieldSorting('cheapestPrice'), $definition, $context);
+
+        static::assertInstanceOf(\OpenSearchDSL\Aggregation\Metric\StatsAggregation::class, $stats);
+        $script = $stats->toArray()['stats']['script'];
+        static::assertIsArray($script);
+        static::assertSame($sort->getParameter('script'), $script);
+        static::assertSame([
+            'cheapest_price_rulevip_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+            'cheapest_price_rulesale_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+            'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
+        ], $script['params']['fields']);
+    }
+
     /**
      * @return iterable<string, array{string, array<mixed>}>
      */
     public static function parseStatsDataProvider(): iterable
     {
-        yield 'cheapest_price stats aggregation' => [
-            'cheapestPrice',
-            [
-                'stats' => [
-                    'script' => [
-                        'source' => <<<EOT
-double getPrice(def accessors, def doc, def decimals, def round, def multiplier) {
-    for (accessor in accessors) {
-        def key = accessor['key'];\n
-        if (!doc.containsKey(key) || doc[key].empty) {
-            continue;
-        }\n
-        def factor = accessor['factor'];
-        def value = doc[key].value * factor;\n
-        value = Math.round(value * decimals);
-        value = (double) value / decimals;\n
-        if (!round) {
-            return (double) value;
-        }\n
-        value = Math.round(value * multiplier);\n
-        value = (double) value / multiplier;\n
-        return (double) value;
-    }\n
-    return 0;
-}\n
-return getPrice(params['accessors'], doc, params['decimals'], params['round'], params['multiplier']);\n
-EOT,
-                        'lang' => 'painless',
-                        'params' => [
-                            'accessors' => [
-                                [
-                                    'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
-                                    'factor' => 1,
-                                ],
-                            ],
-                            'decimals' => 100,
-                            'round' => true,
-                            'multiplier' => 100.0,
-                        ],
-                    ],
-                ],
-            ],
-        ];
-
         yield 'cheapest_price_percentage stats aggregation' => [
             'cheapestPrice.percentage',
             [
@@ -588,7 +760,7 @@ EOT,
             [
                 'range' => [
                     'createdAt' => [
-                        RangeFilter::GT => $now,
+                        RangeFilter::GT => '2023-06-12T05:36:22.000+00:00',
                     ],
                 ],
             ],
@@ -813,15 +985,7 @@ EOT,
             [
                 'lang' => 'painless',
                 'params' => [
-                    'accessors' => [
-                        [
-                            'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
-                            'factor' => 1,
-                        ],
-                    ],
-                    'decimals' => 100,
-                    'round' => true,
-                    'multiplier' => 100.0,
+                    'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross'],
                 ],
             ],
             Context::createDefaultContext(),
@@ -851,19 +1015,10 @@ EOT,
             [
                 'lang' => 'painless',
                 'params' => [
-                    'accessors' => [
-                        [
-                            'key' => 'cheapest_price_ruledefault_currencyfoo_gross',
-                            'factor' => 1,
-                        ],
-                        [
-                            'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
-                            'factor' => 1.0,
-                        ],
+                    'fields' => [
+                        'cheapest_price_ruledefault_currencyfoo_gross',
+                        'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
                     ],
-                    'decimals' => 100,
-                    'round' => true,
-                    'multiplier' => 100.0,
                 ],
             ],
             $context,
@@ -884,6 +1039,42 @@ EOT,
                             'factor' => 1.0,
                         ],
                     ],
+                ],
+            ],
+            $context,
+        ];
+
+        yield 'currency fallback needs conversion' => [
+            new FieldSorting('cheapestPrice'),
+            [
+                'lang' => 'painless',
+                'params' => [
+                    'accessors' => [
+                        ['key' => 'cheapest_price_ruledefault_currencyfoo_gross', 'factor' => 1],
+                        ['key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross', 'factor' => 1.25],
+                    ],
+                    'decimals' => 100,
+                    'round' => true,
+                    'multiplier' => 100.0,
+                ],
+            ],
+            new Context(new SystemSource(), currencyId: 'foo', currencyFactor: 1.25),
+        ];
+
+        $context = Context::createDefaultContext();
+        $context->getRounding()->setInterval(0.05);
+
+        yield 'cash rounding to five cents' => [
+            new FieldSorting('cheapestPrice'),
+            [
+                'lang' => 'painless',
+                'params' => [
+                    'accessors' => [
+                        ['key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross', 'factor' => 1],
+                    ],
+                    'decimals' => 100,
+                    'round' => true,
+                    'multiplier' => 20.0,
                 ],
             ],
             $context,
@@ -920,15 +1111,7 @@ EOT,
             [
                 'lang' => 'painless',
                 'params' => [
-                    'accessors' => [
-                        [
-                            'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_net',
-                            'factor' => 1,
-                        ],
-                    ],
-                    'decimals' => 100,
-                    'round' => false,
-                    'multiplier' => 100.0,
+                    'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_net'],
                 ],
             ],
             $context,
@@ -1231,6 +1414,20 @@ EOT,
             ],
         ];
 
+        yield 'equals filter: cheapestPrice' => [
+            new EqualsFilter('cheapestPrice', 9.52),
+            [
+                'script' => [
+                    'script' => [
+                        'params' => [
+                            'eq' => 9.52,
+                            'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross'],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
         yield 'range filter: cheapestPrice' => [
             new RangeFilter('cheapestPrice', [RangeFilter::GTE => 10]),
             [
@@ -1238,15 +1435,7 @@ EOT,
                     'script' => [
                         'params' => [
                             RangeFilter::GTE => 10,
-                            'accessors' => [
-                                [
-                                    'key' => 'cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross',
-                                    'factor' => 1,
-                                ],
-                            ],
-                            'decimals' => 100,
-                            'round' => true,
-                            'multiplier' => 100.0,
+                            'fields' => ['cheapest_price_ruledefault_currencyb7d2554b0ce847cd82f3ac9bd1c0dfca_gross'],
                         ],
                     ],
                 ],
@@ -1277,9 +1466,27 @@ EOT,
             [
                 'range' => [
                     'createdAt' => [
-                        'gte' => '2023-06-01 00:00:00.000',
-                        'lt' => '2023-06-03 13:47:42.000',
+                        'gte' => '2023-06-01T00:00:00.000+00:00',
+                        'lt' => '2023-06-03T13:47:42.759+00:00',
                     ],
+                ],
+            ],
+        ];
+
+        yield 'equals filter: datetime with milliseconds' => [
+            new EqualsFilter('createdAt', '2023-06-03 13:47:42.759'),
+            [
+                'term' => [
+                    'createdAt' => '2023-06-03T13:47:42.759+00:00',
+                ],
+            ],
+        ];
+
+        yield 'equals any filter: datetime with milliseconds' => [
+            new EqualsAnyFilter('releaseDate', ['2023-06-03 13:47:42.759', '2023-06-03T13:47:42.123+02:00']),
+            [
+                'terms' => [
+                    'releaseDate' => ['2023-06-03T13:47:42.759+00:00', '2023-06-03T13:47:42.123+02:00'],
                 ],
             ],
         ];

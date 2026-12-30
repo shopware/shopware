@@ -106,7 +106,7 @@ class StatesUpdater
     }
 
     /**
-     * @param mixed[] $product
+     * @param array<string, mixed> $product
      *
      * @return string[]
      */

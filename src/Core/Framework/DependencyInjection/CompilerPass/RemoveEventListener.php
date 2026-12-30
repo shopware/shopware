@@ -23,7 +23,7 @@ abstract class RemoveEventListener
 
         $definition->clearTag('kernel.event_listener');
 
-        $map = \array_map(static function (array $item) {
+        $map = \array_map(static function (array $item): string {
             return \implode('::', $item);
         }, $remove);
 

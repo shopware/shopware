@@ -1068,7 +1068,7 @@ class WebhookManagerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static function (WebhookEventMessage $message) use ($payload, $appId, $webhookId, $shopwareVersion) {
+            ->with(static::callback(static function (WebhookEventMessage $message) use ($payload, $appId, $webhookId, $shopwareVersion): bool {
                 $actualPayload = $message->getPayload();
                 static::assertArrayHasKey('eventId', $actualPayload['source']);
                 unset($actualPayload['source']['eventId'], $actualPayload['source']['sequence']);
@@ -1125,7 +1125,7 @@ class WebhookManagerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static function (WebhookEventMessage $message) use ($payload, $webhookId, $shopwareVersion) {
+            ->with(static::callback(static function (WebhookEventMessage $message) use ($payload, $webhookId, $shopwareVersion): bool {
                 $actualPayload = $message->getPayload();
                 static::assertArrayHasKey('eventId', $actualPayload['source']);
                 unset($actualPayload['source']['eventId'], $actualPayload['source']['sequence']);
@@ -1194,7 +1194,7 @@ class WebhookManagerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static function (WebhookEventMessage $message) use ($appId, $webhookId, $expectedPayload) {
+            ->with(static::callback(static function (WebhookEventMessage $message) use ($appId, $webhookId, $expectedPayload): bool {
                 static::assertSame($appId, $message->getAppId());
                 static::assertSame($webhookId, $message->getWebhookId());
                 static::assertSame($appId, $message->getPartitionKey());
@@ -1208,7 +1208,7 @@ class WebhookManagerTest extends TestCase
 
                 return true;
             }))
-            ->willReturnCallback(static function (WebhookEventMessage $message) {
+            ->willReturnCallback(static function (WebhookEventMessage $message): Envelope {
                 return new Envelope($message);
             });
 
@@ -1234,12 +1234,12 @@ class WebhookManagerTest extends TestCase
         $bus = $this->createMock(MessageBusInterface::class);
         $bus->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static function (WebhookEventMessage $message) {
+            ->with(static::callback(static function (WebhookEventMessage $message): bool {
                 static::assertSame(WebhookEventMessage::DEFAULT_PARTITION_KEY, $message->getPartitionKey());
 
                 return true;
             }))
-            ->willReturnCallback(static function (WebhookEventMessage $message) {
+            ->willReturnCallback(static function (WebhookEventMessage $message): Envelope {
                 return new Envelope($message);
             });
 

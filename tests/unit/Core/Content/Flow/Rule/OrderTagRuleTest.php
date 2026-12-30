@@ -88,7 +88,7 @@ class OrderTagRuleTest extends TestCase
      * @param array<string> $ruleIdentifiers
      */
     #[DataProvider('getMatchValues')]
-    public function testRuleMatching(string $operator, bool $isMatching, array $ruleIdentifiers, $givenIdentifier): void
+    public function testRuleMatching(string $operator, bool $isMatching, array $ruleIdentifiers, string|array|null $givenIdentifier): void
     {
         $order = new OrderEntity();
         $tagCollection = new TagCollection();

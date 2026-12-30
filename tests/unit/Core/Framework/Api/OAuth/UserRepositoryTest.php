@@ -142,7 +142,7 @@ class UserRepositoryTest extends TestCase
         $queryBuilder->method('from')->willReturnSelf();
         $queryBuilder->method('where')->willReturnSelf();
         $queryBuilder->method('setParameter')->willReturnSelf();
-        $queryBuilder->method('fetchAssociative')->willReturnCallback(static function () use ($user) {
+        $queryBuilder->method('fetchAssociative')->willReturnCallback(static function () use ($user): array|false {
             if ($user !== null) {
                 return $user->jsonSerialize();
             }

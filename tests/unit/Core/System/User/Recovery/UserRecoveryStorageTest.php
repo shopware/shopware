@@ -4,7 +4,8 @@ namespace Shopware\Tests\Unit\Core\System\User\Recovery;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
-use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Types\Types;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -306,13 +307,12 @@ class UserRecoveryStorageTest extends TestCase
             ->method('transactional')
             ->willReturnCallback(fn (callable $callback) => $callback($connection));
 
-        $table = static::createStub(Table::class);
-        $table
-            ->method('hasColumn')
-            ->willReturnCallback(static fn (string $column): bool => $withLegacyHashColumn && $column === 'hash');
-
         $schemaManager = static::createStub(AbstractSchemaManager::class);
-        $schemaManager->method('introspectTableByUnquotedName')->willReturn($table);
+        $schemaManager->method('introspectTableColumnsByUnquotedName')->willReturn(
+            $withLegacyHashColumn
+                ? [Column::editor()->setUnquotedName('hash')->setTypeName(Types::STRING)->create()]
+                : []
+        );
 
         $connection->method('createSchemaManager')->willReturn($schemaManager);
 

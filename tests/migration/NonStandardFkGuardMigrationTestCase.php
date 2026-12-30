@@ -5,7 +5,6 @@ namespace Shopware\Tests\Migration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
-use Doctrine\DBAL\Schema\Table;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Migration\MigrationStep;
@@ -18,11 +17,8 @@ abstract class NonStandardFkGuardMigrationTestCase extends TestCase
 {
     protected function assertIndexCreationSurvivesNonStandardForeignKeyGuard(MigrationStep $migration, string $table): void
     {
-        $tableSchema = static::createStub(Table::class);
-        $tableSchema->method('hasIndex')->willReturn(false);
-
         $schemaManager = static::createStub(AbstractSchemaManager::class);
-        $schemaManager->method('introspectTableByUnquotedName')->willReturn($tableSchema);
+        $schemaManager->method('introspectTableIndexesByUnquotedName')->willReturn([]);
 
         $failure = new class(1553, 'Cannot drop index \'<unknown key name>\': needed in a foreign key constraint') extends DriverException {
             public function __construct(int $errorCode, string $message)

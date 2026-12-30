@@ -85,9 +85,7 @@ class MediaFolderEntity extends Entity
     public function getMedia(): MediaCollection
     {
         /** @deprecated tag:v6.8.0 - remove this fallback condition */
-        if ($this->media === null) {
-            $this->media = new MediaCollection();
-        }
+        $this->media ??= new MediaCollection();
 
         return $this->media;
     }

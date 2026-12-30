@@ -1,22 +1,18 @@
-{% block component_filter_multi_select_list_item %}
+{%- block component_filter_multi_select_list_item -%}
     <div class="filter-multi-select-item form-check">
-        {% set id = element.id %}
-        {% set name = element.translated.name %}
+        {%- set id = element.id -%}
+        {%- set name = element.translated['name'] -%}
 
-        {% block component_filter_multi_select_list_item_checkbox_input %}
-            <input type="checkbox"
-                   class="form-check-input filter-multi-select-checkbox"
-                   data-label="{{ name }}"
-                   value="{{ id }}"
-                   id="{{ id }}">
-        {% endblock %}
+        {%- block component_filter_multi_select_list_item_checkbox_input -%}
+            <input type="checkbox" class="form-check-input filter-multi-select-checkbox" data-label="{{ name }}" value="{{ id }}" id="{{ id }}">
+        {%- endblock -%}
 
-        {% block component_filter_multi_select_list_item_label_element %}
+        {%- block component_filter_multi_select_list_item_label_element -%}
             <label class="filter-multi-select-item-label form-check-label" for="{{ id }}">
-                {% block component_multi_select_list_item_label %}
+                {%- block component_multi_select_list_item_label -%}
                     {{ name }}
-                {% endblock %}
+                {%- endblock -%}
             </label>
-        {% endblock %}
+        {%- endblock -%}
     </div>
-{% endblock %}
+{%- endblock -%}

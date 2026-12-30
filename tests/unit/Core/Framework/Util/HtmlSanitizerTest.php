@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Util\HtmlPurifierConfigProvider;
 use Shopware\Core\Framework\Util\HtmlSanitizer;
 use Shopware\Core\Test\Annotation\DisabledFeatures;
 use Shopware\Core\Test\Stub\Framework\Util\NullRawDefinitionHtmlPurifierConfig;
@@ -244,6 +245,98 @@ class HtmlSanitizerTest extends TestCase
         $sanitizer = new HtmlSanitizer(cacheEnabled: false, sets: $this->sets, fieldSets: $this->fieldSets, enabled: false);
 
         static::assertSame('x', $sanitizer->stripTags('<b>x</b>'));
+    }
+
+    #[TestDox('Bypasses HTMLPurifier for safe plain text under default sets without changing output')]
+    #[DataProvider('safePlainTextProvider')]
+    public function testSafePlainTextBypassesHtmlPurifier(string $input): void
+    {
+        $configProvider = $this->createMock(HtmlPurifierConfigProvider::class);
+        $configProvider->method('allowsPlainTextBypass')->willReturn(true);
+        $configProvider->expects($this->never())->method('getConfig');
+
+        $sanitizer = new HtmlSanitizer(
+            cacheEnabled: false,
+            sets: $this->sets,
+            fieldSets: $this->fieldSets,
+            configProvider: $configProvider,
+        );
+
+        static::assertSame($input, $sanitizer->sanitize($input));
+        static::assertSame($input, $sanitizer->sanitize($input, ['b' => []], override: true));
+        static::assertSame($input, $sanitizer->sanitize($input, field: 'test.bootstrap'));
+    }
+
+    /**
+     * @return \Generator<string, array{string}>
+     */
+    public static function safePlainTextProvider(): \Generator
+    {
+        yield 'empty string' => [''];
+        yield 'plain ASCII' => ['Details'];
+        yield 'ASCII punctuation and quotes' => ['Please fill in "this" field (100% required).'];
+        yield 'UTF-8 umlauts and currency' => ['Luxuriöser Herrenmantel in Grau — 99,99 €'];
+        yield 'emoji and non-breaking space' => ["5\u{00A0}stars 🎉"];
+        yield 'tabs and spaces' => ["  col1\tcol2  "];
+    }
+
+    #[TestDox('Runs HTMLPurifier whenever input contains markup, entities, CR, control characters, or invalid UTF-8')]
+    #[DataProvider('unsafePlainTextProvider')]
+    public function testUnsafeOrTransformableTextRunsThroughHtmlPurifier(string $input, string $expected): void
+    {
+        $sanitizer = new HtmlSanitizer(cacheEnabled: false, sets: $this->sets, fieldSets: $this->fieldSets);
+
+        static::assertSame($expected, $sanitizer->sanitize($input));
+    }
+
+    /**
+     * @return \Generator<string, array{string, string}>
+     */
+    public static function unsafePlainTextProvider(): \Generator
+    {
+        yield 'HTML with disallowed script tag' => ['<script>alert(1)</script><b>bold</b>', '<b>bold</b>'];
+        yield 'lone less-than' => ['a < b', 'a &lt; b'];
+        yield 'lone greater-than' => ['5 > 3', '5 &gt; 3'];
+        yield 'lone ampersand' => ['Tom & Jerry', 'Tom &amp; Jerry'];
+        yield 'CRLF newline normalization' => ["line1\r\nline2", "line1\nline2"];
+        yield 'bare CR normalization' => ["line1\rline2", "line1\nline2"];
+        yield 'NUL control char stripped' => ["a\x00b", 'ab'];
+        yield 'DEL control char stripped' => ["a\x7fb", 'ab'];
+        yield 'C1 control char stripped' => ["a\u{0085}b", 'ab'];
+        yield 'Unicode non-character U+FFFE stripped' => ["a\u{FFFE}b", 'ab'];
+        yield 'Unicode non-character U+FFFF stripped' => ["a\u{FFFF}b", 'ab'];
+        yield 'invalid UTF-8 byte stripped' => ["a\xFFb", 'ab'];
+    }
+
+    #[TestDox('Does not bypass HTMLPurifier when an active set configures text-transforming options')]
+    public function testDoesNotBypassWhenSetHasTextTransformingOptions(): void
+    {
+        $sets = $this->sets;
+        $sets['autop'] = ['options' => ['AutoFormat.AutoParagraph' => true]];
+
+        $sanitizer = new HtmlSanitizer(
+            cacheEnabled: false,
+            sets: $sets,
+            fieldSets: ['test.autop' => ['sets' => ['basic', 'autop']]],
+        );
+
+        static::assertSame('<p>hello</p>', $sanitizer->sanitize('hello', field: 'test.autop'));
+    }
+
+    #[TestDox('Does not bypass HTMLPurifier when a custom HtmlPurifierConfigProvider is injected')]
+    public function testDoesNotBypassWhenCustomConfigProviderIsInjected(): void
+    {
+        $config = \HTMLPurifier_Config::createDefault();
+        $config->set('AutoFormat.AutoParagraph', true);
+
+        $sanitizer = new HtmlSanitizer(
+            cacheEnabled: false,
+            sets: $this->sets,
+            fieldSets: $this->fieldSets,
+            configProvider: new StaticHtmlPurifierConfigProvider($config),
+        );
+
+        static::assertSame('<p>plain text</p>', $sanitizer->sanitize('plain text'));
     }
 
     public static function stripTagsProvider(): \Generator

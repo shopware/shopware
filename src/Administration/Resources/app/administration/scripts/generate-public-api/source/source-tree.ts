@@ -46,13 +46,37 @@ export function sourceTreeOf(files: readonly string[], read: (file: string) => s
 /**
  * @private
  *
- * Reads the source files below `<administrationRoot>/src`, without specs, mocks and fixtures.
+ * The Administration sources of a bundle that ships them next to the Administration, such as the Storefront, by
+ * the name its files get in the tree and the folder of its sources.
  */
-export function readSourceTree(administrationRoot: string): SourceTree {
-    const files = fs
-        .readdirSync(path.join(administrationRoot, 'src'), { recursive: true, encoding: 'utf8' })
-        .map((file) => `src/${file.split(path.sep).join('/')}`)
-        .filter(isPublicApiSourceFile);
+export interface BundleSources {
+    name: string;
+    sourcePath: string;
+}
 
-    return sourceTreeOf(files, (file) => fs.readFileSync(path.join(administrationRoot, file), 'utf8'));
+/** The files below `directory` that can declare public API, by their path in the tree. */
+function sourceFilesBelow(directory: string, prefix: string): Map<string, string> {
+    return new Map(
+        fs
+            .readdirSync(directory, { recursive: true, encoding: 'utf8' })
+            .map((file): [string, string] => [`${prefix}/${file.split(path.sep).join('/')}`, path.join(directory, file)])
+            .filter(([file]) => isPublicApiSourceFile(file)),
+    );
+}
+
+/**
+ * @private
+ *
+ * Reads the source files below `<administrationRoot>/src`, without specs, mocks and fixtures, and those of the
+ * bundles below `<name>/src`.
+ */
+export function readSourceTree(administrationRoot: string, bundles: readonly BundleSources[] = []): SourceTree {
+    const files = new Map([
+        ...sourceFilesBelow(path.join(administrationRoot, 'src'), 'src'),
+        ...bundles.flatMap(({ name, sourcePath }) => [...sourceFilesBelow(sourcePath, `${name}/src`)]),
+    ]);
+
+    return sourceTreeOf([...files.keys()], (file) =>
+        fs.readFileSync(files.get(file) ?? path.join(administrationRoot, file), 'utf8'),
+    );
 }

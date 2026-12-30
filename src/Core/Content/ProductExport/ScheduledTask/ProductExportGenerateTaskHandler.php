@@ -56,7 +56,7 @@ final class ProductExportGenerateTaskHandler extends ScheduledTaskHandler
     }
 
     /**
-     * Loads the cron job exports of all active storefront and headless sales channels with one query,
+     * Loads the cron job exports of all storefront and headless sales channels with one query,
      * one row per export and sales channel it is generated for
      *
      * @return list<array<string, mixed>>
@@ -86,7 +86,6 @@ final class ProductExportGenerateTaskHandler extends ScheduledTaskHandler
                 WHERE product_export.generate_by_cronjob = 1
                   AND sales_channel.active = 1
                   AND storefront_sales_channel.`type_id` IN (:typeIds)
-                  AND storefront_sales_channel.active = 1
             SQL,
             ['typeIds' => Uuid::fromHexToBytesList(ProductExportEntity::ALLOWED_SALES_CHANNEL_TYPE_IDS)],
             ['typeIds' => ArrayParameterType::BINARY]

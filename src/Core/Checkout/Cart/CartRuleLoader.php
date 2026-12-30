@@ -68,10 +68,18 @@ class CartRuleLoader implements ResetInterface
 
             return $this->load($context, $cart, new CartBehavior($context->getPermissions()), false);
         } catch (CartTokenNotFoundException) {
-            $cart = $this->cartFactory->createNew($cartToken);
-
-            return $this->load($context, $cart, new CartBehavior($context->getPermissions()), true);
+            return $this->loadNew($context, $cartToken);
         }
+    }
+
+    /**
+     * @internal
+     */
+    public function loadNew(SalesChannelContext $context, string $cartToken): RuleLoaderResult
+    {
+        $cart = $this->cartFactory->createNew($cartToken);
+
+        return $this->load($context, $cart, new CartBehavior($context->getPermissions()), true);
     }
 
     public function loadByCart(SalesChannelContext $context, Cart $cart, CartBehavior $behaviorContext, bool $isNew = false): RuleLoaderResult

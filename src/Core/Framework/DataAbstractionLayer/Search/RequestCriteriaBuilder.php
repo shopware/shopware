@@ -178,6 +178,14 @@ class RequestCriteriaBuilder
             if ($criteria->getLimit() === null && $maxLimit !== null) {
                 $criteria->setLimit($maxLimit);
                 $criteria->addState(self::STATE_NO_EXPLICIT_LIMIT_IN_REQUEST);
+
+                if (
+                    Feature::isActive('v6.8.0.0')
+                    && !isset($payload['total-count-mode'])
+                    && $criteria->getTotalCountMode() === Criteria::TOTAL_COUNT_MODE_NONE
+                ) {
+                    $criteria->setTotalCountMode(Criteria::TOTAL_COUNT_MODE_EXACT);
+                }
             }
 
             if (isset($payload['page'])) {
@@ -210,7 +218,15 @@ class RequestCriteriaBuilder
         }
 
         if (isset($payload['grouping'])) {
-            foreach ($payload['grouping'] as $groupField) {
+            if (!\is_array($payload['grouping'])) {
+                throw DataAbstractionLayerException::expectedArrayWithType('grouping', \gettype($payload['grouping']));
+            }
+
+            foreach ($payload['grouping'] as $i => $groupField) {
+                if (!\is_string($groupField) || $groupField === '') {
+                    throw DataAbstractionLayerException::invalidGroupingQuery('The "grouping" parameter needs to be a list of field names', '/grouping/' . $i);
+                }
+
                 $criteria->addGroupField(new FieldGrouping($groupField));
             }
         }
@@ -468,6 +484,14 @@ class RequestCriteriaBuilder
         $limit = $criteria->getLimit() ?? 0;
 
         $offset = $limit * ($page - 1);
+        // An integer overflow turns the result into a float, see https://www.php.net/manual/en/language.types.integer.php#language.types.integer.overflow
+        // @phpstan-ignore function.alreadyNarrowedType
+        if (!\is_int($offset)) {
+            $searchRequestException->add(new InvalidPageQueryException($page), '/page');
+
+            return;
+        }
+
         $criteria->setOffset($offset);
     }
 
@@ -575,6 +599,12 @@ class RequestCriteriaBuilder
      */
     private function addSorting(mixed $sort, Criteria $criteria, EntityDefinition $definition, SearchRequestException $searchException): void
     {
+        if (!\is_array($sort) && !\is_string($sort)) {
+            $searchException->add(DataAbstractionLayerException::invalidSortQuery('The "sort" parameter needs to be a sorting array or a comma separated list of fields', '/sort'), '/sort');
+
+            return;
+        }
+
         try {
             if (\is_array($sort)) {
                 $sorting = $this->parseSorting($definition, $sort);

@@ -27,6 +27,7 @@ function verdict(findings: Finding[]): string {
 export function findingDetails(finding: Finding): string[] {
     return [
         finding.explanation,
+        finding.accepted === undefined ? undefined : `Accepted: ${finding.accepted}`,
         finding.fix === undefined ? undefined : `Fix: ${finding.fix}`,
         finding.possibleRename === undefined ? undefined : `Possible rename: ${finding.possibleRename}.`,
         finding.alsoAffects === undefined ? undefined : `Also affects: ${finding.alsoAffects.join(', ')}.`,
@@ -34,10 +35,7 @@ export function findingDetails(finding: Finding): string[] {
 }
 
 function formatFinding(finding: Finding): string[] {
-    const details = [
-        ...findingDetails(finding),
-        ...(finding.at === undefined ? [] : [`At: ${finding.at}`]),
-    ];
+    const details = [...findingDetails(finding), ...(finding.at === undefined ? [] : [`At: ${finding.at}`])];
 
     return [
         `  ${finding.rule}  ${finding.element}  ${finding.states.join(', ')}`,

@@ -36,10 +36,7 @@ export default Shopware.Component.wrapComponentConfig({
         },
     },
 
-    emits: [
-        'close',
-        'remove',
-    ],
+    emits: ['close', 'remove'],
 
     data() {
         return {

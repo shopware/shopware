@@ -10,6 +10,7 @@ use Mcp\Server\Stateless\StatelessProtocol;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Mcp\Http\McpHttpTransportFactory;
+use Shopware\Core\Framework\Mcp\McpException;
 use Shopware\Core\Framework\Mcp\McpProtocolEra;
 use Shopware\Core\Framework\Mcp\McpServerInstructions;
 use Shopware\Core\Framework\Mcp\Notification\McpListChangedNotificationSet;
@@ -20,6 +21,8 @@ use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Util\Exception\JsonDecodingException;
 use Shopware\Core\Framework\Util\Json;
 use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,16 +36,23 @@ use Symfony\Component\Uid\Uuid;
  * This endpoint uses the normal Store API sales-channel access key and
  * sales-channel context token instead of Admin API OAuth/integration keys.
  *
+ * The endpoint is switched on or off per sales channel with the system config value
+ * {@see self::CONFIG_KEY_ENABLED}, off by default. The sales channel access key is public,
+ * so the merchant decides per sales channel whether agents may connect at all. A sales
+ * channel without its own value uses the value for all sales channels. A disabled sales
+ * channel gets a 404 before the session ID check, the rate limiter and the protocol run.
+ *
  * No per-integration allowlist is applied here. The Admin API MCP endpoint
  * restricts capabilities per integration/user via McpAllowlistProvider, but
- * the Store API is intentionally open: any authenticated sales-channel client
- * can access all registered Store API MCP capabilities. Fine-grained access
- * control at the sales-channel level is a deliberate future extension point.
+ * on an enabled sales channel any authenticated client can access all
+ * registered Store API MCP capabilities.
  */
 #[Package('framework')]
 #[Route(defaults: [PlatformRequest::ATTRIBUTE_ROUTE_SCOPE => [StoreApiRouteScope::ID]])]
 class StoreApiMcpServerController
 {
+    public const CONFIG_KEY_ENABLED = 'core.mcp.storeApiEnabled';
+
     /**
      * @internal
      *
@@ -55,6 +65,7 @@ class StoreApiMcpServerController
         private readonly McpHttpTransportFactory $transportFactory,
         private readonly McpRateLimiter $rateLimiter,
         private readonly McpSessionIdValidator $sessionIdValidator,
+        private readonly SystemConfigService $systemConfigService,
         private readonly ?LoggerInterface $logger = null,
         private readonly ?McpListChangedNotifier $listChangedNotifier = null,
         private readonly ?SessionStoreInterface $sessionStore = null,
@@ -72,6 +83,8 @@ class StoreApiMcpServerController
         if ($this->server === null || !$this->transportFactory->isAvailable()) {
             return new Response(null, Response::HTTP_NOT_FOUND);
         }
+
+        $this->ensureEnabledForSalesChannel($request);
 
         $this->sessionIdValidator->validate($request);
         $this->rateLimiter->enforceForStoreApi($request);
@@ -98,6 +111,20 @@ class StoreApiMcpServerController
         McpServerInstructions::applyToStatelessDiscover($request, $response);
 
         return $response;
+    }
+
+    /**
+     * Fails closed: without a resolved sales channel context there is no sales channel to ask.
+     */
+    private function ensureEnabledForSalesChannel(Request $request): void
+    {
+        $salesChannelContext = $request->attributes->get(PlatformRequest::ATTRIBUTE_SALES_CHANNEL_CONTEXT_OBJECT);
+
+        if (!$salesChannelContext instanceof SalesChannelContext
+            || !$this->systemConfigService->getBool(self::CONFIG_KEY_ENABLED, $salesChannelContext->getSalesChannelId())
+        ) {
+            throw McpException::storeApiDisabled();
+        }
     }
 
     /**

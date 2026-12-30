@@ -130,16 +130,17 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-product-compa
     });
 
     // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
-    it.deprecated('v6.8.0.0').each([
-        ['isAgenticCommerce', (vm) => vm.isAgenticCommerce],
-    ])('should report the use of the deprecated member %s', async (member, use) => {
-        const wrapper = await createWrapper();
+    it.deprecated('v6.8.0.0').each([['isAgenticCommerce', (vm) => vm.isAgenticCommerce]])(
+        'should report the use of the deprecated member %s',
+        async (member, use) => {
+            const wrapper = await createWrapper();
 
-        // eslint-disable-next-line sw-test-rules/no-vm-access -- extensions reach the deprecated member on the instance
-        await use(wrapper.vm);
+            // eslint-disable-next-line sw-test-rules/no-vm-access -- extensions reach the deprecated member on the instance
+            await use(wrapper.vm);
 
-        expect(deprecations).toHaveTriggered(`sw-sales-channel-detail-product-comparison.${member} is deprecated.`);
-    });
+            expect(deprecations).toHaveTriggered(`sw-sales-channel-detail-product-comparison.${member} is deprecated.`);
+        },
+    );
 
     describe('core use of the deprecated Agentic Commerce members', () => {
         afterEach(() => {
@@ -147,7 +148,7 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-product-compa
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
-        it.deprecated('v6.8.0.0')('applies an override of isAgenticCommerce without reporting it', async () => {
+        it.deprecated('v6.8.0.0')('applies an override of isAgenticCommerce, reporting only the override', async () => {
             Shopware.Component.override('sw-sales-channel-detail-product-comparison', {
                 computed: {
                     isAgenticCommerce() {
@@ -159,8 +160,9 @@ describe('src/module/sw-sales-channel/view/sw-sales-channel-detail-product-compa
             const wrapper = await createWrapper();
 
             expect(wrapper.find('.sw-sales-channel-detail-product-comparison__reset-action').exists()).toBe(true);
+            expect(deprecations).toHaveTriggered('overrides the deprecated computed "isAgenticCommerce"');
             expect(deprecations).not.toHaveTriggered(
-                'sw-sales-channel-detail-product-comparison.isAgenticCommerce is deprecated',
+                /^sw-sales-channel-detail-product-comparison\.isAgenticCommerce is deprecated/,
             );
         });
 

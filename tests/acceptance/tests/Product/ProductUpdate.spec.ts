@@ -32,12 +32,7 @@ test(
 
         await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
 
-        await test.step('Update description, price and stock', async () => {
-            // The editor sets its content once the product is loaded, which would overwrite earlier input.
-            await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(initialDescription);
-            // Filled directly: the Meteor text editor has no visible focus indicator, which fails the a11y check of fillsIn.
-            await AdminProductDetail.descriptionEditor.fill(updatedDescription);
-            await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(updatedDescription);
+        await test.step('Update price and stock', async () => {
             await ShopAdmin.fillsIn(AdminProductDetail.priceGrossInput, updatedGrossPrice);
             await ShopAdmin.fillsIn(AdminProductDetail.stockInput, updatedStock);
         });
@@ -56,9 +51,29 @@ test(
             await ShopAdmin.attemptsTo(UploadImage(imageName));
         });
 
-        await test.step('Save the product and validate the updated data', async () => {
+        // Last before saving: the Meteor text editor drops input made while it is still initialising.
+        await test.step('Update description', async () => {
+            // The editor sets its content once the product is loaded, which would overwrite earlier input.
+            await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(initialDescription);
+            // Filled directly: the Meteor text editor has no visible focus indicator, which fails the a11y check of fillsIn.
+            await AdminProductDetail.descriptionEditor.fill(updatedDescription);
+            await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(updatedDescription);
+        });
+
+        await test.step('Save the product', async () => {
             await ShopAdmin.attemptsTo(SaveProduct());
-            await AdminProductDetail.page.reload();
+        });
+
+        await test.step('Validate the updated stock in the product listing', async () => {
+            await ShopAdmin.goesTo(AdminProductListing.url([product.productNumber]));
+            const productRow = await AdminProductListing.getProductRow(product.productNumber);
+
+            await ShopAdmin.expects(productRow.productStock).toHaveText(updatedStock);
+        });
+
+        await test.step('Validate the updated data on the product detail page', async () => {
+            // Coming back from the listing loads the product from the server again, without re-booting the Administration.
+            await ShopAdmin.goesTo(AdminProductDetail.url(product.id));
 
             await ShopAdmin.expects(AdminProductDetail.descriptionEditor).toHaveText(updatedDescription);
             await ShopAdmin.expects(AdminProductDetail.priceGrossInput).toHaveValue(updatedGrossPrice);
@@ -68,13 +83,6 @@ test(
                 DefaultSalesChannel.salesChannel.name,
             );
             await ShopAdmin.expects(AdminProductDetail.productImage.first()).toHaveAttribute('alt', imageName);
-        });
-
-        await test.step('Validate the updated stock in the product listing', async () => {
-            await ShopAdmin.goesTo(AdminProductListing.url([product.productNumber]));
-            const productRow = await AdminProductListing.getProductRow(product.productNumber);
-
-            await ShopAdmin.expects(productRow.productStock).toHaveText(updatedStock);
         });
     },
 );

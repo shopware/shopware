@@ -92,12 +92,12 @@ class ResetPasswordRouteTest extends TestCase
     {
         $email = " \u{00A0}Customer@Example.com\u{3000}  ";
         $ip = '10.0.0.1';
-        $expectedEmailKey = 'customer@example.com';
+        $expectedEmailKey = Uuid::randomHex();
         $expectedCombinedKey = $expectedEmailKey . '-' . $ip;
         $context = Generator::generateSalesChannelContext();
 
         $customer = new CustomerEntity();
-        $customer->setId(Uuid::randomHex());
+        $customer->setId($expectedEmailKey);
         $customer->setEmail($email);
 
         $recoveryService = $this->createMock(CustomerRecoveryService::class);
@@ -110,6 +110,7 @@ class ResetPasswordRouteTest extends TestCase
         $resetIfConfiguredCalls = [];
 
         $rateLimiter = $this->createMock(RateLimiter::class);
+        $rateLimiter->expects($this->once())->method('ensureAccepted')->with(RateLimiter::CUSTOMER_RECOVERY_TOKEN, $ip);
         $rateLimiter->expects($this->exactly(2))
             ->method('reset')
             ->willReturnCallback(function (string $route, string $key) use (&$resetCalls): void {

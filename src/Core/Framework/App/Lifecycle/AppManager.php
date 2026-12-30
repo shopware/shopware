@@ -200,6 +200,8 @@ class AppManager
             false
         );
 
+        $this->activeAppsLoader->reset();
+
         $event = new AppUpdatedEvent($appEntity, $manifest, $context);
         $this->eventDispatcher->dispatch($event);
         $this->scriptExecutor->execute(new AppUpdatedHook($event));

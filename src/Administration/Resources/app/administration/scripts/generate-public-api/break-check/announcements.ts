@@ -21,6 +21,16 @@ function isReleased({ version }: Marker, flags: FlagContext): boolean {
 /**
  * @private
  *
+ * A marker is due with the next major when a minor before it released the version it names, or when it names
+ * the next major itself.
+ */
+export function isDueWithMajor(marker: Marker, flags: FlagContext): boolean {
+    return isReleased(marker, flags) || marker.version === flags.majorVersion;
+}
+
+/**
+ * @private
+ *
  * The markers of the changed element: at the base commit in a flag state, and at the head commit.
  */
 export interface MarkerSources {
@@ -38,10 +48,7 @@ function dueMarkers(markers: MarkerSources, states: FlagState[], flags: FlagCont
     const fromBase = states.flatMap(markers.base).filter((marker) => isReleased(marker, flags) || isForMajor(marker));
     const fromHead = markers.head.filter(isForMajor);
 
-    return [
-        ...fromBase,
-        ...fromHead,
-    ];
+    return [...fromBase, ...fromHead];
 }
 
 /**

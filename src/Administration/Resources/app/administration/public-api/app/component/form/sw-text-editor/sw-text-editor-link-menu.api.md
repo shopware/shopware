@@ -5,7 +5,7 @@
 API report of component `sw-text-editor-link-menu` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-text-editor-link-menu  private  ts  [private]
+component sw-text-editor-link-menu  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-text-editor/sw-text-editor-link-menu/index.ts  [private]
   template src/app/component/form/sw-text-editor/sw-text-editor-link-menu/sw-text-editor-link-menu.html.twig  [private]

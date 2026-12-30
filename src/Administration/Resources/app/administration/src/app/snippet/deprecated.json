@@ -1,0 +1,9 @@
+{
+    "global.sw-condition.condition.cartTaxDisplay.gross": "@deprecated tag:v6.8.0 - Use {@link global.sw-condition-generic.cartTaxDisplay.taxDisplay.options.gross} instead.",
+    "global.sw-condition.condition.cartTaxDisplay.net": "@deprecated tag:v6.8.0 - Use {@link global.sw-condition-generic.cartTaxDisplay.taxDisplay.options.net} instead.",
+    "global.sw-condition.condition.lineItemOfTypeRule.product": "@deprecated tag:v6.8.0 - Use {@link global.sw-condition-generic.cartLineItemOfType.lineItemType.options.product} instead.",
+    "global.sw-condition.condition.lineItemOfTypeRule.discount_surcharge": "@deprecated tag:v6.8.0 - Use {@link global.sw-condition-generic.cartLineItemOfType.lineItemType.options.promotion} instead.",
+    "global.sw-condition.condition.promotionCodeOfTypeRule.global": "@deprecated tag:v6.8.0 - Use {@link global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.global} instead.",
+    "global.sw-condition.condition.promotionCodeOfTypeRule.fixed": "@deprecated tag:v6.8.0 - Use {@link global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.fixed} instead.",
+    "global.sw-condition.condition.promotionCodeOfTypeRule.individual": "@deprecated tag:v6.8.0 - Use {@link global.sw-condition-generic.promotionCodeOfType.promotionCodeType.options.individual} instead."
+}

@@ -1048,7 +1048,7 @@ class RecalculationServiceTest extends TestCase
             $positions = new DeliveryPositionCollection();
             $positions->add($position);
 
-            $split = new Delivery(
+            return new Delivery(
                 $positions,
                 $delivery->getDeliveryDate(),
                 $delivery->getShippingMethod(),
@@ -1056,8 +1056,6 @@ class RecalculationServiceTest extends TestCase
                 new CalculatedPrice($shippingCosts, $shippingCosts, new CalculatedTaxCollection(), new TaxRuleCollection()),
                 $id
             );
-
-            return $split;
         };
 
         // the expensive delivery gets the lower id, so the recalculation loads it first
@@ -2059,10 +2057,8 @@ class RecalculationServiceTest extends TestCase
 
         $cart->add($lineItem);
 
-        $cart = static::getContainer()->get(Processor::class)
+        return static::getContainer()->get(Processor::class)
             ->process($cart, $this->salesChannelContext, new CartBehavior());
-
-        return $cart;
     }
 
     /**

@@ -413,6 +413,12 @@
                     "minimum": 1,
                     "title": "Timeout in seconds for app webhook MCP tool calls."
                 },
+                "listen_streams_per_principal": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 3,
+                    "title": "Open subscriptions/listen streams one Admin API client may hold at the same time on the stateless protocol revision. Each stream holds a PHP worker for up to 25 seconds. The count is per host with the default flock LOCK_DSN and across hosts with a shared lock store like Redis."
+                },
                 "tool_result_cache_ttl": {
                     "type": "integer",
                     "minimum": 60,
@@ -428,8 +434,8 @@
                                 "legacy",
                                 "auto"
                             ],
-                            "default": "legacy",
-                            "title": "MCP protocol revisions the Admin API endpoint serves. \"legacy\" serves the handshake revisions up to 2025-11-25. \"auto\" also serves the stateless 2026-07-28 revision, and the client picks."
+                            "default": "auto",
+                            "title": "MCP protocol revisions the Admin API endpoint serves. \"auto\" (default) serves the handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision, and the client picks. \"legacy\" serves only the handshake revisions."
                         },
                         "store_api": {
                             "type": "string",
@@ -437,8 +443,8 @@
                                 "legacy",
                                 "auto"
                             ],
-                            "default": "legacy",
-                            "title": "MCP protocol revisions the Store API endpoint serves. \"legacy\" serves the handshake revisions up to 2025-11-25. \"auto\" also serves the stateless 2026-07-28 revision, and the client picks."
+                            "default": "auto",
+                            "title": "MCP protocol revisions the Store API endpoint serves. \"auto\" (default) serves the handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision, and the client picks. \"legacy\" serves only the handshake revisions."
                         }
                     },
                     "title": "MCP protocol revisions each endpoint serves."
@@ -633,6 +639,12 @@
                     "$ref": "#/definitions/rate_limiter_config"
                 },
                 "user_recovery_token": {
+                    "$ref": "#/definitions/rate_limiter_config"
+                },
+                "customer_recovery_token": {
+                    "$ref": "#/definitions/rate_limiter_config"
+                },
+                "customer_password": {
                     "$ref": "#/definitions/rate_limiter_config"
                 },
                 "contact_form": {
@@ -1067,6 +1079,12 @@
             "properties": {
                 "batch_size": {
                     "type": "integer"
+                },
+                "indexing_batch_size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 500,
+                    "description": "Default number of IDs per DAL indexing message and entity batch in product and category updaters, also used for Admin OpenSearch document-family expansion."
                 },
                 "max_rule_prices": {
                     "type": "integer"
@@ -1703,6 +1721,27 @@
                         "null"
                     ],
                     "default": null
+                },
+                "archive_packages_url": {
+                    "description": "Base URL of the translation packages. `translation:download --package`, `--release` and `--major` read `<url>/<package>/manifest.json`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "default": null
+                },
+                "package_files_url": {
+                    "description": "Base URL of the single files of a translation package. An installation of a Shopware release reads `<url>/<package>/translations` and `<url>/<package>/crowdin-metadata.json`.",
+                    "type": [
+                        "string",
+                        "null"
+                    ],
+                    "default": null
+                },
+                "enforce_release_package": {
+                    "description": "Always read the translation package of the installed Shopware release. The Administration cannot switch to the newest translations then.",
+                    "type": "boolean",
+                    "default": false
                 },
                 "scheduled_task": {
                     "type": "object",

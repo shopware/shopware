@@ -1278,9 +1278,7 @@ class SalesChannelProxyControllerTest extends TestCase
 
         $categoryData = $data;
         $categoryData['active'] = true;
-        if (!isset($categoryData['id'])) {
-            $categoryData['id'] = Uuid::randomHex();
-        }
+        $categoryData['id'] ??= Uuid::randomHex();
 
         $this->getBrowser()->jsonRequest('POST', $baseResource, $categoryData);
         $response = $this->getBrowser()->getResponse();
@@ -1541,9 +1539,7 @@ class SalesChannelProxyControllerTest extends TestCase
     {
         $browser->request('GET', $this->getUrl($salesChannelId, 'checkout/cart'));
 
-        $cart = json_decode($browser->getResponse()->getContent() ?: '', true, 512, \JSON_THROW_ON_ERROR);
-
-        return $cart;
+        return json_decode($browser->getResponse()->getContent() ?: '', true, 512, \JSON_THROW_ON_ERROR);
     }
 
     /**

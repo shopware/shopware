@@ -3,7 +3,7 @@
  *
  * Runs the break check on two commits of this repository:
  *
- *     composer admin:check-public-api -- [--github] [--report-only] [--json <file>] <base> <head>
+ *     composer admin:check-public-api -- [--github] [--report-only] [--json <file>] [--details <url>] <base> <head>
  *
  * It prints the findings of the change and fails when it has unannounced breaks.
  */

@@ -51,12 +51,7 @@ async function createWrapper({ featureActive = false } = {}) {
                 },
                 'mt-button': {
                     emits: ['click'],
-                    props: [
-                        'block',
-                        'disabled',
-                        'size',
-                        'variant',
-                    ],
+                    props: ['block', 'disabled', 'size', 'variant'],
                     template: '<button class="mt-button" @click="$emit(\'click\')"><slot></slot></button>',
                 },
                 'sw-customer-address-form': {

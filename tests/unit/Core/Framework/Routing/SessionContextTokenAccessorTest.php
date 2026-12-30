@@ -49,6 +49,7 @@ class SessionContextTokenAccessorTest extends TestCase
         static::assertIsString($token);
         static::assertSame(32, \strlen($token));
         static::assertSame($token, $request->headers->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
+        static::assertSame($token, $request->attributes->get(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN));
         static::assertSame($session->getId(), $session->get(SessionContextTokenAccessor::SESSION_ID_KEY));
     }
 
@@ -62,6 +63,7 @@ class SessionContextTokenAccessorTest extends TestCase
         $this->accessor()->start($request);
 
         static::assertSame('already-there', $session->get(PlatformRequest::HEADER_CONTEXT_TOKEN));
+        static::assertFalse($request->attributes->has(SessionContextTokenAccessor::ATTRIBUTE_NEW_CONTEXT_TOKEN));
     }
 
     public function testStartAlsoStampsTheCurrentSubRequest(): void

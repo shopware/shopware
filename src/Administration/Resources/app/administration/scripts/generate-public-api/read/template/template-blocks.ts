@@ -65,7 +65,9 @@ function lineBreaksOf(text: string): string {
 }
 
 function markersOf(comments: string[]): Marker[] {
-    return comments.flatMap(parseTemplateMarkers).flatMap((match) => ('marker' in match ? [match.marker] : []));
+    return comments
+        .flatMap((comment) => parseTemplateMarkers(comment))
+        .flatMap((match) => ('marker' in match ? [match.marker] : []));
 }
 
 /** Where the content of an element starts and ends. A self-closing element has none. */

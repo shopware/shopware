@@ -45,9 +45,8 @@ Every generated SFC must pass the real build transform (`build/vue-setup-transfo
 That gate proves the output _compiles_, not that it _behaves the same_, so shapes that would compile
 into different behaviour are refused separately (see below).
 
-A component whose entry point was explicitly replaced is never rediscovered: its `index.js` is a
-re-export, which the discovery pass does not recognise as a component. Draft-only re-runs report
-the existing draft and leave it untouched.
+A component whose entry point was explicitly replaced is never rediscovered: its `index.js` is a re-export or a lazy registration of the `.vue` file, and the discovery pass recognises neither as a component.
+Draft-only re-runs report the existing draft and leave it untouched.
 
 ### TODO modes
 
@@ -87,6 +86,14 @@ destructive path, because only its template stands on its own.
 Inline `Component.override('name', { … })` configs own no directory and never reach the component
 discovery. They are counted separately and reported as one info line — reporting only, the codemod
 cannot convert them.
+
+### Inline registrations
+
+An inline `Component.register('name', { … })` or `Component.extend('name', 'parent', { … })` at the top level of an `index.js` or `index.ts` registers that directory, and its options are converted like a default export.
+With `--replace-originals`, a `full` one becomes `Shopware.Component.register('name', () => import('./name.vue'))`, and the rest of the file moves into the SFC's module script, where it runs when the component is first loaded.
+A file with exports, side-effect imports other than stylesheets, declarations that call anything but Shopware lookups such as `getComponentHelper()` or pure built-ins such as `new Set()`, or statements other than imports and declarations gets a draft only (`partial`), because that code may have to run at plugin boot.
+An import with bindings moves into the SFC as well; the codemod assumes the imported module registers nothing when it loads.
+Inline `register` and `extend` calls that own no directory are listed by name, with the reason.
 
 ## Component names
 

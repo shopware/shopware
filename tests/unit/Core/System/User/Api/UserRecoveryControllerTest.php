@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\System\User\Api\UserRecoveryController;
 use Shopware\Core\System\User\Recovery\UserRecoveryRecipientStruct;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
@@ -23,13 +24,13 @@ use Symfony\Component\HttpFoundation\Response;
 #[CoversClass(UserRecoveryController::class)]
 class UserRecoveryControllerTest extends TestCase
 {
-    public function testUpdateUserPasswordResetsAllRateLimiters(): void
+    public function testPasswordUpdatePreservesTheNetworkTokenLimit(): void
     {
         $username = " \u{00A0}Admin\u{3000}  ";
         $email = " \u{00A0}Admin@Example.com\u{3000}  ";
         $ip = '10.0.0.1';
-        $expectedUsernameKey = 'admin';
-        $expectedEmailKey = 'admin@example.com';
+        $expectedUsernameKey = RateLimitKey::getIdentifierKey('admin');
+        $expectedEmailKey = RateLimitKey::getIdentifierKey('admin@example.com');
 
         $user = self::recovery($username, $email);
 
@@ -44,7 +45,7 @@ class UserRecoveryControllerTest extends TestCase
         $rateLimiter->expects($this->once())
             ->method('ensureAccepted')
             ->with(RateLimiter::USER_RECOVERY_TOKEN, $ip);
-        $rateLimiter->expects($this->exactly(3))
+        $rateLimiter->expects($this->exactly(2))
             ->method('reset')
             ->willReturnCallback(function (string $route, string $key) use (&$resetCalls): void {
                 $resetCalls[] = [$route, $key];
@@ -67,7 +68,6 @@ class UserRecoveryControllerTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
 
         static::assertSame([
-            [RateLimiter::USER_RECOVERY_TOKEN, $ip],
             [RateLimiter::OAUTH, $expectedUsernameKey . '-' . $ip],
             [RateLimiter::USER_RECOVERY, $expectedEmailKey . '-' . $ip],
         ], $resetCalls);
@@ -104,8 +104,8 @@ class UserRecoveryControllerTest extends TestCase
 
         static::assertSame([
             [RateLimiter::USER_RECOVERY_CLIENT, $expectedClientKey],
-            [RateLimiter::USER_RECOVERY, 'admin@example.com-' . $ip],
-            [RateLimiter::USER_RECOVERY_USER, 'admin@example.com'],
+            [RateLimiter::USER_RECOVERY, RateLimitKey::getIdentifierKey('admin@example.com') . '-' . $expectedClientKey],
+            [RateLimiter::USER_RECOVERY_USER, RateLimitKey::getIdentifierKey('admin@example.com')],
         ], $calls);
     }
 

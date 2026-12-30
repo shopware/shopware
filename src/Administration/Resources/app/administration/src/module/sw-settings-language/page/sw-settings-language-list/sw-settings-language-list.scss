@@ -21,6 +21,26 @@
         }
     }
 
+    &__button-translation-source .mt-icon {
+        padding: var(--scale-size-4);
+    }
+
+    .sw-tooltip--wrapper:has(> .sw-settings-language-list__button-update-snippets) {
+        &:has(+ .sw-tooltip--wrapper > .sw-settings-language-list__translation-source) > .mt-button {
+            border-top-right-radius: 0;
+            border-bottom-right-radius: 0;
+        }
+
+        + .sw-tooltip--wrapper:has(> .sw-settings-language-list__translation-source) {
+            margin-left: calc(-1 * var(--scale-size-8) - 1px);
+
+            .sw-settings-language-list__button-translation-source {
+                border-top-left-radius: 0;
+                border-bottom-left-radius: 0;
+            }
+        }
+    }
+
     &__default-label {
         display: inline-flex;
         align-items: center;

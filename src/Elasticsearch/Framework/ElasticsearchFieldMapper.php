@@ -123,12 +123,10 @@ class ElasticsearchFieldMapper
             }
 
             $itemId = $item['id'] ?? '';
-            if (!isset($groupedItems[$itemId])) {
-                $groupedItems[$itemId] = [
-                    'id' => $itemId,
-                    '_count' => 1,
-                ];
-            }
+            $groupedItems[$itemId] ??= [
+                'id' => $itemId,
+                '_count' => 1,
+            ];
 
             foreach ($translatedFields as $field) {
                 if (($item[$field] ?? '') !== '') {
@@ -202,6 +200,14 @@ class ElasticsearchFieldMapper
              * See https://github.com/shopware/shopware/issues/4459
              */
             if ($type === CustomFieldTypes::TEXT) {
+                continue;
+            }
+
+            if ($type === CustomFieldTypes::HTML) {
+                if (\is_string($customField) && $customField !== '') {
+                    $customFields[$name] = ElasticsearchIndexingUtils::stripHtml($customField);
+                }
+
                 continue;
             }
 

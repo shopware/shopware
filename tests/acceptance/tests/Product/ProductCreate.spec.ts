@@ -1,6 +1,9 @@
 import { test, translate } from '@fixtures/AcceptanceTest';
 import type { ProductCreationType, ProductFormData } from '@shopware-ag/acceptance-test-suite';
 
+const LISTING_FILTERS_APPLIED_URL = /[?&]grid\.filter\.product=/;
+const SUGGESTED_PRODUCT_NUMBER = /^\D*\d+$/;
+
 function buildProductData(uniqueId: string, creationType: ProductCreationType = 'physical'): ProductFormData {
     return {
         name: `Test product - ${uniqueId}`,
@@ -41,9 +44,13 @@ test(
 
         await test.step('Open the product creation form from the product listing', async () => {
             await ShopAdmin.goesTo(AdminProductListing.url());
+            await ShopAdmin.expects(AdminProductListing.page).toHaveURL(LISTING_FILTERS_APPLIED_URL, { timeout: 30_000 });
             await AdminProductListing.addProductButton.click();
 
             await ShopAdmin.expects(AdminProductCreate.page).toHaveURL(/#\/sw\/product\/create\/base/);
+            await ShopAdmin.expects(AdminProductCreate.productNumberInput).toHaveValue(SUGGESTED_PRODUCT_NUMBER, {
+                timeout: 30_000,
+            });
         });
 
         await test.step('Create the product and validate its saved data', async () => {
@@ -89,6 +96,7 @@ test(
 
         await test.step('Open the digital product creation form from the product listing', async () => {
             await ShopAdmin.goesTo(AdminProductListing.url());
+            await ShopAdmin.expects(AdminProductListing.page).toHaveURL(LISTING_FILTERS_APPLIED_URL, { timeout: 30_000 });
             await AdminProductListing.addProductContextMenuButton.click();
             await AdminProductListing.addDigitalProductLink.click();
 
@@ -96,6 +104,9 @@ test(
             await ShopAdmin.expects(AdminProductCreate.page).toHaveURL(
                 /#\/sw\/product\/create\/base\?(creationType=digital|creationStates=is-download)/,
             );
+            await ShopAdmin.expects(AdminProductCreate.productNumberInput).toHaveValue(SUGGESTED_PRODUCT_NUMBER, {
+                timeout: 30_000,
+            });
         });
 
         await test.step('Create the digital product and validate its file', async () => {
@@ -163,6 +174,7 @@ test(
 
         await test.step('Open the product creation form from the product listing', async () => {
             await ShopAdmin.goesTo(AdminProductListing.url());
+            await ShopAdmin.expects(AdminProductListing.page).toHaveURL(LISTING_FILTERS_APPLIED_URL, { timeout: 30_000 });
             await AdminProductListing.addProductButton.click();
 
             await ShopAdmin.expects(AdminProductCreate.page).toHaveURL(/#\/sw\/product\/create\/base/);
@@ -170,7 +182,9 @@ test(
 
         await test.step('Validate that a product number is suggested', async () => {
             await ShopAdmin.expects(AdminProductCreate.productNumberInput).toBeVisible();
-            await ShopAdmin.expects(AdminProductCreate.productNumberInput).toHaveValue(/^\D*\d+$/);
+            await ShopAdmin.expects(AdminProductCreate.productNumberInput).toHaveValue(SUGGESTED_PRODUCT_NUMBER, {
+                timeout: 30_000,
+            });
             previewProductNumber = splitProductNumber(await AdminProductCreate.productNumberInput.inputValue());
         });
 
@@ -198,7 +212,7 @@ test(
             await ShopAdmin.expects(AdminProductDetail.nameInput).toBeEditable();
             await ShopAdmin.expects(AdminProductDetail.priceGrossInput).toHaveValue(productData.grossPrice);
             await ShopAdmin.expects(AdminProductDetail.stockInput).toHaveValue(productData.stock!);
-            await ShopAdmin.expects(AdminProductDetail.productNumberInput).toHaveValue(/^\D*\d+$/);
+            await ShopAdmin.expects(AdminProductDetail.productNumberInput).toHaveValue(SUGGESTED_PRODUCT_NUMBER);
             duplicateProductNumber = await AdminProductDetail.productNumberInput.inputValue();
         });
 

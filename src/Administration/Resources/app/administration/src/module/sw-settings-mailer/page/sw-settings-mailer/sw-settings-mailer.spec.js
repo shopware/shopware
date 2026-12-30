@@ -14,12 +14,11 @@ describe('src/module/sw-settings-mailer/page/sw-settings-mailer', () => {
                     renderStubDefaultSlot: true,
                     stubs: {
                         'sw-page': {
-                            template: '<div />',
+                            template: '<div><slot name="content"></slot></div>',
                         },
                         'sw-button-process': true,
                         'sw-skeleton': true,
                         'sw-select-field': true,
-                        'sw-radio-field': true,
                         'sw-settings-mailer-smtp': true,
                         'sw-card-view': true,
                     },
@@ -214,19 +213,6 @@ describe('src/module/sw-settings-mailer/page/sw-settings-mailer', () => {
     it('should display and allow selection of email sendmail options', async () => {
         const wrapper = await createSettingsMailer();
 
-        // Verify options are correct
-        expect(wrapper.vm.emailSendmailOptions).toEqual([
-            {
-                value: '-bs',
-                name: 'sw-settings-mailer.sendmail.sync',
-            },
-            {
-                value: '-t -i',
-                name: 'sw-settings-mailer.sendmail.async',
-            },
-        ]);
-
-        // Set the mailer settings directly
         await wrapper.setData({
             mailerSettings: {
                 'core.mailerSettings.emailAgent': 'local',
@@ -234,7 +220,29 @@ describe('src/module/sw-settings-mailer/page/sw-settings-mailer', () => {
             },
         });
 
-        // Verify the value was set correctly
-        expect(wrapper.vm.mailerSettings['core.mailerSettings.sendMailOptions']).toBe('-bs');
+        const sendmailOptions = wrapper.getComponent('.sw-settings-mailer__radio-selection .mt-radio-group-root');
+        expect(sendmailOptions.findAll('.mt-radio-group-item__label').map((label) => label.text())).toEqual([
+            'sw-settings-mailer.sendmail.sync',
+            'sw-settings-mailer.sendmail.async',
+        ]);
+        expect(wrapper.get('#sw-settings-mailer__sendmail-option-0').element.checked).toBe(true);
+
+        const asyncOption = wrapper.get('#sw-settings-mailer__sendmail-option-1');
+        await asyncOption.trigger('click');
+        await asyncOption.trigger('change');
+
+        expect(sendmailOptions.props('modelValue')).toBe('-t -i');
+    });
+
+    it('should hide the sendmail options for other email agents', async () => {
+        const wrapper = await createSettingsMailer();
+
+        await wrapper.setData({
+            mailerSettings: {
+                'core.mailerSettings.emailAgent': 'smtp',
+            },
+        });
+
+        expect(wrapper.find('#sw-settings-mailer__sendmail-option-0').exists()).toBe(false);
     });
 });

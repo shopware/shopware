@@ -7,6 +7,7 @@ use Monolog\Level;
 use Shopware\Core\Content\Category\Service\CategoryBreadcrumbBuilder;
 use Shopware\Core\Content\Product\Aggregate\ProductVisibility\ProductVisibilityDefinition;
 use Shopware\Core\Content\Product\ProductDefinition;
+use Shopware\Core\Content\Product\SalesChannel\AbstractProductCloseoutFilterFactory;
 use Shopware\Core\Content\Product\SalesChannel\ProductAvailableFilter;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductCollection;
 use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
@@ -32,6 +33,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\Filter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\NotEqualsFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\OrFilter;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\RangeFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Locale\LanguageLocaleCodeProvider;
@@ -41,6 +43,7 @@ use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceInterfac
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextServiceParameters;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelRepository;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Twig\Environment;
 
@@ -70,7 +73,9 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
         private readonly ProductDefinition $productDefinition,
         private readonly LanguageLocaleCodeProvider $languageLocaleProvider,
         TwigVariableParserFactory $parserFactory,
-        private readonly CategoryBreadcrumbBuilder $breadcrumbBuilder
+        private readonly CategoryBreadcrumbBuilder $breadcrumbBuilder,
+        private readonly SystemConfigService $systemConfigService,
+        private readonly AbstractProductCloseoutFilterFactory $productCloseoutFilterFactory,
     ) {
         $this->twigVariableParser = $parserFactory->getParser($twig);
     }
@@ -146,6 +151,13 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
             $criteria->addFilter($this->createAvailableFilterWithoutActiveCheck($context->getSalesChannelId()));
         }
 
+        if ($this->systemConfigService->getBool('core.listing.hideCloseoutProductsWhenOutOfStock', $context->getSalesChannelId())) {
+            $criteria->addFilter(new OrFilter([
+                new RangeFilter('childCount', [RangeFilter::GT => 0]),
+                $this->productCloseoutFilterFactory->create($context),
+            ]));
+        }
+
         foreach ($associations as $association) {
             $criteria->addAssociation($association);
         }
@@ -175,8 +187,9 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
         );
 
         $result = $iterator->fetch();
+        $noProducts = $result === null && $offset === 0;
 
-        if ($result === null && $offset === 0) {
+        if ($noProducts) {
             $exception = ProductExportException::productExportNotFound($productExport->getId());
 
             $loggingEvent = new ProductExportLoggingEvent(
@@ -188,10 +201,12 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
 
             $this->eventDispatcher->dispatch($loggingEvent);
 
-            $this->translator->resetInjection();
-            $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
+            if (!$exportBehavior->allowEmpty()) {
+                $this->translator->resetInjection();
+                $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
 
-            throw $exception;
+                throw $exception;
+            }
         }
 
         $content = '';
@@ -271,11 +286,11 @@ class ProductExportGenerator implements ProductExportGeneratorInterface
 
         $this->connection->delete('sales_channel_api_context', ['token' => $contextToken]);
 
-        if ($content === '' && !$exportBehavior->batchMode()) {
+        if ($content === '' && !$exportBehavior->batchMode() && !$exportBehavior->allowEmpty()) {
             return null;
         }
 
-        $errors = $exportBehavior->batchMode() && !$exportBehavior->generateHeader() && !$exportBehavior->generateFooter()
+        $errors = $noProducts || ($exportBehavior->batchMode() && !$exportBehavior->generateHeader() && !$exportBehavior->generateFooter())
             ? []
             : $this->productExportValidator->validate($productExport, $encodingEvent->getEncodedContent());
 

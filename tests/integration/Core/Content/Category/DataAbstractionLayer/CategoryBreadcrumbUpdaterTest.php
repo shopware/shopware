@@ -2,9 +2,11 @@
 
 namespace Shopware\Tests\Integration\Core\Content\Category\DataAbstractionLayer;
 
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Category\CategoryEntity;
+use Shopware\Core\Content\Category\DataAbstractionLayer\CategoryBreadcrumbUpdater;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
 use Shopware\Core\Framework\Context;
@@ -312,6 +314,9 @@ class CategoryBreadcrumbUpdaterTest extends TestCase
         ], $context);
 
         $allIds = [$parentId, ...$siblingIds];
+
+        static::getContainer()->get(Connection::class)->executeStatement('UPDATE category_translation SET breadcrumb = NULL');
+        (new CategoryBreadcrumbUpdater(static::getContainer()->get(Connection::class), indexingBatchSize: 2))->update($allIds, $context);
 
         $englishContext = new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
         $englishCategories = $this->repository->search(new Criteria($allIds), $englishContext)->getEntities();

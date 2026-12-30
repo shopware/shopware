@@ -5,7 +5,7 @@
 API report of component `sw-radio-field` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-radio-field  private  js  [private]
+component sw-radio-field  private  js  [deprecated tag:v6.9.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-radio-field/index.js  [private]
   template src/app/component/form/sw-radio-field/sw-radio-field.html.twig  [private]
@@ -39,7 +39,7 @@ methods
   onChange(event: any): any  [private]
 
 blocks
-  sw_radio_field  [private]
+  sw_radio_field  [deprecated tag:v6.9.0] [private]
     sw_radio_field_help_text  [scope: disabled, error, helpText, identification, index, option] [private]
 
 notes

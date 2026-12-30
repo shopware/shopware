@@ -1171,9 +1171,7 @@ class ProductCartProcessorTest extends TestCase
      */
     private function createCustomField(?array $additionalData = []): void
     {
-        if ($additionalData === null) {
-            $additionalData = [];
-        }
+        $additionalData ??= [];
 
         $data = array_merge([
             'id' => self::CUSTOM_FIELD_ID,

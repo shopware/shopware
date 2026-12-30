@@ -35,11 +35,7 @@ describe('src/module/sw-settings/acl/index.js', () => {
             key: 'system',
         });
         expect(entry.roles.system_config.privileges).toEqual(
-            expect.arrayContaining([
-                'custom_field:read',
-                'custom_field_set:read',
-                'custom_field_set_relation:read',
-            ]),
+            expect.arrayContaining(['custom_field:read', 'custom_field_set:read', 'custom_field_set_relation:read']),
         );
     });
 });

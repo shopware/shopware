@@ -5,7 +5,12 @@ import { mount } from '@vue/test-utils';
 import { searchRankingPoint } from 'src/app/service/search-ranking.service';
 import Criteria from 'src/core/data/criteria.data';
 
-async function createWrapper({ mocks = {}, stubs = {} } = {}) {
+async function createWrapper({
+    mocks = {},
+    stubs = {},
+    search = () => Promise.resolve([]),
+    buildSearchQueriesForEntity = (searchFields, term, criteria) => criteria,
+} = {}) {
     const repositoryClone = jest.fn(() => Promise.resolve({ id: 'new-promotion-id' }));
 
     return mount(await wrapTestComponent('sw-promotion-v2-list', { sync: true }), {
@@ -36,7 +41,7 @@ async function createWrapper({ mocks = {}, stubs = {} } = {}) {
             provide: {
                 repositoryFactory: {
                     create: () => ({
-                        search: () => Promise.resolve([]),
+                        search,
                         get: () => Promise.resolve([]),
                         create: () => {},
                         clone: repositoryClone,
@@ -48,9 +53,7 @@ async function createWrapper({ mocks = {}, stubs = {} } = {}) {
                             name: searchRankingPoint.HIGH_SEARCH_RANKING,
                         });
                     },
-                    buildSearchQueriesForEntity: (searchFields, term, criteria) => {
-                        return criteria;
-                    },
+                    buildSearchQueriesForEntity,
                     isValidTerm: (term) => {
                         return term && term.trim().length >= 1;
                     },
@@ -126,6 +129,45 @@ describe('src/module/sw-promotion-v2/page/sw-promotion-v2-list', () => {
             );
         });
     });
+
+    /** @characterization */
+    it('should end the loading state when reloading the promotions fails', async () => {
+        const promotions = Object.assign([{ id: 'promotion-id' }], { total: 1 });
+        const search = jest.fn().mockResolvedValueOnce(promotions).mockRejectedValueOnce(new Error('Network Error'));
+        const wrapper = await createWrapper({
+            search,
+            mocks: {
+                $route: { query: { page: 1, limit: 25 }, meta: { $module: { icon: 'regular-content' } } },
+            },
+        });
+        await flushPromises();
+
+        // eslint-disable-next-line sw-test-rules/no-vm-access -- the failing load rejects, a UI trigger would leave that unhandled
+        await expect(wrapper.vm.getList()).rejects.toThrow('Network Error');
+
+        expect(wrapper.find('sw-entity-listing-stub').attributes('is-loading')).toBe('false');
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['ENABLE_OPENSEARCH_FOR_ADMIN_API'])(
+        'should search promotions by the term without search ranking queries when the Admin search uses Elasticsearch',
+        async () => {
+            Shopware.Context.app.adminEsEnable = true;
+            const search = jest.fn(() => Promise.resolve([]));
+            const buildSearchQueriesForEntity = jest.fn((searchFields, term, criteria) => criteria);
+
+            await createWrapper({
+                search,
+                buildSearchQueriesForEntity,
+                mocks: { $route: { query: { term: 'summer' }, meta: { $module: { icon: 'regular-content' } } } },
+            });
+            await flushPromises();
+            Shopware.Context.app.adminEsEnable = false;
+
+            expect(search).toHaveBeenCalledWith(expect.objectContaining({ term: 'summer' }));
+            expect(buildSearchQueriesForEntity).not.toHaveBeenCalled();
+        },
+    );
 
     it('should disable create button when privilege not available', async () => {
         global.activeAclRoles = [];

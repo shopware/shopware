@@ -16,6 +16,9 @@ use Shopware\Core\Framework\Log\Package;
  * At runtime the allowlist provider automatically includes all transitive
  * dependencies so an AI agent never calls an allowed tool whose peer is blocked.
  *
+ * A subclass of a tool class that declares none gets the dependencies of its nearest ancestor that
+ * declares some. Its own declarations replace the inherited ones.
+ *
  * Example:
  *   #[McpTool(name: 'my-checkout', description: '...')]
  *   #[McpToolDependsOn('my-cart-manage')]

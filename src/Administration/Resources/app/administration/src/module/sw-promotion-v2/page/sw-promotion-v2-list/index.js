@@ -1,6 +1,7 @@
 /**
  * @sw-package checkout
  */
+import { createListingLoads } from 'src/app/helper/listing-load.helper';
 import template from './sw-promotion-v2-list.html.twig';
 import './sw-promotion-v2-list.scss';
 
@@ -24,6 +25,11 @@ export default {
             sortBy: 'createdAt',
             sortDirection: 'DESC',
             searchConfigEntity: 'promotion',
+            refetchOnChangeOf: 'promotion',
+            /** @private */
+            listingLoads: createListingLoads(this, 'listing'),
+            /** @private */
+            isDuplicating: false,
         };
     },
 
@@ -75,29 +81,37 @@ export default {
     },
 
     methods: {
-        async getList() {
-            this.isLoading = true;
+        /**
+         * A silent load leaves the loading state alone, so the grid keeps its rows and swaps them in place.
+         */
+        async getList({ silent = false } = {}) {
+            const load = this.listingLoads.start({ silent });
 
-            let criteria;
-            if (this.adminEsEnable) {
-                criteria = this.promotionCriteria;
-                criteria.setTerm(this.term);
-            } else {
-                criteria = await this.addQueryScores(this.term, this.promotionCriteria);
-            }
-            if (!this.entitySearchable) {
-                this.isLoading = false;
-                this.total = 0;
+            try {
+                let criteria;
+                if (this.adminEsEnable) {
+                    criteria = this.promotionCriteria;
+                    criteria.setTerm(this.term);
+                } else {
+                    criteria = await this.addQueryScores(this.term, this.promotionCriteria);
+                }
+                if (!this.entitySearchable) {
+                    await load.end(() => (this.total = 0));
 
-                return false;
-            }
-            return this.promotionRepository.search(criteria).then((searchResult) => {
-                this.isLoading = false;
-                this.total = searchResult.total;
-                this.promotions = searchResult;
+                    return false;
+                }
+
+                const searchResult = await this.promotionRepository.search(criteria);
+                await load.end(() => {
+                    this.total = searchResult.total;
+                    this.promotions = searchResult;
+                });
 
                 return this.promotions;
-            });
+            } catch (error) {
+                load.fail();
+                throw error;
+            }
         },
 
         onChangeLanguage() {
@@ -143,7 +157,9 @@ export default {
         },
 
         async onDuplicatePromotion(referencePromotion) {
-            this.isLoading = true;
+            // A reload that finishes meanwhile shows the rows again, but it must not start a second copy.
+            if (this.isDuplicating) return;
+            this.isDuplicating = true;
 
             try {
                 const behavior = {
@@ -172,7 +188,7 @@ export default {
             } catch (error) {
                 throw new Error(error);
             } finally {
-                this.isLoading = false;
+                this.isDuplicating = false;
             }
         },
 

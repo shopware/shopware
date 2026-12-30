@@ -154,13 +154,7 @@ const FIXTURES: Record<string, string> = {
     ),
 };
 
-const SCRIPT_CODEMODS = [
-    'filter-computeds',
-    'order-list-helpers',
-    'module-snippets',
-    'asset-paths',
-    'snippet-keys',
-];
+const SCRIPT_CODEMODS = ['filter-computeds', 'order-list-helpers', 'module-snippets', 'asset-paths', 'snippet-keys'];
 
 function report(extension: ExtensionUpgrade, id: string) {
     const found = extension.codemods.find((candidate) => candidate.codemod.id === id);
@@ -211,7 +205,7 @@ describe('scripts/extensionTooling/upgrade 6.8 script codemods', () => {
             ),
         ).toEqual({
             'filter-computeds': { changes: 2, manual: [] },
-            'order-list-helpers': { changes: 5, manual: ['extension/sw-order-list/sw-order-list.html.twig:6'] },
+            'order-list-helpers': { changes: 5, manual: ['extension/sw-order-list/sw-order-list.html.twig:7'] },
             'module-snippets': { changes: 2, manual: ['module/acme-legacy/index.js:7'] },
             'asset-paths': { changes: 1, manual: [] },
             'snippet-keys': { changes: 2, manual: [] },

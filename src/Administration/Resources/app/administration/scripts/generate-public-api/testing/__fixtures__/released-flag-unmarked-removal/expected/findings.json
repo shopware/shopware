@@ -1,0 +1,11 @@
+[
+    {
+        "group": "Break",
+        "rule": "block_missing",
+        "explanation": "The block is gone, so plugin template overrides of sw_example_card_subtitle render nothing.",
+        "fix": "pattern \"Removal\". Keep the block, even empty, and mark it {# @deprecated tag:v6.9.0 - Will be removed. #}.",
+        "element": "component:sw-example-card/block:sw_example_card_subtitle",
+        "states": ["current", "major"],
+        "at": "src/app/component/base/sw-example-card/sw-example-card.html.twig:1"
+    }
+]

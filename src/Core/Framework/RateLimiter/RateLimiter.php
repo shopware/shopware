@@ -22,6 +22,10 @@ class RateLimiter
 
     final public const RESET_PASSWORD_CLIENT = 'reset_password_client';
 
+    final public const CUSTOMER_RECOVERY_TOKEN = 'customer_recovery_token';
+
+    final public const CUSTOMER_PASSWORD = 'customer_password';
+
     final public const OAUTH = 'oauth';
 
     final public const OAUTH_USER = 'oauth_user';

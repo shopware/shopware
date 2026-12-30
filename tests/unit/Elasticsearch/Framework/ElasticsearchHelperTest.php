@@ -207,9 +207,7 @@ class ElasticsearchHelperTest extends TestCase
         $expectedParsed = new TermQuery('field', 'test');
         $parser = static::createStub(CriteriaParser::class);
         $parser->method('parseFilter')
-            ->willReturnCallback(static function () use ($expectedParsed): TermQuery {
-                return $expectedParsed;
-            });
+            ->willReturnCallback(static fn (): TermQuery => $expectedParsed);
 
         $helper = new ElasticsearchHelper(
             'dev',
@@ -249,9 +247,7 @@ class ElasticsearchHelperTest extends TestCase
         $expectedParsed = new MatchQuery('fieldB', 'bar', ['boost' => SearchRanking::HIGH_SEARCH_RANKING]);
         $parser = static::createStub(CriteriaParser::class);
         $parser->method('parseFilter')
-            ->willReturnCallback(static function () use ($expectedParsed): MatchQuery {
-                return $expectedParsed;
-            });
+            ->willReturnCallback(static fn (): MatchQuery => $expectedParsed);
 
         $helper = new ElasticsearchHelper(
             'dev',

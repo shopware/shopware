@@ -15,7 +15,7 @@ below).
 | `admin-types.d.ts` | The one type surface: imports the live `global.types.ts`, the generated `entity-schema-definition.d.ts`, `html-shim.d.ts`, and `shopware-virtual-modules.d.ts`. Injected into every extension program via `files`. |
 | `eslint.mjs` | Parameterized flat-config factory `shopwareAdminExtension(options)`. All plugins resolve from the Administration's `node_modules`. |
 | `jest.mjs` | Jest config factory `shopwareAdminJest(options)`: the Administration's test harness with every path resolved into the installed Administration. The Administration's own Jest config composes it too. |
-| `legacy-twig.mjs` | Lint preset for legacy `.html.twig` component templates (Twig-Vue processor). |
+| `legacy-twig.mjs` | Lint preset for legacy Twig component templates (Twig-Vue processor): `.html.twig`, `.vue.twig` and a name without another extension such as `index.twig`. A server-side template such as `body.xml.twig` is not linted. |
 | `codemods.mjs` | Flat-config factory `shopwareAdminCodemods(rules)` used by `administration:upgrade-extensions`. Enables only the given codemod rules. |
 | `host-modules.json` | Declares the bare modules the Administration host provides to extensions at runtime. v1: `vue` only — the Vite externals plugin replaces exactly the bare `vue` import. If a module is added there, it must be added here and to `tsconfig.base.json` `paths` in the same change. |
 
@@ -124,7 +124,56 @@ generated configs.
 - A bridge that cannot be written (a read-only vendor directory, say) degrades to
   a warning — those sources stay covered by the root `tsconfig.json`.
 
+## Uses of the Administration that it does not have
+
+`administration:check-extensions` looks the uses of the Administration in your extension up in the `public-api.json` that setup writes for the installed Administration.
+It also covers the Administration components of the installed Storefront, such as `sw-theme-manager-detail`, when `var/plugins.json` lists the Storefront bundle.
+Two ESLint rules of the preset read it:
+
+- `sw-deprecation-rules/no-unknown-public-api` is on by default. It warns about a block your override template overrides that the component does not have, about `$super('<name>')` for a name the component does not have, and about a snippet key in a namespace of the core, such as `sw-order.…`, that neither the core nor your extension defines.
+  When none of the blocks of a template is in its component, the warning says that the whole template has no effect: the Administration then renders the template of the component as it is.
+  It also hints at the override of a private component, once per file, and at each use of a private member of a public component, with the prefix `Private API, no compatibility promise:`.
+  This is the check that still works after an update, when the removed names and their deprecations are gone.
+- `sw-deprecation-rules/no-removed-public-api` only runs with `--target`, see [Upgrading to a new Shopware major](#upgrading-to-a-new-shopware-major).
+
+Both report warnings, so they never fail the check and never go into the baseline.
+When one of them finds something, the check shows the ESLint output of the extension, which a passing run hides otherwise, and a line such as `Installed Administration: 2 use(s) not found or private.`
+Pass `publicApiSeverity: 'off'` to `shopwareAdminExtension()` to switch the check against the installed Administration off, or `'error'` to fail on it.
+
+The hints on private components and members are shown by default.
+To hide them and keep the other warnings, pass `publicApiPrivateHints: false`:
+
+```js
+export default shopwareAdminExtension({
+    tsconfigRootDir: import.meta.dirname,
+    publicApiPrivateHints: false,
+});
+```
+
+The check lints with this config, so an extension whose only findings are such hints prints the same as one without findings.
+If you configure the rule yourself, the option is `privateHints: false`.
+Without a `public-api.json`, for example in an editor before the first setup run, neither rule reports anything.
+
+What the check cannot know:
+
+- **Names of other extensions.** It only knows the core and the Storefront. A block that another extension adds to a core component, and that your extension overrides, is reported as not found. A component that is no core component, such as one of another extension, is never checked.
+- **Keys outside your snippet files.** A snippet key counts as your own when an `administration.json` or `<locale>.json` file below your `main.js` or `main.ts` defines it, the files the server loads for your extension. It also counts when a script below that folder passes the default import of a `.json` file to `Shopware.Locale.extend()` or to `Locale.extend()` of `const { Locale } = Shopware`, wherever the `.json` file lies. A key that another bundle of the same plugin or another extension defines is reported, and so is a key that a script outside that folder registers, or that reaches `Locale.extend()` another way, for example as an inline object, a JavaScript module or through `const sw = Shopware`.
+- **What the Administration model does not read.** Members that a component gets from a mixin or from the component it extends are not part of it, so `$super` of such a name is reported. Uses in `<script setup>` components are not found.
+- **Unresolved targets.** A file whose override target cannot be resolved, for example a registration through a function of your own, gives no block and no member use.
+- **Dynamic names.** A snippet key built at runtime, such as `` `sw-order.${name}` ``, is not checked.
+
 ## Upgrading to a new Shopware major
+
+`administration:check-extensions -- --target=6.8` also warns about every use of the Administration in your extension that the next major removes or changes:
+the components you override or extend, the members your overrides declare or read, the blocks you override, and snippet keys, position identifiers and data sets.
+It looks each use up in the `public-api.json` that setup writes, so it only knows what the installed Administration announces.
+`--target` accepts only the next major of the installed Administration.
+The findings are ESLint warnings of the rule `sw-deprecation-rules/no-removed-public-api`. They never fail the check and never go into the baseline.
+Each extension gets a line such as `6.8: 2 use(s) removed or changed` or `6.8: ok`.
+A use of private API carries the prefix `Private API, no compatibility promise:`.
+To see the warnings in your editor all the time, pass `apiTarget: '6.8'` to `shopwareAdminExtension()` in your ESLint config.
+
+`administration:test-extensions -- --target=6.8` runs your specs with the version flag of that major switched on, and every flag that names it as its major.
 
 `administration:upgrade-extensions` runs the codemods that prepare your Administration code for a Shopware major.
 
@@ -161,7 +210,7 @@ The report lists every spot a codemod found but could not rewrite safely.
 Fix those by hand, then run `administration:check-extensions`.
 The ESLint codemods run with their own config that enables only the codemod rules.
 Your extension's ESLint config does not change what gets rewritten.
-In `.html.twig` templates, `{{ … }}` is Twig syntax, so the `$tc` codemod only rewrites bindings like `:label="$tc(…)"` there.
+In Twig templates, `{{ … }}` is Twig syntax, so the `$tc` codemod only rewrites bindings like `:label="$tc(…)"` there.
 
 ## Native-setup components
 
@@ -204,7 +253,8 @@ Spec files (`**/*.spec.{ts,tsx,js}`) are type-checked by a **dedicated program**
 types, separate from the runtime program. The runtime config still excludes specs — its
 preset sets `types: []` so the runtime globals stay runtime-only — and the check runs a
 second `vue-tsc` pass over a generated spec tsconfig (`.shopware/tsconfig.specs.json`) that
-composes the runtime bridge, injects `spec-types.d.ts` (jest `describe`/`it`/`expect`, …),
+composes the runtime bridge, injects `spec-types.d.ts` (jest `describe`/`it`/`expect`, … and the harness's
+`it.deprecated()`, `it.activeFeatureFlags()` and `toHaveTriggered()`),
 and includes only the specs. Spec findings appear on their own `TS (specs)` line.
 
 ESLint lints specs syntactically with the jest globals available (`describe`, `it`, `expect`,
@@ -311,6 +361,75 @@ bin/console administration:generate-entity-schema-types                 # test/_
 the entity schema and a stale import map still need the commands above.
 When a file is still missing, the factory fails with the command that generates it.
 
+### Deprecation baseline
+
+On this Jest config, a deprecation your specs run into fails the test unless the test asserts it, as in the Administration's own run:
+
+```js
+import { deprecations } from 'test/_helper_/deprecations';
+
+expect(deprecations).toHaveTriggered('Shopware.State is deprecated');
+```
+
+A deprecation baseline lists the ones you cannot fix yet, so they pass;
+once the major flag is active, they also no longer throw while a spec file imports your modules.
+Create it with a full run in update mode, once per run, and commit it:
+
+```bash
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin                              # platform checkout
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin                  # Composer install
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
+This writes `.shopware-admin-deprecation-baseline.json` beside your Jest config, in its `rootDir`.
+It lists each deprecation message, the usage site, either a component path or a file relative to the baseline, and the runs that need it:
+
+```json
+{
+    "Shopware.State is deprecated. Use Shopware.Store instead.": {
+        "src/legacy-state.js": ["default", "major"],
+        "sw-my-plugin-detail": ["major"]
+    }
+}
+```
+
+A new usage fails until you fix it, assert it, or run the update again.
+A full run without filters fails on usages the baseline lists that no spec needs anymore;
+fix a usage, then run the update again to drop it.
+Deprecations the Administration's own baseline lists are its own debt: they pass and stay out of yours.
+Run each Jest config on its own: in Jest `projects`, every project checks against the baseline of the config loaded last,
+and neither the update nor the check for usages no spec needs runs.
+
+A run split with `--shard` cannot tell such a usage from one that another shard needs, so a shard skips that check.
+To check across the shards, let each passing shard write the usages it needed to `DEPRECATION_BASELINE_SHARD_DIRECTORY`,
+then check each baseline against the files of all shards:
+
+```bash
+# platform checkout
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline composer admin:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
+# Composer install
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=1/2 --passWithNoTests
+DEPRECATION_BASELINE_SHARD_DIRECTORY=build/deprecation-baseline bin/console administration:test-extensions -- --only=MyPlugin -- --shard=2/2 --passWithNoTests
+# both, once per Jest config, with the rootDir of the config
+node <administration>/test/_helper_/checkDeprecationBaselineShards.js <rootDir>/build/deprecation-baseline <rootDir>/.shopware-admin-deprecation-baseline.json
+```
+
+`--passWithNoTests` lets a shard that gets no spec file pass and write its file.
+`test-extensions` runs every Jest config of the extension, and each config has its own baseline, so run the check once per baseline.
+A relative `DEPRECATION_BASELINE_SHARD_DIRECTORY` is resolved against the folder of the baseline, so each config writes to a folder of its own.
+An absolute folder is shared by all configs: each shard file names its baseline, and the check reads only the files of the baseline it gets.
+The check has to read the files from the folder the shards wrote them to, at the same path relative to the baseline.
+A file names its baseline by its path relative to that folder, so read from any other place it matches no baseline, and the check fails.
+In CI, where each shard runs in its own job, collect the files there, for example as job artifacts.
+With a relative folder, that is one folder per baseline.
+Give the run with `--target` a folder of its own too: the check fails on a folder that holds the files of both runs.
+The check also fails when the file of a shard is missing, because a failed shard writes none,
+and when the baseline is missing: commit it, even when the update run leaves it empty.
+
+The decision is in `adr/2026-12-15-administration-extension-deprecation-baseline.md`.
+
 ## From JavaScript to TypeScript
 
 A `.js` plugin is linted immediately, but TypeScript checks nothing — `checkJs` is off, so
@@ -338,6 +457,9 @@ per-file, developer-driven step. `--fix` still applies the ESLint autofixes and 
 deprecation codemods on whatever files exist.
 
 ## Baseline
+
+This baseline covers the TypeScript and ESLint findings of `check-extensions`.
+Deprecations your specs run into have their own, see [Deprecation baseline](#deprecation-baseline).
 
 A big plugin adopting the tooling can produce hundreds of findings at once, which makes an
 exit-1 check useless. Record the current findings as a baseline; the check then reports them
@@ -386,11 +508,13 @@ re-running setup restores them.
 | File | Kind | Commit? | Notes |
 | --- | --- | --- | --- |
 | `var/admin-extension-tooling/manifest.json` | disposable host state | no | Rewritten every run; git-ignored in a shop. |
+| `var/admin-extension-tooling/public-api.json` | disposable host state | no | The public API of the installed Administration for `--target`, see below. Rewritten every run. |
 | Project-root `tsconfig.json` / `eslint.config.mjs` / `.vscode/` / `.zed/` | disposable host projections | no | The shop-wide IDE/CLI view; the tsconfig covers whatever no extension config governs. Marker-owned and git-ignored (the platform monorepo commits its own, so setup stands down there). |
 | `<plugin>/…/.shopware/` (`tsconfig.json`, `eslint.mjs`, `jest.mjs`, `.gitignore`, `README.md`) | git-ignored bridge | **no** | Machine-specific paths into the installed Administration; self-ignoring (`*`) and self-explaining. One per directory that owns a config. |
 | `<plugin>/…/tsconfig.json` + `eslint.config.mjs` (scaffolded when absent) | plugin config | **yes** under `custom/plugins/` | Small files that extend/compose the bridge. Edit freely; keep the `extends`/import. |
 | `<plugin>/tsconfig.aliases.json` | plugin config | **yes** | Your path aliases; merged into the bridge. |
 | `<plugin>/.shopware-admin-baseline.json` | committable plugin data | **yes** | Findings baseline; travels with the plugin. |
+| `<plugin>/…/.shopware-admin-deprecation-baseline.json` | committable plugin data | **yes** | Deprecation baseline of the Jest config beside it; see "Deprecation baseline". |
 
 Every run labels the files it lists by that lifecycle — `[commit this]`,
 `[local — restored by re-running setup]`, `[project-root projection — git-ignored]`,
@@ -400,6 +524,13 @@ line names the generated root `tsconfig.json` / `eslint.config.mjs` and the sour
 roots each one covers, so they are stated even on a re-run that changes nothing.
 With `--check` (or the `:check` alias) you see that whole split before anything is
 written.
+
+`public-api.json` lists the components, services and other units of the installed
+Administration with their blocks, members, snippet keys, position identifiers and
+data sets, and what the next major removes or changes of them.
+Setup builds it from the Administration sources on every run, which takes a few seconds.
+When the sources cannot be read, setup warns, deletes the file of an earlier run
+and goes on, and only `--target` is unavailable.
 
 ## Troubleshooting
 
@@ -411,6 +542,8 @@ written.
 | `⊘ blocked (entity schema missing)` | Run `composer admin:generate-entity-schema-types`; TypeScript checks refuse to run against the empty-schema stub. |
 | `Duplicate identifier` errors after bridging | Your plugin's own `global.types.ts` re-declares parts of the preset surface — prune the duplicates. |
 | `Cannot find module 'axios'` (or another host package) | The preset drops the old `"*" → node_modules` fallback. Map the package in `tsconfig.aliases.json` (see above). |
+| `'v-slot' directive must be owned by a custom element, but 'template' is not` on a Twig block override | The linter does not see the core component around a `<template #slot>` at the root of the block. Put `<!-- eslint-disable-next-line vue/valid-v-slot -->` above the `<template>`. |
+| `vue/valid-v-on` or `vue/valid-v-slot` errors on a tag with a Twig comment between its attributes | The linter reads words such as `@deprecated` in the `{# … #}` comment as attributes. Move the comment in front of the tag and name the attribute in it. |
 | Trailing `Script …` lines after a failing check | Composer echoes the script chain on a non-zero exit (the command flattens this to the minimum two lines). The check's own summary line above them is the verdict. |
 
 ## The type surface

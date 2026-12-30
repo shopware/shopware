@@ -60,7 +60,7 @@ module.exports = createTodoRule({
             }
 
             // `resetCmsPageState() { this.$super('resetCmsPageState'); }`: the comment above the method covers the call.
-            const declarationMarked = entry.unique || entry.component.includes(api.targetAt(node));
+            const declarationMarked = entry.unique || api.targetsAt(node).some((target) => entry.component.includes(target));
 
             if (!declarationMarked || enclosingMethod(node) !== entry.name) {
                 api.todo(node, entry.message);

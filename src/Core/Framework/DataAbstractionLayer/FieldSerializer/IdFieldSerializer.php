@@ -29,9 +29,7 @@ class IdFieldSerializer extends AbstractFieldSerializer
         }
 
         $key = $field->getPropertyName();
-        if (!isset($data[$key])) {
-            $data[$key] = Uuid::randomHex();
-        }
+        $data[$key] ??= Uuid::randomHex();
 
         $parameters->getContext()->set($parameters->getDefinition()->getEntityName(), $key, $data[$key]);
 

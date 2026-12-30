@@ -42,12 +42,7 @@ export default {
             type: String,
             required: false,
             default: 'auto',
-            validValues: [
-                'auto',
-                'hex',
-                'hsl',
-                'rgb',
-            ],
+            validValues: ['auto', 'hex', 'hsl', 'rgb'],
         },
 
         alpha: {

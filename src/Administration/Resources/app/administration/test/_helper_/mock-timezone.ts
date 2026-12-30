@@ -127,15 +127,7 @@ function getDateFromTimeZoneParts(parts: TimeZoneParts, timeZone: string, DateCo
  * This preserves cases such as `new Date(2024, 0, 32)` rolling into February.
  */
 function normalizeConstructorParts(args: DatePartConstructorArguments, DateConstructor: DateConstructor): TimeZoneParts {
-    const [
-        year,
-        month,
-        date = 1,
-        hours = 0,
-        minutes = 0,
-        seconds = 0,
-        milliseconds = 0,
-    ] = args;
+    const [year, month, date = 1, hours = 0, minutes = 0, seconds = 0, milliseconds = 0] = args;
     const normalized = new DateConstructor(DateConstructor.UTC(year, month, date, hours, minutes, seconds, milliseconds));
 
     return {

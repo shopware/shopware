@@ -104,11 +104,7 @@ const REPLACEABLE_OPTIONS = [
 ];
 
 /** Every option `shopwareAdminJest` accepts; anything else throws. */
-const ACCEPTED_OPTIONS = new Set([
-    'rootDir',
-    ...MERGED_OPTIONS,
-    ...REPLACEABLE_OPTIONS,
-]);
+const ACCEPTED_OPTIONS = new Set(['rootDir', ...MERGED_OPTIONS, ...REPLACEABLE_OPTIONS]);
 
 /**
  * The run of an extension's deprecation baseline this Jest run checks or rewrites, with the command whose update
@@ -336,21 +332,13 @@ export function shopwareAdminJest(options = {}) {
 
     return {
         rootDir,
-        moduleFileExtensions: [
-            'js',
-            'ts',
-            'vue',
-            'json',
-        ],
+        moduleFileExtensions: ['js', 'ts', 'vue', 'json'],
 
         resolver: fromAdministration('test', '_helper_', 'jest-resolver.js'),
         // Backs `it.activeFeatureFlags()`; extends the jsdom environment.
         testEnvironment: fromAdministration('test', '_setup', 'feature-flag-test-environment.js'),
         testEnvironmentOptions: {
-            customExportConditions: [
-                'node',
-                'node-addons',
-            ],
+            customExportConditions: ['node', 'node-addons'],
             ...testEnvironmentOptions,
         },
 
@@ -368,13 +356,7 @@ export function shopwareAdminJest(options = {}) {
         }),
 
         // Bare imports an extension does not install itself resolve from the Administration.
-        moduleDirectories: [
-            ...new Set([
-                ...moduleDirectories,
-                'node_modules',
-                fromNodeModules(),
-            ]),
-        ],
+        moduleDirectories: [...new Set([...moduleDirectories, 'node_modules', fromNodeModules()])],
 
         // Pinned like ADMIN_PATH: setup-shopware.js must load the same Administration the ^src/ mapping resolves to.
         // vue-jest otherwise reads the cwd tsconfig; the Administration's sets downlevelIteration for its forced ES5 target.
@@ -415,14 +397,9 @@ export function shopwareAdminJest(options = {}) {
                     babel: {
                         presets: [
                             require.resolve('@babel/preset-typescript'),
-                            [
-                                require.resolve('@babel/preset-env'),
-                                { targets: { node: 'current' } },
-                            ],
+                            [require.resolve('@babel/preset-env'), { targets: { node: 'current' } }],
                         ],
-                        plugins: [
-                            require.resolve('babel-plugin-shopware-vite-meta-glob'),
-                        ],
+                        plugins: [require.resolve('babel-plugin-shopware-vite-meta-glob')],
                     },
                     swc: {
                         jsc: {

@@ -163,12 +163,7 @@ async function createWrapper(privileges = [], customPropsData = {}) {
                     customSnippetApiService: {
                         snippets: () => {
                             return Promise.resolve({
-                                data: [
-                                    'symbol/dash',
-                                    'symbol/comma',
-                                    'address/country_state',
-                                    'address/salutation',
-                                ],
+                                data: ['symbol/dash', 'symbol/comma', 'address/country_state', 'address/salutation'],
                             });
                         },
 
@@ -206,21 +201,9 @@ describe('module/sw-settings-country/component/sw-settings-country-address-handl
     });
 
     it.each([
-        [
-            'a contact person',
-            { firstName: 'Max', lastName: 'Mustermann', displayName: 'Max Mustermann' },
-            'Max Mustermann',
-        ],
-        [
-            'a company without a contact person',
-            { firstName: '', lastName: '', displayName: 'Acme GmbH' },
-            'Acme GmbH',
-        ],
-        [
-            'a customer the display name was not loaded for',
-            { firstName: 'Max', lastName: 'Mustermann' },
-            'Max, Mustermann',
-        ],
+        ['a contact person', { firstName: 'Max', lastName: 'Mustermann', displayName: 'Max Mustermann' }, 'Max Mustermann'],
+        ['a company without a contact person', { firstName: '', lastName: '', displayName: 'Acme GmbH' }, 'Acme GmbH'],
+        ['a customer the display name was not loaded for', { firstName: 'Max', lastName: 'Mustermann' }, 'Max, Mustermann'],
     ])('should label %s in the customer select', async (_name, customer, expected) => {
         const addressHandling = await wrapTestComponent('sw-settings-country-address-handling', { sync: true });
 

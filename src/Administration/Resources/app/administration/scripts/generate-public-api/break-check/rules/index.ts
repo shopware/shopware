@@ -13,7 +13,4 @@ import type { Rule } from './rule';
  * Every rule of the break check, for the parts of a component built so far. A rule that is not in this list
  * never runs. `testing/expected-failures.ts` lists what is missing.
  */
-export const RULES: readonly Rule[] = [
-    ...BLOCK_RULES,
-    ...MEMBER_RULES,
-];
+export const RULES: readonly Rule[] = [...BLOCK_RULES, ...MEMBER_RULES];

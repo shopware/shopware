@@ -55,11 +55,7 @@ export interface LookupUnit {
     elements: Record<string, LookupElement[]>;
 }
 
-const SHARED_LOOKUP_KINDS = [
-    'snippet',
-    'position',
-    'dataset',
-] as const;
+const SHARED_LOOKUP_KINDS = ['snippet', 'position', 'dataset'] as const;
 
 type SharedLookupKind = (typeof SHARED_LOOKUP_KINDS)[number];
 

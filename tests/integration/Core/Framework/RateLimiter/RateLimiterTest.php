@@ -92,7 +92,7 @@ class RateLimiterTest extends TestCase
         // triggered during a static-context kernel boot has no TestCase object on the call stack
         // and crashes PHPUnit's event system instead of being recorded
         if (!self::$rateLimitedKernelBooted) {
-            KernelLifecycleManager::bootKernel(true, Uuid::randomHex());
+            KernelLifecycleManager::bootKernel(true, 'rate_limiter_enabled');
             self::$rateLimitedKernelBooted = true;
         }
 

@@ -18,6 +18,21 @@ class TestPreparationStartedSubscriber implements PreparationStartedSubscriber
 {
     private const INTEGRATION_NAMESPACE_PREFIX = 'Shopware\\Tests\\Integration\\';
 
+    /**
+     * @var array<string, array<string, true>>
+     */
+    private array $disabledFlagsCache = [];
+
+    /**
+     * @var array<string, true>
+     */
+    private array $cleanIntegrationCache = [];
+
+    /**
+     * @var array<string, string>
+     */
+    private array $normalizedFeatureNames = [];
+
     public function __construct(private readonly SavedConfig $savedConfig)
     {
     }
@@ -42,13 +57,7 @@ class TestPreparationStartedSubscriber implements PreparationStartedSubscriber
             return;
         }
 
-        $reflectedMethod = new \ReflectionMethod($class, $method);
-
-        /** @var list<\ReflectionAttribute<DisabledFeatures>> $disabledFeatures */
-        $disabledFeatures = array_merge(
-            $reflectedMethod->getAttributes(DisabledFeatures::class),
-            $reflectedMethod->getDeclaringClass()->getAttributes(DisabledFeatures::class),
-        );
+        $disabledFlags = $this->disabledFlagsCache[$class . '::' . $method] ??= $this->resolveDisabledFlags($class, $method);
 
         $this->savedConfig->savedFeatureConfig = Feature::getRegisteredFeatures();
         $this->savedConfig->savedServerVars = $_SERVER;
@@ -61,20 +70,38 @@ class TestPreparationStartedSubscriber implements PreparationStartedSubscriber
             }
         }
 
+        foreach ($this->savedConfig->savedFeatureConfig as $flag => $config) {
+            $normalizedFlag = $this->normalizedFeatureNames[$flag] ??= Feature::normalizeName($flag);
+            $_SERVER[$normalizedFlag] = !\array_key_exists($normalizedFlag, $disabledFlags);
+        }
+    }
+
+    /**
+     * @param class-string $class
+     *
+     * @return array<string, true>
+     */
+    private function resolveDisabledFlags(string $class, string $method): array
+    {
+        $reflectedMethod = new \ReflectionMethod($class, $method);
+
+        /** @var list<\ReflectionAttribute<DisabledFeatures>> $disabledFeatures */
+        $disabledFeatures = array_merge(
+            $reflectedMethod->getAttributes(DisabledFeatures::class),
+            $reflectedMethod->getDeclaringClass()->getAttributes(DisabledFeatures::class),
+        );
+
         $disabledFlags = [];
         foreach ($disabledFeatures as $disabledFeature) {
             /** @var DisabledFeatures $attr */
             $attr = $disabledFeature->newInstance();
 
             foreach ($attr->features as $featureName) {
-                $disabledFlags[Feature::normalizeName($featureName)] = true;
+                $disabledFlags[$this->normalizedFeatureNames[$featureName] ??= Feature::normalizeName($featureName)] = true;
             }
         }
 
-        foreach ($this->savedConfig->savedFeatureConfig as $flag => $config) {
-            $flag = Feature::normalizeName($flag);
-            $_SERVER[$flag] = !\array_key_exists($flag, $disabledFlags);
-        }
+        return $disabledFlags;
     }
 
     /**
@@ -95,10 +122,17 @@ class TestPreparationStartedSubscriber implements PreparationStartedSubscriber
             return;
         }
 
+        $cacheKey = $class . '::' . $method;
+        if (isset($this->cleanIntegrationCache[$cacheKey])) {
+            return;
+        }
+
         $reflectedMethod = new \ReflectionMethod($class, $method);
 
         if ($reflectedMethod->getAttributes(DisabledFeatures::class) === []
             && $reflectedMethod->getDeclaringClass()->getAttributes(DisabledFeatures::class) === []) {
+            $this->cleanIntegrationCache[$cacheKey] = true;
+
             return;
         }
 

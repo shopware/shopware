@@ -472,7 +472,9 @@ export default class Repository<EntityName extends keyof EntitySchema.EntityKeys
                 return { error, id, entityName: this.entityName };
             });
 
-            this.errorResolver.handleDeleteError(errors);
+            if (errors) {
+                this.errorResolver.handleDeleteError(errors);
+            }
 
             throw errorResponse;
         });
@@ -544,27 +546,26 @@ export default class Repository<EntityName extends keyof EntitySchema.EntityKeys
                 return Promise.resolve();
             })
             .catch((errorResponse: ErrorResponse) => {
-                const syncResult = errorResponse?.response?.data?.data[this.entityName].result;
-                if (!syncResult) {
-                    return;
+                const syncResult = errorResponse?.response?.data?.data?.[this.entityName]?.result;
+                if (syncResult) {
+                    const errors = syncResult.reduce(
+                        (acc, currentResult, index) => {
+                            if (currentResult.errors) {
+                                currentResult.errors.forEach((error) => {
+                                    acc.push({
+                                        error,
+                                        entityName: this.entityName,
+                                        id: ids[index],
+                                    });
+                                });
+                            }
+                            return acc;
+                        },
+                        [] as { error: Error; entityName: string; id: string }[],
+                    );
+                    this.errorResolver.handleDeleteError(errors);
                 }
 
-                const errors = syncResult.reduce(
-                    (acc, currentResult, index) => {
-                        if (currentResult.errors) {
-                            currentResult.errors.forEach((error) => {
-                                acc.push({
-                                    error,
-                                    entityName: this.entityName,
-                                    id: ids[index],
-                                });
-                            });
-                        }
-                        return acc;
-                    },
-                    [] as { error: Error; entityName: string; id: string }[],
-                );
-                this.errorResolver.handleDeleteError(errors);
                 throw errorResponse;
             });
     }
@@ -683,11 +684,10 @@ export default class Repository<EntityName extends keyof EntitySchema.EntityKeys
                 .post(this.route, changes, this.buildRequestConfig(headers))
                 .catch((errorResponse: ErrorResponse) => {
                     const errors = errorResponse?.response?.data?.errors;
-                    if (!errors) {
-                        return;
+                    if (errors) {
+                        this.errorResolver.handleWriteErrors([{ entity, changes }], { errors });
                     }
 
-                    this.errorResolver.handleWriteErrors([{ entity, changes }], { errors });
                     throw errorResponse;
                 });
         }
@@ -700,13 +700,12 @@ export default class Repository<EntityName extends keyof EntitySchema.EntityKeys
             .patch(`${this.route}/${entity.id}`, changes, this.buildRequestConfig(headers))
             .catch((errorResponse: ErrorResponse) => {
                 const errors = errorResponse?.response?.data?.errors;
-                if (!errors) {
-                    return;
+                if (errors) {
+                    this.errorResolver.handleWriteErrors([{ entity, changes }], {
+                        errors,
+                    });
                 }
 
-                this.errorResolver.handleWriteErrors([{ entity, changes }], {
-                    errors,
-                });
                 throw errorResponse;
             });
     }

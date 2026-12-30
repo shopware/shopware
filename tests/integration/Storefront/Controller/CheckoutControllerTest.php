@@ -55,6 +55,7 @@ use Shopware\Storefront\Checkout\Cart\Error\PaymentMethodChangedError;
 use Shopware\Storefront\Checkout\Cart\Error\ShippingMethodChangedError;
 use Shopware\Storefront\Controller\CheckoutController;
 use Shopware\Storefront\Framework\Routing\RequestTransformer;
+use Shopware\Storefront\Page\Checkout\Cart\CheckoutCartPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Cart\CheckoutCartPageLoadedHook;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedHook;
 use Shopware\Storefront\Page\Checkout\Finish\CheckoutFinishPageLoadedHook;
@@ -678,6 +679,46 @@ class CheckoutControllerTest extends TestCase
 
         $traces = static::getContainer()->get(ScriptTraces::class)->getTraces();
         static::assertArrayHasKey(CheckoutFinishPageLoadedHook::HOOK_NAME, $traces);
+    }
+
+    public function testFinishPageReportsNestedLineItemsOnceToAnalytics(): void
+    {
+        $browser = $this->getBrowserWithLoggedInCustomer();
+        $container = $browser->getContainer();
+        $salesChannelId = $browser->getServerParameter('test-sales-channel-id');
+
+        $container->get('sales_channel.repository')->update([[
+            'id' => $salesChannelId,
+            'analytics' => ['trackingId' => 'G-TEST', 'active' => true],
+        ]], Context::createDefaultContext());
+
+        $productId = Uuid::randomHex();
+        $this->createProductOnDatabase($productId, 'test.123', $salesChannelId);
+
+        $context = null;
+        EventHookDispatcher::fromContainer($container)->on(
+            CheckoutCartPageLoadedEvent::class,
+            static function (CheckoutCartPageLoadedEvent $event) use (&$context): void {
+                $context = $event->getSalesChannelContext();
+            }
+        );
+        $browser->request('GET', '/checkout/cart');
+        static::assertInstanceOf(SalesChannelContext::class, $context);
+
+        $bundle = (new LineItem('bundle', LineItem::CONTAINER_LINE_ITEM))
+            ->setLabel('Bundle')
+            ->addChild(new LineItem('child', LineItem::PRODUCT_LINE_ITEM_TYPE, $productId));
+        $cartService = $container->get(CartService::class);
+        $cartService->add($cartService->getCart($context->getToken(), $context), $bundle, $context);
+
+        $browser->followRedirects();
+        $browser->request('POST', '/checkout/order', ['tos' => 'on']);
+
+        static::assertSame('/checkout/finish', $browser->getRequest()->getPathInfo());
+        static::assertSame(
+            ['Bundle'],
+            $browser->getCrawler()->filter('.hidden-line-item')->each(static fn (Crawler $item): ?string => $item->attr('data-name'))
+        );
     }
 
     public function testCheckoutInfoWidget(): void

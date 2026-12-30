@@ -41,7 +41,7 @@
                 {% block page_checkout_finish_hidden_information_line_items %}
                     {% sw_include '@Storefront/storefront/component/checkout/hidden-line-items-information.html.twig' with {
                         cart: page.order,
-                        lineItems: page.order.lineItems,
+                        lineItems: page.order.nestedLineItems,
                     } %}
                 {% endblock %}
 

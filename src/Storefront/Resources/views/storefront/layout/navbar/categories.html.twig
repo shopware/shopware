@@ -1,65 +1,75 @@
-{% block layout_navbar_categories %}
-    {% set navigationMaxDepth = 3 %}
+{%- block layout_navbar_categories -%}
+    {%- set navigationMaxDepth = 3 -%}
 
-    {% if not level %}
-        {% set level = 0 %}
-    {% endif %}
+    {%- if not level -%}
+        {%- set level = 0 -%}
+    {%- endif -%}
+
+    {%- if isJsonLdActive is not defined -%}
+        {%- set isJsonLdActive = false -%}
+        {%- if feature('JSON_LD_DATA') -%}
+            {%- set isJsonLdActive = true -%}
+        {%- endif -%}
+    {%- endif -%}
+
+    {# navigationMedia is passed from layout/navbar/content.html.twig (category.media) #}
+    {# Bootstrap 12-col grid: with media 3 columns (col-4 = 4 of 12), without media 4 columns (col-3 = 3 of 12) #}
+    {%- set columnCount = navigationMedia ? 3 : 4 -%}
 
     <div class="{% if level == 0 %}row {% endif %}navigation-flyout-categories is-level-{{ level|raw }}">
-        {% for treeItem in navigationTree %}
-            {% set category = treeItem.category %}
-            {% set id = category.id %}
-            {% set name = category.translated.name %}
-            {% set link = category.seoUrl %}
+        {%- for treeItem in navigationTree -%}
+            {%- set category = treeItem.category -%}
+            {%- set id = category.id -%}
+            {%- set name = category.translated['name'] -%}
+            {%- set link = category.seoUrl -%}
 
-            {% block layout_navbar_categories_item %}
-                {# navigationMedia is passed from layout/navbar/content.html.twig (category.media) #}
-                {# Bootstrap 12-col grid: with media 3 columns (col-4 = 4 of 12), without media 4 columns (col-3 = 3 of 12) #}
-                {% set columnCount = navigationMedia ? 3 : 4 %}
-                <div class="{% if level == 0 %}col-{{ (12 / columnCount)|raw }} {% endif %}{% if loop.index0 % columnCount != 0 %}navigation-flyout-col{% endif %}">
-                    {% block layout_navbar_categories_item_link %}
-                        {% if category.type == 'folder' %}
-                            {% block layout_navbar_categories_item_link_folder %}
-                                <div class="nav-item nav-item-{{ id|raw }} nav-link nav-item-{{ id|raw }}-link navigation-flyout-link is-level-{{ level|raw }}"
-                                     title="{{ name }}">
-                                    {% block layout_navbar_categories_item_link_folder_text %}
+            {%- block layout_navbar_categories_item -%}
+                <div class="{% if level == 0 %}col-{{ (12 / columnCount)|raw }} {% endif %}{% if loop['index0'] % columnCount != 0 %}navigation-flyout-col{% endif %}">
+
+                    {%- block layout_navbar_categories_item_link -%}
+                        {%- if category.type == 'folder' -%}
+
+                            {%- block layout_navbar_categories_item_link_folder -%}
+                                <div class="nav-item nav-item-{{ id|raw }} nav-link nav-item-{{ id|raw }}-link navigation-flyout-link is-level-{{ level|raw }}" title="{{ name }}">
+
+                                    {%- block layout_navbar_categories_item_link_folder_text -%}
                                         {# @deprecated tag:v6.8.0 - SiteNavigationElement name microdata removed. Not supported as a rich result. #}
-                                        <span {% if not feature('JSON_LD_DATA') %}itemprop="name"{% endif %}>{{ name }}</span>
-                                    {% endblock %}
-                                </div>
-                            {% endblock %}
-                        {% else %}
-                            {% block layout_navbar_categories_item_link_page %}
-                                {# @deprecated tag:v6.8.0 - SiteNavigationElement url/name microdata removed. Not supported as a rich result. #}
-                                <a class="nav-item nav-item-{{ id|raw }} nav-link nav-item-{{ id|raw }}-link navigation-flyout-link is-level-{{ level|raw }}"
-                                   href="{{ link }}"
-                                   {% if not feature('JSON_LD_DATA') %}
-                                   itemprop="url"
-                                   {% endif %}
-                                   {% if category.shouldOpenInNewTab %}
-                                   target="_blank"
-                                   {% if category.linkType == 'external' %}rel="noopener noreferrer"{% endif %}
-                                   {% endif %}
-                                   title="{{ name }}">
-                                    {% block layout_navbar_categories_item_link_page_text %}
-                                        <span {% if not feature('JSON_LD_DATA') %}itemprop="name"{% endif %}>{{ name }}</span>
-                                    {% endblock %}
-                                </a>
-                            {% endblock %}
-                        {% endif %}
-                    {% endblock %}
+                                        <span{% if not isJsonLdActive %} itemprop="name"{% endif %}>{{ name }}</span>
+                                    {%- endblock -%}
 
-                    {% block layout_navbar_categories_recoursion %}
-                        {% if level < navigationMaxDepth and treeItem.children %}
-                            {% sw_include '@Storefront/storefront/layout/navbar/categories.html.twig' with {
+                                </div>
+                            {%- endblock -%}
+
+                        {%- else -%}
+
+                            {%- block layout_navbar_categories_item_link_page -%}
+                                {# @deprecated tag:v6.8.0 - SiteNavigationElement url/name microdata removed. Not supported as a rich result. #}
+                                <a class="nav-item nav-item-{{ id|raw }} nav-link nav-item-{{ id|raw }}-link navigation-flyout-link is-level-{{ level|raw }}" href="{{ link }}"{% if not isJsonLdActive %} itemprop="url"{% endif %}{% if category.shouldOpenInNewTab %} target="_blank"{% if category.linkType == 'external' %} rel="noopener noreferrer"{% endif %}{% endif %} title="{{ name }}">
+
+                                    {%- block layout_navbar_categories_item_link_page_text -%}
+                                        <span{% if not isJsonLdActive %} itemprop="name"{% endif %}>{{ name }}</span>
+                                    {%- endblock -%}
+
+                                </a>
+                            {%- endblock -%}
+
+                        {%- endif -%}
+                    {%- endblock -%}
+
+                    {%- block layout_navbar_categories_recoursion -%}
+                        {%- if level < navigationMaxDepth and treeItem.children -%}
+                            {%- sw_include '@Storefront/storefront/layout/navbar/categories.html.twig' with {
                                 navigationTree: treeItem.children,
                                 level: level + 1,
-                                page: page
-                            } only %}
-                        {% endif %}
-                    {% endblock %}
+                                page: page,
+                                isJsonLdActive: isJsonLdActive
+                            } only -%}
+                        {%- endif -%}
+                    {%- endblock -%}
+
                 </div>
-            {% endblock %}
-        {% endfor %}
+            {%- endblock -%}
+
+        {%- endfor -%}
     </div>
-{% endblock %}
+{%- endblock -%}

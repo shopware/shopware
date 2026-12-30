@@ -1,5 +1,10 @@
 {% block layout_navbar %}
     <div class="container">
+        {% set isJsonLdActive = false %}
+        {% if feature('JSON_LD_DATA') %}
+            {% set isJsonLdActive = true %}
+        {% endif %}
+
         {% set navbarOptions = {} %}
         {% if not feature('v6.8.0.0') %}
             {# @deprecated tag:v6.8.0 - The pathIdList key will be removed, because the ESI-cached navbar holds the path of another page. Use shopware.navigation.pathIdList or window.activeNavigationPathIdList instead. #}
@@ -12,7 +17,7 @@
             {# @deprecated tag:v6.8.0 - SiteNavigationElement microdata removed. Not supported as a rich result. #}
             <nav class="navbar navbar-expand-lg main-navigation-menu"
                  id="main-navigation-menu"
-                 {% if not feature('JSON_LD_DATA') %}
+                 {% if not isJsonLdActive %}
                  itemscope="itemscope"
                  itemtype="https://schema.org/SiteNavigationElement"
                  {% endif %}
@@ -22,29 +27,34 @@
             >
                 <div class="collapse navbar-collapse" id="main_nav">
                     <ul class="navbar-nav main-navigation-menu-list flex-wrap">
-                        {% set homeLabel = context.salesChannel.translated.homeName|default('general.homeLink'|trans) %}
+                        {% set homeLabel = context.salesChannel.translated['homeName']|default('general.homeLink'|trans) %}
 
                         {% block layout_navbar_menu_home %}
-                            {% if context.salesChannel.translated.homeEnabled %}
+                            {% if context.salesChannel.translated['homeEnabled'] %}
                                 <li class="nav-item nav-item-{{ context.salesChannel.navigationCategoryId }}">
                                     {# @deprecated tag:v6.8.0 - SiteNavigationElement url/name microdata removed. Not supported as a rich result. #}
                                     <a class="nav-link main-navigation-link home-link root nav-item-{{ context.salesChannel.navigationCategoryId }}-link"
                                        href="{{ path('frontend.home.page') }}"
-                                       {% if not feature('JSON_LD_DATA') %}
+                                       {% if not isJsonLdActive %}
                                        itemprop="url"
                                        {% endif %}
                                        title="{{ homeLabel|striptags }}">
-                                        <span {% if not feature('JSON_LD_DATA') %}itemprop="name"{% endif %} class="main-navigation-link-text">{{ homeLabel|sw_sanitize }}</span>
+                                        <span {% if not isJsonLdActive %}itemprop="name"{% endif %} class="main-navigation-link-text">{{ homeLabel|sw_sanitize }}</span>
                                     </a>
                                 </li>
                             {% endif %}
                         {% endblock %}
 
                         {% block layout_navbar_menu_items %}
+                            {% if header.navigation.tree is not empty %}
+                                {% set toCategoryLabel = 'general.toCategory'|trans|sw_sanitize %}
+                                {% set closeMenuLabel = 'general.closeMenu'|trans|striptags %}
+                            {% endif %}
+
                             {% for treeItem in header.navigation.tree %}
                                 {% set category = treeItem.category %}
                                 {% set id = category.id %}
-                                {% set name = category.translated.name %}
+                                {% set name = category.translated['name'] %}
                                 {% set hasChildren = treeItem.children|length > 0 %}
                                 {% set itemSkipped = category.type == 'folder' and not hasChildren %}
 
@@ -57,13 +67,13 @@
                                                    href="{{ category.seoUrl ?: '#' }}"
                                                    {% if hasChildren %}data-bs-toggle="dropdown"{% endif %}
                                                    {% if category.type != 'folder' and category.shouldOpenInNewTab %}target="_blank"{% endif %}
-                                                   {% if not feature('JSON_LD_DATA') %}
+                                                   {% if not isJsonLdActive %}
                                                    itemprop="url"
                                                    {% endif %}
                                                    title="{{ name }}"
                                                 >
                                                     {% block layout_navbar_menu_item_link_content %}
-                                                        <span {% if not feature('JSON_LD_DATA') %}itemprop="name"{% endif %} class="main-navigation-link-text">{{ name }}</span>
+                                                        <span {% if not isJsonLdActive %}itemprop="name"{% endif %} class="main-navigation-link-text">{{ name }}</span>
                                                     {% endblock %}
                                                 </a>
                                             {% endblock %}
@@ -75,7 +85,10 @@
                                                             themeIconConfig: themeIconConfig,
                                                             navigationTree: treeItem,
                                                             level: level+1,
-                                                            page: page
+                                                            page: page,
+                                                            isJsonLdActive: isJsonLdActive,
+                                                            toCategoryLabel: toCategoryLabel,
+                                                            closeMenuLabel: closeMenuLabel
                                                         } only %}
                                                     </div>
                                                 {% endblock %}

@@ -69,7 +69,7 @@ class ResolvedCriteriaProductSuggestRoute extends AbstractProductSuggestRoute
         $this->processor->prepare($request, $criteria, $context);
 
         if (Feature::isActive('v6.8.0.0')
-            && \in_array(RequestParamHelper::get($request, 'no-aggregations'), [null, ''], true)
+            && (RequestParamHelper::get($request, 'no-aggregations') ?? '') === ''
             && !RequestParamHelper::get($request, 'only-aggregations')) {
             $criteria->resetAggregations();
             $criteria->addAggregation(...array_values($requestedAggregations));

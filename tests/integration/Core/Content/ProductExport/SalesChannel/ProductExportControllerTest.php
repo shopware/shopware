@@ -280,6 +280,28 @@ class ProductExportControllerTest extends TestCase
         static::assertCount(2, $xml);
     }
 
+    #[DataProvider('productExportProviders')]
+    public function testLiveExportWithoutProductsReturnsAFeedWithOnlyHeaderAndFooter(?string $provider): void
+    {
+        $response = $this->requestLiveXmlExportWithoutProducts($provider);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode(), (string) $response->getContent());
+
+        $xml = simplexml_load_string((string) $response->getContent());
+        static::assertInstanceOf(\SimpleXMLElement::class, $xml);
+        static::assertSame('root', $xml->getName());
+        static::assertCount(0, $xml);
+    }
+
+    /**
+     * @return iterable<string, array{?string}>
+     */
+    public static function productExportProviders(): iterable
+    {
+        yield 'export without provider' => [null];
+        yield 'google export, whose validation needs at least one item' => ['google'];
+    }
+
     #[DataProvider('cronjobExportWithoutFileProvider')]
     public function testCronjobExportWithoutFileAnswersNotGenerated(?string $generatedAt): void
     {
@@ -406,6 +428,50 @@ class ProductExportControllerTest extends TestCase
         static::assertInstanceOf(ProductExportEntity::class, $productExport);
 
         return $productExport;
+    }
+
+    private function requestLiveXmlExportWithoutProducts(?string $provider): Response
+    {
+        $salesChannelId = Uuid::randomHex();
+        $salesChannelDomainId = Uuid::randomHex();
+
+        $client = $this->createSalesChannelBrowser(null, false, [
+            'id' => $salesChannelId,
+            'domains' => [
+                [
+                    'id' => $salesChannelDomainId,
+                    'languageId' => Defaults::LANGUAGE_SYSTEM,
+                    'currencyId' => Defaults::CURRENCY,
+                    'snippetSetId' => $this->getSnippetSetIdForLocale('en-GB'),
+                    'url' => 'http://example.com',
+                ],
+            ],
+        ]);
+        $productExport = $this->createXmlExport(
+            ProductExportEntity::ENCODING_UTF8,
+            $salesChannelId,
+            $salesChannelDomainId
+        );
+        $this->repository->update([
+            ['id' => $productExport->getId(), 'productStreamId' => $this->createEmptyProductStream(), 'provider' => $provider],
+        ], $this->context);
+
+        $client->request('GET', \sprintf('/store-api/product-export/%s/%s', $productExport->getAccessKey(), $productExport->getFileName()));
+
+        return $client->getResponse();
+    }
+
+    private function createEmptyProductStream(): string
+    {
+        $id = Uuid::randomHex();
+        static::getContainer()->get(Connection::class)->insert('product_stream', [
+            'id' => Uuid::fromHexToBytes($id),
+            'api_filter' => json_encode([['type' => 'equals', 'field' => 'product.productNumber', 'value' => 'does-not-exist']], \JSON_THROW_ON_ERROR),
+            'invalid' => 0,
+            'created_at' => (new \DateTimeImmutable())->format(Defaults::STORAGE_DATE_TIME_FORMAT),
+        ]);
+
+        return $id;
     }
 
     private function createProductStream(string $salesChannelId): void

@@ -448,10 +448,7 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
         ]);
         expect(
             deliveryCards.map((card) => card.find('.sw-order-detail-details__shipping-address').attributes('address-id')),
-        ).toEqual([
-            'address-primary',
-            'address-first',
-        ]);
+        ).toEqual(['address-primary', 'address-first']);
     });
 
     it.activeFeatureFlags(['v6.8.0.0'])('should keep the shipping address selections of the shipments apart', async () => {
@@ -481,10 +478,7 @@ describe('src/module/sw-order/view/sw-order-detail-details', () => {
             wrapper
                 .findAll(deliveryCardSelector)
                 .map((card) => card.find('.sw-order-detail-details__shipping-address').attributes('address-id')),
-        ).toEqual([
-            'address-primary',
-            'customer-address-new',
-        ]);
+        ).toEqual(['address-primary', 'customer-address-new']);
     });
 
     it('should show a shipping address change without a delivery id on the primary delivery card', async () => {

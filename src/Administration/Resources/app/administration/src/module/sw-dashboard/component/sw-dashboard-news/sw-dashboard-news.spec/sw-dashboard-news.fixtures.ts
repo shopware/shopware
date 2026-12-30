@@ -3,10 +3,16 @@
  */
 /* eslint-disable sw-deprecation-rules/private-feature-declarations -- helpers for the specs in this folder, not public API */
 import { mount } from '@vue/test-utils';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryHistory, createRouter, routerKey } from 'vue-router';
 import type { AppModuleDefinition } from 'src/core/service/api/app-modules.service';
 import type { DashboardNewsItem } from 'src/core/service/api/dashboard-news.api.service';
 import fixture from '../../../_fixtures/dashboard-news.fixture.json';
+
+const mockTranslate = (path: string, params?: { title: string }): string => (params ? `${path}:${params.title}` : path);
+
+jest.mock('vue-i18n', () => ({ useI18n: () => ({ t: mockTranslate }) }));
+
+const getService = Shopware.Service;
 
 export const highlight = (id: string): DashboardNewsItem => ({
     id,
@@ -55,6 +61,17 @@ export async function createWrapper({
     fetchAppModules = jest.fn().mockResolvedValue([]),
     attachTo = undefined as HTMLElement | undefined,
 } = {}) {
+    const services: Record<string, unknown> = {
+        dashboardNewsService: { getNews },
+        userConfigService: { search, upsert },
+        acl: { can },
+        appModulesService: { fetchAppModules },
+    };
+    // The other services, such as the feature flags, stay as they are
+    jest.spyOn(Shopware, 'Service').mockImplementation(
+        ((name: keyof ServiceContainer): unknown => services[name] ?? getService(name)) as typeof Shopware.Service,
+    );
+
     const wrapper = mount(await wrapTestComponent('sw-dashboard-news', { sync: true }), {
         attachTo,
         global: {
@@ -71,16 +88,8 @@ export async function createWrapper({
                 },
                 'mt-skeleton-bar': true,
             },
-            mocks: {
-                $t: (path: string, params?: { title: string }) => (params ? `${path}:${params.title}` : path),
-                $router: router,
-            },
-            provide: {
-                dashboardNewsService: { getNews },
-                userConfigService: { search, upsert },
-                acl: { can },
-                appModulesService: { fetchAppModules },
-            },
+            mocks: { $t: mockTranslate },
+            provide: { [routerKey as symbol]: router },
         },
     });
 

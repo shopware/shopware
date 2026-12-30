@@ -63,9 +63,7 @@ class ThemeRuntimeConfigService
 
         $config = $this->storage->getByName($technicalName);
 
-        if ($config === null) {
-            $config = $this->generateRuntimeConfigByName($technicalName);
-        }
+        $config ??= $this->generateRuntimeConfigByName($technicalName);
 
         $this->runtimeConfigCacheByName[$technicalName] = $config;
         if ($config !== null) {
@@ -83,9 +81,7 @@ class ThemeRuntimeConfigService
 
         $config = $this->storage->getById($themeId);
 
-        if ($config === null) {
-            $config = $this->generateRuntimeConfigById($themeId);
-        }
+        $config ??= $this->generateRuntimeConfigById($themeId);
 
         $this->runtimeConfigCacheById[$themeId] = $config;
         if ($config !== null) {
@@ -115,9 +111,7 @@ class ThemeRuntimeConfigService
         ?StorefrontPluginConfigurationCollection $configCollection = null,
         ?array $importMap = null,
     ): ThemeRuntimeConfig {
-        if ($configCollection === null) {
-            $configCollection = $this->pluginRegistry->getConfigurations();
-        }
+        $configCollection ??= $this->pluginRegistry->getConfigurations();
 
         $scriptFiles = null;
         try {
@@ -130,9 +124,7 @@ class ThemeRuntimeConfigService
         }
 
         // On a non-compile refresh preserve the existing importMap from the database.
-        if ($importMap === null) {
-            $importMap = $this->storage->getById($themeId)?->importMap;
-        }
+        $importMap ??= $this->storage->getById($themeId)?->importMap;
 
         $copyIds = array_values($this->storage->getCopiesIds($themeId));
         $resolvedConfigs = $this->mergedConfigBuilder->getPlainThemeConfigurations([$themeId, ...$copyIds], $context);

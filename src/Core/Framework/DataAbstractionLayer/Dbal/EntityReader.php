@@ -32,7 +32,6 @@ use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\ParentFkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StorageAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\TranslatedField;
-use Shopware\Core\Framework\DataAbstractionLayer\FieldCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Read\EntityReaderInterface;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
@@ -100,7 +99,7 @@ class EntityReader implements EntityReaderInterface
             $definition,
             $context,
             new $collectionClass(),
-            $definition->getFields()->getBasicFields(),
+            $definition->getFields()->getBasicFieldsMap(),
             true,
             $fieldsForPartialLoading,
             $fieldsForPartialLoading !== [],
@@ -184,6 +183,7 @@ class EntityReader implements EntityReaderInterface
 
     /**
      * @param EntityCollection<Entity> $collection
+     * @param array<string, Field> $fields
      * @param array<string, mixed> $fieldsForPartialLoading
      *
      * @return EntityCollection<Entity>
@@ -193,7 +193,7 @@ class EntityReader implements EntityReaderInterface
         EntityDefinition $definition,
         Context $context,
         EntityCollection $collection,
-        FieldCollection $fields,
+        array $fields,
         bool $performEmptySearch,
         array $fieldsForPartialLoading,
         bool $isPartialLoading,
@@ -212,15 +212,16 @@ class EntityReader implements EntityReaderInterface
                 $fieldsForPartialLoading = $this->addParentIdForInheritedToManyFields($definition, $fieldsForPartialLoading);
             }
 
-            $fields = $definition->getFields()->filter(static function (Field $field) use (&$fieldsForPartialLoading): bool {
-                if ($field->getFlag(PrimaryKey::class)) {
-                    $fieldsForPartialLoading[$field->getPropertyName()] = [];
-
-                    return true;
+            $fields = [];
+            foreach ($definition->getFields() as $field) {
+                $propertyName = $field->getPropertyName();
+                if ($field->is(PrimaryKey::class)) {
+                    $fieldsForPartialLoading[$propertyName] = [];
+                    $fields[$propertyName] = $field;
+                } elseif (isset($fieldsForPartialLoading[$propertyName])) {
+                    $fields[$propertyName] = $field;
                 }
-
-                return isset($fieldsForPartialLoading[$field->getPropertyName()]);
-            });
+            }
         }
 
         // always add the criteria fields to the collection, otherwise we have conflicts between criteria.fields and criteria.association logic
@@ -261,6 +262,7 @@ class EntityReader implements EntityReaderInterface
     }
 
     /**
+     * @param array<string, Field> $fields
      * @param array<string, mixed> $fieldsForPartialLoading
      */
     private function joinBasic(
@@ -268,23 +270,12 @@ class EntityReader implements EntityReaderInterface
         Context $context,
         string $root,
         QueryBuilder $query,
-        FieldCollection $fields,
+        array $fields,
         ?Criteria $criteria = null,
         array $fieldsForPartialLoading = [],
     ): void {
         $isPartial = $fieldsForPartialLoading !== [];
         $excludedFields = $criteria?->getExcludedFields() ?? [];
-        $filtered = $fields->filter(static function (Field $field) use ($isPartial, $fieldsForPartialLoading): bool {
-            if ($field->is(Runtime::class)) {
-                return false;
-            }
-
-            if (!$isPartial || $field->getFlag(PrimaryKey::class)) {
-                return true;
-            }
-
-            return isset($fieldsForPartialLoading[$field->getPropertyName()]);
-        });
 
         $parentAssociation = null;
 
@@ -298,9 +289,17 @@ class EntityReader implements EntityReaderInterface
 
         $addTranslation = false;
 
-        foreach ($filtered as $field) {
+        foreach ($fields as $field) {
+            if ($field->is(Runtime::class)) {
+                continue;
+            }
+
+            if ($isPartial && !$field->is(PrimaryKey::class) && !isset($fieldsForPartialLoading[$field->getPropertyName()])) {
+                continue;
+            }
+
             // skip fields excluded via Criteria::excludeFields() (primary keys are always kept)
-            if ($excludedFields !== [] && !$field->getFlag(PrimaryKey::class) && \in_array($field->getPropertyName(), $excludedFields, true)) {
+            if ($excludedFields !== [] && !$field->is(PrimaryKey::class) && \in_array($field->getPropertyName(), $excludedFields, true)) {
                 continue;
             }
 
@@ -339,7 +338,7 @@ class EntityReader implements EntityReaderInterface
             if ($field instanceof ManyToOneAssociationField || $field instanceof OneToOneAssociationField) {
                 $reference = $field->getReferenceDefinition();
 
-                $basics = $reference->getFields()->getBasicFields();
+                $basics = $reference->getFields()->getBasicFieldsMap();
 
                 $this->queryHelper->resolveField($field, $definition, $root, $query, $context);
 
@@ -452,6 +451,7 @@ class EntityReader implements EntityReaderInterface
     }
 
     /**
+     * @param array<string, Field> $fields
      * @param array<string, mixed> $fieldsForPartialLoading
      *
      * @return list<array<string, mixed>>
@@ -460,7 +460,7 @@ class EntityReader implements EntityReaderInterface
         Criteria $criteria,
         EntityDefinition $definition,
         Context $context,
-        FieldCollection $fields,
+        array $fields,
         array $fieldsForPartialLoading = [],
     ): array {
         $table = $definition->getEntityName();
@@ -719,7 +719,7 @@ class EntityReader implements EntityReaderInterface
             $referenceClass,
             $context,
             new $collectionClass(),
-            $referenceClass->getFields()->getBasicFields(),
+            $referenceClass->getFields()->getBasicFieldsMap(),
             false,
             $fieldsForPartialLoading,
             $isPartialLoading,
@@ -836,7 +836,7 @@ class EntityReader implements EntityReaderInterface
             $referenceClass,
             $context,
             new $collectionClass(),
-            $referenceClass->getFields()->getBasicFields(),
+            $referenceClass->getFields()->getBasicFieldsMap(),
             false,
             $fieldsForPartialLoading,
             $isPartialLoading,
@@ -919,7 +919,7 @@ class EntityReader implements EntityReaderInterface
                 $referenceClass,
                 $context,
                 new $collectionClass(),
-                $referenceClass->getFields()->getBasicFields(),
+                $referenceClass->getFields()->getBasicFieldsMap(),
                 false,
                 $fieldsForPartialLoading,
                 $isPartialLoading,
@@ -1128,7 +1128,7 @@ class EntityReader implements EntityReaderInterface
                 $referenceClass,
                 $context,
                 new $collectionClass(),
-                $referenceClass->getFields()->getBasicFields(),
+                $referenceClass->getFields()->getBasicFieldsMap(),
                 false,
                 $fieldsForPartialLoading,
                 $isPartialLoading,
@@ -1413,11 +1413,16 @@ class EntityReader implements EntityReaderInterface
         ;
     }
 
+    /**
+     * @param array<string, Field> $fields
+     *
+     * @return array<string, Field>
+     */
     private function addAssociationFieldsToCriteria(
         Criteria $criteria,
         EntityDefinition $definition,
-        FieldCollection $fields
-    ): FieldCollection {
+        array $fields
+    ): array {
         foreach ($criteria->getAssociations() as $fieldName => $_fieldCriteria) {
             $field = $definition->getFields()->get($fieldName);
             if (!$field) {
@@ -1428,7 +1433,7 @@ class EntityReader implements EntityReaderInterface
                 continue;
             }
 
-            $fields->add($field);
+            $fields[$field->getPropertyName()] = $field;
         }
 
         return $fields;
@@ -1480,7 +1485,7 @@ class EntityReader implements EntityReaderInterface
             $collectionClass = EntityCollection::class;
         }
 
-        $fields = $referenceDefinition->getFields()->getBasicFields();
+        $fields = $referenceDefinition->getFields()->getBasicFieldsMap();
         $fields = $this->addAssociationFieldsToCriteria($associationCriteria, $referenceDefinition, $fields);
 
         // This line removes duplicate entries, so after fetchAssociations the association must be reassigned
@@ -1529,6 +1534,7 @@ class EntityReader implements EntityReaderInterface
 
     /**
      * @param EntityCollection<Entity> $collection
+     * @param array<string, Field> $fields
      * @param array<string, mixed> $fieldsForPartialLoading
      *
      * @return EntityCollection<Entity>
@@ -1538,7 +1544,7 @@ class EntityReader implements EntityReaderInterface
         EntityDefinition $definition,
         Context $context,
         EntityCollection $collection,
-        FieldCollection $fields,
+        array $fields,
         array $fieldsForPartialLoading,
         bool $isPartialLoading,
     ): EntityCollection {

@@ -9,8 +9,10 @@ use Shopware\Core\Framework\DataAbstractionLayer\Dbal\EntityWriteGateway;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\BoolField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\Required;
+use Shopware\Core\Framework\DataAbstractionLayer\Field\ManyToOneAssociationField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\StringField;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\System\Country\CountryDefinition;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -74,6 +76,43 @@ class CompiledFieldCollectionTest extends TestCase
         static::assertSame([], $collection->getTranslatedFields());
         static::assertSame([], $collection->getExtensionFields());
         static::assertNull($collection->getChildrenAssociationField());
+    }
+
+    public function testBasicFieldsMapCachesAndInvalidatesOnMutations(): void
+    {
+        $collection = $this->createCollection();
+        $shortName = new StringField('short_name', 'shortName');
+        $autoloadAssoc = new ManyToOneAssociationField('country', 'country_id', CountryDefinition::class, 'id', true);
+        $lazyAssoc = new ManyToOneAssociationField('otherCountry', 'other_country_id', CountryDefinition::class, 'id', false);
+
+        $collection->addNewField($shortName);
+        $collection->addNewField($autoloadAssoc);
+        $collection->addNewField($lazyAssoc);
+
+        static::assertSame(['shortName' => $shortName, 'country' => $autoloadAssoc], $collection->getBasicFieldsMap());
+
+        $active = new BoolField('active', 'active');
+        $collection->addNewField($active);
+        static::assertSame(['shortName' => $shortName, 'country' => $autoloadAssoc, 'active' => $active], $collection->getBasicFieldsMap());
+
+        $collection->sort(static fn ($a, $b): int => $b->getPropertyName() <=> $a->getPropertyName());
+        static::assertSame(['shortName', 'country', 'active'], array_keys($collection->getBasicFieldsMap()));
+
+        $collection->sortBy(static fn ($field): string => $field->getPropertyName());
+        static::assertSame(['active', 'country', 'shortName'], array_keys($collection->getBasicFieldsMap()));
+
+        $cloned = clone $collection;
+        static::assertNotSame($active, $cloned->getBasicFieldsMap()['active']);
+
+        $replacement = new BoolField('active', 'active');
+        $collection->set('active', $replacement);
+        static::assertSame($replacement, $collection->getBasicFieldsMap()['active']);
+
+        $collection->remove('active');
+        static::assertSame(['country' => $autoloadAssoc, 'shortName' => $shortName], $collection->getBasicFieldsMap());
+
+        $collection->clear();
+        static::assertSame([], $collection->getBasicFieldsMap());
     }
 
     public function testGetApiAlias(): void

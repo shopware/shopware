@@ -3,7 +3,6 @@
 namespace Shopware\Core\Framework\DataAbstractionLayer;
 
 use Shopware\Core\Framework\DataAbstractionLayer\Field\CreatedAtField;
-use Shopware\Core\Framework\DataAbstractionLayer\Field\Field;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\FkField;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\ApiAware;
 use Shopware\Core\Framework\DataAbstractionLayer\Field\Flag\PrimaryKey;
@@ -34,17 +33,19 @@ abstract class EntityTranslationDefinition extends EntityDefinition
 
     public function hasRequiredField(): bool
     {
-        return $this->getFields()
-                ->filterByFlag(Required::class)
-                ->filter(static function (Field $field): bool {
-                    return !(
-                        $field instanceof FkField
-                        || $field instanceof CreatedAtField
-                        || $field instanceof UpdatedAtField
-                    );
-                })
-                ->count()
-            > 0;
+        foreach ($this->getFields() as $field) {
+            if (!$field->is(Required::class)) {
+                continue;
+            }
+
+            if ($field instanceof FkField || $field instanceof CreatedAtField || $field instanceof UpdatedAtField) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     protected function getParentDefinitionClass(): string

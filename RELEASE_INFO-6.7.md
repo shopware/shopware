@@ -907,6 +907,12 @@ Update the entities instead, or turn the task off with `bin/console scheduled-ta
 If your extension registers a SEO URL route, the `foreign_key` of its SEO URLs must be the ID of the entity in the route config.
 Otherwise, the task treats these SEO URLs as orphaned.
 
+### Merging an outdated order version throws an exception
+
+`EntityRepository::merge()` now throws an `OrderException` with the code `CHECKOUT__ORDER_VERSION_OUTDATED` when a recalculated order version would undo a change that was made to the order after the version was created.
+Create a new version and apply your changes again when you get this exception.
+The API section lists the changes that the check covers.
+
 ## API
 
 ### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8
@@ -1120,6 +1126,14 @@ The optional query parameter `ignoreVisibility` lists the products of every sale
 `POST /api/_action/media/external-link` now returns HTTP 400 with code `CONTENT__MEDIA_CANNOT_OPEN_SOURCE_STREAM_TO_READ` when the external URL redirects, returns an error or is unreachable.
 Before, these requests failed with HTTP 500.
 Send the final URL of the file, because redirects are not followed.
+
+### Merging an outdated order version returns HTTP 409
+
+`POST /api/_action/version/merge/order/{versionId}` now returns HTTP 409 with the code `CHECKOUT__ORDER_VERSION_OUTDATED` when a recalculated version would undo a change that was made to the order after the version was created.
+Before, the merge undid the other change without an error, so for example the order total no longer matched the line items.
+The check covers the prices, shipping costs, affiliate code, campaign code and customer comment of the order, the quantity, price and label of its line items, the shipping costs, shipping method, address and dates of its deliveries, and removed line items and deliveries.
+Other changes, for example to the status or the payment, do not block the merge.
+Create a new version and apply your changes again when you get this error.
 
 ## App System
 

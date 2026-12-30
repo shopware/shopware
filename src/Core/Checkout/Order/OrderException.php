@@ -47,6 +47,7 @@ class OrderException extends HttpException
     final public const INVALID_REQUEST_PARAMETER_CODE = 'FRAMEWORK__INVALID_REQUEST_PARAMETER';
     final public const STATE_MACHINE_STATE_NOT_FOUND = 'SYSTEM__STATE_MACHINE_STATE_NOT_FOUND';
     final public const ORDER_RESTORATION_FAILED = 'CHECKOUT__ORDER_RESTORATION_FAILED';
+    final public const ORDER_VERSION_OUTDATED = 'CHECKOUT__ORDER_VERSION_OUTDATED';
 
     public static function missingAssociation(string $association): self
     {
@@ -334,6 +335,16 @@ class OrderException extends HttpException
             'Order with id "{{ orderId }}" could not be restored.',
             ['orderId' => $orderId],
             $previous
+        );
+    }
+
+    public static function versionOutdated(string $orderId): self
+    {
+        return new self(
+            Response::HTTP_CONFLICT,
+            self::ORDER_VERSION_OUTDATED,
+            'Order with id "{{ orderId }}" was changed after this version was created. Create a new version and apply your changes again.',
+            ['orderId' => $orderId]
         );
     }
 }

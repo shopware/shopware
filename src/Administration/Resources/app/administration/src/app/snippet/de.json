@@ -37,6 +37,7 @@
       "DOCUMENT_BASE_CONFIG_INVALID_PAYMENT_DUE_DATE": "Das Zahlungsziel muss ein relatives Datum sein, z. B. \"+14 days\".",
       "INVALID_GARAN_GUARANTEE_MONTHS": "Die Garantiedauer muss leer sein oder ein Halbjahreswert zwischen 30 und 600 Monaten, z. B. 30, 36 oder 42.",
       "INVALID_GARAN_GUARANTEE_TERMS_URL": "Die URL der Garantiebedingungen muss mit http:// oder https:// beginnen.",
+      "CHECKOUT__ORDER_VERSION_OUTDATED": "Die Bestellung wurde geändert, nachdem Du sie geöffnet hast. Klicke auf \"Abbrechen\", um die aktuelle Bestellung zu laden, und nimm Deine Änderungen dann noch einmal vor.",
       "ZIP_CODE_INVALID": "Gib eine Postleitzahl im Format des ausgewählten Landes ein."
     },
     "default": {

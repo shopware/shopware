@@ -3,6 +3,8 @@
 namespace Shopware\Tests\Unit\Core\Framework\DataAbstractionLayer\Doctrine;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDO\Exception as DriverException;
+use Doctrine\DBAL\Exception\DeadlockException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -197,6 +199,100 @@ class MultiUpdateQueryQueueTest extends TestCase
         static::assertCount(1, $executed);
     }
 
+    public function testSingleStatementSkipsTransaction(): void
+    {
+        $executed = [];
+        $transactions = 0;
+        $queue = new MultiUpdateQueryQueue($this->createRecordingConnection($executed, $transactions), 'product');
+        $queue->addUpdate('key1', ['stock' => 1]);
+        $queue->addUpdate('key2', ['stock' => 2]);
+
+        $queue->execute();
+
+        static::assertCount(1, $executed);
+        static::assertSame(0, $transactions);
+    }
+
+    public function testMultipleStatementsUseTransaction(): void
+    {
+        $executed = [];
+        $transactions = 0;
+        $queue = new MultiUpdateQueryQueue($this->createRecordingConnection($executed, $transactions), 'product', chunkSize: 1);
+        $queue->addUpdate('key1', ['stock' => 1]);
+        $queue->addUpdate('key2', ['stock' => 2]);
+
+        $queue->execute();
+
+        static::assertCount(2, $executed);
+        static::assertSame(1, $transactions);
+    }
+
+    public function testSingleStatementRetriesOnDeadlockWithoutTransaction(): void
+    {
+        $attempts = 0;
+        $transactions = 0;
+        $connection = static::createStub(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(
+            static function (\Closure $callback) use ($connection, &$transactions): mixed {
+                ++$transactions;
+
+                return $callback($connection);
+            }
+        );
+        $connection->method('executeStatement')->willReturnCallback(
+            static function () use (&$attempts): int {
+                ++$attempts;
+                if ($attempts === 1) {
+                    throw new DeadlockException(new DriverException('Deadlock'), null);
+                }
+
+                return 1;
+            }
+        );
+
+        $queue = new MultiUpdateQueryQueue($connection, 'product');
+        $queue->addUpdate('key1', ['stock' => 1]);
+        $queue->execute();
+
+        static::assertSame(2, $attempts);
+        static::assertSame(0, $transactions);
+    }
+
+    public function testMultipleStatementsReplayAllBatchesOnDeadlock(): void
+    {
+        $transactions = 0;
+        $executedPerAttempt = [];
+        $connection = static::createStub(Connection::class);
+        $connection->method('getTransactionNestingLevel')->willReturn(0);
+        $connection->method('transactional')->willReturnCallback(
+            static function (\Closure $callback) use ($connection, &$transactions): mixed {
+                ++$transactions;
+
+                return $callback($connection);
+            }
+        );
+        $connection->method('executeStatement')->willReturnCallback(
+            static function (string $sql) use (&$transactions, &$executedPerAttempt): int {
+                $executedPerAttempt[$transactions][] = $sql;
+                if ($transactions === 1 && \count($executedPerAttempt[$transactions]) === 2) {
+                    throw new DeadlockException(new DriverException('Deadlock'), null);
+                }
+
+                return 1;
+            }
+        );
+
+        $queue = new MultiUpdateQueryQueue($connection, 'product', chunkSize: 1);
+        $queue->addUpdate('key1', ['stock' => 1]);
+        $queue->addUpdate('key2', ['stock' => 2]);
+        $queue->execute();
+
+        static::assertSame(2, $transactions);
+        static::assertCount(2, $executedPerAttempt[1]);
+        static::assertCount(2, $executedPerAttempt[2]);
+    }
+
     public function testConstructorThrowsOnWrongChunkSize(): void
     {
         $connection = static::createStub(Connection::class);
@@ -209,11 +305,15 @@ class MultiUpdateQueryQueueTest extends TestCase
      *
      * @param list<array{query: string, values: array<mixed>}> $executed
      */
-    private function createRecordingConnection(array &$executed): Connection
+    private function createRecordingConnection(array &$executed, int &$transactions = 0): Connection
     {
         $connection = static::createStub(Connection::class);
         $connection->method('transactional')->willReturnCallback(
-            static fn (\Closure $callback): mixed => $callback($connection)
+            static function (\Closure $callback) use ($connection, &$transactions): mixed {
+                ++$transactions;
+
+                return $callback($connection);
+            }
         );
         $connection->method('executeStatement')->willReturnCallback(
             function (string $sql, array $params = []) use (&$executed): int {

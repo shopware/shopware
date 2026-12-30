@@ -35,7 +35,6 @@ use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleCollection;
 use Shopware\Core\System\Tax\Aggregate\TaxRule\TaxRuleEntity;
 use Shopware\Core\System\Tax\TaxCollection;
-use Shopware\Core\System\Tax\TaxEntity;
 use Shopware\Core\System\Tax\TaxRuleType\TaxRuleTypeFilterInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
@@ -206,15 +205,17 @@ class SalesChannelContextFactory extends AbstractSalesChannelContextFactory
     private function getTaxRules(BaseSalesChannelContext $context, ?CustomerEntity $customer, ShippingLocation $shippingLocation): TaxCollection
     {
         // the taxes of the base context are matched against the shipping and the billing address
-        $taxes = array_map(static fn (TaxEntity $tax): TaxEntity => clone $tax, $context->getTaxRules()->getElements());
+        $taxes = [];
 
-        foreach ($taxes as $tax) {
+        foreach ($context->getTaxRules()->getElements() as $key => $tax) {
             $taxRules = $tax->getRules();
             if ($taxRules === null) {
+                $taxes[$key] = clone $tax;
+
                 continue;
             }
 
-            $taxRules = $taxRules->filter(function (TaxRuleEntity $taxRule) use ($customer, $shippingLocation): bool {
+            $filteredRules = $taxRules->filter(function (TaxRuleEntity $taxRule) use ($customer, $shippingLocation): bool {
                 foreach ($this->taxRuleTypeFilter as $ruleTypeFilter) {
                     if ($ruleTypeFilter->match($taxRule, $customer, $shippingLocation)) {
                         return true;
@@ -225,21 +226,24 @@ class SalesChannelContextFactory extends AbstractSalesChannelContextFactory
             });
 
             $matchingRules = new TaxRuleCollection();
-            $taxRule = $taxRules->highestTypePosition();
-
-            if (!$taxRule) {
-                $tax->setRules($matchingRules);
-
-                continue;
-            }
-
-            $taxRules = $taxRules->filterByTypePosition($taxRule->getType()->getPosition());
-            $taxRule = $taxRules->latestActivationDate();
+            $taxRule = $filteredRules->highestTypePosition();
 
             if ($taxRule) {
-                $matchingRules->add($taxRule);
+                $filteredRules = $filteredRules->filterByTypePosition($taxRule->getType()->getPosition());
+                $taxRule = $filteredRules->latestActivationDate();
+
+                if ($taxRule) {
+                    $matchingRules->add($taxRule);
+                }
             }
+
+            // Swap rules before cloning so Struct::__clone() only clones the matching rule instead of every rule on the tax.
             $tax->setRules($matchingRules);
+            try {
+                $taxes[$key] = clone $tax;
+            } finally {
+                $tax->setRules($taxRules);
+            }
         }
 
         return new TaxCollection($taxes);

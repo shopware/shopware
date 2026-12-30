@@ -17,10 +17,7 @@ export default Component.wrapComponentConfig({
 
     inject: ['repositoryFactory'],
 
-    emits: [
-        'modal-close',
-        'saved',
-    ],
+    emits: ['modal-close', 'saved'],
 
     mixins: [Mixin.getByName('notification')],
 

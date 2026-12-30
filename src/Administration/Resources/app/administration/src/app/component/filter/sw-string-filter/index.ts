@@ -30,21 +30,9 @@ export default Shopware.Component.wrapComponentConfig({
             type: String as PropType<'contains' | 'equals' | 'equalsAny' | 'prefix' | 'suffix'>,
             required: false,
             default: 'contains',
-            validValues: [
-                'contains',
-                'equals',
-                'equalsAny',
-                'prefix',
-                'suffix',
-            ],
+            validValues: ['contains', 'equals', 'equalsAny', 'prefix', 'suffix'],
             validator(value: string): boolean {
-                return [
-                    'contains',
-                    'equals',
-                    'equalsAny',
-                    'prefix',
-                    'suffix',
-                ].includes(value);
+                return ['contains', 'equals', 'equalsAny', 'prefix', 'suffix'].includes(value);
             },
         },
     },
@@ -69,10 +57,7 @@ export default Shopware.Component.wrapComponentConfig({
 
             const additionalFilters = (this.filter.additionalFilters ?? []) as CriteriaFilter[];
             if (additionalFilters.length > 0) {
-                filterCriteria = Criteria.multi('AND', [
-                    ...additionalFilters,
-                    filterCriteria,
-                ]);
+                filterCriteria = Criteria.multi('AND', [...additionalFilters, filterCriteria]);
             }
 
             this.$emit('filter-update', this.filter.name, [filterCriteria], filterValue);

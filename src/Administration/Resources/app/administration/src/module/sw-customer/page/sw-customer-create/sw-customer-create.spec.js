@@ -89,12 +89,7 @@ async function createWrapper({
                 },
                 'sw-customer-base-form': {
                     name: 'sw-customer-base-form',
-                    props: [
-                        'customer',
-                        'isLoading',
-                        'companyNamesRequired',
-                        'isVatIdRequired',
-                    ],
+                    props: ['customer', 'isLoading', 'companyNamesRequired', 'isVatIdRequired'],
                     emits: ['sales-channel-change'],
                     template: `
                         <select aria-label="Account type" v-model="customer.accountType">
@@ -220,18 +215,8 @@ describe('module/sw-customer/page/sw-customer-create', () => {
     });
 
     it.each([
-        [
-            'a missing required VAT ID',
-            [],
-            germany,
-            'c1051bb4-d103-4f74-8988-acbcafc7fdc3',
-        ],
-        [
-            'a malformed VAT ID',
-            ['DE12345'],
-            germany,
-            '463d3548-1caf-11eb-adc1-0242ac120002',
-        ],
+        ['a missing required VAT ID', [], germany, 'c1051bb4-d103-4f74-8988-acbcafc7fdc3'],
+        ['a malformed VAT ID', ['DE12345'], germany, '463d3548-1caf-11eb-adc1-0242ac120002'],
     ])('should reject %s of a business customer', async (_, vatIds, country, expectedCode) => {
         const { wrapper, customerRepositorySaveMock } = await createBusinessCustomer({ vatIds, country });
 
@@ -244,16 +229,8 @@ describe('module/sw-customer/page/sw-customer-create', () => {
     });
 
     it.each([
-        [
-            'a VAT ID of another member state',
-            ['ATU12345678'],
-            germany,
-        ],
-        [
-            'a malformed VAT ID without format check',
-            ['DE12345'],
-            { ...germany, checkVatIdPattern: false },
-        ],
+        ['a VAT ID of another member state', ['ATU12345678'], germany],
+        ['a malformed VAT ID without format check', ['DE12345'], { ...germany, checkVatIdPattern: false }],
     ])('should accept %s of a business customer', async (_, vatIds, country) => {
         const { wrapper, customerRepositorySaveMock } = await createBusinessCustomer({ vatIds, country });
 
@@ -454,24 +431,9 @@ describe('module/sw-customer/page/sw-customer-create', () => {
     });
 
     it.each([
-        [
-            'the account company wins when both are set',
-            'Acme GmbH',
-            'Old GmbH',
-            'Acme GmbH',
-        ],
-        [
-            'a cleared account company falls back to the address',
-            '',
-            'Addr GmbH',
-            'Addr GmbH',
-        ],
-        [
-            'a blank account company falls back to the address',
-            '   ',
-            'Addr GmbH',
-            'Addr GmbH',
-        ],
+        ['the account company wins when both are set', 'Acme GmbH', 'Old GmbH', 'Acme GmbH'],
+        ['a cleared account company falls back to the address', '', 'Addr GmbH', 'Addr GmbH'],
+        ['a blank account company falls back to the address', '   ', 'Addr GmbH', 'Addr GmbH'],
     ])('should resolve the company: %s', async (_name, company, addressCompany, expected) => {
         const customerRepositorySaveMock = jest.fn(() => Promise.resolve());
         const wrapper = await createWrapper({ customerRepositorySaveMock });

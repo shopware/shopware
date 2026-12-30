@@ -22,9 +22,7 @@ class IncrementStorageRegistry
 
     public function getStorage(?string $storage = null): AbstractIncrementStorage
     {
-        if ($storage === null) {
-            $storage = $this->configuredStorage;
-        }
+        $storage ??= $this->configuredStorage;
 
         if (!$this->storages->has($storage)) {
             throw NumberRangeException::incrementStorageNotFound($storage, array_keys($this->storages->getProvidedServices()));

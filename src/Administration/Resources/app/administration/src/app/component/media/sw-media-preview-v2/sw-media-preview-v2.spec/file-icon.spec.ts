@@ -62,42 +62,12 @@ describe('src/app/component/media/sw-media-preview-v2 file icon', () => {
 
     /** @characterization */
     it.activeFeatureFlags(['v6.8.0.0']).each([
-        [
-            'a preview that is not measured yet',
-            0,
-            0,
-            48,
-        ],
-        [
-            'the 40px box of a list row, with the format label',
-            40,
-            40,
-            40,
-        ],
-        [
-            'a box too small for the format label',
-            30,
-            30,
-            24,
-        ],
-        [
-            'a medium grid tile',
-            120,
-            100,
-            56,
-        ],
-        [
-            'a large grid tile',
-            320,
-            240,
-            96,
-        ],
-        [
-            'a narrow preview, by its width',
-            36,
-            200,
-            40,
-        ],
+        ['a preview that is not measured yet', 0, 0, 48],
+        ['the 40px box of a list row, with the format label', 40, 40, 40],
+        ['a box too small for the format label', 30, 30, 24],
+        ['a medium grid tile', 120, 100, 56],
+        ['a large grid tile', 320, 240, 96],
+        ['a narrow preview, by its width', 36, 200, 40],
     ])('sizes the icon for %s', async (_description, width, height, size) => {
         jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
         jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height);

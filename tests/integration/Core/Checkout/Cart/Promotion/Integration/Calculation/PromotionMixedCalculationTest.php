@@ -596,13 +596,14 @@ class PromotionMixedCalculationTest extends TestCase
         $taxesByRate = [];
         $payload = [];
 
-        foreach ($products as [$productId, $grossPrice, $taxRate]) {
+        foreach ($products as $index => [$productId, $grossPrice, $taxRate]) {
             $taxKey = (string) $taxRate;
-            if (!isset($taxesByRate[$taxKey])) {
+            $isNewTax = !isset($taxesByRate[$taxKey]);
+            if ($isNewTax) {
                 $taxesByRate[$taxKey] = ['id' => Uuid::randomHex(), 'taxRate' => $taxRate, 'name' => 'with id'];
             }
 
-            $payload[] = [
+            $productData = [
                 'id' => $productId,
                 'productNumber' => $productId,
                 'stock' => 1,
@@ -616,15 +617,26 @@ class PromotionMixedCalculationTest extends TestCase
                         'linked' => false,
                     ],
                 ],
-                'manufacturer' => ['id' => $manufacturerId, 'name' => 'test'],
-                'tax' => $taxesByRate[$taxKey],
                 'visibilities' => [
                     ['salesChannelId' => $this->context->getSalesChannelId(), 'visibility' => ProductVisibilityDefinition::VISIBILITY_ALL],
                 ],
-                'categories' => [
-                    ['id' => $categoryId, 'name' => 'Clothing'],
-                ],
             ];
+
+            if ($index === 0) {
+                $productData['manufacturer'] = ['id' => $manufacturerId, 'name' => 'test'];
+                $productData['categories'] = [['id' => $categoryId, 'name' => 'Clothing']];
+            } else {
+                $productData['manufacturerId'] = $manufacturerId;
+                $productData['categories'] = [['id' => $categoryId]];
+            }
+
+            if ($isNewTax) {
+                $productData['tax'] = $taxesByRate[$taxKey];
+            } else {
+                $productData['taxId'] = $taxesByRate[$taxKey]['id'];
+            }
+
+            $payload[] = $productData;
         }
 
         $this->productRepository->create($payload, $this->context->getContext());

@@ -6,8 +6,9 @@ namespace Shopware\Tests\Unit\Core\Framework\Migration;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DBALException;
+use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
-use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Types;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
@@ -26,7 +27,7 @@ class AddColumnTraitTest extends TestCase
     public function testReturnsFalseIfColumnExists(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('createSchemaManager')->willReturn($this->createSchemaManager(columnExists: true));
+        $connection->method('createSchemaManager')->willReturn($this->createSchemaManager(existingColumn: 'states'));
         $connection->expects($this->never())->method('executeStatement');
 
         $migration = new TestAddColumnMigration();
@@ -50,7 +51,7 @@ class AddColumnTraitTest extends TestCase
         string $expectedInstantSql
     ): void {
         $connection = $this->createMock(Connection::class);
-        $connection->method('createSchemaManager')->willReturn($this->createSchemaManager(columnExists: false));
+        $connection->method('createSchemaManager')->willReturn($this->createSchemaManager());
         $connection->expects($this->once())
             ->method('executeStatement')
             ->with($expectedInstantSql);
@@ -65,7 +66,7 @@ class AddColumnTraitTest extends TestCase
     public function testFallsBackWhenInstantNotSupported(): void
     {
         $connection = $this->createMock(Connection::class);
-        $connection->method('createSchemaManager')->willReturn($this->createSchemaManager(columnExists: false));
+        $connection->method('createSchemaManager')->willReturn($this->createSchemaManager());
 
         $instantSql = 'ALTER TABLE `app` ADD COLUMN `source_config` JSON NOT NULL DEFAULT (JSON_OBJECT()), ALGORITHM=INSTANT;';
         $fallbackSql = 'ALTER TABLE `app` ADD COLUMN `source_config` JSON NOT NULL DEFAULT (JSON_OBJECT());';
@@ -124,13 +125,17 @@ class AddColumnTraitTest extends TestCase
         ];
     }
 
-    private function createSchemaManager(bool $columnExists): MySQLSchemaManager&Stub
+    /**
+     * @param non-empty-string|null $existingColumn
+     */
+    private function createSchemaManager(?string $existingColumn = null): MySQLSchemaManager&Stub
     {
-        $table = static::createStub(Table::class);
-        $table->method('hasColumn')->willReturn($columnExists);
-
         $schemaManager = static::createStub(MySQLSchemaManager::class);
-        $schemaManager->method('introspectTableByUnquotedName')->willReturn($table);
+        $schemaManager->method('introspectTableColumnsByUnquotedName')->willReturn(
+            $existingColumn !== null
+                ? [Column::editor()->setUnquotedName($existingColumn)->setTypeName(Types::STRING)->create()]
+                : []
+        );
 
         return $schemaManager;
     }

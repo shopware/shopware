@@ -8,6 +8,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\PDO\Exception;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception\ConnectionException;
+use Doctrine\DBAL\Schema\Exception\ColumnDoesNotExist;
+use Doctrine\DBAL\Schema\Exception\ForeignKeyDoesNotExist;
+use Doctrine\DBAL\Schema\Exception\IndexDoesNotExist;
 use Doctrine\DBAL\Schema\Exception\TableDoesNotExist;
 use Doctrine\DBAL\Schema\ForeignKeyConstraint\ReferentialAction;
 use Doctrine\DBAL\Schema\Index\IndexType;
@@ -37,9 +40,21 @@ class TableHelperTest extends TestCase
 
     private Connection $connection;
 
+    private ?string $createdView = null;
+
     protected function setUp(): void
     {
         $this->connection = self::getContainer()->get(Connection::class);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->createdView !== null) {
+            $this->connection->executeStatement(\sprintf('DROP VIEW IF EXISTS `%s`', $this->createdView));
+            $this->createdView = null;
+        }
+
+        parent::tearDown();
     }
 
     public function testTableExists(): void
@@ -104,6 +119,15 @@ class TableHelperTest extends TestCase
         static::assertFalse(TableHelper::columnExists($this->connection, self::UNKNOWN_NAME, 'id'));
     }
 
+    public function testColumnExistsReturnsFalseForView(): void
+    {
+        $this->createdView = 'test_table_helper_view';
+        $this->connection->executeStatement(\sprintf('CREATE OR REPLACE VIEW `%s` AS SELECT 1 AS id', $this->createdView));
+
+        static::assertFalse(TableHelper::tableExists($this->connection, $this->createdView));
+        static::assertFalse(TableHelper::columnExists($this->connection, $this->createdView, 'id'));
+    }
+
     public function testColumnExistsThrowsExceptionWhileGettingSchemaManager(): void
     {
         $this->expectExceptionObject($this->createUtilExceptionForInvalidConnection());
@@ -125,6 +149,14 @@ class TableHelperTest extends TestCase
         TableHelper::getColumnOfTable($this->connection, self::UNKNOWN_NAME, 'id');
     }
 
+    public function testGetUnknownColumnThrowsException(): void
+    {
+        $this->expectExceptionObject(
+            UtilException::databaseTableHelperException('getColumnOfTable', ColumnDoesNotExist::new(self::UNKNOWN_NAME, ProductDefinition::ENTITY_NAME))
+        );
+        TableHelper::getColumnOfTable($this->connection, ProductDefinition::ENTITY_NAME, self::UNKNOWN_NAME);
+    }
+
     public function testGetColumnThrowsExceptionWhileGettingSchemaManager(): void
     {
         $this->expectExceptionObject($this->createUtilExceptionForInvalidConnection());
@@ -134,6 +166,7 @@ class TableHelperTest extends TestCase
     public function testIndexExists(): void
     {
         static::assertTrue(TableHelper::indexExists($this->connection, ProductDefinition::ENTITY_NAME, 'idx.product.type'));
+        static::assertTrue(TableHelper::indexExists($this->connection, ProductDefinition::ENTITY_NAME, 'PRIMARY'));
     }
 
     public function testIndexDoesExist(): void
@@ -164,6 +197,20 @@ class TableHelperTest extends TestCase
         TableHelper::getIndexOfTable($this->connection, self::UNKNOWN_NAME, 'idx.product.type');
     }
 
+    public function testGetUnknownIndexThrowsException(): void
+    {
+        $this->expectExceptionObject(
+            UtilException::databaseTableHelperException('getIndexOfTable', IndexDoesNotExist::new(self::UNKNOWN_NAME, ProductDefinition::ENTITY_NAME))
+        );
+        TableHelper::getIndexOfTable($this->connection, ProductDefinition::ENTITY_NAME, self::UNKNOWN_NAME);
+    }
+
+    public function testGetPrimaryIndexOfTable(): void
+    {
+        $index = TableHelper::getIndexOfTable($this->connection, ProductDefinition::ENTITY_NAME, 'PRIMARY');
+        static::assertSame(IndexType::UNIQUE->name, $index->type);
+    }
+
     public function testGetIndexThrowsExceptionWhileGettingSchemaManager(): void
     {
         $this->expectExceptionObject($this->createUtilExceptionForInvalidConnection());
@@ -173,6 +220,20 @@ class TableHelperTest extends TestCase
     public function testIndexSpansColumns(): void
     {
         static::assertTrue(TableHelper::indexSpansColumns($this->connection, ProductDefinition::ENTITY_NAME, 'idx.product.type', ['type']));
+    }
+
+    public function testIndexSpansColumnsForPrimaryIndex(): void
+    {
+        static::assertTrue(TableHelper::indexSpansColumns($this->connection, ProductDefinition::ENTITY_NAME, 'PRIMARY', ['id', 'version_id']));
+        static::assertFalse(TableHelper::indexSpansColumns($this->connection, self::UNKNOWN_NAME, 'PRIMARY', ['id']));
+    }
+
+    public function testIndexSpansColumnsWithUnknownIndexThrowsException(): void
+    {
+        $this->expectExceptionObject(
+            UtilException::databaseTableHelperException('indexSpansColumns', IndexDoesNotExist::new(self::UNKNOWN_NAME, ProductDefinition::ENTITY_NAME))
+        );
+        TableHelper::indexSpansColumns($this->connection, ProductDefinition::ENTITY_NAME, self::UNKNOWN_NAME, ['type']);
     }
 
     public function testIndexDoesNotSpanColumns(): void
@@ -204,6 +265,14 @@ class TableHelperTest extends TestCase
     {
         $this->expectExceptionObject($this->createUtilExceptionForNotExistingTable('getForeignKeyOfTable'));
         TableHelper::getForeignKeyOfTable($this->connection, self::UNKNOWN_NAME, 'fk.product.parent_id');
+    }
+
+    public function testGetUnknownForeignKeyOfTableThrowsException(): void
+    {
+        $this->expectExceptionObject(
+            UtilException::databaseTableHelperException('getForeignKeyOfTable', ForeignKeyDoesNotExist::new(self::UNKNOWN_NAME, ProductDefinition::ENTITY_NAME))
+        );
+        TableHelper::getForeignKeyOfTable($this->connection, ProductDefinition::ENTITY_NAME, self::UNKNOWN_NAME);
     }
 
     public function testGetForeignKeyOfTableThrowsExceptionWhileGettingSchemaManager(): void
@@ -314,6 +383,37 @@ class TableHelperTest extends TestCase
             ProductDefinition::ENTITY_NAME,
             ['id', 'version_id'],
         );
+    }
+
+    public function testNonMySqlPlatformFallbacks(): void
+    {
+        $sqlite = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $sqlite->executeStatement('CREATE TABLE parent (id INTEGER PRIMARY KEY)');
+        $sqlite->executeStatement('CREATE TABLE child (id INTEGER PRIMARY KEY, parent_id INTEGER, name VARCHAR(64), CONSTRAINT fk_child_parent FOREIGN KEY (parent_id) REFERENCES parent(id))');
+        $sqlite->executeStatement('CREATE INDEX idx_child_name ON child (name)');
+
+        static::assertTrue(TableHelper::tableExists($sqlite, 'child'));
+        static::assertFalse(TableHelper::tableExists($sqlite, self::UNKNOWN_NAME));
+
+        static::assertTrue(TableHelper::columnExists($sqlite, 'child', 'name'));
+        static::assertFalse(TableHelper::columnExists($sqlite, 'child', self::UNKNOWN_NAME));
+        static::assertFalse(TableHelper::columnExists($sqlite, self::UNKNOWN_NAME, 'name'));
+
+        $column = TableHelper::getColumnOfTable($sqlite, 'child', 'name');
+        static::assertSame('name', $column->name);
+
+        static::assertTrue(TableHelper::indexExists($sqlite, 'child', 'idx_child_name'));
+        static::assertFalse(TableHelper::indexExists($sqlite, 'child', self::UNKNOWN_NAME));
+        static::assertFalse(TableHelper::indexExists($sqlite, self::UNKNOWN_NAME, 'idx_child_name'));
+
+        static::assertTrue(TableHelper::indexSpansColumns($sqlite, 'child', 'idx_child_name', ['name']));
+        static::assertFalse(TableHelper::indexSpansColumns($sqlite, self::UNKNOWN_NAME, 'idx_child_name', ['name']));
+
+        static::assertFalse(TableHelper::foreignKeyExists($sqlite, 'child', self::UNKNOWN_NAME));
+        static::assertFalse(TableHelper::foreignKeyExists($sqlite, self::UNKNOWN_NAME, 'fk_child_parent'));
+        static::assertTrue(TableHelper::foreignKeyExistsByColumns($sqlite, 'child', ['parent_id'], 'parent', ['id']));
+
+        $sqlite->close();
     }
 
     private function getInvalidConnection(): Connection

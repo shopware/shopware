@@ -33,6 +33,8 @@ class MigrationQueryGeneratorTest extends TestCase
 
     private MySQLSchemaManager&Stub $schemaManager;
 
+    private Connection&Stub $connection;
+
     private MigrationQueryGenerator $generator;
 
     protected function setUp(): void
@@ -56,18 +58,18 @@ class MigrationQueryGeneratorTest extends TestCase
             new DefaultTableOptions('utf8mb4', 'utf8mb4_unicode_ci'),
         ));
 
-        $connection = static::createStub(Connection::class);
-        $connection->method('createSchemaManager')->willReturn($this->schemaManager);
-        $connection->method('getDatabasePlatform')->willReturn($platform);
+        $this->connection = static::createStub(Connection::class);
+        $this->connection->method('createSchemaManager')->willReturn($this->schemaManager);
+        $this->connection->method('getDatabasePlatform')->willReturn($platform);
 
-        $this->generator = new MigrationQueryGenerator($connection, $this->schemaBuilder);
+        $this->generator = new MigrationQueryGenerator($this->connection, $this->schemaBuilder);
     }
 
     public function testGenerateQueriesForExistingTable(): void
     {
         $entityDefinition = static::createStub(EntityDefinition::class);
 
-        $this->schemaManager->method('tableExists')->willReturn(true);
+        $this->connection->method('fetchNumeric')->willReturn(['shopware', 1]);
 
         $this->schemaManager->method('introspectTableByUnquotedName')->willReturn($this->getOriginalTable());
 
@@ -84,7 +86,7 @@ class MigrationQueryGeneratorTest extends TestCase
     {
         $entityDefinition = static::createStub(EntityDefinition::class);
 
-        $this->schemaManager->method('tablesExist')->willReturn(false);
+        $this->connection->method('fetchNumeric')->willReturn(['shopware', 0]);
 
         $this->schemaBuilder->method('buildSchemaOfDefinition')->willReturn($this->getNewTable());
 

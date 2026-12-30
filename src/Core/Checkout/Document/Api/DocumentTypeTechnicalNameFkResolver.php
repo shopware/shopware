@@ -45,9 +45,12 @@ class DocumentTypeTechnicalNameFkResolver extends AbstractFkResolver
             ['names' => ArrayParameterType::STRING]
         );
 
+        $hash = self::normalizeFkKeys($hash);
+
         foreach ($map as $reference) {
-            if (isset($hash[$reference->value])) {
-                $reference->resolved = $hash[$reference->value];
+            $key = self::normalizeFkValue($reference->value);
+            if (isset($hash[$key])) {
+                $reference->resolved = $hash[$key];
             }
         }
 

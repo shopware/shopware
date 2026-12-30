@@ -21,4 +21,31 @@ abstract class AbstractFkResolver
      * @return array<FkReference>
      */
     abstract public function resolve(array $map): array;
+
+    /**
+     * Resolvers have to match values like the database does, which ignores the case
+     *
+     * @internal
+     */
+    final protected static function normalizeFkValue(mixed $value): string
+    {
+        return \mb_strtolower((string) $value);
+    }
+
+    /**
+     * @internal
+     *
+     * @param array<array-key, mixed> $ids ids indexed by the stored value
+     *
+     * @return array<array-key, mixed>
+     */
+    final protected static function normalizeFkKeys(array $ids): array
+    {
+        $normalized = [];
+        foreach ($ids as $value => $id) {
+            $normalized[self::normalizeFkValue($value)] = $id;
+        }
+
+        return $normalized;
+    }
 }

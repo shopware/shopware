@@ -46,6 +46,18 @@ class DocumentTypeTechnicalNameFkResolverTest extends TestCase
         static::assertNull($result[2]->resolved);
     }
 
+    public function testResolvesValueWithDifferentCase(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllKeyValue')->willReturn(['Übergabeprotokoll' => 'resolved-id']);
+
+        $reference = new FkReference('ops/0/documentTypeId', 'document_type', 'technicalName', 'übergabeprotokoll', false);
+
+        (new DocumentTypeTechnicalNameFkResolver($connection))->resolve([$reference]);
+
+        static::assertSame('resolved-id', $reference->resolved, 'The database ignores the case, also of umlauts, so the mapping has to do the same');
+    }
+
     public function testResolveWithEmptyInputDoesNotQuery(): void
     {
         $connection = $this->createMock(Connection::class);

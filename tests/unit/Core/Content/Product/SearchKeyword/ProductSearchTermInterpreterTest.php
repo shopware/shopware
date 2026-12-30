@@ -142,6 +142,31 @@ class ProductSearchTermInterpreterTest extends TestCase
         static::assertSame($expectedScoring, $actualScoringFlat);
     }
 
+    public function testScoresExactMatchIndependentOfKeywordCase(): void
+    {
+        $keywordLoader = static::createStub(KeywordLoader::class);
+        $keywordLoader->method('fetch')->willReturn([['SWDEMO10001', '1'], ['swdemo10001', '1']]);
+
+        $configLoader = static::createStub(SearchConfigLoader::class);
+        $configLoader->method('load')->willReturn([['min_search_length' => 3, 'excluded_terms' => []]]);
+
+        $interpreter = new ProductSearchTermInterpreter(
+            static::createStub(Connection::class),
+            new Tokenizer(new HtmlSanitizer(cacheEnabled: false), 3),
+            static::createStub(LoggerInterface::class),
+            new TokenFilter($configLoader),
+            $keywordLoader,
+            $configLoader,
+        );
+
+        $scores = [];
+        foreach ($interpreter->interpret('SWDEMO10001', Context::createDefaultContext())->getTerms() as $searchTerm) {
+            $scores[$searchTerm->getTerm()] = $searchTerm->getScore();
+        }
+
+        static::assertSame(['SWDEMO10001' => 1.2, 'swdemo10001' => 1.2], $scores);
+    }
+
     public function testUsesConfiguredRelevantKeywordCount(): void
     {
         $term = 'search';

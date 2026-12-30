@@ -263,6 +263,71 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
         });
     });
 
+    describe('case of used variant numbers', () => {
+        const variationOnServer = {
+            '455ff20cec764a2aab42d2282d08456c': {
+                options: ['d6e90b99fe4842d487b53b59e50491a4'],
+                productNumber: 'SW-ABC.1',
+            },
+        };
+
+        /**
+         * The database treats product numbers as equal regardless of their case.
+         * @characterization
+         */
+        it('should skip used variant numbers which only differ in case', async () => {
+            variantsGenerator.product = { ...product, productNumber: 'sw-abc' };
+            const { createQueue } = await variantsGenerator.filterVariations(
+                [['d6e90b99fe4842d487b53b59e50491a4'], ['e10fed21a07149958427cb5339ee4c31']],
+                variationOnServer,
+                currencies,
+            );
+
+            expect(createQueue.map((variant) => variant.productNumber)).toEqual(['sw-abc.2']);
+        });
+
+        /**
+         * Extensions can replace createNumber and look up the used numbers in their original case.
+         * @characterization
+         */
+        it('should pass used numbers to createNumber in their original case', async () => {
+            const createNumber = jest.spyOn(variantsGenerator, 'createNumber');
+            variantsGenerator.product = { ...product, productNumber: 'SW-ABC' };
+            await variantsGenerator.filterVariations(
+                [['d6e90b99fe4842d487b53b59e50491a4'], ['e10fed21a07149958427cb5339ee4c31']],
+                variationOnServer,
+                currencies,
+            );
+
+            expect(createNumber).toHaveBeenCalledWith('SW-ABC', 1, { 'SW-ABC.1': true, 'sw-abc.1': true });
+            createNumber.mockRestore();
+        });
+
+        /** @characterization */
+        it('should reuse the number of a deleted variant regardless of its case', async () => {
+            variantsGenerator.product = { ...product, productNumber: 'SW-ABC' };
+            const { createQueue, deleteQueue } = await variantsGenerator.filterVariations(
+                [['e10fed21a07149958427cb5339ee4c31']],
+                variationOnServer,
+                currencies,
+            );
+
+            expect(deleteQueue).toEqual(['455ff20cec764a2aab42d2282d08456c']);
+            expect(createQueue.map((variant) => variant.productNumber)).toEqual(['SW-ABC.1']);
+        });
+
+        /**
+         * Extensions can pass the used numbers in their original case.
+         * @characterization
+         */
+        it('should skip used numbers passed to createNumber in their original case', () => {
+            expect(variantsGenerator.createNumber('SW10000', 1, { 'SW10000.1': true })).toEqual({
+                number: 'SW10000.2',
+                increment: 3,
+            });
+        });
+    });
+
     /**
      * Regenerating variants ignored newly added exclusions and kept the excluded variants.
      * @regression

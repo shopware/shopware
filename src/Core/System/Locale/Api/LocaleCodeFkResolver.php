@@ -42,12 +42,14 @@ class LocaleCodeFkResolver extends AbstractFkResolver
             ['codes' => ArrayParameterType::STRING]
         );
 
+        $hash = self::normalizeFkKeys($hash);
+
         foreach ($map as $reference) {
             if (!\is_string($reference->value)) {
                 continue;
             }
 
-            $key = \str_replace('_', '-', $reference->value);
+            $key = self::normalizeFkValue(\str_replace('_', '-', $reference->value));
             if (isset($hash[$key])) {
                 $reference->resolved = $hash[$key];
             }

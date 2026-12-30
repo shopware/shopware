@@ -46,6 +46,18 @@ class ShippingMethodTechnicalNameFkResolverTest extends TestCase
         static::assertNull($result[2]->resolved);
     }
 
+    public function testResolvesValueWithDifferentCase(): void
+    {
+        $connection = static::createStub(Connection::class);
+        $connection->method('fetchAllKeyValue')->willReturn(['shipping_Übergröße' => 'resolved-id']);
+
+        $reference = new FkReference('ops/0/shippingMethodId', 'shipping_method', 'technicalName', 'shipping_übergröße', false);
+
+        (new ShippingMethodTechnicalNameFkResolver($connection))->resolve([$reference]);
+
+        static::assertSame('resolved-id', $reference->resolved, 'The database ignores the case, also of umlauts, so the mapping has to do the same');
+    }
+
     public function testResolveWithEmptyInputDoesNotQuery(): void
     {
         $connection = $this->createMock(Connection::class);

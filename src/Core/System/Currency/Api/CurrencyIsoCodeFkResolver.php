@@ -39,12 +39,14 @@ class CurrencyIsoCodeFkResolver extends AbstractFkResolver
             ['codes' => ArrayParameterType::STRING]
         );
 
+        $hash = self::normalizeFkKeys($hash);
+
         foreach ($map as $reference) {
             if (!\is_string($reference->value)) {
                 continue;
             }
 
-            $key = \strtoupper($reference->value);
+            $key = self::normalizeFkValue($reference->value);
             if (isset($hash[$key])) {
                 $reference->resolved = $hash[$key];
             }

@@ -13,6 +13,7 @@ use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi3Generator;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\EntityWriteGatewayInterface;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticDefinitionInstanceRegistry;
+use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\BundleWithNullableOverride\BundleWithNullableOverride;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\CustomBundleWithApiSchema\ShopwareBundleWithName;
 use Shopware\Tests\Unit\Core\Framework\Api\ApiDefinition\Generator\_fixtures\SimpleDefinition;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -150,5 +151,29 @@ class OpenApi3GeneratorTest extends TestCase
         static::assertArrayHasKey('Presentation', $entities);
         static::assertArrayHasKey('infoConfigResponse', $entities);
         static::assertSame('Experimental', $schema['tags'][0]['name'] ?? null);
+    }
+
+    public function testNullableOverrideOfAGeneratedFieldAllowsNull(): void
+    {
+        $generator = new OpenApi3Generator(
+            new OpenApiSchemaBuilder('0.1.0'),
+            new OpenApiPathBuilder(),
+            new OpenApiDefinitionSchemaBuilder(),
+            [
+                'Framework' => ['path' => __DIR__ . '/_fixtures'],
+            ],
+            new BundleSchemaPathCollection([new BundleWithNullableOverride()])
+        );
+
+        $schema = $generator->generate($this->definitionRegistry->getDefinitions(), DefinitionService::API, 'json', null);
+        $stringField = $schema['components']['schemas']['Simple']['properties']['stringField'];
+
+        static::assertSame(['string', 'null'], $stringField['type']);
+        static::assertArrayNotHasKey('$ref', $stringField);
+        static::assertArrayNotHasKey('nullable', $stringField);
+        static::assertSame(
+            [['$ref' => '#/components/schemas/infoConfigResponse'], ['type' => 'null']],
+            $stringField['anyOf']
+        );
     }
 }

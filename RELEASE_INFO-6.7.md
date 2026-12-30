@@ -1116,9 +1116,10 @@ Send the final URL of the file, because redirects are not followed.
 ### `nullable` in extension API schemas is translated
 
 The Admin API and Store API schemas are OpenAPI 3.2 documents, and since OpenAPI 3.1 the 3.0 keyword `"nullable": true` is ignored.
-Schema files of extensions in `Resources/Schema/AdminApi` and `Resources/Schema/StoreApi` that still use it are now translated while they are merged, so these fields stay nullable in generated clients.
+Schema files of extensions in `Resources/Schema/AdminApi` and `Resources/Schema/StoreApi` that still use it are now translated after they are merged with the generated schema, so these fields stay nullable in generated clients.
 A `type` becomes a type list, for example `"type": ["string", "null"]`, and `null` is added to an `enum`.
-A `$ref` or `allOf` moves into a `oneOf` with a `{"type": "null"}` branch, and an existing `oneOf` or `anyOf` gets that branch added.
+A `$ref`, `allOf` or `oneOf` moves into an `anyOf` with a `{"type": "null"}` branch, and an existing `anyOf` gets that branch added.
+Values of `example`, `examples`, `default`, `const` and `enum` are data and stay as they are.
 Write new schema files with a `null` type directly.
 
 ## App System

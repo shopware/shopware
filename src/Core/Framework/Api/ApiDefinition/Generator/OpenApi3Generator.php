@@ -108,7 +108,7 @@ class OpenApi3Generator implements ApiDefinitionGeneratorInterface
         $loader = new OpenApiFileLoader($schemaPaths);
 
         /** @var OpenApiSpec $finalSpecs */
-        $finalSpecs = array_replace_recursive($data, $loader->loadOpenapiSpecification());
+        $finalSpecs = (new OpenApiNullableConverter())->convertDocument(array_replace_recursive($data, $loader->loadOpenapiSpecification()));
 
         return $this->routeDefaultsFilter?->filter($finalSpecs, $api) ?? $finalSpecs;
     }

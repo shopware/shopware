@@ -5,6 +5,7 @@ namespace Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApi;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\BundleSchemaPathCollection;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApiFileLoader;
+use Shopware\Core\Framework\Api\ApiDefinition\Generator\OpenApiNullableConverter;
 use Shopware\Core\Framework\Api\ApiDefinition\Generator\StoreApiGenerator;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
@@ -120,7 +121,7 @@ class OpenApiEntitySchemaProvider
         }
 
         if ($overlay !== null) {
-            $schema = array_replace_recursive($schema, $overlay);
+            $schema = (new OpenApiNullableConverter())->convertSchema(array_replace_recursive($schema, $overlay));
         }
 
         if ($schema === []) {

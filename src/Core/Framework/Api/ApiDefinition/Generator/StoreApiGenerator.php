@@ -87,7 +87,7 @@ class StoreApiGenerator implements ApiDefinitionGeneratorInterface
 
         $preFinalSpecs = $this->mergeComponentsSchemaRequiredFieldsRecursive($data, $jsonSpec);
         /** @var OpenApiSpec $finalSpecs */
-        $finalSpecs = array_replace_recursive($data, $preFinalSpecs);
+        $finalSpecs = (new OpenApiNullableConverter())->convertDocument(array_replace_recursive($data, $preFinalSpecs));
 
         $this->filterUndefinedRequiredProperties($finalSpecs);
         /** @var OpenApiSpec $finalSpecs */

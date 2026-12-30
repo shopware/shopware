@@ -7,7 +7,6 @@ namespace Shopware\Storefront\Theme\ScheduledTask;
 use Doctrine\DBAL\Connection;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\FilesystemReader;
-use League\Flysystem\StorageAttributes;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
@@ -24,6 +23,8 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 #[Package('framework')]
 final class DeleteThemeFilesTaskHandler extends ScheduledTaskHandler
 {
+    private const RETIRED_MARKER_FILE = '.retired';
+
     /**
      * @param EntityRepository<ScheduledTaskCollection> $scheduledTaskRepository
      */
@@ -42,28 +43,38 @@ final class DeleteThemeFilesTaskHandler extends ScheduledTaskHandler
     {
         $usedThemePaths = $this->getUsedThemePaths();
 
-        $themeDirectories = $this->themeFileSystem->listContents('theme')->filter(function (StorageAttributes $themeDirectory) use ($usedThemePaths) {
-            // Only delete unused theme directories
-            if (\in_array($themeDirectory->path(), $usedThemePaths, true)) {
-                return false;
+        $graceBoundary = (new \DateTimeImmutable())->modify('-24 hours')->getTimestamp();
+
+        foreach ($this->themeFileSystem->listContents('theme') as $themeDirectory) {
+            if (!$themeDirectory->isDir()) {
+                continue;
             }
 
-            // Find the first file in the directory, as on some file systems the directories are only virtual and do not have a timestamp
-            $modifiedTimestampOfFirstFile = $this->getModifiedTimestampOfFirstFile($themeDirectory);
-
-            // If no files are found in the directory, delete it
-            if ($modifiedTimestampOfFirstFile === null) {
-                return true;
-            }
-
-            // Only delete directories that were last modified more than 24 hours ago, as more recently compiled themes might still be referenced in cached responses
-            $twentyFourHoursAgo = (new \DateTimeImmutable())->modify('-24 hours')->getTimestamp();
-
-            return $twentyFourHoursAgo > $modifiedTimestampOfFirstFile;
-        });
-
-        foreach ($themeDirectories as $themeDirectory) {
             $themePath = $themeDirectory->path();
+            $markerPath = $themePath . \DIRECTORY_SEPARATOR . self::RETIRED_MARKER_FILE;
+
+            if (\in_array($themePath, $usedThemePaths, true)) {
+                if ($this->themeFileSystem->fileExists($markerPath)) {
+                    $this->themeFileSystem->delete($markerPath);
+                }
+
+                continue;
+            }
+
+            $retiredAt = $this->getRetiredAt($markerPath);
+            if ($retiredAt === null) {
+                $newestFileTimestamp = $this->getNewestFileTimestamp($themePath);
+                if ($newestFileTimestamp === null || $newestFileTimestamp <= $graceBoundary) {
+                    $this->themeFileSystem->write($markerPath, (string) (new \DateTimeImmutable())->getTimestamp());
+                }
+
+                continue;
+            }
+
+            if ($retiredAt > $graceBoundary) {
+                continue;
+            }
+
             $this->themeFileSystem->deleteDirectory($themePath);
             $this->cacheInvalidator->invalidate(['theme_scripts_' . $themePath]);
         }
@@ -93,21 +104,31 @@ final class DeleteThemeFilesTaskHandler extends ScheduledTaskHandler
         return $themePaths;
     }
 
-    private function getModifiedTimestampOfFirstFile(StorageAttributes $themeDirectory): ?int
+    private function getRetiredAt(string $markerPath): ?int
     {
-        foreach ($this->themeFileSystem->listContents($themeDirectory->path(), FilesystemReader::LIST_DEEP) as $file) {
+        if (!$this->themeFileSystem->fileExists($markerPath)) {
+            return null;
+        }
+
+        $content = trim($this->themeFileSystem->read($markerPath));
+
+        return ctype_digit($content) ? (int) $content : null;
+    }
+
+    private function getNewestFileTimestamp(string $themePath): ?int
+    {
+        $newest = null;
+        foreach ($this->themeFileSystem->listContents($themePath, FilesystemReader::LIST_DEEP) as $file) {
             if (!$file->isFile()) {
                 continue;
             }
 
             $lastModified = $file->lastModified();
-            if ($lastModified === null) {
-                continue;
+            if ($lastModified !== null && ($newest === null || $lastModified > $newest)) {
+                $newest = $lastModified;
             }
-
-            return $lastModified;
         }
 
-        return null;
+        return $newest;
     }
 }

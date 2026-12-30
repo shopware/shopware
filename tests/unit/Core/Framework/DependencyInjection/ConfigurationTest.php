@@ -533,6 +533,73 @@ class ConfigurationTest extends TestCase
         static::assertInstanceOf(ArrayNodeDefinition::class, $fieldsNodes['sets']);
     }
 
+    public function testHtmlSanitizerNamedKeysGiveTheSameResultAsLists(): void
+    {
+        $listConfig = ['html_sanitizer' => [
+            'sets' => [[
+                'name' => 'basic',
+                'tags' => ['a'],
+                'options' => [
+                    ['key' => 'Attr.EnableID', 'value' => true],
+                    ['key' => 'Attr.AllowedRel', 'values' => ['nofollow']],
+                ],
+            ]],
+            'fields' => [['name' => 'snippet.value', 'sets' => ['basic']]],
+        ]];
+        $namedKeysConfig = ['html_sanitizer' => [
+            'sets' => ['basic' => [
+                'tags' => ['a'],
+                'options' => [
+                    'Attr.EnableID' => ['value' => true],
+                    'Attr.AllowedRel' => ['values' => ['nofollow']],
+                ],
+            ]],
+            'fields' => ['snippet.value' => ['sets' => ['basic']]],
+        ]];
+
+        $namedKeysResult = (new Processor())->processConfiguration(new Configuration(), [$namedKeysConfig])['html_sanitizer'];
+
+        static::assertSame(
+            (new Processor())->processConfiguration(new Configuration(), [$listConfig])['html_sanitizer'],
+            $namedKeysResult
+        );
+        static::assertSame(
+            ['Attr.EnableID' => true, 'Attr.AllowedRel' => ['values' => ['nofollow']]],
+            $namedKeysResult['sets']['basic']['options']
+        );
+    }
+
+    /**
+     * @param array<int|string, array<string, mixed>> $first
+     * @param array<int|string, array<string, mixed>> $second
+     */
+    #[DataProvider('htmlSanitizerOptionOverrideProvider')]
+    public function testHtmlSanitizerOptionCanBeOverriddenInBothForms(array $first, array $second): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(), [
+            ['html_sanitizer' => ['sets' => ['basic' => ['options' => $first]]]],
+            ['html_sanitizer' => ['sets' => [['name' => 'basic', 'options' => $second]]]],
+        ]);
+
+        static::assertSame(['Attr.EnableID' => false], $config['html_sanitizer']['sets']['basic']['options']);
+    }
+
+    public static function htmlSanitizerOptionOverrideProvider(): \Generator
+    {
+        yield 'list overrides named key' => [
+            ['Attr.EnableID' => ['value' => true]],
+            [['key' => 'Attr.EnableID', 'value' => false]],
+        ];
+        yield 'named key overrides list' => [
+            [['key' => 'Attr.EnableID', 'value' => true]],
+            ['Attr.EnableID' => ['value' => false]],
+        ];
+        yield 'named key overrides named key' => [
+            ['Attr.EnableID' => ['value' => true]],
+            ['Attr.EnableID' => ['value' => false]],
+        ];
+    }
+
     public function testSearchTreeNode(): void
     {
         $configuration = new Configuration();

@@ -1409,14 +1409,64 @@
                     "type": "boolean"
                 },
                 "sets": {
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/html_sanitizer_set"
+                            }
+                        },
+                        {
+                            "type": "object",
+                            "additionalProperties": {
+                                "$ref": "#/definitions/html_sanitizer_set"
+                            }
+                        }
+                    ]
+                },
+                "fields": {
+                    "oneOf": [
+                        {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/html_sanitizer_field"
+                            }
+                        },
+                        {
+                            "type": "object",
+                            "additionalProperties": {
+                                "$ref": "#/definitions/html_sanitizer_field"
+                            }
+                        }
+                    ]
+                }
+            },
+            "title": "HTMLSanitizer"
+        },
+        "html_sanitizer_set": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "attributes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "custom_attributes": {
                     "type": "array",
                     "items": {
                         "type": "object",
-                        "additionalProperties": false,
                         "properties": {
-                            "name": {
-                                "type": "string"
-                            },
                             "tags": {
                                 "type": "array",
                                 "items": {
@@ -1428,58 +1478,40 @@
                                 "items": {
                                     "type": "string"
                                 }
-                            },
-                            "custom_attributes": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "tags": {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "string"
-                                            }
-                                        },
-                                        "attributes": {
-                                            "type": "array",
-                                            "items": {
-                                                "type": "string"
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            "options": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object"
-                                }
                             }
-                        },
-                        "title": "Set"
+                        }
                     }
                 },
-                "fields": {
-                    "type": "array",
+                "options": {
+                    "type": [
+                        "array",
+                        "object"
+                    ],
                     "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "properties": {
-                            "name": {
-                                "type": "string"
-                            },
-                            "sets": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
-                            }
-                        },
-                        "title": "Field"
+                        "type": "object"
+                    },
+                    "additionalProperties": {
+                        "type": "object"
                     }
                 }
             },
-            "title": "HTMLSanitizer"
+            "title": "Set"
+        },
+        "html_sanitizer_field": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "sets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "title": "Field"
         },
         "increment": {
             "type": "object",

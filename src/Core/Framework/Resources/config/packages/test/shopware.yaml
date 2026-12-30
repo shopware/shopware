@@ -43,18 +43,18 @@ shopware:
 
     html_sanitizer:
         sets:
-            - name: custom
-              tags: ["input"]
-              options:
-                  - key: HTML.Trusted
-                    value: true
+            custom:
+                tags: ["input"]
+                options:
+                    HTML.Trusted:
+                        value: true
         fields:
-            - name: test.media
-              sets: ["basic", "media"]
-            - name: test.script
-              sets: ["basic", "script"]
-            - name: test.custom
-              sets: ["basic", "custom"]
+            test.media:
+                sets: ["basic", "media"]
+            test.script:
+                sets: ["basic", "script"]
+            test.custom:
+                sets: ["basic", "custom"]
 
     feature:
         flags:

@@ -1172,6 +1172,19 @@ class Configuration implements ConfigurationInterface
                             ->arrayNode('options')
                                 ->useAttributeAsKey('key')
                                 ->defaultValue([])
+                                // Handle `Option: { value: x }` like `{ key: Option, value: x }`, so that both forms can be merged
+                                ->beforeNormalization()
+                                    ->ifArray()
+                                    ->then(static function (array $options): array {
+                                        foreach ($options as $key => $option) {
+                                            if (\is_string($key) && \is_array($option)) {
+                                                $options[$key] = $option + ['key' => $key];
+                                            }
+                                        }
+
+                                        return $options;
+                                    })
+                                ->end()
                                 ->arrayPrototype()
                                     ->children()
                                         ->scalarNode('key')->end()

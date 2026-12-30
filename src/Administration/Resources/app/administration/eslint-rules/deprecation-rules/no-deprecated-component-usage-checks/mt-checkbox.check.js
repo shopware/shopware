@@ -17,6 +17,12 @@ const handleMtCheckbox = (context, node) => {
             attr?.key?.argument?.name === 'value';
     });
 
+    // Check if the mt-checkbox uses v-model:value
+    const vModelValue = node.startTag.attributes.find((attr) => {
+        return attr.key?.name?.name === 'model' &&
+            attr.key?.argument?.name === 'value';
+    });
+
     // "v-model" (modelValue) is the current API. "v-model:checked" is deprecated at runtime,
     // but still used in many templates, so it cannot be flagged without a mass migration.
 
@@ -91,6 +97,18 @@ const handleMtCheckbox = (context, node) => {
         context.report({
             node: valueAttributeExpression,
             message: `[${mtComponentName}] The "value" prop is deprecated. Use "v-model" instead.`,
+        });
+    }
+
+    if (vModelValue) {
+        context.report({
+            node: vModelValue,
+            message: `[${mtComponentName}] The "value" prop is deprecated. Use "v-model" instead.`,
+            *fix(fixer)  {
+                if (context.options.includes('disableFix')) return;
+
+                yield fixer.replaceText(vModelValue.key, 'v-model');
+            }
         });
     }
 
@@ -276,6 +294,33 @@ const mtCheckboxInvalidTests = [
                 <mt-checkbox :value="myValue" />
             </template>`,
         output: null,
+        errors: [{
+            message: '[mt-checkbox] The "value" prop is deprecated. Use "v-model" instead.',
+        }]
+    },
+    {
+        name: '"mt-checkbox" wrong "v-model:value" usage should be replaced with default v-model',
+        filename: 'test.html.twig',
+        code: `
+            <template>
+                <mt-checkbox v-model:value="isCheckedValue" />
+            </template>`,
+        output: `
+            <template>
+                <mt-checkbox v-model="isCheckedValue" />
+            </template>`,
+        errors: [{
+            message: '[mt-checkbox] The "value" prop is deprecated. Use "v-model" instead.',
+        }]
+    },
+    {
+        name: '"mt-checkbox" wrong "v-model:value" usage should be replaced with default v-model [disableFix]',
+        filename: 'test.html.twig',
+        options: ['disableFix'],
+        code: `
+            <template>
+                <mt-checkbox v-model:value="isCheckedValue" />
+            </template>`,
         errors: [{
             message: '[mt-checkbox] The "value" prop is deprecated. Use "v-model" instead.',
         }]

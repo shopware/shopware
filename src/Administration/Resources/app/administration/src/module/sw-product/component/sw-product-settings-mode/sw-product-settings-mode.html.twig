@@ -34,7 +34,7 @@
             class="sw-product-settings-mode__advanced-mode"
             :label="$t(advancedMode.label)"
             @change="advancedMode.enabled = $event"
-            @update:value="onChangeSetting"
+            @update:model-value="onChangeSetting"
         />
         {% endblock %}
     </div>

@@ -106,6 +106,7 @@ describe('module/sw-product/component/sw-product-settings-mode', () => {
         await inputElement.click();
 
         expect(inputElement.value).toBe('on');
+        expect(wrapper.emitted('settings-change')).toHaveLength(1);
     });
 
     it('should be able to check item settings', async () => {

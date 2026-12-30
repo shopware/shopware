@@ -1655,6 +1655,12 @@ In the tabbed layout of 6.8, the mixin writes the search term into the route, wh
 With `--replace-originals`, `codemod:sfc-migration` replaces such a call with a lazy registration of the `.vue` file, unless the `index.js` runs other code at plugin boot.
 `administration:upgrade-extensions` lists the components it did not convert under "Needs manual work".
 
+### Codemods keep the listeners of converted switches and checkboxes
+
+`administration:upgrade-extensions` now rewrites `@update:value` on `mt-switch` to `@update:model-value`, and `v-model:value` on `mt-checkbox` to `v-model`.
+Before, a converted field with one of them no longer passed on its new value, and the report did not mention it.
+If you already converted your extension, run the command again.
+
 ### Modules and routes are part of the public API snapshot
 
 The Administration now has one `module.api.md` report per core module in `public-api/`, for example `public-api/module/sw-order/module.api.md`.

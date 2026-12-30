@@ -102,10 +102,12 @@ class ProductSerializerTest extends TestCase
 
         $productDefinition = static::getContainer()->get(ProductDefinition::class);
 
-        $mediaService = static::createStub(MediaService::class);
-        $mediaService->method('fetchFile')->willReturnCallback(
-            static fn (): MediaFile => new MediaFile('/tmp/foo/bar/baz', 'image/png', 'png', 1000, Uuid::randomHex())
-        );
+        $mediaService = $this->createMock(MediaService::class);
+        $mediaService->expects($this->exactly(2))
+            ->method('fetchFile')
+            ->willReturnCallback(
+                static fn (): MediaFile => new MediaFile('/tmp/foo/bar/baz', 'image/png', 'png', 1000, Uuid::randomHex())
+            );
 
         $mediaSerializer = new MediaSerializer(
             $mediaService,
@@ -162,6 +164,11 @@ class ProductSerializerTest extends TestCase
         static::assertSame($product->getStock(), $deserialized['stock']);
         static::assertSame($product->getProductNumber(), $deserialized['productNumber']);
         static::assertSame($product->getActive(), $deserialized['active']);
+        static::assertArrayNotHasKey('_error', $deserialized);
+        static::assertIsArray($deserialized['media']);
+        static::assertCount(2, $deserialized['media']);
+        static::assertIsArray($deserialized['media'][0]['media'] ?? null);
+        static::assertIsArray($deserialized['media'][1]['media'] ?? null);
     }
 
     public function testSupportsOnlyProduct(): void

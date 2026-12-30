@@ -121,6 +121,23 @@ class HierarchyAwareLoaderTest extends TestCase
         static::assertSame($third, $loader->getCacheKey('page.html.twig'));
     }
 
+    public function testEnvironmentClosureIsResolvedOnlyOnce(): void
+    {
+        $environment = new Environment($this->innerLoader, ['auto_reload' => false]);
+        $closureCalls = 0;
+        $loader = new HierarchyAwareLoader($this->innerLoader, $this->currentNamespaceHierarchy, static function () use ($environment, &$closureCalls): Environment {
+            ++$closureCalls;
+
+            return $environment;
+        });
+
+        $first = $loader->getCacheKey('page.html.twig');
+        static::assertSame($first, $loader->getCacheKey('page.html.twig'));
+        $loader->getCacheKey('other.html.twig');
+
+        static::assertSame(1, $closureCalls);
+    }
+
     /**
      * @param array<string, int|string> $hierarchy
      * @param list<string> $scopes

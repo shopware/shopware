@@ -27,6 +27,15 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
     private array $cacheKeys = [];
 
     /**
+     * @var array<string, string>
+     */
+    private array $fullCacheKeys = [];
+
+    private ?string $lastCompileKey = null;
+
+    private ?Environment $environment = null;
+
+    /**
      * @internal
      *
      * @param (\Closure(): Environment)|null $getEnvironment
@@ -46,21 +55,34 @@ class HierarchyAwareLoader implements LoaderInterface, ResetInterface
 
     public function getCacheKey(string $name): string
     {
-        if ($this->getEnvironment !== null && ($this->getEnvironment)()->isAutoReload()) {
+        if ($this->getEnvironment !== null) {
+            $this->environment ??= ($this->getEnvironment)();
+        }
+
+        if ($this->environment !== null && $this->environment->isAutoReload()) {
             $this->reset();
             $cacheKey = $this->inner->getCacheKey($name);
-        } else {
-            $cacheKey = $this->cacheKeys[$name] ??= $this->inner->getCacheKey($name);
+
+            return $cacheKey . ':' . $this->currentNamespaceHierarchy->getCompileKey();
         }
 
         // WHY: Shopware's tags, such as `sw_extends` and static `sw_include`, resolve their targets through TemplateFinder::find()
         // at compile time, and Twig derives the PHP class of a compiled template from this key and keeps it for the whole process.
-        return $cacheKey . ':' . $this->currentNamespaceHierarchy->getCompileKey();
+        $cacheKey = $this->cacheKeys[$name] ??= $this->inner->getCacheKey($name);
+        $compileKey = $this->currentNamespaceHierarchy->getCompileKey();
+        if ($compileKey !== $this->lastCompileKey) {
+            $this->lastCompileKey = $compileKey;
+            $this->fullCacheKeys = [];
+        }
+
+        return $this->fullCacheKeys[$name] ??= $cacheKey . ':' . $compileKey;
     }
 
     public function reset(): void
     {
         $this->cacheKeys = [];
+        $this->fullCacheKeys = [];
+        $this->lastCompileKey = null;
     }
 
     public function isFresh(string $name, int $time): bool

@@ -8,6 +8,9 @@ use Shopware\Core\Framework\Log\Package;
 use Symfony\Contracts\Service\ResetInterface;
 use Twig\Environment;
 use Twig\Extension\CoreExtension;
+use Twig\Extension\EscaperExtension;
+use Twig\Extension\ExtensionInterface;
+use Twig\Extension\SandboxExtension;
 use Twig\Loader\LoaderInterface;
 use Twig\Node\Node;
 use Twig\Runtime\EscaperRuntime;
@@ -19,7 +22,33 @@ use Twig\TemplateWrapper;
 #[Package('framework')]
 class TwigEnvironment extends Environment implements ResetInterface
 {
+    private const MAX_TEMPLATE_CLASS_CACHE = 1000;
+    private const MAX_CACHED_LOADER_KEY_LENGTH = 256;
+
     private ?\DateTimeZone $configuredTimezone = null;
+
+    /**
+     * @var array<string, array<string, string>>
+     */
+    private array $templateClassCache = [];
+
+    /**
+     * @var array<string, string>
+     */
+    private array $unEscapedTemplateClassCache = [];
+
+    private int $templateClassCacheCount = 0;
+
+    /**
+     * @var array<string, true>
+     */
+    private array $hotCachedTemplates = [];
+
+    private bool $extensionsInspected = false;
+
+    private ?EscaperExtension $escaperExtension = null;
+
+    private bool $hasSandboxExtension = false;
 
     /**
      * @param array<string, mixed> $options
@@ -30,6 +59,103 @@ class TwigEnvironment extends Environment implements ResetInterface
         $options['use_yield'] = true;
 
         parent::__construct($loader, $options);
+    }
+
+    public function getTemplateClass(string $name, ?int $index = null): string
+    {
+        if (!$this->extensionsInspected) {
+            $this->inspectExtensions();
+        }
+
+        if ($this->hasSandboxExtension || isset($this->hotCachedTemplates[$name])) {
+            return parent::getTemplateClass($name, $index);
+        }
+
+        $loaderKey = $this->getLoader()->getCacheKey($name);
+        if (\strlen($loaderKey) > self::MAX_CACHED_LOADER_KEY_LENGTH) {
+            return parent::getTemplateClass($name, $index);
+        }
+
+        if ($this->escaperExtension === null) {
+            $cls = $this->unEscapedTemplateClassCache[$loaderKey] ?? null;
+            if ($cls === null) {
+                $cls = $this->storeTemplateClass($name, $loaderKey, false);
+            }
+
+            return $index === null ? $cls : $cls . '___' . $index;
+        }
+
+        $strategy = $this->escaperExtension->getDefaultStrategy($name);
+        if (\is_string($strategy)) {
+            $cls = $this->templateClassCache[$strategy][$loaderKey] ?? null;
+            if ($cls === null) {
+                $cls = $this->storeTemplateClass($name, $loaderKey, $strategy);
+            }
+
+            return $index === null ? $cls : $cls . '___' . $index;
+        }
+
+        if ($strategy === false) {
+            $cls = $this->unEscapedTemplateClassCache[$loaderKey] ?? null;
+            if ($cls === null) {
+                $cls = $this->storeTemplateClass($name, $loaderKey, false);
+            }
+
+            return $index === null ? $cls : $cls . '___' . $index;
+        }
+
+        return parent::getTemplateClass($name, $index);
+    }
+
+    public function enableDebug(): void
+    {
+        parent::enableDebug();
+        $this->clearTemplateClassCache();
+    }
+
+    public function disableDebug(): void
+    {
+        parent::disableDebug();
+        $this->clearTemplateClassCache();
+    }
+
+    public function enableStrictVariables(): void
+    {
+        parent::enableStrictVariables();
+        $this->clearTemplateClassCache();
+    }
+
+    public function disableStrictVariables(): void
+    {
+        parent::disableStrictVariables();
+        $this->clearTemplateClassCache();
+    }
+
+    public function addExtension(ExtensionInterface $extension): void
+    {
+        parent::addExtension($extension);
+        $this->extensionsInspected = false;
+        $this->clearTemplateClassCache();
+    }
+
+    /**
+     * @param ExtensionInterface[] $extensions
+     */
+    public function setExtensions(array $extensions): void
+    {
+        parent::setExtensions($extensions);
+        $this->extensionsInspected = false;
+        $this->clearTemplateClassCache();
+    }
+
+    public function removeCache(string $name): void
+    {
+        try {
+            parent::removeCache($name);
+        } finally {
+            $this->hotCachedTemplates[$name] = true;
+            $this->clearTemplateClassCache();
+        }
     }
 
     /**
@@ -63,6 +189,7 @@ class TwigEnvironment extends Environment implements ResetInterface
     public function reset(): void
     {
         CachedEscaperRuntime::resetEscapeCache();
+        $this->clearTemplateClassCache();
         $this->resetGlobals();
     }
 
@@ -108,5 +235,38 @@ class TwigEnvironment extends Environment implements ResetInterface
         } finally {
             $coreExtension->setTimezone($previous);
         }
+    }
+
+    private function inspectExtensions(): void
+    {
+        $this->escaperExtension = $this->hasExtension(EscaperExtension::class)
+            ? $this->getExtension(EscaperExtension::class)
+            : null;
+        $this->hasSandboxExtension = $this->hasExtension(SandboxExtension::class);
+        $this->extensionsInspected = true;
+    }
+
+    private function storeTemplateClass(string $name, string $loaderKey, string|false $strategy): string
+    {
+        $cls = parent::getTemplateClass($name);
+        if ($this->templateClassCacheCount >= self::MAX_TEMPLATE_CLASS_CACHE) {
+            $this->clearTemplateClassCache();
+        }
+
+        if ($strategy === false) {
+            $this->unEscapedTemplateClassCache[$loaderKey] = $cls;
+        } else {
+            $this->templateClassCache[$strategy][$loaderKey] = $cls;
+        }
+        ++$this->templateClassCacheCount;
+
+        return $cls;
+    }
+
+    private function clearTemplateClassCache(): void
+    {
+        $this->templateClassCache = [];
+        $this->unEscapedTemplateClassCache = [];
+        $this->templateClassCacheCount = 0;
     }
 }

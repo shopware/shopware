@@ -9,13 +9,19 @@ use Shopware\Core\Framework\Adapter\Twig\TwigEnvironment;
 use Shopware\Core\Framework\Feature;
 use Shopware\Core\Framework\Log\Package;
 use Twig\Attribute\YieldReady;
+use Twig\Cache\CacheInterface;
+use Twig\Cache\RemovableCacheInterface;
 use Twig\Compiler;
+use Twig\Environment;
 use Twig\Extension\AbstractExtension;
 use Twig\Extension\CoreExtension;
+use Twig\Extension\EscaperExtension;
 use Twig\Extension\GlobalsInterface;
+use Twig\Extension\SandboxExtension;
 use Twig\Loader\ArrayLoader;
 use Twig\Node\Node;
 use Twig\Runtime\EscaperRuntime;
+use Twig\Sandbox\SecurityPolicy;
 use Twig\Source;
 
 /**
@@ -299,6 +305,277 @@ TWIG;
         $twig->overrideTimezone('Europe/Berlin');
 
         static::assertSame('UTC', $this->getCoreExtension($twig)->getTimezone()->getName());
+    }
+
+    public function testGetTemplateClassMatchesParentForPlainAndIndexedTemplates(): void
+    {
+        $loader = new ArrayLoader(['test.html.twig' => 'hello']);
+        $twig = new TwigEnvironment($loader);
+        $stock = new Environment($loader, ['use_yield' => true]);
+
+        $first = $twig->getTemplateClass('test.html.twig');
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $first);
+        static::assertSame($first, $twig->getTemplateClass('test.html.twig'));
+        static::assertSame($stock->getTemplateClass('test.html.twig', 2), $twig->getTemplateClass('test.html.twig', 2));
+    }
+
+    public function testGetTemplateClassServesRepeatedLookupsFromCache(): void
+    {
+        $twig = new class(new ArrayLoader(['test.html.twig' => 'hello'])) extends TwigEnvironment {
+            public int $hasExtensionCalls = 0;
+
+            public function hasExtension(string $class): bool
+            {
+                ++$this->hasExtensionCalls;
+
+                return parent::hasExtension($class);
+            }
+        };
+
+        $first = $twig->getTemplateClass('test.html.twig');
+        $callsAfterFirst = $twig->hasExtensionCalls;
+
+        static::assertSame($first, $twig->getTemplateClass('test.html.twig'));
+        static::assertSame($first . '___1', $twig->getTemplateClass('test.html.twig', 1));
+        static::assertSame($callsAfterFirst, $twig->hasExtensionCalls, 'Cached lookups must not re-run parent::getTemplateClass()');
+
+        $twig->enableDebug();
+        $afterDebug = $twig->getTemplateClass('test.html.twig');
+        static::assertNotSame($first, $afterDebug);
+        static::assertGreaterThan($callsAfterFirst, $twig->hasExtensionCalls, 'enableDebug() must invalidate the template class cache');
+
+        $callsAfterDebug = $twig->hasExtensionCalls;
+        static::assertSame($afterDebug, $twig->getTemplateClass('test.html.twig'));
+        static::assertSame($callsAfterDebug, $twig->hasExtensionCalls, 'Lookup after invalidation should be served from cache again');
+    }
+
+    public function testGetTemplateClassRecomputesWhenLoaderCacheKeyChanges(): void
+    {
+        $loader = new ArrayLoader(['test.html.twig' => 'v1']);
+        $twig = new TwigEnvironment($loader);
+        $stock = new Environment($loader, ['use_yield' => true]);
+
+        $first = $twig->getTemplateClass('test.html.twig');
+        $loader->setTemplate('test.html.twig', 'v2');
+
+        $second = $twig->getTemplateClass('test.html.twig');
+        static::assertNotSame($first, $second);
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $second);
+    }
+
+    public function testGetTemplateClassRecomputesWhenAutoescapeStrategyChanges(): void
+    {
+        $loader = new ArrayLoader(['test.html.twig' => 'hello']);
+        $twig = new TwigEnvironment($loader);
+        $stock = new Environment($loader, ['use_yield' => true]);
+
+        $htmlClass = $twig->getTemplateClass('test.html.twig');
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $htmlClass);
+
+        $twig->getExtension(EscaperExtension::class)->setDefaultStrategy(false);
+        $stock->getExtension(EscaperExtension::class)->setDefaultStrategy(false);
+        $noEscapeClass = $twig->getTemplateClass('test.html.twig');
+        static::assertNotSame($htmlClass, $noEscapeClass);
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $noEscapeClass);
+        static::assertSame($noEscapeClass, $twig->getTemplateClass('test.html.twig'));
+
+        $twig->getExtension(EscaperExtension::class)->setDefaultStrategy('js');
+        $stock->getExtension(EscaperExtension::class)->setDefaultStrategy('js');
+        $jsClass = $twig->getTemplateClass('test.html.twig');
+        static::assertNotSame($htmlClass, $jsClass);
+        static::assertNotSame($noEscapeClass, $jsClass);
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $jsClass);
+    }
+
+    public function testGetTemplateClassRecomputesWhenDebugOrStrictVariablesToggle(): void
+    {
+        $loader = new ArrayLoader(['test.html.twig' => 'hello']);
+        $twig = new TwigEnvironment($loader);
+        $stock = new Environment($loader, ['use_yield' => true]);
+
+        $base = $twig->getTemplateClass('test.html.twig');
+
+        $twig->enableDebug();
+        $stock->enableDebug();
+        $debug = $twig->getTemplateClass('test.html.twig');
+        static::assertNotSame($base, $debug);
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $debug);
+
+        $twig->disableDebug();
+        $stock->disableDebug();
+        static::assertSame($base, $twig->getTemplateClass('test.html.twig'));
+
+        $twig->enableStrictVariables();
+        $stock->enableStrictVariables();
+        $strict = $twig->getTemplateClass('test.html.twig');
+        static::assertNotSame($base, $strict);
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $strict);
+
+        $twig->disableStrictVariables();
+        $stock->disableStrictVariables();
+        static::assertSame($base, $twig->getTemplateClass('test.html.twig'));
+    }
+
+    public function testGetTemplateClassRecomputesWhenExtensionsChange(): void
+    {
+        $loader = new ArrayLoader(['test.html.twig' => 'hello']);
+        $twig = new TwigEnvironment($loader);
+        $stock = new Environment($loader, ['use_yield' => true]);
+        $extraA = new class extends AbstractExtension {};
+        $extraB = new class extends AbstractExtension {};
+
+        $base = $twig->getTemplateClass('test.html.twig');
+
+        $twig->addExtension($extraA);
+        $stock->addExtension($extraA);
+        $afterAdd = $twig->getTemplateClass('test.html.twig');
+        static::assertNotSame($base, $afterAdd);
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $afterAdd);
+
+        $twig->setExtensions([$extraB]);
+        $stock->setExtensions([$extraB]);
+        $afterSet = $twig->getTemplateClass('test.html.twig');
+        static::assertNotSame($afterAdd, $afterSet);
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $afterSet);
+    }
+
+    public function testGetTemplateClassMatchesParentWhenSandboxExtensionIsRegistered(): void
+    {
+        $loader = new ArrayLoader(['test.html.twig' => 'hello']);
+        $twig = new TwigEnvironment($loader);
+        $stock = new Environment($loader, ['use_yield' => true]);
+
+        $withoutSandbox = $twig->getTemplateClass('test.html.twig');
+
+        $twig->addExtension(new SandboxExtension(new SecurityPolicy(['if'])));
+        $stock->addExtension(new SandboxExtension(new SecurityPolicy(['if'])));
+
+        $withSandbox = $twig->getTemplateClass('test.html.twig');
+        static::assertNotSame($withoutSandbox, $withSandbox);
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $withSandbox);
+        static::assertSame($stock->getTemplateClass('test.html.twig', 1), $twig->getTemplateClass('test.html.twig', 1));
+    }
+
+    public function testGetTemplateClassReflectsRemoveCacheAcrossReset(): void
+    {
+        $cache = new class implements CacheInterface, RemovableCacheInterface {
+            public function generateKey(string $name, string $className): string
+            {
+                return '';
+            }
+
+            public function write(string $key, string $content): void
+            {
+            }
+
+            public function load(string $key): void
+            {
+            }
+
+            public function getTimestamp(string $key): int
+            {
+                return 0;
+            }
+
+            public function remove(string $name, string $className): void
+            {
+            }
+        };
+        $twig = new TwigEnvironment(new ArrayLoader(['test.html.twig' => 'hello']), ['cache' => $cache]);
+
+        $before = $twig->getTemplateClass('test.html.twig');
+        $twig->removeCache('test.html.twig');
+        $after = $twig->getTemplateClass('test.html.twig');
+
+        static::assertNotSame($before, $after);
+
+        $twig->reset();
+
+        static::assertSame($after, $twig->getTemplateClass('test.html.twig'));
+    }
+
+    public function testGetTemplateClassReflectsRemoveCacheEvenWhenCacheRejectsRemoval(): void
+    {
+        $nonRemovableCache = new class implements CacheInterface {
+            public function generateKey(string $name, string $className): string
+            {
+                return '';
+            }
+
+            public function write(string $key, string $content): void
+            {
+            }
+
+            public function load(string $key): void
+            {
+            }
+
+            public function getTimestamp(string $key): int
+            {
+                return 0;
+            }
+        };
+        $twig = new TwigEnvironment(new ArrayLoader(['test.html.twig' => 'hello']), ['cache' => $nonRemovableCache]);
+
+        $before = $twig->getTemplateClass('test.html.twig');
+
+        try {
+            $twig->removeCache('test.html.twig');
+            static::fail('Expected removeCache() to throw for a non-removable cache.');
+        } catch (\LogicException) {
+            // Twig mutates hotCache before throwing for non-removable caches
+        }
+
+        static::assertNotSame($before, $twig->getTemplateClass('test.html.twig'));
+    }
+
+    public function testGetTemplateClassSkipsLongLoaderKeysAndBoundsCacheSize(): void
+    {
+        $templates = ['long.html.twig' => str_repeat('a', 300)];
+        for ($i = 0; $i < 1001; ++$i) {
+            $templates['t' . $i] = (string) $i;
+        }
+        $loader = new ArrayLoader($templates);
+        $twig = new TwigEnvironment($loader);
+        $stock = new Environment($loader, ['use_yield' => true]);
+
+        static::assertSame($stock->getTemplateClass('long.html.twig'), $twig->getTemplateClass('long.html.twig'));
+
+        for ($i = 0; $i < 1001; ++$i) {
+            $name = 't' . $i;
+            static::assertSame($stock->getTemplateClass($name), $twig->getTemplateClass($name));
+        }
+
+        static::assertSame($stock->getTemplateClass('t0'), $twig->getTemplateClass('t0'));
+    }
+
+    public function testGetTemplateClassFallsBackForInvalidAutoescapeStrategy(): void
+    {
+        $loader = new ArrayLoader(['test.html.twig' => 'hello']);
+        $twig = new TwigEnvironment($loader);
+        $stock = new Environment($loader, ['use_yield' => true]);
+        $strategy = static fn (string $name): mixed => null;
+
+        // @phpstan-ignore argument.type (proves fallback when a custom callback returns an unexpected strategy)
+        $twig->getExtension(EscaperExtension::class)->setDefaultStrategy($strategy);
+        // @phpstan-ignore argument.type (mirrors the TwigEnvironment setup above for stock comparison)
+        $stock->getExtension(EscaperExtension::class)->setDefaultStrategy($strategy);
+
+        static::assertSame($stock->getTemplateClass('test.html.twig'), $twig->getTemplateClass('test.html.twig'));
+    }
+
+    public function testGetTemplateClassWorksWithoutEscaperExtension(): void
+    {
+        $twig = new class(new ArrayLoader(['test.html.twig' => 'hello'])) extends TwigEnvironment {
+            public function hasExtension(string $class): bool
+            {
+                return false;
+            }
+        };
+
+        $first = $twig->getTemplateClass('test.html.twig');
+        static::assertSame($first, $twig->getTemplateClass('test.html.twig'));
+        static::assertSame($first . '___1', $twig->getTemplateClass('test.html.twig', 1));
     }
 
     private function createTimezoneTestTwig(): TwigEnvironment

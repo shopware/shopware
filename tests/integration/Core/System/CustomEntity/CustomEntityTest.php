@@ -285,13 +285,13 @@ class CustomEntityTest extends TestCase
         $entities = CustomEntityXmlSchema::createFromXmlFile(__DIR__ . '/_fixtures/custom-entity-test/Resources/install.xml');
         static::getContainer()->get(CustomEntityPersister::class)->update($entities->toStorage());
 
-        $capturedTableNames = null;
+        $capturedCalls = [];
         $realSchemaUpdater = static::getContainer()->get(SchemaUpdater::class);
         $schemaUpdater = $this->createMock(SchemaUpdater::class);
-        $schemaUpdater->expects($this->once())
+        $schemaUpdater->expects($this->exactly(3))
             ->method('applyCustomEntities')
-            ->willReturnCallback(static function (Schema $schema, array $tables) use ($realSchemaUpdater, &$capturedTableNames): Schema {
-                $capturedTableNames = array_map(
+            ->willReturnCallback(static function (Schema $schema, array $tables) use ($realSchemaUpdater, &$capturedCalls): Schema {
+                $capturedCalls[] = array_map(
                     static fn ($table): string => $table->getObjectName()->getUnqualifiedName()->getValue(),
                     $schema->getTables()
                 );
@@ -306,14 +306,41 @@ class CustomEntityTest extends TestCase
             $schemaUpdater,
         );
 
+        // 1. Initial install: only referenced tables are introspected
         $updater->update();
-        self::cleanUp(static::getContainer());
 
-        static::assertIsArray($capturedTableNames);
-        static::assertContains('product', $capturedTableNames);
-        static::assertNotContains('order', $capturedTableNames);
-        static::assertNotContains('customer', $capturedTableNames);
-        static::assertNotContains('sales_channel', $capturedTableNames);
+        static::assertContains('product', $capturedCalls[0]);
+        static::assertNotContains('order', $capturedCalls[0]);
+        static::assertNotContains('customer', $capturedCalls[0]);
+        static::assertNotContains('sales_channel', $capturedCalls[0]);
+
+        $schemaManager = static::getContainer()->get(Connection::class)->createSchemaManager();
+        $productAfterInstall = $schemaManager->introspectTableByQuotedName('product');
+        static::assertTrue($productAfterInstall->hasColumn('ce_blog_comment_products_id'));
+        static::assertTrue($productAfterInstall->hasColumn('custom_entity_to_remove_products_id'));
+        static::assertTrue(TableHelper::tableExists(static::getContainer()->get(Connection::class), 'custom_entity_blog_products'));
+
+        // 2. Idempotent re-run exercises the no-DDL path in applyNewSchema()
+        $updater->update();
+
+        // 3. Cleanup after emptying custom_entity: product is still discovered via COLUMNS/TABLE_CONSTRAINTS
+        static::getContainer()->get(CustomEntityPersister::class)->update([]);
+        $updater->update();
+
+        static::assertContains('product', $capturedCalls[2]);
+        static::assertNotContains('order', $capturedCalls[2]);
+        static::assertNotContains('customer', $capturedCalls[2]);
+        static::assertNotContains('sales_channel', $capturedCalls[2]);
+
+        $productAfterCleanup = $schemaManager->introspectTableByQuotedName('product');
+        static::assertFalse($productAfterCleanup->hasColumn('ce_blog_comment_products_id'));
+        static::assertFalse($productAfterCleanup->hasColumn('custom_entity_to_remove_products_id'));
+        foreach ($productAfterCleanup->getForeignKeys() as $foreignKey) {
+            $fkName = $foreignKey->getObjectName()?->getIdentifier()->getValue() ?? '';
+            static::assertStringStartsNotWith('fk_ce_', $fkName);
+        }
+        static::assertFalse(TableHelper::tableExists(static::getContainer()->get(Connection::class), 'custom_entity_blog_products'));
+        static::assertFalse(TableHelper::tableExists(static::getContainer()->get(Connection::class), 'custom_entity_blog'));
     }
 
     public function testAllowDisableIsTrueIfNoRestrictDeleteIsUsed(): void

@@ -113,7 +113,7 @@ class CustomEntitySchemaUpdater
 
         $tableFilter = 'TABLE_COMMENT = :comment';
         if ($desiredTables !== []) {
-            $tableFilter = '(TABLE_COMMENT = :comment OR TABLE_NAME IN (:tables))';
+            $tableFilter = '(TABLE_COMMENT = :comment OR LOWER(TABLE_NAME) IN (:tables))';
             $params['tables'] = $desiredTables;
             $types['tables'] = ArrayParameterType::STRING;
         }
@@ -128,7 +128,7 @@ class CustomEntitySchemaUpdater
                     WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_COMMENT = :comment
                 UNION
                 SELECT TABLE_NAME FROM information_schema.TABLE_CONSTRAINTS
-                    WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = \'FOREIGN KEY\' AND CONSTRAINT_NAME LIKE \'fk\\_ce\\_%%\'',
+                    WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = \'FOREIGN KEY\' AND LEFT(CONSTRAINT_NAME, 6) = \'fk_ce_\'',
                 $tableFilter,
             ),
             $params,
@@ -141,7 +141,7 @@ class CustomEntitySchemaUpdater
                 continue;
             }
 
-            $tables[] = $schemaManager->introspectTableByUnquotedName($tableName);
+            $tables[] = $schemaManager->introspectTableByQuotedName($tableName);
         }
 
         return new Schema($tables);
@@ -158,7 +158,7 @@ class CustomEntitySchemaUpdater
         $hasTranslatable = false;
 
         foreach ($customEntities as $customEntity) {
-            $entityName = $customEntity['name'];
+            $entityName = strtolower($customEntity['name']);
             if ($entityName !== '') {
                 $tableNames[$entityName] = true;
             }
@@ -187,12 +187,12 @@ class CustomEntitySchemaUpdater
 
                 $reference = $field['reference'] ?? null;
                 if (\is_string($reference) && $reference !== '') {
-                    $tableNames[$reference] = true;
+                    $tableNames[strtolower($reference)] = true;
                 }
 
                 $fieldName = $field['name'] ?? null;
                 if ($type === 'many-to-many' && $entityName !== '' && \is_string($fieldName) && $fieldName !== '') {
-                    $tableNames[$entityName . '_' . $fieldName] = true;
+                    $tableNames[$entityName . '_' . strtolower($fieldName)] = true;
                 }
             }
         }

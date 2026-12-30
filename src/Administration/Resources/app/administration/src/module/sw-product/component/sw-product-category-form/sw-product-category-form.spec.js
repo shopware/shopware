@@ -117,12 +117,11 @@ describe('module/sw-product/component/sw-product-category-form', () => {
             };
             await nextTick();
 
-            [
-                '.sw-product-category-form__tag-field-wrapper',
-                '.sw-product-category-form__search-keyword-field',
-            ].forEach((item) => {
-                expect(wrapper.find(item).exists()).toBe(true);
-            });
+            ['.sw-product-category-form__tag-field-wrapper', '.sw-product-category-form__search-keyword-field'].forEach(
+                (item) => {
+                    expect(wrapper.find(item).exists()).toBe(true);
+                },
+            );
         },
     );
 
@@ -164,12 +163,11 @@ describe('module/sw-product/component/sw-product-category-form', () => {
             wrapper = await createWrapper();
             await flushPromises();
 
-            [
-                '.sw-product-category-form__tag-field-wrapper',
-                '.sw-product-category-form__search-keyword-field',
-            ].forEach((item) => {
-                expect(wrapper.find(item).exists()).toBe(false);
-            });
+            ['.sw-product-category-form__tag-field-wrapper', '.sw-product-category-form__search-keyword-field'].forEach(
+                (item) => {
+                    expect(wrapper.find(item).exists()).toBe(false);
+                },
+            );
         });
     });
 });

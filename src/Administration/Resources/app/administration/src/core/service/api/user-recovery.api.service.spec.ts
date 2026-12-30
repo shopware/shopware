@@ -31,19 +31,17 @@ describe('UserRecoveryApiService.checkToken', () => {
         expect(clientMock.history.get).toHaveLength(0);
     });
 
-    it.each([
-        400,
-        404,
-        429,
-        500,
-    ])('propagates a POST failure with status %i without sending the token again', async (status) => {
-        const { service, clientMock } = createService();
-        clientMock.onPost(tokenPath).reply(status);
+    it.each([400, 404, 429, 500])(
+        'propagates a POST failure with status %i without sending the token again',
+        async (status) => {
+            const { service, clientMock } = createService();
+            clientMock.onPost(tokenPath).reply(status);
 
-        await expect(service.checkToken(token)).rejects.toMatchObject({ response: { status } });
+            await expect(service.checkToken(token)).rejects.toMatchObject({ response: { status } });
 
-        expect(clientMock.history.get).toHaveLength(0);
-    });
+            expect(clientMock.history.get).toHaveLength(0);
+        },
+    );
 
     // @deprecated tag:v6.8.0 - The test will be removed with the checkHash() alias.
     it.deprecated('v6.8.0.0')('is still reachable through the deprecated checkHash alias', async () => {

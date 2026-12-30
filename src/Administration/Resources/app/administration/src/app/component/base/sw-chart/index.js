@@ -95,18 +95,7 @@ export default {
         type: {
             type: String,
             required: true,
-            validValues: [
-                'line',
-                'area',
-                'bar',
-                'radar',
-                'histogram',
-                'pie',
-                'donut',
-                'scatter',
-                'bubble',
-                'heatmap',
-            ],
+            validValues: ['line', 'area', 'bar', 'radar', 'histogram', 'pie', 'donut', 'scatter', 'bubble', 'heatmap'],
         },
 
         options: {

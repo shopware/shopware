@@ -45,11 +45,6 @@ export default {
             return Shopware.Store.get('swProductDetail').isLoading;
         },
 
-        ...mapPropertyErrors('product', [
-            'purchaseUnit',
-            'referenceUnit',
-            'packUnit',
-            'PackUnitPlural',
-        ]),
+        ...mapPropertyErrors('product', ['purchaseUnit', 'referenceUnit', 'packUnit', 'PackUnitPlural']),
     },
 };

@@ -16,13 +16,7 @@ function isNumericValue(value) {
 export default {
     template,
 
-    emits: [
-        'price-lock-change',
-        'change',
-        'price-calculate',
-        'price-gross-change',
-        'price-net-change',
-    ],
+    emits: ['price-lock-change', 'change', 'price-calculate', 'price-gross-change', 'price-net-change'],
 
     props: {
         price: {

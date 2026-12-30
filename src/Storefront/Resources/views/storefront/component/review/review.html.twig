@@ -20,6 +20,16 @@
 		{% set totalReviewsInCurrentLanguage = reviews.totalReviewsInCurrentLanguage ?: productReviewCount %}
 		{% set numberOfReviewsNotInCurrentLanguage = productReviewCount - totalReviewsInCurrentLanguage %}
 
+		{% set isJsonLdActive = false %}
+		{% if feature('JSON_LD_DATA') %}
+			{% set isJsonLdActive = true %}
+		{% endif %}
+
+		{% set reviewsFormAction = path('frontend.product.reviews', { productId: reviews.productId, parentId: reviews.parentId }) %}
+		{% set requestLanguage = app.request.get('language') %}
+		{% set requestSort = app.request.get('sort') %}
+		{% set requestPoints = app.request.get('points') %}
+
 		<div class="product-detail-review tab-pane-container">
 			{% block component_review_tab_pane %}
                 <div class="row product-detail-review-content js-review-container">
@@ -84,19 +94,19 @@
                                                         <div class="col product-detail-review-language">
                                                             {% block component_review_list_action_language_form %}
                                                                 <form class="product-detail-review-language-form"
-                                                                    action="{{ path('frontend.product.reviews', { productId: reviews.productId, parentId: reviews.parentId }) }}"
+                                                                    action="{{ reviewsFormAction }}"
                                                                     method="post"
                                                                     data-form-ajax-submit="true"
                                                                     data-form-ajax-submit-options="{{ formAjaxSubmitOptions|json_encode }}">
 
                                                                     <input type="hidden" name="redirectTo" value="{{ redirectTo }}">
 
-                                                                    {% if app.request.get('sort') %}
-                                                                    <input type="hidden" name="sort" value="{{ app.request.get('sort') }}">
+                                                                    {% if requestSort %}
+                                                                    <input type="hidden" name="sort" value="{{ requestSort }}">
                                                                 {% endif %}
 
-                                                                    {% if app.request.get('points') %}
-                                                                        {% for points in app.request.get('points') %}
+                                                                    {% if requestPoints %}
+                                                                        {% for points in requestPoints %}
                                                                             <input type="hidden" name="points[]" value="{{ points }}">
                                                                         {% endfor %}
                                                                     {% endif %}
@@ -108,8 +118,8 @@
                                                                                 id="showForeignReviews"
                                                                                 value="filter-language"
                                                                                 name="language"
-                                                                                {% if app.request.get('language') %}checked="checked"{% endif %}
-                                                                                {% if numberOfReviewsNotInCurrentLanguage is same as(0) and not app.request.get('language') %}disabled="disabled"{% endif %}>
+                                                                                {% if requestLanguage %}checked="checked"{% endif %}
+                                                                                {% if numberOfReviewsNotInCurrentLanguage is same as(0) and not requestLanguage %}disabled="disabled"{% endif %}>
                                                                             <label class="custom-control-label form-label"
                                                                                 for="showForeignReviews">
                                                                                 <small>{{ 'detail.reviewLanguageFilterLabel'|trans|sw_sanitize }}</small>
@@ -126,19 +136,19 @@
                                                             <div class="col-12 col-md-auto product-detail-review-sortby">
                                                                 {% block component_review_list_action_sortby_form %}
                                                                     <form class="form-inline product-detail-review-sortby-form"
-                                                                        action="{{ path('frontend.product.reviews', { productId: reviews.productId, parentId: reviews.parentId }) }}"
+                                                                        action="{{ reviewsFormAction }}"
                                                                         method="post"
                                                                         data-form-ajax-submit="true"
                                                                         data-form-ajax-submit-options="{{ formAjaxSubmitOptions|json_encode }}">
 
                                                                         <input type="hidden" name="redirectTo" value="{{ redirectTo }}">
 
-                                                                        {% if app.request.get('language') %}
-                                                                        <input type="hidden" name="language" value="{{ app.request.get('language') }}">
+                                                                        {% if requestLanguage %}
+                                                                        <input type="hidden" name="language" value="{{ requestLanguage }}">
                                                                     {% endif %}
 
-                                                                        {% if app.request.get('points') %}
-                                                                            {% for points in app.request.get('points') %}
+                                                                        {% if requestPoints %}
+                                                                            {% for points in requestPoints %}
                                                                                 <input type="hidden" name="points[]" value="{{ points }}">
                                                                             {% endfor %}
                                                                         {% endif %}
@@ -151,13 +161,15 @@
                                                                         {% endblock %}
 
                                                                         {% block component_review_list_action_sortby_select %}
+                                                                            {% set currentSortField = reviews.criteria.sorting[0].field %}
+
                                                                             <select class="form-select form-select-sm"
                                                                                     name="sort"
                                                                                     id="reviewsSortby">
-                                                                                <option value="createdAt"{% if reviews.criteria.sorting.0.field == 'createdAt' %} selected{% endif %}>
+                                                                                <option value="createdAt"{% if currentSortField == 'createdAt' %} selected{% endif %}>
                                                                                     {{ 'detail.reviewSortNewLabel'|trans|sw_sanitize }}
                                                                                 </option>
-                                                                                <option value="points"{% if reviews.criteria.sorting.0.field == 'points' %} selected{% endif %}>
+                                                                                <option value="points"{% if currentSortField == 'points' %} selected{% endif %}>
                                                                                     {{ 'detail.reviewSortTopRatedLabel'|trans|sw_sanitize }}
                                                                                 </option>
                                                                             </select>
@@ -183,7 +195,17 @@
                                         {% endblock %}
 
                                         {% block component_review_list_content %}
+                                            {% set reviewAnonymousAuthor = null %}
+                                            {% set reviewCommentLabel = null %}
+
                                             {% for review in reviews.entities %}
+                                                {% if not isJsonLdActive and not review.externalUser and reviewAnonymousAuthor is null %}
+                                                    {% set reviewAnonymousAuthor = 'detail.reviewAnonymousAuthor'|trans|striptags %}
+                                                {% endif %}
+                                                {% if review.comment and reviewCommentLabel is null %}
+                                                    {% set reviewCommentLabel %}{{ 'detail.reviewCommentLabel'|trans|sw_sanitize }}{% endset %}
+                                                {% endif %}
+
                                                 <div class="product-detail-review-list-content">
                                                     {% sw_include '@Storefront/storefront/component/review/review-item.html.twig' %}
                                                 </div>
@@ -198,7 +220,7 @@
                                                 {% block component_review_list_paging_form %}
                                                     <div class="product-detail-review-pagination">
                                                         <form class="product-detail-review-pagination-form"
-                                                              action="{{ path('frontend.product.reviews', { productId: reviews.productId, parentId: reviews.parentId }) }}"
+                                                              action="{{ reviewsFormAction }}"
                                                               method="post"
                                                               data-form-ajax-submit="true"
                                                               data-form-ajax-submit-options="{{ formAjaxSubmitOptions|json_encode }}"
@@ -208,16 +230,16 @@
 
                                                             <input type="hidden" name="redirectTo" value="{{ redirectTo }}">
 
-                                                            {% if app.request.get('language') %}
-                                                                <input type="hidden" name="language" value="{{ app.request.get('language') }}">
+                                                            {% if requestLanguage %}
+                                                                <input type="hidden" name="language" value="{{ requestLanguage }}">
                                                             {% endif %}
 
-                                                            {% if app.request.get('sort') %}
-                                                                <input type="hidden" name="sort" value="{{ app.request.get('sort') }}">
+                                                            {% if requestSort %}
+                                                                <input type="hidden" name="sort" value="{{ requestSort }}">
                                                             {% endif %}
 
-                                                            {% if app.request.get('points') %}
-                                                                {% for points in app.request.get('points') %}
+                                                            {% if requestPoints %}
+                                                                {% for points in requestPoints %}
                                                                     <input type="hidden" name="points[]" value="{{ points }}">
                                                                 {% endfor %}
                                                             {% endif %}

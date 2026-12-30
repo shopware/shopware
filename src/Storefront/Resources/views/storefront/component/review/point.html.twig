@@ -1,38 +1,30 @@
-{% block component_review_point %}
-    {% if size is not defined %}
-        {% set size = 'xs' %}
-    {% endif %}
+{%- block component_review_point -%}
+    {%- if size is not defined -%}
+        {%- set size = 'xs' -%}
+    {%- endif -%}
 
-    {% block component_review_point_container %}
+    {%- block component_review_point_container -%}
         <div class="product-review-point" aria-hidden="true">
-            {% if type == 'half' %}
-                {% block component_review_point_half %}
+            {%- if type == 'half' -%}
+                {%- block component_review_point_half -%}
                     <div class="point-container">
-                        <div class="point-rating point-partial-placeholder">
-                            {% sw_icon 'star' style { color: 'light', size: size, pack: 'solid' } %}
-                        </div>
-                        <div class="point-rating point-partial" style="clip-path: inset(0 {{ (1 - left) * 100 }}% 0 0)">
-                            {% sw_icon 'star' style { color: 'review', size: size, pack: 'solid' } %}
-                        </div>
+                        <div class="point-rating point-partial-placeholder">{% sw_icon 'star' style { color: 'light', size: size, pack: 'solid' } %}</div>
+                        <div class="point-rating point-partial" style="clip-path: inset(0 {{ (1 - left) * 100 }}% 0 0)">{% sw_icon 'star' style { color: 'review', size: size, pack: 'solid' } %}</div>
                     </div>
-                {% endblock %}
-            {% elseif type == 'blank' %}
-                {% block component_review_point_blank %}
+                {%- endblock -%}
+            {%- elseif type == 'blank' -%}
+                {%- block component_review_point_blank -%}
                     <div class="point-container">
-                        <div class="point-rating point-blank">
-                            {% sw_icon 'star' style { size: size, pack: 'solid' } %}
-                        </div>
+                        <div class="point-rating point-blank">{% sw_icon 'star' style { size: size, pack: 'solid' } %}</div>
                     </div>
-                {% endblock %}
-            {% else %}
-                {% block component_review_point_full %}
+                {%- endblock -%}
+            {%- else -%}
+                {%- block component_review_point_full -%}
                     <div class="point-container">
-                        <div class="point-rating point-full">
-                            {% sw_icon 'star' style { color: 'review', size: size, pack: 'solid' } %}
-                        </div>
+                        <div class="point-rating point-full">{% sw_icon 'star' style { color: 'review', size: size, pack: 'solid' } %}</div>
                     </div>
-                {% endblock %}
-            {% endif %}
+                {%- endblock -%}
+            {%- endif -%}
         </div>
-    {% endblock %}
-{% endblock %}
+    {%- endblock -%}
+{%- endblock -%}

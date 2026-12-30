@@ -7,6 +7,8 @@ use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\App\ShopIdChangeResolver\Resolver;
 use Shopware\Core\Framework\DataAbstractionLayer\DefinitionInstanceRegistry;
+use Shopware\Core\Framework\Migration\Baseline\BaselineInstaller;
+use Shopware\Core\Framework\Migration\MigrationCollectionLoader;
 use Shopware\Core\Framework\Store\Services\AbstractExtensionDataProvider;
 use Shopware\Core\Framework\Store\Services\ExtensionLifecycleService;
 use Shopware\Core\Installer\Finish\SystemLocker;
@@ -60,6 +62,9 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             service(SystemLocker::class),
             service(ClockInterface::class),
             service('event_dispatcher'),
+            service(BaselineInstaller::class),
+            service(MigrationCollectionLoader::class),
+            param('kernel.shopware_version'),
         ])
         ->tag('console.command');
 

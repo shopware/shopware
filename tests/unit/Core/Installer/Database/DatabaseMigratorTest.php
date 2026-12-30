@@ -9,6 +9,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Migration\Baseline\BaselineInstaller;
 use Shopware\Core\Framework\Migration\MigrationCollection;
 use Shopware\Core\Framework\Migration\MigrationCollectionLoader;
 use Shopware\Core\Framework\Update\Services\VersionHistory;
@@ -34,6 +35,10 @@ class DatabaseMigratorTest extends TestCase
 
     private MockObject&IniConfigReader $iniConfigReader;
 
+    private MockObject&BaselineInstaller $baselineInstaller;
+
+    private MockObject&MigrationCollectionLoader $migrationLoader;
+
     private string $maxExecutionTime = '10';
 
     private DatabaseMigrator $databaseMigrator;
@@ -46,11 +51,13 @@ class DatabaseMigratorTest extends TestCase
 
         $this->migrationCollection = $this->createMock(MigrationCollection::class);
 
-        $migrationLoader = $this->createMock(MigrationCollectionLoader::class);
+        $this->migrationLoader = $migrationLoader = $this->createMock(MigrationCollectionLoader::class);
         $migrationLoader->expects($this->once())
             ->method('collectAllForVersion')
             ->with(Kernel::SHOPWARE_FALLBACK_VERSION)
             ->willReturn($this->migrationCollection);
+
+        $this->baselineInstaller = $this->createMock(BaselineInstaller::class);
 
         $migrationCollectorFactory = $this->createMock(MigrationCollectionFactory::class);
         $migrationCollectorFactory
@@ -71,18 +78,35 @@ class DatabaseMigratorTest extends TestCase
             $migrationCollectorFactory,
             Kernel::SHOPWARE_FALLBACK_VERSION,
             $this->iniConfigReader,
-            new NativeClock()
+            new NativeClock(),
+            $this->baselineInstaller,
         );
     }
 
     public function testInitialMigrate(): void
     {
+        $order = [];
+
         $this->setupAdapter->expects($this->once())
             ->method('initializeShopwareDb')
-            ->with($this->connection);
+            ->with($this->connection)
+            ->willReturn(true);
+
+        $this->baselineInstaller->expects($this->once())
+            ->method('install')
+            ->with($this->connection, $this->migrationLoader, Kernel::SHOPWARE_FALLBACK_VERSION)
+            ->willReturnCallback(static function () use (&$order): bool {
+                $order[] = 'baseline';
+
+                // there is no baseline for this version
+                return false;
+            });
 
         $this->migrationCollection->expects($this->once())
-            ->method('sync');
+            ->method('sync')
+            ->willReturnCallback(static function () use (&$order): void {
+                $order[] = 'sync';
+            });
 
         $this->migrationCollection->expects($this->once())
             ->method('migrateInSteps')
@@ -111,10 +135,99 @@ class DatabaseMigratorTest extends TestCase
             'total' => 10,
             'isFinished' => false,
         ], $result);
+        static::assertSame(['baseline', 'sync'], $order);
+    }
+
+    public function testBaselineReplacesTheMigrationsItCovers(): void
+    {
+        $this->setupAdapter->expects($this->once())
+            ->method('initializeShopwareDb')
+            ->with($this->connection)
+            ->willReturn(true);
+
+        $this->baselineInstaller->expects($this->once())
+            ->method('install')
+            ->with($this->connection, $this->migrationLoader, Kernel::SHOPWARE_FALLBACK_VERSION)
+            ->willReturn(true);
+
+        $this->migrationCollection->expects($this->once())->method('sync');
+        $this->migrationCollection->method('getTotalMigrationCount')->willReturn(5);
+        $this->migrationCollection->expects($this->once())->method('getExecutableMigrations')->willReturn([]);
+        $this->migrationCollection->expects($this->once())->method('migrateInSteps')->willReturn($this->emptyGenerator());
+        $this->migrationCollection->expects($this->once())->method('migrateDestructiveInSteps')->willReturn($this->emptyGenerator());
+        $this->migrationCollection->expects($this->once())->method('getExecutableDestructiveMigrations')->willReturn([]);
+
+        $result = $this->databaseMigrator->migrate(0, $this->connection);
+
+        static::assertSame([
+            'offset' => 10,
+            'total' => 10,
+            'isFinished' => true,
+        ], $result);
+    }
+
+    public function testMigrationsAddedAfterTheBaselineAreExecuted(): void
+    {
+        $this->setupAdapter->expects($this->once())->method('initializeShopwareDb')->willReturn(true);
+        $this->baselineInstaller->expects($this->once())->method('install')->willReturn(true);
+
+        $this->migrationCollection->expects($this->once())->method('sync');
+        $this->migrationCollection->method('getTotalMigrationCount')->willReturn(5);
+        $this->migrationCollection->expects($this->once())->method('getExecutableMigrations')->willReturn(['first', 'second']);
+        $this->migrationCollection->expects($this->exactly(3))
+            ->method('migrateInSteps')
+            ->with(null, 1)
+            ->willReturnOnConsecutiveCalls(
+                $this->nonEmptyGenerator(),
+                $this->nonEmptyGenerator(),
+                $this->emptyGenerator(),
+            );
+        $this->migrationCollection->expects($this->exactly(2))
+            ->method('migrateDestructiveInSteps')
+            ->with(null, 1)
+            ->willReturnOnConsecutiveCalls(
+                $this->nonEmptyGenerator(),
+                $this->emptyGenerator(),
+            );
+        $this->migrationCollection->expects($this->once())->method('getExecutableDestructiveMigrations')->willReturn(['second']);
+
+        $result = $this->databaseMigrator->migrate(0, $this->connection);
+
+        // 3 of 5 migrations are covered by the baseline, 2 updates and 1 destructive update were executed
+        static::assertSame([
+            'offset' => 9,
+            'total' => 10,
+            'isFinished' => false,
+        ], $result);
+    }
+
+    public function testExistingDatabaseIsLeftToTheBaselineInstaller(): void
+    {
+        $this->setupAdapter->expects($this->once())
+            ->method('initializeShopwareDb')
+            ->with($this->connection)
+            ->willReturn(false);
+
+        // it continues an import the last request did not finish, and does nothing if migrations were executed before
+        $this->baselineInstaller->expects($this->once())
+            ->method('install')
+            ->with($this->connection, $this->migrationLoader, Kernel::SHOPWARE_FALLBACK_VERSION)
+            ->willReturn(false);
+
+        $this->migrationCollection->expects($this->once())->method('sync');
+        $this->migrationCollection->method('migrateInSteps')->willReturnCallback(static fn () => yield 'migration');
+        $this->migrationCollection->method('getTotalMigrationCount')->willReturn(5);
+        $this->migrationCollection->method('getExecutableDestructiveMigrations')->willReturn(['migration']);
+
+        $result = $this->databaseMigrator->migrate(0, $this->connection);
+
+        static::assertFalse($result['isFinished']);
     }
 
     public function testUnfinishedMigration(): void
     {
+        $this->baselineInstaller->expects($this->never())->method('install');
+
         $this->setupAdapter->expects($this->never())
             ->method('initializeShopwareDb')
             ->with($this->connection);
@@ -159,6 +272,8 @@ class DatabaseMigratorTest extends TestCase
     public function testFinishedMigration(string $maxExecutionTime): void
     {
         $this->maxExecutionTime = $maxExecutionTime;
+
+        $this->baselineInstaller->expects($this->never())->method('install');
 
         $this->setupAdapter->expects($this->never())
             ->method('initializeShopwareDb')

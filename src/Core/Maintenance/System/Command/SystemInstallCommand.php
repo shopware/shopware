@@ -8,6 +8,8 @@ use Shopware\Core\Framework\Adapter\Cache\CacheClearer;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Event\SystemInstallCompletedEvent;
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\Framework\Migration\Baseline\BaselineInstaller;
+use Shopware\Core\Framework\Migration\MigrationCollectionLoader;
 use Shopware\Core\Installer\Finish\SystemLocker;
 use Shopware\Core\Maintenance\MaintenanceException;
 use Shopware\Core\Maintenance\System\Service\DatabaseConnectionFactory;
@@ -41,6 +43,9 @@ class SystemInstallCommand extends Command
         private readonly SystemLocker $systemLocker,
         private readonly ClockInterface $clock,
         private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly BaselineInstaller $baselineInstaller,
+        private readonly MigrationCollectionLoader $migrationCollectionLoader,
+        private readonly string $shopwareVersion,
     ) {
         parent::__construct();
     }
@@ -58,6 +63,7 @@ class SystemInstallCommand extends Command
             ->addOption('shop-currency', null, InputOption::VALUE_REQUIRED, 'Iso code for the default currency of the shop')
             ->addOption('skip-assets-install', null, InputOption::VALUE_NONE, 'Skips installing of assets')
             ->addOption('skip-first-run-wizard', null, InputOption::VALUE_NONE, 'Skips the first run wizard')
+            ->addOption('no-baseline', null, InputOption::VALUE_NONE, 'Create the database by executing all migrations instead of importing the baseline')
         ;
     }
 
@@ -246,6 +252,13 @@ class SystemInstallCommand extends Command
 
         if ($importedBaseSchema) {
             $output->writeln('Imported base schema.sql');
+        }
+
+        // does nothing if migrations were executed before, but continues an import that was interrupted
+        if (!$input->getOption('no-baseline')
+            && $this->baselineInstaller->install($connection, $this->migrationCollectionLoader, $this->shopwareVersion)
+        ) {
+            $output->writeln('Imported baseline');
         }
 
         $output->writeln('');

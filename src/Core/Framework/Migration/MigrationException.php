@@ -26,6 +26,9 @@ class MigrationException extends HttpException
     final public const MIGRATION_NO_PRIMARY_KEY = 'FRAMEWORK__MIGRATION_NO_COLUMN_PRIMARY_KEY';
     final public const LOGIC_ERROR = 'FRAMEWORK__LOGIC_ERROR';
     final public const MIGRATION_FILE_DOES_NOT_EXIST = 'FRAMEWORK__MIGRATION_FILE_DOES_NOT_EXIST';
+    final public const BASELINE_FILE_NOT_READABLE = 'FRAMEWORK__MIGRATION_BASELINE_FILE_NOT_READABLE';
+    final public const INVALID_BASELINE_FILE = 'FRAMEWORK__MIGRATION_INVALID_BASELINE_FILE';
+    final public const BASELINE_DUMP_FAILED = 'FRAMEWORK__MIGRATION_BASELINE_DUMP_FAILED';
 
     public static function invalidArgument(string $message): self
     {
@@ -171,6 +174,36 @@ class MigrationException extends HttpException
             self::MIGRATION_FILE_DOES_NOT_EXIST,
             'The provided migration file does not exist: "{{ path }}"',
             ['path' => $path]
+        );
+    }
+
+    public static function baselineFileNotReadable(string $path): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::BASELINE_FILE_NOT_READABLE,
+            'The baseline file "{{ path }}" does not exist or is not readable.',
+            ['path' => $path]
+        );
+    }
+
+    public static function invalidBaselineFile(string $path, string $reason): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::INVALID_BASELINE_FILE,
+            'The baseline file "{{ path }}" is invalid: {{ reason }}',
+            ['path' => $path, 'reason' => $reason]
+        );
+    }
+
+    public static function baselineDumpFailed(string $reason): self
+    {
+        return new self(
+            Response::HTTP_INTERNAL_SERVER_ERROR,
+            self::BASELINE_DUMP_FAILED,
+            'The baseline can not be dumped from this database: {{ reason }}',
+            ['reason' => $reason]
         );
     }
 }

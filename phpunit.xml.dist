@@ -143,6 +143,17 @@
             <directory suffix=".php">src/Storefront/Migration/V6_4</directory>
             <directory suffix=".php">src/Storefront/Migration/V6_5</directory>
 
+            <!-- Generated and data-only files of the installation baselines, the seeders using them are covered by the migration suite -->
+            <directory suffix=".php">src/Core/Migration/Baseline/V6_8/data</directory>
+            <file>src/Administration/Migration/Baseline/V6_8/migrations.php</file>
+            <file>src/Administration/Migration/Baseline/V6_8/seeders.php</file>
+            <file>src/Core/Migration/Baseline/V6_8/migrations.php</file>
+            <file>src/Core/Migration/Baseline/V6_8/seeders.php</file>
+            <file>src/Elasticsearch/Migration/Baseline/V6_8/migrations.php</file>
+            <file>src/Elasticsearch/Migration/Baseline/V6_8/seeders.php</file>
+            <file>src/Storefront/Migration/Baseline/V6_8/migrations.php</file>
+            <file>src/Storefront/Migration/Baseline/V6_8/seeders.php</file>
+
             <!-- Helper class and its output DTOs and exception, which could not be unit tested -->
             <directory suffix=".php">src/Core/Framework/Util/Database</directory>
 

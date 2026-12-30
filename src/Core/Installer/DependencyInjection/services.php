@@ -7,6 +7,8 @@ use Composer\Repository\PlatformRepository;
 use GuzzleHttp\Client;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Framework\Adapter\Asset\FallbackUrlPackage;
+use Shopware\Core\Framework\Migration\Baseline\BaselineInstaller;
+use Shopware\Core\Framework\Migration\Baseline\BaselineLocator;
 use Shopware\Core\Framework\Plugin\Composer\Factory;
 use Shopware\Core\Installer\Configuration\AdminConfigurationService;
 use Shopware\Core\Installer\Configuration\EnvConfigWriter;
@@ -255,6 +257,14 @@ return static function (ContainerConfigurator $containerConfigurator): void {
             param('kernel.shopware_version'),
             service(IniConfigReader::class),
             service(ClockInterface::class),
+            service(BaselineInstaller::class),
+        ]);
+
+    $services->set(BaselineLocator::class);
+
+    $services->set(BaselineInstaller::class)
+        ->args([
+            service(BaselineLocator::class),
         ]);
 
     $services->set(MigrationCollectionFactory::class)

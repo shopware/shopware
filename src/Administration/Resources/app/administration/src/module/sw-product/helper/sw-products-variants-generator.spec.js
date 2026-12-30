@@ -272,8 +272,9 @@ describe('/src/module/sw-product/helper/sw-products-variants-generator.spec.js',
         };
 
         /**
-         * The database treats product numbers as equal regardless of their case.
-         * @characterization
+         * Used numbers were compared case-sensitively, although the database treats them as equal.
+         * @regression
+         * @see https://github.com/shopware/shopware/pull/24815
          */
         it('should skip used variant numbers which only differ in case', async () => {
             variantsGenerator.product = { ...product, productNumber: 'sw-abc' };

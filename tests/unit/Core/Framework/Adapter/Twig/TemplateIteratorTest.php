@@ -77,6 +77,44 @@ class TemplateIteratorTest extends TestCase
 
         static::assertSame(['files/agentic/llms.txt.twig'], $templateList);
     }
+
+    public function testFilteredLookupExcludesNodeModules(): void
+    {
+        $templateList = iterator_to_array($this->iterator->getTemplatePathsForSubPath('components'), false);
+
+        static::assertSame(['components/button.html.twig'], $templateList);
+    }
+
+    public function testDirectFilesystemScanExcludesNodeModulesAndStripsBundlePrefix(): void
+    {
+        $fixtureBundlePath = __DIR__ . '/_fixtures/template-iterator/TemplateIteratorShopwareFixtureBundle';
+        $viewsPath = $fixtureBundlePath . '/Resources/views';
+
+        $iterator = new TemplateIterator(
+            null,
+            [self::FIXTURE_BUNDLE_NAME => TemplateIteratorShopwareFixtureBundle::class],
+            [self::FIXTURE_BUNDLE_NAME => ['path' => $fixtureBundlePath]],
+            twigPaths: [$viewsPath => 'custom'],
+            defaultPath: $viewsPath,
+            namePatterns: ['*.twig'],
+        );
+
+        $templateList = iterator_to_array($iterator, false);
+
+        static::assertContains('components/button.html.twig', $templateList);
+        static::assertContains('files/agentic/llms.txt.twig', $templateList);
+        static::assertContains('@!' . self::FIXTURE_BUNDLE_NAME . '/components/button.html.twig', $templateList);
+        static::assertContains('@custom/components/button.html.twig', $templateList);
+
+        foreach ($templateList as $template) {
+            static::assertStringNotContainsString('node_modules', $template);
+            static::assertStringNotContainsString('@' . self::FIXTURE_BUNDLE_NAME . '/', $template);
+            static::assertStringNotContainsString('/.', $template);
+        }
+
+        // Second iteration reuses the cached template list
+        static::assertSame($templateList, iterator_to_array($iterator, false));
+    }
 }
 
 /**

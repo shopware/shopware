@@ -13,15 +13,25 @@ use Symfony\Component\Finder\Finder;
 class TemplateIterator implements TemplatePathIteratorInterface
 {
     /**
+     * @var list<string>|null
+     */
+    private ?array $templates = null;
+
+    /**
      * @internal
      *
      * @param array<string, class-string> $kernelBundles
      * @param array<string, array{path?: string}> $kernelBundlesMetadata
+     * @param array<string, string|null> $twigPaths
+     * @param list<string> $namePatterns
      */
     public function __construct(
-        private readonly TwigBundleIterator $templateIterator,
+        private readonly ?TwigBundleIterator $templateIterator,
         private readonly array $kernelBundles,
         private readonly array $kernelBundlesMetadata,
+        private readonly array $twigPaths = [],
+        private readonly ?string $defaultPath = null,
+        private readonly array $namePatterns = [],
     ) {
     }
 
@@ -40,7 +50,9 @@ class TemplateIterator implements TemplatePathIteratorInterface
             $replace[] = '';
         }
 
-        foreach ($this->templateIterator as $template) {
+        $templates = $this->templateIterator ?? $this->collectTemplates();
+
+        foreach ($templates as $template) {
             yield str_replace($search, $replace, $template);
         }
     }
@@ -81,6 +93,7 @@ class TemplateIterator implements TemplatePathIteratorInterface
                 ->files()
                 ->followLinks()
                 ->in($directory)
+                ->exclude('node_modules')
                 ->name('*.twig')
                 ->ignoreDotFiles(!$includeDotFiles)
                 ->ignoreUnreadableDirs();
@@ -89,5 +102,92 @@ class TemplateIterator implements TemplatePathIteratorInterface
                 yield $subPath . '/' . str_replace('\\', '/', $file->getRelativePathname());
             }
         }
+    }
+
+    /**
+     * Mirrors Symfony's TemplateIterator while excluding `node_modules` directories (such as
+     * Storefront's `Resources/views/components/node_modules` symlink) and scanning each bundle's
+     * view directory once instead of twice.
+     *
+     * @return list<string>
+     */
+    private function collectTemplates(): array
+    {
+        if ($this->templates !== null) {
+            return $this->templates;
+        }
+
+        $directoryCache = [];
+        $templates = $this->defaultPath !== null
+            ? [$this->findTemplatesInDirectory($this->defaultPath, null, ['bundles'], $directoryCache)]
+            : [];
+
+        foreach ($this->kernelBundlesMetadata as $bundleName => $bundleMetadata) {
+            $bundlePath = $bundleMetadata['path'] ?? null;
+            if (!\is_string($bundlePath)) {
+                continue;
+            }
+
+            $name = str_ends_with($bundleName, 'Bundle') ? substr($bundleName, 0, -6) : $bundleName;
+            $bundleTemplatesDir = \is_dir($bundlePath . '/Resources/views')
+                ? $bundlePath . '/Resources/views'
+                : $bundlePath . '/templates';
+
+            $templates[] = $this->findTemplatesInDirectory($bundleTemplatesDir, $name, [], $directoryCache);
+            if ($this->defaultPath !== null) {
+                $templates[] = $this->findTemplatesInDirectory($this->defaultPath . '/bundles/' . $bundleName, $name, [], $directoryCache);
+            }
+
+            $templates[] = $this->findTemplatesInDirectory($bundleTemplatesDir, '!' . $name, [], $directoryCache);
+        }
+
+        foreach ($this->twigPaths as $dir => $namespace) {
+            $templates[] = $this->findTemplatesInDirectory($dir, $namespace, [], $directoryCache);
+        }
+
+        return $this->templates = array_values(array_unique(array_merge([], ...$templates)));
+    }
+
+    /**
+     * @param list<string> $excludeDirs
+     * @param array<string, list<string>> $directoryCache
+     *
+     * @return list<string>
+     */
+    private function findTemplatesInDirectory(string $dir, ?string $namespace, array $excludeDirs, array &$directoryCache): array
+    {
+        if (!\is_dir($dir)) {
+            return [];
+        }
+
+        $cacheKey = (\realpath($dir) ?: $dir) . "\0" . implode("\0", $excludeDirs);
+        if (!isset($directoryCache[$cacheKey])) {
+            $relativePaths = [];
+            $finder = Finder::create()
+                ->files()
+                ->followLinks()
+                ->in($dir)
+                ->exclude(array_merge(['node_modules'], $excludeDirs))
+                ->name($this->namePatterns)
+                ->sortByName();
+
+            foreach ($finder as $file) {
+                $relativePaths[] = str_replace('\\', '/', $file->getRelativePathname());
+            }
+
+            $directoryCache[$cacheKey] = $relativePaths;
+        }
+
+        if ($namespace === null) {
+            return $directoryCache[$cacheKey];
+        }
+
+        $prefix = '@' . $namespace . '/';
+        $templates = [];
+        foreach ($directoryCache[$cacheKey] as $relativePath) {
+            $templates[] = $prefix . $relativePath;
+        }
+
+        return $templates;
     }
 }

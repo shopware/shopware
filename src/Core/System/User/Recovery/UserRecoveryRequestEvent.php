@@ -27,13 +27,25 @@ class UserRecoveryRequestEvent extends Event implements UserAware, MailAware, Sc
 {
     final public const EVENT_NAME = 'user.recovery.request';
 
+    private readonly UserRecoveryStruct $recovery;
+
+    private ?UserRecoveryEntity $userRecovery = null;
+
     private ?MailRecipientStruct $mailRecipientStruct = null;
 
     public function __construct(
-        private readonly UserRecoveryEntity $userRecovery,
+        UserRecoveryStruct|UserRecoveryEntity $userRecovery,
         private readonly string $resetUrl,
         private readonly Context $context
     ) {
+        if ($userRecovery instanceof UserRecoveryEntity) {
+            $this->userRecovery = $userRecovery;
+            $this->recovery = self::structFromEntity($userRecovery);
+
+            return;
+        }
+
+        $this->recovery = $userRecovery;
     }
 
     public function getName(): string
@@ -41,9 +53,19 @@ class UserRecoveryRequestEvent extends Event implements UserAware, MailAware, Sc
         return self::EVENT_NAME;
     }
 
+    public function getRecoveryData(): UserRecoveryStruct
+    {
+        return $this->recovery;
+    }
+
+    public function getRecoveryId(): string
+    {
+        return $this->recovery->getRecoveryId();
+    }
+
     public function getUserRecovery(): UserRecoveryEntity
     {
-        return $this->userRecovery;
+        return $this->userRecovery ??= $this->buildLegacyEntity();
     }
 
     public function getContext(): Context
@@ -72,11 +94,10 @@ class UserRecoveryRequestEvent extends Event implements UserAware, MailAware, Sc
     public function getMailStruct(): MailRecipientStruct
     {
         if (!$this->mailRecipientStruct instanceof MailRecipientStruct) {
-            /** @var UserEntity $user */
-            $user = $this->userRecovery->getUser();
+            $recipient = $this->recovery->getUser();
 
             $this->mailRecipientStruct = new MailRecipientStruct([
-                $user->getEmail() => $user->getFirstName() . ' ' . $user->getLastName(),
+                $recipient->getEmail() => $recipient->getFirstName() . ' ' . $recipient->getLastName(),
             ]);
         }
 
@@ -93,8 +114,52 @@ class UserRecoveryRequestEvent extends Event implements UserAware, MailAware, Sc
         return $this->resetUrl;
     }
 
+    /**
+     * Returns the recovery row id, not the user id, use {@see getRecoveryId()} for an unambiguous accessor.
+     */
     public function getUserId(): string
     {
-        return $this->userRecovery->getId();
+        return $this->recovery->getRecoveryId();
+    }
+
+    private static function structFromEntity(UserRecoveryEntity $recovery): UserRecoveryStruct
+    {
+        $user = $recovery->getUser();
+
+        return new UserRecoveryStruct(
+            $recovery->getId(),
+            $recovery->getUserId(),
+            $user?->getUsername() ?? '',
+            ($createdAt = $recovery->getCreatedAt()) !== null ? \DateTimeImmutable::createFromInterface($createdAt) : null,
+            new UserRecoveryRecipientStruct(
+                $user?->getEmail() ?? '',
+                $user?->getFirstName() ?? '',
+                $user?->getLastName() ?? '',
+            )
+        );
+    }
+
+    private function buildLegacyEntity(): UserRecoveryEntity
+    {
+        $recipient = $this->recovery->getUser();
+
+        $user = new UserEntity();
+        $user->setId($this->recovery->getUserId());
+        $user->setUsername($this->recovery->getUsername());
+        $user->setEmail($recipient->getEmail());
+        $user->setFirstName($recipient->getFirstName());
+        $user->setLastName($recipient->getLastName());
+
+        $recovery = new UserRecoveryEntity();
+        $recovery->setId($this->recovery->getRecoveryId());
+        $recovery->setUserId($this->recovery->getUserId());
+        $recovery->setHash('');
+        $recovery->setUser($user);
+
+        if (($createdAt = $this->recovery->getCreatedAt()) !== null) {
+            $recovery->setCreatedAt($createdAt);
+        }
+
+        return $recovery;
     }
 }

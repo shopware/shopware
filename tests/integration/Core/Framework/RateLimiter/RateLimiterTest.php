@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Shopware\Core\Checkout\Customer\SalesChannel\AccountService;
 use Shopware\Core\Checkout\Customer\SalesChannel\LoginRoute;
+use Shopware\Core\Checkout\Customer\Service\CustomerAccountLookup;
 use Shopware\Core\Content\Newsletter\NewsletterException;
 use Shopware\Core\Framework\Api\Controller\AuthController as AdminAuthController;
 use Shopware\Core\Framework\Context;
@@ -25,8 +26,9 @@ use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\System\User\Api\UserRecoveryController;
+use Shopware\Core\System\User\Recovery\UserRecoveryRecipientStruct;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
-use Shopware\Core\System\User\UserEntity;
+use Shopware\Core\System\User\Recovery\UserRecoveryStruct;
 use Shopware\Core\Test\Integration\Traits\CustomerTestTrait;
 use Shopware\Core\Test\Integration\Traits\OrderFixture;
 use Shopware\Core\Test\Stub\Framework\IdsCollection;
@@ -128,7 +130,9 @@ class RateLimiterTest extends TestCase
             static::getContainer()->get('request_stack'),
             $this->mockResetLimiter([
                 RateLimiter::LOGIN_ROUTE => 1,
-            ])
+            ]),
+            new CustomerAccountLookup(static::getContainer()->get('customer.repository')),
+            static::getContainer()->get('validator')
         );
 
         $this->createCustomer('loginTest@example.com');
@@ -255,10 +259,13 @@ class RateLimiterTest extends TestCase
     public function testResetRateLimtitUserRecovery(): void
     {
         $recoveryService = $this->createMock(UserRecoveryService::class);
-        $userEntity = new UserEntity();
-        $userEntity->setUsername('admin');
-        $userEntity->setEmail('test@test.de');
-        $recoveryService->method('getUserByHash')->willReturn($userEntity);
+        $recoveryService->method('getRecoveryByToken')->willReturn(new UserRecoveryStruct(
+            Uuid::randomHex(),
+            Uuid::randomHex(),
+            'admin',
+            new \DateTimeImmutable(),
+            new UserRecoveryRecipientStruct('test@test.de', 'Max', 'Mustermann'),
+        ));
         $recoveryService->method('updatePassword')->willReturn(true);
 
         $controller = new UserRecoveryController(
@@ -266,10 +273,14 @@ class RateLimiterTest extends TestCase
             $this->mockResetLimiter([
                 RateLimiter::OAUTH => 1,
                 RateLimiter::USER_RECOVERY => 1,
+                RateLimiter::USER_RECOVERY_TOKEN => 0,
             ]),
         );
 
-        $controller->updateUserPassword(new Request(), $this->context);
+        $request = new Request();
+        $request->request->set('token', 'a-recovery-token');
+
+        $controller->updateUserPassword($request, $this->context);
     }
 
     public function testItThrowsExceptionOnInvalidRoute(): void

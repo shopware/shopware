@@ -17,6 +17,7 @@ test('As a customer, I can perform a registration by validating to be not a robo
     }) => {
 
         test.skip(InstanceMeta.isSaaS, 'SaaS just support FriendlyCaptcha');
+        test.skip(InstanceMeta.isPaaS, 'Live Google reCaptcha V3 verification is rejected on PaaS instances.');
 
         await TestDataService.setSystemConfig({
             'core.basicInformation.activeCaptchasV2': {
@@ -59,6 +60,7 @@ test('As a customer, I can perform a registration that is validated by the invis
     }) => {
 
         test.skip(InstanceMeta.isSaaS, 'SaaS just support FriendlyCaptcha');
+        test.skip(InstanceMeta.isPaaS, 'Live Google reCaptcha V3 verification is rejected on PaaS instances.');
 
         await TestDataService.setSystemConfig({
             'core.basicInformation.activeCaptchasV2': {
@@ -151,6 +153,7 @@ test('As a customer, I want to fill out and submit the contact form that is vali
     }) => {
 
         test.skip(InstanceMeta.isSaaS, 'SaaS just support FriendlyCaptcha');
+        test.skip(InstanceMeta.isPaaS, 'Live Google reCaptcha V3 verification is rejected on PaaS instances.');
         test.slow(); // Necessary for multiple retries due to rate limiting
 
         await TestDataService.setSystemConfig({

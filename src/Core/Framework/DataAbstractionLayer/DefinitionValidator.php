@@ -59,6 +59,7 @@ class DefinitionValidator
         'product.cheapestPriceContainer',
         'product.cheapest_price',
         'product.cheapest_price_accessor',
+        'user_recovery.token_verifier',
     ];
 
     private const PLURAL_EXCEPTIONS = [

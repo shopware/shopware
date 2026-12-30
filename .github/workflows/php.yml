@@ -114,9 +114,9 @@ jobs:
           set -e
           git remote add bc-checker-upstream https://github.com/shopware/platform.git
           git fetch bc-checker-upstream
-      # The baseline still requires predis 2, which Composer refuses because of these advisories
+      # The baseline still requires predis 2 and TCPDF 6, which Composer refuses because of these advisories
       - name: Unblock the BC baseline install
-        run: composer config --global --json policy.advisories.ignore-id '["PKSA-f9j7-4qg7-xnh7", "PKSA-b567-hr8h-6y87"]'
+        run: composer config --global --json policy.advisories.ignore-id '["PKSA-f9j7-4qg7-xnh7", "PKSA-b567-hr8h-6y87", "PKSA-2q83-1815-s24b", "PKSA-wb9y-hg45-chz4", "PKSA-ys59-hzk7-wxt5", "PKSA-tdkc-7xrw-d14c", "PKSA-98jj-zbnk-dgwp"]'
       - name: BC Checker lastest tag
         if: github.event_name != 'pull_request'
         run: composer run bc-check

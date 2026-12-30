@@ -10,8 +10,12 @@ test('Merchant is able to be guided through the First Run Wizard.', { tag: '@Fir
     DefaultSalesChannel,
     AdminFirstRunWizard,
     AdminApiContext,
+    InstanceMeta,
 }) => {
-    test.skip(await isSaaSInstance(AdminApiContext),'Skipping test for the first run wizard, because it is disabled on SaaS instances.');
+    test.skip(
+        (await isSaaSInstance(AdminApiContext)) || InstanceMeta.isPaaS,
+        'Skipping test for the first run wizard, because it is disabled on SaaS and PaaS instances.',
+    );
 
     await ShopAdmin.goesTo(AdminFirstRunWizard.url());
 

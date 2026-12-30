@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Adapter\Asset\AssetInstallCommand;
 use Shopware\Core\Framework\Adapter\Cache\CacheInvalidator;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
+use Shopware\Core\Framework\App\AppAssetFileFilter;
 use Shopware\Core\Framework\Plugin\KernelPluginLoader\KernelPluginLoader;
 use Shopware\Core\Framework\Plugin\Util\AssetService;
 use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
@@ -61,7 +62,8 @@ class AssetInstallCommandTest extends TestCase
                 static::getContainer()->get(KernelPluginLoader::class),
                 static::getContainer()->get(CacheInvalidator::class),
                 new StaticSourceResolver(['test' => new Filesystem($fixturePath)]),
-                static::getContainer()->get('parameter_bag')
+                static::getContainer()->get('parameter_bag'),
+                appAssetFileFilter: static::getContainer()->get(AppAssetFileFilter::class),
             ),
             $activeAppsLoaderMock
         );

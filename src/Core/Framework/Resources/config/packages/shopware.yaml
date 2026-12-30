@@ -244,6 +244,28 @@ shopware:
                       interval: '60 seconds'
                     - limit: 10
                       interval: '90 seconds'
+            # Valid token checks and redemptions also count, including those from customers sharing a network.
+            user_recovery_token:
+                enabled: true
+                policy: 'sliding_window'
+                limit: 60
+                interval: '10 minutes'
+            customer_recovery_token:
+                enabled: true
+                policy: 'sliding_window'
+                limit: 60
+                interval: '10 minutes'
+            customer_password:
+                enabled: true
+                policy: 'time_backoff'
+                reset: '24 hours'
+                limits:
+                    - limit: 10
+                      interval: '10 seconds'
+                    - limit: 15
+                      interval: '30 seconds'
+                    - limit: 20
+                      interval: '60 seconds'
             contact_form:
                 enabled: true
                 policy: 'time_backoff'
@@ -600,7 +622,10 @@ shopware:
             check_for_existence: true
 
     system_config:
-        default: []
+        default:
+            # Base URL of the Shopware Store API. It is managed here and cannot be changed via the system config APIs.
+            # Override it in your project's shopware.yaml to use a different Store API host.
+            core.store.apiUri: 'https://api.shopware.com'
 
     messenger:
         routing_overwrite:

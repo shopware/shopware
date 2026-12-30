@@ -5,6 +5,8 @@ namespace Shopware\Tests\Integration\Core\Framework\Store\Api;
 use Doctrine\DBAL\Connection;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use League\Flysystem\FilesystemOperator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\AdminApiSource;
@@ -14,6 +16,7 @@ use Shopware\Core\Framework\Store\Api\FirstRunWizardController;
 use Shopware\Core\Framework\Store\Authentication\StoreRequestOptionsProvider;
 use Shopware\Core\Framework\Store\Event\FirstRunWizardFinishedEvent;
 use Shopware\Core\Framework\Store\Event\FirstRunWizardStartedEvent;
+use Shopware\Core\Framework\Store\Exception\LicenseDomainVerificationException;
 use Shopware\Core\Framework\Store\Services\FirstRunWizardService;
 use Shopware\Core\Framework\Test\Store\StoreClientBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\EventDispatcherBehaviour;
@@ -162,7 +165,7 @@ class FirstRunWizardControllerTest extends TestCase
         $this->getFrwRequestHandler()->append(new Response(
             body: json_encode([
                 'fileName' => 'sw-verification-hash.html',
-                'content' => 'sw-v3rific4ti0n-h4sh',
+                'content' => 'swv3rific4ti0nh4sh',
             ], \JSON_THROW_ON_ERROR),
         ));
 
@@ -196,6 +199,65 @@ class FirstRunWizardControllerTest extends TestCase
             'shopware.swag',
             static::getContainer()->get(SystemConfigService::class)->getString(StoreRequestOptionsProvider::CONFIG_KEY_STORE_LICENSE_DOMAIN)
         );
+    }
+
+    #[DataProvider('invalidVerificationFiles')]
+    public function testInvalidVerificationFileIsNotWrittenToThePublicFilesystem(string $fileName, string $content, string $writtenPath): void
+    {
+        $context = $this->createAdminStoreContext();
+        $publicFilesystem = static::getContainer()->get('shopware.filesystem.public');
+        static::assertInstanceOf(FilesystemOperator::class, $publicFilesystem);
+        $contentsBefore = $publicFilesystem->listContents('', true)->toArray();
+
+        // Response for request of FirstRunWizardClient::getLicenseDomains()
+        $this->getFrwRequestHandler()->append(new Response(
+            body: json_encode([], \JSON_THROW_ON_ERROR),
+        ));
+
+        // Response for request of FirstRunWizardClient::fetchVerificationInfo()
+        $this->getFrwRequestHandler()->append(new Response(
+            body: json_encode([
+                'fileName' => $fileName,
+                'content' => $content,
+            ], \JSON_THROW_ON_ERROR),
+        ));
+
+        try {
+            $this->frwController->verifyDomain(
+                new QueryDataBag([
+                    'domain' => 'shopware.swag',
+                    'testEnvironment' => true,
+                ]),
+                $context,
+            );
+            static::fail('The domain verification must fail for an invalid verification file');
+        } catch (LicenseDomainVerificationException $exception) {
+            static::assertSame('FRAMEWORK__STORE_LICENSE_DOMAIN_VALIDATION_FAILED', $exception->getErrorCode());
+        }
+
+        static::assertFalse($publicFilesystem->fileExists($writtenPath));
+        static::assertEquals($contentsBefore, $publicFilesystem->listContents('', true)->toArray());
+        // no verification check is requested from the store
+        static::assertCount(0, $this->getFrwRequestHandler());
+    }
+
+    public static function invalidVerificationFiles(): \Generator
+    {
+        yield 'php file name' => [
+            'fileName' => 'sw-domain-hash.php',
+            'content' => 'swv3rific4ti0nh4sh',
+            'writtenPath' => 'sw-domain-hash.php',
+        ];
+        yield 'file name in a sub directory' => [
+            'fileName' => 'media/sw-domain-hash.html',
+            'content' => 'swv3rific4ti0nh4sh',
+            'writtenPath' => 'media/sw-domain-hash.html',
+        ];
+        yield 'content that is not alphanumeric' => [
+            'fileName' => 'sw-domain-hash.html',
+            'content' => '<b>swv3rific4ti0nh4sh</b>',
+            'writtenPath' => 'sw-domain-hash.html',
+        ];
     }
 
     private function fetchUserConfig(string $configKey, string $valueKey): ?string

@@ -11,6 +11,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -58,9 +59,12 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
         $this->validateResetPassword($data, $context);
 
         $hash = $data->get('hash');
+        if (!\is_string($hash) || $hash === '') {
+            throw CustomerException::customerRecoveryHashExpired('');
+        }
 
-        if (!$this->checkHash($hash, $context->getContext())) {
-            throw CustomerException::customerRecoveryHashExpired($hash);
+        if (($request = $this->requestStack->getMainRequest()) !== null) {
+            $this->rateLimiter->ensureAccepted(RateLimiter::CUSTOMER_RECOVERY_TOKEN, RateLimitKey::getNetworkKey($request->getClientIp()));
         }
 
         $customerHashCriteria = new Criteria();
@@ -69,22 +73,18 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
 
         $customerRecovery = $this->customerRecoveryRepository->search($customerHashCriteria, $context->getContext())->first();
 
-        if (!$customerRecovery instanceof CustomerRecoveryEntity) {
-            throw CustomerException::customerNotFoundByHash($hash);
+        $validDateTime = (new \DateTime())->sub(new \DateInterval('PT2H'));
+        if (!$customerRecovery instanceof CustomerRecoveryEntity
+            || !hash_equals($customerRecovery->getHash(), $hash)
+            || $customerRecovery->getCreatedAt() <= $validDateTime
+        ) {
+            throw CustomerException::customerRecoveryHashExpired($hash);
         }
 
         $customer = $customerRecovery->getCustomer();
 
         if (!$customer) {
             throw CustomerException::customerNotFoundByHash($hash);
-        }
-
-        // reset login and pw-reset limit when password was changed
-        if (($request = $this->requestStack->getMainRequest()) !== null) {
-            $cacheKey = mb_strtolower(mb_trim((string) $customer->getEmail())) . '-' . $request->getClientIp();
-
-            $this->rateLimiter->reset(RateLimiter::LOGIN_ROUTE, $cacheKey);
-            $this->rateLimiter->reset(RateLimiter::RESET_PASSWORD, $cacheKey);
         }
 
         $customerData = [
@@ -96,6 +96,12 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
 
         $this->customerRepository->update([$customerData], $context->getContext());
         $this->deleteRecoveryForCustomer($customerRecovery, $context->getContext());
+
+        if ($request !== null) {
+            $cacheKey = $customer->getId() . '-' . RateLimitKey::getNetworkKey($request->getClientIp());
+            $this->rateLimiter->reset(RateLimiter::LOGIN_ROUTE, $cacheKey);
+            $this->rateLimiter->reset(RateLimiter::RESET_PASSWORD, $cacheKey);
+        }
 
         return new SuccessResponse();
     }
@@ -177,19 +183,5 @@ class ResetPasswordRoute extends AbstractResetPasswordRoute
         ];
 
         $this->customerRecoveryRepository->delete([$recoveryData], $context);
-    }
-
-    private function checkHash(string $hash, Context $context): bool
-    {
-        $criteria = new Criteria();
-        $criteria->addFilter(
-            new EqualsFilter('hash', $hash)
-        );
-
-        $recovery = $this->customerRecoveryRepository->search($criteria, $context)->first();
-
-        $validDateTime = (new \DateTime())->sub(new \DateInterval('PT2H'));
-
-        return $recovery && $validDateTime < $recovery->getCreatedAt();
     }
 }

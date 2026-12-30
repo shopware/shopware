@@ -10,6 +10,7 @@
             <argument type="service" id="Doctrine\DBAL\Connection" />
 
             <tag name="controller.service_arguments" />
+            <tag name="shopware.twig.allowed_controller" controller="Shopware\Core\Profiling\Controller\ProfilerController::explainAction" />
         </service>
 
         <service id="Shopware\Core\Profiling\Routing\ProfilerWhitelist">

@@ -115,5 +115,10 @@ return [
 
         // Optional parameter added with default null; existing callers and subclass constructors are unaffected
         preg_quote('ADDED: Parameter text was added to Method __construct() of class Shopware\Core\Content\LegalGuaranteeNotice\SalesChannel\LegalGuaranteeNoticeRouteResponse', '/'),
+
+        // Contravariant widening: the event now also accepts the UserRecoveryStruct that replaces the
+        // user_recovery entity, which no longer carries a usable token. Every existing caller keeps working;
+        // the entity arm is removed in 6.8.
+        preg_quote('CHANGED: The parameter $userRecovery of Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent#__construct() changed from Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity', '/'),
     ],
 ];

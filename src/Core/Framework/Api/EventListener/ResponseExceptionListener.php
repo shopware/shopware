@@ -3,6 +3,7 @@
 namespace Shopware\Core\Framework\Api\EventListener;
 
 use Shopware\Core\Framework\Log\Package;
+use Shopware\Core\PlatformRequest;
 use Shopware\Core\SalesChannelRequest;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -32,12 +33,22 @@ class ResponseExceptionListener implements EventSubscriberInterface
 
     public function onKernelException(ExceptionEvent $event): void
     {
-        if ($event->getRequest()->attributes->get(SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST)) {
+        $request = $event->getRequest();
+
+        if ($request->attributes->get(SalesChannelRequest::ATTRIBUTE_IS_SALES_CHANNEL_REQUEST)) {
             return;
         }
 
         $exception = $event->getThrowable();
+        $sensitive = $request->attributes->getBoolean(PlatformRequest::ATTRIBUTE_SENSITIVE_REQUEST);
 
-        $event->setResponse((new ErrorResponseFactory())->getResponseFromException($exception, $this->debug));
+        $response = (new ErrorResponseFactory(redactInputValues: $sensitive))
+            ->getResponseFromException($exception, $this->debug && !$sensitive);
+
+        if ($sensitive) {
+            $response->headers->addCacheControlDirective('no-store');
+        }
+
+        $event->setResponse($response);
     }
 }

@@ -19,6 +19,7 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\Exception\RateLimitExceededException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Util\Hasher;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
@@ -116,7 +117,7 @@ class NewsletterSubscribeRoute extends AbstractNewsletterSubscribeRoute
 
         if (($request = $this->requestStack->getMainRequest()) !== null && $request->getClientIp() !== null) {
             try {
-                $this->rateLimiter->ensureAccepted(RateLimiter::NEWSLETTER_FORM, $request->getClientIp());
+                $this->rateLimiter->ensureAccepted(RateLimiter::NEWSLETTER_FORM, RateLimitKey::getNetworkKey($request->getClientIp()));
             } catch (RateLimitExceededException $e) {
                 throw NewsletterException::newsletterThrottled($e->getWaitTime());
             }

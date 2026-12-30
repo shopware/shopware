@@ -18,10 +18,13 @@ test('As a shop customer, I want to use an "Accept All Cookies" button in the ba
         await ShopCustomer.expects(StorefrontHome.consentAcceptAllCookiesButton).toBeVisible();
     });
 
-    await test.step('Click "Accept All Cookies" and verify initial cookies', async () => {
+    await test.step('Click "Accept All Cookies" and verify the cookie preference is saved', async () => {
         await ShopCustomer.presses(StorefrontHome.consentAcceptAllCookiesButton);
+        // The storefront first loads the cookie groups (`/cookie/offcanvas`), then stores all cookies and only then hides the banner.
+        await ShopCustomer.expects(StorefrontHome.consentCookieBannerContainer).not.toBeVisible();
         const allCookies = await StorefrontHome.page.context().cookies();
-        ShopCustomer.expects(allCookies.length).toEqual(2);
+        const cookiePreference = allCookies.find((cookie) => cookie.name === 'cookie-preference');
+        ShopCustomer.expects(cookiePreference?.value).toEqual('1');
     });
 
     await test.step('Reload page and verify additional cookies are set', async () => {

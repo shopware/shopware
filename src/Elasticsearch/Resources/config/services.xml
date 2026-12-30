@@ -368,6 +368,7 @@
             <argument type="service" id="Shopware\Elasticsearch\Framework\Indexing\ElasticsearchIndexer"/>
             <argument type="service" id="messenger.default_bus"/>
             <argument type="service" id="Shopware\Elasticsearch\Framework\Indexing\IndexMappingUpdater"/>
+            <argument type="service" id="shopware.elasticsearch.logger"/>
 
             <tag name="kernel.event_listener"/>
         </service>

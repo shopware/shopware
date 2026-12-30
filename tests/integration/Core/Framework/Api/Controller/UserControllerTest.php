@@ -595,6 +595,34 @@ class UserControllerTest extends TestCase
         static::assertStringContainsString('is immutable', (string) $response->getContent());
     }
 
+    public function testPreventMovingANewAccessKeyToAnotherUserInTheSameSyncRequest(): void
+    {
+        $adminId = $this->createUser(admin: true);
+        $browser = $this->getBrowser();
+        $this->authorizeBrowser($browser, [UserVerifiedScope::IDENTIFIER], ['user_access_key:create', 'user_access_key:update']);
+        $keyId = Uuid::fromStringToHex('access-key');
+
+        $browser->jsonRequest('POST', '/api/_action/sync', [
+            [
+                'action' => SyncController::ACTION_UPSERT,
+                'entity' => 'user_access_key',
+                'payload' => [[
+                    'id' => $keyId,
+                    'userId' => $this->getOwnUserId($browser),
+                    'accessKey' => AccessKeyHelper::generateAccessKey('user'),
+                    'secretAccessKey' => AccessKeyHelper::generateSecretAccessKey(),
+                ]],
+            ],
+            [
+                'action' => SyncController::ACTION_UPSERT,
+                'entity' => 'user_access_key',
+                'payload' => [['id' => $keyId, 'userId' => $adminId]],
+            ],
+        ]);
+
+        $this->assertUserChangeNotAllowed();
+    }
+
     private function createUser(bool $admin): string
     {
         $id = Uuid::randomHex();

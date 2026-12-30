@@ -428,6 +428,15 @@
                 "user_recovery": {
                     "$ref": "#/definitions/rate_limiter_config"
                 },
+                "user_recovery_token": {
+                    "$ref": "#/definitions/rate_limiter_config"
+                },
+                "customer_recovery_token": {
+                    "$ref": "#/definitions/rate_limiter_config"
+                },
+                "customer_password": {
+                    "$ref": "#/definitions/rate_limiter_config"
+                },
                 "contact_form": {
                     "$ref": "#/definitions/rate_limiter_config"
                 },

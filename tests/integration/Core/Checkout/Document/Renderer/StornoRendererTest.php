@@ -140,7 +140,8 @@ class StornoRendererTest extends TestCase
         static::assertStringContainsString('<html lang="en-GB">', $rendered->getHtml());
         static::assertStringContainsString('</html>', $rendered->getHtml());
 
-        $localeProvider = static::createMock(LanguageLocaleCodeProvider::class);
+        $localeProvider = static::createStub(LanguageLocaleCodeProvider::class);
+        $localeProvider->method('getLocaleForLanguageId')->willReturn('en-GB');
         $formatter = new CurrencyFormatter($localeProvider);
         $orderCurrency = $order->getCurrency();
         if ($orderCurrency !== null) {

@@ -11,6 +11,17 @@ class Hasher
 {
     public const ALGO = 'xxh128';
 
+    public const SECRET_ALGO = 'sha256';
+
+    /**
+     * Returns the raw binary digest of an application generated high-entropy secret.
+     * **Note** that the digest is unsalted, so this is not a password hash; use the password hasher for user input.
+     */
+    public static function hashSecretBinary(#[\SensitiveParameter] string $secret): string
+    {
+        return \hash(self::SECRET_ALGO, $secret, true);
+    }
+
     /**
      * @return string the generated hash, **note** that the hashing is not cryptographically secure and should not be used for security purposes
      */

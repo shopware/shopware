@@ -4,12 +4,10 @@ namespace Shopware\Tests\Integration\Core\Framework\Store\Services;
 
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\HandlerStack;
-use PHPUnit\Framework\Attributes\After;
-use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Store\Services\StoreClientFactory;
-use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
+use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 
 /**
@@ -18,26 +16,9 @@ use Shopware\Core\System\SystemConfig\SystemConfigService;
 #[Package('checkout')]
 class StoreClientFactoryTest extends TestCase
 {
-    use IntegrationTestBehaviour;
+    use KernelTestBehaviour;
 
-    private const TEST_STORE_URI = 'http://test-store';
-
-    private const STORE_URI_CONFIG_KEY = 'core.store.apiUri';
-
-    private ?string $originalStoreUri = null;
-
-    #[Before]
-    public function updateStoreUri(): void
-    {
-        $this->originalStoreUri = $this->getApiUrlFromSystemConfig();
-        $this->getSystemConfigService()->set(self::STORE_URI_CONFIG_KEY, self::TEST_STORE_URI);
-    }
-
-    #[After]
-    public function restoreStoreUri(): void
-    {
-        $this->getSystemConfigService()->set(self::STORE_URI_CONFIG_KEY, $this->originalStoreUri);
-    }
+    private const CONFIGURED_STORE_URI = 'https://api.shopware.com';
 
     public function testItCreatesAnClientWithBaseConfig(): void
     {
@@ -46,7 +27,7 @@ class StoreClientFactoryTest extends TestCase
         $client = $storeClientFactory->create();
         $config = $this->getConfigFromClient($client);
 
-        static::assertEquals(self::TEST_STORE_URI, $config['base_uri']);
+        static::assertSame(self::CONFIGURED_STORE_URI, (string) $config['base_uri']);
 
         static::assertArrayHasKey('Content-Type', $config['headers']);
         static::assertEquals('application/json', $config['headers']['Content-Type']);
@@ -76,14 +57,5 @@ class StoreClientFactoryTest extends TestCase
         $reflProp->setAccessible(true);
 
         return $reflProp->getValue($client);
-    }
-
-    private function getApiUrlFromSystemConfig(): string
-    {
-        $apiUrl = $this->getSystemConfigService()->get(self::STORE_URI_CONFIG_KEY);
-
-        static::assertIsString($apiUrl);
-
-        return $apiUrl;
     }
 }

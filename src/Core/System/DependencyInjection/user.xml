@@ -21,8 +21,13 @@
             <tag name="shopware.entity.definition"/>
         </service>
 
+        <service id="Shopware\Core\System\User\Recovery\UserRecoveryStorage">
+            <argument type="service" id="Doctrine\DBAL\Connection"/>
+            <argument type="service" id="clock"/>
+        </service>
+
         <service id="Shopware\Core\System\User\Recovery\UserRecoveryService">
-            <argument type="service" id="user_recovery.repository"/>
+            <argument type="service" id="Shopware\Core\System\User\Recovery\UserRecoveryStorage"/>
             <argument type="service" id="user.repository"/>
             <argument type="service" id="router"/>
             <argument type="service" id="event_dispatcher"/>

@@ -3,7 +3,9 @@
 namespace Shopware\Tests\Unit\Core\Framework\Adapter\Asset;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Shopware\Core\Framework\Adapter\AdapterException;
 use Shopware\Core\Framework\Adapter\Asset\AssetInstallCommand;
 use Shopware\Core\Framework\App\ActiveAppsLoader;
 use Shopware\Core\Framework\Plugin\Util\AssetService;
@@ -71,6 +73,61 @@ class AssetInstallCommandTest extends TestCase
 
         $runner = new CommandTester($command);
         $runner->execute(['--force' => true]);
+    }
+
+    #[DataProvider('refusedAppAssetsProvider')]
+    public function testItSkipsAnAppWithRefusedAssetsAndCopiesTheNextApp(AdapterException $refusal): void
+    {
+        $activeAppsLoader = static::createStub(ActiveAppsLoader::class);
+        $activeAppsLoader->method('getActiveApps')->willReturn([
+            ['name' => 'RefusedApp', 'path' => 'custom/apps/RefusedApp', 'author' => 'shopware AG'],
+            ['name' => 'NextApp', 'path' => 'custom/apps/NextApp', 'author' => 'shopware AG'],
+        ]);
+        $copiedApps = [];
+        $assetService = static::createStub(AssetService::class);
+        $assetService->method('copyAssetsFromApp')->willReturnCallback(static function (string $appName) use ($refusal, &$copiedApps): void {
+            if ($appName === 'RefusedApp') {
+                throw $refusal;
+            }
+
+            $copiedApps[] = $appName;
+        });
+
+        $runner = new CommandTester(new AssetInstallCommand(static::createStub(KernelInterface::class), $assetService, $activeAppsLoader));
+
+        static::assertSame(Command::SUCCESS, $runner->execute([]));
+        static::assertStringContainsString(
+            'Skipped the files of app RefusedApp: ' . $refusal->getMessage(),
+            (string) preg_replace('/\s+/', ' ', $runner->getDisplay()),
+        );
+        static::assertSame(['NextApp'], $copiedApps);
+    }
+
+    /**
+     * @return iterable<string, array{AdapterException}>
+     */
+    public static function refusedAppAssetsProvider(): iterable
+    {
+        yield 'app without an asset directory of its own' => [AdapterException::invalidAssetDirectory('RefusedApp')];
+        yield 'app that uses the asset directory of a bundle' => [AdapterException::assetDirectoryInUse('RefusedApp', 'RefusedAppBundle')];
+        yield 'app with a file outside of its asset directory' => [AdapterException::invalidAssetPath('bundles/refusedapp', '..\\app.js')];
+    }
+
+    public function testItFailsWhenAnAppCannotBeCopiedForAnotherReason(): void
+    {
+        $failure = AdapterException::unknownRedisConnection('cache');
+        $activeAppsLoader = static::createStub(ActiveAppsLoader::class);
+        $activeAppsLoader->method('getActiveApps')->willReturn([
+            ['name' => 'TestApp', 'path' => 'custom/apps/TestApp', 'author' => 'shopware AG'],
+        ]);
+        $assetService = static::createStub(AssetService::class);
+        $assetService->method('copyAssetsFromApp')->willThrowException($failure);
+
+        $runner = new CommandTester(new AssetInstallCommand(static::createStub(KernelInterface::class), $assetService, $activeAppsLoader));
+
+        $this->expectExceptionObject($failure);
+
+        $runner->execute([]);
     }
 
     private function getBundle(): ExampleBundle

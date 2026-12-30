@@ -4,7 +4,6 @@ namespace Shopware\Tests\Unit\Core\System\User\Recovery;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Api\Context\SystemSource;
@@ -21,14 +20,13 @@ use Shopware\Core\System\SalesChannel\SalesChannelCollection;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Shopware\Core\System\SalesChannel\SalesChannelDefinition;
 use Shopware\Core\System\SalesChannel\SalesChannelEntity;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryCollection;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryDefinition;
-use Shopware\Core\System\User\Aggregate\UserRecovery\UserRecoveryEntity;
+use Shopware\Core\System\User\Recovery\UserRecoveryRecipientStruct;
 use Shopware\Core\System\User\Recovery\UserRecoveryRequestEvent;
 use Shopware\Core\System\User\Recovery\UserRecoveryService;
+use Shopware\Core\System\User\Recovery\UserRecoveryStorage;
+use Shopware\Core\System\User\Recovery\UserRecoveryStruct;
 use Shopware\Core\System\User\UserCollection;
 use Shopware\Core\System\User\UserDefinition;
-use Shopware\Core\System\User\UserEntity;
 use Shopware\Core\System\User\UserException;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -45,20 +43,13 @@ class UserRecoveryServiceTest extends TestCase
 {
     use EnvTestBehaviour;
 
-    private const HASH = 'Ynp1oKlXNlLRnjTHVCXBSLnFmQCLLbNe';
-
-    private RouterInterface&MockObject $router;
-
-    private EventDispatcherInterface&MockObject $dispatcher;
-
-    private SalesChannelContextService&MockObject $salesChannelContextService;
+    /**
+     * The service generates the token itself, so a URL can only be matched by shape.
+     */
+    private const TOKEN_PATTERN = '#^(?P<base>.*)\#/login/user-recovery/(?P<token>[A-Za-z0-9]{32})$#';
 
     protected function setUp(): void
     {
-        $this->router = $this->createMock(RouterInterface::class);
-        $this->dispatcher = $this->createMock(EventDispatcherInterface::class);
-        $this->salesChannelContextService = $this->createMock(SalesChannelContextService::class);
-
         Request::setTrustedHosts([]);
         $this->setEnvVars([
             'APP_URL' => 'https://shop.example.com',
@@ -73,106 +64,91 @@ class UserRecoveryServiceTest extends TestCase
 
     public function testGenerateUserRecoveryUserNotFound(): void
     {
+        $router = static::createStub(RouterInterface::class);
+        $salesChannelContextService = static::createStub(SalesChannelContextService::class);
+
         $userEmail = 'nonexistent@example.com';
         $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-        $recoveryEntity = new UserRecoveryEntity();
-        $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
-
         /** @var StaticEntityRepository<UserCollection> $userRepository */
         $userRepository = new StaticEntityRepository([
-            new UserCollection([]),
+            [],
         ], new UserDefinition());
 
-        /** @var StaticEntityRepository<UserRecoveryCollection> $recoveryRepository */
-        $recoveryRepository = new StaticEntityRepository([
-            new UserRecoveryCollection([$recoveryEntity]),
-            new UserRecoveryCollection([$recoveryEntity]),
-        ], new UserRecoveryDefinition());
+        $storage = $this->createMock(UserRecoveryStorage::class);
+        $storage->expects($this->never())->method('issueToken');
 
         /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository([
             new SalesChannelCollection([]),
         ], new SalesChannelDefinition());
 
-        $this->dispatcher
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher
             ->expects($this->never())
             ->method('dispatch');
 
         $service = new UserRecoveryService(
-            $recoveryRepository,
+            $storage,
             $userRepository,
-            $this->router,
-            $this->dispatcher,
-            $this->salesChannelContextService,
-            $salesChannelRepository
+            $router,
+            $dispatcher,
+            $salesChannelContextService,
+            $salesChannelRepository,
         );
 
         $service->generateUserRecovery($userEmail, $context);
-        static::assertCount(0, $recoveryRepository->creates);
-        static::assertCount(0, $recoveryRepository->deletes);
     }
 
     public function testGenerateUserRecoveryWithNoSalesChannel(): void
     {
-        static::expectException(UserException::class);
-        static::expectExceptionMessage('No sales channel found.');
+        $router = static::createStub(RouterInterface::class);
+        $salesChannelContextService = static::createStub(SalesChannelContextService::class);
+
+        $this->expectExceptionObject(UserException::salesChannelNotFound());
 
         $userEmail = 'existing@example.com';
         $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-        $user = new UserEntity();
-        $user->setUniqueIdentifier(Uuid::randomHex());
-        $user->setId(Uuid::randomHex());
 
-        $recoveryEntity = new UserRecoveryEntity();
-        $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
-        $recoveryEntity->setId(Uuid::randomHex());
-        $recoveryEntity->setHash(Uuid::randomHex());
+        $recoveryEntity = self::recovery();
 
         /** @var StaticEntityRepository<UserCollection> $userRepository */
         $userRepository = new StaticEntityRepository([
-            new UserCollection([$user]),
+            [Uuid::randomHex()],
         ], new UserDefinition());
 
-        /** @var StaticEntityRepository<UserRecoveryCollection> $recoveryRepository */
-        $recoveryRepository = new StaticEntityRepository([
-            new UserRecoveryCollection([$recoveryEntity]),
-            new UserRecoveryCollection([$recoveryEntity]),
-        ], new UserRecoveryDefinition());
+        $storage = $this->createMock(UserRecoveryStorage::class);
+        $storage->expects($this->once())->method('issueToken')->willReturn($recoveryEntity);
 
         /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository([
             new SalesChannelCollection([]),
         ], new SalesChannelDefinition());
 
-        $this->dispatcher
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher
             ->expects($this->never())
             ->method('dispatch');
 
         $service = new UserRecoveryService(
-            $recoveryRepository,
+            $storage,
             $userRepository,
-            $this->router,
-            $this->dispatcher,
-            $this->salesChannelContextService,
-            $salesChannelRepository
+            $router,
+            $dispatcher,
+            $salesChannelContextService,
+            $salesChannelRepository,
         );
 
         $service->generateUserRecovery($userEmail, $context);
-        static::assertCount(0, $recoveryRepository->creates);
-        static::assertCount(0, $recoveryRepository->deletes);
     }
 
-    public function testGenerateUserRecoveryWithExistingRecovery(): void
+    public function testGenerateUserRecoveryDispatchesRecoveryEvent(): void
     {
+        $router = static::createStub(RouterInterface::class);
+        $salesChannelContextService = $this->createMock(SalesChannelContextService::class);
+
         $userEmail = 'existing@example.com';
         $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-        $user = new UserEntity();
-        $recoveryEntity = new UserRecoveryEntity();
-        $user->setUniqueIdentifier(Uuid::randomHex());
-        $user->setId(Uuid::randomHex());
-        $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
-        $recoveryEntity->setId(Uuid::randomHex());
-        $recoveryEntity->setHash(Uuid::randomHex());
+        $recoveryEntity = self::recovery();
         $salesChannelEntity = new SalesChannelEntity();
         $salesChannelEntity->setUniqueIdentifier(Uuid::randomHex());
         $salesChannelEntity->setId(Uuid::randomHex());
@@ -181,73 +157,11 @@ class UserRecoveryServiceTest extends TestCase
 
         /** @var StaticEntityRepository<UserCollection> $userRepository */
         $userRepository = new StaticEntityRepository([
-            new UserCollection([$user]),
+            [Uuid::randomHex()],
         ], new UserDefinition());
 
-        /** @var StaticEntityRepository<UserRecoveryCollection> $recoveryRepository */
-        $recoveryRepository = new StaticEntityRepository([
-            new UserRecoveryCollection([$recoveryEntity]),
-            new UserRecoveryCollection([$recoveryEntity]),
-        ], new UserRecoveryDefinition());
-
-        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
-        $salesChannelRepository = new StaticEntityRepository([
-            new SalesChannelCollection([$salesChannelEntity]),
-        ], new SalesChannelDefinition());
-
-        $this->salesChannelContextService
-            ->expects($this->once())
-            ->method('get')
-            ->willReturn($this->createMock(SalesChannelContext::class));
-
-        $this->dispatcher
-            ->expects($this->once())
-            ->method('dispatch')
-            ->with(
-                static::isInstanceOf(UserRecoveryRequestEvent::class),
-                UserRecoveryRequestEvent::EVENT_NAME
-            );
-
-        $service = new UserRecoveryService(
-            $recoveryRepository,
-            $userRepository,
-            $this->router,
-            $this->dispatcher,
-            $this->salesChannelContextService,
-            $salesChannelRepository
-        );
-
-        $service->generateUserRecovery($userEmail, $context);
-        static::assertCount(1, $recoveryRepository->deletes);
-        static::assertCount(1, $recoveryRepository->creates);
-    }
-
-    public function testGenerateUserRecoveryWithoutExistingRecovery(): void
-    {
-        $userEmail = 'existing@example.com';
-        $context = new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]);
-        $user = new UserEntity();
-        $recoveryEntity = new UserRecoveryEntity();
-        $salesChannelEntity = new SalesChannelEntity();
-        $salesChannelEntity->setUniqueIdentifier(Uuid::randomHex());
-        $salesChannelEntity->setId(Uuid::randomHex());
-        $salesChannelEntity->setLanguageId(Uuid::randomHex());
-        $salesChannelEntity->setCurrencyId(Uuid::randomHex());
-        $user->setUniqueIdentifier(Uuid::randomHex());
-        $user->setId(Uuid::randomHex());
-        $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
-        $recoveryEntity->setHash(Uuid::randomHex());
-
-        /** @var StaticEntityRepository<UserCollection> $userRepository */
-        $userRepository = new StaticEntityRepository([
-            new UserCollection([$user]),
-        ], new UserDefinition());
-
-        /** @var StaticEntityRepository<UserRecoveryCollection> $recoveryRepository */
-        $recoveryRepository = new StaticEntityRepository([
-            new UserRecoveryCollection([]),
-            new UserRecoveryCollection([$recoveryEntity]),
-        ], new UserRecoveryDefinition());
+        $storage = $this->createMock(UserRecoveryStorage::class);
+        $storage->expects($this->once())->method('issueToken')->willReturn($recoveryEntity);
 
         /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
         $salesChannelRepository = new StaticEntityRepository([
@@ -261,12 +175,13 @@ class UserRecoveryServiceTest extends TestCase
             },
         ], new SalesChannelDefinition());
 
-        $this->salesChannelContextService
+        $salesChannelContextService
             ->expects($this->once())
             ->method('get')
-            ->willReturn($this->createMock(SalesChannelContext::class));
+            ->willReturn(static::createStub(SalesChannelContext::class));
 
-        $this->dispatcher
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher
             ->expects($this->once())
             ->method('dispatch')
             ->with(
@@ -275,38 +190,27 @@ class UserRecoveryServiceTest extends TestCase
             );
 
         $service = new UserRecoveryService(
-            $recoveryRepository,
+            $storage,
             $userRepository,
-            $this->router,
-            $this->dispatcher,
-            $this->salesChannelContextService,
-            $salesChannelRepository
+            $router,
+            $dispatcher,
+            $salesChannelContextService,
+            $salesChannelRepository,
         );
 
         $service->generateUserRecovery($userEmail, $context);
-        static::assertCount(0, $recoveryRepository->deletes);
-        static::assertCount(1, $recoveryRepository->creates);
-    }
-
-    public function testRouterIsNeverCalledWhenNoTrustedHostsAreConfigured(): void
-    {
-        $this->router->expects($this->never())->method('generate');
-
-        static::assertSame(
-            'https://shop.example.com/admin#/login/user-recovery/' . self::HASH,
-            $this->getGeneratedRecoveryUrl()
-        );
     }
 
     public function testRecoveryUrlIsGeneratedByRouterWhenTrustedHostsAreConfigured(): void
     {
         Request::setTrustedHosts(['shop.example.com']);
 
-        $this->router->method('generate')->willReturn('https://shop.example.com/admin');
+        $router = static::createStub(RouterInterface::class);
+        $router->method('generate')->willReturn('https://shop.example.com/admin');
 
         static::assertSame(
-            'https://shop.example.com/admin#/login/user-recovery/' . self::HASH,
-            $this->getGeneratedRecoveryUrl()
+            'https://shop.example.com/admin',
+            $this->getRecoveryUrlBase($router)
         );
     }
 
@@ -314,11 +218,23 @@ class UserRecoveryServiceTest extends TestCase
     {
         Request::setTrustedHosts(['shop.example.com']);
 
-        $this->router->method('generate')->willThrowException(new RouteNotFoundException());
+        $router = static::createStub(RouterInterface::class);
+        $router->method('generate')->willThrowException(new RouteNotFoundException());
 
         static::assertSame(
-            'https://shop.example.com/admin#/login/user-recovery/' . self::HASH,
-            $this->getGeneratedRecoveryUrl()
+            'https://shop.example.com/admin',
+            $this->getRecoveryUrlBase($router)
+        );
+    }
+
+    public function testRouterIsNeverCalledWhenNoTrustedHostsAreConfigured(): void
+    {
+        $router = $this->createMock(RouterInterface::class);
+        $router->expects($this->never())->method('generate');
+
+        static::assertSame(
+            'https://shop.example.com/admin',
+            $this->getRecoveryUrlBase($router)
         );
     }
 
@@ -327,11 +243,12 @@ class UserRecoveryServiceTest extends TestCase
         Request::setTrustedHosts(['shop.example.com']);
         $this->setEnvVars(['APP_URL' => 'not-a-url']);
 
-        $this->router->method('generate')->willReturn('https://shop.example.com/admin');
+        $router = static::createStub(RouterInterface::class);
+        $router->method('generate')->willReturn('https://shop.example.com/admin');
 
         static::assertSame(
-            'https://shop.example.com/admin#/login/user-recovery/' . self::HASH,
-            $this->getGeneratedRecoveryUrl()
+            'https://shop.example.com/admin',
+            $this->getRecoveryUrlBase($router)
         );
     }
 
@@ -340,11 +257,12 @@ class UserRecoveryServiceTest extends TestCase
         Request::setTrustedHosts(['shop.example.com']);
         $this->setEnvVars(['APP_URL' => 'not-a-url']);
 
-        $this->router->method('generate')->willThrowException(new RouteNotFoundException());
+        $router = static::createStub(RouterInterface::class);
+        $router->method('generate')->willThrowException(new RouteNotFoundException());
 
         $this->expectExceptionObject(UserException::invalidAppUrl('not-a-url'));
 
-        $this->getGeneratedRecoveryUrl();
+        $this->getGeneratedRecoveryUrl($router);
     }
 
     public function testRecoveryUrlUsesConfiguredAdministrationPathName(): void
@@ -355,8 +273,8 @@ class UserRecoveryServiceTest extends TestCase
         ]);
 
         static::assertSame(
-            'https://shop.example.com/backoffice#/login/user-recovery/' . self::HASH,
-            $this->getGeneratedRecoveryUrl()
+            'https://shop.example.com/backoffice',
+            $this->getRecoveryUrlBase(static::createStub(RouterInterface::class))
         );
     }
 
@@ -378,19 +296,37 @@ class UserRecoveryServiceTest extends TestCase
 
         $this->expectExceptionObject(UserException::invalidAppUrl(rtrim($appUrl, '/')));
 
-        $this->getGeneratedRecoveryUrl();
+        $this->getGeneratedRecoveryUrl(static::createStub(RouterInterface::class));
     }
 
-    private function getGeneratedRecoveryUrl(): string
+    private static function recovery(): UserRecoveryStruct
     {
-        $user = new UserEntity();
-        $user->setUniqueIdentifier(Uuid::randomHex());
-        $user->setId(Uuid::randomHex());
+        return new UserRecoveryStruct(
+            Uuid::randomHex(),
+            Uuid::randomHex(),
+            'admin',
+            new \DateTimeImmutable('2026-09-17T12:00:00+00:00'),
+            new UserRecoveryRecipientStruct('admin@example.com', 'Firstname', 'Lastname'),
+        );
+    }
 
-        $recoveryEntity = new UserRecoveryEntity();
-        $recoveryEntity->setUniqueIdentifier(Uuid::randomHex());
-        $recoveryEntity->setId(Uuid::randomHex());
-        $recoveryEntity->setHash(self::HASH);
+    /**
+     * Returns the recovery URL without its token, after asserting the token is a 32 character
+     * alphanumeric string. The token is generated inside the service and is not stored anywhere.
+     */
+    private function getRecoveryUrlBase(RouterInterface $router): string
+    {
+        $url = $this->getGeneratedRecoveryUrl($router);
+
+        static::assertMatchesRegularExpression(self::TOKEN_PATTERN, $url);
+        static::assertSame(1, preg_match(self::TOKEN_PATTERN, $url, $matches));
+
+        return $matches['base'];
+    }
+
+    private function getGeneratedRecoveryUrl(RouterInterface $router): string
+    {
+        $recoveryEntity = self::recovery();
 
         $salesChannelEntity = new SalesChannelEntity();
         $salesChannelEntity->setUniqueIdentifier(Uuid::randomHex());
@@ -398,28 +334,14 @@ class UserRecoveryServiceTest extends TestCase
         $salesChannelEntity->setLanguageId(Uuid::randomHex());
         $salesChannelEntity->setCurrencyId(Uuid::randomHex());
 
-        /** @var StaticEntityRepository<UserCollection> $userRepository */
-        $userRepository = new StaticEntityRepository([
-            new UserCollection([$user]),
-        ], new UserDefinition());
-
-        /** @var StaticEntityRepository<UserRecoveryCollection> $recoveryRepository */
-        $recoveryRepository = new StaticEntityRepository([
-            new UserRecoveryCollection([]),
-            new UserRecoveryCollection([$recoveryEntity]),
-        ], new UserRecoveryDefinition());
-
-        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
-        $salesChannelRepository = new StaticEntityRepository([
-            new SalesChannelCollection([$salesChannelEntity]),
-        ], new SalesChannelDefinition());
-
-        $this->salesChannelContextService
+        $salesChannelContextService = static::createStub(SalesChannelContextService::class);
+        $salesChannelContextService
             ->method('get')
-            ->willReturn($this->createMock(SalesChannelContext::class));
+            ->willReturn(static::createStub(SalesChannelContext::class));
 
         $recoveryUrl = null;
-        $this->dispatcher
+        $dispatcher = static::createStub(EventDispatcherInterface::class);
+        $dispatcher
             ->method('dispatch')
             ->willReturnCallback(function (UserRecoveryRequestEvent $event) use (&$recoveryUrl) {
                 $recoveryUrl = $event->getResetUrl();
@@ -427,19 +349,29 @@ class UserRecoveryServiceTest extends TestCase
                 return $event;
             });
 
+        $storage = $this->createMock(UserRecoveryStorage::class);
+        $storage->expects($this->once())->method('issueToken')->willReturn($recoveryEntity);
+
+        /** @var StaticEntityRepository<UserCollection> $userRepository */
+        $userRepository = new StaticEntityRepository([
+            [Uuid::randomHex()],
+        ], new UserDefinition());
+
+        /** @var StaticEntityRepository<SalesChannelCollection> $salesChannelRepository */
+        $salesChannelRepository = new StaticEntityRepository([
+            new SalesChannelCollection([$salesChannelEntity]),
+        ], new SalesChannelDefinition());
+
         $service = new UserRecoveryService(
-            $recoveryRepository,
+            $storage,
             $userRepository,
-            $this->router,
-            $this->dispatcher,
-            $this->salesChannelContextService,
-            $salesChannelRepository
+            $router,
+            $dispatcher,
+            $salesChannelContextService,
+            $salesChannelRepository,
         );
 
-        $service->generateUserRecovery(
-            'existing@example.com',
-            new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM])
-        );
+        $service->generateUserRecovery('existing@example.com', new Context(new SystemSource(), [], Defaults::CURRENCY, [Defaults::LANGUAGE_SYSTEM]));
 
         static::assertIsString($recoveryUrl);
 

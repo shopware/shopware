@@ -143,6 +143,12 @@ describe('scripts/extensionTooling/upgrade report', () => {
         enabled: !tooNew,
         changes,
         files: changes > 0 ? 1 : 0,
+        changedSpots: Array.from({ length: changes }, (_, index) => ({
+            file: 'src/main.js',
+            line: index + 1,
+            column: 5,
+            message: 'Changes this.',
+        })),
         manual: Array.from({ length: manual }, (_, index) => ({
             file: 'src/main.js',
             line: index + 1,
@@ -199,6 +205,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
             enabled: true,
             changes: 1,
             files: 1,
+            changedSpots: [{ file: 'src/acme-card.vue', message: 'Draft.' }],
             manual: [{ file: 'src/acme-card.vue', message: 'Review the TODOs.' }],
             tooNew: false,
         };
@@ -213,16 +220,25 @@ describe('scripts/extensionTooling/upgrade report', () => {
                 path: '/shop/custom/plugins/AcmeUpgrade',
                 skipped: null,
                 codemods: [
-                    expect.objectContaining({ id: 'quiet', action: 'fix', enabled: true, changes: 0, manual: [] }),
+                    expect.objectContaining({
+                        id: 'quiet',
+                        action: 'fix',
+                        enabled: true,
+                        changes: 0,
+                        changedSpots: [],
+                        manual: [],
+                    }),
                     expect.objectContaining({
                         id: 'todo-sample',
                         action: 'todo',
+                        changedSpots: [{ file: 'src/main.js', line: 1, column: 5, message: 'Changes this.' }],
                         manual: [{ file: 'src/main.js', line: 1, column: null, message: 'Check this.' }],
                     }),
                     expect.objectContaining({
                         id: 'sfc',
                         kind: 'sfc-migration',
                         optIn: true,
+                        changedSpots: [{ file: 'src/acme-card.vue', line: null, column: null, message: 'Draft.' }],
                         manual: [{ file: 'src/acme-card.vue', line: null, column: null, message: 'Review the TODOs.' }],
                     }),
                 ],
@@ -297,6 +313,19 @@ describe('scripts/extensionTooling/upgrade report', () => {
         // Only what the run applies is a change or manual work.
         expect(output.match(/Removed things/g)).toHaveLength(1);
         expect(output).not.toContain('Needs manual work');
+    });
+
+    /** @characterization */
+    it('counts a spot once that a left-out codemod would change and leave as manual work', () => {
+        const marked = report(todo, 2, 0, true);
+        const output = plain(
+            renderUpgradeReport(
+                resultWith([{ ...marked, manual: marked.changedSpots }, report(fix, 1)], false, [], '6.6.10.0'),
+                commands,
+            ),
+        );
+
+        expect(output).toContain('Removed things                      needs 6.8.0.0, 2 spots');
     });
 
     /** @characterization */

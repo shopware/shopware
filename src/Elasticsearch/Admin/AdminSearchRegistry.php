@@ -449,7 +449,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
             // rows of earlier runs that never finished are dropped, which leaves their indices unused. Finished
             // rows stay, so refresh() keeps writing to the index the alias serves until this run is promoted.
             $this->connection->executeStatement(
-                'DELETE FROM admin_elasticsearch_index_task WHERE `entity` = :entity AND `index` != :index AND `doc_count` > 0',
+                'DELETE FROM admin_elasticsearch_index_task WHERE `entity` = :entity AND `index` != :index AND `doc_count` > 0 AND `total_count` IS NOT NULL',
                 ['entity' => $indexer->getEntity(), 'index' => $index]
             );
 
@@ -461,6 +461,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
                 '`index`' => $index,
                 '`alias`' => $alias,
                 '`doc_count`' => $counts[$entityName],
+                '`total_count`' => $counts[$entityName],
             ]);
         }
 
@@ -491,6 +492,7 @@ class AdminSearchRegistry implements EventSubscriberInterface
                 '`index`' => $index,
                 '`alias`' => $alias,
                 '`doc_count`' => 0,
+                '`total_count`' => 0,
             ];
         }
 

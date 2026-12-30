@@ -48,8 +48,8 @@ class ElasticsearchAdminStatusCommandTest extends TestCase
     {
         $commandTester = new CommandTester($this->createCommand(
             [
-                ['entity' => 'order', 'index' => 'sw-admin-order-listing_2000', 'alias' => 'sw-admin-order-listing', 'doc_count' => '42'],
-                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_1000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '0'],
+                ['entity' => 'order', 'index' => 'sw-admin-order-listing_2000', 'alias' => 'sw-admin-order-listing', 'doc_count' => '42', 'total_count' => '100'],
+                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_1000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '0', 'total_count' => '100'],
             ],
             ['sw-admin-promotion-listing' => ['sw-admin-promotion-listing_1000']]
         ));
@@ -68,8 +68,8 @@ class ElasticsearchAdminStatusCommandTest extends TestCase
     {
         $commandTester = new CommandTester($this->createCommand(
             [
-                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_1000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '0'],
-                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_2000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '0'],
+                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_1000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '0', 'total_count' => '100'],
+                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_2000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '0', 'total_count' => '100'],
             ],
             ['sw-admin-promotion-listing' => ['sw-admin-promotion-listing_1000']]
         ));
@@ -82,11 +82,46 @@ class ElasticsearchAdminStatusCommandTest extends TestCase
         static::assertStringContainsString('waiting for alias swap', $display);
     }
 
+    public function testReportsALiveIndexFromBeforeTheUpdateAsCompleted(): void
+    {
+        $commandTester = new CommandTester($this->createCommand(
+            [
+                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_1000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '777', 'total_count' => null],
+            ],
+            ['sw-admin-promotion-listing' => ['sw-admin-promotion-listing_1000']]
+        ));
+        $commandTester->execute([]);
+
+        $display = $commandTester->getDisplay();
+
+        static::assertStringContainsString('completed', $display);
+        static::assertStringContainsString('live', $display);
+        static::assertStringNotContainsString('in progress', $display);
+        static::assertStringNotContainsString('777', $display);
+    }
+
+    public function testReportsTheFirstIndexAsIndexingWhileItIsLiveAndFilled(): void
+    {
+        $commandTester = new CommandTester($this->createCommand(
+            [
+                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_1000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '42', 'total_count' => '100'],
+            ],
+            ['sw-admin-promotion-listing' => ['sw-admin-promotion-listing_1000']]
+        ));
+        $commandTester->execute([]);
+
+        $display = $commandTester->getDisplay();
+
+        static::assertStringContainsString('in progress', $display);
+        static::assertStringContainsString('42', $display);
+        static::assertStringNotContainsString('live', $display);
+    }
+
     public function testReportsTheLiveIndexWhenLookupsOnAllIndicesAreForbidden(): void
     {
         $commandTester = new CommandTester($this->createCommand(
             [
-                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_1000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '0'],
+                ['entity' => 'promotion', 'index' => 'sw-admin-promotion-listing_1000', 'alias' => 'sw-admin-promotion-listing', 'doc_count' => '0', 'total_count' => '100'],
             ],
             ['sw-admin-promotion-listing' => ['sw-admin-promotion-listing_1000']],
             lookupsOnAllIndicesForbidden: true
@@ -98,7 +133,7 @@ class ElasticsearchAdminStatusCommandTest extends TestCase
     }
 
     /**
-     * @param list<array{entity: string, index: string, alias: string, doc_count: string}> $tasks
+     * @param list<array{entity: string, index: string, alias: string, doc_count: string, total_count: string|null}> $tasks
      * @param array<string, list<string>> $aliases
      */
     private function createCommand(array $tasks, array $aliases, bool $enabled = true, bool $lookupsOnAllIndicesForbidden = false): ElasticsearchAdminStatusCommand

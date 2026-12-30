@@ -53,10 +53,12 @@ class ElasticsearchAdminStatusCommand extends Command
         $health = $this->client->cluster()->health();
 
         $tasks = $this->connection->fetchAllAssociative(
-            'SELECT `entity`, `index`, `alias`, `doc_count` FROM admin_elasticsearch_index_task ORDER BY `entity`'
+            'SELECT `entity`, `index`, `alias`, `doc_count`, `total_count` FROM admin_elasticsearch_index_task ORDER BY `entity`'
         );
 
-        $pending = array_filter($tasks, static fn (array $task): bool => (int) $task['doc_count'] > 0);
+        $live = $this->getLiveIndices(array_unique(array_map(static fn (array $task): string => (string) $task['alias'], $tasks)));
+
+        $pending = array_filter($tasks, fn (array $task): bool => $this->countRemaining($task, $live) > 0);
 
         $table = new Table($output);
         $table->setHeaders(['Name', 'Status']);
@@ -72,13 +74,11 @@ class ElasticsearchAdminStatusCommand extends Command
             return self::SUCCESS;
         }
 
-        $live = $this->getLiveIndices(array_unique(array_map(static fn (array $task): string => (string) $task['alias'], $tasks)));
-
         $taskTable = new Table($output);
         $taskTable->setHeaders(['Entity', 'Index', 'Alias', 'Remaining documents', 'Status']);
 
         foreach ($tasks as $task) {
-            $remaining = (int) $task['doc_count'];
+            $remaining = $this->countRemaining($task, $live);
 
             if ($remaining > 0) {
                 $status = 'indexing';
@@ -92,7 +92,7 @@ class ElasticsearchAdminStatusCommand extends Command
                 $task['entity'],
                 $task['index'],
                 $task['alias'],
-                max($remaining, 0),
+                $remaining,
                 $status,
             ]);
         }
@@ -101,6 +101,19 @@ class ElasticsearchAdminStatusCommand extends Command
         $output->writeln('');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @param array<string, mixed> $task
+     * @param array<string> $live
+     */
+    private function countRemaining(array $task, array $live): int
+    {
+        if ($task['total_count'] === null && \in_array((string) $task['index'], $live, true)) {
+            return 0;
+        }
+
+        return max(0, (int) $task['doc_count']);
     }
 
     /**

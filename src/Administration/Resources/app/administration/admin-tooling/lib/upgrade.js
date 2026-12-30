@@ -26,7 +26,7 @@ Arguments:
 
 Options:
   --min-version <version>  Lowest Shopware version the extension supports, e.g. 6.6.10.0.
-                           The report names the codemods whose changes need a newer one.
+                           Leaves out the codemods whose changes need a newer one and names them in the report.
   --max-version <version>  Highest Shopware version the extension supports or gets prepared for, e.g. 6.8.
                            Runs the codemods up to this version. Default: all codemods.
   --with <codemod[,…]>     Also run opt-in codemods, e.g. sfc-migration.

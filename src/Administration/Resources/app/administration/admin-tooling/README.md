@@ -35,7 +35,7 @@ npx @shopware-ag/admin-tooling upgrade --list
 
 | Option | Meaning |
 | --- | --- |
-| `--min-version <version>` | Lowest Shopware version the extension supports. The report names the codemods whose changes need a newer one. |
+| `--min-version <version>` | Lowest Shopware version the extension supports. Leaves out the codemods whose changes need a newer one, and the report names them. |
 | `--max-version <version>` | Highest Shopware version the extension supports or gets prepared for. Runs the codemods up to this version. Without it, all codemods run. |
 | `--with <codemod[,…]>` | Also run opt-in codemods, for example `sfc-migration`. |
 | `--write` | Write the changes. Refuses an extension that is not committed to git, so `git checkout . && git clean -f` undoes a run. |
@@ -56,8 +56,8 @@ The codemods are grouped by the Shopware version they prepare for: 6.6, 6.7, 6.8
 `--max-version 6.7.5.0` runs the codemods for 6.6 and 6.7, and a version newer than every group runs all of them.
 If every group is newer than `--max-version`, nothing runs and the exit code is 0.
 
-`--min-version` leaves no codemod out.
-Every codemod names the Shopware version its result needs, and the report lists the ones that need a newer version than the minimum.
+`--min-version` leaves out every codemod whose result needs a newer version than the minimum.
+Every codemod names the version its result needs, and the report lists the ones that were left out and would have changed something.
 
 ### JSON output
 

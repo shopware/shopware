@@ -20,8 +20,10 @@ class IdleFeatureFlagTest extends TestCase
     final public const EXCLUDED_DIRS = [
         'Docs',
         'Core/Framework/Test/FeatureFlag',
-        'Administration/Resources/app/administration/node_modules',
-        'Storefront/Resources/app/storefront/node_modules',
+        'Administration/Resources/public',
+        'Storefront/Resources/public',
+        'Storefront/Resources/app/storefront/dist',
+        'node_modules',
     ];
 
     final public const EXCLUDE_BY_FLAG = [
@@ -70,10 +72,15 @@ class IdleFeatureFlagTest extends TestCase
         $finder->files()
             ->in($sourceDirectory)
             ->in($testDirectory)
-            ->exclude(self::EXCLUDED_DIRS);
+            ->exclude(self::EXCLUDED_DIRS)
+            ->notName('/\.(png|jpe?g|gif|webp|ico|woff2?|ttf|eot|otf|mp3|mp4|pdf|zip|wasm|map)$/i');
 
         foreach ($finder as $file) {
             $contents = $file->getContents();
+            if (!str_contains($contents, 'FEATURE_NEXT_')) {
+                continue;
+            }
+
             $regex = '/FEATURE_NEXT_[0-9]+/';
             preg_match_all($regex, $contents, $keys);
             $availableFlag = array_unique($keys[0]);

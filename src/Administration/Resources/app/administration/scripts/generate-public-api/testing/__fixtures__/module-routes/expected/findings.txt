@@ -1,0 +1,41 @@
+Public API check failed: 6 unannounced breaks.
+
+Break (6)
+  module_missing  module:sw-example-reports  current, major
+    The module is gone, so plugin code that reads Shopware.Module.getModuleRegistry().get('sw-example-reports') gets undefined.
+    Fix: pattern "Removal". Keep the module and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
+  navigation_missing  module:sw-example/navigation:sw-example-create  current, major
+    The navigation entry sw-example-create is gone, so plugin navigation entries with the parent sw-example-create lose their place in the main menu.
+    Fix: pattern "Removal". Keep the navigation entry and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
+    At: src/module/sw-example/index.js:4
+  route_missing  module:sw-example-reports/route:sw.example.reports.index  current, major
+    The route sw.example.reports.index is gone, so plugin code that opens sw.example.reports.index, links to it or names it as a parentPath finds no route.
+    Fix: pattern "Removal". Keep the route and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
+  route_missing  module:sw-example/route:sw.example.create  current, major
+    The route sw.example.create is gone, so plugin code that opens sw.example.create, links to it or names it as a parentPath finds no route.
+    Fix: pattern "Removal". Keep the route and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
+    At: src/module/sw-example/index.js:4
+  route_param_missing  module:sw-example/route:sw.example.detail  current, major
+    The path of the route sw.example.detail is now /sw/example/detail/:exampleId and no longer has the parameter id, so plugin code that opens the route with it passes a value that the route ignores.
+    Fix: keep the parameter id in the path of the route.
+    At: src/module/sw-example/index.js:18
+  route_param_required  module:sw-example/route:sw.example.detail  current, major
+    The path of the route sw.example.detail is now /sw/example/detail/:exampleId and requires the parameter exampleId, so plugin code that opens the route without it fails with "Missing required param".
+    Fix: make the parameter exampleId optional with a ? after it.
+    At: src/module/sw-example/index.js:18
+
+Addition (1)
+  route_added  module:sw-example/route:sw.example.detail.reviews  current, major
+    A new public route that plugins can rely on from now on.
+    Fix: mark it @private if it is not meant for plugins.
+    At: src/module/sw-example/index.js:31
+
+Allowed (1)
+  deprecated_removal  module:sw-example/route:sw.example.legacy  current, major
+    The route carries @deprecated tag:v6.7.0, which announced that it goes away.
+    At: src/module/sw-example/index.js:4
+
+Info (1)
+  route_component_changed  module:sw-example/route:sw.example.index  current, major
+    The route sw.example.index now renders sw-example-grid instead of sw-example-list, so plugin overrides of sw-example-list no longer apply to this page.
+    At: src/module/sw-example/index.js:11

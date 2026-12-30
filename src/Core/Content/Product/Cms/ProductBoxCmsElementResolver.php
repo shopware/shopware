@@ -85,6 +85,7 @@ class ProductBoxCmsElementResolver extends AbstractCmsElementResolver
 
         if ($product->getIsCloseout()
             && $product->getStock() <= 0
+            && !($product->getChildCount() > 0)
             && $this->systemConfigService->getBool('core.listing.hideCloseoutProductsWhenOutOfStock', $salesChannelContext->getSalesChannelId())
         ) {
             return;

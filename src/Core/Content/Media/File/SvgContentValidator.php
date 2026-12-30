@@ -552,6 +552,6 @@ class SvgContentValidator extends AbstractFileContentValidator implements ResetI
      */
     private function normalizeAllowlist(array $allowlist): array
     {
-        return array_values(array_unique(array_map(static fn (string $value) => mb_strtolower($value), $allowlist)));
+        return array_values(array_unique(array_map(static fn (string $value): string => mb_strtolower($value), $allowlist)));
     }
 }

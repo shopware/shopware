@@ -68,9 +68,7 @@ class ImportExportService
             throw ImportExportException::profileWrongType($profileEntity->getId(), $profileEntity->getType());
         }
 
-        if ($originalFileName === null) {
-            $originalFileName = $this->fileService->generateFilename($profileEntity);
-        }
+        $originalFileName ??= $this->fileService->generateFilename($profileEntity);
 
         if ($profileEntity->getMapping() !== null) {
             $mappings = MappingCollection::fromIterable($profileEntity->getMapping());
@@ -226,7 +224,7 @@ class ImportExportService
         }
 
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($logEntity): void {
-            $logData = array_filter($logEntity->jsonSerialize(), static fn ($value) => $value !== null);
+            $logData = array_filter($logEntity->jsonSerialize(), static fn ($value): bool => $value !== null);
             $this->logRepository->create([$logData], $context);
         });
 

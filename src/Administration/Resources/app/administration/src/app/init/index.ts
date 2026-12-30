@@ -32,6 +32,7 @@ import initializeActionButtons from './action-button.init';
 import initializeActions from './actions.init';
 import initializeExtensionDataHandling from './extension-data-handling.init';
 import initializeInAppPurchaseCheckout from './in-app-purchase-checkout.init';
+import initializeUserVerification from './user-verification.init';
 import initializeTopBarButtons from './topbar-button.init';
 import initializeTeaserPopovers from './teaser-popover.init';
 import initializeMediaModal from './media-modal.init';
@@ -39,6 +40,7 @@ import initializeConsent from './consent.init';
 import initializeTelemetry from './telemetry.init';
 import initializeTheme from './theme.init';
 import initializeWhatsNew from './whats-new.init';
+import initializeEntityChange from './entity-change.init';
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations
 export default {
@@ -70,6 +72,7 @@ export default {
     actions: initializeActions,
     extensionDataHandling: initializeExtensionDataHandling,
     inAppPurchaseCheckout: initializeInAppPurchaseCheckout,
+    userVerification: initializeUserVerification,
     topbarButton: initializeTopBarButtons,
     teaserPopover: initializeTeaserPopovers,
     mediaModal: initializeMediaModal,
@@ -77,4 +80,5 @@ export default {
     telemetry: initializeTelemetry,
     theme: initializeTheme,
     whatsNew: initializeWhatsNew,
+    entityChange: initializeEntityChange,
 };

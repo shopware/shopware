@@ -34,6 +34,8 @@ class TranslationConfig extends Struct
         public readonly array $pseudoLocales = [],
         public readonly int $completenessThreshold = 90,
         public readonly ?Uri $archiveManifestUrl = null,
+        public readonly ?Uri $archivePackagesUrl = null,
+        public readonly ?Uri $packageFilesUrl = null,
     ) {
     }
 

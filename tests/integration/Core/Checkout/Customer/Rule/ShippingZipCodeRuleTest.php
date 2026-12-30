@@ -8,6 +8,7 @@ use Shopware\Core\Content\Rule\Aggregate\RuleCondition\RuleConditionCollection;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
@@ -15,7 +16,9 @@ use Shopware\Core\Framework\Rule\Rule;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -52,30 +55,26 @@ class ShippingZipCodeRuleTest extends TestCase
 
         $conditionId = Uuid::randomHex();
 
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
+                '/0/value/zipCodes' => NotBlank::IS_BLANK_ERROR,
+            ],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'id' => $conditionId,
                     'type' => (new ShippingZipCodeRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(2, $exceptions);
-            static::assertSame('/0/value/zipCodes', $exceptions[1]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[1]['code']);
-
-            static::assertSame('/0/value/operator', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidateWithEmptyZipCodes(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/zipCodes' => NotBlank::IS_BLANK_ERROR],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingZipCodeRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -84,20 +83,15 @@ class ShippingZipCodeRuleTest extends TestCase
                         'operator' => ShippingZipCodeRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/zipCodes', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidateWithStringZipCodes(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/zipCodes' => null],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingZipCodeRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -106,20 +100,15 @@ class ShippingZipCodeRuleTest extends TestCase
                         'operator' => ShippingZipCodeRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/zipCodes', $exceptions[0]['source']['pointer']);
-            static::assertSame('FRAMEWORK__WRITE_CONSTRAINT_VIOLATION', $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidateWithInvalidArrayZipCodes(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/zipCodes' => [Type::INVALID_TYPE_ERROR, Type::INVALID_TYPE_ERROR, Type::INVALID_TYPE_ERROR]],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingZipCodeRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -128,19 +117,8 @@ class ShippingZipCodeRuleTest extends TestCase
                         'operator' => ShippingZipCodeRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(3, $exceptions);
-            static::assertSame('/0/value/zipCodes', $exceptions[0]['source']['pointer']);
-            static::assertSame('/0/value/zipCodes', $exceptions[1]['source']['pointer']);
-            static::assertSame('/0/value/zipCodes', $exceptions[2]['source']['pointer']);
-
-            static::assertSame('This value "1" should be of type string.', $exceptions[0]['detail']);
-            static::assertSame('This value "3.1" should be of type string.', $exceptions[1]['detail']);
-            static::assertSame('This value "" should be of type string.', $exceptions[2]['detail']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidateEmptyOperatorWithoutZipCodes(): void

@@ -44,4 +44,9 @@ blocks
     sw_users_permissions_role_role_view_general_mcp_hint
   sw_users_permissions_role_role_view_general_card_view_permissions
   sw_users_permissions_role_role_view_general_mcp_modal  [after v-if]
+
+position-ids
+  sw-users-permissions-role-view-general  card  host=mt-card  block=sw_users_permissions_role_role_view_general_card_view_basic_information
+  sw-users-permissions-role-view-general__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_role_role_view_general_card_view_basic_information
+  sw-users-permissions-role-view-general__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_role_role_view_general_card_view_basic_information
 ```

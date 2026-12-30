@@ -113,9 +113,9 @@ class CartServiceTest extends TestCase
 
     public function testLineItemAddedEventFired(): void
     {
-        $isMerged = null;
-        EventHookDispatcher::fromContainer(static::getContainer())->on(BeforeLineItemAddedEvent::class, static function (BeforeLineItemAddedEvent $addedEvent) use (&$isMerged): void {
-            $isMerged = $addedEvent->isMerged();
+        $merged = [];
+        EventHookDispatcher::fromContainer(static::getContainer())->on(BeforeLineItemAddedEvent::class, static function (BeforeLineItemAddedEvent $addedEvent) use (&$merged): void {
+            $merged[] = $addedEvent->isMerged();
         });
 
         $cartService = static::getContainer()->get(CartService::class);
@@ -130,17 +130,14 @@ class CartServiceTest extends TestCase
             $context
         );
 
-        static::assertNotNull($isMerged);
-        static::assertFalse($isMerged);
-
         $cartService->add(
             $cart,
             new LineItem('test', 'test'),
             $context
         );
 
-        /** @phpstan-ignore staticMethod.impossibleType ($isMerged modified by listener) */
-        static::assertTrue($isMerged);
+        // the second item has the id of the first one and is merged into it
+        static::assertSame([false, true], $merged);
     }
 
     public function testAfterLineItemAddedEventFired(): void

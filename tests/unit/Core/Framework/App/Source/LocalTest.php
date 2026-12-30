@@ -114,4 +114,14 @@ class LocalTest extends TestCase
 
         static::assertSame('/root/path', $fs->location);
     }
+
+    public function testFilesystemUsesTheAbsolutePathForAnInstalledApp(): void
+    {
+        $app = new AppEntity();
+        $app->setPath('/root/path');
+
+        $source = new Local('/root');
+
+        static::assertSame('/root/path', $source->filesystem($app)->location);
+    }
 }

@@ -83,13 +83,12 @@ class IncrementerGatewayCompilerPass implements CompilerPassInterface
 
                 return $gatewayServiceName;
             case 'redis':
-                $connectionDefinition = new Definition('Redis');
-
-                if (\array_key_exists('connection', $config)) {
-                    $connectionDefinition->setFactory([new Reference(RedisConnectionProvider::class), 'getConnection'])->addArgument($config['connection']);
-                } else {
-                    return $gatewayServiceName;
+                if (!\array_key_exists('connection', $config)) {
+                    throw IncrementException::redisConnectionNotConfigured($pool);
                 }
+
+                $connectionDefinition = new Definition('Redis');
+                $connectionDefinition->setFactory([new Reference(RedisConnectionProvider::class), 'getConnection'])->addArgument($config['connection']);
 
                 $adapterServiceName = \sprintf('shopware.increment.%s.redis_adapter', $pool);
 

@@ -39,30 +39,15 @@ async function createWrapper({ addChannelAction = createAddChannelAction(), prod
             stubs: {
                 'sw-grid': {
                     template: '<div class="sw-grid"><slot name="columns" v-for="item in items" :item="item" /></div>',
-                    props: [
-                        'items',
-                        'selectable',
-                        'header',
-                        'table',
-                    ],
+                    props: ['items', 'selectable', 'header', 'table'],
                 },
                 'sw-grid-column': {
                     template: '<div class="sw-grid-column"><slot /></div>',
-                    props: [
-                        'flex',
-                        'align',
-                        'label',
-                        'dataIndex',
-                    ],
+                    props: ['flex', 'align', 'label', 'dataIndex'],
                 },
                 'mt-button': {
                     template: '<button :disabled="disabled || undefined" @click="$emit(\'click\')"><slot /></button>',
-                    props: [
-                        'disabled',
-                        'isLoading',
-                        'size',
-                        'variant',
-                    ],
+                    props: ['disabled', 'isLoading', 'size', 'variant'],
                     emits: ['click'],
                 },
                 'mt-icon': {
@@ -73,7 +58,7 @@ async function createWrapper({ addChannelAction = createAddChannelAction(), prod
                     template: '<span class="mt-promo-badge" />',
                     props: ['variant', 'size'],
                 },
-                'sw-loader': true,
+                'mt-loader': true,
                 'sw-extension-teaser-sales-channel': true,
             },
             directives: {
@@ -208,23 +193,29 @@ describe('sw-sales-channel-modal-grid', () => {
         });
 
         // @deprecated tag:v6.8.0 - Test will be removed together with the Agentic Commerce members.
-        it.deprecated('v6.8.0.0')('applies an override of showAgenticCommerceType() without reporting it', async () => {
-            Shopware.Component.override('sw-sales-channel-modal-grid', {
-                methods: {
-                    showAgenticCommerceType() {
-                        return true;
+        it.deprecated('v6.8.0.0')(
+            'applies an override of showAgenticCommerceType(), reporting only the override',
+            async () => {
+                Shopware.Component.override('sw-sales-channel-modal-grid', {
+                    methods: {
+                        showAgenticCommerceType() {
+                            return true;
+                        },
                     },
-                },
-            });
+                });
 
-            const wrapper = await createWrapper();
-            await flushPromises();
+                const wrapper = await createWrapper();
+                await flushPromises();
 
-            const buttons = wrapper.findAll('.sw-sales-channel-modal__add-channel-action');
-            const agenticIndex = mockSalesChannelTypes.findIndex((type) => type.id === AGENTIC_COMMERCE_TYPE_ID);
-            expect(buttons[agenticIndex].attributes('disabled')).toBeUndefined();
-            expect(deprecations).not.toHaveTriggered('sw-sales-channel-modal-grid.showAgenticCommerceType() is deprecated');
-        });
+                const buttons = wrapper.findAll('.sw-sales-channel-modal__add-channel-action');
+                const agenticIndex = mockSalesChannelTypes.findIndex((type) => type.id === AGENTIC_COMMERCE_TYPE_ID);
+                expect(buttons[agenticIndex].attributes('disabled')).toBeUndefined();
+                expect(deprecations).toHaveTriggered('overrides the deprecated method "showAgenticCommerceType"');
+                expect(deprecations).not.toHaveTriggered(
+                    /^sw-sales-channel-modal-grid\.showAgenticCommerceType\(\) is deprecated/,
+                );
+            },
+        );
 
         it.activeFeatureFlags(['v6.8.0.0'])(
             'treats the agentic commerce type as if the deprecated members were removed',

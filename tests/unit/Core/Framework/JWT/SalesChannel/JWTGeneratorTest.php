@@ -20,6 +20,7 @@ use Shopware\Core\Framework\JWT\SalesChannel\JWTGenerator;
 use Shopware\Core\Framework\JWT\Struct\JWTStruct;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Random;
+use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Symfony\Component\Clock\NativeClock;
 
@@ -367,5 +368,50 @@ class JWTGeneratorTest extends TestCase
 
         // invalid token that will cause the parser to throw
         $generator->decode('abc');
+    }
+
+    public function testSignSetsRegisteredClaimsAndKeepsEmptyCustomClaims(): void
+    {
+        $config = Configuration::forSymmetricSigner(new Sha256(), InMemory::plainText(Random::getAlphanumericString(32)));
+        $expiresAt = new \DateTimeImmutable('+5 minutes');
+
+        $tokenString = JWTGenerator::sign($config, [
+            RegisteredClaims::ISSUER => 'issuer-1',
+            RegisteredClaims::AUDIENCE => 'audA',
+            RegisteredClaims::SUBJECT => 'subject-1',
+            'permissions' => [],
+        ], $expiresAt);
+
+        $token = $config->parser()->parse($tokenString);
+        static::assertInstanceOf(UnencryptedToken::class, $token);
+        static::assertTrue($config->validator()->validate(
+            $token,
+            new SignedWith($config->signer(), $config->verificationKey()),
+            new IssuedBy('issuer-1'),
+            new PermittedFor('audA'),
+            new RelatedTo('subject-1'),
+            new LooseValidAt(new NativeClock()),
+        ));
+
+        $claims = $token->claims();
+        static::assertSame([], $claims->get('permissions'));
+        static::assertTrue(Uuid::isValid((string) $claims->get(RegisteredClaims::ID)));
+        static::assertFalse($token->isExpired($expiresAt->modify('-1 second')));
+        static::assertTrue($token->isExpired($expiresAt->modify('+1 second')));
+        static::assertEquals($claims->get(RegisteredClaims::ISSUED_AT), $claims->get(RegisteredClaims::NOT_BEFORE));
+    }
+
+    public function testSignPermitsEveryAudienceOfAList(): void
+    {
+        $config = Configuration::forSymmetricSigner(new Sha256(), InMemory::plainText(Random::getAlphanumericString(32)));
+
+        $token = $config->parser()->parse(JWTGenerator::sign(
+            $config,
+            [RegisteredClaims::AUDIENCE => ['audA', 'audB']],
+            new \DateTimeImmutable('+5 minutes'),
+        ));
+
+        static::assertTrue($token->isPermittedFor('audA'));
+        static::assertTrue($token->isPermittedFor('audB'));
     }
 }

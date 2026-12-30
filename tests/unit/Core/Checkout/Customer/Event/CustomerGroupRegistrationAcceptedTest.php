@@ -21,7 +21,7 @@ class CustomerGroupRegistrationAcceptedTest extends TestCase
     public function testTheMailRecipientCarriesTheResolvedName(): void
     {
         MailRecipientNameFixture::assertRecipientNames(
-            fn (CustomerEntity $customer, SalesChannelContext $context) => new CustomerGroupRegistrationAccepted($customer, $this->customerGroup(), Context::createDefaultContext())
+            fn (CustomerEntity $customer, SalesChannelContext $context): CustomerGroupRegistrationAccepted => new CustomerGroupRegistrationAccepted($customer, $this->customerGroup(), Context::createDefaultContext())
         );
     }
 

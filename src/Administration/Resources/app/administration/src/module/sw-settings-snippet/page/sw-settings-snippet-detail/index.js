@@ -30,6 +30,9 @@ export default {
             queryIds: this.$route.query.ids,
             page: this.$route.query.page,
             limit: this.$route.query.limit,
+            term: this.$route.query.term,
+            sortBy: this.$route.query.sortBy,
+            sortDirection: this.$route.query.sortDirection,
             moduleData: this.$route.meta.$module,
             translationKey: '',
             translationKeyOrigin: '',
@@ -75,6 +78,9 @@ export default {
                         ids: this.$route.query.ids,
                         limit: this.$route.query.limit,
                         page: this.$route.query.page,
+                        term: this.$route.query.term,
+                        sortBy: this.$route.query.sortBy,
+                        sortDirection: this.$route.query.sortDirection,
                     },
                 };
             }
@@ -109,6 +115,19 @@ export default {
 
         snippetStates() {
             return Object.fromEntries(this.snippets.map((s) => [s.setId, this.getSnippetState(s)]));
+        },
+    },
+
+    watch: {
+        '$route.params.key'(key) {
+            if (key !== this.translationKeyOrigin) {
+                this.isInvalidKey = false;
+                this.isAddedSnippet = false;
+                this.queryIds = this.$route.query.ids;
+                this.page = this.$route.query.page;
+                this.limit = this.$route.query.limit;
+                this.createdComponent();
+            }
         },
     },
 
@@ -222,6 +241,9 @@ export default {
                     ids: this.queryIds,
                     page: this.page,
                     limit: this.limit,
+                    term: this.term,
+                    sortBy: this.sortBy,
+                    sortDirection: this.sortDirection,
                 },
             });
         },

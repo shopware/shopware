@@ -298,6 +298,30 @@ class EntityAggregatorTest extends TestCase
         static::assertSame(2, $bucket->getCount());
     }
 
+    public function testTermsAggregationCountsRowsWithoutAValueUnderAnEmptyKey(): void
+    {
+        $ids = new IdsCollection();
+
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($ids, 'without-manufacturer-1'))->price(100)->build(),
+            (new ProductBuilder($ids, 'without-manufacturer-2'))->price(100)->build(),
+            (new ProductBuilder($ids, 'with-manufacturer'))->price(100)->manufacturer('manufacturer')->build(),
+        ], Context::createDefaultContext());
+
+        $criteria = new Criteria();
+        $criteria->addFilter(new EqualsAnyFilter('product.id', $ids->getList(['without-manufacturer-1', 'without-manufacturer-2', 'with-manufacturer'])));
+        $criteria->addAggregation(new TermsAggregation('manufacturers', 'product.manufacturerId'));
+
+        $manufacturers = $this->aggregator
+            ->aggregate($this->definition, $criteria, Context::createDefaultContext())
+            ->get('manufacturers');
+
+        static::assertInstanceOf(TermsResult::class, $manufacturers);
+        static::assertCount(2, $manufacturers->getBuckets());
+        static::assertSame(2, $manufacturers->get('')?->getCount());
+        static::assertSame(1, $manufacturers->get($ids->get('manufacturer'))?->getCount());
+    }
+
     public function testTermsAggregationWithSorting(): void
     {
         $context = Context::createDefaultContext();
@@ -1299,6 +1323,33 @@ class EntityAggregatorTest extends TestCase
         ];
     }
 
+    public function testDateHistogramKeysWeeksByTheirIsoWeekYear(): void
+    {
+        static::getContainer()->get('product.repository')->create([
+            (new ProductBuilder($this->ids, 'week-2020-01'))->price(100)->releaseDate('2019-12-30 10:00:00')->build(),
+            (new ProductBuilder($this->ids, 'week-2020-53-december'))->price(100)->releaseDate('2020-12-28 10:00:00')->build(),
+            (new ProductBuilder($this->ids, 'week-2020-53-january'))->price(100)->releaseDate('2021-01-01 10:00:00')->build(),
+        ], Context::createDefaultContext());
+
+        $criteria = new Criteria(
+            $this->ids->getList(['p-1', 'p-2', 'week-2020-01', 'week-2020-53-december', 'week-2020-53-january'])
+        );
+
+        $criteria->addAggregation(
+            new DateHistogramAggregation('release-histogram', 'product.releaseDate', DateHistogramAggregation::PER_WEEK)
+        );
+
+        $histogram = $this->aggregator
+            ->aggregate($this->definition, $criteria, Context::createDefaultContext())
+            ->get('release-histogram');
+
+        static::assertInstanceOf(DateHistogramResult::class, $histogram);
+        static::assertSame(
+            [['2019 01', 2], ['2020 01', 1], ['2020 53', 2]],
+            array_map(static fn (Bucket $bucket): array => [$bucket->getKey(), $bucket->getCount()], $histogram->getBuckets())
+        );
+    }
+
     public function testDateHistogramWithNestedAvg(): void
     {
         $context = Context::createDefaultContext();
@@ -1461,7 +1512,7 @@ class EntityAggregatorTest extends TestCase
      */
     private function getProduct(string $key, string $taxKey, string $manufacturerKey, float $price, array $categoryKeys, string $releaseDate): array
     {
-        $categories = array_map(fn (string $categoryKey) => ['id' => $this->ids->create($categoryKey), 'name' => $categoryKey], $categoryKeys);
+        $categories = array_map(fn (string $categoryKey): array => ['id' => $this->ids->create($categoryKey), 'name' => $categoryKey], $categoryKeys);
 
         $data = [
             'id' => $this->ids->create($key),

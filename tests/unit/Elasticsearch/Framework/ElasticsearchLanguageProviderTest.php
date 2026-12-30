@@ -28,8 +28,8 @@ class ElasticsearchLanguageProviderTest extends TestCase
 
         $languageRepository
             ->method('search')
-            ->willReturnCallback(static function (Criteria $criteria) {
-                static::assertTrue($criteria->hasEqualsFilter('fooo'));
+            ->willReturnCallback(static function (Criteria $criteria): EntitySearchResult {
+                static::assertTrue($criteria->hasFilter(EqualsFilter::class, 'fooo'));
                 $sortings = $criteria->getSorting();
                 static::assertCount(1, $sortings);
                 static::assertSame('id', $sortings[0]->getField());

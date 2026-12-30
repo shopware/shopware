@@ -81,9 +81,7 @@ EOF;
 
     protected function createWriteContext(): WriteContext
     {
-        $context = WriteContext::createFromContext(Context::createDefaultContext());
-
-        return $context;
+        return WriteContext::createFromContext(Context::createDefaultContext());
     }
 
     private function getWriter(): EntityWriterInterface

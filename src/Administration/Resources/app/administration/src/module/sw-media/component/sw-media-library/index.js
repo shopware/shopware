@@ -19,12 +19,7 @@ const getDefaultMediaSorting = () => {
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'searchRankingService',
-        'feature',
-    ],
+    inject: ['repositoryFactory', 'acl', 'searchRankingService', 'feature'],
 
     emits: ['update:selection', 'media-folder-change'],
 
@@ -54,23 +49,9 @@ export default {
             type: Number,
             required: false,
             default: 100,
-            validValues: [
-                1,
-                5,
-                25,
-                50,
-                100,
-                500,
-            ],
+            validValues: [1, 5, 25, 50, 100, 500],
             validator(value) {
-                return [
-                    1,
-                    5,
-                    25,
-                    50,
-                    100,
-                    500,
-                ].includes(value);
+                return [1, 5, 25, 50, 100, 500].includes(value);
             },
         },
 
@@ -304,6 +285,7 @@ export default {
     methods: {
         createdComponent() {
             Shopware.Utils.EventBus.on('sw-media-library-item-updated', this.refreshItem);
+            Shopware.Utils.EventBus.on('sw-media-library-item-created', this.showCreatedItem);
 
             this.refreshList();
 
@@ -320,6 +302,7 @@ export default {
 
         beforeUnmountedComponent() {
             Shopware.Utils.EventBus.off('sw-media-library-item-updated', this.refreshItem);
+            Shopware.Utils.EventBus.off('sw-media-library-item-created', this.showCreatedItem);
         },
 
         /*
@@ -548,6 +531,32 @@ export default {
                 if (selectedItemsIndex !== -1) {
                     this.selectedItems.splice(selectedItemsIndex, 1, media);
                 }
+            } finally {
+                this.isLoading = false;
+            }
+        },
+
+        /**
+         * Selects media that was created outside of the library, like the WebVTT copy of a SubRip file.
+         * It is added to the list when it belongs to the folder that is shown.
+         */
+        async showCreatedItem(mediaId) {
+            this.isLoading = true;
+
+            try {
+                const media = await this.mediaRepository.get(mediaId, Context.api);
+
+                if (!media) {
+                    return;
+                }
+
+                const isListed = this.items.some((item) => item.id === mediaId);
+
+                if (!isListed && (media.mediaFolderId ?? null) === this.folderId) {
+                    this.items.unshift(media);
+                }
+
+                this.selectedItems = [media];
             } finally {
                 this.isLoading = false;
             }

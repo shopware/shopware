@@ -113,10 +113,16 @@
                 {% block address_item_badge_content %}
                     {% if defaultShipping or defaultBilling %}
                         {% block address_item_badge %}
-                            <div class="mt-auto d-flex justify-content-end">
+                            <div class="mt-auto d-flex flex-wrap justify-content-end gap-2">
                                 <span class="address-item-default-badge fs-6 fw-semibold px-3 px-sm-4 py-1 rounded-pill text-bg-info">
                                     {{ snippet|trans|sw_sanitize }}
                                 </span>
+
+                                {% if defaultShipping and defaultBilling %}
+                                    <span class="address-item-default-badge fs-6 fw-semibold px-3 px-sm-4 py-1 rounded-pill text-bg-info">
+                                        {{ 'account.addressesTitleDefaultBillingAddress'|trans|sw_sanitize }}
+                                    </span>
+                                {% endif %}
                             </div>
                         {% endblock %}
                     {% endif %}

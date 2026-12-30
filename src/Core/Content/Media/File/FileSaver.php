@@ -205,7 +205,7 @@ class FileSaver
                     );
                 }
 
-                $updateData['thumbnails'] = array_map(static function ($id, $path) {
+                $updateData['thumbnails'] = array_map(static function ($id, $path): array {
                     return ['id' => $id, 'path' => $path];
                 }, array_keys($thumbnails), $thumbnails);
             }
@@ -298,6 +298,7 @@ class FileSaver
             'metaData' => $metadata,
             'mediaTypeRaw' => serialize($mediaType),
             'uploadedAt' => $this->clock->now(),
+            'aiOrigin' => $mediaFile->getAiOrigin()?->value,
         ];
 
         $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($data): void {

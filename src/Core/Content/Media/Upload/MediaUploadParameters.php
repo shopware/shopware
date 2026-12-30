@@ -2,6 +2,7 @@
 
 namespace Shopware\Core\Content\Media\Upload;
 
+use Shopware\Core\Content\Media\MediaAiOrigin;
 use Shopware\Core\Content\Media\MediaException;
 use Shopware\Core\Content\Media\Thumbnail\ExternalThumbnailCollection;
 use Shopware\Core\Framework\Log\Package;
@@ -22,6 +23,7 @@ class MediaUploadParameters
         private ?ExternalThumbnailCollection $thumbnails = null,
         public ?string $title = null,
         public ?string $alt = null,
+        public ?MediaAiOrigin $aiOrigin = null,
     ) {
     }
 
@@ -59,9 +61,7 @@ class MediaUploadParameters
 
     public function getThumbnails(): ExternalThumbnailCollection
     {
-        if ($this->thumbnails === null) {
-            $this->thumbnails = new ExternalThumbnailCollection();
-        }
+        $this->thumbnails ??= new ExternalThumbnailCollection();
 
         return $this->thumbnails;
     }

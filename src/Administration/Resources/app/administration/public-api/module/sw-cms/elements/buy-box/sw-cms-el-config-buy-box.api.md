@@ -62,7 +62,12 @@ blocks
       sw_cms_element_buy_box_config_tab_content  [scope: active] [until v6.8.0] [private]
       sw_cms_element_buy_box_config_tab_option  [scope: active] [until v6.8.0] [private]
 
+position-ids
+  sw-cms-element-config-buy-box  tabs  host=sw-tabs>mt-tabs  block=sw_cms_element_buy_box_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-buy-box  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_element_buy_box_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-buy-box  tabs  host=mt-tabs  block=sw_cms_element_buy_box_config_mt_tabs  [from v6.8.0] [public]
+
 refs
-  cmsProductSelection  -> sw-entity-single-select  block=sw_cms_element_buy_box_config_mt_product_select  [from v6.8.0] [private]
   cmsProductSelection  -> sw-entity-single-select  block=sw_cms_element_buy_box_config_product_select  [until v6.8.0] [private]
+  cmsProductSelection  -> sw-entity-single-select  block=sw_cms_element_buy_box_config_mt_product_select  [from v6.8.0] [private]
 ```

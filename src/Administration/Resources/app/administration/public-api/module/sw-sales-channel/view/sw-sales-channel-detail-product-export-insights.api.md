@@ -80,4 +80,15 @@ methods
 
 blocks
   sw_sales_channel_detail_product_export_insights
+
+position-ids
+  sw-sales-channel-detail-product-export-insights__customers  card  host=sw-chart-card>mt-card  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__customers__after  componentSection  host=sw-chart-card>mt-card>sw-extension-component-section  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__customers__before  componentSection  host=sw-chart-card>mt-card>sw-extension-component-section  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__orders  card  host=sw-chart-card>mt-card  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__orders__after  componentSection  host=sw-chart-card>mt-card>sw-extension-component-section  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__orders__before  componentSection  host=sw-chart-card>mt-card>sw-extension-component-section  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__turnover  card  host=sw-chart-card>mt-card  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__turnover__after  componentSection  host=sw-chart-card>mt-card>sw-extension-component-section  block=sw_sales_channel_detail_product_export_insights
+  sw-sales-channel-detail-product-export-insights__turnover__before  componentSection  host=sw-chart-card>mt-card>sw-extension-component-section  block=sw_sales_channel_detail_product_export_insights
 ```

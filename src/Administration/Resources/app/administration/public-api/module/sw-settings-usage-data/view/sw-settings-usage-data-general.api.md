@@ -13,4 +13,7 @@ component sw-settings-usage-data-general  private  ts  [private]
 
 blocks
   sw_settings_usage_data_general  [private]
+
+position-ids
+  sw-settings-usage-data-general  componentSection  host=sw-extension-component-section  block=sw_settings_usage_data_general  [public]
 ```

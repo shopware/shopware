@@ -60,7 +60,7 @@
 
     {% block sw_category_entry_point_card_button_configure_home %}
     <mt-button
-        v-if="selectedEntryPoint === 'navigationSalesChannels' && category.navigationSalesChannels.length > 0"
+        v-if="selectedEntryPoint === 'navigationSalesChannels' && hasHomePageSalesChannels"
         class="sw-category-entry-point-card__button-configure-home"
         ghost
         size="small"

@@ -35,6 +35,8 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\Sorting\FieldSorting;
+use Shopware\Core\Framework\DataAbstractionLayer\Write\Validation\WriteCommandExceptionEvent;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\Language\LanguageEntity;
@@ -90,7 +92,7 @@ class ImportExportTest extends TestCase
 
         $importExportService->method('getProgress')
             ->willReturnCallback(
-                static fn () => new Progress($logEntity->getId(), $logEntity->getState())
+                static fn (): Progress => new Progress($logEntity->getId(), $logEntity->getState())
             );
 
         $logEntity->setState(Progress::STATE_SUCCEEDED);
@@ -180,7 +182,7 @@ class ImportExportTest extends TestCase
 
         $importExportService->method('getProgress')
             ->willReturnCallback(
-                static fn () => new Progress($logEntity->getId(), $logEntity->getState())
+                static fn (): Progress => new Progress($logEntity->getId(), $logEntity->getState())
             );
 
         $logEntity->setState(Progress::STATE_PROGRESS);
@@ -194,6 +196,71 @@ class ImportExportTest extends TestCase
         static::assertSame(3, $importExportBeforeImportRecordEventCount);
     }
 
+    #[DataProvider('importCleanupProvider')]
+    public function testImportCleansUpTransactionAndListener(
+        string $activity,
+        bool $throws,
+        int $expectedBeginCalls,
+        int $expectedRollBackCalls,
+    ): void {
+        $reader = static::createStub(AbstractReader::class);
+        $reader->method('read')->willReturn([['id' => 'id1']]);
+
+        $eventDispatcher = new EventDispatcher();
+        if ($throws) {
+            $eventDispatcher->addListener(
+                ImportExportBeforeImportRowEvent::class,
+                static function (): void {
+                    throw new \RuntimeException('row listener failed');
+                }
+            );
+        }
+
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->exactly($expectedBeginCalls))->method('beginTransaction');
+        $connection->expects($this->exactly($expectedRollBackCalls))->method('rollBack');
+
+        $importExport = $this->createImportExportForCleanupTest($activity, $eventDispatcher, $connection, $reader);
+
+        if ($throws) {
+            try {
+                $importExport->import(Context::createDefaultContext());
+                static::fail('Expected RuntimeException was not thrown');
+            } catch (\RuntimeException $exception) {
+                static::assertSame('row listener failed', $exception->getMessage());
+            }
+        } else {
+            $importExport->import(Context::createDefaultContext());
+        }
+
+        static::assertFalse($eventDispatcher->hasListeners(WriteCommandExceptionEvent::class));
+    }
+
+    /**
+     * @return iterable<string, array{activity: string, throws: bool, expectedBeginCalls: int, expectedRollBackCalls: int}>
+     */
+    public static function importCleanupProvider(): iterable
+    {
+        yield 'dry-run throws rolls back and removes listener' => [
+            'activity' => ImportExportLogEntity::ACTIVITY_DRYRUN,
+            'throws' => true,
+            'expectedBeginCalls' => 1,
+            'expectedRollBackCalls' => 1,
+        ];
+        yield 'normal import throws preserves outer transaction and removes listener' => [
+            'activity' => ImportExportLogEntity::ACTIVITY_IMPORT,
+            'throws' => true,
+            'expectedBeginCalls' => 0,
+            'expectedRollBackCalls' => 0,
+        ];
+        yield 'dry-run succeeds rolls back once and removes listener' => [
+            'activity' => ImportExportLogEntity::ACTIVITY_DRYRUN,
+            'throws' => false,
+            'expectedBeginCalls' => 1,
+            'expectedRollBackCalls' => 1,
+        ];
+    }
+
     public function testExportWithFinishedProgress(): void
     {
         $logEntity = new ImportExportLogEntity();
@@ -204,7 +271,7 @@ class ImportExportTest extends TestCase
         $importExportService = static::createStub(ImportExportService::class);
         $importExportService->method('getProgress')
             ->willReturnCallback(
-                static fn () => new Progress($logEntity->getId(), $logEntity->getState())
+                static fn (): Progress => new Progress($logEntity->getId(), $logEntity->getState())
             );
 
         $eventDispatcher = new EventDispatcher();
@@ -267,7 +334,7 @@ class ImportExportTest extends TestCase
         $importExportService = static::createStub(ImportExportService::class);
         $importExportService->method('getProgress')
             ->willReturnCallback(
-                static fn () => new Progress($logEntity->getId(), $logEntity->getState())
+                static fn (): Progress => new Progress($logEntity->getId(), $logEntity->getState())
             );
 
         $enrichExportCriteriaEventCount = 0;
@@ -378,7 +445,7 @@ class ImportExportTest extends TestCase
         $importExportService = static::createStub(ImportExportService::class);
         $importExportService->method('getProgress')
             ->willReturnCallback(
-                static fn () => new Progress($logEntity->getId(), $logEntity->getState())
+                static fn (): Progress => new Progress($logEntity->getId(), $logEntity->getState())
             );
 
         $enrichExportCriteriaEventCount = 0;
@@ -409,12 +476,12 @@ class ImportExportTest extends TestCase
                     static::assertNotCount(0, $sortings, 'Expected export to add at least one sorting');
                     static::assertCount(
                         0,
-                        \array_filter($sortings, static fn ($s) => $s->getField() === 'createdAt'),
+                        \array_filter($sortings, static fn (FieldSorting $s): bool => $s->getField() === 'createdAt'),
                         'Export must not sort by createdAt for entities without that field'
                     );
                     static::assertCount(
                         1,
-                        \array_filter($sortings, static fn ($s) => $s->getField() === 'id'),
+                        \array_filter($sortings, static fn (FieldSorting $s): bool => $s->getField() === 'id'),
                         'Expected export to sort by primary key field id'
                     );
 
@@ -511,7 +578,7 @@ class ImportExportTest extends TestCase
         $importExportService = $this->createMock(ImportExportService::class);
         $importExportService->method('getProgress')
             ->willReturnCallback(
-                static fn (string $logId, int $offset) => new Progress($logId, Progress::STATE_PROGRESS)
+                static fn (string $logId, int $offset): Progress => new Progress($logId, Progress::STATE_PROGRESS)
             );
         $importExportService->expects($this->exactly(1))->method('prepareExport')
             ->willReturnCallback(
@@ -650,7 +717,7 @@ class ImportExportTest extends TestCase
         $importExportService = $this->createMock(ImportExportService::class);
         $importExportService->method('getProgress')
             ->willReturnCallback(
-                static fn (string $logId, int $offset) => new Progress($logId, Progress::STATE_PROGRESS)
+                static fn (string $logId, int $offset): Progress => new Progress($logId, Progress::STATE_PROGRESS)
             );
         $importExportService->expects($this->exactly(1))->method('prepareExport')
             ->willReturnCallback(
@@ -787,6 +854,53 @@ class ImportExportTest extends TestCase
             ->import(Context::createDefaultContext());
     }
 
+    private function createImportExportForCleanupTest(
+        string $activity,
+        EventDispatcher $eventDispatcher,
+        Connection $connection,
+        AbstractReader $reader,
+    ): ImportExport {
+        $logEntity = new ImportExportLogEntity();
+        $logEntity->assign([
+            'id' => Uuid::randomHex(),
+            'activity' => $activity,
+            'state' => Progress::STATE_PROGRESS,
+            'file' => (new ImportExportFileEntity())->assign([
+                'originalName' => 'customer.csv',
+                'expireDate' => new \DateTimeImmutable(),
+                'path' => 'foobar',
+                'size' => 1337,
+            ]),
+            'records' => 1,
+        ]);
+
+        $importExportService = static::createStub(ImportExportService::class);
+        $importExportService->method('findLog')->willReturn($logEntity);
+        $importExportService->method('getProgress')
+            ->willReturnCallback(static fn (): Progress => new Progress($logEntity->getId(), $logEntity->getState()));
+
+        $importStrategyService = static::createStub(ImportStrategyService::class);
+        $importStrategyService->method('import')->willReturn(new ImportResult([], []));
+        $importStrategyService->method('commit')->willReturn(new ImportResult([], []));
+
+        $pipe = static::createStub(AbstractPipe::class);
+        $pipe->method('out')->willReturn([]);
+
+        return new ImportExport(
+            $importExportService,
+            $logEntity,
+            static::createStub(FilesystemOperator::class),
+            $eventDispatcher,
+            $connection,
+            StaticEntityRepository::of(CustomerCollection::class, [], new CustomerDefinition()),
+            $pipe,
+            $reader,
+            static::createStub(AbstractWriter::class),
+            static::createStub(FileService::class),
+            $importStrategyService
+        );
+    }
+
     /**
      * @param list<array<string, string>> $rows
      * @param array<string, mixed> $mapping
@@ -817,7 +931,7 @@ class ImportExportTest extends TestCase
         $importExportService = static::createStub(ImportExportService::class);
         $importExportService->method('findLog')->willReturn($logEntity);
         $importExportService->method('getProgress')
-            ->willReturnCallback(static fn () => new Progress($logEntity->getId(), $logEntity->getState()));
+            ->willReturnCallback(static fn (): Progress => new Progress($logEntity->getId(), $logEntity->getState()));
 
         $repository = StaticEntityRepository::of(CustomerCollection::class, [], new CustomerDefinition());
 

@@ -2,6 +2,7 @@
  * @sw-package fundamentals@after-sales
  */
 import { mount } from '@vue/test-utils';
+import { allowDeprecation } from 'test/_helper_/deprecations';
 import ConditionDataProviderService from 'src/app/service/rule-condition.service';
 import 'src/app/component/rule/condition-type/sw-condition-time-range';
 import 'src/app/component/rule/sw-condition-base';
@@ -59,6 +60,10 @@ async function createWrapper(condition = {}) {
 }
 
 describe('component/rule/sw-condition-time-range', () => {
+    beforeEach(() => {
+        allowDeprecation('The component "sw-condition-time-range" is deprecated');
+    });
+
     it('renders both time pickers with empty model values when the condition is empty', async () => {
         const condition = { value: {} };
         const wrapper = await createWrapper(condition);

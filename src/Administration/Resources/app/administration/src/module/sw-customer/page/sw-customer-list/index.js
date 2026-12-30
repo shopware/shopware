@@ -19,7 +19,7 @@ export default {
     data() {
         return {
             customers: null,
-            sortBy: 'createdAt',
+            sortBy: 'autoIncrement',
             naturalSorting: false,
             sortDirection: 'DESC',
             isLoading: false,
@@ -220,10 +220,7 @@ export default {
         },
 
         customerName(customer) {
-            const personName = [
-                customer.lastName,
-                customer.firstName,
-            ]
+            const personName = [customer.lastName, customer.firstName]
                 .map((part) => (part ?? '').trim())
                 .filter((part) => part)
                 .join(', ');

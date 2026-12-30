@@ -105,6 +105,85 @@ describe('src/module/sw-cms/elements/video/component', () => {
         expect(wrapper.find('.sw-cms-el-video__content-placeholder').exists()).toBe(true);
     });
 
+    /**
+     * The video stayed at the top left, because the alignment was only set on the wrapper,
+     * whose content box already fills the whole slot.
+     * @characterization
+     */
+    it('should align the video inside its content box', async () => {
+        const wrapper = await createWrapper();
+
+        await wrapper.setProps({
+            element: {
+                type: 'video',
+                config: {
+                    ...wrapper.props().element.config,
+                    verticalAlign: { source: 'static', value: 'center' },
+                    horizontalAlign: { source: 'static', value: 'flex-end' },
+                },
+                data: {
+                    media: mediaDataMock,
+                },
+            },
+        });
+
+        const content = wrapper.find('.sw-cms-el-video__content');
+
+        expect(content.attributes('style')).toContain('justify-content: flex-end');
+        expect(content.attributes('style')).toContain('align-items: center');
+    });
+
+    /** @characterization */
+    it('should not set an alignment on the content box when none is configured', async () => {
+        const wrapper = await createWrapper();
+
+        expect(wrapper.find('.sw-cms-el-video__content').attributes('style')).not.toContain('justify-content');
+        expect(wrapper.find('.sw-cms-el-video__content').attributes('style')).not.toContain('align-items');
+    });
+
+    /** @characterization */
+    it('should offer the captions of the video in the preview player', async () => {
+        const getVideoCaptionFile = jest.fn(() => Promise.resolve('WEBVTT'));
+
+        Shopware.Service().register('mediaService', () => ({ getVideoCaptionFile }));
+        Shopware.Store.get('session').currentLocale = 'en-GB';
+        window.URL.createObjectURL = jest.fn(() => 'blob:caption');
+        window.URL.revokeObjectURL = jest.fn();
+
+        const wrapper = await createWrapper();
+
+        await wrapper.setProps({
+            element: {
+                type: 'video',
+                config: {
+                    ...wrapper.props().element.config,
+                    media: { source: 'static', value: '1' },
+                },
+                data: {
+                    media: {
+                        ...mediaDataMock,
+                        metaData: {
+                            video: {
+                                captions: [
+                                    { mediaId: 'de-file', language: 'de', label: null, default: true },
+                                    { mediaId: 'en-file', language: 'en', label: 'English (US)', default: false },
+                                ],
+                            },
+                        },
+                    },
+                },
+            },
+        });
+        await flushPromises();
+
+        const tracks = wrapper.findAll('track');
+
+        expect(getVideoCaptionFile.mock.calls).toEqual([['de-file'], ['en-file']]);
+        expect(tracks.map((track) => track.attributes('label'))).toEqual(['German', 'English (US)']);
+        expect(tracks.map((track) => track.attributes('src'))).toEqual(['blob:caption', 'blob:caption']);
+        expect(tracks[0].attributes('default')).toBeDefined();
+    });
+
     it('should show media source regarding to media data', async () => {
         const wrapper = await createWrapper();
 

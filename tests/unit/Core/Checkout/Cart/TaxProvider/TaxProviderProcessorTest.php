@@ -3,6 +3,7 @@
 namespace Shopware\Tests\Unit\Core\Checkout\Cart\TaxProvider;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Cart\Cart;
@@ -166,11 +167,11 @@ class TaxProviderProcessorTest extends TestCase
         $taxProviderRegistry = static::createStub(TaxProviderRegistry::class);
         $taxProviderRegistry
             ->method('has')
-            ->willReturnCallback(static fn (string $identifier) => $identifier === TestEmptyTaxProvider::class);
+            ->willReturnCallback(static fn (string $identifier): bool => $identifier === TestEmptyTaxProvider::class);
 
         $taxProviderRegistry
             ->method('get')
-            ->willReturnCallback(static function (string $identifier) use ($testProvider) {
+            ->willReturnCallback(static function (string $identifier) use ($testProvider): ?MockObject {
                 if ($identifier === TestEmptyTaxProvider::class) {
                     return $testProvider;
                 }
@@ -276,11 +277,11 @@ class TaxProviderProcessorTest extends TestCase
         $taxProviderRegistry = static::createStub(TaxProviderRegistry::class);
         $taxProviderRegistry
             ->method('has')
-            ->willReturnCallback(static fn (string $identifier) => $identifier === TestEmptyTaxProvider::class);
+            ->willReturnCallback(static fn (string $identifier): bool => $identifier === TestEmptyTaxProvider::class);
 
         $taxProviderRegistry
             ->method('get')
-            ->willReturnCallback(static function (string $identifier) {
+            ->willReturnCallback(static function (string $identifier): ?TestEmptyTaxProvider {
                 if ($identifier === TestEmptyTaxProvider::class) {
                     return new TestEmptyTaxProvider();
                 }
@@ -371,7 +372,7 @@ class TaxProviderProcessorTest extends TestCase
         $registry = static::createStub(TaxProviderRegistry::class);
         $registry
             ->method('get')
-            ->willReturnCallback(static function (string $identifier) {
+            ->willReturnCallback(static function (string $identifier): ?TestGenericExceptionTaxProvider {
                 if ($identifier === TestGenericExceptionTaxProvider::class) {
                     return new TestGenericExceptionTaxProvider();
                 }

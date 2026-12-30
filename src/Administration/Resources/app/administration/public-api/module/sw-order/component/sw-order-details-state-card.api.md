@@ -79,4 +79,7 @@ blocks
       sw_order_state_change_card_state_modal
     sw_order_state_change_card_content
     sw_order_state_change_card_divider
+
+notes
+  dynamic-position-identifier cardPosition
 ```

@@ -62,7 +62,7 @@ class Routes
     #[Route('/closure')]
     public function closure(): string
     {
-        return $this->extensions->publish(TestExtension::NAME, new TestExtension(), fn () => 'inline');
+        return $this->extensions->publish(TestExtension::NAME, new TestExtension(), fn (): string => 'inline');
     }
 
     #[Route('/wrong-extension')]
@@ -88,7 +88,7 @@ class Routes
         return $this->extensions->publish(
             name: TestExtension::NAME,
             extension: new TestExtension(),
-            function: fn () => $this->body(),
+            function: fn (): string => $this->body(),
         );
     }
 
@@ -98,7 +98,7 @@ class Routes
         return $this->extensions->publish(
             name: SubsetParametersExtension::NAME,
             extension: new SubsetParametersExtension($value, $unused),
-            function: fn (string $value, string $unused) => $this->bodyWithValue($value),
+            function: fn (string $value, string $unused): string => $this->bodyWithValue($value),
         );
     }
 

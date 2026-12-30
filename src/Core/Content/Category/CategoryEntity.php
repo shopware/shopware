@@ -25,7 +25,11 @@ class CategoryEntity extends Entity
 
     protected ?string $afterCategoryId = null;
 
+    protected ?string $afterCategoryVersionId = null;
+
     protected ?string $parentId = null;
+
+    protected ?string $parentVersionId = null;
 
     protected int $autoIncrement;
 
@@ -65,6 +69,8 @@ class CategoryEntity extends Entity
     protected ?TagCollection $tags = null;
 
     protected ?string $cmsPageId = null;
+
+    protected ?string $cmsPageVersionId = null;
 
     /**
      * @deprecated tag:v6.8.0 - Will be removed without replacement
@@ -124,6 +130,16 @@ class CategoryEntity extends Entity
     public function setParentId(?string $parentId): void
     {
         $this->parentId = $parentId;
+    }
+
+    public function getParentVersionId(): ?string
+    {
+        return $this->parentVersionId;
+    }
+
+    public function setParentVersionId(?string $parentVersionId): void
+    {
+        $this->parentVersionId = $parentVersionId;
     }
 
     public function getMediaId(): ?string
@@ -286,6 +302,16 @@ class CategoryEntity extends Entity
         $this->afterCategoryId = $afterCategoryId;
     }
 
+    public function getAfterCategoryVersionId(): ?string
+    {
+        return $this->afterCategoryVersionId;
+    }
+
+    public function setAfterCategoryVersionId(?string $afterCategoryVersionId): void
+    {
+        $this->afterCategoryVersionId = $afterCategoryVersionId;
+    }
+
     public function getTags(): ?TagCollection
     {
         return $this->tags;
@@ -314,6 +340,16 @@ class CategoryEntity extends Entity
     public function setCmsPageId(string $cmsPageId): void
     {
         $this->cmsPageId = $cmsPageId;
+    }
+
+    public function getCmsPageVersionId(): ?string
+    {
+        return $this->cmsPageVersionId;
+    }
+
+    public function setCmsPageVersionId(?string $cmsPageVersionId): void
+    {
+        $this->cmsPageVersionId = $cmsPageVersionId;
     }
 
     /**

@@ -53,7 +53,6 @@
                 :disabled="isInherited || !allowEdit || undefined"
                 :error="productPriceError ? productPriceError[0] : null"
                 :currency="defaultCurrency"
-                :show-setting-price="showModeSetting"
             />
         </template>
     </sw-inherit-wrapper>
@@ -78,7 +77,7 @@
 
     {% block sw_product_price_card_form_purchase_prices %}
     <sw-inherit-wrapper
-        v-if="!isLoading && showModeSetting"
+        v-if="!isLoading"
         v-model:value="product.purchasePrices"
         class="sw-product-price-card-form__purchase-prices"
         :label="$t('sw-product.priceForm.purchasePrices.title')"

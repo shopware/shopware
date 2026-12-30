@@ -2,6 +2,7 @@
  * @sw-package inventory
  */
 import { shallowMount, type VueWrapper } from '@vue/test-utils';
+import { routerKey } from 'vue-router';
 
 type ProductDetailWrapper = VueWrapper<{
     product: { id: string; active: boolean | null; isNew: () => boolean; getOrigin: () => { active: boolean | null } };
@@ -49,6 +50,7 @@ async function createWrapper({
             stubs: { 'sw-page': true },
             mocks: { $route: { name: 'sw.product.detail.base', params: { id: product.id } } },
             provide: {
+                [routerKey]: { push: jest.fn() },
                 repositoryFactory: { create: () => repository },
                 mediaService: {},
                 numberRangeService: {},

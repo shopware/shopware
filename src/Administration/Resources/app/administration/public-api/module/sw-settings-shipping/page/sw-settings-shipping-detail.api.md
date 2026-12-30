@@ -105,6 +105,17 @@ crossings
   v-if  sw_settings_shipping_detail_price_matrices -> sw_settings_shipping_detail_content
   v-if  sw_settings_shipping_detail_tax_cost -> sw_settings_shipping_detail_content
 
+position-ids
+  sw-settings-shipping-detail-base  card  host=mt-card  block=sw_settings_shipping_detail_base
+  sw-settings-shipping-detail-base__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_detail_base
+  sw-settings-shipping-detail-base__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_detail_base
+  sw-settings-shipping-detail-condition-container  card  host=mt-card  block=sw_settings_shipping_detail_top_ruleshippingPriceStore
+  sw-settings-shipping-detail-condition-container__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_detail_top_ruleshippingPriceStore
+  sw-settings-shipping-detail-condition-container__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_detail_top_ruleshippingPriceStore
+  sw-settings-shipping-detail-custom-fields  card  host=mt-card  block=sw_settings_shipping_detail_custom_field_sets
+  sw-settings-shipping-detail-custom-fields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_detail_custom_field_sets
+  sw-settings-shipping-detail-custom-fields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_shipping_detail_custom_field_sets
+
 refs
   mediaSidebarItem  -> sw-sidebar-media-item  block=sw_setting_shipping_detail_sidebar_media_item
   priceMatrices  -> sw-settings-shipping-price-matrices  block=sw_settings_shipping_detail_price_matrices

@@ -2,6 +2,7 @@
 
 namespace Shopware\Tests\Integration\Core\Checkout\Payment\DataAbstractionLayer;
 
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
 use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Payment\PaymentException;
 use Shopware\Core\Framework\Context;
@@ -27,13 +28,12 @@ class PaymentMethodValidatorTest extends TestCase
         $this->ids = new IdsCollection();
     }
 
+    #[DoesNotPerformAssertions]
     public function testAPaymentMethodWithoutPluginCanBeDeleted(): void
     {
         $this->createPaymentMethod([]);
 
         static::getContainer()->get('payment_method.repository')->delete([['id' => $this->ids->get('payment-method')]], Context::createDefaultContext());
-
-        $this->expectNotToPerformAssertions();
     }
 
     public function testAPluginsPaymentMethodCannotBeDeleted(): void
@@ -45,13 +45,12 @@ class PaymentMethodValidatorTest extends TestCase
         static::getContainer()->get('payment_method.repository')->delete([['id' => $this->ids->get('payment-method')]], Context::createDefaultContext());
     }
 
+    #[DoesNotPerformAssertions]
     public function testAPluginsPaymentMethodCanBeUpdated(): void
     {
         $this->createPluginPaymentMethod();
 
         static::getContainer()->get('payment_method.repository')->update([['id' => $this->ids->get('payment-method'), 'active' => false]], Context::createDefaultContext());
-
-        $this->expectNotToPerformAssertions();
     }
 
     /**

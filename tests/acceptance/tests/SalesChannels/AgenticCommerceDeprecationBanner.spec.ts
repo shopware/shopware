@@ -26,7 +26,12 @@ test(
             '@AgenticCommerce',
         ],
     },
-    async ({ ShopAdmin, TestDataService, page }) => {
+    async ({ ShopAdmin, TestDataService, page, InstanceMeta }) => {
+        test.skip(
+            InstanceMeta.features['V6_8_0_0'],
+            'The Agentic Commerce deprecation banner is removed when the 6.8 flag is active.',
+        );
+
         // Create an Agentic Commerce sales channel
         const sc = TestDataService.defaultSalesChannel as unknown as {
             paymentMethodId: string;

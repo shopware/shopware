@@ -5,7 +5,7 @@
 API report of component `sw-colorpicker` in both flag states.
 Line format and markers: `technical-docs/11-code-quality/03-public-api-snapshot.md`.
 ```text
-component sw-colorpicker  private  ts  [private]
+component sw-colorpicker  private  ts  [deprecated tag:v6.8.0] [private]
   registered src/app/component/index.ts  [private]
   source src/app/component/form/sw-colorpicker/index.ts  [private]
   template src/app/component/form/sw-colorpicker/sw-colorpicker.html.twig  [private]

@@ -16,11 +16,13 @@ const FORMAT_DOCUMENT = 'technical-docs/11-code-quality/03-public-api-snapshot.m
 /**
  * @private
  *
- * A line of the outline. Its markers follow the text in brackets, without the brackets here.
+ * A line of the outline. Its markers follow the text in brackets, without the brackets here. `privateUnitMarkers`
+ * are the markers a private unit adds to the line, when that is not `private`.
  */
 export interface Line {
     text: string;
     markers: string[];
+    privateUnitMarkers?: string[];
 }
 
 /** @private */
@@ -44,14 +46,7 @@ export function markerLabels(markers: Marker[]): string[] {
     return markers.map((marker) =>
         marker.tag === 'deprecated'
             ? `deprecated tag:${marker.version}`
-            : [
-                  'bc-change',
-                  marker.kind,
-                  marker.version,
-                  marker.parameters.parameter,
-              ]
-                  .filter(Boolean)
-                  .join(' '),
+            : ['bc-change', marker.kind, marker.version, marker.parameters.parameter].filter(Boolean).join(' '),
     );
 }
 
@@ -81,15 +76,12 @@ export function notesSection(notes: string[]): Section {
  * @private
  *
  * The outline of one unit: its header, then every section that has lines. Every line of a private unit carries
- * `[private]` as its last marker. The headings of the sections belong to no element, so they carry none.
+ * `[private]` as its last marker, unless the line says what it carries there. The headings of the sections belong
+ * to no element, so they carry none.
  */
 export function printOutline(header: Line[], sections: Section[], isPrivate: boolean): string[] {
-    const unitMarkers = isPrivate ? ['private'] : [];
-    const print = ({ text, markers }: Line): string => {
-        const shown = [
-            ...markers,
-            ...unitMarkers,
-        ];
+    const print = ({ text, markers, privateUnitMarkers = ['private'] }: Line): string => {
+        const shown = [...markers, ...(isPrivate ? privateUnitMarkers : [])];
 
         return shown.length > 0 ? `${text}  ${shown.map((marker) => `[${marker}]`).join(' ')}` : text;
     };
@@ -98,11 +90,7 @@ export function printOutline(header: Line[], sections: Section[], isPrivate: boo
         ...header.map(print),
         ...sections
             .filter(({ lines }) => lines.length > 0)
-            .flatMap(({ heading, lines }) => [
-                '',
-                heading,
-                ...lines.map(print),
-            ]),
+            .flatMap(({ heading, lines }) => ['', heading, ...lines.map(print)]),
     ];
 }
 

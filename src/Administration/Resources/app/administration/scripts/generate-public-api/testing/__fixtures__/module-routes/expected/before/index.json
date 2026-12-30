@@ -1,0 +1,22 @@
+{
+    "components": {},
+    "services": {},
+    "stores": {},
+    "globals": {},
+    "mixins": {},
+    "modules": {
+        "sw-example": {
+            "file": "module/sw-example/module",
+            "visibility": "public"
+        },
+        "sw-example-reports": {
+            "file": "module/sw-example-reports/module",
+            "visibility": "public"
+        }
+    },
+    "positionIdentifiers": {},
+    "dynamicPositionIdentifiers": {},
+    "dataSets": {},
+    "virtualModules": {},
+    "announcements": []
+}

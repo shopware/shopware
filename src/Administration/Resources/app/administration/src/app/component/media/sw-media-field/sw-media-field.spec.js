@@ -5,11 +5,7 @@ import { mount } from '@vue/test-utils';
 import { deprecations } from 'test/_helper_/deprecations';
 
 const floatingUiStub = {
-    props: [
-        'isOpened',
-        'anchorElement',
-        'floatingUiOptions',
-    ],
+    props: ['isOpened', 'anchorElement', 'floatingUiOptions'],
     template: '<div><slot v-if="isOpened"></slot></div>',
 };
 
@@ -29,7 +25,7 @@ describe('src/app/component/media/sw-media-field', () => {
                     'sw-media-upload-v2': true,
                     'sw-upload-listener': true,
                     'sw-simple-search-field': true,
-                    'sw-loader': true,
+                    'mt-loader': true,
                     'sw-pagination': true,
                 },
                 mocks: {

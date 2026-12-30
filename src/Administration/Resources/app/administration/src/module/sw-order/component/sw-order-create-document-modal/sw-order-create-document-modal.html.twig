@@ -52,7 +52,10 @@
             v-else-if="!isModalLoading"
             class="sw-order-create-document-modal__content"
         >
-            <div class="sw-order-create-document-modal__type-specific-fields">
+            <div
+                class="sw-order-create-document-modal__type-specific-fields"
+                :class="{ 'sw-order-create-document-modal__type-specific-fields--two-columns': shipmentOptions.length > 0 }"
+            >
                 <mt-text-field
                     v-model="documentConfig.documentNumber"
                     class="sw-order-create-document-modal__document-number"
@@ -91,6 +94,15 @@
                     :label="$t('sw-order.documentModal.labelDeliveryDate')"
                     :placeholder="$t('sw-datepicker.date.placeholder')"
                     required
+                />
+
+                <mt-select
+                    v-if="shipmentOptions.length > 0"
+                    v-model="orderDeliveryId"
+                    class="sw-order-create-document-modal__shipment"
+                    :label="$t('sw-order.documentModal.labelShipment')"
+                    :options="shipmentOptions"
+                    hide-clearable-button
                 />
             </div>
 

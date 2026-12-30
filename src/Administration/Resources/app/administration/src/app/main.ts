@@ -16,6 +16,8 @@ import MenuService from 'src/app/service/menu.service';
 import PrivilegesService from 'src/app/service/privileges.service';
 import AclService from 'src/app/service/acl.service';
 import LoginService from 'src/core/service/login.service';
+import SsoReauthService from 'src/core/service/sso-reauth.service';
+import UserVerificationService from 'src/core/service/user-verification.service';
 import EntityMappingService from 'src/core/service/entity-mapping.service';
 import JsonApiParser from 'src/core/service/jsonapi-parser.service';
 import ValidationService from 'src/core/service/validation.service';
@@ -45,10 +47,12 @@ import SearchPreferencesService from 'src/app/service/search-preferences.service
 import RecentlySearchService from 'src/app/service/recently-search.service';
 import UserActivityService from 'src/app/service/user-activity.service';
 import EntityValidationService from 'src/app/service/entity-validation.service';
+import CustomerVatIdService from 'src/app/service/customer-vat-id.service';
 import CustomEntityDefinitionService from 'src/app/service/custom-entity-definition.service';
 import FileValidationService from 'src/app/service/file-validation.service';
 import SnackbarService from 'src/app/service/snackbar.service';
 import CacheService from 'src/app/service/cache.service';
+import EntityChangeService from 'src/app/service/entity-change.service';
 
 /** Import Feature */
 import Feature from 'src/core/feature';
@@ -149,6 +153,9 @@ Application.addServiceProvider('feature', () => {
             new ErrorResolver(),
         );
     })
+    .addServiceProvider('customerVatIdService', () => {
+        return new CustomerVatIdService(Shopware.Service('repositoryFactory'));
+    })
     .addServiceProvider('timezoneService', () => {
         return new TimezoneService();
     })
@@ -176,6 +183,9 @@ Application.addServiceProvider('feature', () => {
     })
     .addServiceProvider('snackbarService', () => {
         return new SnackbarService();
+    })
+    .addServiceProvider('entityChangeService', () => {
+        return new EntityChangeService();
     })
     .addServiceProvider('stateStyleDataProviderService', () => {
         return new StateStyleService();
@@ -235,6 +245,12 @@ Application.addServiceProvider('feature', () => {
     })
     .addServiceProvider('userActivityService', () => {
         return new UserActivityService();
+    })
+    .addServiceProvider('ssoReauthService', () => {
+        return new SsoReauthService();
+    })
+    .addServiceProvider('userVerificationService', () => {
+        return new UserVerificationService(Shopware.Service('loginService'), Shopware.Service('ssoReauthService'));
     })
     .addServiceProvider('fileValidationService', () => {
         return FileValidationService();

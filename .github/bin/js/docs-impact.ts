@@ -335,11 +335,18 @@ export async function isDeadLink(url: string): Promise<boolean> {
     }
 }
 
-export async function unlinkDeadDocsLinks(summary: string, isDead: (url: string) => Promise<boolean>): Promise<string> {
+export async function unlinkDeadDocsLinks(
+    summary: string,
+    isDead: (url: string) => Promise<boolean>,
+    core: Pick<Core, 'warning'>,
+): Promise<string> {
     const urls = [...new Set([...summary.matchAll(DOCS_LINK)].map((match) => match[2]))];
     const dead = new Set(
         (await Promise.all(urls.map(async (url) => ((await isDead(url)) ? url : null)))).filter((url) => url !== null),
     );
+    for (const url of dead) {
+        core.warning(`Removed the link to ${url}: the page returns 404 or 410`);
+    }
 
     return summary.replace(DOCS_LINK, (link, text: string, url: string) => (dead.has(url) ? text : link));
 }
@@ -366,7 +373,7 @@ export async function postComment(
     const number = requestedPullRequestNumber(context);
     const audiences = parseAudiences(item.audiences ?? '');
     const summary = redactSecrets(item.summary, process.env.SW_DOCS_IMPACT_REDACT);
-    const body = buildComment(await unlinkDeadDocsLinks(summary, isDead));
+    const body = buildComment(await unlinkDeadDocsLinks(summary, isDead, core));
     if (isDryRun(context)) {
         core.info(`Dry run: not commenting on #${number}`);
         await core.summary?.addRaw(`## Dry run: comment for #${number}\n\n${body}`, true).write();
@@ -400,19 +407,7 @@ export async function postComment(
     });
 }
 
-export const END_USER_DOCS_SECTIONS: Record<string, string> = {
-    'shopware-6/migration-en': 'https://docs.shopware.com/en/migration-en',
-    'shopware-6': 'https://docs.shopware.com/en/shopware-6-en',
-    'shopware-account': 'https://docs.shopware.com/en/account-en',
-};
-
-function endUserUrl(page: string): string {
-    const prefix = Object.keys(END_USER_DOCS_SECTIONS).find(
-        (section) => page === section || page.startsWith(`${section}/`),
-    ) as string;
-
-    return END_USER_DOCS_SECTIONS[prefix] + page.slice(prefix.length);
-}
+const END_USER_DOCS_URL = 'https://docs.shopware.com/en';
 
 const MIN_END_USER_PAGES = 100;
 
@@ -437,9 +432,9 @@ export function latestEndUserPages(files: string[]): EndUserPage[] {
     const latest = new Map<string, { file: string; version: string | null }>();
 
     for (const file of files) {
-        const [section, ...rest] = file.split('/');
-        const name = rest.pop();
-        if (!name || !(section in END_USER_DOCS_SECTIONS)) {
+        const folders = file.split('/');
+        const name = folders.pop();
+        if (!name || folders.length === 0) {
             continue;
         }
 
@@ -448,7 +443,7 @@ export function latestEndUserPages(files: string[]): EndUserPage[] {
             continue;
         }
 
-        const page = [section, ...rest].join('/');
+        const page = folders.join('/');
         const current = latest.get(page);
         if (
             !current ||
@@ -459,7 +454,7 @@ export function latestEndUserPages(files: string[]): EndUserPage[] {
     }
 
     return [...latest]
-        .map(([page, { file }]) => ({ source: file, target: `${page}.md`, url: endUserUrl(page) }))
+        .map(([page, { file }]) => ({ source: file, target: `${page}.md`, url: `${END_USER_DOCS_URL}/${page}/` }))
         .sort((a, b) => a.target.localeCompare(b.target));
 }
 

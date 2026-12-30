@@ -52,4 +52,9 @@ blocks
     sw_category_detail_link_type_select_entity_landing_page  [after v-if]
     sw_category_detail_link_type_select_entity_product  [after v-if]
     sw_category_detail_link_type_select_main
+
+position-ids
+  sw-category-link-settings  card  host=mt-card  block=sw_category_link_settings
+  sw-category-link-settings__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_link_settings
+  sw-category-link-settings__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_category_link_settings
 ```

@@ -41,4 +41,9 @@ blocks
       sw_users_permissions_detailed_additional_permissions_additional_privileges_switches  [scope: privilege]
         sw_users_permissions_detailed_additional_permissions_additional_privileges_switches_content  [scope: privilege]
           sw_users_permissions_detailed_additional_permissions_additional_privileges_switches_content_switch  [scope: privilege, roleName, value]
+
+position-ids
+  sw-users-permissions-detailed-additional-permissions  card  host=mt-card  block=sw_users_permissions_detailed_additional_permissions
+  sw-users-permissions-detailed-additional-permissions__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_detailed_additional_permissions
+  sw-users-permissions-detailed-additional-permissions__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_users_permissions_detailed_additional_permissions
 ```

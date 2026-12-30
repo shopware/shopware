@@ -1,0 +1,4 @@
+{
+    "description": "Snippet keys are removed, renamed, moved to another folder and announced, and their placeholders and plural forms change, while the module renames en-GB.json to en.json",
+    "majorFlags": ["v6.8.0.0"]
+}

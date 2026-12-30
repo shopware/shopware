@@ -5,6 +5,7 @@ namespace Shopware\Core\Checkout\Payment\Cart\Token;
 use Doctrine\DBAL\Connection;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\UnencryptedToken;
+use Lcobucci\JWT\Validation\Constraint;
 use Lcobucci\JWT\Validation\Constraint\LooseValidAt;
 use Psr\Clock\ClockInterface;
 use Shopware\Core\Checkout\Payment\PaymentException;
@@ -85,7 +86,7 @@ class JWTFactoryV2 implements TokenFactoryInterfaceV2
         }
 
         // Remove LooseValidAt constraint, as we want to check it manually and throw a more specific exception
-        $constraints = array_filter($this->configuration->validationConstraints(), static fn ($constraint) => !$constraint instanceof LooseValidAt);
+        $constraints = array_filter($this->configuration->validationConstraints(), static fn (Constraint $constraint): bool => !$constraint instanceof LooseValidAt);
 
         if (!$this->configuration->validator()->validate($jwtToken, ...$constraints)) {
             throw PaymentException::invalidToken($token);

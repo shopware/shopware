@@ -53,6 +53,11 @@ class ProductDocumentDefinition extends EntityDefinition
         return '6.7.17.0';
     }
 
+    public function getHydratorClass(): string
+    {
+        return ProductDocumentHydrator::class;
+    }
+
     protected function getParentDefinitionClass(): ?string
     {
         return ProductDefinition::class;

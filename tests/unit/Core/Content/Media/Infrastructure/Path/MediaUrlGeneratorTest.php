@@ -63,6 +63,11 @@ class MediaUrlGeneratorTest extends TestCase
             new UrlParams('id', UrlParamsSource::MEDIA, 'https://test.com/photo/flower.jpg', null),
             'https://test.com/photo/flower.jpg',
         ];
+
+        yield 'Test with external url with query string and date' => [
+            new UrlParams('id', UrlParamsSource::MEDIA, 'https://example.com/getMedia?id=123', new \DateTimeImmutable('2021-01-01')),
+            'https://example.com/getMedia?id=123&ts=1609459200',
+        ];
     }
 
     public function testWithActive68Major(): void

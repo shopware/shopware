@@ -4,7 +4,6 @@ namespace Shopware\Core\Framework\Adapter\Twig;
 
 use Shopware\Core\Framework\Adapter\Twig\NamespaceHierarchy\CurrentNamespaceHierarchy;
 use Shopware\Core\Framework\Log\Package;
-use Shopware\Core\Framework\Util\Hasher;
 use Symfony\Contracts\Service\ResetInterface;
 use Twig\Cache\FilesystemCache;
 use Twig\Environment;
@@ -50,9 +49,8 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
 
         $template = explode('/', $template);
         array_shift($template);
-        $template = implode('/', $template);
 
-        return $template;
+        return implode('/', $template);
     }
 
     /**
@@ -89,7 +87,7 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
         // If we are trying to load the same file as the template, we do are not allowed to search the hierarchy
         // up to the source file as that has already been searched and that would lead to an endless template inheritance.
 
-        if ($sourceBundleName !== null && $sourcePath === $templatePath) {
+        if ($sourceBundleName !== null && $sourcePath !== null && $this->isSameTemplate($sourceBundleName, $sourcePath, $templatePath)) {
             $index = \array_search($sourceBundleName, $modifiedQueue, true);
 
             if (\is_int($index)) {
@@ -135,6 +133,46 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
         throw new LoaderError(\sprintf('Unable to load template "%s". (Looked into: %s)', $templatePath, implode(', ', array_values($modifiedQueue))));
     }
 
+    /**
+     * WHY: a case-insensitive file system (macOS, Windows) loads `agents.md.twig` and `AGENTS.md.twig` as the same file,
+     * so extending the other spelling of the own file would resolve to itself. On a case-sensitive file system both
+     * spellings can be two files, and then the other spelling is a template of its own, like on trunk.
+     */
+    private function isSameTemplate(string $bundleName, string $sourcePath, string $templatePath): bool
+    {
+        if ($sourcePath === $templatePath) {
+            return true;
+        }
+
+        if (mb_strtolower($sourcePath) !== mb_strtolower($templatePath)) {
+            return false;
+        }
+
+        $source = '@' . $bundleName . '/' . $sourcePath;
+        $template = '@' . $bundleName . '/' . $templatePath;
+
+        if (!$this->loader->exists($source) || !$this->loader->exists($template)) {
+            return false;
+        }
+
+        $sourceFile = $this->loader->getSourceContext($source)->getPath();
+        $templateFile = $this->loader->getSourceContext($template)->getPath();
+
+        // Only two files on disk can prove two templates. A template without a file, like a generated alias, counts as the own one.
+        if ($sourceFile === '' || $templateFile === '' || $sourceFile === $templateFile) {
+            return true;
+        }
+
+        $sourceStat = stat($sourceFile);
+        $templateStat = stat($templateFile);
+
+        if ($sourceStat === false || $templateStat === false) {
+            return true;
+        }
+
+        return $sourceStat['dev'] === $templateStat['dev'] && $sourceStat['ino'] === $templateStat['ino'];
+    }
+
     private function getSourceBundleName(string $source): ?string
     {
         if (mb_strpos($source, '@') !== 0) {
@@ -154,7 +192,7 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
      * Transforms priority-based ordering to a list of namespace names.
      * Priority values are discarded after serving their sorting purpose.
      *
-     * @return list<string> Ordered namespace names (last element = highest priority)
+     * @return list<string> Namespace names in lookup order, with the originally requested template used as fallback
      */
     private function getNamespaceHierarchy(): array
     {
@@ -162,25 +200,20 @@ class TemplateFinder implements TemplateFinderInterface, ResetInterface
             return $this->namespaceHierarchy;
         }
 
-        // Hierarchy of the current reset cycle, an app namespace maps to its version:
-        // ['Storefront' => -2, 'MyApp' => '1.0.0', 'MyTheme' => 1]
         $namespaceHierarchy = $this->currentNamespaceHierarchy->get();
 
-        // Different hierarchies get different cache directories
-        $this->defineCache($namespaceHierarchy);
+        // The cache directory varies with the hierarchy and the versions of the apps in it
+        $this->defineCache();
 
         // Final step: Extract keys only, discarding the values
         // Transforms: ['Storefront' => -2, 'PayPal' => 0] → ['Storefront', 'PayPal']
         return $this->namespaceHierarchy = array_keys($namespaceHierarchy);
     }
 
-    /**
-     * @param array<string, int|string> $queue
-     */
-    private function defineCache(array $queue): void
+    private function defineCache(): void
     {
         if ($this->twig->getCache(false) instanceof FilesystemCache) {
-            $configHash = Hasher::hash($queue);
+            $configHash = $this->currentNamespaceHierarchy->getCacheKey();
 
             $fileSystemCache = new ConfigurableFilesystemCache($this->cacheDir);
             $fileSystemCache->setConfigHash($configHash);

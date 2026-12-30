@@ -44,12 +44,7 @@ export function repositoryOf(administrationRoot: string): GitRepository {
  * one that starts with a dash as an option. A hash is safe to pass on.
  */
 export function resolveCommit(repository: GitRepository, revision: string): string {
-    return gitLine(repository.root, [
-        'rev-parse',
-        '--verify',
-        '--end-of-options',
-        `${revision}^{commit}`,
-    ]);
+    return gitLine(repository.root, ['rev-parse', '--verify', '--end-of-options', `${revision}^{commit}`]);
 }
 
 /**
@@ -90,19 +85,22 @@ export function readRepositoryFileAt(repository: GitRepository, commit: string, 
 /**
  * @private
  *
+ * A file of the commit by its path in the repository, or `null` when the commit does not have it.
+ */
+export function readOptionalRepositoryFileAt(repository: GitRepository, commit: string, file: string): string | null {
+    const listed = gitLine(repository.root, ['ls-tree', '--name-only', commit, '--', file]);
+
+    return listed === '' ? null : readRepositoryFileAt(repository, commit, file);
+}
+
+/**
+ * @private
+ *
  * The files of the commit that can declare public API, as `readSourceTree` reads them from a checkout.
  */
 export function readSourceTreeAt(repository: GitRepository, commit: string): SourceTree {
     const prefix = `${repository.administration}/`;
-    const files = git(repository.root, [
-        'ls-tree',
-        '-r',
-        '-z',
-        '--name-only',
-        commit,
-        '--',
-        `${prefix}src`,
-    ])
+    const files = git(repository.root, ['ls-tree', '-r', '-z', '--name-only', commit, '--', `${prefix}src`])
         .toString()
         .split('\0')
         .filter((file) => file !== '')

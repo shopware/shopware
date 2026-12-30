@@ -80,6 +80,7 @@ class MigrationQueryGenerator
                 continue;
             }
 
+            /** @phpstan-ignore method.deprecated (DBAL 4 table editors recreate implicit foreign key indexes; generated migrations leave them to MySQL. See https://github.com/doctrine/dbal/issues/7481) */
             $table->dropIndex($index->getObjectName()->toString());
         }
     }

@@ -21,9 +21,10 @@ properties
   type: any
 
 methods
-  checkHash(hash: string): Promise<any>
+  checkHash(hash: string): any  [deprecated tag:v6.8.0]
+  checkToken(token: string): Promise<any>
   createRecovery(email: string): Promise<any>
   getApiBasePath(id?: string | number, prefix?: any = ''): string
   getBasicHeaders(additionalHeaders?: any = {}): BasicHeaders
-  updateUserPassword(hash: string, password: string, passwordConfirm: string): Promise<any>
+  updateUserPassword(token: string, password: string, passwordConfirm: string): Promise<any>
 ```

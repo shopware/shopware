@@ -12,13 +12,7 @@ const { Criteria, EntityCollection } = Shopware.Data;
 export default {
     template,
 
-    inject: [
-        'feature',
-        'ruleConditionDataProviderService',
-        'ruleConditionsConfigApiService',
-        'repositoryFactory',
-        'acl',
-    ],
+    inject: ['feature', 'ruleConditionDataProviderService', 'ruleConditionsConfigApiService', 'repositoryFactory', 'acl'],
 
     mixins: [Mixin.getByName('notification')],
 
@@ -649,6 +643,7 @@ export default {
 
         createConditionCriteria(page) {
             const criteria = new Criteria(page);
+            criteria.addAssociation('appScriptCondition');
 
             criteria.addSorting(Criteria.sort('parentId'));
             criteria.addSorting(Criteria.sort('position'));

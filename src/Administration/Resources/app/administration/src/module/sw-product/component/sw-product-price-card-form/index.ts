@@ -50,10 +50,6 @@ export default Shopware.Component.wrapComponentConfig({
             return Shopware.Store.get('swProductDetail').productTaxRate;
         },
 
-        showModeSetting() {
-            return Shopware.Store.get('swProductDetail').showModeSetting;
-        },
-
         product() {
             return Shopware.Store.get('swProductDetail').product;
         },
@@ -70,11 +66,7 @@ export default Shopware.Component.wrapComponentConfig({
             return Shopware.Store.get('swProductDetail').currencies;
         },
 
-        ...mapPropertyErrors('product', [
-            'taxId',
-            'price',
-            'purchasePrices',
-        ]),
+        ...mapPropertyErrors('product', ['taxId', 'price', 'purchasePrices']),
 
         taxRateHelpText() {
             // The tooltip renders the help text as plain HTML, so the link must be a native anchor.

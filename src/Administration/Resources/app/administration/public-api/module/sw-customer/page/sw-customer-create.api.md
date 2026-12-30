@@ -17,12 +17,14 @@ inject
   companyAccountNameFieldsService
   customFieldDataProviderService
   customerValidationService
+  customerVatIdService
   numberRangeService
   repositoryFactory
   systemConfigApiService
 
 data
   address: any
+  billingCountry: any
   companyNamesRequired: any
   customer: any
   customerCustomFieldSets: any
@@ -34,6 +36,7 @@ computed
   addressCompanyError: any
   contactPersonRequired: any
   customerRepository: any
+  isVatIdRequired: any
   languageCriteria: any
   languageId: any
   languageRepository: any
@@ -56,6 +59,7 @@ methods
   onChangeSalesChannel(salesChannelId: any): any
   onSave(): Promise<any>
   saveFinish(): any
+  validVatIdField(): Promise<any>
   validateEmail(): Promise<any>
 
 blocks
@@ -67,4 +71,15 @@ blocks
       sw_customer_create_custom_field_sets
     sw_customer_create_header
     sw_customer_create_language_switch
+
+position-ids
+  sw-customer-create-address-form  card  host=mt-card  block=sw_customer_create_adress_form
+  sw-customer-create-address-form__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_adress_form
+  sw-customer-create-address-form__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_adress_form
+  sw-customer-create-base-form  card  host=mt-card  block=sw_customer_create_base_form
+  sw-customer-create-base-form__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_base_form
+  sw-customer-create-base-form__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_base_form
+  sw-customer-create-custom-field-sets  card  host=mt-card  block=sw_customer_create_custom_field_sets
+  sw-customer-create-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_custom_field_sets
+  sw-customer-create-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_create_custom_field_sets
 ```

@@ -164,7 +164,8 @@ abstract class Bundle extends SymfonyBundle
 
         $resolver = new LoaderResolver([
             // @deprecated tag:v6.8.0 - XML configuration is deprecated, remove the XmlFileLoader together with the deprecation
-            new XmlFileLoader($container, $locator, $env),
+            // Symfony 8 does not ship the XmlFileLoader
+            ...(class_exists(XmlFileLoader::class) ? [new XmlFileLoader($container, $locator, $env)] : []),
             new YamlFileLoader($container, $locator, $env),
             new IniFileLoader($container, $locator, $env),
             new PhpFileLoader($container, $locator, $env),
@@ -232,7 +233,8 @@ abstract class Bundle extends SymfonyBundle
         $fileLocator = new FileLocator($this->getPath());
         $loaderResolver = new LoaderResolver([
             // @deprecated tag:v6.8.0 - XML service definitions are deprecated, remove the XmlFileLoader together with the deprecation
-            new XmlFileLoader($container, $fileLocator, $env),
+            // Symfony 8 does not ship the XmlFileLoader
+            ...(class_exists(XmlFileLoader::class) ? [new XmlFileLoader($container, $fileLocator, $env)] : []),
             new YamlFileLoader($container, $fileLocator, $env),
             new PhpFileLoader($container, $fileLocator, $env),
         ]);

@@ -27,6 +27,9 @@ class StorefrontExtension extends Extension
         $this->registerThemeServiceAliases($config['theme'], $container);
     }
 
+    /**
+     * @param array<array-key, mixed> $options
+     */
     private function addConfig(ContainerBuilder $container, string $alias, array $options): void
     {
         foreach ($options as $key => $option) {
@@ -38,6 +41,9 @@ class StorefrontExtension extends Extension
         }
     }
 
+    /**
+     * @param array<string, mixed> $theme
+     */
     private function registerThemeServiceAliases(array $theme, ContainerBuilder $container): void
     {
         $container->setAlias(AbstractThemePathBuilder::class, $theme['theme_path_builder_id']);

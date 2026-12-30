@@ -14,13 +14,7 @@ const {
 export default {
     template,
 
-    inject: [
-        'snippetSetService',
-        'snippetService',
-        'userService',
-        'repositoryFactory',
-        'acl',
-    ],
+    inject: ['snippetSetService', 'snippetService', 'userService', 'repositoryFactory', 'acl'],
 
     mixins: [Mixin.getByName('sw-settings-list')],
 
@@ -85,7 +79,7 @@ export default {
         },
 
         snippetSetCriteria() {
-            const criteria = new Criteria(1, 25);
+            const criteria = new Criteria(1, null);
 
             criteria.addFilter(Criteria.equalsAny('id', this.queryIds));
             criteria.addSorting(Criteria.sort('name', 'ASC'));
@@ -152,6 +146,9 @@ export default {
             }
             if (this.filterSettings.emptySnippets) {
                 filter = { ...filter, empty: true };
+            }
+            if (this.term) {
+                filter = { ...filter, term: this.term };
             }
 
             filter = { ...filter, author: [] };

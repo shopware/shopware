@@ -30,4 +30,9 @@ blocks
     sw_shopware_updates_extensions_column_action  [private]
     sw_shopware_updates_extensions_column_icon  [private]
     sw_shopware_updates_extensions_empty_state  [private]
+
+position-ids
+  sw-shopware-updates-extensions  card  host=mt-card  block=sw_shopware_updates_extensions  [public]
+  sw-shopware-updates-extensions__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_shopware_updates_extensions  [public]
+  sw-shopware-updates-extensions__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_shopware_updates_extensions  [public]
 ```

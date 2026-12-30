@@ -4,8 +4,17 @@
  * What the break check compares about the members of a unit in one flag state.
  */
 import type { FlagState } from '../../model/flag-states';
-import { isKind, isTemplateMember, KINDS, memberId, namePath } from '../../model/members';
-import type { UnitMembers, Member, MemberKind } from '../../model/members';
+import {
+    isKind,
+    isPublicApi,
+    isTemplateMember,
+    KINDS,
+    MEMBER_KINDS,
+    memberId,
+    namePath,
+    SHARED_NAME_KINDS,
+} from '../../model/members';
+import type { UnitMembers, Member, MemberKind, SharedNameKind } from '../../model/members';
 import type { ComponentUnit } from '../../model/model';
 import type { SourceLine } from '../../model/source-line';
 
@@ -16,6 +25,17 @@ import type { SourceLine } from '../../model/source-line';
  * one entry with all of them.
  */
 export type MembersByKind = { [Kind in MemberKind]: ReadonlyMap<string, Member<Kind>[]> };
+
+/**
+ * @private
+ *
+ * The members of the kinds whose names all units share, with their places in several units.
+ */
+export type SharedMembers = Pick<MembersByKind, SharedNameKind>;
+
+function perSharedKind(build: (kind: SharedNameKind) => ReadonlyMap<string, Member[]>): SharedMembers {
+    return Object.fromEntries(SHARED_NAME_KINDS.map((kind) => [kind, build(kind)])) as SharedMembers;
+}
 
 /**
  * @private
@@ -64,6 +84,56 @@ export function memberFactsOf(unit: UnitMembers, state: FlagState): MemberFacts 
     };
 }
 
+/**
+ * @private
+ *
+ * The places of the public members of `kinds` that units hold at one commit, `here`, without the names that the
+ * unit holds at the other commit, `there`.
+ */
+export function sharedPlaces<Kind extends SharedNameKind>(
+    units: { here: MemberFacts; there?: MemberFacts; visibility: ComponentUnit['visibility'] }[],
+    kinds: readonly Kind[],
+): Pick<MembersByKind, Kind> {
+    const members = units.flatMap(({ here, there, visibility }) =>
+        kinds.flatMap((kind: SharedNameKind): Member[] =>
+            [...here.members[kind]].flatMap(([name, places]): Member[] =>
+                there?.members[kind].has(name) ? [] : places.filter((member) => isPublicApi(member, visibility)),
+            ),
+        ),
+    );
+
+    return Object.fromEntries(kinds.map((kind) => [kind, placesOf(members, kind)])) as Pick<MembersByKind, Kind>;
+}
+
+/** Most units hold none of the shared names, so they get the places of `others` instead of a copy each. */
+function joinedPlaces<Kind extends MemberKind>(
+    own: ReadonlyMap<string, Member<Kind>[]>,
+    others: ReadonlyMap<string, Member<Kind>[]>,
+): ReadonlyMap<string, Member<Kind>[]> {
+    if (own.size === 0) {
+        return others;
+    }
+
+    const places = new Map(own);
+
+    others.forEach((members, name) => {
+        const mine = own.get(name);
+
+        places.set(name, mine === undefined ? members : [...new Set([...mine, ...members])]);
+    });
+
+    return places;
+}
+
+/**
+ * @private
+ *
+ * The members of a unit, and for the shared kinds also the places of `others`. The places of the unit come first.
+ */
+export function withSharedPlaces(members: MembersByKind, others: SharedMembers): MembersByKind {
+    return { ...members, ...perSharedKind((kind) => joinedPlaces<MemberKind>(members[kind], others[kind])) };
+}
+
 /** A data key is overridden as a whole: a child that declares `pagination` drops every `pagination.*` it inherits. */
 function overrideId(member: Member): string {
     return member.kind === 'data' ? memberId({ kind: 'data', name: namePath(member)[0] }) : memberId(member);
@@ -94,7 +164,7 @@ function runtimeMembers(
     }
 
     const fromParent = runtimeMembers(parent, components, new Set([...seen, parent.name])).filter(
-        (member) => !isTemplateMember(member),
+        (member) => !MEMBER_KINDS[member.kind].inheritedWhenRead,
     );
     const own = unit.members.map((member) => withParentResult(member, fromParent));
     const overridden = new Set(own.map(overrideId));
@@ -106,8 +176,8 @@ function runtimeMembers(
  * @private
  *
  * The component with the members it has at runtime. The options object of an extend child declares only what
- * the child overrides, the rest it inherits along its extend chain. Template members need no inheritance, they
- * are read from the merged template.
+ * the child overrides, the rest it inherits along its extend chain. The kinds that are `inheritedWhenRead` come
+ * with what the child inherits already.
  */
 export function withInheritedMembers(unit: ComponentUnit, components: ReadonlyMap<string, ComponentUnit>): ComponentUnit {
     return { ...unit, members: runtimeMembers(unit, components, new Set([unit.name])) };

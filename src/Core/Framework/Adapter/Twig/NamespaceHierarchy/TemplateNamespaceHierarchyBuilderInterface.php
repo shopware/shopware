@@ -14,26 +14,15 @@ interface TemplateNamespaceHierarchyBuilderInterface
      * can sequentially modify the hierarchy. Each builder receives the current state and
      * can add, remove, or reorder namespaces.
      *
-     * PRIORITY SYSTEM:
-     * - Lower integer values = higher priority in template resolution
-     * - When sorted ascending, namespaces with lower values come first
-     * - The final consumer (TemplateFinder) uses only the sorted order, not the values
+     * BundleHierarchyBuilder initially sorts namespaces by ascending integer priority.
+     * With an active storefront theme, theme inheritance determines the final order:
+     * extensions in the @Plugins group use descending priority, while explicit view
+     * inheritance positions determine the placement of individually listed namespaces.
      *
-     * TEMPLATE RESOLUTION:
-     * After all builders have run, the hierarchy determines template lookup order.
-     * Templates from namespaces later in the sorted array override those from earlier ones.
-     *
-     * Example hierarchy structure:
-     * [
-     *     'Storefront' => -2,  // Highest priority (checked last, can override others)
-     *     'SwagPayPal' => 0,   // Medium priority plugin
-     *     'MyOwnTheme' => 1,   // Lower priority (checked first)
-     * ]
-     *
-     * In this example, if all three provide 'header.twig':
-     * - MyOwnTheme's version is checked first
-     * - SwagPayPal's version overrides it if present
-     * - Storefront's version has final say
+     * TemplateFinder consumes the final array order, not the priority values.
+     * It returns the first matching template, skipping the originally requested template
+     * until fallback. When resolving a template's parent, lookup starts after its source
+     * namespace and wraps around to the beginning of the hierarchy.
      *
      * @param array<string, int> $namespaceHierarchy Current hierarchy state from previous builders
      *

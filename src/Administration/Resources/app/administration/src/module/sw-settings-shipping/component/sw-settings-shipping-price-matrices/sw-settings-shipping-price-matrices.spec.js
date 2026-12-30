@@ -194,13 +194,7 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
         await flushPromises();
 
         Shopware.Store.get('swShippingDetail').shippingMethod = {
-            prices: [
-                { ruleId: '1' },
-                { ruleId: '2' },
-                { ruleId: '3' },
-                { ruleId: '4' },
-                { ruleId: '5' },
-            ],
+            prices: [{ ruleId: '1' }, { ruleId: '2' }, { ruleId: '3' }, { ruleId: '4' }, { ruleId: '5' }],
         };
 
         await nextTick();
@@ -291,12 +285,7 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
 
         Shopware.Store.get('swShippingDetail').shippingMethod = {
             id: 7,
-            prices: [
-                { ruleId: '1' },
-                { ruleId: '2' },
-                { ruleId: '2' },
-                { ruleId: '3' },
-            ],
+            prices: [{ ruleId: '1' }, { ruleId: '2' }, { ruleId: '2' }, { ruleId: '3' }],
         };
 
         expect(Object.keys(wrapper.vm.shippingPriceGroups)).toContain('2');
@@ -312,12 +301,7 @@ describe('module/sw-settings-shipping/component/sw-settings-shipping-price-matri
 
         Shopware.Store.get('swShippingDetail').shippingMethod = {
             id: 7,
-            prices: [
-                { ruleId: '1' },
-                { ruleId: '2' },
-                { ruleId: '2' },
-                { ruleId: '3' },
-            ],
+            prices: [{ ruleId: '1' }, { ruleId: '2' }, { ruleId: '2' }, { ruleId: '3' }],
         };
 
         Shopware.Store.get('swShippingDetail').shippingMethod.prices.add = (value) => {

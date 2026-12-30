@@ -79,7 +79,7 @@ class DocsAppEventCommand extends Command
     {
         $events = array_filter(
             $this->hookableEventCollector->getHookableEventNamesWithPrivileges(Context::createCLIContext(), null),
-            fn (string $eventName) => $this->policies->permitsSubscription($eventName, Subscriber::none()),
+            fn (string $eventName): bool => $this->policies->permitsSubscription($eventName, Subscriber::none()),
             \ARRAY_FILTER_USE_KEY
         );
 

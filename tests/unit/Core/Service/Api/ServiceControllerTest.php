@@ -104,7 +104,7 @@ class ServiceControllerTest extends TestCase
     public function testUpdateIsTriggered(): void
     {
         $bus = $this->createMock(MessageBusInterface::class);
-        $bus->expects($this->once())->method('dispatch')->willReturnCallback(static function (UpdateServiceMessage $msg) {
+        $bus->expects($this->once())->method('dispatch')->willReturnCallback(static function (UpdateServiceMessage $msg): Envelope {
             static::assertSame('MyCoolService', $msg->name);
 
             return new Envelope($msg, []);

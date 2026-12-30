@@ -27,7 +27,7 @@ body:
               - Extension:Digital-Sales-Room
               - Extension:Dynamic-Access
               - Extension:Language-Pack
-              - Extension:Migration-Tool
+              - Extension:Migration-Assistant
               - Extension:PayPal-Integration
               - Extension:Publisher
               - Extension:Sales-Agent
@@ -36,7 +36,7 @@ body:
               - Extension:3D-Preview-Generator
               - Extension:Image-Editor
               - Extension:Copilot
-              - Extension:AgenticCommerce
+              - Extension:Agentic-Commerce
               - Extension:Shopware-Payments
       validations:
           required: true

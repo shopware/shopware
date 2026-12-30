@@ -13,11 +13,13 @@ use OpenApi\Annotations\SecurityScheme;
 use OpenApi\Annotations\Server;
 use Shopware\Core\DevOps\Environment\EnvironmentHelper;
 use Shopware\Core\Framework\Api\ApiDefinition\DefinitionService;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\PlatformRequest;
 use Symfony\Component\HttpFoundation\Response;
 
 #[Package('framework')]
+#[BecomesInternal(version: 'v6.8.0')]
 class OpenApiSchemaBuilder
 {
     final public const API = [
@@ -129,7 +131,7 @@ EOF,
      */
     private function getDefaultSchemas(): array
     {
-        $defaults = [
+        return [
             'success' => new Schema([
                 'schema' => 'success',
                 'type' => 'object',
@@ -393,8 +395,6 @@ EOF,
                 'additionalProperties' => false,
             ]),
         ];
-
-        return $defaults;
     }
 
     /**

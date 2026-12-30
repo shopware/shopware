@@ -80,4 +80,12 @@ blocks
   sw_settings_country_address_handling  [private]
     sw_settings_country_address_handling_formatting  [private]
     sw_settings_country_address_handling_options  [private]
+
+position-ids
+  sw-settings-country-address-handling-formatting  card  host=mt-card  block=sw_settings_country_address_handling_formatting  [public]
+  sw-settings-country-address-handling-formatting__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_address_handling_formatting  [public]
+  sw-settings-country-address-handling-formatting__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_address_handling_formatting  [public]
+  sw-settings-country-address-handling-options  card  host=mt-card  block=sw_settings_country_address_handling_options  [public]
+  sw-settings-country-address-handling-options__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_address_handling_options  [public]
+  sw-settings-country-address-handling-options__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_country_address_handling_options  [public]
 ```

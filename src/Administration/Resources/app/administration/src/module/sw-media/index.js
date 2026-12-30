@@ -29,6 +29,15 @@ Shopware.Component.register('sw-media-library', () => import('./component/sw-med
 Shopware.Component.register('sw-media-modal-v2', () => import('./component/sw-media-modal-v2'));
 
 Shopware.Component.register('sw-media-save-modal', () => import('./component/sw-media-save-modal'));
+Shopware.Component.register('sw-media-caption-preview', () => import('./component/sw-media-caption-preview'));
+Shopware.Component.register('sw-media-quickinfo-captions', () => import('./component/sidebar/sw-media-quickinfo-captions'));
+Shopware.Component.register(
+    'sw-media-quickinfo-caption-link',
+    () => import('./component/sidebar/sw-media-quickinfo-caption-link'),
+);
+Shopware.Component.register('sw-media-modal-captions-add', () => import('./component/sw-media-modal-captions-add'));
+Shopware.Component.register('sw-media-modal-caption-details', () => import('./component/sw-media-modal-caption-details'));
+Shopware.Component.register('sw-media-modal-caption-link', () => import('./component/sw-media-modal-caption-link'));
 /* eslint-enable sw-deprecation-rules/private-feature-declarations */
 
 // eslint-disable-next-line sw-deprecation-rules/private-feature-declarations

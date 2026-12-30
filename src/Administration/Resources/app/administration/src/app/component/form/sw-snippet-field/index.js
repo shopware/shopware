@@ -52,15 +52,16 @@ export default {
             return this.repositoryFactory.create('snippet_set');
         },
 
-        languageRepository() {
-            return this.repositoryFactory.create('language');
+        localeRepository() {
+            return this.repositoryFactory.create('locale');
         },
 
-        languageCriteria() {
-            const criteria = new Criteria(1, 25);
+        systemLocaleCriteria() {
+            const criteria = new Criteria(1, 1);
 
-            criteria.addFilter(Criteria.equals('id', Shopware.Context.api.systemLanguageId));
-            criteria.addAssociation('locale');
+            criteria.addFilter(Criteria.equals('languages.id', Shopware.Context.api.systemLanguageId));
+            criteria.addIncludes({ locale: ['code'] });
+            criteria.setTotalCountMode(0);
 
             return criteria;
         },
@@ -139,9 +140,12 @@ export default {
         },
 
         async getSystemDefaultLocale() {
-            const languages = await this.languageRepository.search(this.languageCriteria, Shopware.Context.api);
+            const locales = await this.localeRepository.search(this.systemLocaleCriteria, Shopware.Context.api, {
+                cacheKey: ['system-language-locale', Shopware.Context.api.systemLanguageId],
+                ttl: 5 * 60 * 1000,
+            });
 
-            return languages.first().locale.code;
+            return locales.first()?.code;
         },
 
         openEditModal() {

@@ -8,6 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Shopware\Core\Checkout\Cart\LineItem\LineItem;
 use Shopware\Core\Checkout\Cart\Price\Struct\CalculatedPrice;
 use Shopware\Core\Checkout\Cart\Price\Struct\CartPrice;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityDelivery;
+use Shopware\Core\Checkout\Cart\Tax\IntraCommunityTaxResolver;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTax;
 use Shopware\Core\Checkout\Cart\Tax\Struct\CalculatedTaxCollection;
 use Shopware\Core\Checkout\Cart\Tax\Struct\TaxRuleCollection;
@@ -24,6 +26,7 @@ use Shopware\Core\Checkout\DocumentV2\Provider\InvoiceDataProvider;
 use Shopware\Core\Checkout\DocumentV2\Service\CreditItemResolver;
 use Shopware\Core\Checkout\DocumentV2\Struct\ProviderInput;
 use Shopware\Core\Checkout\DocumentV2\Struct\ReferencedDocument;
+use Shopware\Core\Checkout\DocumentV2\Template\Enum\TaxCategory;
 use Shopware\Core\Checkout\DocumentV2\Template\Enum\TypeCode;
 use Shopware\Core\Checkout\DocumentV2\Type\CreditNoteDocumentType;
 use Shopware\Core\Checkout\DocumentV2\Type\DocumentTypeRegistry;
@@ -45,7 +48,6 @@ use Shopware\Core\System\Country\CountryEntity;
 use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Stub\DataAbstractionLayer\StaticEntityRepository;
-use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
  * @internal
@@ -122,6 +124,32 @@ class CreditNoteDataProviderTest extends TestCase
         static::assertSame([], $data->allowanceCharges);
     }
 
+    public function testTheCreditLinesOfAnIntraCommunitySupplyHaveCategoryK(): void
+    {
+        $shippingAddress = new OrderAddressEntity();
+        $shippingAddress->setZipcode('75001');
+        $resolver = static::createStub(IntraCommunityTaxResolver::class);
+        $resolver->method('getDocumentNotes')->willReturn(['intraCommunityDelivery' => false, 'reverseCharge' => false]);
+        $resolver->method('getIntraCommunityDelivery')->willReturn(new IntraCommunityDelivery($shippingAddress, 'FR12345678901'));
+
+        $order = self::createOrder(withCredit: true);
+        $input = new ProviderInput(
+            $order,
+            $this->buildRequest($order),
+            new ReferencedDocument(
+                id: Uuid::randomHex(),
+                documentNumber: '1000',
+                orderVersionId: Uuid::randomHex(),
+            ),
+        );
+
+        $data = $this->createProvider(['vatId' => 'DE123456789'], $resolver)->provideRenderingData($input, Context::createDefaultContext());
+
+        static::assertCount(1, $data->lineItems);
+        static::assertSame(TaxCategory::INTRA_COMMUNITY_SUPPLY, $data->lineItems[0]->taxCategory);
+        static::assertSame($shippingAddress, $data->taxExemption?->deliveryAddress);
+    }
+
     public function testProvideRenderingDataThrowsWhenTheOrderHasNoCreditItems(): void
     {
         $order = self::createOrder(withCredit: false);
@@ -140,18 +168,24 @@ class CreditNoteDataProviderTest extends TestCase
         $this->createProvider()->provideRenderingData($input, Context::createDefaultContext());
     }
 
-    private function createProvider(): CreditNoteDataProvider
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function createProvider(array $config = [], ?IntraCommunityTaxResolver $intraCommunityTaxResolver = null): CreditNoteDataProvider
     {
         $connection = static::createStub(Connection::class);
         $connection->method('fetchFirstColumn')->willReturn([]);
 
         return new CreditNoteDataProvider(
-            $this->createInvoiceDataProvider(),
+            $this->createInvoiceDataProvider($config, $intraCommunityTaxResolver),
             new CreditItemResolver($connection),
         );
     }
 
-    private function createInvoiceDataProvider(): InvoiceDataProvider
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function createInvoiceDataProvider(array $config = [], ?IntraCommunityTaxResolver $intraCommunityTaxResolver = null): InvoiceDataProvider
     {
         $companyCountry = new CountryEntity();
         $companyCountry->setUniqueIdentifier(self::COMPANY_COUNTRY_ID);
@@ -163,7 +197,7 @@ class CreditNoteDataProviderTest extends TestCase
         );
 
         $documentConfigRepository = new StaticEntityRepository(
-            [new DocumentBaseConfigCollection([$this->createBaseConfig()])],
+            [new DocumentBaseConfigCollection([$this->createBaseConfig($config)])],
             new DocumentBaseConfigDefinition(),
         );
 
@@ -184,7 +218,7 @@ class CreditNoteDataProviderTest extends TestCase
         return new InvoiceDataProvider(
             $configLoader,
             $documentTypeRegistry,
-            static::createStub(ValidatorInterface::class),
+            $intraCommunityTaxResolver ?? static::createConfiguredStub(IntraCommunityTaxResolver::class, ['getDocumentNotes' => ['intraCommunityDelivery' => false, 'reverseCharge' => false]]),
         );
     }
 
@@ -199,7 +233,10 @@ class CreditNoteDataProviderTest extends TestCase
         );
     }
 
-    private function createBaseConfig(): DocumentBaseConfigEntity
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function createBaseConfig(array $config): DocumentBaseConfigEntity
     {
         $entity = new DocumentBaseConfigEntity();
         $entity->setUniqueIdentifier(Uuid::randomHex());
@@ -214,6 +251,7 @@ class CreditNoteDataProviderTest extends TestCase
             'companyZipcode' => '12345',
             'companyCity' => 'Example City',
             'companyCountryId' => self::COMPANY_COUNTRY_ID,
+            ...$config,
         ]);
 
         return $entity;

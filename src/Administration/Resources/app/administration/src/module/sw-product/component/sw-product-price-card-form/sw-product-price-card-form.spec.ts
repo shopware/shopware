@@ -10,21 +10,12 @@ const parentProduct = {
     purchasePrices: [{ currencyId: '1', gross: 50, net: 42, linked: true }],
 };
 
-function setAdvancedMode(enabled: boolean) {
-    const store = Shopware.Store.get('swProductDetail');
-
-    store.advancedModeSetting = {
-        value: { settings: [], advancedMode: { enabled } },
-    } as unknown as typeof store.advancedModeSetting;
-}
-
 async function createWrapper(product: Record<string, unknown> = {}) {
     const store = Shopware.Store.get('swProductDetail');
     store.$reset();
     store.product = { id: 'productId', taxId: 'taxId', price: null, purchasePrices: null, ...product } as never;
     store.parentProduct = structuredClone(parentProduct) as never;
     store.currencies = [{ id: '1', isSystemDefault: true }] as never;
-    setAdvancedMode(true);
 
     return mount(await wrapTestComponent('sw-product-price-card-form', { sync: true }), {
         global: {
@@ -128,9 +119,7 @@ describe('module/sw-product/component/sw-product-price-card-form', () => {
 
         await wrapper.get('.sw-product-price-card-form__purchase-prices .is--inherited').trigger('click');
 
-        expect(product().purchasePrices).toEqual([
-            { currencyId: '1', gross: 0, net: 0, linked: true },
-        ]);
+        expect(product().purchasePrices).toEqual([{ currencyId: '1', gross: 0, net: 0, linked: true }]);
     });
 
     it('should show the inherited currency prices read-only', async () => {
@@ -144,17 +133,5 @@ describe('module/sw-product/component/sw-product-price-card-form', () => {
 
         await modal.trigger('click');
         expect(product().price).toBeNull();
-    });
-
-    it('should show the purchase prices and list prices only in advanced mode', async () => {
-        const wrapper = await createWrapper();
-        expect(wrapper.find('.sw-product-price-card-form__purchase-prices').exists()).toBe(true);
-        expect(wrapper.find('.sw-list-price-field__list-price sw-price-field-stub').exists()).toBe(true);
-
-        setAdvancedMode(false);
-        await nextTick();
-
-        expect(wrapper.find('.sw-product-price-card-form__purchase-prices').exists()).toBe(false);
-        expect(wrapper.find('.sw-list-price-field__list-price sw-price-field-stub').exists()).toBe(false);
     });
 });

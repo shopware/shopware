@@ -82,11 +82,16 @@ blocks
       sw_sales_channel_products_assignment_modal_tabs_categories  [scope: active] [until v6.8.0]
       sw_sales_channel_products_assignment_modal_tabs_single_products  [scope: active] [until v6.8.0]
 
+position-ids
+  sw-sales-channel-products-assignment-modal  tabs  host=sw-tabs>mt-tabs  block=sw_sales_channel_products_assignment_modal_tabs  [until v6.8.0]
+  sw-sales-channel-products-assignment-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_sales_channel_products_assignment_modal_tabs  [until v6.8.0]
+  sw-sales-channel-products-assignment-modal  tabs  host=mt-tabs  block=sw_sales_channel_products_assignment_modal_mt_tabs  [from v6.8.0]
+
 refs
-  category  -> sw-sales-channel-product-assignment-categories  block=sw_sales_channel_products_assignment_modal_mt_tab_content_categories  [from v6.8.0]
   category  -> sw-sales-channel-product-assignment-categories  block=sw_sales_channel_products_assignment_modal_tab_content_categories  [until v6.8.0]
-  product  -> sw-sales-channel-products-assignment-single-products  block=sw_sales_channel_products_assignment_modal_mt_tab_content_single_products  [from v6.8.0]
+  category  -> sw-sales-channel-product-assignment-categories  block=sw_sales_channel_products_assignment_modal_mt_tab_content_categories  [from v6.8.0]
   product  -> sw-sales-channel-products-assignment-single-products  block=sw_sales_channel_products_assignment_modal_tab_content_single_products  [until v6.8.0]
-  productGroup  -> sw-sales-channel-products-assignment-dynamic-product-groups  block=sw_sales_channel_products_assignment_modal_mt_tab_content_dynamic_product_groups  [from v6.8.0]
+  product  -> sw-sales-channel-products-assignment-single-products  block=sw_sales_channel_products_assignment_modal_mt_tab_content_single_products  [from v6.8.0]
   productGroup  -> sw-sales-channel-products-assignment-dynamic-product-groups  block=sw_sales_channel_products_assignment_modal_tab_content_dynamic_product_groups  [until v6.8.0]
+  productGroup  -> sw-sales-channel-products-assignment-dynamic-product-groups  block=sw_sales_channel_products_assignment_modal_mt_tab_content_dynamic_product_groups  [from v6.8.0]
 ```

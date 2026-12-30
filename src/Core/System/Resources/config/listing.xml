@@ -75,6 +75,15 @@
         </input-field>
 
         <input-field type="bool">
+            <name>showDisplayedVariantUrl</name>
+            <label>Show URL of displayed variant</label>
+            <label lang="de-DE">URL der angezeigten Variante anzeigen</label>
+            <helpText>Activate to show the URL of the variant in the address bar when the detail page of its main product displays it, for example the main variant selected in the product's "Storefront presentation &gt; Product Listing" configuration.</helpText>
+            <helpText lang="de-DE">Wenn aktiviert, wird die URL der Variante in der Adressleiste angezeigt, wenn die Detailseite ihres Hauptprodukts sie darstellt, z. B. die unter "Storefront-Darstellung &gt; Produktliste" gewählte Hauptvariante.</helpText>
+            <defaultValue>false</defaultValue>
+        </input-field>
+
+        <input-field type="bool">
             <name>showReview</name>
             <label>Show reviews</label>
             <label lang="de-DE">Bewertungen anzeigen</label>

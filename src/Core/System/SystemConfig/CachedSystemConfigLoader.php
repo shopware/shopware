@@ -41,7 +41,7 @@ class CachedSystemConfigLoader extends AbstractSystemConfigLoader
 
         $fresh = null;
 
-        $value = $this->cache->get($key, function (ItemInterface $item) use ($salesChannelId, &$fresh) {
+        $value = $this->cache->get($key, function (ItemInterface $item) use ($salesChannelId, &$fresh): string {
             $fresh = $this->getDecorated()->load($salesChannelId);
 
             $tags = [self::CACHE_TAG];

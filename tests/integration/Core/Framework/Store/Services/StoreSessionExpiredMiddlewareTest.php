@@ -73,7 +73,7 @@ class StoreSessionExpiredMiddlewareTest extends TestCase
         $request = new Psr7Request('GET', '/');
 
         $this->expectExceptionObject(new StoreSessionExpiredException());
-        $handler = fn (RequestInterface $req, array $options) => new FulfilledPromise($response);
+        $handler = fn (RequestInterface $req, array $options): FulfilledPromise => new FulfilledPromise($response);
         /** @var PromiseInterface $promise */
         $promise = ($middleware($handler))($request, []);
 
@@ -109,7 +109,7 @@ class StoreSessionExpiredMiddlewareTest extends TestCase
         $request = new Psr7Request('GET', '/', [StoreRequestOptionsProvider::SHOPWARE_PLATFORM_TOKEN_HEADER => 'some-invalid-token']);
 
         $this->expectExceptionObject(new StoreSessionExpiredException());
-        $handler = fn (RequestInterface $req, array $options) => new FulfilledPromise($response);
+        $handler = fn (RequestInterface $req, array $options): FulfilledPromise => new FulfilledPromise($response);
         /** @var PromiseInterface $promise */
         $promise = ($middleware($handler))($request, []);
 

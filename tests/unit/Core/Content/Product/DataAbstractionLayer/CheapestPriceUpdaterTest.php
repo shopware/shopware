@@ -14,7 +14,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Shopware\Core\Content\Product\DataAbstractionLayer\AbstractCheapestPriceQuantitySelector;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer;
 use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceUpdater;
+use Shopware\Core\Content\Product\DataAbstractionLayer\ProductIndexer;
 use Shopware\Core\Content\Product\Events\ProductIndexerEvent;
+use Shopware\Core\Defaults;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Util\Hasher;
@@ -55,6 +57,24 @@ class CheapestPriceUpdaterTest extends TestCase
         $this->connection->method('createQueryBuilder')->willReturn($this->queryBuilder);
     }
 
+    public function testUpdateUsesConfiguredEntityBatchSize(): void
+    {
+        $rows = [];
+        $price = json_encode([
+            Defaults::CURRENCY => ['currencyId' => Defaults::CURRENCY, 'gross' => 10, 'net' => 10, 'linked' => true],
+        ], \JSON_THROW_ON_ERROR);
+        $ids = [Uuid::randomHex(), Uuid::randomHex(), Uuid::randomHex()];
+        foreach ($ids as $id) {
+            $rows[] = $this->createPriceRow($id, $id, 'default', $price);
+        }
+        $writtenPrices = $this->captureWrittenCheapestPrices();
+        $updater = $this->createMockedUpdater($rows, [], indexingBatchSize: 2);
+
+        $updater->update($ids, Context::createDefaultContext());
+
+        static::assertCount(2, $writtenPrices, 'Three product containers must be written in two batches.');
+    }
+
     public function testDispatchesProductIndexerEvent(): void
     {
         $parentId = Uuid::randomHex();
@@ -78,8 +98,10 @@ class CheapestPriceUpdaterTest extends TestCase
 
         $dispatcher->expects($this->once())
             ->method('dispatch')
-            ->with(static::callback(static function (ProductIndexerEvent $event) use ($context, $variantId) {
-                return $event->getIds() === [$variantId] && $event->getContext() === $context;
+            ->with(static::callback(static function (ProductIndexerEvent $event) use ($context, $variantId): bool {
+                return $event->getIds() === [$variantId]
+                    && $event->getContext() === $context
+                    && $event->getSkip() === ['product.seo-url', ProductIndexer::INHERITANCE_UPDATER];
             }));
 
         $updater->update($parentIds, $context);
@@ -87,12 +109,12 @@ class CheapestPriceUpdaterTest extends TestCase
 
     /**
      * The fetched sales channel visibility only surfaces as the container serialized into the
-     * batched `cheapest_price` UPDATE, so the test captures that written value (see "Asserting
+     * batched `cheapest_price_blob` UPDATE, so the test captures that written value (see "Asserting
      * writes when there is no other seam" in coding-guidelines/core/unit-tests.md).
      *
      * @param list<string> $salesChannelIds
      */
-    #[TestDox('The written cheapest_price container carries the variant sales channel ids')]
+    #[TestDox('The written cheapest-price container carries the variant sales channel ids')]
     #[DataProvider('salesChannelVisibilityProvider')]
     public function testUpdateWritesSalesChannelIdsIntoCheapestPriceContainer(array $salesChannelIds): void
     {
@@ -119,7 +141,7 @@ class CheapestPriceUpdaterTest extends TestCase
         $this->connection->method('executeStatement')->willReturnCallback(
             static function (string $sql, array $params = []) use (&$writtenPrices): int {
                 // the payload of a single-row batch is the THEN value following the CASE key
-                if (str_contains($sql, '`cheapest_price` = CASE')) {
+                if (str_contains($sql, '`cheapest_price_blob` = CASE')) {
                     $writtenPrices[] = (string) $params[1];
                 }
 
@@ -234,7 +256,7 @@ class CheapestPriceUpdaterTest extends TestCase
         $storedHashes = [];
         $this->connection->method('fetchAllKeyValue')->willReturnCallback(
             static function (string $sql) use (&$storedHashes): array {
-                return str_contains($sql, 'SHA2(cheapest_price, 256)') ? $storedHashes : [];
+                return str_contains($sql, 'SHA2(cheapest_price_blob, 256)') ? $storedHashes : [];
             }
         );
         $capturedPrices = $this->captureWrittenCheapestPrices();
@@ -265,7 +287,7 @@ class CheapestPriceUpdaterTest extends TestCase
         $rows = [$this->createPriceRow($parentId, $variantId, 'default', self::PRICE_JSON)];
 
         $firstRun = $this->runUpdateAgainstStoredState($parentId, $rows, [], [], [], static::createStub(EventDispatcherInterface::class));
-        $storedPrice = $this->writtenValues($firstRun, 'cheapest_price')[0];
+        $storedPrice = $this->writtenValues($firstRun, 'cheapest_price_blob')[0];
         $storedAccessor = $this->writtenValues($firstRun, 'cheapest_price_accessor')[0];
 
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
@@ -276,7 +298,7 @@ class CheapestPriceUpdaterTest extends TestCase
             $rows,
             [Uuid::fromHexToBytes($parentId) => Hasher::hash($storedPrice, 'sha256')],
             $withoutVariants ? [Uuid::fromHexToBytes($parentId) => $storedAccessor] : [],
-            $withoutVariants ? [] : [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => $storedAccessor]],
+            $withoutVariants ? [] : [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => $storedAccessor, 'hasCheapestPrice' => false]],
             $dispatcher
         );
 
@@ -291,7 +313,7 @@ class CheapestPriceUpdaterTest extends TestCase
         $rows = [$this->createPriceRow($parentId, $variantId, 'default', self::PRICE_JSON)];
 
         $firstRun = $this->runUpdateAgainstStoredState($parentId, $rows, [], [], [], static::createStub(EventDispatcherInterface::class));
-        $storedPrice = $this->writtenValues($firstRun, 'cheapest_price')[0];
+        $storedPrice = $this->writtenValues($firstRun, 'cheapest_price_blob')[0];
         $expectedAccessor = $this->writtenValues($firstRun, 'cheapest_price_accessor')[0];
 
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
@@ -304,11 +326,11 @@ class CheapestPriceUpdaterTest extends TestCase
             $rows,
             [Uuid::fromHexToBytes($parentId) => Hasher::hash($storedPrice, 'sha256')],
             [],
-            [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => '{}']],
+            [['parentId' => $parentId, 'id' => Uuid::fromHexToBytes($variantId), 'accessor' => '{}', 'hasCheapestPrice' => false]],
             $dispatcher
         );
 
-        static::assertSame([], $this->writtenValues($secondRun, 'cheapest_price'));
+        static::assertSame([], $this->writtenValues($secondRun, 'cheapest_price_blob'));
         static::assertSame([$expectedAccessor], $this->writtenValues($secondRun, 'cheapest_price_accessor'));
     }
 
@@ -322,7 +344,7 @@ class CheapestPriceUpdaterTest extends TestCase
      * @param array<int, array<string, mixed>> $priceRows
      * @param array<string, string> $storedPriceHashes
      * @param array<string, string> $storedParentAccessors
-     * @param list<array{parentId: string, id: string, accessor: string}> $storedVariantAccessors
+     * @param list<array{parentId: string, id: string, accessor: string, hasCheapestPrice: bool}> $storedVariantAccessors
      *
      * @return list<array{sql: string, params: array<mixed>}>
      */
@@ -407,7 +429,7 @@ class CheapestPriceUpdaterTest extends TestCase
         $this->connection->method('executeStatement')->willReturnCallback(
             static function (string $sql, array $params = []) use ($writtenPrices): int {
                 // the payload of a single-row batch is the THEN value following the CASE key
-                if (str_contains($sql, '`cheapest_price` = CASE')) {
+                if (str_contains($sql, '`cheapest_price_blob` = CASE')) {
                     $writtenPrices->append((string) $params[1]);
                 }
 
@@ -421,8 +443,9 @@ class CheapestPriceUpdaterTest extends TestCase
     /**
      * @param array<int, array<string, mixed>> $dataResults
      * @param array<int, array<string, mixed>> $visibilityResults
+     * @param positive-int $indexingBatchSize
      */
-    private function createMockedUpdater(array $dataResults, array $visibilityResults, ?EventDispatcherInterface $dispatcher = null): CheapestPriceUpdater
+    private function createMockedUpdater(array $dataResults, array $visibilityResults, ?EventDispatcherInterface $dispatcher = null, int $indexingBatchSize = 500): CheapestPriceUpdater
     {
         $result1 = static::createStub(Result::class);
         $result1->method('fetchAllAssociative')->willReturn($dataResults);
@@ -441,7 +464,8 @@ class CheapestPriceUpdaterTest extends TestCase
         return new CheapestPriceUpdater(
             $this->connection,
             $this->quantitySelector,
-            $dispatcher ?? static::createStub(EventDispatcherInterface::class)
+            $dispatcher ?? static::createStub(EventDispatcherInterface::class),
+            $indexingBatchSize
         );
     }
 

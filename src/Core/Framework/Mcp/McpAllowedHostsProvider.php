@@ -64,7 +64,7 @@ class McpAllowedHostsProvider
             }
         }
 
-        return array_values(array_unique(array_map('strtolower', $hosts)));
+        return array_values(array_unique(array_map(strtolower(...), $hosts)));
     }
 
     /**

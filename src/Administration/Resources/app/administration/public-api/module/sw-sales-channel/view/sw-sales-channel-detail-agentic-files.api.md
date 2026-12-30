@@ -52,4 +52,9 @@ methods
   loadFiles(): Promise<any>
   onChangePage(data: any): any
   onToggleEnabled(file: any): any
+
+position-ids
+  sw-sales-channel-detail-agentic-files  card  host=mt-card  block=(root)
+  sw-sales-channel-detail-agentic-files__after  componentSection  host=mt-card>sw-extension-component-section  block=(root)
+  sw-sales-channel-detail-agentic-files__before  componentSection  host=mt-card>sw-extension-component-section  block=(root)
 ```

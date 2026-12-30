@@ -14,6 +14,7 @@ use Shopware\Core\Framework\App\Lifecycle\Context\AppActivationContext;
 use Shopware\Core\Framework\App\Lifecycle\Context\AppPersistContext;
 use Shopware\Core\Framework\App\Manifest\Xml\PaymentMethod\PaymentMethod;
 use Shopware\Core\Framework\Context;
+use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
@@ -193,7 +194,7 @@ class PaymentMethodLifecycleHandler extends AbstractLifecycleHandler
             new EqualsFilter('appPaymentMethod.appId', $appId),
         ]));
 
-        return $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($criteria) {
+        return $context->scope(Context::SYSTEM_SCOPE, function (Context $context) use ($criteria): EntityCollection {
             return $this->paymentMethodRepository->search($criteria, $context)->getEntities();
         });
     }

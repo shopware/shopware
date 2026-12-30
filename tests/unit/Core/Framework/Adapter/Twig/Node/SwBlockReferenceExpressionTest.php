@@ -34,7 +34,7 @@ class SwBlockReferenceExpressionTest extends TestCase
     {
         $extension = new TwigFeaturesWithInheritanceExtension(static::createStub(TemplateFinder::class));
         $functionNames = \array_map(
-            static fn (TwigFunction $function) => $function->getName(),
+            static fn (TwigFunction $function): string => $function->getName(),
             $extension->getFunctions(),
         );
 

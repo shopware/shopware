@@ -252,7 +252,7 @@
       "labelCustomerComment": "Zusätzliche Informationen",
       "labelInternalComment": "Interner Kommentar",
       "buttonContinueOnVersionedOrder": "Laden",
-      "buttonAddDeliveryAddress": "Neue Addresse hinzufügen",
+      "buttonAddDeliveryAddress": "Neue Adresse hinzufügen",
       "labelSameDeliveryAndBillingAddress": "Rechnungs- und Lieferadresse sind identisch",
       "tax": "Enthaltene Steuern:",
       "shippingCostsTax": "{taxRate}%: {tax}",
@@ -460,7 +460,9 @@
       "labelHighlightedItemsEntry": "Gesamt",
       "labelNoItems": "Keine Gutschriften hinzugefügt",
       "fileInputLabel": "Eigenes Dokument hochladen",
-      "labelPreviewOnlyHtml": "HTML-Vorschau"
+      "labelPreviewOnlyHtml": "HTML-Vorschau",
+      "labelShipment": "Lieferung",
+      "labelWholeOrder": "Gesamte Bestellung"
     },
     "documentSendModal": {
       "labelNumber": "Nummer",

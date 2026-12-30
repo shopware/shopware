@@ -109,7 +109,7 @@ class PluginServiceTest extends TestCase
 
         static::assertTrue($errors->count() > 0);
 
-        $composerJsonException = $errors->filter(static fn (ShopwareHttpException $error) => $error instanceof PluginComposerJsonInvalidException);
+        $composerJsonException = $errors->filter(static fn (ShopwareHttpException $error): bool => $error instanceof PluginComposerJsonInvalidException);
 
         static::assertNotSame(0, $composerJsonException->count());
         static::assertContainsOnlyInstancesOf(PluginComposerJsonInvalidException::class, $composerJsonException);
@@ -281,9 +281,7 @@ class PluginServiceTest extends TestCase
 
     private function fetchSwagTestPluginEntity(?Context $context = null, string $baseClass = SwagTestPlugin::class): PluginEntity
     {
-        if ($context === null) {
-            $context = $this->context;
-        }
+        $context ??= $this->context;
 
         $criteria = (new Criteria())->addFilter(new EqualsFilter('baseClass', $baseClass));
 
@@ -298,9 +296,7 @@ class PluginServiceTest extends TestCase
 
     private function fetchSwagTestNoDefaultLangPluginEntity(?Context $context = null): PluginEntity
     {
-        if ($context === null) {
-            $context = $this->context;
-        }
+        $context ??= $this->context;
 
         $criteria = (new Criteria())->addFilter(new EqualsFilter('baseClass', SwagTestNoDefaultLang::class));
 

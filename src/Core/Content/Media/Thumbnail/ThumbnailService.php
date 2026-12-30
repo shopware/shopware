@@ -99,7 +99,7 @@ class ThumbnailService
         if ($delete !== []) {
             $context->addState(MediaDeletionSubscriber::SYNCHRONE_FILE_DELETE);
 
-            $delete = \array_values(\array_map(static fn (string $id) => ['id' => $id], $delete));
+            $delete = \array_values(\array_map(static fn (string $id): array => ['id' => $id], $delete));
 
             $this->thumbnailRepository->delete($delete, $context);
         }
@@ -193,7 +193,7 @@ class ThumbnailService
             }
         }
 
-        $delete = \array_values(\array_map(static fn (string $id) => ['id' => $id], $toBeDeletedThumbnails->getIds()));
+        $delete = \array_values(\array_map(static fn (string $id): array => ['id' => $id], $toBeDeletedThumbnails->getIds()));
 
         $toBeDeletedPaths = [];
         foreach ($toBeDeletedThumbnails as $thumbnail) {
@@ -534,7 +534,7 @@ class ThumbnailService
 
         $delete = $media->getThumbnails()->getIds();
 
-        $delete = \array_values(\array_map(static fn (string $id) => ['id' => $id], $delete));
+        $delete = \array_values(\array_map(static fn (string $id): array => ['id' => $id], $delete));
 
         $this->thumbnailRepository->delete($delete, $context);
     }

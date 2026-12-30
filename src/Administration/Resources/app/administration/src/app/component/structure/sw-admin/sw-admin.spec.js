@@ -19,6 +19,7 @@ async function createWrapper(isLoggedIn, forwardLogout = () => {}, route = 'sw.w
                 'sw-hidden-iframes': true,
                 'sw-modals-renderer': true,
                 'sw-in-app-purchase-checkout': true,
+                'sw-user-verification': true,
                 'router-view': true,
                 'sw-skip-link': true,
                 'sw-media-modal-renderer': true,
@@ -218,9 +219,6 @@ describe('src/app/component/structure/sw-admin/index.ts', () => {
         globalThis.__VUE_HMR_RUNTIME__.reload(initial.__hmrId, overrideComponent('edited'));
         await flushPromises();
 
-        expect(registrations).toEqual([
-            'initial',
-            'edited',
-        ]);
+        expect(registrations).toEqual(['initial', 'edited']);
     });
 });

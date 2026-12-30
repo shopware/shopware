@@ -7,13 +7,13 @@
 
 ```
 sw-[module]/
-├── index.js          # Module registration (REQUIRED)
-├── acl/index.js      # Privileges
+├── index.ts          # Module registration (REQUIRED)
+├── acl/index.ts      # Privileges
 ├── page/             # List/detail pages
 ├── view/             # Detail tabs
 ├── component/        # Module components
 ├── snippet/          # Translations
-└── default-search-configuration.js
+└── default-search-configuration.ts
 ```
 
 ## Registration Pattern
@@ -210,7 +210,7 @@ export default Shopware.Component.wrapComponentConfig({
 
 ## Snippets (i18n)
 
-German (`de-DE`) Administration snippets use the informal "Du" (unlike the Storefront, which uses "Sie").
+German (`de`) Administration snippets use the informal "Du" (unlike the Storefront, which uses "Sie").
 
 ```json
 {
@@ -230,7 +230,7 @@ German (`de-DE`) Administration snippets use the informal "Du" (unlike the Store
 }
 ```
 
-**Usage**: `this.$t('sw.product.list.title')`
+**Usage**: `this.$t('sw-product.list.title')`
 
 
 ## Anti-Patterns

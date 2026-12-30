@@ -54,37 +54,13 @@ describe('core/service/documentV2.service.ts', () => {
 
     it.each([
         [
-            [
-                FILE_FORMATS.ZUGFERD_XML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-            ],
-            [
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.ZUGFERD_XML,
-            ],
+            [FILE_FORMATS.ZUGFERD_XML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.PDF, FILE_FORMATS.HTML],
+            [FILE_FORMATS.PDF, FILE_FORMATS.HTML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.ZUGFERD_XML],
         ],
         [[], []],
         [
-            [
-                'foo',
-                FILE_FORMATS.ZUGFERD_XML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                'bar',
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-            ],
-            [
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.ZUGFERD_XML,
-                'foo',
-                'bar',
-            ],
+            ['foo', FILE_FORMATS.ZUGFERD_XML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, 'bar', FILE_FORMATS.PDF, FILE_FORMATS.HTML],
+            [FILE_FORMATS.PDF, FILE_FORMATS.HTML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.ZUGFERD_XML, 'foo', 'bar'],
         ],
         [
             ['bar', 'foo'],
@@ -100,22 +76,12 @@ describe('core/service/documentV2.service.ts', () => {
         [[], undefined, null],
         [[], 'foo', 'foo'],
         [
-            [
-                FILE_FORMATS.ZUGFERD_XML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-            ],
+            [FILE_FORMATS.ZUGFERD_XML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.PDF, FILE_FORMATS.HTML],
             undefined,
             FILE_FORMATS.PDF,
         ],
         [
-            [
-                FILE_FORMATS.ZUGFERD_XML,
-                FILE_FORMATS.ZUGFERD_EMBEDDED_PDF,
-                FILE_FORMATS.PDF,
-                FILE_FORMATS.HTML,
-            ],
+            [FILE_FORMATS.ZUGFERD_XML, FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, FILE_FORMATS.PDF, FILE_FORMATS.HTML],
             FILE_FORMATS.HTML,
             FILE_FORMATS.PDF,
         ],
@@ -140,6 +106,7 @@ describe('core/service/documentV2.service.ts', () => {
                 documentComment: '',
                 documentDate: expect.any(String),
                 documentNumber: '',
+                orderDeliveryId: null,
                 requestedFileFormats: [],
             },
         ],
@@ -195,6 +162,7 @@ describe('core/service/documentV2.service.ts', () => {
         [FILE_FORMATS.HTML, 'sw-order.components.createDocumentModal.fileFormats.html'],
         [FILE_FORMATS.PDF, 'sw-order.components.createDocumentModal.fileFormats.pdf'],
         [FILE_FORMATS.ZUGFERD_XML, 'sw-order.components.createDocumentModal.fileFormats.zugferdXml'],
+        ['xml', 'sw-order.components.createDocumentModal.fileFormats.zugferdXml'],
         [FILE_FORMATS.ZUGFERD_EMBEDDED_PDF, 'sw-order.components.createDocumentModal.fileFormats.zugferdEmbeddedPdf'],
         ['foo', 'sw-order.components.createDocumentModal.fileFormats.foo'],
     ])('should get correct file format snippet', (fileFormat, expectedSnippet) => {

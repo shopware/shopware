@@ -1,0 +1,137 @@
+[
+    {
+        "group": "Break",
+        "rule": "directive_missing",
+        "explanation": "The directive popover is gone, so Vue no longer resolves v-popover in plugin templates, and the directive does nothing there.",
+        "fix": "pattern \"Removal\". Keep the directive and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
+        "element": "directives:app/directive:popover",
+        "states": [
+            "current"
+        ]
+    },
+    {
+        "group": "Break",
+        "rule": "directive_missing",
+        "explanation": "The directive popover is gone in the major state, so Vue no longer resolves v-popover in plugin templates, and the directive does nothing there.",
+        "fix": "pattern \"Rename\". Keep popover and mark it /** @deprecated tag:v6.8.0 - Use {@link focus-trap} instead. */.",
+        "possibleRename": "focus-trap",
+        "element": "directives:app/directive:popover",
+        "states": [
+            "major"
+        ]
+    },
+    {
+        "group": "Break",
+        "rule": "filter_missing",
+        "explanation": "The filter upper is gone, so plugin code that calls Shopware.Filter.getByName('upper')() throws at runtime.",
+        "fix": "pattern \"Removal\". Keep the filter and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
+        "element": "filters:app/filter:upper",
+        "states": [
+            "current",
+            "major"
+        ]
+    },
+    {
+        "group": "Break",
+        "rule": "param_missing",
+        "explanation": "The parameter currency is gone, so the value that plugin calls of Shopware.Filter.getByName('price')() pass for it is ignored.",
+        "fix": "pattern \"Parameter removal\". Keep currency, mark the filter @bc-change ParameterRemoval version:v6.8.0 parameter:currency, and remove it in the major.",
+        "element": "filters:app/filter:price/param:currency",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/app/filter/price.filter.ts:1"
+    },
+    {
+        "group": "Break",
+        "rule": "privilege_missing",
+        "explanation": "The privilege example.deleter is gone, so plugin roles that name example.deleter as a dependency no longer get its privileges, and the role editor no longer offers it.",
+        "fix": "pattern \"Removal\". Keep the privilege and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.",
+        "element": "acl:sw-example/privilege:example.deleter",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/acl/index.js:24"
+    },
+    {
+        "group": "Addition",
+        "rule": "directive_added",
+        "explanation": "A new public directive that plugins can rely on from now on.",
+        "fix": "mark it @private if it is not meant for plugins.",
+        "element": "directives:app/directive:focus-trap",
+        "states": [
+            "major"
+        ],
+        "at": "src/app/directive/focus-trap.directive.ts:2"
+    },
+    {
+        "group": "Addition",
+        "rule": "filter_added",
+        "explanation": "A new public filter that plugins can rely on from now on.",
+        "fix": "mark it @private if it is not meant for plugins.",
+        "element": "filters:app/filter:slug",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/app/filter/slug.filter.ts:1"
+    },
+    {
+        "group": "Addition",
+        "rule": "privilege_added",
+        "explanation": "A new public privilege that plugins can rely on from now on.",
+        "fix": "mark it @private if it is not meant for plugins.",
+        "element": "acl:sw-example/privilege:example.creator",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/acl/index.js:18"
+    },
+    {
+        "group": "Allowed",
+        "rule": "deprecated_removal",
+        "explanation": "The filter carries @deprecated tag:v6.7.0, which announced that it goes away.",
+        "element": "filters:app/filter:legacy",
+        "states": [
+            "current",
+            "major"
+        ]
+    },
+    {
+        "group": "Info",
+        "rule": "deprecation_added",
+        "explanation": "The privilege now carries @deprecated tag:v6.8.0, so its removal in v6.8.0 is announced.",
+        "fix": "add an upgrade note for it to UPGRADE-6.8.md.",
+        "element": "acl:sw-example/privilege:example.editor",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/acl/index.js:14"
+    },
+    {
+        "group": "Info",
+        "rule": "privilege_grant_added",
+        "explanation": "The privilege example.viewer now also grants the privileges of media.viewer, so a role that gets example.viewer in the role editor from now on gets more rights.",
+        "element": "acl:sw-example/privilege:example.viewer",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/acl/index.js:7"
+    },
+    {
+        "group": "Info",
+        "rule": "privilege_parent_changed",
+        "explanation": "The privilege example_settings.viewer now has the parent settings instead of no parent, so the role editor lists it under another parent.",
+        "element": "acl:sw-example/privilege:example_settings.viewer",
+        "states": [
+            "current",
+            "major"
+        ],
+        "at": "src/module/sw-example/acl/index.js:29"
+    }
+]

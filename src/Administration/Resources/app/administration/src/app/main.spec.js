@@ -40,6 +40,9 @@ describe('src/app/main.ts', () => {
         EntityValidationService: undefined,
         CustomEntityDefinitionService: undefined,
         FileValidationService: undefined,
+        SsoReauthService: undefined,
+        UserVerificationService: undefined,
+        EntityChangeService: undefined,
     };
 
     beforeAll(async () => {
@@ -176,6 +179,15 @@ describe('src/app/main.ts', () => {
         jest.mock('src/app/service/file-validation.service');
         serviceMocks.FileValidationService = (await import('src/app/service/file-validation.service')).default;
 
+        jest.mock('src/core/service/sso-reauth.service');
+        serviceMocks.SsoReauthService = (await import('src/core/service/sso-reauth.service')).default;
+
+        jest.mock('src/core/service/user-verification.service');
+        serviceMocks.UserVerificationService = (await import('src/core/service/user-verification.service')).default;
+
+        jest.mock('src/app/service/entity-change.service');
+        serviceMocks.EntityChangeService = (await import('src/app/service/entity-change.service')).default;
+
         // Reset the Shopware object to make sure that the application is not already initialized
         Shopware = undefined;
         // Import the Shopware object
@@ -240,6 +252,7 @@ describe('src/app/main.ts', () => {
             'store',
             'topbarButton',
             'teaserPopover',
+            'entityChange',
         ];
 
         const initializers = Shopware.Application.getContainer('init').$list();
@@ -286,6 +299,7 @@ describe('src/app/main.ts', () => {
         expect(services).toContain('searchPreferencesService');
         expect(services).toContain('userActivityService');
         expect(services).toContain('fileValidationService');
+        expect(services).toContain('entityChangeService');
     });
 
     it('should create imported services on usage', () => {
@@ -419,5 +433,15 @@ describe('src/app/main.ts', () => {
         expect(serviceMocks.FileValidationService).not.toHaveBeenCalled();
         Shopware.Service('fileValidationService');
         expect(serviceMocks.FileValidationService).toHaveBeenCalled();
+
+        expect(serviceMocks.SsoReauthService).not.toHaveBeenCalled();
+        expect(serviceMocks.UserVerificationService).not.toHaveBeenCalled();
+        Shopware.Service('userVerificationService');
+        expect(serviceMocks.SsoReauthService).toHaveBeenCalled();
+        expect(serviceMocks.UserVerificationService).toHaveBeenCalled();
+
+        expect(serviceMocks.EntityChangeService).not.toHaveBeenCalled();
+        Shopware.Service('entityChangeService');
+        expect(serviceMocks.EntityChangeService).toHaveBeenCalled();
     });
 });

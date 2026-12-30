@@ -186,7 +186,7 @@ class SystemConfigService implements ResetInterface
         }
 
         $merged = $this->symfonySystemConfigService->override($merged, $salesChannelId, $inherit, false);
-        $merged = array_filter($merged, static fn (string $key) => str_starts_with($key, $domain), \ARRAY_FILTER_USE_KEY);
+        $merged = array_filter($merged, static fn (string $key): bool => str_starts_with($key, $domain), \ARRAY_FILTER_USE_KEY);
 
         $event = new SystemConfigDomainLoadedEvent($domain, $merged, $inherit, $salesChannelId);
         $this->dispatcher->dispatch($event);
@@ -252,7 +252,7 @@ class SystemConfigService implements ResetInterface
                 'SELECT configuration_key, id FROM system_config WHERE ' . $where . ' and configuration_key IN (:configurationKeys)',
                 [
                     'salesChannelId' => $salesChannelId ? Uuid::fromHexToBytes($salesChannelId) : null,
-                    'configurationKeys' => array_map('trim', array_keys($values)),
+                    'configurationKeys' => array_map(trim(...), array_keys($values)),
                 ],
                 [
                     'configurationKeys' => ArrayParameterType::STRING,
@@ -452,9 +452,7 @@ class SystemConfigService implements ResetInterface
             Feature::deprecatedMethodMessage(self::class, __METHOD__, 'v6.8.0.0')
         );
 
-        $result = $param();
-
-        return $result;
+        return $param();
     }
 
     /**

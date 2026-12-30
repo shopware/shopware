@@ -391,9 +391,7 @@ class DocumentGenerator
         $criteria = (new Criteria([$documentId]))
             ->addAssociations(['documentMediaFile', 'documentA11yMediaFile', 'documentType']);
 
-        $document = $this->documentRepository->search($criteria, $context)->getEntities()->first();
-
-        return $document;
+        return $this->documentRepository->search($criteria, $context)->getEntities()->first();
     }
 
     private function loadStoredDocument(DocumentGenerateOperation $operation, Context $context): ?DocumentEntity

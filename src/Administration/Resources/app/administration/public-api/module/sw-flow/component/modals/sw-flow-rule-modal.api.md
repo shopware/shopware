@@ -91,4 +91,9 @@ blocks
         sw_flow_rule_modal_mt_tab_rule_content  [after v-if] [from v6.8.0] [private]
           sw_flow_rule_modal_mt_conditions_card  [after v-if] [from v6.8.0] [private]
       sw_flow_rule_modal_mt_tabs  [from v6.8.0] [private]
+
+position-ids
+  sw-flow-rule-modal  tabs  host=sw-tabs>mt-tabs  block=sw_flow_rule_modal_tabs  [until v6.8.0] [public]
+  sw-flow-rule-modal  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_flow_rule_modal_tabs  [until v6.8.0] [public]
+  sw-flow-rule-modal  tabs  host=mt-tabs  block=sw_flow_rule_modal_mt_tabs  [from v6.8.0] [public]
 ```

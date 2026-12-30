@@ -6,14 +6,16 @@ use Doctrine\DBAL\Connection;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Signer\Hmac\Sha256;
 use Lcobucci\JWT\Signer\Key\InMemory;
-use Psr\Clock\ClockInterface;
+use Lcobucci\JWT\Token\RegisteredClaims;
 use Shopware\Core\Framework\App\AppException;
 use Shopware\Core\Framework\App\ShopId\ShopIdProvider;
+use Shopware\Core\Framework\JWT\SalesChannel\JWTGenerator;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Store\InAppPurchase;
 use Shopware\Core\PlatformRequest;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Component\Clock\DatePoint;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -28,7 +30,6 @@ class AppJWTGenerateRoute
         private readonly Connection $connection,
         private readonly ShopIdProvider $shopIdProvider,
         private readonly InAppPurchase $inAppPurchase,
-        private readonly ClockInterface $clock,
     ) {
     }
 
@@ -41,52 +42,43 @@ class AppJWTGenerateRoute
 
         ['app_secret' => $appSecret, 'privileges' => $privileges] = $this->fetchAppDetails($name);
 
-        $key = InMemory::plainText($appSecret);
-
-        $configuration = Configuration::forSymmetricSigner(
-            new Sha256(),
-            $key
-        );
-
-        $expiration = $this->clock->now()->modify('+10 minutes');
+        $configuration = Configuration::forSymmetricSigner(new Sha256(), InMemory::plainText($appSecret));
+        $expiration = (new DatePoint())->modify('+10 minutes');
 
         /** @var non-empty-string $shopId */
         $shopId = $this->shopIdProvider->getShopId()->id;
-        $builder = $configuration
-            ->builder()
-            ->issuedBy($shopId)
-            ->issuedAt($this->clock->now())
-            ->canOnlyBeUsedAfter($this->clock->now())
-            ->expiresAt($expiration);
 
-        $builder = $builder->withClaim('inAppPurchases', $this->inAppPurchase->getJWTByExtension($name));
+        $claims = [
+            RegisteredClaims::ISSUER => $shopId,
+            'inAppPurchases' => $this->inAppPurchase->getJWTByExtension($name),
+        ];
 
         if (\in_array('sales_channel:read', $privileges, true)) {
-            $builder = $builder->withClaim('salesChannelId', $context->getSalesChannelId());
+            $claims['salesChannelId'] = $context->getSalesChannelId();
         }
 
         if (\in_array('customer:read', $privileges, true)) {
-            $builder = $builder->withClaim('customerId', $context->getCustomerId());
+            $claims['customerId'] = $context->getCustomerId();
         }
 
         if (\in_array('currency:read', $privileges, true)) {
-            $builder = $builder->withClaim('currencyId', $context->getCurrencyId());
+            $claims['currencyId'] = $context->getCurrencyId();
         }
 
         if (\in_array('language:read', $privileges, true)) {
-            $builder = $builder->withClaim('languageId', $context->getLanguageId());
+            $claims['languageId'] = $context->getLanguageId();
         }
 
         if (\in_array('payment_method:read', $privileges, true)) {
-            $builder = $builder->withClaim('paymentMethodId', $context->getPaymentMethod()->getId());
+            $claims['paymentMethodId'] = $context->getPaymentMethod()->getId();
         }
 
         if (\in_array('shipping_method:read', $privileges, true)) {
-            $builder = $builder->withClaim('shippingMethodId', $context->getShippingMethod()->getId());
+            $claims['shippingMethodId'] = $context->getShippingMethod()->getId();
         }
 
         return new JsonResponse([
-            'token' => $builder->getToken($configuration->signer(), $configuration->signingKey())->toString(),
+            'token' => JWTGenerator::sign($configuration, $claims, $expiration),
             'expires' => $expiration->format(\DateTime::ATOM),
             'shopId' => $shopId,
         ]);

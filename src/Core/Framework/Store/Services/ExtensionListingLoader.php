@@ -44,7 +44,6 @@ readonly class ExtensionListingLoader
 
         foreach ($storeExtensions->getElements() as $storeExtension) {
             if ($localCollection->has($storeExtension->getName())) {
-                /** @var ExtensionStruct $localExtension */
                 $localExtension = $localCollection->get($storeExtension->getName());
                 $localExtension->setId($storeExtension->getId());
                 $localExtension->setIsTheme($storeExtension->isTheme());
@@ -79,7 +78,7 @@ readonly class ExtensionListingLoader
 
     private function sortCollection(ExtensionCollection $collection): ExtensionCollection
     {
-        $collection->sort(static fn (ExtensionStruct $a, ExtensionStruct $b) => strcmp($a->getLabel(), $b->getLabel()));
+        $collection->sort(static fn (ExtensionStruct $a, ExtensionStruct $b): int => strcmp($a->getLabel(), $b->getLabel()));
 
         $sortedCollection = new ExtensionCollection();
 

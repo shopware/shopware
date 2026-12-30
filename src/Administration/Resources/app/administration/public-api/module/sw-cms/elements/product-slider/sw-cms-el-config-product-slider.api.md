@@ -109,4 +109,9 @@ blocks
         sw_cms_element_product_slider_config_settings_vertical_align  [scope: active] [until v6.8.0] [private]
       sw_cms_element_product_slider_config_tab_content  [scope: active] [until v6.8.0] [private]
       sw_cms_element_product_slider_config_tab_options  [scope: active] [until v6.8.0] [private]
+
+position-ids
+  sw-cms-element-config-product-slider  tabs  host=sw-tabs>mt-tabs  block=sw_cms_element_product_slider_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-product-slider  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_cms_element_product_slider_config_tabs  [until v6.8.0] [public]
+  sw-cms-element-config-product-slider  tabs  host=mt-tabs  block=sw_cms_element_product_slider_config_mt_tabs  [from v6.8.0] [public]
 ```

@@ -11,6 +11,7 @@ use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Expression;
 use PHPStan\Analyser\Scope;
+use PHPStan\Node\InClassNode;
 use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
@@ -20,13 +21,11 @@ use Shopware\Core\Framework\Log\Package;
  * This rule checks the "update" methods of migrations for usage of "DROP" statements, which are not allowed due to blue-green compatibility reasons.
  * First it checks, if the right context is given, like being in a "MigrationStep" class and in the "update" method.
  * Additionally, this rule only considers migrations since v6.6.0.0.
- * The rule also works under the assumption, that private methods are located after public methods, because of the used code style rules.
- * With this assumption it is possible to also check private methods, that are called within the "update" method.
- * The rule would miss such additional calls, if the methods are located above the "update" method.
+ * The rule checks methods in source order and follows calls to helpers declared after their callers.
  *
  * @internal
  *
- * @implements Rule<ClassMethod>
+ * @implements Rule<InClassNode>
  */
 #[Package('framework')]
 class NoDropStatementInUpdateRule implements Rule
@@ -57,22 +56,13 @@ class NoDropStatementInUpdateRule implements Rule
         'dropForeignKeyIfExists',
     ];
 
-    /**
-     * @var array<string, list<string>>
-     */
-    private array $furtherMethodsToCheck = [];
-
     public function getNodeType(): string
     {
-        return ClassMethod::class;
+        return InClassNode::class;
     }
 
     public function processNode(Node $node, Scope $scope): array
     {
-        if (!$node instanceof ClassMethod) {
-            return [];
-        }
-
         if (!$this->isInMigrationClass($scope)) {
             return [];
         }
@@ -81,20 +71,20 @@ class NoDropStatementInUpdateRule implements Rule
             return [];
         }
 
-        $methodName = $node->name->name;
-        if (\in_array($methodName, self::$publicMethodsOfMigrationsWhichDontNeedToBeChecked, true)) {
-            return [];
+        $errors = [];
+        $methodsToCheck = [self::MIGRATION_METHOD_NAME_TO_BE_CHECKED];
+        foreach ($node->getOriginalNode()->getMethods() as $method) {
+            $methodName = $method->name->name;
+            if (!\in_array($methodName, $methodsToCheck, true)
+                || \in_array($methodName, self::$publicMethodsOfMigrationsWhichDontNeedToBeChecked, true)
+            ) {
+                continue;
+            }
+
+            array_push($errors, ...$this->inspectMethodCalls($method, $methodsToCheck));
         }
 
-        // Check if the method is in the same migration class, so methods with the same name from other migrations are not considered
-        $migrationClassName = $scope->getClassReflection()?->getName() ?? $scope->getFile();
-        if ($methodName === self::MIGRATION_METHOD_NAME_TO_BE_CHECKED
-            || \in_array($methodName, $this->furtherMethodsToCheck[$migrationClassName] ?? [], true)
-        ) {
-            return $this->inspectMethodCalls($node, $migrationClassName);
-        }
-
-        return [];
+        return $errors;
     }
 
     private function isMigrationAtLeastInMajorVersion6(Scope $scope): bool
@@ -111,9 +101,11 @@ class NoDropStatementInUpdateRule implements Rule
     }
 
     /**
+     * @param list<string> $methodsToCheck
+     *
      * @return list<IdentifierRuleError>
      */
-    private function inspectMethodCalls(ClassMethod $node, string $migrationClassName): array
+    private function inspectMethodCalls(ClassMethod $node, array &$methodsToCheck): array
     {
         $errors = [];
         foreach ($node->getStmts() ?? [] as $statement) {
@@ -137,8 +129,7 @@ class NoDropStatementInUpdateRule implements Rule
                 continue;
             }
 
-            // Save the method name under the class name, so methods with the same name in other migrations are not considered
-            $this->furtherMethodsToCheck[$migrationClassName][] = $name->name;
+            $methodsToCheck[] = $name->name;
         }
 
         return $errors;

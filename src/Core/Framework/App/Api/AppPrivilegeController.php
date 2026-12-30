@@ -38,7 +38,7 @@ class AppPrivilegeController
     {
         $this->assertHasUserId($context);
 
-        return $context->scope(Context::SYSTEM_SCOPE, function () {
+        return $context->scope(Context::SYSTEM_SCOPE, function (): JsonResponse {
             return new JsonResponse([
                 'privileges' => $this->privileges->getRequestedPrivilegesForAllApps(),
             ]);

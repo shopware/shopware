@@ -44,7 +44,7 @@ class ProductDescriptionTeaserIndexerTest extends TestCase
         $query->method('getOffset')->willReturn(['offset' => 50]);
 
         $factory = static::createStub(IteratorFactory::class);
-        $factory->method('createIterator')->willReturn($query);
+        $factory->method('createIndexingIterator')->willReturn($query);
 
         $message = $this->createIndexer(iteratorFactory: $factory)->iterate(null);
 
@@ -59,7 +59,7 @@ class ProductDescriptionTeaserIndexerTest extends TestCase
         $query->method('fetch')->willReturn([]);
 
         $factory = static::createStub(IteratorFactory::class);
-        $factory->method('createIterator')->willReturn($query);
+        $factory->method('createIndexingIterator')->willReturn($query);
 
         static::assertNull($this->createIndexer(iteratorFactory: $factory)->iterate(null));
     }
@@ -73,8 +73,6 @@ class ProductDescriptionTeaserIndexerTest extends TestCase
             ->willReturnCallback(function (string $sql) use (&$selectSql): array {
                 $selectSql = $sql;
 
-                // Rows the `description IS NOT NULL AND NOT (description <=> description_teaser)`
-                // pre-filter already lets through (raw description differs from the stored teaser).
                 return [
                     // missing teaser -> filled
                     ['product_id' => 'a', 'product_version_id' => 'v', 'language_id' => 'l', 'description' => '<p>Hello <strong>World</strong></p>', 'description_teaser' => null],
@@ -96,11 +94,11 @@ class ProductDescriptionTeaserIndexerTest extends TestCase
 
         $this->createIndexer(connection: $connection)->handle(new EntityIndexingMessage([Uuid::randomHex()]));
 
-        // Reconcile: the DB pre-filters trivially-equal rows, then the teaser is rebuilt from the
-        // current description and only missing or stale rows are rewritten.
+        // Reconcile: the teaser is rebuilt from the current description and only missing or stale rows
+        // are rewritten.
         static::assertNotNull($selectSql);
         static::assertStringContainsString('description IS NOT NULL', $selectSql);
-        static::assertStringContainsString('NOT (description <=> description_teaser)', $selectSql);
+        static::assertStringNotContainsString('<=>', $selectSql);
 
         static::assertSame(['a' => 'Hello World', 'b' => 'Fresh'], $updates);
     }
@@ -120,7 +118,7 @@ class ProductDescriptionTeaserIndexerTest extends TestCase
         $query->method('fetchCount')->willReturn(42);
 
         $factory = static::createStub(IteratorFactory::class);
-        $factory->method('createIterator')->willReturn($query);
+        $factory->method('createIndexingIterator')->willReturn($query);
 
         static::assertSame(42, $this->createIndexer(iteratorFactory: $factory)->getTotal());
     }

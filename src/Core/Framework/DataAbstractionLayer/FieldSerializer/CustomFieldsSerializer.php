@@ -78,15 +78,48 @@ class CustomFieldsSerializer extends JsonFieldSerializer
             throw DataAbstractionLayerException::invalidSerializerField(CustomFields::class, $field);
         }
 
-        if ($value) {
-            // set fields dynamically
-            /** @var list<string> $attributes */
-            $attributes = array_keys(json_decode((string) $value, true, 512, \JSON_THROW_ON_ERROR));
-
-            $field->setPropertyMapping($this->getFields($attributes));
+        if ($value === null) {
+            return $field->getDefault();
         }
 
-        return parent::decode($field, $value);
+        $value = (string) $value;
+
+        if ($value === '') {
+            return null;
+        }
+
+        // Performance: empty JSON objects and arrays need neither parsing nor field lookup.
+        if ($value === '{}' || $value === '[]') {
+            $field->setPropertyMapping([]);
+
+            return [];
+        }
+
+        // set fields dynamically
+        $raw = json_decode($value, true, 512, \JSON_THROW_ON_ERROR);
+        /** @var list<string> $attributes */
+        $attributes = array_keys($raw);
+
+        $field->setPropertyMapping($this->getFields($attributes));
+
+        // Performance: reuse the parsed data instead of decoding the JSON again in parent::decode().
+        return $this->decodeJsonData($field, $raw);
+    }
+
+    /**
+     * @internal
+     *
+     * Reuses decoded JSON for performance, avoiding another encode/decode round trip during hydration.
+     *
+     * @param array<string, mixed> $value
+     *
+     * @return array<string, mixed>
+     */
+    public function decodeArray(CustomFields $field, array $value): array
+    {
+        $field->setPropertyMapping($this->getFields(array_keys($value)));
+
+        return $this->decodeJsonData($field, $value);
     }
 
     /**

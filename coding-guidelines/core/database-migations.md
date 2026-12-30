@@ -68,11 +68,31 @@ Migrations are executed in following order.
 
 1. migrations from v6_3 namespace
 2. migrations from v6_4 namespace
-3. migrations from v6_5 namespace  
+3. migrations from v6_5 namespace
    ...
 4. core 'legacy' migrations
 
 > **HINT:** You can run migrations specific to a major version with `bin/console database:migrate --all core.V6_7` where `core.V6_7` represents the major version you want to execute.
+
+## Migration helpers
+
+Use the existing helpers instead of writing your own existence checks or inserts.
+`\Shopware\Core\Framework\Util\Database\TableHelper` is `@internal`, so only core migrations use it.
+Plugin migrations use the helpers of `\Shopware\Core\Framework\Migration\MigrationStep`, its traits and the traits listed below.
+
+### Structure helpers
+
+- `TableHelper` checks for tables, columns, indexes and foreign keys: `tableExists()`, `columnExists()`, `indexExists()`, `foreignKeyExists()` and `foreignKeyExistsByColumns()`.
+  Plugin migrations use `MigrationStep::indexExists()` and `\Shopware\Core\Framework\Migration\ColumnExistsTrait::columnExists()` instead.
+  There is no public helper that checks for a foreign key, so a plugin migration that adds a foreign key queries `information_schema.TABLE_CONSTRAINTS` itself.
+- `\Shopware\Core\Framework\Migration\AddColumnTrait::addColumn()` adds a column only if it does not exist yet.
+- `MigrationStep::dropTableIfExists()`, `dropColumnIfExists()`, `dropIndexIfExists()` and `dropForeignKeyIfExists()` drop a structure only if it exists.
+- `MigrationStep::executeDdlStatement()` runs any other DDL statement, e.g. `ADD INDEX` after an `indexExists()` check.
+
+### Data helpers
+
+- `MigrationStep::addAdditionalPrivileges()` adds new ACL privileges to every existing role that has the given privilege.
+- `\Shopware\Core\Migration\Traits\CreateMailTemplateTrait::createMail()` creates a new mail template type and its template, and skips the rows that already exist.
 
 ---
 
@@ -98,12 +118,10 @@ A failure can happen for various reasons, such as a timeout, a connection error,
 A migration should check whether structures have already been created to avoid creating duplicates.
 
 You can easily achieve this by adding the `IF [NOT] EXISTS` condition to commands like `CREATE TABLE` or `DROP TABLE`.
-There are also helper methods available to check for the existence of a table or column. E.g.:
-- `\Shopware\Core\Framework\Migration\MigrationStep::dropTableIfExists`
-- `\Shopware\Core\Framework\Migration\MigrationStep::dropColumnIfExists`
-- `\Shopware\Core\Framework\Migration\AddColumnTrait::columnExists`
+For everything else, use the structure helpers listed in [Migration helpers](#migration-helpers) instead of writing your own existence checks.
 
-> **NOTE:** Commands like `ALTER TABLE` however do not have a conditional `IF EXISTS` check. You **must** query the table for its columns manually.
+> **NOTE:** `ALTER TABLE` has no `IF [NOT] EXISTS` condition for columns, indexes or foreign keys. Use the structure helpers instead of querying the table manually.
+> Only plugin migrations that add a foreign key still query `information_schema` themselves, see [Migration helpers](#migration-helpers).
 
 ### 3. Do not trust any identifier
 
@@ -134,6 +152,25 @@ A migration must never take longer than 10 seconds on your local system.
 We do not know the timeout values of the customers, so this value should never be exceeded.
 Customer systems may be slower than developer systems, and contain a lot of data.
 Make sure to test your migration with big data sets.
+
+Schema changes can copy the whole table.
+On a large table like `product`, this takes several minutes.
+You can avoid the copy in the following cases:
+
+- Add a new column with its final definition.
+  Changing a column from `NOT NULL` to `NULL` afterwards copies the table.
+- Use `ALTER COLUMN ... SET DEFAULT` to change only the default value of a column.
+  `MODIFY COLUMN` can copy the table, e.g. on MySQL when the table has a `JSON_VALID` check on a text column.
+- Disable `FOREIGN_KEY_CHECKS` while adding a foreign key to a column that was added in the same migration run, and restore the previous value afterwards.
+
+> **NOTE:** Keep `FOREIGN_KEY_CHECKS` enabled if the column already existed. It may contain values that reference nothing.
+
+Update data in batches and continue after the last processed id.
+Otherwise, every batch reads the rows of all previous batches again:
+
+```mysql
+SELECT `id` FROM `product` WHERE `id` > :lastId ORDER BY `id` LIMIT 1000;
+```
 
 ### 7. There are no default languages
 
@@ -174,7 +211,12 @@ To make those tests fast to run and easier to understand you should not use any 
 You should also especially not rely on the kernel being booted and the service container being available.
 To test your migration you can get a database connection via `KernelLifecycleManager::getConnection()`.
 Besides obviously relying on the database, the migration tests should behave like unit tests and rely on nothing else external.
-Migration tests should verify idempotence by executing the migration's `update()` method twice whenever that is feasible for the migration under test.
+
+Run the test against the prepared database and use the schema tables that the migration changes.
+Set up the schema and data the migration expects before its first run.
+Call `update()` twice on the same connection to check that rerunning it succeeds.
+After the second run, assert the expected schema and data.
+
 When a migration test needs to create multiple fixture rows, prefer `MultiInsertQueryQueue` to reduce database round-trips and write overhead. This is recommended, but optional.
 
 **Be careful with implicit commits**

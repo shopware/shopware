@@ -35,9 +35,7 @@ class Uuid
      */
     public static function randomBytes(): string
     {
-        if (self::$generator === null) {
-            self::$generator = new UnixTimeGenerator((new RandomGeneratorFactory())->getGenerator());
-        }
+        self::$generator ??= new UnixTimeGenerator((new RandomGeneratorFactory())->getGenerator());
         $bytes = self::$generator->generate();
 
         $bytes[6] = \chr((\ord($bytes[6]) & 0x0F) | 0x70);
@@ -47,25 +45,18 @@ class Uuid
     }
 
     /**
-     * @throws InvalidUuidException
      * @throws InvalidUuidLengthException
      *
      * @return non-empty-string
      */
     public static function fromBytesToHex(string $bytes): string
     {
-        if (mb_strlen($bytes, '8bit') !== 16) {
-            throw UuidException::invalidUuidLength(mb_strlen($bytes, '8bit'), bin2hex($bytes));
-        }
-        $uuid = bin2hex($bytes);
-
-        if (!self::isValid($uuid)) {
-            throw UuidException::invalidUuid($uuid);
+        $length = \strlen($bytes);
+        if ($length !== 16) {
+            throw UuidException::invalidUuidLength($length, bin2hex($bytes));
         }
 
-        \assert($uuid !== '');
-
-        return $uuid;
+        return bin2hex($bytes);
     }
 
     /**
@@ -77,7 +68,7 @@ class Uuid
      */
     public static function fromBytesToHexList(array $bytesList): array
     {
-        return array_map(static function ($bytes) {
+        return array_map(static function (string $bytes): string {
             return self::fromBytesToHex($bytes);
         }, $bytesList);
     }
@@ -91,7 +82,7 @@ class Uuid
      */
     public static function fromHexToBytesList(array $uuids): array
     {
-        return array_map(static function ($uuid) {
+        return array_map(static function (string $uuid): string {
             return self::fromHexToBytes($uuid);
         }, $uuids);
     }

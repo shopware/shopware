@@ -49,6 +49,14 @@
       "updateSnippetsSuccess": "Die Textbausteine wurden aktualisiert.",
       "updateSnippetsError": "Die Textbausteine konnten nicht aktualisiert werden.",
       "snippetStatusLoadError": "Die Textbaustein-Updates konnten nicht geladen werden.",
+      "translationSource": {
+        "buttonLabel": "Weitere Optionen zum Aktualisieren der Textbausteine",
+        "loadNewest": "Immer neueste Übersetzungen verwenden",
+        "loadRelease": "Immer Übersetzungen von {version} verwenden",
+        "loadNewestSuccess": "Die neuesten Übersetzungen wurden geladen.",
+        "loadReleaseSuccess": "Die Übersetzungen von {version} wurden geladen.",
+        "loadError": "Die Übersetzungen konnten nicht geladen werden."
+      },
       "columnInherit": "Erbt von",
       "columnDefault": "Standard",
       "defaultLabel": "Standard",

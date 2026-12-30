@@ -18,6 +18,8 @@ class ProductPriceEntity extends PriceRuleEntity
 
     protected string $productId;
 
+    protected string $productVersionId;
+
     protected int $quantityStart;
 
     protected ?int $quantityEnd = null;
@@ -74,5 +76,15 @@ class ProductPriceEntity extends PriceRuleEntity
     public function setProductId(string $productId): void
     {
         $this->productId = $productId;
+    }
+
+    public function getProductVersionId(): string
+    {
+        return $this->productVersionId;
+    }
+
+    public function setProductVersionId(string $productVersionId): void
+    {
+        $this->productVersionId = $productVersionId;
     }
 }

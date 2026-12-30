@@ -105,7 +105,7 @@ class UserListCommand extends Command
      */
     private function mapUsersToJson(UserCollection $users): array
     {
-        return array_values($users->map(function (UserEntity $user) {
+        return array_values($users->map(function (UserEntity $user): array {
             return [
                 ...$this->mapUser($user),
                 'active' => $user->getActive(),
@@ -128,7 +128,7 @@ class UserListCommand extends Command
      */
     private function mapUsersToConsole(UserCollection $users): array
     {
-        return array_values($users->map(function (UserEntity $user) {
+        return array_values($users->map(function (UserEntity $user): array {
             return [
                 ...$this->mapUser($user),
                 'active' => $user->getActive(),
@@ -169,6 +169,6 @@ class UserListCommand extends Command
             throw MaintenanceException::aclRolesNotLoaded($user->getId(), $user->getUsername());
         }
 
-        return array_values($aclRoles->map(static fn (AclRoleEntity $role) => $role->getName()));
+        return array_values($aclRoles->map(static fn (AclRoleEntity $role): string => $role->getName()));
     }
 }

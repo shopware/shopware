@@ -19,6 +19,7 @@ inject
   repositoryFactory  [private]
 
 data
+  captionTracks: any  [private]
   mappedDemoMedia: any  [private]
   mappedDemoMediaFetchId: any  [private]
 
@@ -30,11 +31,14 @@ computed
   mediaRepository: RepositoryType<'media'>  [private]
   mediaUrl: string | null  [private]
   placeholderStyles: { 'background-image': string }  [private]
-  styles: { 'min-height': string }  [private]
+  styles: { 'min-height': string; 'justify-content': string | null; 'align-items': string | null }  [private]
+  videoCaptionsKey: string  [private]
   wrapperStyles: { 'justify-content': string | null; 'align-items': string | null }  [private]
 
 methods
+  beforeUnmountComponent(): any  [private]
   createdComponent(): any  [private]
+  loadCaptionTracks(): Promise<any>  [private]
   loadVideoCoverMedia(media?: Entity<'media'> | null): any  [private]
   updateMappedDemoMedia(): Promise<any>  [private]
 
@@ -42,6 +46,7 @@ blocks
   sw_cms_element_video  [private]
     sw_cms_element_video_content  [private]
       sw_cms_element_video_content_media  [after v-if] [private]
+        sw_cms_element_video_content_media_captions  [private]
       sw_cms_element_video_content_placeholder  [private]
 
 crossings

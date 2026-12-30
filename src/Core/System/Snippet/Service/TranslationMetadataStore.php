@@ -36,6 +36,7 @@ class TranslationMetadataStore
         private readonly ClientInterface $client,
         private readonly FilesystemOperator $filesystem,
         private readonly CacheInterface $cache,
+        private readonly TranslationSourceResolver $sourceResolver,
     ) {
     }
 
@@ -164,7 +165,9 @@ class TranslationMetadataStore
              * install/update path deliberately bypasses this cache and always fetches fresh metadata, so it can still
              * detect newer remote versions. Failures propagate out of the callback and are not cached.
              */
-            $elements = $this->cache->get(self::REMOTE_METADATA_CACHE_KEY, function (ItemInterface $item): array {
+            $cacheKey = self::REMOTE_METADATA_CACHE_KEY . '.' . ($this->sourceResolver->getPackage() ?? 'newest');
+
+            $elements = $this->cache->get($cacheKey, function (ItemInterface $item): array {
                 $item->expiresAfter(self::REMOTE_METADATA_CACHE_TTL);
 
                 return $this->fetchRemoteMetadataArray();
@@ -183,10 +186,12 @@ class TranslationMetadataStore
 
     private function downloadFile(): ResponseInterface
     {
+        $metadataUrl = $this->sourceResolver->getMetadataUrl();
+
         try {
-            return $this->client->request(Request::METHOD_GET, $this->config->metadataUrl);
+            return $this->client->request(Request::METHOD_GET, $metadataUrl);
         } catch (GuzzleException $e) {
-            throw SnippetException::translationMetadataDownloadFailed($this->config->metadataUrl, $e);
+            throw SnippetException::translationMetadataDownloadFailed($metadataUrl, $e);
         }
     }
 

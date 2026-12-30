@@ -41,9 +41,9 @@ class ProductPageSeoUrlRouteTest extends TestCase
         $salesChannel = new SalesChannelEntity();
         $salesChannel->setId('test');
         $route->prepareCriteria($criteria, $salesChannel);
-        static::assertTrue($criteria->hasEqualsFilter('active'));
+        static::assertTrue($criteria->hasFilter(EqualsFilter::class, 'active'));
 
-        static::assertTrue($criteria->hasEqualsFilter('visibilities.salesChannelId'));
+        static::assertTrue($criteria->hasFilter(EqualsFilter::class, 'visibilities.salesChannelId'));
     }
 
     public function testCriteriaFiltersTheMainCategoriesOfTheTemplateBySalesChannel(): void

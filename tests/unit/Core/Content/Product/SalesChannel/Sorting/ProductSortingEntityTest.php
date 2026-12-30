@@ -88,7 +88,7 @@ class ProductSortingEntityTest extends TestCase
      * @param array<FieldSorting> $expected
      */
     #[DataProvider('dalSortingProvider')]
-    public function testCreateDalSorting(array $fields, $expected): void
+    public function testCreateDalSorting(array $fields, array $expected): void
     {
         $entity = new ProductSortingEntity();
         $entity->setFields($fields);

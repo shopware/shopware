@@ -1,5 +1,5 @@
 {# @var services \Shopware\Core\Framework\Script\ServiceStubs #}
-{% set product = hook.products[hook.ids.get('p1')] %}
+{% set product = hook.products['p1'] %}
 
 {% do debug.dump(product.calculatedPrice.unit, 'original') %}
 
@@ -35,7 +35,7 @@
 
 {% do debug.dump(product.calculatedPrice.unit, 'surcharge') %}
 
-{% set product = hook.products[hook.ids.get('p2')] %}
+{% set product = hook.products['p2'] %}
 
 {% do product.calculatedPrices.change([
     { to: 20, price: services.price.create({ 'default': { 'gross': 15, 'net': 15} }) },
@@ -53,7 +53,7 @@
 
 {% do debug.dump(name, 'name') %}
 
-{% set variant = hook.products[hook.ids.get('p3.1')] %}
+{% set variant = hook.products['p3.1'] %}
 
 {% do debug.dump(variant.calculatedCheapestPrice.total, 'cheapest') %}
 

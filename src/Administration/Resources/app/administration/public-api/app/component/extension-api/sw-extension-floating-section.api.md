@@ -21,6 +21,9 @@ computed
 blocks
   sw_extension_floating_section  [private]
 
+position-ids
+  sw-desktop__floating  componentSection  host=sw-extension-component-section  block=sw_extension_floating_section  [public]
+
 refs
   content  -> div  block=sw_extension_floating_section  [private]
 ```

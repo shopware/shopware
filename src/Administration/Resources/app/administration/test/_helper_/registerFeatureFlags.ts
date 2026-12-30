@@ -19,10 +19,7 @@ export default function registerFeatureFlags(
     featureConfig: FeatureConfig = loadFeatureConfig(),
 ): void {
     const active = new Set(activeFlags.map(normalizeFeatureFlag));
-    const flagNames = flagsOf(featureConfig).flatMap(({ name }) => [
-        name,
-        normalizeFeatureFlag(name),
-    ]);
+    const flagNames = flagsOf(featureConfig).flatMap(({ name }) => [name, normalizeFeatureFlag(name)]);
 
     Feature.init(Object.fromEntries(flagNames.map((name) => [name, active.has(normalizeFeatureFlag(name))])));
 }

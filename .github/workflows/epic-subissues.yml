@@ -14,7 +14,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REPO: ${{ github.repository }}
-    if: github.event.issue.type.name =='Epic' && !contains(github.event.issue.body, 'Backend-only work required')
+    if: github.repository == 'shopware/shopware' && github.event.issue.type.name =='Epic' && !contains(github.event.issue.body, 'Backend-only work required')
     steps:
       - name: Create list of all markdown files from Design
         run: |

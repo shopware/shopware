@@ -1,0 +1,51 @@
+Public API check failed: 5 unannounced breaks.
+
+Break (5)
+  directive_missing  directives:app/directive:popover  current
+    The directive popover is gone, so Vue no longer resolves v-popover in plugin templates, and the directive does nothing there.
+    Fix: pattern "Removal". Keep the directive and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
+  directive_missing  directives:app/directive:popover  major
+    The directive popover is gone in the major state, so Vue no longer resolves v-popover in plugin templates, and the directive does nothing there.
+    Fix: pattern "Rename". Keep popover and mark it /** @deprecated tag:v6.8.0 - Use {@link focus-trap} instead. */.
+    Possible rename: focus-trap.
+  filter_missing  filters:app/filter:upper  current, major
+    The filter upper is gone, so plugin code that calls Shopware.Filter.getByName('upper')() throws at runtime.
+    Fix: pattern "Removal". Keep the filter and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
+  param_missing  filters:app/filter:price/param:currency  current, major
+    The parameter currency is gone, so the value that plugin calls of Shopware.Filter.getByName('price')() pass for it is ignored.
+    Fix: pattern "Parameter removal". Keep currency, mark the filter @bc-change ParameterRemoval version:v6.8.0 parameter:currency, and remove it in the major.
+    At: src/app/filter/price.filter.ts:1
+  privilege_missing  acl:sw-example/privilege:example.deleter  current, major
+    The privilege example.deleter is gone, so plugin roles that name example.deleter as a dependency no longer get its privileges, and the role editor no longer offers it.
+    Fix: pattern "Removal". Keep the privilege and mark it /** @deprecated tag:v6.8.0 - Will be removed. */.
+    At: src/module/sw-example/acl/index.js:24
+
+Addition (3)
+  directive_added  directives:app/directive:focus-trap  major
+    A new public directive that plugins can rely on from now on.
+    Fix: mark it @private if it is not meant for plugins.
+    At: src/app/directive/focus-trap.directive.ts:2
+  filter_added  filters:app/filter:slug  current, major
+    A new public filter that plugins can rely on from now on.
+    Fix: mark it @private if it is not meant for plugins.
+    At: src/app/filter/slug.filter.ts:1
+  privilege_added  acl:sw-example/privilege:example.creator  current, major
+    A new public privilege that plugins can rely on from now on.
+    Fix: mark it @private if it is not meant for plugins.
+    At: src/module/sw-example/acl/index.js:18
+
+Allowed (1)
+  deprecated_removal  filters:app/filter:legacy  current, major
+    The filter carries @deprecated tag:v6.7.0, which announced that it goes away.
+
+Info (3)
+  deprecation_added  acl:sw-example/privilege:example.editor  current, major
+    The privilege now carries @deprecated tag:v6.8.0, so its removal in v6.8.0 is announced.
+    Fix: add an upgrade note for it to UPGRADE-6.8.md.
+    At: src/module/sw-example/acl/index.js:14
+  privilege_grant_added  acl:sw-example/privilege:example.viewer  current, major
+    The privilege example.viewer now also grants the privileges of media.viewer, so a role that gets example.viewer in the role editor from now on gets more rights.
+    At: src/module/sw-example/acl/index.js:7
+  privilege_parent_changed  acl:sw-example/privilege:example_settings.viewer  current, major
+    The privilege example_settings.viewer now has the parent settings instead of no parent, so the role editor lists it under another parent.
+    At: src/module/sw-example/acl/index.js:29

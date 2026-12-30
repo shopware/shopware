@@ -19,14 +19,7 @@ export default {
 
     inject: ['repositoryFactory', 'feature'],
 
-    emits: [
-        'search',
-        'update:entityCollection',
-        'item-add',
-        'item-remove',
-        'display-values-expand',
-        'search-term-change',
-    ],
+    emits: ['search', 'update:entityCollection', 'item-add', 'item-remove', 'display-values-expand', 'search-term-change'],
 
     mixins: [Mixin.getByName('remove-api-error')],
 
@@ -163,6 +156,7 @@ export default {
             currentCollection: null,
             resultCollection: null,
             isAdvancedSelectionModalVisible: false,
+            latestRequestId: 0,
         };
     },
 
@@ -247,7 +241,17 @@ export default {
         loadData() {
             this.isLoading = true;
 
+            // Only a reset of the results starts a new request, pagination appends to the current one
+            if (!this.resultCollection) {
+                this.latestRequestId += 1;
+            }
+            const requestId = this.latestRequestId;
+
             return this.repository.search(this.criteria, { ...this.context, inheritance: true }).then((result) => {
+                if (requestId !== this.latestRequestId) {
+                    return result;
+                }
+
                 this.displaySearch(result);
 
                 this.isLoading = false;

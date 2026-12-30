@@ -70,13 +70,14 @@ export async function withRetry<T>(
     sleep: (ms: number) => Promise<void>,
     delaysMs: readonly number[] = REQUEST_RETRY_DELAYS_MS,
     warn: (message: string) => void = console.warn,
+    retryable: (error: unknown) => boolean = isRetryable,
 ): Promise<T> {
     for (let attempt = 0; ; attempt++) {
         try {
             return await operation();
         } catch (error) {
             const delay = delaysMs[attempt];
-            if (delay === undefined || !isRetryable(error)) {
+            if (delay === undefined || !retryable(error)) {
                 throw new Error(`${label} failed after ${attempt + 1} attempt(s)`, { cause: error });
             }
             warn(

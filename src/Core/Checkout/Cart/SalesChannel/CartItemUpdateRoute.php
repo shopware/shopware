@@ -54,7 +54,7 @@ class CartItemUpdateRoute extends AbstractCartItemUpdateRoute
 
     private function _change(Request $request, Cart $cart, SalesChannelContext $context): CartResponse
     {
-        return $this->cartLocker->locked($context, function () use ($request, $cart, $context) {
+        return $this->cartLocker->locked($context, function () use ($request, $cart, $context): CartResponse {
             $itemsToUpdate = $request->request->all('items');
 
             foreach ($itemsToUpdate as $item) {

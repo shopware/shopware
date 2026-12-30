@@ -41,6 +41,12 @@ blocks
       sw_category_view_tabs_products  [until v6.8.0]
       sw_category_view_tabs_seo  [until v6.8.0]
 
+position-ids
+  sw-category-view  attribute  host=sw-card-view  block=sw_category_view
+  sw-category-view  tabs  host=sw-tabs>mt-tabs  block=sw_category_view_tabs  [until v6.8.0]
+  sw-category-view  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_category_view_tabs  [until v6.8.0]
+  sw-category-view  tabs  host=mt-tabs  block=sw_category_view_mt_tabs  [from v6.8.0]
+
 notes
   unresolved computed ...mapPageErrors(errorConfig)
 ```

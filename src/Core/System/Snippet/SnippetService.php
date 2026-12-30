@@ -113,7 +113,7 @@ class SnippetService
             $unusedThemes = Feature::silent('v6.8.0.0', fn (): array => $this->getUnusedThemes($usingThemes, $unusedThemes));
         }
 
-        $snippetCollection = $snippetFileCollection->filter(static fn (AbstractSnippetFile $snippetFile) => !\in_array($snippetFile->getTechnicalName(), $unusedThemes, true));
+        $snippetCollection = $snippetFileCollection->filter(static fn (AbstractSnippetFile $snippetFile): bool => !\in_array($snippetFile->getTechnicalName(), $unusedThemes, true));
 
         $fallbackSnippets = [];
 
@@ -155,7 +155,7 @@ class SnippetService
                     $fallbackLocale,
                     $salesChannelId,
                     $unusedThemes
-                ) => array_replace_recursive(
+                ): array => array_replace_recursive(
                     $snippets,
                     $this->fetchSnippetsFromDatabase($snippetSetId, $unusedThemes)
                 )
@@ -407,18 +407,16 @@ class SnippetService
                 }
 
                 foreach ($fileSnippets[$setId]['snippets'] as $index => $_snippet) {
-                    if (!isset($fileSnippets[$currentSetId]['snippets'][$index])) {
-                        $fileSnippets[$currentSetId]['snippets'][$index] = [
-                            'value' => '',
-                            'translationKey' => $index,
-                            'author' => '',
-                            'origin' => '',
-                            'resetTo' => '',
-                            'setId' => $currentSetId,
-                            'id' => null,
-                            'hasFileValue' => false,
-                        ];
-                    }
+                    $fileSnippets[$currentSetId]['snippets'][$index] ??= [
+                        'value' => '',
+                        'translationKey' => $index,
+                        'author' => '',
+                        'origin' => '',
+                        'resetTo' => '',
+                        'setId' => $currentSetId,
+                        'id' => null,
+                        'hasFileValue' => false,
+                    ];
                 }
 
                 ksort($fileSnippets[$currentSetId]['snippets']);
@@ -546,7 +544,7 @@ class SnippetService
         $mainSet = $snippets[$sort['sortBy']];
         unset($snippets[$sort['sortBy']]);
 
-        uasort($mainSet['snippets'], static function ($a, $b) use ($sort) {
+        uasort($mainSet['snippets'], static function ($a, $b) use ($sort): int {
             $a = mb_strtolower($a['value']);
             $b = mb_strtolower($b['value']);
 

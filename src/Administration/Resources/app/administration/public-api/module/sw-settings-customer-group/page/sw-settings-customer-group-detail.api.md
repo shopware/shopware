@@ -89,4 +89,18 @@ blocks
     sw_settings_customer_group_detail_smart_bar_header
       sw_settings_customer_group_detail_smart_bar_header_title
         sw_settings_customer_group_detail_smart_bar_header_title_text
+
+position-ids
+  sw-settings-customer-group-detail-content  card  host=mt-card  block=sw_settings_customer_group_detail_content_card
+  sw-settings-customer-group-detail-content-registration-card  card  host=mt-card  block=sw_settings_customer_group_detail_content_registration_card
+  sw-settings-customer-group-detail-content-registration-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_registration_card
+  sw-settings-customer-group-detail-content-registration-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_registration_card
+  sw-settings-customer-group-detail-content-registration-url-card  card  host=mt-card  block=sw_settings_customer_group_detail_content_registration_url_card
+  sw-settings-customer-group-detail-content-registration-url-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_registration_url_card
+  sw-settings-customer-group-detail-content-registration-url-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_registration_url_card
+  sw-settings-customer-group-detail-content__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_card
+  sw-settings-customer-group-detail-content__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_content_card
+  sw-settings-customer-group-detail-custom-field-sets  card  host=mt-card  block=sw_settings_customer_group_detail_custom_field_sets
+  sw-settings-customer-group-detail-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_custom_field_sets
+  sw-settings-customer-group-detail-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_customer_group_detail_custom_field_sets
 ```

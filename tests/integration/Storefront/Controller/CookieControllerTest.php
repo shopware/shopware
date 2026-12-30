@@ -15,6 +15,7 @@ use Shopware\Core\Framework\Test\TestCaseHelper\TestBrowser;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Core\Test\Generator;
 use Shopware\Core\Test\Integration\EventDispatcher\EventHookDispatcher;
+use Shopware\Core\Test\Stub\SystemConfigService\StaticSystemConfigService;
 use Shopware\Storefront\Event\StorefrontRenderEvent;
 use Shopware\Storefront\Framework\Captcha\GoogleReCaptchaV2;
 use Shopware\Storefront\Framework\Captcha\GoogleReCaptchaV3;
@@ -65,6 +66,7 @@ class CookieControllerTest extends TestCase
         $translator = static::createStub(TranslatorInterface::class);
         $translator->method('trans')->willReturnArgument(0);
         $container->set('translator', $translator);
+        $container->set(SystemConfigService::class, new StaticSystemConfigService());
         $container->setParameter('session.storage.options', ['name' => 'core-only-session']);
         $projectRoot = static::getContainer()->getParameter('kernel.project_dir');
         static::assertIsString($projectRoot);

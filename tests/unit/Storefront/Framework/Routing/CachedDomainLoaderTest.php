@@ -75,7 +75,7 @@ class CachedDomainLoaderTest extends TestCase
             public int $getCalls = 0;
 
             /**
-             * @phpstan-ignore missingType.iterableValue (array type needs to be defined on external dependency)
+             * @param array<mixed>|null $metadata
              */
             public function get(string $key, callable $callback, ?float $beta = null, ?array &$metadata = null): mixed
             {

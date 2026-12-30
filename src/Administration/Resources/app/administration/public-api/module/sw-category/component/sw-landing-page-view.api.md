@@ -34,4 +34,10 @@ blocks
       sw_landing_page_view_mt_tabs_permission_warning  [after v-if] [from v6.8.0]
       sw_landing_page_view_tabs_cms  [until v6.8.0]
       sw_landing_page_view_tabs_general  [until v6.8.0]
+
+position-ids
+  sw-landing-page-view  attribute  host=sw-card-view  block=sw_landing_page_view
+  sw-landing-page-view  tabs  host=sw-tabs>mt-tabs  block=sw_landing_page_view_tabs  [until v6.8.0]
+  sw-landing-page-view  tabs  host=sw-tabs>sw-tabs-deprecated  block=sw_landing_page_view_tabs  [until v6.8.0]
+  sw-landing-page-view  tabs  host=mt-tabs  block=sw_landing_page_view_mt_tabs  [from v6.8.0]
 ```

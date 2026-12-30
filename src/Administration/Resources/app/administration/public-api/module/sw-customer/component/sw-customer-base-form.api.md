@@ -16,6 +16,7 @@ inject
 props
   companyNamesRequired?: boolean  default=true
   customer: object
+  isVatIdRequired?: boolean  default=false
 
 emits
   sales-channel-change(...args: any[])

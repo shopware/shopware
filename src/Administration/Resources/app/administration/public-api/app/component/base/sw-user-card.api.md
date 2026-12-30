@@ -48,4 +48,9 @@ blocks
         sw_user_card_slot_data_additional  [private]
       sw_user_card_row_secondary  [private]
         sw_user_card_slot_default  [private]
+
+position-ids
+  sw-user-card  card  host=mt-card  block=sw_user_card  [public]
+  sw-user-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_user_card  [public]
+  sw-user-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_user_card  [public]
 ```

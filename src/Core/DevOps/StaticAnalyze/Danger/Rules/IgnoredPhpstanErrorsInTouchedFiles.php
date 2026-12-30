@@ -19,7 +19,7 @@ class IgnoredPhpstanErrorsInTouchedFiles
 
     public function __invoke(Context $context): void
     {
-        $labels = array_map('strtolower', $context->platform->pullRequest->labels);
+        $labels = array_map(strtolower(...), $context->platform->pullRequest->labels);
 
         if (\in_array(self::SKIP_LABEL, $labels, true)) {
             return;

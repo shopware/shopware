@@ -10,11 +10,14 @@ use Twig\TwigFunction;
  */
 class DeprecatedTwigExtension extends AbstractExtension
 {
+    /**
+     * @return list<TwigFunction>
+     */
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('sw_breadcrumb_full', static fn () => null),
-            new TwigFunction('missing_function', static fn () => null),
+            new TwigFunction('sw_breadcrumb_full', static fn (): null => null),
+            new TwigFunction('missing_function', static fn (): null => null),
         ];
     }
 }

@@ -1,0 +1,18 @@
+{#
+    Renders the caption tracks of a video.
+    Expects `media`, the video media entity, whose `videoCaptions` extension holds the linked caption files.
+    The files are loaded through the shop, because browsers skip caption tracks from another origin like a CDN.
+#}
+{% block utilities_video_captions %}
+    {% for caption in media.extensions.videoCaptions ?? [] %}
+        {% block utilities_video_captions_track %}
+            <track
+                kind="captions"
+                src="{{ path('frontend.video.caption', { videoId: media.id, mediaId: caption.mediaId }) }}"
+                srclang="{{ caption.language }}"
+                label="{{ caption.displayLabel(app.request.locale) }}"
+                {% if caption.default %}default{% endif %}
+            >
+        {% endblock %}
+    {% endfor %}
+{% endblock %}

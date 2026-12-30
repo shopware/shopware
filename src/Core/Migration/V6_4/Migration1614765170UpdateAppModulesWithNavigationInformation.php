@@ -40,7 +40,7 @@ class Migration1614765170UpdateAppModulesWithNavigationInformation extends Migra
      */
     private function prepareModules(array $apps): array
     {
-        return array_map(static function (array $app) {
+        return array_map(static function (array $app): array {
             if (!$app['modules']) {
                 return $app;
             }

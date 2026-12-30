@@ -2,7 +2,7 @@
 <sw-modal
     :title="$t('sw-order.stateHistoryModal.modalTitle')"
     :is-loading="isLoading"
-    variant="large"
+    size="1200px"
     @modal-close="onClose"
 >
     {% block sw_order_state_history_modal_content %}
@@ -26,7 +26,7 @@
 
         {% block sw_order_state_history_modal_content_columns_entity %}
         <template #column-entity="{ item }">
-            {{ $t('global.entities.' + item.entity) }} {{ enumerateTransaction(item) }}
+            {{ $t('global.entities.' + item.entity) }} {{ enumerateTransaction(item) }}{{ enumerateShipment(item) }}
         </template>
         {% endblock %}
 
@@ -49,8 +49,30 @@
 
         {% block sw_order_state_history_modal_content_columns_delivery_state %}
         <template #column-delivery="{ item }">
+            <div
+                v-if="hasMultipleShipments"
+                class="sw-order-state-history-modal__shipment-states"
+            >
+                <template
+                    v-for="(shipmentState, index) in item.shipmentStates"
+                    :key="index"
+                >
+                    <div
+                        v-if="shipmentState"
+                        class="sw-order-state-history-modal__shipment-state"
+                    >
+                        {{ index + 1 }}
+                        <sw-label
+                            :variant="getVariantState('order_delivery', shipmentState)"
+                            appearance="badged"
+                        >
+                            {{ shipmentState.translated.name }}
+                        </sw-label>
+                    </div>
+                </template>
+            </div>
             <sw-label
-                v-if="item.delivery"
+                v-else-if="item.delivery"
                 :variant="getVariantState('order_delivery', item.delivery)"
                 appearance="badged"
             >

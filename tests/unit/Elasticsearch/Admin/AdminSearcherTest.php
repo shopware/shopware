@@ -177,7 +177,7 @@ class AdminSearcherTest extends TestCase
         $registry->method('hasIndexer')->willReturn(true);
         $registry->method('getIndexer')->willReturnCallback(function (string $entityName): AbstractAdminIndexer {
             if ($entityName === 'flow') {
-                throw ElasticsearchException::indexingError(['Indexer for name flow not found']);
+                throw ElasticsearchException::indexingError([['reason' => 'Indexer for name flow not found']]);
             }
 
             return $this->productIndexer;
@@ -339,6 +339,25 @@ class AdminSearcherTest extends TestCase
         yield 'Unicode whitespace separates operators' => ["cap\u{00A0}OR\u{00A0}hat", 'cap|hat'];
         yield 'Unicode words are preserved' => ['mütze AND hut', 'mütze + hut'];
         yield 'operators inside words are preserved' => ['candy orange', 'candy orange'];
+    }
+
+    public function testSearchStripsPunctuationAroundWordsFromTheCompletionQueryOnly(): void
+    {
+        $this->client
+            ->expects($this->once())
+            ->method('msearch')
+            ->with(static::callback(static function (array $params): bool {
+                $should = $params['body'][1]['query']['bool']['should'];
+
+                static::assertSame('LG G6 83', $should[0]['match']['completion']['query']);
+                static::assertSame('LG G6, 83!', $should[1]['match']['completion.ngram']['query']);
+                static::assertSame('LG G6, 83!', $should[2]['simple_query_string']['query']);
+
+                return true;
+            }))
+            ->willReturn($this->getMockResponse('product'));
+
+        $this->searcher->search('LG G6, 83!', ['product'], Context::createDefaultContext());
     }
 
     private function createSearcher(AdminSearchRegistry&Stub $registry, DefinitionInstanceRegistry&Stub $definitionRegistry): AdminSearcher

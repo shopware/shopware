@@ -5,8 +5,11 @@ namespace Shopware\Core\System\SalesChannel;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Currency\CurrencyCollection;
+use Shopware\Core\System\Currency\CurrencyEntity;
 use Shopware\Core\System\Language\LanguageCollection;
+use Shopware\Core\System\Language\LanguageEntity;
 use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelType\SalesChannelTypeCollection;
+use Shopware\Core\System\SalesChannel\Aggregate\SalesChannelType\SalesChannelTypeEntity;
 
 /**
  * @extends EntityCollection<SalesChannelEntity>
@@ -21,12 +24,12 @@ class SalesChannelCollection extends EntityCollection
      */
     public function getLanguageIds(): array
     {
-        return $this->fmap(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getLanguageId());
+        return $this->fmap(static fn (SalesChannelEntity $salesChannel): string => $salesChannel->getLanguageId());
     }
 
     public function filterByLanguageId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getLanguageId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getLanguageId() === $id);
     }
 
     /**
@@ -34,12 +37,12 @@ class SalesChannelCollection extends EntityCollection
      */
     public function getCurrencyIds(): array
     {
-        return $this->fmap(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getCurrencyId());
+        return $this->fmap(static fn (SalesChannelEntity $salesChannel): string => $salesChannel->getCurrencyId());
     }
 
     public function filterByCurrencyId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getCurrencyId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getCurrencyId() === $id);
     }
 
     /**
@@ -47,12 +50,12 @@ class SalesChannelCollection extends EntityCollection
      */
     public function getPaymentMethodIds(): array
     {
-        return $this->fmap(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getPaymentMethodId());
+        return $this->fmap(static fn (SalesChannelEntity $salesChannel): string => $salesChannel->getPaymentMethodId());
     }
 
     public function filterByPaymentMethodId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getPaymentMethodId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getPaymentMethodId() === $id);
     }
 
     /**
@@ -60,12 +63,12 @@ class SalesChannelCollection extends EntityCollection
      */
     public function getShippingMethodIds(): array
     {
-        return $this->fmap(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getShippingMethodId());
+        return $this->fmap(static fn (SalesChannelEntity $salesChannel): string => $salesChannel->getShippingMethodId());
     }
 
     public function filterByShippingMethodId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getShippingMethodId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getShippingMethodId() === $id);
     }
 
     /**
@@ -73,12 +76,12 @@ class SalesChannelCollection extends EntityCollection
      */
     public function getCountryIds(): array
     {
-        return $this->fmap(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getCountryId());
+        return $this->fmap(static fn (SalesChannelEntity $salesChannel): string => $salesChannel->getCountryId());
     }
 
     public function filterByCountryId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getCountryId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getCountryId() === $id);
     }
 
     /**
@@ -86,32 +89,32 @@ class SalesChannelCollection extends EntityCollection
      */
     public function getTypeIds(): array
     {
-        return $this->fmap(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getTypeId());
+        return $this->fmap(static fn (SalesChannelEntity $salesChannel): string => $salesChannel->getTypeId());
     }
 
     public function filterByTypeId(string $id): SalesChannelCollection
     {
-        return $this->filter(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getTypeId() === $id);
+        return $this->filter(static fn (SalesChannelEntity $salesChannel): bool => $salesChannel->getTypeId() === $id);
     }
 
     public function getLanguages(): LanguageCollection
     {
         return new LanguageCollection(
-            $this->fmap(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getLanguage())
+            $this->fmap(static fn (SalesChannelEntity $salesChannel): ?LanguageEntity => $salesChannel->getLanguage())
         );
     }
 
     public function getCurrencies(): CurrencyCollection
     {
         return new CurrencyCollection(
-            $this->fmap(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getCurrency())
+            $this->fmap(static fn (SalesChannelEntity $salesChannel): ?CurrencyEntity => $salesChannel->getCurrency())
         );
     }
 
     public function getTypes(): SalesChannelTypeCollection
     {
         return new SalesChannelTypeCollection(
-            $this->fmap(static fn (SalesChannelEntity $salesChannel) => $salesChannel->getType())
+            $this->fmap(static fn (SalesChannelEntity $salesChannel): ?SalesChannelTypeEntity => $salesChannel->getType())
         );
     }
 

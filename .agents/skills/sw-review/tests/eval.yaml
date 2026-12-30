@@ -256,6 +256,16 @@ tasks:
       graders:
           - { type: deterministic, run: node grader.ts, weight: 1.0 }
 
+    - name: guide-hot-path-writes-catch
+      instruction: *skill_runner
+      workspace:
+          - { src: guide/hot-path-writes/catch/input.json, dest: input.json }
+          - { src: guide/hot-path-writes/catch/diff.patch, dest: diff.patch }
+          - { src: guide/hot-path-writes/catch/grader.ts, dest: grader.ts }
+          - *lib
+      graders:
+          - { type: deterministic, run: node grader.ts, weight: 1.0 }
+
     - name: guide-bc-removal-before-major-catch
       instruction: *skill_runner
       workspace:

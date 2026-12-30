@@ -33,9 +33,10 @@ class ProductCriteriaParser extends CriteriaParser
         EntityDefinitionQueryHelper $helper,
         CustomFieldService $customFieldService,
         private readonly AbstractKeyValueStorage $storage,
-        private readonly CriteriaParser $decorated
+        private readonly CriteriaParser $decorated,
+        ?int $precisionThreshold = null,
     ) {
-        parent::__construct($helper, $customFieldService, $storage);
+        parent::__construct($helper, $customFieldService, $storage, $precisionThreshold);
     }
 
     public function parseFilter(Filter $filter, EntityDefinition $definition, string $root, Context $context): BuilderInterface
@@ -66,9 +67,12 @@ class ProductCriteriaParser extends CriteriaParser
                 }
             }
 
-            $query->add(
-                new RangeQuery('visibility_' . $filter->getSalesChannelId(), [RangeFilter::GTE => $filter->getVisibility()]),
-            );
+            // The same preview removes all queries to list the products of every sales channel
+            if ($filter->getQueries() !== []) {
+                $query->add(
+                    new RangeQuery('visibility_' . $filter->getSalesChannelId(), [RangeFilter::GTE => $filter->getVisibility()]),
+                );
+            }
 
             return $query;
         }

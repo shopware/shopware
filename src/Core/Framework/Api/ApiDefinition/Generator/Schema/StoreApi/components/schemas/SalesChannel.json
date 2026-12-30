@@ -122,7 +122,7 @@
                     },
                     "hreflangActive": {
                         "description": "When set to true, the sales channel pages are available in different languages.",
-                        "type": "boolean"
+                        "type": ["boolean", "null"]
                     },
                     "maintenance": {
                         "description": "When `true`, it indicates that the sales channel is undergoing maintenance, and shopping is temporarily unavailable during this period.",

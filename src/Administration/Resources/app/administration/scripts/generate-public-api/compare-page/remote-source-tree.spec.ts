@@ -26,16 +26,9 @@ describe('the break check on commits of a remote', () => {
     const blockMoved = fixtureCase('block-moved');
 
     async function compare(remote: RemoteSource, options?: LoadOptions): Promise<Finding[]> {
-        const [base, head] = await loadSourceTrees(
-            remote,
-            [
-                BASE_COMMIT,
-                HEAD_COMMIT,
-            ],
-            options,
-        );
+        const [base, head] = await loadSourceTrees(remote, [BASE_COMMIT, HEAD_COMMIT], options);
 
-        return explainSourceTrees(base, head, blockMoved.majorFlags).map(summaryOf);
+        return explainSourceTrees(base, head, blockMoved.options).map(summaryOf);
     }
 
     function remoteOf(github = fixtureGitHub(blockMoved)) {

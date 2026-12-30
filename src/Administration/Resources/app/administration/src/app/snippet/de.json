@@ -1,9 +1,21 @@
 {
   "global": {
+    "sw-verify-user-modal": {
+      "buttonVerifyWithSso": "Mit Single Sign-on bestätigen",
+      "titleVerifyWithSso": "Bestätige Deine Identität",
+      "textVerifyWithSso": "Melde Dich erneut bei Deinem Identity Provider an, um fortzufahren.",
+      "failure": {
+        "sso-not-configured": "Die Anmeldung bei Deinem Identity Provider konnte nicht gestartet werden. Bitte versuche es erneut.",
+        "sso-window-blocked": "Dein Browser hat das Anmeldefenster blockiert. Bitte erlaube Pop-ups für die Administration und versuche es erneut.",
+        "no-session": "Die Anmeldung bei Deinem Identity Provider hat keine neue Sitzung ergeben. Bitte versuche es erneut.",
+        "other-user": "Du hast Dich mit einem anderen Konto angemeldet. Zu Deiner Sicherheit wurdest Du abgemeldet."
+      }
+    },
     "error-codes": {
       "FRAMEWORK__MISSING_PRIVILEGE_ERROR": "Fehlende Berechtigungen.",
       "FRAMEWORK__DELETE_RESTRICTED": "Löschen fehlgeschlagen.",
       "c1051bb4-d103-4f74-8988-acbcafc7fdc3": "Dieses Feld darf nicht leer sein.",
+      "463d3548-1caf-11eb-adc1-0242ac120002": "Die eingegebene USt-IdNr. entspricht nicht der erwarteten Struktur.",
       "PARENT_MUST_NOT_BE_EMPTY": "Das vererbende Feld darf nicht leer sein.",
       "INVALID_MEDIA_URL": "Bitte gib eine gültige URL ein, um eine Datei hochzuladen.",
       "CONTENT__MISSING_RULE_TYPE_EXCEPTION": "Du musst einen Typ für diese Regel auswählen.",
@@ -24,7 +36,8 @@
       "THEME__INVALID_SCSS_VAR": "SCSS-Wert \"{value}\" ist nicht gültig für Typ \"{type}\".",
       "DOCUMENT_BASE_CONFIG_INVALID_PAYMENT_DUE_DATE": "Das Zahlungsziel muss ein relatives Datum sein, z. B. \"+14 days\".",
       "INVALID_GARAN_GUARANTEE_MONTHS": "Die Garantiedauer muss leer sein oder ein Halbjahreswert zwischen 30 und 600 Monaten, z. B. 30, 36 oder 42.",
-      "INVALID_GARAN_GUARANTEE_TERMS_URL": "Die URL der Garantiebedingungen muss mit http:// oder https:// beginnen."
+      "INVALID_GARAN_GUARANTEE_TERMS_URL": "Die URL der Garantiebedingungen muss mit http:// oder https:// beginnen.",
+      "ZIP_CODE_INVALID": "Gib eine Postleitzahl im Format des ausgewählten Landes ein."
     },
     "default": {
       "add": "Hinzufügen",
@@ -185,6 +198,7 @@
       "textProjectName": "Administration",
       "textVersion": "Version:",
       "administrator": "Administrator",
+      "firstRoleAndMore": "{role} und weitere",
       "navigation": {
         "label": "Hauptnavigation",
         "mainMenuItemProducts": "Produkte",
@@ -336,6 +350,7 @@
       "labelContextMenuMove": "Verschieben",
       "labelContextMenuSetCover": "Cover-Bild festlegen",
       "labelContextMenuRemoveCover": "Cover entfernen",
+      "tooltipCaptions": "Untertitel: {languages}",
       "notification": {
         "errorBlankItemName": {
           "message": "Das Medium konnte nicht umbenannt werden. Bitte füge einen Dateinamen hinzu."
@@ -371,6 +386,12 @@
       "labelUploading": "Wird hochgeladen ..."
     },
     "sw-media-modal-delete": {
+      "captionFile": {
+        "title": "Untertiteldatei löschen?",
+        "message": "{video} verliert die Untertitel in dieser Sprache: {language}.",
+        "messageLastCaption": "{video} verliert die Untertitel in dieser Sprache: {language}. Das Video hat danach keine Untertitel mehr und Kunden sehen dort keine Untertitel.",
+        "loadError": "Es konnte nicht geprüft werden, ob diese Untertiteldatei mit einem Video verknüpft ist."
+      },
       "titleModal": {
         "media": "Medien löschen",
         "folder": "Ordner löschen",
@@ -485,6 +506,7 @@
       "textNoMedia": "Kein Medium verfügbar"
     },
     "sw-media-preview-v2": {
+      "captionsLoadError": "Nicht alle Untertitel dieses Videos konnten geladen werden.",
       "fallbackVideoTagSupport": "Dein Browser unterstützt diesen Video-Tag nicht",
       "fallbackAudioTagSupport": "Dein Browser unterstützt diesen Audio-Tag nicht",
       "textNoMedia": "Kein Medium verfügbar",
@@ -930,6 +952,9 @@
       }
     },
     "sw-condition-generic": {
+      "timezone": {
+        "placeholder": "Zeitzone auswählen ..."
+      },
       "dayOfWeek": {
         "dayOfWeek": {
           "options": {
@@ -1145,6 +1170,17 @@
       "frequently_used": "Häufig verwendete",
       "recently_searched": "Kürzlich gesucht",
       "flow_sequence": "Flow"
+    },
+    "entity-change": {
+      "titleChanged": "Von {app} geändert",
+      "titleChangedByAnApp": "Von einer App geändert",
+      "messageChanged": "{app} hat diesen Eintrag ({entity}) geändert. Lade neu, um die Änderungen zu sehen; deine nicht gespeicherten Änderungen werden dabei verworfen. Wenn du stattdessen speicherst, überschreiben deine Änderungen die von {app}.",
+      "messageChangedByAnApp": "Eine App hat diesen Eintrag ({entity}) geändert. Lade neu, um die Änderungen zu sehen; deine nicht gespeicherten Änderungen werden dabei verworfen. Wenn du stattdessen speicherst, überschreiben deine Änderungen die der App.",
+      "titleDeleted": "Von {app} gelöscht",
+      "titleDeletedByAnApp": "Von einer App gelöscht",
+      "messageDeleted": "Dieser Eintrag ({entity}) wurde von {app} gelöscht.",
+      "messageDeletedByAnApp": "Dieser Eintrag ({entity}) wurde von einer App gelöscht.",
+      "buttonReload": "Neu laden"
     },
     "day-of-week": {
       "monday": "Montag",

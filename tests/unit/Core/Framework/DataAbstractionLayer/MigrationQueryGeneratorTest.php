@@ -8,6 +8,9 @@ use Doctrine\DBAL\Platforms\MySQL\CollationMetadataProvider;
 use Doctrine\DBAL\Platforms\MySQL\Comparator;
 use Doctrine\DBAL\Platforms\MySQL\DefaultTableOptions;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
 use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Table;
@@ -94,40 +97,39 @@ class MigrationQueryGeneratorTest extends TestCase
 
     private function getOriginalTable(): Table
     {
-        $table = new Table('test');
-
-        $table->addColumn('id', 'string', ['length' => 255]);
-        $table->addColumn('name', 'string', ['length' => 255]);
-        $table->addColumn('created_at', 'datetime');
-        $table->addColumn('updated_at', 'datetime');
-
-        $pk = PrimaryKeyConstraint::editor();
-        $pk->setQuotedColumnNames('id');
-        $table->addPrimaryKeyConstraint($pk->create());
-
-        $table->addIndex(['name']);
-
-        return $table;
+        return Table::editor()
+            ->setUnquotedName('test')
+            ->setColumns(
+                new Column('id', 'string', ['length' => 255]),
+                new Column('name', 'string', ['length' => 255]),
+                new Column('created_at', 'datetime'),
+                new Column('updated_at', 'datetime'),
+            )
+            ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setQuotedColumnNames('id')->create())
+            ->addIndex(Index::editor()->setUnquotedColumnNames('name'))
+            ->create();
     }
 
     private function getNewTable(): Table
     {
-        $table = new Table('test');
-
-        $table->addColumn('id', 'string', ['length' => 255]);
-        $table->addColumn('name', 'string', ['length' => 255]);
-        $table->addColumn('priority', 'integer');
-        $table->addColumn('created_at', 'datetime');
-        $table->addColumn('updated_at', 'datetime');
-        $table->addColumn('test2_id', 'string', ['length' => 255]);
-
-        $table->addForeignKeyConstraint('test2', ['test2_id'], ['id'], [], 'fk_column_id');
-        $pk = PrimaryKeyConstraint::editor();
-        $pk->setQuotedColumnNames('id');
-        $table->addPrimaryKeyConstraint($pk->create());
-
-        $table->addIndex(['priority']);
-
-        return $table;
+        return Table::editor()
+            ->setUnquotedName('test')
+            ->setColumns(
+                new Column('id', 'string', ['length' => 255]),
+                new Column('name', 'string', ['length' => 255]),
+                new Column('priority', 'integer'),
+                new Column('created_at', 'datetime'),
+                new Column('updated_at', 'datetime'),
+                new Column('test2_id', 'string', ['length' => 255]),
+            )
+            ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setQuotedColumnNames('id')->create())
+            ->addForeignKeyConstraint(ForeignKeyConstraint::editor()
+                ->setUnquotedName('fk_column_id')
+                ->setUnquotedReferencingColumnNames('test2_id')
+                ->setUnquotedReferencedTableName('test2')
+                ->setUnquotedReferencedColumnNames('id')
+                ->create())
+            ->addIndex(Index::editor()->setUnquotedColumnNames('priority'))
+            ->create();
     }
 }

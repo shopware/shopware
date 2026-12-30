@@ -217,7 +217,7 @@ class MediaFolderIndexerTest extends TestCase
     }
 
     /**
-     * @param list<array<string, list<array<string, list<array<string, list<array<string, string>>|string>>|string>>|string>> $data
+     * @param list<__recursive<array{children: array{__recursion}}|array{id: string, name: string, configurationId: string, children?: array{__recursion}}>> $data
      * @param list<string> $ids
      */
     private function assertCorrectPathWithOneSubFolderForEachParent(array $data, array $ids, int $depth): void
@@ -243,7 +243,7 @@ class MediaFolderIndexerTest extends TestCase
     }
 
     /**
-     * @return array{list<array<string, list<array<string, list<array<string, list<array<string, string>>|string>>|string>>|string>>, list<string>}
+     * @return array{list<__recursive<array{children: array{__recursion}}|array{id: string, name: string, configurationId: string, children?: array{__recursion}}>>, list<string>}
      */
     private function getData(int $depth): array
     {

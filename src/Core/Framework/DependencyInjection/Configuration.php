@@ -404,7 +404,7 @@ class Configuration implements ConfigurationInterface
                 ->booleanNode('enable_url_upload_feature')->end()
                 ->booleanNode('enable_url_validation')->end()
                 ->scalarNode('url_upload_max_size')->defaultValue(0)
-                    ->validate()->always()->then(static fn ($value) => abs(MemorySizeCalculator::convertToBytes((string) $value)))->end()
+                    ->validate()->always()->then(static fn ($value): int => abs(MemorySizeCalculator::convertToBytes((string) $value)))->end()
                 ->end()
                 ->floatNode('url_upload_timeout')->defaultValue(0.0)->min(0)->end()
                 ->floatNode('external_link_timeout')->defaultValue(0.0)->min(0)->end()
@@ -936,6 +936,11 @@ class Configuration implements ConfigurationInterface
                     ->min(1)
                     ->defaultValue(125)
                 ->end()
+                ->integerNode('indexing_batch_size')
+                    ->info('Default number of IDs per DAL indexing message and entity batch in product and category updaters, also used for Admin OpenSearch document-family expansion.')
+                    ->min(1)
+                    ->defaultValue(500)
+                ->end()
                 ->integerNode('max_rule_prices')
                     ->min(1)
                     ->defaultValue(100)
@@ -946,6 +951,15 @@ class Configuration implements ConfigurationInterface
                             ->min(1)
                             ->defaultValue(30)
                             ->end()
+                ->end()
+                ->end()
+                ->arrayNode('validation')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->arrayNode('ignored_tables')
+                            ->scalarPrototype()->end()
+                        ->end()
+                    ->end()
                 ->end()
             ->end();
 
@@ -1019,7 +1033,7 @@ class Configuration implements ConfigurationInterface
             ->end()
             ->end()
             ->validate()
-                ->ifTrue(static fn (array $v) => $v['increment_storage'] === 'redis' && ($v['config']['connection'] ?? null) === null)
+                ->ifTrue(static fn (array $v): bool => $v['increment_storage'] === 'redis' && ($v['config']['connection'] ?? null) === null)
                 ->thenInvalid('The "config.connection" option is required when "increment_storage" is set to "redis".')
             ->end();
 
@@ -1082,8 +1096,8 @@ class Configuration implements ConfigurationInterface
                 ->scalarNode('max_file_size')
                     ->info('Largest file of a document, in bytes or with a unit, for example 20M. Default: 20M. Cannot be set from an environment variable.')
                     ->defaultValue(20 * 1024 * 1024)
-                    ->validate()->always()->then(static fn ($value) => MemorySizeCalculator::convertToBytes((string) $value))->end()
-                    ->validate()->ifTrue(static fn (int $value) => $value < 1)->thenInvalid('The largest file of a document must be at least 1 byte, %s given.')->end()
+                    ->validate()->always()->then(static fn ($value): int => MemorySizeCalculator::convertToBytes((string) $value))->end()
+                    ->validate()->ifTrue(static fn (int $value): bool => $value < 1)->thenInvalid('The largest file of a document must be at least 1 byte, %s given.')->end()
                 ->end()
             ->end();
 
@@ -1381,9 +1395,9 @@ class Configuration implements ConfigurationInterface
             ->end()
             ->validate()
             ->ifFalse(
-                static fn (array $v) => array_filter(
+                static fn (array $v): bool => array_filter(
                     array_keys($v),
-                    static fn (string $key) => $key !== 'default' && !Uuid::isValid($key)
+                    static fn (string $key): bool => $key !== 'default' && !Uuid::isValid($key)
                 ) === []
             )
             ->thenInvalid('Key must be "default" or a valid UUID')
@@ -1456,7 +1470,7 @@ class Configuration implements ConfigurationInterface
                         ->end()
                     ->end()
                     ->validate()
-                        ->ifTrue(static function ($areas) {
+                        ->ifTrue(static function ($areas): bool {
                             $allowedAreas = ['storefront', 'store_api'];
                             $providedAreas = array_keys($areas);
 
@@ -1529,7 +1543,7 @@ class Configuration implements ConfigurationInterface
                 ->end()
             ->end()
             ->validate()
-                ->ifTrue(static function (array $config) {
+                ->ifTrue(static function (array $config): bool {
                     $policies = array_keys($config['policies'] ?? []);
 
                     // Check default_policies references
@@ -1783,22 +1797,27 @@ class Configuration implements ConfigurationInterface
                     ->defaultValue([])
                 ->end()
                 ->arrayNode('protocol_era')
-                    ->info('MCP protocol revisions each endpoint serves. "legacy" serves the handshake revisions up to 2025-11-25. "auto" also serves the stateless 2026-07-28 revision, and the client picks.')
+                    ->info('MCP protocol revisions each endpoint serves. "auto" (default) serves the handshake revisions up to 2025-11-25 and the stateless 2026-07-28 revision, and the client picks. "legacy" serves only the handshake revisions.')
                     ->addDefaultsIfNotSet()
                     ->children()
                         ->enumNode('admin')
                             ->values([McpServerBuilderCompilerPass::ERA_LEGACY, McpServerBuilderCompilerPass::ERA_AUTO])
-                            ->defaultValue(McpServerBuilderCompilerPass::ERA_LEGACY)
+                            ->defaultValue(McpServerBuilderCompilerPass::ERA_AUTO)
                         ->end()
                         ->enumNode('store_api')
                             ->values([McpServerBuilderCompilerPass::ERA_LEGACY, McpServerBuilderCompilerPass::ERA_AUTO])
-                            ->defaultValue(McpServerBuilderCompilerPass::ERA_LEGACY)
+                            ->defaultValue(McpServerBuilderCompilerPass::ERA_AUTO)
                         ->end()
                     ->end()
                 ->end()
                 ->integerNode('app_tool_timeout')
                     ->info('Timeout in seconds for app webhook MCP tool calls.')
                     ->defaultValue(10)
+                    ->min(1)
+                ->end()
+                ->integerNode('listen_streams_per_principal')
+                    ->info('Open subscriptions/listen streams one Admin API client may hold at the same time on the stateless protocol revision. Each stream holds a PHP worker for up to 25 seconds. The count is per host with the default flock LOCK_DSN and across hosts with a shared lock store like Redis.')
+                    ->defaultValue(3)
                     ->min(1)
                 ->end()
                 ->integerNode('tool_result_cache_ttl')
@@ -1893,6 +1912,18 @@ class Configuration implements ConfigurationInterface
                 ->scalarNode('archive_manifest_url')
                     ->info('Manifest of the archive with all translations. When set, `translation:download` and `translation:install --all` download all locales as one archive.')
                     ->defaultNull()
+                ->end()
+                ->scalarNode('archive_packages_url')
+                    ->info('Base URL of the translation packages. `translation:download --package`, `--release` and `--major` read `<url>/<package>/manifest.json`.')
+                    ->defaultNull()
+                ->end()
+                ->scalarNode('package_files_url')
+                    ->info('Base URL of the single files of a translation package. An installation of a Shopware release reads `<url>/<package>/translations` and `<url>/<package>/crowdin-metadata.json`.')
+                    ->defaultNull()
+                ->end()
+                ->booleanNode('enforce_release_package')
+                    ->info('Always read the translation package of the installed Shopware release. The Administration cannot switch to the newest translations then.')
+                    ->defaultFalse()
                 ->end()
                 ->scalarNode('community_translations_url')->defaultNull()->end()
                 ->scalarNode('documentation_url_snippet_key')->defaultNull()->end()

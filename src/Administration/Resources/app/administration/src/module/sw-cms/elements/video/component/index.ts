@@ -1,4 +1,11 @@
 import type RepositoryType from 'src/core/data/repository.data';
+import useNotification from 'src/app/composables/use-notification';
+import {
+    getVideoCaptions,
+    loadCaptionTracks,
+    releaseCaptionTracks,
+    type CaptionTrack,
+} from 'src/app/service/video-caption.service';
 import template from './sw-cms-el-video.html.twig';
 import './sw-cms-el-video.scss';
 
@@ -15,10 +22,15 @@ export default Component.wrapComponentConfig({
 
     mixins: [Mixin.getByName('cms-element')],
 
-    data(): { mappedDemoMedia: Entity<'media'> | null; mappedDemoMediaFetchId: number } {
+    data(): {
+        mappedDemoMedia: Entity<'media'> | null;
+        mappedDemoMediaFetchId: number;
+        captionTracks: CaptionTrack[];
+    } {
         return {
             mappedDemoMedia: null,
             mappedDemoMediaFetchId: 0,
+            captionTracks: [],
         };
     },
 
@@ -27,12 +39,18 @@ export default Component.wrapComponentConfig({
             return this.repositoryFactory.create('media');
         },
 
-        styles(): { 'min-height': string } {
+        /**
+         * The content box spans the whole slot, so the alignment has to be set on it as well.
+         * On the wrapper alone it only moves a box that already fills the slot.
+         */
+        styles(): { 'min-height': string; 'justify-content': string | null; 'align-items': string | null } {
             return {
                 'min-height':
                     this.element.config.displayMode.value === 'cover' && this.element.config.minHeight.value !== '0'
                         ? this.element.config.minHeight.value
                         : '340px',
+                'justify-content': this.element.config.horizontalAlign?.value || null,
+                'align-items': this.element.config.verticalAlign?.value || null,
             };
         },
 
@@ -100,6 +118,16 @@ export default Component.wrapComponentConfig({
             return cover?.url ?? null;
         },
 
+        // Evaluated by its watcher before the element config is initialized, so both may still be missing
+        videoCaptionsKey(): string {
+            const elementConfig = this.element.config?.media as { source?: string } | undefined;
+            const data: unknown = this.element.data;
+            const elementData = (data as { media?: Entity<'media'> } | undefined)?.media;
+            const media = elementConfig?.source === 'mapped' ? this.mappedDemoMedia : elementData;
+
+            return JSON.stringify(getVideoCaptions(media));
+        },
+
         assetFilter(): (value: string) => string {
             return Filter.getByName('asset');
         },
@@ -119,10 +147,18 @@ export default Component.wrapComponentConfig({
         mediaConfigValue() {
             void this.updateMappedDemoMedia();
         },
+
+        videoCaptionsKey() {
+            void this.loadCaptionTracks();
+        },
     },
 
     created() {
         this.createdComponent();
+    },
+
+    beforeUnmount() {
+        this.beforeUnmountComponent();
     },
 
     methods: {
@@ -131,6 +167,41 @@ export default Component.wrapComponentConfig({
             this.initElementData('video');
             this.loadVideoCoverMedia();
             void this.updateMappedDemoMedia();
+            void this.loadCaptionTracks();
+        },
+
+        beforeUnmountComponent() {
+            releaseCaptionTracks(this.captionTracks);
+        },
+
+        async loadCaptionTracks() {
+            const captionsKey = this.videoCaptionsKey;
+            const captions = JSON.parse(captionsKey) as ReturnType<typeof getVideoCaptions>;
+
+            releaseCaptionTracks(this.captionTracks);
+            this.captionTracks = [];
+
+            if (captions.length === 0) {
+                return;
+            }
+
+            const locale = Shopware.Store.get('session').currentLocale ?? 'en-GB';
+            const { tracks, hasFailures } = await loadCaptionTracks(captions, locale);
+
+            if (hasFailures) {
+                useNotification().createNotificationError({
+                    message: this.$t('global.sw-media-preview-v2.captionsLoadError'),
+                });
+            }
+
+            // The video or its captions changed while the files were loading
+            if (captionsKey !== this.videoCaptionsKey) {
+                releaseCaptionTracks(tracks);
+
+                return;
+            }
+
+            this.captionTracks = tracks;
         },
 
         loadVideoCoverMedia(media?: Entity<'media'> | null) {

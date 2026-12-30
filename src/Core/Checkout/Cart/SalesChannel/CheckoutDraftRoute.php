@@ -131,7 +131,7 @@ class CheckoutDraftRoute
         if ($withMethods) {
             $shippingCriteria = new Criteria();
             $shippingCriteria->getAssociation('prices')
-                ->addFilter(new EqualsAnyFilter('ruleId', [null, ...$context->getRuleIds()]));
+                ->addFilter(new EqualsAnyFilter('ruleId', [null, ...array_values($context->getRuleIds())]));
 
             $shippingMethods = $this->shippingMethodRoute->load(new Request(['onlyAvailable' => true]), $context, $shippingCriteria)->getShippingMethods();
             $paymentMethods = $this->paymentMethodRoute->load(new Request(['onlyAvailable' => true]), $context, new Criteria())->getPaymentMethods();
@@ -140,8 +140,8 @@ class CheckoutDraftRoute
         if ($this->flag($request, 'checkoutGateway', false)) {
             // also adds the cart errors for methods the apps block, which is why it runs without the method lists as well
             $gateway = $this->checkoutGatewayRoute->load(new Request(), $cart, $context);
-            $shippingMethods = $shippingMethods?->filter(static fn (ShippingMethodEntity $method) => $gateway->getShippingMethods()->has($method->getId()));
-            $paymentMethods = $paymentMethods?->filter(static fn (PaymentMethodEntity $method) => $gateway->getPaymentMethods()->has($method->getId()));
+            $shippingMethods = $shippingMethods?->filter(static fn (ShippingMethodEntity $method): bool => $gateway->getShippingMethods()->has($method->getId()));
+            $paymentMethods = $paymentMethods?->filter(static fn (PaymentMethodEntity $method): bool => $gateway->getPaymentMethods()->has($method->getId()));
         }
 
         // the same calculation as `/store-api/shipping-cost/cart`, which asks the checkout gateway for the available methods itself

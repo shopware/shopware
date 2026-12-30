@@ -22,4 +22,9 @@ blocks
       sw_settings_listing_option_general_info_active
       sw_settings_listing_option_general_info_name
       sw_settings_listing_option_general_info_technical_name
+
+position-ids
+  sw-settings-listing-option-general-info  card  host=mt-card  block=sw_settings_listing_option_general_info
+  sw-settings-listing-option-general-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_listing_option_general_info
+  sw-settings-listing-option-general-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_settings_listing_option_general_info
 ```

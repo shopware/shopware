@@ -20,6 +20,9 @@ class ProductVisibilityHydrator extends EntityHydrator
         if (isset($row[$root . '.productId'])) {
             $entity->productId = Uuid::fromBytesToHex($row[$root . '.productId']);
         }
+        if (isset($row[$root . '.productVersionId'])) {
+            $entity->productVersionId = Uuid::fromBytesToHex($row[$root . '.productVersionId']);
+        }
         if (isset($row[$root . '.salesChannelId'])) {
             $entity->salesChannelId = Uuid::fromBytesToHex($row[$root . '.salesChannelId']);
         }
@@ -35,8 +38,7 @@ class ProductVisibilityHydrator extends EntityHydrator
         $entity->salesChannel = $this->manyToOne($row, $root, $definition->getField('salesChannel'), $context);
         $entity->product = $this->manyToOne($row, $root, $definition->getField('product'), $context);
 
-        $this->translate($definition, $entity, $row, $root, $context, $definition->getTranslatedFields());
-        $this->hydrateFields($definition, $entity, $root, $row, $context, $definition->getExtensionFields());
+        $this->hydrateTranslationsAndExtensions($definition, $entity, $root, $row, $context);
 
         return $entity;
     }

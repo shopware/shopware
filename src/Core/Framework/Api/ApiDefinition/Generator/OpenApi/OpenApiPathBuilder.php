@@ -11,12 +11,14 @@ use OpenApi\Annotations\Post;
 use OpenApi\Annotations\Response as OpenApiResponse;
 use OpenApi\Annotations\Tag;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityDefinition;
+use Shopware\Core\Framework\Deprecation\BCChange\BecomesInternal;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\SalesChannel\Entity\SalesChannelDefinitionInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Serializer\NameConverter\CamelCaseToSnakeCaseNameConverter;
 
 #[Package('framework')]
+#[BecomesInternal(version: 'v6.8.0')]
 class OpenApiPathBuilder
 {
     private const EXPERIMENTAL_ANNOTATION_NAME = 'experimental';
@@ -370,7 +372,7 @@ class OpenApiPathBuilder
 
     private function convertToHumanReadable(string $name): string
     {
-        $nameParts = array_map('ucfirst', explode('_', $name));
+        $nameParts = array_map(ucfirst(...), explode('_', $name));
 
         return implode(' ', $nameParts);
     }

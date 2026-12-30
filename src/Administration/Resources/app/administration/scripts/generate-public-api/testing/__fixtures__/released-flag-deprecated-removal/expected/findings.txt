@@ -1,0 +1,6 @@
+Public API check passed: no breaks.
+
+Allowed (1)
+  deprecated_removal  component:sw-example-card/block:sw_example_card_subtitle  current, major
+    The block carries @deprecated tag:v6.8.0, which announced that it goes away.
+    At: src/app/component/base/sw-example-card/sw-example-card.html.twig:1

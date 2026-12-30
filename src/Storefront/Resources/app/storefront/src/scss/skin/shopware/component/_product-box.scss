@@ -5,7 +5,7 @@ Styling for productbox component.
 */
 
 .product-box {
-    --#{$prefix}card-bg: var(--bs-body-bg);
+    --#{$prefix}card-bg: var(--#{$prefix}body-bg);
     border-color: $border-color;
 
     .card-body {

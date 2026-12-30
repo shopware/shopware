@@ -38,4 +38,12 @@ blocks
       sw_customer_detail_base_info_card
         sw_customer_detail_base_info_metadata
       sw_customer_detail_custom_field_sets  [after v-if]
+
+position-ids
+  sw-customer-detail-base-custom-field-sets  card  host=mt-card  block=sw_customer_detail_custom_field_sets
+  sw-customer-detail-base-custom-field-sets__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_custom_field_sets
+  sw-customer-detail-base-custom-field-sets__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_custom_field_sets
+  sw-customer-detail-base-default-addresses  card  host=mt-card  block=sw_customer_detail_base_default_addresses_card
+  sw-customer-detail-base-default-addresses__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_base_default_addresses_card
+  sw-customer-detail-base-default-addresses__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_customer_detail_base_default_addresses_card
 ```

@@ -71,6 +71,8 @@ class MediaEntity extends Entity
 
     protected ?MediaType $mediaType = null;
 
+    protected ?MediaAiOrigin $aiOrigin = null;
+
     protected ?\DateTimeInterface $uploadedAt = null;
 
     protected ?string $alt = null;
@@ -243,6 +245,16 @@ class MediaEntity extends Entity
     public function setMetaData(array $metaData): void
     {
         $this->metaData = $metaData;
+    }
+
+    public function getAiOrigin(): ?MediaAiOrigin
+    {
+        return $this->aiOrigin;
+    }
+
+    public function setAiOrigin(?MediaAiOrigin $aiOrigin): void
+    {
+        $this->aiOrigin = $aiOrigin;
     }
 
     public function getMediaType(): ?MediaType

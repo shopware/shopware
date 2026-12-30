@@ -9,13 +9,16 @@ use Shopware\Core\Content\Rule\Aggregate\RuleCondition\RuleConditionCollection;
 use Shopware\Core\Content\Rule\RuleCollection;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
+use Shopware\Core\Framework\DataAbstractionLayer\Event\EntityWrittenContainerEvent;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
-use Shopware\Core\Framework\DataAbstractionLayer\Write\WriteException;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\DatabaseTransactionBehaviour;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelTestBehaviour;
 use Shopware\Core\Framework\Uuid\Uuid;
+use Shopware\Core\Framework\Validation\Constraint\ArrayOfUuid;
+use Shopware\Core\Test\Assert\WriteViolations;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Type;
 
 /**
  * @internal
@@ -48,29 +51,25 @@ class ShippingStateRuleTest extends TestCase
 
     public function testValidationWithMissingStateIds(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            [
+                '/0/value/operator' => NotBlank::IS_BLANK_ERROR,
+                '/0/value/stateIds' => NotBlank::IS_BLANK_ERROR,
+            ],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingStateRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(2, $exceptions);
-            static::assertSame('/0/value/stateIds', $exceptions[1]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[1]['code']);
-
-            static::assertSame('/0/value/operator', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidationWithEmptyStateIds(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/stateIds' => NotBlank::IS_BLANK_ERROR],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingStateRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -79,20 +78,15 @@ class ShippingStateRuleTest extends TestCase
                         'operator' => ShippingStateRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/stateIds', $exceptions[0]['source']['pointer']);
-            static::assertSame(NotBlank::IS_BLANK_ERROR, $exceptions[0]['code']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidationWithStringStateIds(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/stateIds' => Type::INVALID_TYPE_ERROR],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingStateRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -101,20 +95,15 @@ class ShippingStateRuleTest extends TestCase
                         'operator' => ShippingStateRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(1, $exceptions);
-            static::assertSame('/0/value/stateIds', $exceptions[0]['source']['pointer']);
-            static::assertSame('This value should be of type array.', $exceptions[0]['detail']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testValidationWithArrayOfInvalidStateIdTypes(): void
     {
-        try {
-            $this->conditionRepository->create([
+        WriteViolations::assertRejectedAt(
+            ['/0/value/stateIds' => [ArrayOfUuid::INVALID_TYPE_CODE, ArrayOfUuid::INVALID_TYPE_CODE, ArrayOfUuid::INVALID_TYPE_CODE]],
+            fn (): EntityWrittenContainerEvent => $this->conditionRepository->create([
                 [
                     'type' => (new ShippingStateRule())->getName(),
                     'ruleId' => Uuid::randomHex(),
@@ -123,19 +112,8 @@ class ShippingStateRuleTest extends TestCase
                         'operator' => ShippingStateRule::OPERATOR_EQ,
                     ],
                 ],
-            ], $this->context);
-            static::fail('Exception was not thrown');
-        } catch (WriteException $stackException) {
-            $exceptions = iterator_to_array($stackException->getErrors());
-            static::assertCount(3, $exceptions);
-            static::assertSame('/0/value/stateIds', $exceptions[0]['source']['pointer']);
-            static::assertSame('/0/value/stateIds', $exceptions[1]['source']['pointer']);
-            static::assertSame('/0/value/stateIds', $exceptions[2]['source']['pointer']);
-
-            static::assertSame('The value "STATE-ID-1" is not a valid uuid.', $exceptions[0]['detail']);
-            static::assertSame('The value "1" is not a valid uuid.', $exceptions[1]['detail']);
-            static::assertSame('The value "3" is not a valid uuid.', $exceptions[2]['detail']);
-        }
+            ], $this->context)
+        );
     }
 
     public function testIfRuleIsConsistent(): void

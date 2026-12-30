@@ -60,6 +60,16 @@ const orderFixture = {
     ],
 };
 
+const orderWithShipmentsFixture = {
+    ...orderFixture,
+    primaryOrderDeliveryId: 'first-shipment',
+    deliveries: [
+        { id: 'shipping-discount', position: 3, shippingCosts: { totalPrice: -4.99 } },
+        { id: 'second-shipment', position: 2, shippingCosts: { totalPrice: 4.99 } },
+        { id: 'first-shipment', position: 1, shippingCosts: { totalPrice: 0 } },
+    ],
+};
+
 const defaultProps = {
     order: orderFixture,
     currentDocumentType: {},
@@ -163,5 +173,85 @@ describe('src/module/sw-order/component/sw-order-document-settings-delivery-note
         expect(wrapper.find('.sw-order-document-settings-modal__preview-button-arrow').attributes('disabled')).toBe('false');
         expect(wrapper.find('.sw-order-document-settings-modal__create').attributes()).not.toHaveProperty('disabled');
         expect(wrapper.find('.sw-order-document-settings-modal__create-arrow').attributes('disabled')).toBe('false');
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('should create the delivery note of the selected shipment', async () => {
+        const wrapper = await createWrapper({ ...defaultProps, order: orderWithShipmentsFixture });
+        await flushPromises();
+
+        await wrapper
+            .find('.sw-order-document-settings-delivery-note-modal__shipment .mt-select-selection-list__input')
+            .trigger('click');
+        await flushPromises();
+
+        const options = wrapper.findAll('.sw-order-document-settings-delivery-note-modal__shipment .mt-select-result');
+        expect(options.map((option) => option.attributes('data-testid'))).toEqual([
+            'mt-select-option--',
+            'mt-select-option--first-shipment',
+            'mt-select-option--second-shipment',
+        ]);
+
+        await wrapper.find('.mt-select-option--second-shipment').trigger('click');
+        await flushPromises();
+
+        await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.emitted('document-create')[0][0].custom.orderDeliveryId).toBe('second-shipment');
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('should create the delivery note of the whole order by default', async () => {
+        const wrapper = await createWrapper({ ...defaultProps, order: orderWithShipmentsFixture });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-order-document-settings-delivery-note-modal__shipment input').element.value).toBe(
+            'sw-order.documentModal.labelWholeOrder',
+        );
+
+        await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.emitted('document-create')[0][0].custom).not.toHaveProperty('orderDeliveryId');
+    });
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])(
+        'should create the delivery note of the whole order when it is selected again',
+        async () => {
+            const wrapper = await createWrapper({ ...defaultProps, order: orderWithShipmentsFixture });
+            await flushPromises();
+
+            const shipmentSelect = '.sw-order-document-settings-delivery-note-modal__shipment';
+            await wrapper.find(`${shipmentSelect} .mt-select-selection-list__input`).trigger('click');
+            await flushPromises();
+            await wrapper.find(`${shipmentSelect} .mt-select-option--second-shipment`).trigger('click');
+            await flushPromises();
+
+            await wrapper.find(`${shipmentSelect} .mt-select-selection-list__input`).trigger('click');
+            await flushPromises();
+            await wrapper.find(`${shipmentSelect} .mt-select-option--`).trigger('click');
+            await flushPromises();
+
+            await wrapper.find('.sw-order-document-settings-modal__create').trigger('click');
+            await flushPromises();
+
+            expect(wrapper.emitted('document-create')[0][0].custom).not.toHaveProperty('orderDeliveryId');
+        },
+    );
+
+    /** @characterization */
+    it.activeFeatureFlags(['v6.8.0.0'])('should not offer a shipment for an order with one shipment', async () => {
+        const wrapper = await createWrapper({
+            ...defaultProps,
+            order: {
+                ...orderWithShipmentsFixture,
+                deliveries: orderWithShipmentsFixture.deliveries.filter(({ id }) => id !== 'second-shipment'),
+            },
+        });
+        await flushPromises();
+
+        expect(wrapper.find('.sw-order-document-settings-delivery-note-modal__shipment').exists()).toBe(false);
     });
 });

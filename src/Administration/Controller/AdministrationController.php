@@ -98,27 +98,13 @@ class AdministrationController extends AbstractController
         private readonly CacheInvalidator $cacheInvalidator,
         private readonly string $refreshTokenTtl = 'P1W',
     ) {
-        // param is only available if the elasticsearch bundle is enabled
-        $this->esAdministrationEnabled = $params->has('elasticsearch.administration.enabled')
-            ? $params->get('elasticsearch.administration.enabled')
-            : false;
-        $this->esStorefrontEnabled = $params->has('elasticsearch.enabled')
-            ? $params->get('elasticsearch.enabled')
-            : false;
-        $this->productStreamIndexingEnabled = $params->has('shopware.product_stream.indexing')
-            ? $params->get('shopware.product_stream.indexing')
-            : true;
-        $this->hideUpdateModule = $params->has('shopware.auto_update.hide_module')
-            ? (bool) $params->get('shopware.auto_update.hide_module')
-            : false;
+        // param is only available if the Elasticsearch bundle is enabled
+        $this->esAdministrationEnabled = $params->has('elasticsearch.administration.enabled') && $params->get('elasticsearch.administration.enabled');
+        $this->esStorefrontEnabled = $params->has('elasticsearch.enabled') && $params->get('elasticsearch.enabled');
+        $this->productStreamIndexingEnabled = $params->has('shopware.product_stream.indexing') && $params->get('shopware.product_stream.indexing');
+        $this->hideUpdateModule = $params->has('shopware.auto_update.hide_module') && $params->get('shopware.auto_update.hide_module');
     }
 
-    #[Route(
-        path: '/%shopware_administration.path_name%',
-        name: 'administration.index',
-        defaults: ['auth_required' => false],
-        methods: [Request::METHOD_GET]
-    )]
     public function index(Request $request, Context $context): Response
     {
         $template = $this->finder->find('@Administration/administration/index.html.twig');
@@ -190,7 +176,7 @@ class AdministrationController extends AbstractController
         $criteria = (new Criteria())->addAssociation('locale');
 
         $languages = $this->languageRepository->search($criteria, $context);
-        $installedLocales = $languages->getEntities()->reduce(static function (array $accumulator, LanguageEntity $language) {
+        $installedLocales = $languages->getEntities()->reduce(static function (array $accumulator, LanguageEntity $language): array {
             $locale = $language->getLocale();
             if ($locale !== null) {
                 $accumulator[$language->getId()] = $locale->getCode();
@@ -221,12 +207,6 @@ class AdministrationController extends AbstractController
         return new JsonResponse(['ips' => $ips]);
     }
 
-    #[Route(
-        path: '/%shopware_administration.path_name%/{pluginName}/index.html',
-        name: 'administration.plugin.index',
-        defaults: ['auth_required' => false],
-        methods: [Request::METHOD_GET]
-    )]
     public function pluginIndex(string $pluginName): Response
     {
         try {
@@ -426,7 +406,7 @@ class AdministrationController extends AbstractController
     {
         $sortedSupportedApiVersions = array_values($this->supportedApiVersions);
 
-        usort($sortedSupportedApiVersions, static fn (int $version1, int $version2) => \version_compare((string) $version1, (string) $version2));
+        usort($sortedSupportedApiVersions, static fn (int $version1, int $version2): int => \version_compare((string) $version1, (string) $version2));
 
         return array_pop($sortedSupportedApiVersions);
     }

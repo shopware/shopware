@@ -42,12 +42,7 @@ export function createSkeletonAdmin(projectRoot: string): string {
         'administration',
     );
 
-    for (const fileName of [
-        'admin-types.d.ts',
-        'spec-types.d.ts',
-        'eslint.mjs',
-        'legacy-twig.mjs',
-    ]) {
+    for (const fileName of ['admin-types.d.ts', 'spec-types.d.ts', 'eslint.mjs', 'legacy-twig.mjs']) {
         writeFile(path.join(administrationRoot, 'extension-tooling', fileName));
     }
 
@@ -64,6 +59,58 @@ export function createSkeletonAdmin(projectRoot: string): string {
     writeFile(path.join(administrationRoot, 'package.json'), '{"name":"administration","version":"1.0.0"}\n');
 
     return administrationRoot;
+}
+
+/** Lets a skeleton Administration run the real ESLint and vue-tsc. */
+export function linkRealToolchain(administrationRoot: string): void {
+    fs.rmSync(path.join(administrationRoot, 'node_modules'), { recursive: true, force: true });
+    fs.symlinkSync(path.join(realAdministrationRoot, 'node_modules'), path.join(administrationRoot, 'node_modules'), 'dir');
+}
+
+/**
+ * Replaces the skeleton's stub extension-tooling assets with the real preset,
+ * bridge factory, and type surface — required when a scaffolded (auto-bridged)
+ * config must actually resolve as composing under the live probe.
+ */
+export function copyRealTooling(administrationRoot: string): void {
+    const toolingDir = path.join(administrationRoot, 'extension-tooling');
+
+    for (const toolingFile of fs.readdirSync(path.join(realAdministrationRoot, 'extension-tooling'))) {
+        fs.copyFileSync(
+            path.join(realAdministrationRoot, 'extension-tooling', toolingFile),
+            path.join(toolingDir, toolingFile),
+        );
+    }
+}
+
+/** A component of a fake Administration: its name, its Twig template and the folder it lives in. */
+export interface FakeAdminComponent {
+    name: string;
+    template: string;
+    folder?: string;
+}
+
+/**
+ * Registers the components in the source of a fake Administration, so setup
+ * builds public API data from them.
+ */
+export function writeAdminComponents(administrationRoot: string, components: FakeAdminComponent[]): void {
+    const moduleRoot = path.join(administrationRoot, 'src', 'module', 'sw-example');
+
+    writeFile(
+        path.join(moduleRoot, 'index.js'),
+        components.map(
+            ({ name, folder = name }) => `Shopware.Component.register('${name}', () => import('./component/${folder}'));`,
+        ),
+    );
+
+    for (const { name, template, folder = name } of components) {
+        writeFile(path.join(moduleRoot, 'component', folder, 'index.js'), [
+            `import template from './${name}.html.twig';`,
+            'export default { template };',
+        ]);
+        writeFile(path.join(moduleRoot, 'component', folder, `${name}.html.twig`), template);
+    }
 }
 
 /**
@@ -152,6 +199,9 @@ export function createVendorAdmin(projectRoot: string, options: { entitySchema: 
 
     fs.symlinkSync(path.join(realAdministrationRoot, 'node_modules'), path.join(administrationRoot, 'node_modules'), 'dir');
     fs.symlinkSync(path.join(realAdministrationRoot, 'eslint-rules'), path.join(administrationRoot, 'eslint-rules'), 'dir');
+    // The package ships both: the spec type surface reaches the Jest harness types in test/, and they import scripts/.
+    fs.symlinkSync(path.join(realAdministrationRoot, 'test'), path.join(administrationRoot, 'test'), 'dir');
+    fs.symlinkSync(path.join(realAdministrationRoot, 'scripts'), path.join(administrationRoot, 'scripts'), 'dir');
     fs.copyFileSync(path.join(realAdministrationRoot, 'package.json'), path.join(administrationRoot, 'package.json'));
 
     return administrationRoot;

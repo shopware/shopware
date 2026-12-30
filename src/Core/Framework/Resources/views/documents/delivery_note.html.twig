@@ -23,8 +23,8 @@ The blocks from the templates in the /includes folder can be overwritten directl
     {% set deliveryLineItemQuantities = (documentV2 ?? false) ? config.deliveryLineItemQuantities : deliveryLineItemQuantities ?? null %}
 
     {% set firstDelivery = deliveryLineItemQuantities is null ? order.deliveries|first : orderDelivery %}
-    {% set deliveryAddressId = firstDelivery.shippingOrderAddressId %}
-    {% set deliveryAddress = order.addresses.get(deliveryAddressId) %}
+    {% set deliveryAddressId = firstDelivery.shippingOrderAddressId ?? null %}
+    {% set deliveryAddress = deliveryAddressId is not null ? order.addresses.get(deliveryAddressId) : null %}
 
 {% block document_recipient %}
     {% if config.displayReturnAddress %}

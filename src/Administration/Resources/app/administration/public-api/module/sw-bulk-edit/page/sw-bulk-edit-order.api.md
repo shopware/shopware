@@ -36,6 +36,8 @@ data
   transactionStatus: any
 
 computed
+  customFieldSetCriteria: any  [deprecated tag:v6.8.0]
+  customFieldSetRepository: any  [deprecated tag:v6.8.0]
   documentsFormFields: any
   hasChanges: any
   hasInvalidDocumentGenerationConfig: any
@@ -80,6 +82,20 @@ blocks
     sw_bulk_edit_order_search_bar
     sw_bulk_edit_order_smart_bar_header
 
-notes
-  unresolved computed ...deprecatedComputed
+position-ids
+  sw-bulk-edit-order-custom-fields  card  host=mt-card  block=sw_bulk_edit_order_custom_field_card
+  sw-bulk-edit-order-custom-fields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_custom_field_card
+  sw-bulk-edit-order-custom-fields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_custom_field_card
+  sw-bulk-edit-order-documents  card  host=mt-card  block=sw_bulk_edit_order_content_documents
+  sw-bulk-edit-order-documents__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_content_documents
+  sw-bulk-edit-order-documents__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_content_documents
+  sw-bulk-edit-order-restricted-fields  card  host=mt-card  block=sw_bulk_edit_order_content
+  sw-bulk-edit-order-restricted-fields__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_content
+  sw-bulk-edit-order-restricted-fields__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_content
+  sw-bulk-edit-order-status  card  host=mt-card  block=sw_bulk_edit_order_content_order_status_card
+  sw-bulk-edit-order-status__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_content_order_status_card
+  sw-bulk-edit-order-status__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_content_order_status_card
+  sw-bulk-edit-order-tags  card  host=mt-card  block=sw_bulk_edit_order_tags_card
+  sw-bulk-edit-order-tags__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_tags_card
+  sw-bulk-edit-order-tags__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_bulk_edit_order_tags_card
 ```

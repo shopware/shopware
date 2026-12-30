@@ -49,4 +49,9 @@ methods
 
 blocks
   sw_generic_cms_page_assignment  [private]
+
+position-ids
+  sw-generic-cms-page-assignment  card  host=mt-card  block=sw_generic_cms_page_assignment  [public]
+  sw-generic-cms-page-assignment__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_generic_cms_page_assignment  [public]
+  sw-generic-cms-page-assignment__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_generic_cms_page_assignment  [public]
 ```

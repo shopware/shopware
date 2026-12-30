@@ -24,7 +24,7 @@ trait CountryAddToSalesChannelTestBehaviour
 
         $countryIds = array_merge([
             ['id' => $this->getValidCountryId($salesChannelId)],
-        ], array_map(static fn (string $countryId) => ['id' => $countryId], $additionalCountryIds));
+        ], array_map(static fn (string $countryId): array => ['id' => $countryId], $additionalCountryIds));
 
         $salesChannelRepository->update([[
             'id' => $salesChannelId,

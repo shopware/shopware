@@ -59,12 +59,7 @@ describe('scripts/codemods/sfc-migration/run-sfc-migration', () => {
         const runCli = (...args: string[]): { status: number | null; output: string } => {
             const result = spawnSync(
                 process.execPath,
-                [
-                    '-r',
-                    'ts-node/register/transpile-only',
-                    path.join(__dirname, 'run-sfc-migration.ts'),
-                    ...args,
-                ],
+                ['-r', 'ts-node/register/transpile-only', path.join(__dirname, 'run-sfc-migration.ts'), ...args],
                 { cwd: process.cwd(), encoding: 'utf8' },
             );
 
@@ -357,7 +352,9 @@ describe('scripts/codemods/sfc-migration/run-sfc-migration', () => {
         });
 
         it('carries the inline overrides through, which own no component directory', () => {
-            expect(result.inlineOverrides).toEqual([{ file: path.join(tmpDir, 'index.js'), name: 'sw-simple-card' }]);
+            expect(result.inlineRegistrations).toEqual([
+                expect.objectContaining({ file: path.join(tmpDir, 'index.js'), kind: 'override', name: 'sw-simple-card' }),
+            ]);
         });
 
         it('is idempotent: a second run reports already-migrated and re-converts nothing', async () => {

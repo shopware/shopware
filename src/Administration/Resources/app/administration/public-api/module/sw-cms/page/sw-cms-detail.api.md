@@ -32,6 +32,7 @@ data
   currentMappingEntityRepo: any  [private]
   demoEntityId: any  [private]
   isDefaultLayout: any  [private]
+  isLeaving: any  [private] [private]
   isLoading: any  [private]
   isSaveSuccessful: any  [private]
   missingElements: any  [private]
@@ -59,6 +60,7 @@ computed
   demoProductCriteria: any  [private]
   hasPageErrors: any  [private]
   identifier: any  [private]
+  isLiveVersion: any  [private] [private]
   isProductPage: any  [private]
   layoutVersionContext: any  [private]
   loadPageCriteria: any  [private]
@@ -112,6 +114,7 @@ methods
   onDeviceViewChange(view: any): any  [private]
   onOpenLayoutAssignment(): any  [private]
   onOpenLayoutSetAsDefault(): any  [private]
+  onPageNotFound(): any  [private] [private]
   onPageSave(debounced?: any = false): any  [private]
   onPageTypeChange(pageType: any): any  [private]
   onPageUpdate(): any  [private]
@@ -180,6 +183,9 @@ blocks
 crossings
   v-if  sw_cms_detail_stage_empty_stage -> sw_cms_detail_stage  [private]
   v-if  sw_cms_detail_stage_form_view -> sw_cms_detail_stage_wrapper  [private]
+
+data-sets
+  sw-cms-detail__page  path=page  [public]
 
 refs
   cmsSidebar  -> sw-cms-sidebar  block=sw_cms_detail_sidebar  [private]

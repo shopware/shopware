@@ -268,7 +268,7 @@ class ClientProfiler extends Client
         }
 
         if (\is_array($index)) {
-            $index = implode(',', array_map('trim', $index));
+            $index = implode(',', array_map(trim(...), $index));
         }
 
         return $index . '/' . $endpoint;

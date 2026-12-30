@@ -11,7 +11,8 @@
                     "id",
                     "mediaId",
                     "width",
-                    "height"
+                    "height",
+                    "aiOrigin"
                 ],
                 "properties": {
                     "id": {
@@ -45,6 +46,18 @@
                     },
                     "path": {
                         "type": ["string", "null"]
+                    },
+                    "aiOrigin": {
+                        "description": "AI origin of the thumbnail's media, when the media is loaded with it. Runtime field, cannot be used as part of the criteria.",
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MediaAiOrigin"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "readOnly": true
                     },
                     "customFields": {
                         "type": ["object", "null"]

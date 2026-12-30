@@ -12,6 +12,7 @@ use Shopware\Core\Framework\Extensions\ExtensionDispatcher;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\RateLimiter\RateLimiter;
+use Shopware\Core\Framework\RateLimiter\RateLimitKey;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -62,7 +63,7 @@ class RevocationRequestRoute extends AbstractRevocationRequestRoute
     private function _request(RequestDataBag $dataBag, SalesChannelContext $context): RevocationRequestRouteResponse
     {
         if (($request = $this->requestStack->getMainRequest()) !== null && $request->getClientIp() !== null) {
-            $this->rateLimiter->ensureAccepted(RateLimiter::REVOCATION_REQUEST_FORM, $request->getClientIp());
+            $this->rateLimiter->ensureAccepted(RateLimiter::REVOCATION_REQUEST_FORM, RateLimitKey::getNetworkKey($request->getClientIp()));
         }
 
         EmailIdnConverter::encodeDataBag($dataBag);

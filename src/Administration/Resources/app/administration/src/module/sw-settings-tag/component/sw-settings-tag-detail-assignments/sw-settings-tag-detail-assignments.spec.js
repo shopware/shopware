@@ -378,6 +378,88 @@ describe('module/sw-settings-tag/component/sw-settings-tag-detail-assignments', 
         expect(selectedAssignments.hasOwnProperty('2')).toBeFalsy();
     });
 
+    /**
+     * Only the first 25 variants inheriting a newly added or removed tag were taken into account
+     * when the list was limited to selected entities.
+     * @regression
+     * @see https://github.com/shopware/shopware/pull/24005
+     */
+    describe('variants inheriting a changed tag', () => {
+        const variantIds = Array.from({ length: 30 }, (_, index) => `variant-${index}`);
+
+        async function getListedIdFilters(toBeAdded, toBeDeleted) {
+            const listCriteria = [];
+
+            mount(
+                await wrapTestComponent('sw-settings-tag-detail-assignments', {
+                    sync: true,
+                }),
+                {
+                    props: {
+                        tag: { id: '123', isNew: () => false },
+                        toBeAdded: { products: toBeAdded },
+                        toBeDeleted: { products: toBeDeleted },
+                        property: 'products',
+                        entity: 'product',
+                    },
+                    global: {
+                        provide: {
+                            repositoryFactory: {
+                                create: () => ({
+                                    searchIds: (criteria) => {
+                                        const data = variantIds.slice(0, criteria.limit ?? undefined);
+
+                                        return Promise.resolve({ data, total: data.length });
+                                    },
+                                    search: (criteria) => {
+                                        listCriteria.push(criteria);
+
+                                        return Promise.resolve(Object.assign([], { total: 0, aggregations: {} }));
+                                    },
+                                }),
+                            },
+                            searchRankingService: {
+                                isValidTerm: () => false,
+                            },
+                        },
+                        stubs: {
+                            'sw-card-section': true,
+                            'sw-container': true,
+                            'sw-card-filter': true,
+                            'sw-data-grid': true,
+                            'sw-entity-listing': true,
+                        },
+                    },
+                },
+            );
+            await flushPromises();
+
+            const findIdFilters = (filter, negated = false) => {
+                if (filter.type === 'equalsAny' && filter.field === 'id') {
+                    return [{ negated, ids: filter.value.split('|') }];
+                }
+
+                return (filter.queries ?? []).flatMap((query) => findIdFilters(query, negated || filter.type === 'not'));
+            };
+
+            return listCriteria.at(-1).filters.flatMap((filter) => findIdFilters(filter));
+        }
+
+        /** @regression */
+        it('should list every variant inheriting a newly added tag', async () => {
+            const idFilters = await getListedIdFilters({ parent: { id: 'parent' } }, {});
+
+            expect(idFilters).toContainEqual({ negated: false, ids: variantIds });
+        });
+
+        /** @regression */
+        it('should hide every variant inheriting a removed tag', async () => {
+            const idFilters = await getListedIdFilters({}, { parent: { id: 'parent' } });
+
+            expect(idFilters).toContainEqual({ negated: true, ids: variantIds });
+        });
+    });
+
     it('should increase and decrease counts on non existent properties', async () => {
         const wrapper = await createWrapper();
         await flushPromises();

@@ -111,7 +111,7 @@ class PluginListCommandTest extends TestCase
         static::assertSame(0, $commandTester->getStatusCode());
         static::assertStringEqualsFile(
             __DIR__ . '/../_assertions/PluginListCommandTest-testCommand.txt',
-            implode("\n", array_map('trim', explode("\n", trim($commandTester->getDisplay())))) . "\n"
+            implode("\n", array_map(trim(...), explode("\n", trim($commandTester->getDisplay())))) . "\n"
         );
     }
 

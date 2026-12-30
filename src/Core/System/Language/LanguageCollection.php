@@ -5,6 +5,7 @@ namespace Shopware\Core\System\Language;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityCollection;
 use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\System\Locale\LocaleCollection;
+use Shopware\Core\System\Locale\LocaleEntity;
 
 /**
  * @extends EntityCollection<LanguageEntity>
@@ -19,12 +20,12 @@ class LanguageCollection extends EntityCollection
      */
     public function getParentIds(): array
     {
-        return $this->fmap(static fn (LanguageEntity $language) => $language->getParentId());
+        return $this->fmap(static fn (LanguageEntity $language): ?string => $language->getParentId());
     }
 
     public function filterByParentId(string $id): LanguageCollection
     {
-        return $this->filter(static fn (LanguageEntity $language) => $language->getParentId() === $id);
+        return $this->filter(static fn (LanguageEntity $language): bool => $language->getParentId() === $id);
     }
 
     /**
@@ -32,18 +33,18 @@ class LanguageCollection extends EntityCollection
      */
     public function getLocaleIds(): array
     {
-        return $this->fmap(static fn (LanguageEntity $language) => $language->getLocaleId());
+        return $this->fmap(static fn (LanguageEntity $language): string => $language->getLocaleId());
     }
 
     public function filterByLocaleId(string $id): LanguageCollection
     {
-        return $this->filter(static fn (LanguageEntity $language) => $language->getLocaleId() === $id);
+        return $this->filter(static fn (LanguageEntity $language): bool => $language->getLocaleId() === $id);
     }
 
     public function getLocales(): LocaleCollection
     {
         return new LocaleCollection(
-            $this->fmap(static fn (LanguageEntity $language) => $language->getLocale())
+            $this->fmap(static fn (LanguageEntity $language): ?LocaleEntity => $language->getLocale())
         );
     }
 

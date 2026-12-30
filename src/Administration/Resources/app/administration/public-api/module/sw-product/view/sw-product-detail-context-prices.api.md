@@ -104,13 +104,21 @@ blocks
         sw_product_detail_prices_empty_state_image  [deprecated tag:v6.8.0]
         sw_product_detail_prices_price_empty_state__inherit_switch
         sw_product_detail_prices_price_empty_state_select_rule  [after v-if]
-        sw_product_detail_prices_price_empty_state_text
-          sw_product_detail_prices_price_empty_state_text_child
-            sw_product_detail_prices_price_empty_state_text_inherited
-              sw_product_detail_prices_price_empty_state_text_link
-            sw_product_detail_prices_price_empty_state_text_not_inherited
-          sw_product_detail_prices_price_empty_state_text_empty
+        sw_product_detail_prices_price_empty_state_text  [deprecated tag:v6.8.0]
+          sw_product_detail_prices_price_empty_state_text_child  [deprecated tag:v6.8.0]
+            sw_product_detail_prices_price_empty_state_text_inherited  [deprecated tag:v6.8.0]
+              sw_product_detail_prices_price_empty_state_text_link  [deprecated tag:v6.8.0]
+            sw_product_detail_prices_price_empty_state_text_not_inherited  [deprecated tag:v6.8.0]
+          sw_product_detail_prices_price_empty_state_text_empty  [deprecated tag:v6.8.0]
 
 crossings
   v-if  sw_product_detail_prices_price_card_price_group_grid -> sw_product_detail_prices_price_card_price_group_empty_state
+
+position-ids
+  sw-product-detail-context-prices-context-price  card  host=mt-card  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-context-price__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-context-price__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-empty-state-card  card  host=mt-card  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-empty-state-card__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_prices_price_card
+  sw-product-detail-context-prices-empty-state-card__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_product_detail_prices_price_card
 ```

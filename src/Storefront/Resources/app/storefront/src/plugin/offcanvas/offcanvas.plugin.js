@@ -8,6 +8,20 @@ const OFF_CANVAS_FULLWIDTH_CLASS = 'is-fullwidth';
 const OFF_CANVAS_CLOSE_TRIGGER_CLASS = 'js-offcanvas-close';
 const REMOVE_OFF_CANVAS_DELAY = 350;
 const backgroundAccessibilityStates = new WeakMap();
+let closeOnPopState = null;
+let historyBackTimeout = null;
+
+function removeOffCanvasHistoryEntry() {
+    if (window.history.state !== 'offcanvas-open' || historyBackTimeout) {
+        return;
+    }
+
+    window.removeEventListener('popstate', closeOnPopState);
+    historyBackTimeout = window.setTimeout(() => {
+        historyBackTimeout = null;
+        window.history.back();
+    });
+}
 
 /**
  * OffCanvas uses Bootstraps OffCanvas JavaScript implementation
@@ -140,7 +154,14 @@ class OffCanvasSingleton {
         }, { once: true });
 
         OffCanvasSingleton.bsOffcanvas.show();
-        window.history.pushState('offcanvas-open', '');
+
+        // An OffCanvas that opens right after another one closed reuses its history entry.
+        if (historyBackTimeout) {
+            window.clearTimeout(historyBackTimeout);
+            historyBackTimeout = null;
+        } else {
+            window.history.pushState('offcanvas-open', '');
+        }
 
         // if a callback function is being injected execute it after opening the OffCanvas
         if (typeof callback === 'function') {
@@ -177,9 +198,12 @@ class OffCanvasSingleton {
             };
 
             offCanvas.addEventListener('hide.bs.offcanvas', onBsClose);
+            offCanvas.addEventListener('hide.bs.offcanvas', removeOffCanvasHistoryEntry);
         });
 
-        window.addEventListener('popstate', this.close.bind(this, delay), { once: true });
+        window.removeEventListener('popstate', closeOnPopState);
+        closeOnPopState = this.close.bind(this, delay);
+        window.addEventListener('popstate', closeOnPopState, { once: true });
         const closeTriggers = document.querySelectorAll(`.${OFF_CANVAS_CLOSE_TRIGGER_CLASS}`);
         closeTriggers.forEach(trigger => {
             trigger.addEventListener(event, this.close.bind(this, delay));

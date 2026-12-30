@@ -70,4 +70,15 @@ blocks
       sw_mail_header_footer_detail_content_language_info
     sw_mail_header_footer_detail_header
     sw_mail_header_footer_detail_language_switch
+
+position-ids
+  sw-mail-header-footer-detail-basic-info  card  host=mt-card  block=sw_mail_header_footer_detail_basic_info
+  sw-mail-header-footer-detail-basic-info__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_basic_info
+  sw-mail-header-footer-detail-basic-info__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_basic_info
+  sw-mail-header-footer-detail-content-footer  card  host=mt-card  block=sw_mail_header_footer_detail_content_footer
+  sw-mail-header-footer-detail-content-footer__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_content_footer
+  sw-mail-header-footer-detail-content-footer__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_content_footer
+  sw-mail-header-footer-detail-content-header  card  host=mt-card  block=sw_mail_header_footer_detail_content_header
+  sw-mail-header-footer-detail-content-header__after  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_content_header
+  sw-mail-header-footer-detail-content-header__before  componentSection  host=mt-card>sw-extension-component-section  block=sw_mail_header_footer_detail_content_header
 ```

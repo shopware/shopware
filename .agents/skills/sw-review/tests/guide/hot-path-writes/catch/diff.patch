@@ -1,0 +1,178 @@
+diff --git a/src/Core/Content/Product/DataAbstractionLayer/CheapestPriceUpdater.php b/src/Core/Content/Product/DataAbstractionLayer/CheapestPriceUpdater.php
+index be40ae689d1..32c93e76200 100644
+--- a/src/Core/Content/Product/DataAbstractionLayer/CheapestPriceUpdater.php
++++ b/src/Core/Content/Product/DataAbstractionLayer/CheapestPriceUpdater.php
+@@ -13,64 +13,73 @@ use Shopware\Core\Framework\DataAbstractionLayer\Doctrine\RetryableQuery;
+ use Shopware\Core\Framework\Log\Package;
+ use Shopware\Core\Framework\Util\Json;
+ use Shopware\Core\Framework\Uuid\Uuid;
+ 
+ #[Package('framework')]
+ class CheapestPriceUpdater
+ {
+     /**
+      * @internal
+      */
+     public function __construct(
+         private readonly Connection $connection,
+         private readonly AbstractCheapestPriceQuantitySelector $quantitySelector,
+         private readonly EventDispatcherInterface $dispatcher
+     ) {
+     }
+ 
+     /**
+      * @param array<string> $parentIds
+      */
+     public function update(array $parentIds, Context $context): void
+     {
+         $parentIds = array_unique(array_filter($parentIds));
+ 
+         if ($parentIds === []) {
+             return;
+         }
+ 
+         $all = $this->fetchPrices($parentIds, $context);
+ 
+         $versionId = Uuid::fromHexToBytes($context->getVersionId());
+ 
++        RetryableQuery::retryable($this->connection, function () use ($parentIds, $versionId): void {
++            $this->connection->executeStatement(
++                'UPDATE product SET cheapest_price = NULL
++                 WHERE parent_id IN (:ids) AND version_id = :version AND cheapest_price IS NOT NULL',
++                ['ids' => Uuid::fromHexToBytesList(array_values($parentIds)), 'version' => $versionId],
++                ['ids' => ArrayParameterType::BINARY]
++            );
++        });
++
+         $cheapestPrice = new RetryableQuery(
+             $this->connection,
+             $this->connection->prepare('UPDATE product SET cheapest_price = :price WHERE id = :id AND version_id = :version')
+         );
+ 
+         $accessorQuery = new RetryableQuery(
+             $this->connection,
+             $this->connection->prepare('UPDATE product SET cheapest_price_accessor = :accessor WHERE id = :id AND version_id = :version')
+         );
+ 
+         // Pre-load the existing cheapest-price accessors of all variants for every parent in a single
+         // query, keyed by parent id, instead of issuing one SELECT per parent inside the loop below.
+         $existingAccessorsByParent = [];
+         if ($all !== []) {
+             $rows = $this->connection->fetchAllAssociative(
+                 'SELECT LOWER(HEX(`parent_id`)) AS parentId, `id` AS id, `cheapest_price_accessor` AS accessor
+                  FROM product
+                  WHERE `parent_id` IN (:ids) AND `version_id` = :version',
+                 ['ids' => Uuid::fromHexToBytesList(array_keys($all)), 'version' => $versionId],
+                 ['ids' => ArrayParameterType::BINARY]
+             );
+ 
+             foreach ($rows as $row) {
+                 $existingAccessorsByParent[$row['parentId']][$row['id']] = $row['accessor'];
+             }
+         }
+ 
+         $variantIdsUpdated = [];
+ 
+         foreach ($all as $productId => $prices) {
+             $container = new CheapestPriceContainer($prices);
+ 
+diff --git a/tests/integration/Core/Content/Product/DataAbstractionLayer/CheapestPrice/CheapestPriceUpdaterTest.php b/tests/integration/Core/Content/Product/DataAbstractionLayer/CheapestPrice/CheapestPriceUpdaterTest.php
+index 6d750373244..ab5cce696e2 100644
+--- a/tests/integration/Core/Content/Product/DataAbstractionLayer/CheapestPrice/CheapestPriceUpdaterTest.php
++++ b/tests/integration/Core/Content/Product/DataAbstractionLayer/CheapestPrice/CheapestPriceUpdaterTest.php
+@@ -7,11 +7,16 @@ use PHPUnit\Framework\TestCase;
+ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPrice\CheapestPriceContainer;
+ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceQuantitySelector;
+ use Shopware\Core\Content\Product\DataAbstractionLayer\CheapestPriceUpdater;
++use Shopware\Core\Content\Product\SalesChannel\SalesChannelProductEntity;
+ use Shopware\Core\Content\Test\Product\ProductBuilder;
++use Shopware\Core\Defaults;
+ use Shopware\Core\Framework\Api\Context\SalesChannelApiSource;
+ use Shopware\Core\Framework\Context;
++use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+ use Shopware\Core\Framework\Log\Package;
+ use Shopware\Core\Framework\Test\TestCaseBase\IntegrationTestBehaviour;
++use Shopware\Core\Framework\Uuid\Uuid;
++use Shopware\Core\System\SalesChannel\Context\SalesChannelContextFactory;
+ use Shopware\Core\Test\Assert\Serialization;
+ use Shopware\Core\Test\Stub\Framework\IdsCollection;
+ use Shopware\Core\Test\TestDefaults;
+@@ -81,4 +86,78 @@ class CheapestPriceUpdaterTest extends TestCase
+         static::assertNotNull($price);
+         static::assertSame(80.0, $price->getGross());
+     }
++
++    public function testStandaloneProductThatBecomesAVariantInheritsTheParentCheapestPrice(): void
++    {
++        $ids = new IdsCollection();
++        $context = Context::createDefaultContext();
++        $repository = $this->getContainer()->get('product.repository');
++
++        $repository->create([
++            (new ProductBuilder($ids, 'parent'))->price(20.0)->visibility()->build(),
++            (new ProductBuilder($ids, 'formerStandalone'))->price(20.0, listPriceGross: 40.0)->visibility()->build(),
++        ], $context);
++
++        static::assertNotNull($this->fetchOwnCheapestPrice($ids->get('formerStandalone')), 'The standalone product stores its own cheapest price');
++
++        $repository->update([['id' => $ids->get('formerStandalone'), 'parentId' => $ids->get('parent')]], $context);
++        $repository->update([['id' => $ids->get('formerStandalone'), 'price' => [[
++            'currencyId' => Defaults::CURRENCY,
++            'gross' => 20.0,
++            'net' => 20.0 / 115 * 100,
++            'linked' => false,
++        ]]]], $context);
++
++        static::assertNull($this->fetchOwnCheapestPrice($ids->get('formerStandalone')), 'The variant must inherit the cheapest price of its parent');
++
++        $salesChannelContext = $this->getContainer()->get(SalesChannelContextFactory::class)
++            ->create(Uuid::randomHex(), TestDefaults::SALES_CHANNEL);
++
++        $variant = $this->getContainer()->get('sales_channel.product.repository')
++            ->search(new Criteria([$ids->get('formerStandalone')]), $salesChannelContext)
++            ->getEntities()
++            ->first();
++
++        static::assertInstanceOf(SalesChannelProductEntity::class, $variant);
++        static::assertNull($variant->getCalculatedPrice()->getListPrice());
++        static::assertNull($variant->getCalculatedCheapestPrice()->getListPrice(), 'The list price of the former standalone product must not survive');
++    }
++
++    public function testUpdateRemovesAStaleCheapestPriceFromAVariant(): void
++    {
++        $ids = new IdsCollection();
++        $context = Context::createDefaultContext();
++
++        $this->getContainer()->get('product.repository')->create([
++            (new ProductBuilder($ids, 'parent'))
++                ->price(20.0)
++                ->variant((new ProductBuilder($ids, 'variant'))->price(20.0)->build())
++                ->build(),
++        ], $context);
++
++        $connection = $this->getContainer()->get(Connection::class);
++        $connection->executeStatement(
++            'UPDATE product SET cheapest_price = :price WHERE id = :id',
++            ['price' => $this->fetchOwnCheapestPrice($ids->get('parent')), 'id' => Uuid::fromHexToBytes($ids->get('variant'))]
++        );
++        static::assertNotNull($this->fetchOwnCheapestPrice($ids->get('variant')));
++
++        $updater = new CheapestPriceUpdater($connection, new CheapestPriceQuantitySelector(), $this->getContainer()->get('event_dispatcher'));
++        $updater->update([$ids->get('parent')], $context);
++
++        static::assertNull($this->fetchOwnCheapestPrice($ids->get('variant')));
++        static::assertNotNull($this->fetchOwnCheapestPrice($ids->get('parent')));
++    }
++
++    private function fetchOwnCheapestPrice(string $productId): ?string
++    {
++        $value = $this->getContainer()->get(Connection::class)->fetchOne(
++            'SELECT cheapest_price FROM product WHERE id = :id AND version_id = :version',
++            ['id' => Uuid::fromHexToBytes($productId), 'version' => Uuid::fromHexToBytes(Defaults::LIVE_VERSION)]
++        );
++
++        static::assertNotFalse($value, 'Product row must exist');
++
++        return $value === null ? null : (string) $value;
++    }
+ }

@@ -22,6 +22,8 @@ class CmsSlotTranslationEntity extends TranslationEntity
 
     protected string $cmsSlotId;
 
+    protected string $cmsSlotVersionId;
+
     protected ?CmsSlotEntity $cmsSlot = null;
 
     /**
@@ -48,6 +50,16 @@ class CmsSlotTranslationEntity extends TranslationEntity
     public function setCmsSlotId(string $cmsSlotId): void
     {
         $this->cmsSlotId = $cmsSlotId;
+    }
+
+    public function getCmsSlotVersionId(): string
+    {
+        return $this->cmsSlotVersionId;
+    }
+
+    public function setCmsSlotVersionId(string $cmsSlotVersionId): void
+    {
+        $this->cmsSlotVersionId = $cmsSlotVersionId;
     }
 
     public function getCmsSlot(): ?CmsSlotEntity

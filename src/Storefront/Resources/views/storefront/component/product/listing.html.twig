@@ -79,14 +79,33 @@
                     <div class="row cms-listing-row js-listing-wrapper" data-aria-live-text="{{- ariaLiveText -}}"{% if analyticsActive %} data-list-start="{{ listStart|default(0) }}"{% endif %}{% if searchResult.total > 0 %} role="list"{% endif %}>
                         {% if searchResult.total > 0 %}
                             {% block element_product_listing_col %}
+                                {% set allowBuyInListing = config('core.listing.allowBuyInListing') %}
+                                {% set showReview = config('core.listing.showReview') %}
+                                {% set wishlistEnabled = config('core.cart.wishlistEnabled') %}
+                                {% set regularPriceLabel %}{{ 'listing.regularPriceLabel'|trans|sw_sanitize }}{% endset %}
+                                {% set boxProductDetailsLabel %}{{ 'listing.boxProductDetails'|trans|sw_sanitize }}{% endset %}
+
+                                {% if allowBuyInListing %}
+                                    {% set shippingPaymentInfoUrl = path('frontend.cms.page', { id: config('core.basicInformation.shippingPaymentInfoPage') }) %}
+                                    {% set addLineItemUrl = path('frontend.checkout.line-item.add') %}
+                                    {% set boxAddProductLabel %}{{ 'listing.boxAddProduct'|trans|sw_sanitize }}{% endset %}
+                                    {% set taxInformationLabel %}{{ (context.taxState == 'gross' ? 'general.grossTaxInformation' : 'general.netTaxInformation')|trans|sw_sanitize }}{% endset %}
+                                {% endif %}
+
+                                {% set hasBreadcrumbRework = false %}
+                                {% if feature('BREADCRUMB_REWORK') %}
+                                    {% set hasBreadcrumbRework = true %}
+                                    {% set listingReferrerCategoryId = config('core.listing.buildBreadcrumbByReferrerCategory') ? shopware.navigation.id : null %}
+                                {% endif %}
+
                                 {% for product in searchResult.entities %}
                                     <div class="cms-listing-col {{ listingColumns }}" role="listitem">
                                         {% block element_product_listing_box %}
-                                            {% if feature('BREADCRUMB_REWORK') %}
+                                            {% if hasBreadcrumbRework %}
                                                 {% sw_include '@Storefront/storefront/component/product/card/box.html.twig' with {
                                                     layout: boxLayout,
                                                     displayMode: displayMode,
-                                                    referrerCategoryId: config('core.listing.buildBreadcrumbByReferrerCategory') ? shopware.navigation.id : null,
+                                                    referrerCategoryId: listingReferrerCategoryId,
                                                 } %}
                                             {% else %}
                                                 {% sw_include '@Storefront/storefront/component/product/card/box.html.twig' with {

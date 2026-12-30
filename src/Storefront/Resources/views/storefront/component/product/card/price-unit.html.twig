@@ -1,23 +1,26 @@
 {% block component_product_box_price_info %}
-    {% set cheapest = product.calculatedCheapestPrice %}
+    {%- set cheapest = product.calculatedCheapestPrice -%}
 
-    {% set real = product.calculatedPrice %}
-    {% if product.calculatedPrices.count > 0 %}
-        {% set real = product.calculatedPrices.last %}
-    {% endif %}
+    {%- set calculatedPricesCount = calculatedPricesCount ?? product.calculatedPrices.count -%}
+    {%- set real = product.calculatedPrice -%}
+    {%- if calculatedPricesCount > 0 -%}
+        {%- set real = product.calculatedPrices.last -%}
+    {%- endif -%}
 
-    {% set referencePrice = real.referencePrice %}
+    {%- set referencePrice = real.referencePrice -%}
 
-    {% set displayFrom = product.calculatedPrices.count > 1 %}
-    {% set displayParent = product.variantListingConfig.displayParent and product.parentId === null %}
+    {%- set displayFrom = calculatedPricesCount > 1 -%}
+    {%- if displayParent is not defined -%}
+        {%- set displayParent = product.variantListingConfig.displayParent and product.parentId === null -%}
+    {%- endif -%}
 
-    {% if displayParent %}
-        {% set displayFromVariants = displayParent and real.unitPrice !== cheapest.unitPrice %}
-        {% set real = cheapest %}
-        {% set totalVariants = product.cheapestPriceContainer.value %}
-        {% set hasDifferentPrice = totalVariants|filter(variant => variant.default != null)|length > 0 %}
-        {% set hasRange = product.cheapestPrice.hasRange %}
-    {% endif %}
+    {%- if displayParent -%}
+        {%- set displayFromVariants = displayParent and real.unitPrice !== cheapest.unitPrice -%}
+        {%- set real = cheapest -%}
+        {%- set totalVariants = product.cheapestPriceContainer.value -%}
+        {%- set hasDifferentPrice = totalVariants|filter(variant => variant['default'] != null)|length > 0 -%}
+        {%- set hasRange = product.cheapestPrice.hasRange -%}
+    {%- endif -%}
 
     <div class="product-price-info">
         {% block component_product_box_price_unit %}
@@ -76,7 +79,7 @@
                         {% if displaySalePrice %}
                             {{ 'listing.listPriceLabel'|trans|sw_sanitize }}
                         {% else %}
-                            {{ 'listing.regularPriceLabel'|trans|sw_sanitize }}
+                            {{ regularPriceLabel ?? ('listing.regularPriceLabel'|trans|sw_sanitize) }}
                         {% endif %}
                     </span>
                 {% endblock %}
@@ -121,7 +124,7 @@
                                 {# @deprecated tag:v6.8.0 - Snippet listing.beforeListPrice output will be removed. Use twig blocks instead. #}
                                 {% if beforeListPriceSnippetExists %}{{ 'listing.beforeListPrice'|trans|trim|sw_sanitize }}{% endif %}
 
-                                <span class="visually-hidden list-price-label">{{ 'listing.regularPriceLabel'|trans|sw_sanitize }}</span>
+                                <span class="visually-hidden list-price-label">{{ regularPriceLabel ?? ('listing.regularPriceLabel'|trans|sw_sanitize) }}</span>
 
                                 <span class="list-price-price">{{ price.listPrice.price|currency }}</span>
 
@@ -159,16 +162,18 @@
             If a product can be added to the shipping directly from the listing,
             we need to display information about taxes and shipping.
         #}
-        {% if config('core.listing.allowBuyInListing') %}
+        {% if allowBuyInListing ?? config('core.listing.allowBuyInListing') %}
             {% block component_product_box_price_tax_info %}
                 {% set cmsPath = 'frontend.cms.page' %}
 
                 <button class="product-price-tax-link btn btn-link-inline fs-6"
                         type="button"
                         data-ajax-modal="true"
-                        data-url="{{ path(cmsPath, { id: config('core.basicInformation.shippingPaymentInfoPage') }) }}"
+                        data-url="{{ shippingPaymentInfoUrl ?? path(cmsPath, { id: config('core.basicInformation.shippingPaymentInfoPage') }) }}"
                         aria-haspopup="dialog">
-                    {% if context.taxState == 'gross' %}
+                    {% if taxInformationLabel is defined %}
+                        {{ taxInformationLabel }}
+                    {% elseif context.taxState == 'gross' %}
                         {{ 'general.grossTaxInformation'|trans|sw_sanitize }}
                     {% else %}
                         {{ 'general.netTaxInformation'|trans|sw_sanitize }}

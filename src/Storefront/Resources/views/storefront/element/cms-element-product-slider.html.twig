@@ -68,6 +68,22 @@
                         {% block element_product_slider_inner %}
                             {% block element_product_slider_element %}
                                 {% set productSliderItemMinWidth = sliderConfig.elMinWidth.value|round(0, 'floor') %}
+                                {% set sliderBoxLayout = sliderConfig.boxLayout.value %}
+                                {% set sliderDisplayMode = sliderConfig.displayMode.value %}
+                                {% set analyticsActive = storefrontAnalytics and storefrontAnalytics.isActive() %}
+                                {% set allowBuyInListing = config('core.listing.allowBuyInListing') %}
+                                {% set showReview = config('core.listing.showReview') %}
+                                {% set wishlistEnabled = config('core.cart.wishlistEnabled') %}
+                                {% set regularPriceLabel %}{{ 'listing.regularPriceLabel'|trans|sw_sanitize }}{% endset %}
+                                {% set boxProductDetailsLabel %}{{ 'listing.boxProductDetails'|trans|sw_sanitize }}{% endset %}
+
+                                {% if allowBuyInListing %}
+                                    {% set shippingPaymentInfoUrl = path('frontend.cms.page', { id: config('core.basicInformation.shippingPaymentInfoPage') }) %}
+                                    {% set addLineItemUrl = path('frontend.checkout.line-item.add') %}
+                                    {% set boxAddProductLabel %}{{ 'listing.boxAddProduct'|trans|sw_sanitize }}{% endset %}
+                                    {% set taxInformationLabel %}{{ (context.taxState == 'gross' ? 'general.grossTaxInformation' : 'general.netTaxInformation')|trans|sw_sanitize }}{% endset %}
+                                {% endif %}
+
                                 <div class="product-slider-container"
                                      data-product-slider-container="true"
                                      {% if productSliderItemMinWidth > 0 %}style="--product-slider-item-min-width: {{ productSliderItemMinWidth }}px"{% endif %}>
@@ -75,8 +91,8 @@
                                         {% block element_product_slider_inner_item %}
                                             <div class="product-slider-item">
                                                 {% sw_include '@Storefront/storefront/component/product/card/box.html.twig' with {
-                                                    layout: sliderConfig.boxLayout.value,
-                                                    displayMode: sliderConfig.displayMode.value
+                                                    layout: sliderBoxLayout,
+                                                    displayMode: sliderDisplayMode
                                                 } %}
                                             </div>
                                         {% endblock %}

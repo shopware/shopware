@@ -37,20 +37,20 @@ class KeywordLoader
             return $this->connection->fetchAllNumeric(self::TITLE . $select . ' ORDER BY keyword', $params);
         }
 
-        $technicalSlops = $this->getTechnicalSlops($tokenSlops);
+        $exactSlops = $this->getExactSlops($tokenSlops);
         $selects = [
             $this->buildSelect(
                 'keyword',
                 'WEIGHT_STRING(CONCAT(keyword, \' \')), keyword',
-                'idx.product_keyword_dictionary.technical_keyword',
-                ['is_technical = 0' => array_column($tokenSlops, 'normal'), 'is_technical = 1' => array_column($technicalSlops, 'normal')],
+                'idx.product_keyword_dictionary.typo_tolerant_keyword',
+                ['typo_tolerant = 1' => array_column($tokenSlops, 'normal'), 'typo_tolerant = 0' => array_column($exactSlops, 'normal')],
                 $params
             ),
             $this->buildSelect(
                 'reversed',
                 'WEIGHT_STRING(CONCAT(REVERSE(reversed), \' \')), REVERSE(reversed)',
-                'idx.product_keyword_dictionary.technical_reversed',
-                ['is_technical = 0' => array_column($tokenSlops, 'reversed'), 'is_technical = 1' => array_column($technicalSlops, 'reversed')],
+                'idx.product_keyword_dictionary.typo_tolerant_reversed',
+                ['typo_tolerant = 1' => array_column($tokenSlops, 'reversed'), 'typo_tolerant = 0' => array_column($exactSlops, 'reversed')],
                 $params
             ),
         ];
@@ -70,17 +70,17 @@ class KeywordLoader
      *
      * @return list<array{normal: list<string>, reversed: list<string>}>
      */
-    private function getTechnicalSlops(array $tokenSlops): array
+    private function getExactSlops(array $tokenSlops): array
     {
-        $technicalSlops = [];
+        $exactSlops = [];
         foreach ($tokenSlops as $token => $slops) {
-            $technicalSlops[] = $slops['reversed'] === [] ? $slops : [
+            $exactSlops[] = $slops['reversed'] === [] ? $slops : [
                 'normal' => [$token . '%'],
                 'reversed' => [implode('', array_reverse(mb_str_split((string) $token))) . '%'],
             ];
         }
 
-        return $technicalSlops;
+        return $exactSlops;
     }
 
     /**

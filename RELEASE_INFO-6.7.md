@@ -627,11 +627,11 @@ A custom keyword analyzer that writes rankings between 0 and 1 must scale them t
 
 ### Storefront search applies typo tolerance only to words
 
-When the product search runs on MySQL, a search word no longer finds product numbers, EANs and similar keywords through typo tolerance.
+When the product search runs on MySQL, a search word no longer finds product numbers and similar keywords through typo tolerance.
 This applies to every keyword that is a single word with a digit.
 For example, `saw` no longer finds products whose number starts with `SW`.
 The exact start or end of such a keyword still matches: `sw` finds `SW10001`, and `kabel` finds `usb3-kabel`.
-Search words with a digit work as before.
+Search words with a digit, for example an EAN or a product number, work as before.
 
 Search words of one or two letters only match the start of keywords.
 Before, `kl` also found "milk".

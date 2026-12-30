@@ -155,7 +155,7 @@ class KeywordLoaderTest extends TestCase
      * @param array<array{normal: list<string>, reversed: list<string>}> $tokenSlops
      * @param list<list<string>> $expected
      */
-    #[DataProvider('technicalKeywordProvider')]
+    #[DataProvider('typoToleranceProvider')]
     public function testFetchAppliesTypoToleranceOnlyToWords(array $tokenSlops, array $expected): void
     {
         $this->insertKeywords(['steel', 'steel 66 guide', 'steel10', 'usb3-steel', 'stel10', 'usb3-stel']);
@@ -165,21 +165,21 @@ class KeywordLoaderTest extends TestCase
         static::assertSame($expected, $rows);
     }
 
-    public static function technicalKeywordProvider(): \Generator
+    public static function typoToleranceProvider(): \Generator
     {
         $stel = ['normal' => ['stel%', 'st_el%'], 'reversed' => ['lets%', 'le_ts%']];
 
-        yield 'a typo matches words and names, but technical keywords only by their exact start or end' => [
+        yield 'a typo matches words and names, but a single word with a digit only by its exact start or end' => [
             ['stel' => $stel],
             [['steel', '1'], ['steel 66 guide', '1'], ['stel10', '1'], ['usb3-stel', '1']],
         ];
 
-        yield 'a correct word matches the start and the end of technical keywords' => [
+        yield 'a correct word matches the start and the end of a single word with a digit' => [
             ['steel' => ['normal' => ['steel%', 'st_el%'], 'reversed' => ['leets%', 'le_ts%']]],
             [['steel', '1'], ['steel 66 guide', '1'], ['steel10', '1'], ['usb3-steel', '1']],
         ];
 
-        yield 'a short word and a word with a digit match technical keywords next to a word with a typo' => [
+        yield 'a short word and a word with a digit match all keywords next to a word with a typo' => [
             [
                 'stel' => $stel,
                 'us' => ['normal' => ['us%'], 'reversed' => []],
@@ -260,8 +260,8 @@ class KeywordLoaderTest extends TestCase
         static::assertSame([['steel', '1', '0'], ['stone', '0', '1'], ['zinc steel', '1', '0']], $rows);
         static::assertSame(
             [
-                'idx.product_keyword_dictionary.technical_keyword',
-                'idx.product_keyword_dictionary.technical_reversed',
+                'idx.product_keyword_dictionary.typo_tolerant_keyword',
+                'idx.product_keyword_dictionary.typo_tolerant_reversed',
             ],
             array_column($plan, 'key')
         );

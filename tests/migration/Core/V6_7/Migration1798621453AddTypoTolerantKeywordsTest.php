@@ -11,14 +11,14 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Test\TestCaseBase\KernelLifecycleManager;
 use Shopware\Core\Framework\Util\Database\TableHelper;
 use Shopware\Core\Framework\Uuid\Uuid;
-use Shopware\Core\Migration\V6_7\Migration1798614915AddTechnicalKeywords;
+use Shopware\Core\Migration\V6_7\Migration1798621453AddTypoTolerantKeywords;
 
 /**
  * @internal
  */
 #[Package('inventory')]
-#[CoversClass(Migration1798614915AddTechnicalKeywords::class)]
-class Migration1798614915AddTechnicalKeywordsTest extends TestCase
+#[CoversClass(Migration1798621453AddTypoTolerantKeywords::class)]
+class Migration1798621453AddTypoTolerantKeywordsTest extends TestCase
 {
     private const KEYWORDS = ['migrationword', 'migration route 66 guide', 'MIGRATION10001', 'migration3-kabel'];
 
@@ -28,13 +28,13 @@ class Migration1798614915AddTechnicalKeywordsTest extends TestCase
     {
         $this->connection = KernelLifecycleManager::getConnection();
 
-        foreach (['technical_keyword', 'technical_reversed'] as $index) {
+        foreach (['typo_tolerant_keyword', 'typo_tolerant_reversed'] as $index) {
             if (TableHelper::indexExists($this->connection, 'product_keyword_dictionary', 'idx.product_keyword_dictionary.' . $index)) {
                 $this->connection->executeStatement('DROP INDEX `idx.product_keyword_dictionary.' . $index . '` ON `product_keyword_dictionary`');
             }
         }
-        if (TableHelper::columnExists($this->connection, 'product_keyword_dictionary', 'is_technical')) {
-            $this->connection->executeStatement('ALTER TABLE `product_keyword_dictionary` DROP COLUMN `is_technical`');
+        if (TableHelper::columnExists($this->connection, 'product_keyword_dictionary', 'typo_tolerant')) {
+            $this->connection->executeStatement('ALTER TABLE `product_keyword_dictionary` DROP COLUMN `typo_tolerant`');
         }
 
         foreach (self::KEYWORDS as $keyword) {
@@ -54,22 +54,22 @@ class Migration1798614915AddTechnicalKeywordsTest extends TestCase
             ['keywords' => ArrayParameterType::STRING]
         );
 
-        (new Migration1798614915AddTechnicalKeywords())->update($this->connection);
+        (new Migration1798621453AddTypoTolerantKeywords())->update($this->connection);
     }
 
     public function testGetCreationTimestamp(): void
     {
-        static::assertSame(1798614915, (new Migration1798614915AddTechnicalKeywords())->getCreationTimestamp());
+        static::assertSame(1798621453, (new Migration1798621453AddTypoTolerantKeywords())->getCreationTimestamp());
     }
 
-    public function testMarksSingleWordsWithADigitAsTechnical(): void
+    public function testMarksAllKeywordsExceptSingleWordsWithADigitAsTypoTolerant(): void
     {
-        (new Migration1798614915AddTechnicalKeywords())->update($this->connection);
+        (new Migration1798621453AddTypoTolerantKeywords())->update($this->connection);
 
         static::assertEquals(
-            ['migrationword' => 0, 'migration route 66 guide' => 0, 'MIGRATION10001' => 1, 'migration3-kabel' => 1],
+            ['migrationword' => 1, 'migration route 66 guide' => 1, 'MIGRATION10001' => 0, 'migration3-kabel' => 0],
             $this->connection->fetchAllKeyValue(
-                'SELECT `keyword`, `is_technical` FROM `product_keyword_dictionary` WHERE `keyword` IN (:keywords)',
+                'SELECT `keyword`, `typo_tolerant` FROM `product_keyword_dictionary` WHERE `keyword` IN (:keywords)',
                 ['keywords' => self::KEYWORDS],
                 ['keywords' => ArrayParameterType::STRING]
             )
@@ -78,19 +78,19 @@ class Migration1798614915AddTechnicalKeywordsTest extends TestCase
 
     public function testCreatesTheIndexesIdempotently(): void
     {
-        $migration = new Migration1798614915AddTechnicalKeywords();
+        $migration = new Migration1798621453AddTypoTolerantKeywords();
         $migration->update($this->connection);
         $migration->update($this->connection);
 
         static::assertSame(
             [
-                'idx.product_keyword_dictionary.technical_keyword' => 'language_id,is_technical,keyword',
-                'idx.product_keyword_dictionary.technical_reversed' => 'language_id,is_technical,reversed',
+                'idx.product_keyword_dictionary.typo_tolerant_keyword' => 'language_id,typo_tolerant,keyword',
+                'idx.product_keyword_dictionary.typo_tolerant_reversed' => 'language_id,typo_tolerant,reversed',
             ],
             $this->connection->fetchAllKeyValue(
                 'SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)
                  FROM information_schema.STATISTICS
-                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'product_keyword_dictionary\' AND INDEX_NAME LIKE \'%.technical%\'
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'product_keyword_dictionary\' AND INDEX_NAME LIKE \'%.typo_tolerant%\'
                  GROUP BY INDEX_NAME
                  ORDER BY INDEX_NAME'
             )

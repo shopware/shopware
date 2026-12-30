@@ -11,29 +11,29 @@ use Shopware\Core\Framework\Util\Database\TableHelper;
  * @internal
  */
 #[Package('inventory')]
-class Migration1798614915AddTechnicalKeywords extends MigrationStep
+class Migration1798621453AddTypoTolerantKeywords extends MigrationStep
 {
     public function getCreationTimestamp(): int
     {
-        return 1798614915;
+        return 1798621453;
     }
 
     public function update(Connection $connection): void
     {
-        if (!TableHelper::columnExists($connection, 'product_keyword_dictionary', 'is_technical')) {
+        if (!TableHelper::columnExists($connection, 'product_keyword_dictionary', 'typo_tolerant')) {
             $this->executeDdlStatement(
                 $connection,
                 'ALTER TABLE `product_keyword_dictionary`
-                 ADD COLUMN `is_technical` TINYINT(1) GENERATED ALWAYS AS (`keyword` REGEXP \'^[^ ]*[0-9][^ ]*$\') VIRTUAL'
+                 ADD COLUMN `typo_tolerant` TINYINT(1) GENERATED ALWAYS AS (`keyword` NOT REGEXP \'^[^ ]*[0-9][^ ]*$\') VIRTUAL'
             );
         }
 
-        if (!TableHelper::indexExists($connection, 'product_keyword_dictionary', 'idx.product_keyword_dictionary.technical_keyword')) {
+        if (!TableHelper::indexExists($connection, 'product_keyword_dictionary', 'idx.product_keyword_dictionary.typo_tolerant_keyword')) {
             $this->executeDdlStatement(
                 $connection,
                 'ALTER TABLE `product_keyword_dictionary`
-                 ADD INDEX `idx.product_keyword_dictionary.technical_keyword` (`language_id`, `is_technical`, `keyword`),
-                 ADD INDEX `idx.product_keyword_dictionary.technical_reversed` (`language_id`, `is_technical`, `reversed`),
+                 ADD INDEX `idx.product_keyword_dictionary.typo_tolerant_keyword` (`language_id`, `typo_tolerant`, `keyword`),
+                 ADD INDEX `idx.product_keyword_dictionary.typo_tolerant_reversed` (`language_id`, `typo_tolerant`, `reversed`),
                  ALGORITHM=INPLACE, LOCK=NONE'
             );
         }

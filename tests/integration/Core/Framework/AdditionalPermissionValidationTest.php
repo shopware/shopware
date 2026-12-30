@@ -38,16 +38,10 @@ class AdditionalPermissionValidationTest extends TestCase
     ];
 
     /**
-     * @var array<int, string> disallow list file path segments for ignored paths
+     * @var list<string> file path segments for ignored paths
      */
     private array $disallowList = [
         'Test/',
-        'node_modules/',
-        'Common/vendor/',
-        'Recovery/vendor',
-        'recovery/vendor',
-        'storefront/vendor',
-        'public/static/js',
     ];
 
     /**

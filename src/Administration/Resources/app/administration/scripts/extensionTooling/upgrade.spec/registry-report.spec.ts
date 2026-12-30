@@ -5,7 +5,7 @@
  */
 
 import path from 'path';
-import { CODEMODS } from '../upgrade-codemods';
+import { CODEMODS, codemodRules } from '../upgrade-codemods';
 import type { Codemod, EslintCodemod, SfcMigrationCodemod } from '../upgrade-codemods';
 import { codemodListJson, renderCodemodList, renderUpgradeReport, upgradeReportJson } from '../upgrade-report';
 import type { CodemodReport, UpgradeExtensionsResult } from '../upgrade';
@@ -66,10 +66,31 @@ function resultWith(
 describe('scripts/extensionTooling/upgrade registry', () => {
     const eslintCodemods = CODEMODS.filter((codemod): codemod is EslintCodemod => codemod.kind === 'eslint');
 
-    it('runs every ESLint rule for one codemod only, because the runner keys config and report by rule', () => {
-        const rules = eslintCodemods.map((codemod) => codemod.rule);
+    it('names every ESLint rule for one codemod only, because the runner keys config and report by that name', () => {
+        const names = eslintCodemods.flatMap(codemodRules).map(({ name }) => name);
 
-        expect(new Set(rules).size).toBe(rules.length);
+        expect(new Set(names).size).toBe(names.length);
+    });
+
+    /**
+     * The usage rule lists its components in its schema. One no codemod names would never be upgraded.
+     * @characterization
+     */
+    it('checks the usage of every component in one codemod', () => {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- the rule is a CommonJS module
+        const rule = require('../../../eslint-rules/deprecation-rules/no-deprecated-component-usage.js') as {
+            meta: { schema: [{ anyOf: Array<{ properties?: { activatedComponents: { items: { enum: string[] } } } }> }] };
+        };
+        const known = rule.meta.schema[0].anyOf.flatMap(
+            ({ properties }) => properties?.activatedComponents.items.enum ?? [],
+        );
+        const named = eslintCodemods
+            .flatMap(codemodRules)
+            .filter((entry) => entry.rule === 'sw-deprecation-rules/no-deprecated-component-usage')
+            .flatMap((entry) => entry.options?.activatedComponents as string[]);
+
+        expect(known.length).toBeGreaterThan(0);
+        expect([...named].sort()).toEqual([...known].sort());
     });
 
     it('uses unique ids', () => {
@@ -79,7 +100,7 @@ describe('scripts/extensionTooling/upgrade registry', () => {
     });
 
     /**
-     * `--min-version` compares against `since`, so a codemod without one could never be named as too new.
+     * `--min-version` compares against `since`, so a codemod without one could never be left out as too new.
      * @characterization
      */
     it.each(CODEMODS.map((codemod) => [codemod.id, codemod.since]))(
@@ -89,15 +110,20 @@ describe('scripts/extensionTooling/upgrade registry', () => {
         },
     );
 
-    it.each(eslintCodemods.map((codemod) => [codemod.id, codemod.rule]))('registers the rule of %s (%s)', (_id, rule) => {
-        const [plugin, name] = rule.split('/');
-        // eslint-disable-next-line @typescript-eslint/no-require-imports -- the rule plugins are CommonJS modules
-        const index = require(path.resolve(__dirname, '../../../eslint-rules', PLUGIN_DIRECTORIES[plugin], 'index.js')) as {
-            rules: Record<string, unknown>;
-        };
+    it.each(eslintCodemods.flatMap((codemod) => codemodRules(codemod).map(({ rule }) => [codemod.id, rule])))(
+        'registers the rule of %s (%s)',
+        (_id, rule) => {
+            const [plugin, name] = rule.split('/');
+            // eslint-disable-next-line @typescript-eslint/no-require-imports -- the rule plugins are CommonJS modules
+            const index = require(
+                path.resolve(__dirname, '../../../eslint-rules', PLUGIN_DIRECTORIES[plugin], 'index.js'),
+            ) as {
+                rules: Record<string, unknown>;
+            };
 
-        expect(index.rules[name]).toBeDefined();
-    });
+            expect(index.rules[name]).toBeDefined();
+        },
+    );
 });
 
 describe('scripts/extensionTooling/upgrade report', () => {
@@ -114,7 +140,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
     };
     const report = (codemod: Codemod, changes: number, manual = 0, tooNew = false): CodemodReport => ({
         codemod,
-        enabled: true,
+        enabled: !tooNew,
         changes,
         files: changes > 0 ? 1 : 0,
         manual: Array.from({ length: manual }, (_, index) => ({
@@ -249,11 +275,11 @@ describe('scripts/extensionTooling/upgrade report', () => {
     });
 
     /** @characterization */
-    it('names the codemods whose changes need a newer Shopware than the lowest version given', () => {
+    it('lists the codemods left out because they need a newer Shopware than the lowest version given', () => {
         const older = eslintCodemod({ id: 'older', title: 'Older things', rule: 'sw-deprecation-rules/older' });
         const output = plain(
             renderUpgradeReport(
-                resultWith([report(older, 1), report(todo, 2, 0, true), report(fix, 1, 0, true)], false, [], '6.6.10.0'),
+                resultWith([report(older, 1), report(todo, 2, 1, true), report(fix, 1, 0, true)], false, [], '6.6.10.0'),
                 commands,
             ),
         );
@@ -262,12 +288,34 @@ describe('scripts/extensionTooling/upgrade report', () => {
         expect(output).toContain('--target=6.8 --min-version=6.6.10.0 --write');
         expect(output).toContain(
             [
-                '  Needs a newer Shopware than 6.6.10.0:',
-                '    Removed things                      needs 6.8.0.0',
-                '    Renamed things                      needs 6.8.0.0',
+                '  Left out, needs a newer Shopware than 6.6.10.0:',
+                '    Removed things                      needs 6.8.0.0, 3 spots',
+                '    Renamed things                      needs 6.8.0.0, 1 spot',
             ].join('\n'),
         );
-        expect(output).not.toMatch(/Older things\s+needs/);
+        expect(output).toContain('✔ Older things                        1 change in 1 file');
+        // Only what the run applies is a change or manual work.
+        expect(output.match(/Removed things/g)).toHaveLength(1);
+        expect(output).not.toContain('Needs manual work');
+    });
+
+    /** @characterization */
+    it('says that the lowest version runs none of the changes when every codemod was left out', () => {
+        const output = plain(renderUpgradeReport(resultWith([report(fix, 1, 0, true)], false, [], '6.6.10.0'), commands));
+
+        expect(output).toContain('Nothing to change for 6.8 that runs on 6.6.10.0.');
+        expect(output).not.toContain('Apply with');
+    });
+
+    /** @characterization */
+    it('folds a codemod that is too new but found nothing into the codemods without findings', () => {
+        const nothingFound: CodemodReport = { ...report(quiet, 0), enabled: false };
+        const output = plain(
+            renderUpgradeReport(resultWith([report(fix, 1), nothingFound], false, [], '6.6.10.0'), commands),
+        );
+
+        expect(output).toContain('· 1 more codemods found nothing to change');
+        expect(output).not.toContain('Left out');
     });
 
     /** @characterization */
@@ -275,11 +323,11 @@ describe('scripts/extensionTooling/upgrade report', () => {
         const output = plain(renderUpgradeReport(resultWith([report(fix, 1)], false), commands));
 
         expect(output).toContain('Administration codemods · target 6.8 · dry run');
-        expect(output).not.toContain('Needs a newer Shopware');
+        expect(output).not.toContain('needs a newer Shopware');
     });
 
     /** @characterization */
-    it('gives the lowest version, every since version and the too-new codemods in the JSON', () => {
+    it('gives the lowest version, every since version and the codemods left out in the JSON', () => {
         const document = upgradeReportJson(
             resultWith([report(quiet, 0), report(fix, 1, 0, true)], false, [], '6.6.10.0'),
             '/shop',
@@ -288,7 +336,7 @@ describe('scripts/extensionTooling/upgrade report', () => {
         expect(document.minVersion).toBe('6.6.10.0');
         expect(document.extensions[0].codemods).toEqual([
             expect.objectContaining({ id: 'quiet', since: '6.8.0.0', tooNew: false }),
-            expect.objectContaining({ id: 'fix-sample', since: '6.8.0.0', tooNew: true }),
+            expect.objectContaining({ id: 'fix-sample', since: '6.8.0.0', enabled: false, changes: 1, tooNew: true }),
         ]);
         expect(upgradeReportJson(resultWith([report(fix, 1)], false), '/shop').minVersion).toBeNull();
     });

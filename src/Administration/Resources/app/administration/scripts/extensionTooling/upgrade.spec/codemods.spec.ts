@@ -234,46 +234,83 @@ describe('scripts/extensionTooling/upgrade codemods', () => {
     });
 
     /** @characterization */
-    it('marks the codemods whose changes need a newer Shopware than the lowest version given', async () => {
-        const result = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.5.0.0' });
-        const tooNew = (id: string) =>
-            result.extensions[0].codemods.find((candidate) => candidate.codemod.id === id)?.tooNew;
-
-        expect(result.minVersion).toBe('6.5.0.0');
-        expect(tooNew('mt-components')).toBe(true);
-        // Nobody asked for the SFC migration, so the run writes none of its code.
-        expect(tooNew('sfc-migration')).toBe(false);
-        // The fixture has no sw-loader, so the codemod changes nothing.
-        expect(tooNew('mt-loader')).toBe(false);
-    });
-
-    /** @characterization */
-    it('does not mark a fix codemod that only wrote a comment where it could not rewrite', async () => {
+    it('leaves out the codemods that need a newer Shopware than the lowest version given', async () => {
         const template = path.join(projectRoot, SOURCE, 'page/acme-list/acme-list.html.twig');
 
-        writeFile(template, ['{% block acme_list %}', '<sw-popover v-if="open" />', '{% endblock %}']);
+        writeFile(template, ['{% block acme_list %}', '<sw-button />', '<sw-loader v-if="isLoading" />', '{% endblock %}']);
         commitAll(path.join(projectRoot, PLUGIN));
 
-        const commentOnly = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.6.0.0' });
-        const popover = (result: typeof commentOnly) =>
-            result.extensions[0].codemods.find((candidate) => candidate.codemod.id === 'sw-popover');
-
-        expect(popover(commentOnly)).toMatchObject({ changes: 1, tooNew: false });
-
-        writeFile(template, ['{% block acme_list %}', '<sw-popover v-if="open" resize-width />', '{% endblock %}']);
-        commitAll(path.join(projectRoot, PLUGIN));
-
-        expect(popover(await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.6.0.0' }))).toMatchObject({
-            changes: 2,
-            tooNew: true,
+        const result = await upgradeExtensions({
+            projectRoot,
+            administrationRoot,
+            minVersion: '6.6.10.0',
+            optIns: ['sfc-migration'],
+            write: true,
         });
+        const report = (id: string) => result.extensions[0].codemods.find((candidate) => candidate.codemod.id === id);
+        const written = readSource(projectRoot, 'page/acme-list/acme-list.html.twig');
+
+        expect(result.minVersion).toBe('6.6.10.0');
+        expect(result.exitCode).toBe(0);
+        expect(written).toContain('<mt-button');
+        expect(written).toContain('<sw-loader v-if="isLoading" />');
+        expect(report('mt-components')).toMatchObject({ enabled: true, changes: 1, tooNew: false });
+        expect(report('mt-loader')).toMatchObject({ enabled: false, changes: 1, files: 1, tooNew: true });
+        // Requested via --with, and still left out: 6.6 cannot register the components it writes.
+        expect(report('sfc-migration')).toMatchObject({ enabled: false, tooNew: true });
+        expect(fs.existsSync(path.join(projectRoot, SOURCE, 'component/acme-card/acme-card.vue'))).toBe(false);
+        // The fixture has no sw-tabs, so nothing was left out.
+        expect(report('mt-tabs')).toMatchObject({ enabled: false, changes: 0, tooNew: false });
+        expect(result.extensions[0].changedFiles).toEqual([
+            'src/Resources/app/administration/src/page/acme-list/acme-list.html.twig',
+        ]);
+    });
+
+    /**
+     * Meteor's `mt-switch` takes `v-model` since 6.7.0.0 and its `mt-checkbox` since 6.7.5.0, so a tag that is renamed
+     * for an older version, or renamed without its props, loses its value.
+     * @characterization
+     */
+    it.each([
+        [
+            '6.6.4.0',
+            '<mt-text-field v-model="a"',
+            '<sw-number-field v-model:value="b"',
+            '<sw-switch-field v-model:value="c"',
+        ],
+        ['6.6.10.0', '<mt-text-field v-model="a"', '<mt-number-field v-model="b"', '<sw-switch-field v-model:value="c"'],
+        ['6.7.0.0', '<mt-text-field v-model="a"', '<mt-number-field v-model="b"', '<mt-switch v-model="c"'],
+    ])('converts only the components that %s runs, tag and props together', async (minVersion, text, number, toggle) => {
+        writeFile(path.join(projectRoot, SOURCE, 'page/acme-list/acme-list.html.twig'), [
+            '{% block acme_list %}',
+            '<sw-text-field v-model:value="a" />',
+            '<sw-number-field v-model:value="b" />',
+            '<sw-switch-field v-model:value="c" no-margin-top />',
+            '<sw-checkbox-field :label="d" />',
+            '<sw-entity-listing :items="e" />',
+            '{% endblock %}',
+        ]);
+        commitAll(path.join(projectRoot, PLUGIN));
+
+        await upgradeExtensions({ projectRoot, administrationRoot, target: '6.7', minVersion, write: true });
+
+        const written = readSource(projectRoot, 'page/acme-list/acme-list.html.twig');
+
+        expect(written).toContain(text);
+        expect(written).toContain(number);
+        expect(written).toContain(toggle);
+        expect(written).toContain('<sw-checkbox-field :label="d" />');
+        expect(written).toContain('<sw-entity-listing :items="e" />');
     });
 
     /** @characterization */
-    it('marks nothing when the lowest version runs every change', async () => {
+    it('leaves nothing out when the lowest version runs every change', async () => {
         const result = await upgradeExtensions({ projectRoot, administrationRoot, minVersion: '6.8' });
 
         expect(result.extensions[0].codemods.filter((report) => report.tooNew)).toEqual([]);
+        const notApplied = result.extensions[0].codemods.filter((report) => !report.enabled);
+
+        expect(notApplied.map((report) => report.codemod.id)).toEqual(['sfc-migration']);
     });
 
     /** @characterization */

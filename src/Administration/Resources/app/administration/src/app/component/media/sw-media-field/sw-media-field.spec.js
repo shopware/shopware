@@ -5,11 +5,7 @@ import { mount } from '@vue/test-utils';
 import { deprecations } from 'test/_helper_/deprecations';
 
 const floatingUiStub = {
-    props: [
-        'isOpened',
-        'anchorElement',
-        'floatingUiOptions',
-    ],
+    props: ['isOpened', 'anchorElement', 'floatingUiOptions'],
     template: '<div><slot v-if="isOpened"></slot></div>',
 };
 

@@ -10,6 +10,11 @@ This restores Administration login when assets are hosted on a separate S3 or CD
 Rebuild custom Administration bundles to apply this fix.
 Rebuilt bundles receive new filenames to invalidate cached worker URL handling.
 
+### Extension store Admin API routes require `system.plugin_maintain`
+
+The routes `/api/_action/store/login`, `/api/_action/store/updates`, `/api/_action/store/license-violations` and `/api/_action/store/plugin/search` now require the `system.plugin_maintain` privilege, like the other extension store routes.
+Users and integrations without this privilege receive HTTP 403.
+
 ### Authentication and form rate limits
 
 Login and recovery limits now group equivalent identifier spellings and respect sales channel binding for customer accounts.
@@ -62,6 +67,15 @@ When a mode does not match, the error names the record by its index in the paylo
 `McpToolResponse::formatWriteEvents()` keeps its signature and the `upsert` label, but it is deprecated and triggers a deprecation notice.
 MCP tools that extend `McpToolResponse` call the new `formatWriteResults()` instead, which takes only the written event and reports the operation per record.
 
+### MCP tool subclasses inherit the privileges of their parent
+
+An MCP tool class that extends another tool class now gets the `#[McpToolRequires]` and `#[McpToolDependsOn]` of its nearest ancestor that declares them.
+Before, PHP did not pass the attributes on, so a plugin that registered a subclass of a core tool such as `SystemConfigWriteTool` ran it without any privilege check.
+A subclass that declares its own `#[McpToolRequires]` or `#[McpToolDependsOn]` replaces the inherited ones, and `#[McpToolRequiresNoPrivilege]` on the subclass drops the inherited privileges.
+A subclass that overrides `__invoke()` must keep the parameters an inherited `#[McpToolRequires]` reads, such as its `entityParam` or `whenArgument`, or the container build fails with an error that names the ancestor.
+Rename the parameter back, or declare the subclass's own `#[McpToolRequires]`.
+Store API tools do not inherit `#[McpToolRequires]`, because the Store API does not check Admin ACL privileges.
+
 ### `WriteTypeIntendException` names the record that does not match
 
 When a DAL `create()` or `update()` meets a record that already exists or does not exist, the thrown `WriteTypeIntendException` now names that record.
@@ -84,6 +98,10 @@ Flows on `checkout.customer.register` no longer run for these guest customers.
 A partial read with `Criteria::addFields()` of a variant returned an empty inherited to-many association, for example `prices` or `categories`, unless `parentId` was among the requested fields.
 When a partial read requests such an association with inheritance enabled, `parentId` is now loaded as well, and it is part of the partial result.
 This also applies when the association is read through a to-one association, for example `product.prices.quantityStart` on an order line item.
+
+### Product EANs use the GTIN scheme in ZUGFeRD
+
+ZUGFeRD documents now use ISO 6523 scheme `0160` (GTIN) for product EANs in the item standard identifier `BT-157`.
 
 ### New company address blocks in letter header document template
 
@@ -473,6 +491,17 @@ The default templates derive availability from stock only, so an inactive produc
 Plugins that add their own `ProductAvailableFilter` in a `ProductExportProductCriteriaEvent` subscriber to export inactive products can use the switch instead.
 The `--include-inactive` option of `product-export:generate` is unchanged: it still only selects exports of inactive sales channels.
 
+### Product comparison exports without products
+
+`product-export:generate` now writes a feed with only the header and footer for an export whose dynamic product group matches no products, instead of failing with `CONTENT__PRODUCT_EXPORT_EMPTY`.
+The feed replaces the previous file, and the command goes on with the remaining exports.
+The export still logs a warning that it found no products.
+`ExportBehavior` has a new `allowEmpty` option for this: when it is set, `ProductExportGenerator::generate()` returns the header and footer instead of throwing.
+The command, the scheduled task and the Store API route below set it.
+The feed without products is not validated, so checks that need at least one product, such as the one for the provider `google`, do not reject it.
+The preview in the Administration does not set `allowEmpty` and still reports an export without products as an error.
+Decorators of `ProductExportGeneratorInterface` should handle the option in the same way.
+
 ### Regenerating a document keeps its deep link and its stored files
 
 `DocumentGenerator::generate()` with the id of an existing document now keeps the document's deep link code and its stored PDF and HTML files, and renders only the file type that is missing.
@@ -586,6 +615,16 @@ The Store API shop settings expose the setting as `listing.ignoreMainVariantOnPr
 
 The new criteria state `Criteria::STATE_SORTING_RANKED_GROUPING` makes the DBAL searcher represent each group by its first entity in sorting order.
 
+### Storefront search aggregations skip the score calculation
+
+When the product search runs on MySQL with OR logic, the listing aggregations of the search result no longer repeat the score calculation.
+For this, the search now only matches search keywords with a ranking of at least 1.
+This does not apply when the criteria has a `term` or score queries that the product search did not add, for example a boost of an extension: then the search and its aggregations work as before.
+Rankings in the search configuration are whole numbers, so keywords with a positive ranking from the configuration still match.
+Keywords with a ranking of 0 never added to the score, so for them the search results stay the same.
+Keywords with a negative ranking no longer lower the score, so a negative ranking in the search configuration no longer moves products down or out of the search result.
+A custom keyword analyzer that writes rankings between 0 and 1 must scale them to at least 1, or the search no longer finds products by those keywords.
+
 ### Twig `set` values with a ternary or fallback resolve each path separately
 
 The Twig variable parser for product export and SEO URL templates joined all paths of a `{% set %}` value into one path.
@@ -628,6 +667,18 @@ Converting a cart that holds two deliveries or two transactions with the same id
 The Google body templates now export the price of the first quantity tier in `<g:price>`, the price of the minimum purchase quantity, instead of the last tier.
 A migration updates stored Google templates that are unmodified shipped versions.
 If you customised your Google body template, replace `product.calculatedPrices.last` with `product.calculatedPrices.first`.
+
+### Feed URLs of cron-generated product exports no longer run the export
+
+When a product export has "Generate via scheduler" enabled and its feed file does not exist yet, the feed URL no longer generates the export inside the request.
+It responds with `404` and the error code `CONTENT__PRODUCT_EXPORT_NOT_GENERATED` until the scheduled task has generated the file.
+Make sure that the scheduled tasks and the message queue run, or run `bin/console product-export:generate --force <storefront-sales-channel-id> <product-export-id>` once after you create such an export.
+The scheduled task now also generates these exports when their storefront sales channel is inactive.
+Changing such an export no longer deletes its feed file, unless you change its file name, access key, encoding or file format.
+The feed URL serves the previous file until the scheduled task has generated the new one.
+If the export contains no products, the scheduled task writes a feed file with only the header and footer, instead of keeping the previous file.
+Exports with the interval "Live" are still generated on every request.
+On large catalogs, the export could not finish within a request, and every attempt put load on the database.
 
 ### `AbstractProductStreamBuilder` can be autowired
 
@@ -819,6 +870,11 @@ It used to count every value, so the result can be smaller than before when valu
 The count uses a `cardinality` aggregation, which is approximate above its precision threshold.
 Set `elasticsearch.search.precision_threshold` (at most 40,000) to raise it; without it, the server default of 3,000 applies.
 
+### Lazy ghost methods of `EntityRepository` are removed with 6.8
+
+From 6.8, `EntityRepository` no longer has `createLazyGhost()`, `initializeLazyObject()`, `isLazyObjectInitialized()` and `resetLazyObject()`.
+Use the native lazy objects of PHP instead, for example `ReflectionClass::newLazyGhost()`.
+Native lazy objects require PHP 8.4, so extensions that still support PHP 8.2 or 8.3 cannot switch unconditionally until 6.8.
 ### MCP tool `shopware-state-transition` and the `state` toolset
 
 The new MCP tool `shopware-state-transition` moves any record with a state machine to another state, for example an order, an order transaction or an order delivery, and replaces `shopware-order-state`, which is deprecated.
@@ -846,7 +902,28 @@ From 6.8, the `event_dispatcher` service is no longer a `TraceableEventDispatche
 If your tests use it as one, for example to call `getCalledListeners()`, get the `debug.event_dispatcher` service instead.
 This already works in 6.7.
 
+### SEO URLs of deleted entities are cleaned up
+
+The new scheduled task `seo_url.cleanup` runs weekly and removes the SEO URLs of products, categories and landing pages that no longer exist.
+It also covers every entity for which an extension or app registers a SEO URL route.
+The first run follows directly after the update.
+SEO URLs of existing entities are kept, also when the entity is inactive or hidden.
+If an integration deletes entities and creates them again with the same IDs, manually edited SEO URLs and redirects of these entities are lost if the task runs in between.
+Update the entities instead, or turn the task off with `bin/console scheduled-task:deactivate seo_url.cleanup`.
+
+If your extension registers a SEO URL route, the `foreign_key` of its SEO URLs must be the ID of the entity in the route config.
+Otherwise, the task treats these SEO URLs as orphaned.
+
 ## API
+
+### Throttled Admin API logins will return `FRAMEWORK__AUTH_THROTTLED` with 6.8
+
+Since 6.7.2.0, a throttled request to `/api/oauth/token` returns the error code `FRAMEWORK__NOTIFICATION_THROTTLED` with the message "Notification throttled for N seconds.", and so does `/api/oauth/authorize`.
+With 6.8, both endpoints return `FRAMEWORK__AUTH_THROTTLED` with the message "Auth throttled for N seconds.".
+The status code `429` and the wait time in `meta.parameters.seconds` stay the same.
+If your API client checks the error code of these endpoints, also accept `FRAMEWORK__AUTH_THROTTLED`.
+Activate the `v6.8.0.0` feature flag to get the new error code now.
+`ApiException::notificationThrottled()` and `ApiException::API_NOTIFICATION_THROTTLED` are deprecated, use `ApiException::authThrottled()` and `ApiException::API_AUTH_THROTTLED` instead.
 
 ### App template priority requires a value when set explicitly
 
@@ -864,6 +941,11 @@ Headless frontends that render the cookie consent from this response should not 
 
 With the next major `POST /api/_action/product-export/validate` returns HTTP 422 when the export renders but fails validation.
 Read the rendered export from `content` and the validation messages from `errors[].message`.
+
+### Product comparison feeds without products return HTTP 200
+
+`GET /store-api/product-export/{accessKey}/{fileName}` now returns HTTP 200 with a feed that contains only the header and footer when the export's dynamic product group matches no products.
+Before, it returned HTTP 404 with `CONTENT__PRODUCT_EXPORT_EMPTY` for exports with the interval "Live", and for exports with another interval when the route generated a missing feed file.
 
 ### Sales channel short name validation
 
@@ -958,6 +1040,21 @@ The Store API schema uses the same builder for the parts it generates, so `Compu
 The DAL never wrote these fields, so API behavior is unchanged.
 If you generate request types from the schema, regenerate them and stop sending these fields.
 
+### MCP serves the OpenAPI schema of one entity as a resource template
+
+`/api/_mcp` offers the resource template `shopware://openapi/admin/entity/{entity}` and `/store-api/_mcp` offers `shopware://openapi/store/entity/{entity}`.
+Each returns the OpenAPI component schema of one entity, as the Admin API or the Store API documents it, so an agent reads one entity instead of the full OpenAPI document.
+An entity the caller may not read is neither listed in the completions nor readable.
+`resources/templates/list` keeps a template when the resource allowlist holds it or a concrete URI of it, and `completion/complete` offers only the entities whose URI the allowlist allows.
+
+A resource allowlist entry can now be a resource template as well as a concrete URI.
+Granting `shopware://openapi/admin/entity/{entity}` allows every entity, and granting `shopware://openapi/admin/entity/product` allows only that one.
+A placeholder matches exactly one path segment, and the template has to be named in full, because a prefix never matches.
+When an integration acts on behalf of a user, the two allowlists are intersected, and a template of one list covers the concrete URIs of the other.
+
+Extensions that serve their own resource template on `/store-api/_mcp` tag the service with the new `shopware.store_api_mcp.resource_template`, which scopes the template to the Store API server.
+Templates for `/api/_mcp` keep the existing `mcp.resource_template` tag.
+
 ### Translation source in the Admin API
 
 `GET /api/_action/translation/meta` returns the new object `source` with `package`, `releasePackage`, `useReleasePackage`, `enforced` and `selectable`.
@@ -1010,6 +1107,26 @@ A `translated` block without any listed field is dropped, and listing `translate
 
 MCP tools in extensions that use the experimental `McpEntityIncludes` trait get the same behaviour by passing the return value of `applyDefaultIncludes()` and each encoded entity to `narrowTranslated()`.
 A tool that only calls `applyDefaultIncludes()` keeps returning the whole `translated` block.
+
+### Store API search suggest computes no listing aggregations with the next major
+
+With the next major, `/store-api/search-suggest` computes the listing aggregations only when the request sends `no-aggregations` with the value `0` or `only-aggregations` with the value `1`.
+A search suggestion does not show them, but every suggest request pays for an aggregation query and for loading the manufacturers and property options of the buckets.
+Aggregations sent in the criteria are still computed.
+Clients that read the listing aggregations from the suggest response can send `no-aggregations` with the value `0` now, which does not change the response in 6.7.
+Clients that do not need them can send `no-aggregations` with the value `1` now to skip them.
+
+### Product stream preview requires `product:read`
+
+`POST /api/_admin/product-stream-preview/{salesChannelId}` now returns HTTP 403 for users and integrations without the `product:read` privilege.
+Add `product:read` to custom roles that use this route.
+The optional query parameter `ignoreVisibility` lists the products of every sales channel and is `false` by default.
+
+### Unreachable external media URLs return HTTP 400
+
+`POST /api/_action/media/external-link` now returns HTTP 400 with code `CONTENT__MEDIA_CANNOT_OPEN_SOURCE_STREAM_TO_READ` when the external URL redirects, returns an error or is unreachable.
+Before, these requests failed with HTTP 500.
+Send the final URL of the file, because redirects are not followed.
 
 ## App System
 
@@ -1171,6 +1288,13 @@ this.userVerificationService.verify()
 Extensions that render `sw-verify-user-modal` themselves keep working: on an SSO session the modal offers the identity provider instead of the password and emits `verified` after the sign-in.
 New code should request the verification through the service.
 The core pages for users, roles and the profile no longer render the modal in their templates; the Twig blocks that held it stay in place.
+
+### Axios updated to 1.22.0
+
+The Administration `httpClient` uses Axios 1.22.0, which fixes security issues in requests sent with the fetch adapter and in requests with a slash-only `baseURL`.
+Extensions that set default headers per method, such as `httpClient.defaults.headers.post`, must assign a plain object or an `AxiosHeaders` instance.
+An instance of any other class is now sent as a header with that name.
+Request parameters with circular references are rejected with `ERR_BAD_OPTION_VALUE`.
 
 ### Captions for videos in the Media module
 
@@ -1619,6 +1743,49 @@ The core no longer renders it, and extensions have to be adjusted:
 - Styles and end-to-end selectors for `.sw-condition-time-range` have to use `.sw-condition__condition-type-timeRange`.
 - Conditions of an extension that are registered with `component: 'sw-condition-time-range'` have to use `sw-condition-generic` and describe their fields in `Rule::getConfig()`.
 
+### Extension Jest runs on the shared config fail on unasserted deprecations (experimental)
+
+An extension that uses the shared Jest config, `extension-tooling/jest.mjs`, also uses its deprecation baseline `.shopware-admin-deprecation-baseline.json` in the config's `rootDir`: a test fails on a deprecation it neither asserts nor finds in the baseline.
+Create or update the baseline with:
+
+```bash
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin                              # platform checkout
+DEPRECATION_BASELINE=update composer admin:test-extensions -- --only=MyPlugin --target=6.8
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin                  # Composer install
+DEPRECATION_BASELINE=update bin/console administration:test-extensions -- --only=MyPlugin --target=6.8
+```
+
+### Detail pages load the new entity when the id in the URL changes
+
+When a user switches from one entity to another without leaving the page, for example through the global search or browser back, these components now call `createdComponent()` again.
+Before, they kept showing and saving the previous entity.
+
+If your plugin overrides `createdComponent()` of one of them, the override now runs on every switch, not only once.
+Make sure that it can run several times, for example without adding the same event listener again, and that it resets data your plugin keeps for the previous entity.
+
+Affected components:
+
+- `sw-generic-custom-entity-detail`
+- `sw-newsletter-recipient-detail`
+- `sw-order-details-state-card`
+- `sw-settings-country-detail`
+- `sw-settings-currency-detail`
+- `sw-settings-custom-field-set-detail`
+- `sw-settings-customer-group-detail`
+- `sw-settings-delivery-time-detail`
+- `sw-settings-document-detail`
+- `sw-settings-listing-option-base`
+- `sw-settings-number-range-detail`
+- `sw-settings-payment-detail`
+- `sw-settings-product-feature-sets-detail`
+- `sw-settings-salutation-detail`
+- `sw-settings-snippet-detail`
+- `sw-settings-tax-detail`
+- `sw-settings-tax-provider-detail`
+- `sw-sso-users-permission-user-detail`
+- `sw-users-permissions-role-detail`
+- `sw-users-permissions-user-detail`
+
 ## Storefront
 
 ### Storefront sliders respect reduced motion
@@ -1758,6 +1925,14 @@ The conditions that decide whether the top action bar and the bottom pagination 
 Override these blocks to change when the elements are rendered, without overriding `element_product_listing_wrapper_content`.
 
 ## Hosting & Configuration
+
+### Responses with a mismatching `sw-cache-hash` are no longer cacheable
+
+With `CACHE_REWORK` disabled, responses for a client hash that differs from the resolved context now carry `Cache-Control: private, no-store` and the `sw-dynamic-cache-bypass: 1` header.
+The same headers apply when a response is marked as non-cacheable, for example after displaying a flash message.
+This applies even when an extension has already set a shared max age.
+Cookie-free visits in the domain's configured currency remain cacheable when the context requires no hash for other reasons.
+Clear the HTTP cache after the update, for example with `bin/console cache:clear:http`, to remove entries that were stored before this change.
 
 ### `translation:download` can load a specific translation package
 

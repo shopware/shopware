@@ -37,9 +37,7 @@ class CriteriaFieldsResolver
             $pointer = &$mapped;
             foreach (explode('.', $accessor) as $part) {
                 // @phpstan-ignore-next-line
-                if (!isset($pointer[$part])) {
-                    $pointer[$part] = [];
-                }
+                $pointer[$part] ??= [];
 
                 $pointer = &$pointer[$part];
             }

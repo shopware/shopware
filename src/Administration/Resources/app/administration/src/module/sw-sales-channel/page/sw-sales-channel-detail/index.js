@@ -377,6 +377,18 @@ export default {
         deprecatedDefaultAgenticCommerceExportConfig() {
             return readDeprecatedComputed('V6_8_0_0', this, 'defaultAgenticCommerceExportConfig');
         },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed together with `systemConfigApiService.getConfig()`
+         *
+         * Whether an extension overrides `getConfig()`, which then stays the source of the export config.
+         */
+        deprecatedUsesOwnGetConfig() {
+            const service = this.systemConfigApiService;
+
+            return service.getConfig !== Object.getPrototypeOf(service)?.getConfig;
+        },
     },
 
     watch: {
@@ -755,13 +767,58 @@ export default {
                 return;
             }
 
+            // @deprecated tag:v6.8.0 - Will be removed, an extension's `getConfig()` override stays the source until `getConfig()` is removed
+            if (!Shopware.Feature.isActive('V6_8_0_0')) {
+                if (this.deprecatedUsesOwnGetConfig) {
+                    await this.deprecatedLoadExportConfigFromGetConfig();
+                    return;
+                }
+            }
+
             await Promise.all(
                 this.agenticCommerceExportConfig.map(async (configEntry) => {
                     configEntry.isLoading = true;
 
                     try {
+                        const [schema, values] = await Promise.all([
+                            this.systemConfigApiService.getSchema(configEntry.systemConfigDomain),
+                            this.systemConfigApiService.getValues(configEntry.systemConfigDomain, this.salesChannel.id),
+                        ]);
+
+                        configEntry.elements = schema.flatMap((tab) => tab.cards).flatMap((card) => card.elements);
+                        configEntry.values = values;
+                        configEntry.isLoaded = true;
+                    } catch (_error) {
+                        this.createNotificationError({
+                            message: this.$t('sw-sales-channel.detail.messageAPIError'),
+                        });
+                    } finally {
+                        configEntry.isLoading = false;
+                    }
+                }),
+            );
+        },
+
+        /**
+         * @private
+         * @deprecated tag:v6.8.0 - Will be removed together with `systemConfigApiService.getConfig()`
+         *
+         * Loads the export config through an extension's `getConfig()` override.
+         */
+        async deprecatedLoadExportConfigFromGetConfig() {
+            await Promise.all(
+                this.agenticCommerceExportConfig.map(async (configEntry) => {
+                    configEntry.isLoading = true;
+
+                    try {
+                        let configLoading;
+                        // `silence()` throws on a returned promise, and only the synchronous guard needs the silence.
+                        Shopware.Feature.silence('V6_8_0_0', () => {
+                            configLoading = this.systemConfigApiService.getConfig(configEntry.systemConfigDomain);
+                        });
+
                         const [config, values] = await Promise.all([
-                            this.systemConfigApiService.getConfig(configEntry.systemConfigDomain),
+                            configLoading,
                             this.systemConfigApiService.getValues(configEntry.systemConfigDomain, this.salesChannel.id),
                         ]);
 

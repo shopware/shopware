@@ -3,12 +3,7 @@
  */
 import type { Extension } from 'src/app/store/extensions.store';
 
-const ENTITY_PRIVILEGES = [
-    'create',
-    'read',
-    'update',
-    'delete',
-] as const;
+const ENTITY_PRIVILEGES = ['create', 'read', 'update', 'delete'] as const;
 
 /**
  * Whether the message origin is exactly the origin of the app's base URL. Unlike a prefix match,

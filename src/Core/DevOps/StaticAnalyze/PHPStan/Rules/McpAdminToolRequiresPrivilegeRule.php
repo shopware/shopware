@@ -7,6 +7,7 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt\Class_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Node\InClassNode;
+use PHPStan\Reflection\ClassReflection;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Symfony\ServiceMap;
@@ -17,9 +18,10 @@ use Shopware\Core\Framework\Log\Package;
  * `#[McpToolRequiresNoPrivilege]`, or both of them. `#[McpToolRequires]` is enforced by the tool
  * executor before the tool runs, and `debug:mcp`, `/api/_action/mcp/tools` and the integration allowlist show it
  * to operators, so a tool without it is not checked at all; the opt-out makes that a reviewed decision instead
- * of an omission.
- * A tool with the opt-out that still calls `requirePrivilege()` or `requirePrivilegeResult()` on itself is
- * reported as well, because it does need the privilege it checks.
+ * of an omission. A subclass that declares neither attribute but inherits one from an ancestor is not reported,
+ * as McpToolAnalysisCompilerPass applies the ancestor's declaration to it.
+ * A tool with the opt-out, declared or inherited, that still calls `requirePrivilege()` or `requirePrivilegeResult()`
+ * on itself is reported as well, because it does need the privilege it checks.
  *
  * Which server a tool belongs to comes from the container, see McpToolScopeResolver. A tool that is
  * also registered on the Store API server is checked by McpStoreApiToolAdminAclRule as well.
@@ -76,7 +78,9 @@ class McpAdminToolRequiresPrivilegeRule implements Rule
             ];
         }
 
-        if ($noPrivilege !== []) {
+        $inherited = $requires === [] && $noPrivilege === [] ? self::inheritedDeclaration($node->getClassReflection()) : null;
+
+        if ($noPrivilege !== [] || $inherited === self::MCP_TOOL_REQUIRES_NO_PRIVILEGE_ATTRIBUTE) {
             $calls = McpToolScopeResolver::requirePrivilegeCalls($class->stmts);
             if ($calls === []) {
                 return [];
@@ -84,8 +88,9 @@ class McpAdminToolRequiresPrivilegeRule implements Rule
 
             return [
                 RuleErrorBuilder::message(\sprintf(
-                    'Admin API MCP tool %s declares #[McpToolRequiresNoPrivilege] but calls %s(). Declare the privileges it checks with #[McpToolRequires] instead.',
+                    'Admin API MCP tool %s %s #[McpToolRequiresNoPrivilege] but calls %s(). Declare the privileges it checks with #[McpToolRequires] instead.',
                     $className,
+                    $noPrivilege !== [] ? 'declares' : 'inherits',
                     $calls[0]->name instanceof Identifier ? $calls[0]->name->toString() : 'requirePrivilege',
                 ))
                     ->identifier(self::IDENTIFIER)
@@ -94,7 +99,7 @@ class McpAdminToolRequiresPrivilegeRule implements Rule
             ];
         }
 
-        if ($requires !== []) {
+        if ($requires !== [] || $inherited !== null) {
             return [];
         }
 
@@ -107,5 +112,27 @@ class McpAdminToolRequiresPrivilegeRule implements Rule
                 ->tip('Both attributes are enforced by the tool executor before the tool runs. The DAL still checks the ACL of every repository operation on top.')
                 ->build(),
         ];
+    }
+
+    /**
+     * The compiler pass applies the declaration of the nearest ancestor to a subclass that declares neither attribute.
+     *
+     * @return self::MCP_TOOL_REQUIRES_ATTRIBUTE|self::MCP_TOOL_REQUIRES_NO_PRIVILEGE_ATTRIBUTE|null
+     */
+    private static function inheritedDeclaration(ClassReflection $class): ?string
+    {
+        foreach ($class->getParents() as $parent) {
+            $native = $parent->getNativeReflection();
+            // #[McpToolRequires] first, like the compiler pass, for an ancestor that declares both.
+            if ($native->getAttributes(self::MCP_TOOL_REQUIRES_ATTRIBUTE) !== []) {
+                return self::MCP_TOOL_REQUIRES_ATTRIBUTE;
+            }
+
+            if ($native->getAttributes(self::MCP_TOOL_REQUIRES_NO_PRIVILEGE_ATTRIBUTE) !== []) {
+                return self::MCP_TOOL_REQUIRES_NO_PRIVILEGE_ATTRIBUTE;
+            }
+        }
+
+        return null;
     }
 }

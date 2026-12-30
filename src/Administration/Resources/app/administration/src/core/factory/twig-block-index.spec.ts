@@ -106,10 +106,7 @@ describe('core/factory/twig-block-index.ts', () => {
             `,
             );
 
-            const [
-                overrideOne,
-                overrideTwo,
-            ] = getBlockEntries('sw-product-detail', 'shared_condition_block');
+            const [overrideOne, overrideTwo] = getBlockEntries('sw-product-detail', 'shared_condition_block');
 
             expect(overrideOne.innerTemplate).toContain(
                 `v-if="$swLegacyBlockElseIf('shared_condition_block:0', condition2, ${options(0, false, 'shimExtension')})"`,

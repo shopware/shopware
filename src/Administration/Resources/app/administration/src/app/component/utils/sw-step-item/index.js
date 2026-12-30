@@ -75,14 +75,7 @@ export default {
         },
 
         setVariant(variant) {
-            if (
-                ![
-                    'disabled',
-                    'info',
-                    'error',
-                    'success',
-                ].includes(variant)
-            ) {
+            if (!['disabled', 'info', 'error', 'success'].includes(variant)) {
                 return;
             }
 

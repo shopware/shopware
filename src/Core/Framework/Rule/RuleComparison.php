@@ -39,9 +39,7 @@ class RuleComparison
 
     public static function string(?string $itemValue, string $ruleValue, string $operator): bool
     {
-        if ($itemValue === null) {
-            $itemValue = '';
-        }
+        $itemValue ??= '';
 
         return match ($operator) {
             Rule::OPERATOR_EQ => strcasecmp($ruleValue, $itemValue) === 0,

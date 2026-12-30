@@ -13,12 +13,7 @@ const { mapPropertyErrors } = Shopware.Component.getComponentHelper();
 export default {
     template,
 
-    inject: [
-        'repositoryFactory',
-        'acl',
-        'feature',
-        'customFieldDataProviderService',
-    ],
+    inject: ['repositoryFactory', 'acl', 'feature', 'customFieldDataProviderService'],
 
     mixins: [Mixin.getByName('notification'), Mixin.getByName('placeholder')],
 
@@ -183,7 +178,10 @@ export default {
 
     watch: {
         currencyId() {
-            if (!this.currencyId) {
+            if (this.currencyId !== this.currency.id) {
+                this.currencyCountryRoundings = null;
+                this.currentCurrencyCountry = null;
+                this.searchTerm = '';
                 this.createdComponent();
             }
         },

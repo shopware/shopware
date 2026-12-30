@@ -47,7 +47,7 @@
 
                         {% block layout_navbar_menu_items %}
                             {% if header.navigation.tree is not empty %}
-                                {% set toCategoryLabel = 'general.toCategory'|trans|sw_sanitize %}
+                                {% set toCategoryLabel %}{{ 'general.toCategory'|trans|sw_sanitize }}{% endset %}
                                 {% set closeMenuLabel = 'general.closeMenu'|trans|striptags %}
                             {% endif %}
 

@@ -110,13 +110,17 @@ class KeywordLoader
         }
         $conditions = array_map(static fn (array $scopes): string => '(' . (implode(' OR ', $scopes) ?: 'FALSE') . ')', $conditions);
 
+        $filter = '(' . implode(' OR ', $conditions) . ')';
+        if (!\in_array('TRUE', $ranges, true)) {
+            $filter = \sprintf('(%s) AND IF (%s, 1, 0)', implode(' OR ', $ranges), $filter);
+        }
+
         return \sprintf(
-            'SELECT %s, %s FROM product_keyword_dictionary FORCE INDEX (`%s`) WHERE language_id = :language AND (%s) AND IF (%s, 1, 0)',
+            'SELECT %s, %s FROM product_keyword_dictionary FORCE INDEX (`%s`) WHERE language_id = :language AND %s',
             $fields,
             implode(', ', $conditions),
             $index,
-            implode(' OR ', $ranges),
-            implode(' OR ', $conditions)
+            $filter
         );
     }
 
